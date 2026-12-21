@@ -139,3 +139,26 @@ export function nearest(sortedValues: readonly number[], target: number): number
   }
   return best;
 }
+
+/** Un tour plus près que cela de mon tour médian reste toujours sur l'échelle, en secondes. */
+const SLOW_MIN_S = 3;
+/** Au-delà de ce nombre de fois l'écart habituel de mes tours à mon tour médian, un tour est hors échelle. */
+const SLOW_FACTOR = 5;
+
+function median(sorted: readonly number[]): number {
+  const mid = Math.floor(sorted.length / 2);
+  const high = sorted[mid] ?? 0;
+  return sorted.length % 2 === 1 ? high : ((sorted[mid - 1] ?? high) + high) / 2;
+}
+
+/**
+ * Sépare les tours anormalement lents, qui écraseraient l'échelle de tous les autres. La médiane sert
+ * de repère, pas la moyenne : le tour lent ne fausse pas le seuil qui le juge. Un pilote peu régulier
+ * (ou un long circuit) a un seuil plus large. Règle d'affichage seulement : elle ne dit pas si le tour est propre.
+ */
+export function splitSlowLaps<T extends { time: number }>(laps: readonly T[]): { kept: T[]; slow: T[] } {
+  const middle = median(laps.map((lap) => lap.time).sort((a, b) => a - b));
+  const usual = median(laps.map((lap) => Math.abs(lap.time - middle)).sort((a, b) => a - b));
+  const limit = middle + Math.max(SLOW_MIN_S, SLOW_FACTOR * usual);
+  return { kept: laps.filter((lap) => lap.time <= limit), slow: laps.filter((lap) => lap.time > limit) };
+}
