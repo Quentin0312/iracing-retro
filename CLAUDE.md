@@ -161,9 +161,9 @@ En attendant, chaque besoin a un seul endroit :
 
 ## Appli graphique (`app/`)
 
-Electron + React + Vite + TypeScript strict. La fenêtre Electron (`app/electron/main.ts`) ne fait
-qu'afficher l'interface ; les données viendront du serveur Python local, qui les lit par
-`iretro.formats`. Règles de design, vocabulaire et grille de revue : spec de l'appli,
+Electron + React + Vite + TypeScript strict. La fenêtre Electron (`app/electron/main.ts`) démarre
+le serveur Python local, affiche l'interface qu'il sert et l'arrête à la fermeture (`electron/server.ts`,
+`docs/installation.md`) ; les données viennent de ce serveur, qui les lit par `iretro.formats`. Règles de design, vocabulaire et grille de revue : spec de l'appli,
 https://claude.ai/artifact/4ZMRLjbkCNSVdEGx7rxv9f. Maquette validée :
 https://claude.ai/artifact/LJYzc1S8zUNSqgdssxLksr.
 
