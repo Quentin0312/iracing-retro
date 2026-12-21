@@ -33,7 +33,7 @@ import shutil
 import time
 from pathlib import Path
 
-from .common import DATA_DIR, IRACING_VIDEOS, connect
+from .common import DATA_DIR, IRACING_VIDEOS, camera_group_nums, connect
 from .config import config
 from .formats import FULL_RACE, MOMENTS
 from .synchro import CONTRASTE_CHANGEMENT
@@ -238,11 +238,6 @@ def attendre_temps_frais(lire, delai_s: float = 15.0, pas_s: float = 0.05, horlo
 
 
 # ---------- iRacing ----------
-def _nouveaux(d: Path, avant: dict) -> list[Path]:
-    from .capture_clips import _files
-    return sorted((p for p, m in _files(d).items() if p not in avant or m > avant[p]), key=lambda p: p.stat().st_mtime)
-
-
 def capture_ratee(m: dict | None, essai: bool = False) -> bool:
     """La course entière est à refilmer : rien de filmé, ou capture coupée (simulateur perdu,
     vidéo illisible). Un essai volontairement court (--course-max-min) n'est pas un échec."""
@@ -262,14 +257,14 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
     from contextlib import nullcontext
     from .enregistreur_son import Enregistreur, duree_video, remettre_son
     from .synchro import LATENCE_CAMERA_S, camera_repere, trouver_coupe, trouver_coupe_vers
-    from .capture_clips import _files, _group_nums, _wait_new_file
+    from .iracing.videos import discard_interrupted_capture, new_files, snapshot, wait_new_file
     from .scan_replay import race_session_num, seek
     from .common import player_car
 
     dossier.mkdir(parents=True, exist_ok=True)
     sn = race_session_num(ir) if session_num is None else session_num
     car_number = str(car_number or player_car(ir).get("car_number") or "")
-    groupes = _group_nums(ir)
+    groupes = camera_group_nums(ir)
     nom_cam = choisir_camera(camera, groupes)
     if not car_number or nom_cam is None:
         say("Course entière : voiture ou caméra introuvable.")
@@ -298,7 +293,7 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
         time.sleep(0.3)
 
     vdir = IRACING_VIDEOS
-    avant = _files(vdir)
+    avant = snapshot(vdir)
     ir.replay_set_play_speed(1)
     # Juste après un saut, SessionTime garde un moment l'ancienne valeur (essai du
     # 19/12 : 491 s lu alors que la vidéo partait de 0 s). On attend qu'il avance
@@ -372,11 +367,10 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
         finally:
             enreg.__exit__(None, None, None)
         if interrompu:          # bouton Arrêter : ni vidéo ni son partiels qui traînent
-            from .capture_clips import jeter_capture_interrompue
-            jeter_capture_interrompue(vdir, avant, [dossier / f"{NOM_VIDEO}.wav"] if son else [], say)
+            discard_interrupted_capture(vdir, avant, [dossier / f"{NOM_VIDEO}.wav"] if son else [], say)
 
-    dernier = _wait_new_file(vdir, avant, timeout=180)
-    fichiers = _nouveaux(vdir, avant) or ([dernier] if dernier else [])
+    dernier = wait_new_file(vdir, avant, timeout=180)
+    fichiers = new_files(vdir, avant) or ([dernier] if dernier else [])
     if not fichiers:
         say("Course entière : aucun fichier vidéo produit (capture vidéo activée dans iRacing ?)")
         return None

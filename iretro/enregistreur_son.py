@@ -191,7 +191,8 @@ def decalage_par_correlation(ref, autre, taux: int, max_s: float = 3.0) -> float
     return float(lags[int(np.argmax(vals))]) / taux
 
 
-def _lire_wav(path: Path):
+def read_wav(path: Path):
+    """Un .wav PCM 16 bits : (échantillons float32 de forme (n, voies), fréquence)."""
     import numpy as np
     with wave.open(str(path), "rb") as w:
         x = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype("float32") / 32768
@@ -200,10 +201,9 @@ def _lire_wav(path: Path):
 
 def _cameras_repere(ir):
     """(numéro de voiture, groupe repère, groupe du clip) pour le calibrage."""
-    from .capture_clips import _group_nums
-    from .common import player_car
+    from .common import camera_group_nums, player_car
     from .synchro import camera_repere
-    nums = _group_nums(ir)
+    nums = camera_group_nums(ir)
     groupes = [g.get("GroupName", "") for g in (ir["CameraInfo"] or {}).get("Groups", [])]
     clip = next((g for g in groupes if g.lower() == "chase"), groupes[0] if groupes else None)
     rep = camera_repere(clip or "", groupes)
@@ -216,7 +216,7 @@ def _calibrer(n: int = 4, duree_s: float = 10.0) -> None:
     de démarrage de la capture."""
     import tempfile
     import irsdk
-    from .capture_clips import _files, _wait_new_file
+    from .iracing.videos import snapshot, wait_new_file
     from .common import IRACING_VIDEOS, connect, data_dir
     ir = connect(timeout_s=10)
     if ir is None:
@@ -235,7 +235,7 @@ def _calibrer(n: int = 4, duree_s: float = 10.0) -> None:
         for i in range(1, n + 1):
             ref_wav = Path(tmp) / f"ref{i}.wav"
             seek(ir, sn, t0 + 120 + 30 * i)
-            before = _files(IRACING_VIDEOS)
+            before = snapshot(IRACING_VIDEOS)
             voiture, cam_rep, cam_clip = _cameras_repere(ir)
             ir.cam_switch_num(voiture, cam_rep, 0)
             ir.replay_set_play_speed(1)
@@ -254,7 +254,7 @@ def _calibrer(n: int = 4, duree_s: float = 10.0) -> None:
                 t_inactif = attendre_vidcap(ir, False)
                 time.sleep(0.5)
             ir.replay_set_play_speed(0)
-            f = _wait_new_file(IRACING_VIDEOS, before)
+            f = wait_new_file(IRACING_VIDEOS, before)
             if f is None:
                 raise SystemExit("Aucune vidéo produite.")
             dest = diag / f"calibrage-son-{i}{f.suffix.lower()}"
@@ -264,8 +264,8 @@ def _calibrer(n: int = 4, duree_s: float = 10.0) -> None:
             vid_wav = Path(tmp) / f"vid{i}.wav"
             subprocess.run([ff, "-hide_banner", "-loglevel", "error", "-y", "-i", str(dest), "-vn",
                             "-ac", "2", "-ar", str(TAUX), "-c:a", "pcm_s16le", str(vid_wav)], check=True)
-            ref, _ = _lire_wav(ref_wav)
-            vid, _ = _lire_wav(vid_wav)
+            ref, _ = read_wav(ref_wav)
+            vid, _ = read_wav(vid_wav)
             # Où, dans l'enregistrement, se trouve le début de la vidéo :
             pos_video = -decalage_par_correlation(ref, vid, TAUX, max_s=5.0)
             t_video = e.prise.debut + pos_video

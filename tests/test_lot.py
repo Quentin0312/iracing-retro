@@ -532,17 +532,17 @@ def test_arret_pendant_le_rattrapage_ne_change_rien(tmp_path, monkeypatch):
 
 
 def test_capture_interrompue_ne_laisse_ni_video_ni_son_partiels(tmp_path):
-    from iretro.capture_clips import _files, jeter_capture_interrompue
+    from iretro.iracing.videos import discard_interrupted_capture, snapshot
     vdir = tmp_path / "videos"
     vdir.mkdir()
     ancienne = vdir / "ancienne.mp4"
     ancienne.write_bytes(b"x")
-    avant = _files(vdir)
+    avant = snapshot(vdir)
     (vdir / "partielle.mp4").write_bytes(b"y" * 100)       # laissée par iRacing à l'arrêt
     son = tmp_path / "course_entiere.wav"
     son.write_bytes(b"z")
     dits = []
-    jeter_capture_interrompue(vdir, avant, [son], say=dits.append)
+    discard_interrupted_capture(vdir, avant, [son], say=dits.append)
     assert ancienne.exists() and not (vdir / "partielle.mp4").exists() and not son.exists()
     assert any("interrompue" in d for d in dits)
 

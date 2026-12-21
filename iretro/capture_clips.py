@@ -19,9 +19,9 @@ import shutil
 import time
 from pathlib import Path
 
-from .common import IRACING_VIDEOS, connect
+from .common import IRACING_VIDEOS, camera_group_nums, connect
+from .iracing.videos import discard_interrupted_capture, snapshot, wait_new_file
 
-VIDEO_EXT = (".mp4", ".avi", ".mkv")
 PREROLL_S = 2.0
 # La capture démarre AVANCE_S avant le début du clip, sur une caméra « repère » ; au
 # début du clip on passe sur la caméra prévue : cette coupe, retrouvée dans la vidéo,
@@ -30,54 +30,6 @@ PREROLL_S = 2.0
 AVANCE_S = 1.6
 # Sans coupe retrouvée : retard typique entre l'ordre de capture et la 1re image.
 RETARD_TYPIQUE_S = 0.13
-
-
-def _files(d: Path) -> dict[Path, float]:
-    if not d.exists():
-        return {}
-    return {p: p.stat().st_mtime for p in d.iterdir() if p.suffix.lower() in VIDEO_EXT}
-
-
-def _wait_new_file(d: Path, before: dict, timeout: float = 60.0) -> Path | None:
-    """Attend le nouveau fichier vidéo et que sa taille ne bouge plus."""
-    deadline = time.time() + timeout
-    cand, last_size, stable_since = None, -1, None
-    while time.time() < deadline:
-        new = [p for p, m in _files(d).items() if p not in before or m > before[p]]
-        if new:
-            cand = max(new, key=lambda p: p.stat().st_mtime)
-            size = cand.stat().st_size
-            if size == last_size and size > 0:
-                if stable_since and time.time() - stable_since > 2:
-                    return cand
-                stable_since = stable_since or time.time()
-            else:
-                last_size, stable_since = size, None
-        time.sleep(0.5)
-    return cand
-
-
-
-def jeter_capture_interrompue(vdir: Path, before: dict, partiels: list[Path], say=print) -> None:
-    """Capture arrêtée à la demande (bouton Arrêter de la page Analyses) : la vidéo partielle
-    qu'iRacing laisse dans son dossier et le son partiel sont supprimés, rien ne traîne ;
-    la reprise refilme ce moment. Ce qui était fini avant (clips déjà rangés) est gardé."""
-    _wait_new_file(vdir, before, timeout=20)          # iRacing finit d'écrire le fichier
-    jetes = [p for p, m in _files(vdir).items() if p not in before or m > before[p]]
-    for f in [*jetes, *partiels]:
-        for _ in range(10):
-            try:
-                f.unlink(missing_ok=True)
-                break
-            except OSError:                           # encore ouvert par iRacing
-                time.sleep(1)
-        else:
-            say(f"  {f.name} : morceau non supprimé (fichier occupé).")
-    say("  Capture interrompue à la demande : vidéo et son partiels supprimés.")
-
-def _group_nums(ir) -> dict[str, int]:
-    groups = (ir["CameraInfo"] or {}).get("Groups", [])
-    return {str(g.get("GroupName", "")).lower(): g.get("GroupNum") for g in groups}
 
 
 def _switch(ir, car_number: str, group: str, nums: dict[str, int], say=print) -> None:
@@ -101,7 +53,7 @@ def capture_clip(ir, clip: dict, session_num: int, car_number: str, dest: Path, 
     from contextlib import nullcontext
     from .enregistreur_son import Enregistreur, remettre_son
     from .synchro import LATENCE_CAMERA_S, camera_repere, trouver_coupe
-    nums = _group_nums(ir)
+    nums = camera_group_nums(ir)
     plan = clip.get("camera_plan") or [{"from_s": clip["start_s"], "to_s": clip["end_s"], "group": "Chase"}]
     from .scan_replay import seek
     seek(ir, session_num, clip["start_s"] - PREROLL_S)
@@ -116,7 +68,7 @@ def capture_clip(ir, clip: dict, session_num: int, car_number: str, dest: Path, 
     time.sleep(1.0)
 
     vdir = IRACING_VIDEOS
-    before = _files(vdir)
+    before = snapshot(vdir)
     ir.replay_set_play_speed(1)
     # démarrer la capture au début du clip
     enreg = Enregistreur(son, dest / f"{clip['id']}.wav") if son else nullcontext()
@@ -149,10 +101,10 @@ def capture_clip(ir, clip: dict, session_num: int, car_number: str, dest: Path, 
                 ir.video_capture(irsdk.VideoCaptureMode.end_video_capture)   # même sur une erreur
                 time.sleep(0.5)  # le son de la fin du clip
     except KeyboardInterrupt:
-        jeter_capture_interrompue(vdir, before, [dest / f"{clip['id']}.wav"] if son else [], say)
+        discard_interrupted_capture(vdir, before, [dest / f"{clip['id']}.wav"] if son else [], say)
         raise
     ir.replay_set_play_speed(0)
-    f = _wait_new_file(vdir, before)
+    f = wait_new_file(vdir, before)
     if f is None:
         say(f"  {clip['id']} : aucun fichier vidéo produit (capture vidéo activée dans iRacing ?)")
         return None

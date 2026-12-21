@@ -89,7 +89,8 @@ En attendant, chaque besoin a un seul endroit :
 | --- | --- |
 | Réglages et dossiers (config.toml de l'utilisateur dans `%APPDATA%\iRacingRetro`, variables `IRETRO_*`, vrai dossier Documents) | `config.py` (`config()`, `user_file()`) ; `python -m iretro.config` montre la config effective |
 | Dossiers de sortie (`iRacingRetro/`) | `common.py` (`DATA_DIR`, `data_dir()`), alimenté par `config.py` |
-| Connexion au SDK iRacing, voiture du joueur | `common.py` (`connect`, `player_car`) |
+| Connexion au SDK iRacing, voiture du joueur | `common.py` (`connect`, `player_car`) ; groupes de caméras d'un replay : `camera_groups`, `camera_group_nums` |
+| Fichiers vidéo que la capture d'iRacing dépose dans son dossier (lister, nouveaux, attendre la fin d'écriture, jeter une capture interrompue) | `iracing/videos.py` (`snapshot`, `new_files`, `wait_new_file`, `discard_interrupted_capture`), premier morceau de la brique `iracing/` prévue par l'audit |
 | Ouvrir un replay, dossier des replays | `launch_replay.py` |
 | Écran virtuel 16:9, réglages des ini d'iRacing (sauvegarde et remise) | `ecran_capture.py` (`modifier_ini`, `preparer`, `restaurer`) |
 | Processus d'iRacing, fermeture | `fermeture.py` |

@@ -4,13 +4,12 @@ découplage des briques ne régresse pas sans qu'on le voie.
 - Aucune brique n'importe une fonction privée (`_nom`) d'un autre module : la rendre publique ou la
   déplacer au bon endroit.
 - La capture ne charge ni la détection des moments forts (`highlights`) ni celle des événements
-  (`events`) : elle ne filme que ce qu'on lui donne.
+  (`events`) : elle ne filme que ce qu'on lui donne (règle des caméras : `cameras`).
+- Aucun module de la capture n'est pris dans un import circulaire (les fichiers vidéo d'iRacing
+  se partagent par `iracing.videos`, les groupes de caméras par `common`).
 - Le serveur local et ses vues ne connaissent le lot de nuit que par son interface publique
   (`batch_state`), jamais par `lot`.
 
-Les règles que la chaîne de capture enfreint encore sont marquées attendues (xfail strict) jusqu'à
-sa correction (correction B du diagnostic de découplage, un seul chantier à la fois sur la capture) :
-quand elle est faite, le test passe et pytest le signale, il faut alors retirer la marque.
 Analyse statique (ast) : aucun module n'est importé, rien ne dépend de Windows.
 """
 from __future__ import annotations
@@ -18,7 +17,6 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-import pytest
 
 PACKAGE_DIR = Path(__file__).resolve().parent.parent / "iretro"
 
@@ -105,20 +103,56 @@ def test_le_scan_voit_le_code():
     assert len({m for m, _ in IMPORTS}) > 40 and ("iretro.server", "iretro.analyses_actions") in IMPORTS
 
 
-def test_pas_d_import_prive_hors_capture():
-    found = sorted({p for p in PRIVATES if p[0] not in CAPTURE})
+def test_pas_d_import_prive():
+    found = sorted(set(PRIVATES))
     assert found == [], "fonctions privées importées d'un autre module (les rendre publiques) : " + repr(found)
-
-
-@pytest.mark.xfail(strict=True, reason="correction B : la capture partage encore _files, _group_nums, _wait_new_file, _lire_wav")
-def test_pas_d_import_prive_dans_la_capture():
-    found = sorted({p for p in PRIVATES if p[0] in CAPTURE})
-    assert found == [], repr(found)
 
 
 def test_la_capture_ne_charge_pas_la_detection():
     found = sorted({(m, t) for m, t in IMPORTS if m in CAPTURE and _within(t, DETECTION)})
     assert found == [], repr(found)
+
+
+def _cycles(imports) -> list[list[str]]:
+    """Groupes de modules qui s'importent en boucle (composantes fortement connexes, Tarjan)."""
+    graph: dict[str, set[str]] = {}
+    for a, b in imports:
+        if a != b:
+            graph.setdefault(a, set()).add(b)
+            graph.setdefault(b, set())
+    index: dict[str, int] = {}
+    low: dict[str, int] = {}
+    stack: list[str] = []
+    found: list[list[str]] = []
+
+    def visit(v: str) -> None:
+        index[v] = low[v] = len(index)
+        stack.append(v)
+        for w in graph[v]:
+            if w not in index:
+                visit(w)
+                low[v] = min(low[v], low[w])
+            elif w in stack:
+                low[v] = min(low[v], index[w])
+        if low[v] == index[v]:
+            group = []
+            while True:
+                w = stack.pop()
+                group.append(w)
+                if w == v:
+                    break
+            if len(group) > 1:
+                found.append(sorted(group))
+
+    for v in sorted(graph):
+        if v not in index:
+            visit(v)
+    return found
+
+
+def test_la_capture_n_a_pas_d_import_circulaire():
+    found = [c for c in _cycles(IMPORTS) if set(c) & CAPTURE]
+    assert found == [], "imports circulaires dans la capture : " + repr(found)
 
 
 def test_le_serveur_ne_connait_le_lot_que_par_son_interface_publique():
@@ -138,3 +172,4 @@ def test_le_detecteur_voit_les_violations(tmp_path):
     imports, privates = scan(pkg)
     assert sorted(set(privates)) == [("iretro.b", "iretro.a", "_cache")]
     assert ("iretro.sous.c", "iretro.lot") in imports
+    assert _cycles([("x", "y"), ("y", "z"), ("z", "x"), ("z", "w")]) == [["x", "y", "z"]]
