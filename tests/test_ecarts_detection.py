@@ -1,0 +1,136 @@
+"""Décisions de Quentin du 21/12/2026 sur les écarts du tableau des événements détectés (onglet
+« Écarts à trancher ») : un test par règle de détection changée.
+
+- N°5 : un tête-à-queue est toujours un incident (tests de `test_events.py` et `test_highlights.py`) ;
+- N°13 : détection dès que chaque voiture a pris son rythme, sans les 20 s fixes après le départ ;
+- N°15 : une seule fenêtre autour de ma faute, de la perte de contrôle au retour au rythme ;
+- N°17 : la place gagnée sur la voiture que j'ai touchée fait partie de mon contact ;
+- N°18 : « en difficulté » avec le seuil de l'incident évité (2 s perdues ou moins de 30 %) ;
+- N°19 : les dégâts sont notés aussi après un contact, la faute suivante en est la suite ;
+- N°20 : réaction inconnue traitée comme une réaction, partout.
+
+Lancer : python -m pytest tests/test_ecarts_detection.py
+"""
+from iretro import events, simulate, trace as tr
+from iretro.events import reaction
+from iretro.events.detection import Event, Settings, link_causes
+
+S = 30.0
+
+
+def course(me, others, player=1, me_off=()):
+    """Une course simulée : Léo en tête loin devant, moi (voiture 1), puis les voitures `others`
+    (nom, retard, sorties de piste)."""
+    cars = [simulate.Car("Léo Leader", "1", [(S, 0.0), (1000, 0.0)]),
+            simulate.Car("Moi", "42", me, off_track=list(me_off))]
+    cars += [simulate.Car(name, str(10 + i), gaps, off_track=list(off)) for i, (name, gaps, off) in enumerate(others)]
+    header, rows = simulate.generate(simulate.Scenario(cars=cars, player=player, start_s=S))
+    return tr.from_rows(header, rows)
+
+
+def of(doc, kind, car=None):
+    return [e for e in doc["events"] if e["kind"] == kind and (car is None or (e["opponent"] or {}).get("car_idx") == car)]
+
+
+# ---------------------------------------------------------------- N°18 : voiture en difficulté
+
+def test_voiture_qui_sort_un_peu_large_est_un_vrai_depassement():
+    # Rémi, 0,2 s devant, met deux roues dehors 1 s et y perd 0,5 s ; je le passe dans la foulée
+    remi = [(S, 1.8), (400, 1.8), (402.5, 2.3), (1000, 2.3)]
+    doc = events.document(course([(S, 2.0), (1000, 2.0)], [("Rémi Gros", remi, [(400, 401)])]))
+    (over,) = of(doc, "overtake", 2)
+    assert over["counted"] is True and "opponent_in_trouble" not in over["tags"]
+    assert over["caused_by"] is None
+
+
+def test_voiture_en_perdition_reste_en_difficulte():
+    remi = [(S, 1.0), (400, 1.0), (404, 8.0), (1000, 8.0)]   # tête-à-queue : 7 s perdues
+    doc = events.document(course([(S, 2.0), (1000, 2.0)], [("Rémi Gros", remi, [(400, 404)])]))
+    (over,) = of(doc, "overtake", 2)
+    assert over["counted"] is False and "opponent_in_trouble" in over["tags"]
+
+
+def test_seuil_de_la_voiture_en_difficulte_dans_les_reglages():
+    doc = events.document(course([(S, 2.0), (1000, 2.0)], [("Rémi Gros", [(S, 1.0), (1000, 1.0)], [])]))
+    assert doc["settings"]["in_trouble_lost_s"] == 2.0 and doc["settings"]["in_trouble_ratio"] == 0.3
+    assert "start_grace_s" not in doc["settings"]
+    assert {"pressure_gap_s", "pressure_share", "contested_gap_s", "contested_loss_s"} <= set(doc["settings"])
+
+
+# ---------------------------------------------------------------- N°13 : dès le départ
+
+def test_faute_juste_apres_le_depart_detectee():
+    # tête-à-queue 8 s après le départ, avant les 20 s qu'on attendait jusqu'ici
+    me = [(S, 2.0), (S + 8, 2.0), (S + 12, 7.0), (1000, 7.0)]
+    doc = events.document(course(me, [("Rémi Gros", [(S, 20.0), (1000, 20.0)], [])], me_off=[(S + 8, S + 12)]))
+    (inc,) = [e for e in doc["events"] if e["kind"] == "incident" and abs(e["peak_s"] - (S + 8)) < 3]
+    assert "lost_control" in inc["tags"]
+
+
+def test_pas_de_faute_au_demarrage_avant_d_avoir_pris_son_rythme():
+    t = course([(S, 2.0), (1000, 2.0)], [("Rémi Gros", [(S, 20.0), (1000, 20.0)], [])])
+    s = Settings()
+    race = events.find_race(t)
+    from iretro.events.detection import anomalies, at_pace_s
+    paced = at_pace_s(t, t.player, t.index_at(race.start_s), s)
+    assert paced is not None and paced - race.start_s < 5
+    assert all(a["start"] >= paced for a in anomalies(t, race, t.player, s))
+
+
+# ---------------------------------------------------------------- N°15, N°17, N°20 : les causes
+
+def ev(typ, peak, opponent=None, window=None, reaction_=None, tags=()):
+    return Event(typ, peak - 5, peak + 5, peak, 50, opponent=opponent, incident_window=window,
+                 my_reaction=reaction_, tags=list(tags))
+
+
+def test_une_seule_fenetre_autour_de_ma_faute():
+    faute = ev("off_track", 100, window=(100.0, 108.0))
+    pendant = ev("overtaken", 107.5, opponent=3)
+    apres = ev("overtaken", 110.0, opponent=4, tags=["during_my_incident"])   # ancienne fenêtre du montage
+    link_causes([faute, pendant, apres])
+    assert pendant.caused_by is faute and pendant.counted is False
+    assert apres.caused_by is None and apres.counted is True
+
+
+def test_place_gagnee_sur_la_voiture_touchee_fait_partie_du_contact():
+    contact = ev("incident", 100, opponent=2, window=(99.0, 104.0), tags=["probable_contact"])
+    passe = ev("overtake", 103.0, opponent=2, window=(98.0, 103.0), reaction_=reaction.REACTION)
+    autre = ev("overtake", 103.0, opponent=5)   # une autre voiture passée au même moment : rien à voir
+    link_causes([contact, passe, autre])
+    assert passe.caused_by is contact and passe.my_reaction == reaction.CONTACT and passe.counted is False
+    assert autre.caused_by is None and autre.counted is True
+
+
+def test_place_gagnee_sur_la_voiture_touchee_sans_qu_elle_soit_en_perdition():
+    contact = ev("incident", 100, opponent=2, window=(99.0, 104.0), tags=["probable_contact"])
+    passe = ev("overtake", 102.0, opponent=2)
+    link_causes([contact, passe])
+    assert passe.caused_by is contact and passe.counted is False
+
+
+def test_reaction_inconnue_comme_une_reaction():
+    evite = ev("avoidance", 100, opponent=2, window=(100.0, 104.0), reaction_=None)
+    passe_moi = ev("overtaken", 103.0, opponent=3)   # je lève (sans qu'on puisse le mesurer), Inès passe
+    link_causes([evite, passe_moi])
+    assert passe_moi.caused_by is evite and passe_moi.counted is False
+
+
+# ---------------------------------------------------------------- N°19 : dégâts après un contact
+
+def test_degats_notes_apres_un_contact():
+    # je touche Rémi en perdition, puis je reste lent (voiture abîmée) pendant plus de 20 s
+    me = [(S, 1.2), (400.6, 1.2), (404, 7.0), (430, 10.0), (1000, 10.0)]
+    remi = [(S, 1.0), (400, 1.0), (404, 8.0), (1000, 8.0)]
+    doc = events.document(course(me, [("Rémi Gros", remi, [(400, 404)])], me_off=[(400.6, 404)]))
+    (inc,) = [e for e in doc["events"] if e["kind"] == "incident" and abs(e["peak_s"] - 400) < 3]
+    assert {"probable_contact", "damage"} <= set(inc["tags"])
+    assert inc["details"]["pace_after_pct"] < 93
+
+
+def test_events_json_1_5_lu_tel_quel_et_a_refaire():
+    from iretro.formats import EVENTS
+    doc = EVENTS.check({"format": "iretro.events", "version": "1.5", "sources": ["replay"], "laps": [],
+                        "settings": {"start_grace_s": 20.0},
+                        "events": [{"id": "e01", "kind": "overtake", "counted": False, "my_reaction": None}]})
+    assert doc["events"][0]["counted"] is False and EVENTS.version == "1.6"
