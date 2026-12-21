@@ -1,4 +1,5 @@
-"""Actions de la page « Analyses » : lancer l'analyse maintenant, l'arrêter, régler celle de chaque nuit.
+"""Actions de la page « Analyses » : lancer l'analyse maintenant, l'arrêter, régler celle de chaque nuit,
+supprimer toutes les analyses pour les refaire.
 
 Le serveur local (`POST /api/analyses/...`) les appelle ; elles ne lancent jamais iRacing elles-mêmes :
 elles démarrent `python -m iretro.lot` dans un processus à part (celui du lot du soir, avec son
@@ -9,13 +10,15 @@ Bibliothèque standard seulement ; `spawn`, `sim_open` et `apply_schedule` s'inj
 """
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
 
-from . import analyses_view, lot, planification
+from . import analyses_view, course_data, lot, planification
+from .formats import ANALYSE, CIRCUIT, COURSE, DRIVING, EVENTS, MOMENTS, POSITIONS
 
 
 class ActionError(Exception):
@@ -119,3 +122,70 @@ def save_settings(root: Path, body: dict, *, apply_schedule: Callable[[dict], No
         except planification.PlanificationError as e:
             raise ActionError(500, str(e)) from e
     return analyses_view.write_settings(root, settings)
+
+
+# ---------------------------------------------------------------- supprimer toutes les analyses
+# Ce que l'analyse calcule et sait refaire seule, à partir de ce qui est gardé (le replay archivé, sa
+# trace, les vidéos) : les moments, les événements, les données de la course, l'analyse de
+# performance et le pilotage par virage. Tout le reste est gardé, voir docs/api.md.
+RESULT_FILES = tuple(f.filename for f in (MOMENTS, EVENTS, COURSE, POSITIONS, CIRCUIT, ANALYSE, DRIVING))
+WEEKS_DIR = "semaines"   # bilans des semaines, refaits à partir des courses
+VIDEOS_DIR = "videos"     # résumés montés (common.videos_dir), refaits à partir des vidéos filmées
+RESET_ANSWER = "hamilton"   # « Qui a gagné le championnat du monde de F1 2021 ? » : clin d'œil voulu par Quentin
+
+
+def answer_ok(answer: object) -> bool:
+    """La réponse tapée pour confirmer, sans tenir compte de la casse ni des espaces (« Lewis Hamilton » aussi)."""
+    if not isinstance(answer, str):
+        return False
+    text = "".join(answer.split()).lower()
+    return text in (RESET_ANSWER, "lewis" + RESET_ANSWER)
+
+
+def reset(root: Path, body: dict, *, replays: list[tuple[str, float]]) -> dict:
+    """Supprime les résultats d'analyse des courses dont le replay est encore là et les remet à
+    analyser : elles repartent dans « À analyser », pour la prochaine analyse (bouton ou nuit).
+    Le résumé monté (`videos/<course>.mp4`) est supprimé aussi : refait à partir des vidéos filmées,
+    sinon la reprise le croirait à jour et ne filmerait pas les nouveaux moments. Les vidéos filmées,
+    les replays archivés, les traces, la télémétrie, le verdict d'iRacing, le découpage des circuits et
+    les réglages sont gardés ; la prochaine analyse les réutilise au lieu de tout refilmer.
+    Le verrou du lot est pris le temps de la suppression : aucune analyse ne démarre pendant ce temps."""
+    if not answer_ok(body.get("answer")):
+        raise ActionError(422, "Ce n'est pas la bonne réponse : rien n'a été supprimé.")
+    (root / "lot").mkdir(parents=True, exist_ok=True)
+    try:
+        lock = lot.Verrou(root / "lot" / "lot.verrou").__enter__()
+    except SystemExit:
+        raise ActionError(409, "Une analyse est en cours : arrête-la ou attends la fin, puis recommence.") from None
+    try:
+        state_file = root / "lot" / "etat.json"
+        state = lot.charger_etat(state_file)
+        names = analyses_view.resettable(root, state, replays)
+        if not names:
+            raise ActionError(409, "Aucune course analysée à supprimer.")
+        # L'état d'abord : si une suppression échoue ensuite, les courses sont déjà à refaire
+        # (la prochaine analyse recalcule ce qui reste), jamais marquées faites sans leurs résultats.
+        for name in names:
+            state["replays"][name] = {"essais": 0, "etapes": {}}   # comme un replay jamais vu : repris quelle que soit sa date
+        lot.sauver_etat(state_file, state)
+        failed = []
+        for name in names:
+            stem = Path(name).stem
+            targets = [root / "courses" / stem / f for f in RESULT_FILES] + [root / VIDEOS_DIR / f"{stem}.mp4"]
+            for target in targets:
+                try:
+                    target.unlink(missing_ok=True)
+                except OSError:
+                    failed.append(target.name)
+        shutil.rmtree(root / WEEKS_DIR, ignore_errors=True)
+    finally:
+        try:
+            if (root / "courses").is_dir():
+                course_data.update_index(root / "courses")   # sans les courses remises à analyser
+        except Exception:  # noqa: BLE001 - l'index se refait à la prochaine extraction
+            pass
+        lock.__exit__(None, None, None)
+    if failed:
+        raise ActionError(500, f"{len(failed)} fichiers n'ont pas pu être supprimés (ouverts ailleurs ?) ; "
+                               "les courses seront quand même refaites à la prochaine analyse.")
+    return {"reset": len(names)}

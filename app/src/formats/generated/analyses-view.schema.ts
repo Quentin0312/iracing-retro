@@ -68,6 +68,10 @@ export interface AnalysesViewDoc {
     [k: string]: unknown | undefined;
   }[];
   /**
+   * Courses que « Supprimer toutes les analyses » remettrait à analyser : déjà passées par l'analyse et dont le replay est encore dans le dossier d'iRacing (depuis 1.3).
+   */
+  resettable: number;
+  /**
    * L'analyse de chaque nuit.
    */
   auto: {
