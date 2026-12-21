@@ -82,8 +82,10 @@ export function VideoPlayer({ label, segments, seek = null, onTime, overlay, con
     observer.observe(bar);
     return () => observer.disconnect();
   }, [hasSegment]);
-  // Saut à faire dès que le fichier du morceau est chargé (changement de clip).
-  const pending = useRef<{ t: number; play: boolean } | null>(null);
+  // Saut demandé, pas encore fait. Il se fait une fois le morceau affiché : tout de suite si son fichier
+  // est déjà chargé (la prise unique : tous les passages dans un même fichier), sinon à son chargement.
+  const pending = useRef<{ index: number; t: number; play: boolean } | null>(null);
+  const [jump, setJump] = useState(0);
   const lastT = useRef<number | null>(segments[0]?.from ?? null);
   const segment = segments[index];
 
@@ -96,85 +98,100 @@ export function VideoPlayer({ label, segments, seek = null, onTime, overlay, con
     [onTime],
   );
 
+  /** Demande un saut dans un morceau ; `applyJump` le fait dès que possible. */
+  const jumpTo = useCallback((target: number, t: number, play: boolean) => {
+    pending.current = { index: target, t, play };
+    setIndex(target);
+    setJump((n) => n + 1);
+  }, []);
+
+  /** Fait le saut demandé, si le fichier de son morceau est affiché et chargé. */
+  const applyJump = () => {
+    const video = videoRef.current;
+    const target = pending.current;
+    if (!video || !segment || !target || target.index !== index || video.readyState < HTMLMediaElement.HAVE_METADATA) return;
+    pending.current = null;
+    video.currentTime = Math.max(0, target.t - segment.videoStart);
+    report(target.t);
+    if (target.play) void video.play().catch(() => setPlaying(false));
+    else video.pause();
+    setPlaying(target.play);
+  };
+
   /** Va à l'instant t (secondes de session) : change de morceau si besoin. */
   const goTo = useCallback(
     (t: number, play: boolean) => {
       const target = segmentFor(segments, t);
-      if (target === null) return;
-      const s = segments[target];
-      if (!s) return;
+      const s = target === null ? undefined : segments[target];
+      if (target === null || !s) return;
       const clamped = Math.min(Math.max(t, s.from), s.to - 0.05);
-      const video = videoRef.current;
-      if (target !== index || !video || video.readyState < 1) {
-        pending.current = { t: clamped, play };
-        setIndex(target);
-        report(clamped);
-        return;
-      }
-      video.currentTime = clamped - s.videoStart;
+      jumpTo(target, clamped, play);
       report(clamped);
-      if (play) void video.play().catch(() => setPlaying(false));
     },
-    [segments, index, report],
+    [segments, jumpTo, report],
   );
+
+  /** Fin du morceau en cours : le suivant, ou l'arrêt à la fin du dernier. */
+  const finishSegment = useCallback(() => {
+    const next = segments[index + 1];
+    if (next) {
+      jumpTo(index + 1, next.from, true);
+      report(next.from);
+      return;
+    }
+    videoRef.current?.pause();
+    const s = segments[index];
+    if (s) report(s.to);
+  }, [segments, index, jumpTo, report]);
 
   // Nouvelle liste (Résumé ou Course entière) : on reste au même instant de la course si possible.
   useEffect(() => {
     const t = lastT.current;
     const target = t === null ? 0 : (segmentFor(segments, t) ?? 0);
     const s = segments[target];
-    pending.current = s ? { t: t === null ? s.from : Math.min(Math.max(t, s.from), s.to - 0.05), play: false } : null;
-    setIndex(target);
+    if (s) jumpTo(target, t === null ? s.from : Math.min(Math.max(t, s.from), s.to - 0.05), false);
+    else {
+      pending.current = null;
+      setIndex(target);
+    }
     setPlaying(false);
-  }, [segments]);
+  }, [segments, jumpTo]);
 
   // Demande de saut venue de la page.
   const seekKey = seek?.key;
   useEffect(() => {
+    // un ordre donné au lecteur (la vidéo est un objet extérieur à React), pas un état déduit d'un autre
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (seek) goTo(seek.t, true);
     // seulement quand une nouvelle demande arrive
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seekKey]);
 
-  // Pendant la lecture : le temps de session à chaque image, et le passage au clip suivant.
+  // Le saut demandé, une fois le bon morceau affiché.
+  useEffect(() => {
+    applyJump();
+    // seulement quand un nouveau saut est demandé
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jump]);
+
+  // Pendant la lecture : le temps de session à chaque image, et le passage au morceau suivant.
   useEffect(() => {
     if (!playing) return undefined;
     let frame = 0;
     const tick = () => {
       const video = videoRef.current;
       const s = segments[index];
-      if (video && s) {
+      // Un saut en attente : la vidéo montre encore l'instant d'avant, on n'en tire rien.
+      if (video && s && !video.paused && pending.current === null) {
         const t = s.videoStart + video.currentTime;
-        if (t >= s.to) {
-          const next = segments[index + 1];
-          if (next) {
-            pending.current = { t: next.from, play: true };
-            setIndex(index + 1);
-            report(next.from);
-            return;
-          }
-          video.pause();
-          report(s.to);
-          return;
-        }
-        report(t);
+        if (t >= s.to) finishSegment();
+        else report(t);
       }
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, index, segments, report]);
-
-  const onLoaded = () => {
-    const video = videoRef.current;
-    const s = segments[index];
-    if (!video || !s) return;
-    const target = pending.current ?? { t: s.from, play: false };
-    pending.current = null;
-    video.currentTime = Math.max(0, target.t - s.videoStart);
-    report(target.t);
-    if (target.play) void video.play().catch(() => setPlaying(false));
-  };
+  }, [playing, index, segments, report, finishSegment]);
 
   const toggle = () => {
     const video = videoRef.current;
@@ -234,7 +251,7 @@ export function VideoPlayer({ label, segments, seek = null, onTime, overlay, con
           preload="metadata"
           playsInline
           aria-label={label}
-          onLoadedMetadata={onLoaded}
+          onLoadedMetadata={applyJump}
           onPlay={() => {
             setPlaying(true);
             onPlayingChange?.(true);
@@ -245,7 +262,11 @@ export function VideoPlayer({ label, segments, seek = null, onTime, overlay, con
           }}
           onSeeked={() => {
             const video = videoRef.current;
-            if (video && video.paused) report(segment.videoStart + video.currentTime);
+            if (video && video.paused && pending.current === null) report(segment.videoStart + video.currentTime);
+          }}
+          // Le fichier s'arrête avant la fin prévue du morceau : on enchaîne quand même.
+          onEnded={() => {
+            if (videoRef.current?.ended && pending.current === null) finishSegment();
           }}
           onClick={toggle}
         />
