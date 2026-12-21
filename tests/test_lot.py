@@ -488,6 +488,8 @@ code = lot.lancer([sys.executable, "-c", sys.argv[2], str(racine / "etape.txt")]
 
 
 @pytest.mark.windows
+@pytest.mark.skipif(sys.prefix != sys.base_prefix,
+                    reason="le python.exe d'un venv est un lanceur : il donne sa propre console cachée au vrai Python")
 def test_lot_sans_console_arrete_l_etape_proprement_sans_fenetre(tmp_path):
     # Le lot lancé sans console (pythonw, session sans terminal) : l'étape tourne dans une console
     # cachée, et le bouton Arrêter la prévient quand même par CTRL+BREAK (arrêt propre, pas net).
@@ -546,6 +548,77 @@ def test_lot_arrete_remet_la_course_comme_avant_et_n_eteint_pas(tmp_path, monkey
     assert e["replays"] == {"deja.rpy": avant}       # remise comme avant (et pas d'essai compté)
     assert "neuve.rpy" not in e["replays"]          # jamais commencée
     assert eteint == [] and not lot.fichier_arret().exists() and not (lot.dossier_lot() / "lot.verrou").exists()
+
+
+def test_course_ancienne_arretee_reste_a_analyser(tmp_path, monkeypatch):
+    import iretro.ecran_capture as ec
+    import iretro.fermeture as f
+    rdir = tmp_path / "replay"
+    rdir.mkdir()
+    ancien = rdir / "ancien.rpy"
+    ancien.write_bytes(b"x")
+    os.utime(ancien, (1_000_000_000, 1_000_000_000))      # bien avant minuit
+    monkeypatch.setenv("IRETRO_REPLAY_DIR", str(rdir))
+    monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
+    (tmp_path / "sorties" / "lot").mkdir(parents=True)
+    monkeypatch.setattr(lot, "attendre_sim_ferme", lambda s: True)
+    monkeypatch.setattr(lot, "espace_libre_go", lambda: 1000.0)
+    monkeypatch.setattr(f, "fermer_iracing", lambda *a, **k: [])
+    monkeypatch.setattr(ec, "restaurer", lambda *a, **k: None)
+
+    def arret(cmd, delai):
+        lot.fichier_arret().write_text("")
+        return lot.CODE_ARRETE
+    monkeypatch.setattr(lot, "lancer", arret)
+    assert lot.main(["--replay", "ancien"]) == 3
+    e = batch_state.load_state(lot.dossier_lot() / "etat.json")
+    assert batch_state.select([("ancien.rpy", 1_000_000_000)], e, batch_state.since(e, time.time())) == ["ancien.rpy"]
+
+
+def test_lot_d_un_seul_replay_date_le_lot_sans_cacher_les_autres(tmp_path, monkeypatch):
+    import iretro.ecran_capture as ec
+    import iretro.fermeture as f
+    rdir = tmp_path / "replay"
+    rdir.mkdir()
+    for n in ("a.rpy", "b.rpy"):
+        (rdir / n).write_bytes(b"x")
+    os.utime(rdir / "b.rpy", (time.time() - 600, time.time() - 600))
+    monkeypatch.setenv("IRETRO_REPLAY_DIR", str(rdir))
+    monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
+    (tmp_path / "sorties" / "lot").mkdir(parents=True)
+    monkeypatch.setattr(lot, "attendre_sim_ferme", lambda s: True)
+    monkeypatch.setattr(lot, "espace_libre_go", lambda: 1000.0)
+    monkeypatch.setattr(f, "fermer_iracing", lambda *a, **k: [])
+    monkeypatch.setattr(ec, "restaurer", lambda *a, **k: None)
+    monkeypatch.setattr(lot, "traiter", lambda nom, src, etat, a, sauver=None: etat["replays"].setdefault(nom, {"statut": "fait"}))
+    assert lot.main(["--replay", "a"]) == 0
+    e = batch_state.load_state(lot.dossier_lot() / "etat.json")
+    assert e["dernier_lot"] is not None
+    assert batch_state.select([("b.rpy", time.time() - 600)], e, batch_state.since(e, time.time())) == ["b.rpy"]
+
+
+def test_rattrapage_saute_les_courses_de_ce_lot(tmp_path, monkeypatch):
+    vues = []
+    monkeypatch.setattr(lot, "rattraper_une", lambda nom, e: vues.append(nom))
+    lot.rattraper_extractions({"replays": {"a.rpy": {}, "b.rpy": {}}}, {"a.rpy"})
+    assert vues == ["b.rpy"]
+
+
+def test_duree_cumule_les_essais(tmp_path, monkeypatch):
+    import types
+    import iretro.fermeture as f
+    monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
+    monkeypatch.setattr(f, "fermer_iracing", lambda *a, **k: [])
+    (tmp_path / "sorties" / "lot").mkdir(parents=True)
+    monkeypatch.setattr(lot, "lancer", lambda cmd, d: 0)
+    monkeypatch.setattr(lot, "a_compresser", lambda d: False)
+    monkeypatch.setattr(lot, "course_filmee", lambda d: True)
+    monkeypatch.setattr(lot, "extraire", lambda n: lot.ECHEC)
+    src = tmp_path / "r.rpy"
+    src.write_bytes(b"x")
+    a = types.SimpleNamespace(avant_lot=set(), sans_course_entiere=False, camera_course="Chase", score_min=None, duree_max_h=1)
+    e = etat(**{"r.rpy": {"essais": 1, "statut": "echec", "duree_min": 40.0, "etapes": {}}})
+    assert lot.traiter("r.rpy", src, e, a)["duree_min"] >= 40.0
 
 
 def test_arret_pendant_une_etape_de_donnees_ne_compte_pas_d_echec(tmp_path, monkeypatch):

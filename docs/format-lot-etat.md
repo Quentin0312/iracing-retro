@@ -22,7 +22,8 @@ après chaque étape (`essai.json` à la place pour un essai court, même format
 ```
 
 - `dernier_lot` : début du dernier lot complet (heure locale, sans fuseau) ; un replay modifié
-  depuis est « nouveau ». `null` avant le premier lot (on prend alors depuis minuit).
+  depuis est « nouveau ». Après un lot d'un seul replay (`--replay`), la date avance jusqu'au plus ancien
+  replay nouveau resté en attente (ou au début du lot s'il n'en reste aucun). `null` avant le premier lot (on prend alors depuis minuit).
 - `statut` : `en_cours`, `fait`, `echec` (retenté au lot suivant tant qu'il reste des essais,
   réglage `[lot] max_essais`), `abandonne`. `erreur` : la cause du dernier échec.
 - `etapes` : `ok`, `echec`, `ignoree` (sans objet) ; `module absent` ne s'écrit plus, mais un état

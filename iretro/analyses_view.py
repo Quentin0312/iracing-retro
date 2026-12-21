@@ -230,7 +230,7 @@ def build(root: Path, now: datetime | None = None, *, replays: list[tuple[str, f
     history = [{"night": n, "races": sorted(r, key=lambda x: str(x["date"]))} for n, r in sorted(nights.items(), reverse=True)[:MAX_NIGHTS]]
 
     free_gb = round(free / 1e9, 1)
-    return {"format": FORMAT, "version": VERSION, "generated_at": now.isoformat(timespec="seconds"), "can_run": can_run,
+    return {"format": FORMAT, "version": VERSION, "generated_at": now.isoformat(timespec="seconds"), "can_run": can_run and running is None,
             "disk": {"free_gb": free_gb, "races_left": course_capacity(root, free_gb)},
             "running": running, "queue": queue,
             "auto": {**settings, "next_run": scheduled.isoformat(timespec="seconds") if scheduled else None,

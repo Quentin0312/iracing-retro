@@ -97,6 +97,13 @@ def test_analyse_en_cours_exclue_de_la_file(root):
     assert view["queue"][0]["ready_at"] == "2026-12-20T22:00:00"   # après celle qui tourne
 
 
+def test_bouton_analyser_inactif_pendant_une_analyse(root):
+    assert analyses_view.build(root, NOW, replays=REPLAYS, free_bytes=10**12, can_run=True)["can_run"] is True
+    (root / "lot" / "lot.verrou").write_text(str(os.getpid()))
+    view = valid(analyses_view.build(root, NOW, replays=REPLAYS, free_bytes=10**12, can_run=True))
+    assert view["running"] is not None and view["can_run"] is False
+
+
 def test_sans_verrou_rien_ne_tourne(root):
     etat(root, **{"rf_1600_oulton_park8.rpy": {"statut": "en_cours", "essais": 1, "dernier_essai": "2026-12-20T20:50:00"}})
     view = valid(analyses_view.build(root, NOW, replays=REPLAYS, free_bytes=10**12))
