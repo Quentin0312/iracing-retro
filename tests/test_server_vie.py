@@ -36,8 +36,9 @@ def test_s_arrete_quand_la_fenetre_disparait(tmp_path):
     srv = server.make_server(tmp_path, 0)
     tourne = threading.Thread(target=srv.serve_forever, daemon=True)
     tourne.start()
-    vivant = iter([True, False])
-    surveillant = server.watch_parent(srv, 12345, interval_s=0.01, alive=lambda pid: next(vivant))
+    fin = threading.Event()
+    surveillant = server.watch_parent(srv, 12345, wait=fin.wait)
+    fin.set()
     surveillant.join(timeout=5)
     tourne.join(timeout=5)
     srv.server_close()
@@ -53,3 +54,44 @@ def test_journal_dans_les_sorties_et_rotation(tmp_path, monkeypatch):
     logs = tmp_path / "logs"
     assert (logs / "serveur.1.log").read_text(encoding="utf-8").startswith("x")
     assert (logs / "serveur.log").read_text(encoding="utf-8") == "nouveau\n"
+
+
+def test_surveillance_du_vrai_processus_parent(tmp_path):
+    """Un vrai processus qui se termine : la surveillance rend la main (handle sous Windows)."""
+    import subprocess
+    import sys
+    enfant = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(0.5)"])
+    attendre = server.parent_watcher(enfant.pid, interval_s=0.05)
+    t = threading.Thread(target=attendre, daemon=True)
+    t.start()
+    enfant.wait()
+    t.join(timeout=10)
+    assert not t.is_alive()
+
+
+def test_aucun_autre_site_ne_lit_le_serveur(tmp_path):
+    """Pas d'en-tête CORS ; adresse autre que la machine refusée ; origine « null » refusée."""
+    import urllib.error
+    import urllib.request
+    srv = server.make_server(tmp_path, 0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        with urllib.request.urlopen(f"{base}/api/races") as r:
+            assert r.status == 200 and r.headers.get("Access-Control-Allow-Origin") is None
+        autre = urllib.request.Request(f"{base}/api/races", headers={"Host": "pirate.example:80"})
+        try:
+            urllib.request.urlopen(autre)
+            raise AssertionError("Host étranger accepté")
+        except urllib.error.HTTPError as e:
+            assert e.code == 403
+        nul = urllib.request.Request(f"{base}/api/analyses/run", data=b"{}", method="POST",
+                                     headers={"Content-Type": "application/json", "Origin": "null"})
+        try:
+            urllib.request.urlopen(nul)
+            raise AssertionError("origine null acceptée")
+        except urllib.error.HTTPError as e:
+            assert e.code == 403
+    finally:
+        srv.shutdown()
+        srv.server_close()

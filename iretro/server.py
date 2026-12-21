@@ -107,8 +107,6 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(length))
-        # L'interface chargée depuis un fichier (Electron) a pour origine « null ».
-        self.send_header("Access-Control-Allow-Origin", "*")
         for k, v in (extra or {}).items():
             self.send_header(k, v)
         self.end_headers()
@@ -128,6 +126,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):  # noqa: N802
         path = unquote(urlsplit(self.path).path)
+        if not self._local_host():
+            return self._error(403, "adresse refusée")
         try:
             if path == "/api/races":
                 return self._json(race_list(self.root))
@@ -148,12 +148,18 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass  # le lecteur vidéo a coupé la connexion (on a avancé dans la vidéo) : normal
 
-    # Les actions viennent de la page de l'appli, jamais d'un autre site : origine locale (ou fichier,
-    # pour Electron), contenu JSON, adresse de la machine elle-même.
+    # L'interface est servie par le serveur lui-même (ou relayée par Vite en développement) : aucune
+    # autre page n'a à le lire. Pas d'en-tête CORS, donc un site ouvert dans un navigateur ne peut
+    # lire aucune réponse ; et l'adresse demandée doit être la machine elle-même (contre le
+    # « DNS rebinding », où un site se fait passer pour 127.0.0.1).
+    def _local_host(self) -> bool:
+        return (self.headers.get("Host") or "").rsplit(":", 1)[0] in ("127.0.0.1", "localhost")
+
+    # Les actions viennent de la page de l'appli, jamais d'un autre site : origine locale, contenu
+    # JSON, adresse de la machine elle-même.
     def _allowed(self) -> bool:
         origin = self.headers.get("Origin")
-        host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
-        return host in ("127.0.0.1", "localhost") and (origin is None or origin == "null" or bool(LOOPBACK.match(origin)))
+        return self._local_host() and (origin is None or bool(LOOPBACK.match(origin)))
 
     def do_OPTIONS(self):  # noqa: N802
         if not self._allowed():
@@ -302,15 +308,37 @@ def bind(root: Path, port: int, fallback: bool = False, **actions) -> ThreadingH
         return make_server(root, 0, **actions)
 
 
-def watch_parent(server: ThreadingHTTPServer, pid: int, interval_s: float = 2.0, alive=None) -> threading.Thread:
+def parent_watcher(pid: int, interval_s: float = 2.0):
+    """Une fonction qui rend la main quand le processus `pid` se termine. Sous Windows, un handle
+    ouvert tout de suite et attendu : tant qu'il est ouvert, Windows ne redonne pas ce numéro à un
+    autre processus (un simple test du numéro croirait la fenêtre encore là). Ailleurs, le signal 0."""
+    if sys.platform == "win32":
+        import ctypes
+        k32 = ctypes.windll.kernel32
+        handle = k32.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+        if not handle:
+            return lambda: None                           # déjà terminé
+        def wait():
+            try:
+                k32.WaitForSingleObject(handle, 0xFFFFFFFF)  # INFINITE
+            finally:
+                k32.CloseHandle(handle)
+        return wait
+    from .filet import pid_vivant
+
+    def poll():
+        while pid_vivant(pid):
+            time.sleep(interval_s)
+    return poll
+
+
+def watch_parent(server: ThreadingHTTPServer, pid: int, wait=None) -> threading.Thread:
     """Arrête le serveur dès que le processus `pid` (la fenêtre de l'appli) n'existe plus : rien ne
     reste en arrière-plan si la fenêtre plante ou est tuée sans avoir pu l'arrêter."""
-    from .filet import pid_vivant
-    alive = alive or pid_vivant
+    wait = wait or parent_watcher(pid)
 
     def run():
-        while alive(pid):
-            time.sleep(interval_s)
+        wait()
         server.shutdown()
 
     t = threading.Thread(target=run, name="parent", daemon=True)
