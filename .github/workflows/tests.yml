@@ -155,6 +155,8 @@ jobs:
       - name: Le serveur de l'appli installée répond
         working-directory: app/release/win-unpacked/resources/runtime/code
         shell: bash
+        env:
+          IRETRO_CONFIG_DIR: ${{ runner.temp }}/reglages
         run: |
           ../python/python.exe -u -m iretro.server --port-libre --pret-json --dossier "$RUNNER_TEMP/sorties" > "$RUNNER_TEMP/serveur.txt" 2>&1 &
           pid=$!
