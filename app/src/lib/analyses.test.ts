@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCapacity, formatClock, formatDisk, formatLaunchTime, formatNextRun, formatNight, formatReadyIn, formatStep, isResetAnswer, nightLines, raceLabel, resetText } from './analyses';
+import { formatCapacity, formatClock, formatDisk, formatLaunchTime, formatNextRun, formatNight, formatReadyIn, formatStep, isResetAnswer, nightLines, raceLabel } from './analyses';
 
 const NOW = new Date('2026-12-20T21:00:00');
 const plain = (text: string) => text.replaceAll('\u00a0', ' ');
@@ -85,15 +85,9 @@ describe('formatStep', () => {
   });
 });
 
-describe('Supprimer toutes les analyses', () => {
+describe('Supprimer toutes les données', () => {
   it('accepte Hamilton sans tenir compte de la casse ni des espaces', () => {
     for (const answer of ['Hamilton', ' hamilton ', 'HAMILTON', 'Ham ilton', 'Lewis Hamilton']) expect(isResetAnswer(answer)).toBe(true);
     for (const answer of ['Verstappen', '', 'Hamiltonn', 'Hamil']) expect(isResetAnswer(answer)).toBe(false);
-  });
-  it('dit combien de courses repartent et ce qui est gardé', () => {
-    expect(resetText(14)).toBe(
-      'Les résultats et les rétrospectives montées des 14 courses encore sur le PC sont supprimés ; elles reviennent dans « À analyser ». Les vidéos filmées, les réglages et les autres courses sont gardés.',
-    );
-    expect(resetText(1)).toMatch(/^Les résultats et les rétrospectives montées de la course encore sur le PC sont supprimés ; elle revient/);
   });
 });

@@ -166,11 +166,6 @@
         ]
       }
     },
-    "resettable": {
-      "type": "integer",
-      "minimum": 0,
-      "description": "Courses que « Supprimer toutes les analyses » remettrait à analyser : déjà passées par l'analyse et dont le replay est encore dans le dossier d'iRacing (depuis 1.3)."
-    },
     "auto": {
       "type": "object",
       "description": "L'analyse de chaque nuit.",
@@ -283,7 +278,6 @@
     "disk",
     "running",
     "queue",
-    "resettable",
     "auto",
     "history"
   ]

@@ -3,7 +3,7 @@
 // l'heure où chacune sera prête, « Tout analyser maintenant » et « Éteindre le PC à la fin ») ;
 // « Analyse automatique » (réglage appliqué sans bouton Enregistrer) ; « Historique », une ligne par nuit.
 // L'analyse en cours dit son étape réelle (« Filmage dans iRacing ») et s'arrête par « Arrêter l'analyse », demandés par Quentin le 20/12.
-// « Supprimer toutes les analyses » (demandé le 21/12, pour tout refaire) se confirme en répondant à une question, comme sur GitHub.
+// « Supprimer toutes les données » (remise à zéro demandée le 21/12) se confirme en répondant à une question, comme sur GitHub.
 import { useMemo, useState } from 'react';
 import { Button, Card, Checkbox, ConfirmDialog, DataTable, EmptyState, Grid, Icon, Inline, PageHeader, ProgressBar, Select, Stack, Stat, StatRow } from '@/components';
 import { postAction, useAnalyses } from '@/lib/api';
@@ -20,7 +20,6 @@ import {
   nightLines,
   raceLabel,
   RESET_QUESTION,
-  resetText,
   type AnalysesView,
 } from '@/lib/analyses';
 
@@ -163,8 +162,8 @@ export function AnalysesPage() {
       <Card
         title="Historique"
         action={
-          <Button disabled={!canLaunch || view.resettable === 0} onClick={() => setAskingReset(true)}>
-            Supprimer toutes les analyses
+          <Button disabled={!canLaunch} onClick={() => setAskingReset(true)}>
+            Supprimer toutes les données
           </Button>
         }
       >
@@ -207,17 +206,16 @@ export function AnalysesPage() {
       )}
       {askingReset && (
         <ConfirmDialog
-          title="Supprimer toutes les analyses"
-          confirmLabel="Supprimer"
+          title="Supprimer toutes les données"
+          confirmLabel="Tout supprimer"
           challenge={{ question: RESET_QUESTION, accepts: isResetAnswer }}
           onCancel={() => setAskingReset(false)}
           onConfirm={(_, answer) => {
             setAskingReset(false);
             void act('/api/analyses/reset', { answer });
           }}
-        >
-          {resetText(view.resettable)}
-        </ConfirmDialog>
+        
+/>
       )}
       {asking && (
         <ConfirmDialog

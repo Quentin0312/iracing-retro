@@ -131,14 +131,13 @@ test('pendant l’arrêt, le bouton attend et la barre le dit', async ({ page })
   await expectCapture(page, 'analyses-arret-en-cours.png', test.info());
 });
 
-test('Supprimer toutes les analyses demande la bonne réponse, puis l’envoie', async ({ page }) => {
+test('Supprimer toutes les données demande la bonne réponse, puis l’envoie', async ({ page }) => {
   const { posts } = await openAnalyses(page, { ...read(), running: null });
-  await page.getByRole('button', { name: 'Supprimer toutes les analyses' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Supprimer toutes les analyses' });
-  await expect(dialog).toContainText('Les résultats et les rétrospectives montées des 8 courses encore sur le PC');
-  const answer = dialog.getByRole('textbox', { name: /qui a gagné le championnat du monde de F1 2021/ });
+  await page.getByRole('button', { name: 'Supprimer toutes les données' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Supprimer toutes les données' });
+  const answer = dialog.getByRole('textbox', { name: /Qui a gagné le championnat du monde de F1 2021/ });
   await expect(answer).toBeFocused();
-  const confirm = dialog.getByRole('button', { name: 'Supprimer' });
+  const confirm = dialog.getByRole('button', { name: 'Tout supprimer' });
   await expect(confirm).toBeDisabled();
   await answer.fill('Verstappen');
   await expect(confirm).toBeDisabled();
@@ -150,10 +149,7 @@ test('Supprimer toutes les analyses demande la bonne réponse, puis l’envoie',
   await expect.poll(() => posts).toEqual([{ url: '/api/analyses/reset', body: { answer: ' hamilton ' } }]);
 });
 
-test('rien à supprimer, ou une analyse en cours : le bouton attend', async ({ page }) => {
+test('pendant une analyse, Supprimer toutes les données attend', async ({ page }) => {
   await openAnalyses(page);
-  await expect(page.getByRole('button', { name: 'Supprimer toutes les analyses' })).toBeDisabled();
-  await page.unrouteAll();
-  await openAnalyses(page, { ...read(), running: null, resettable: 0 });
-  await expect(page.getByRole('button', { name: 'Supprimer toutes les analyses' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Supprimer toutes les données' })).toBeDisabled();
 });

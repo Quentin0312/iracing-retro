@@ -20,7 +20,7 @@ from . import lot
 from .formats import ANALYSIS_SETTINGS, INDEX
 
 FORMAT = "iretro.analyses-view"
-VERSION = "1.3"   # 1.1 : running.step, l'étape réelle du lot ; 1.2 : running.stopping ; 1.3 : resettable
+VERSION = "1.2"   # 1.1 : running.step, l'étape réelle du lot ; 1.2 : running.stopping
 DEFAULT_DURATION_MIN = 35.0    # tant qu'aucune course n'a été analysée sur ce PC
 MAX_NIGHTS = 10                # nuits gardées dans l'historique
 SAMPLE_COURSES = 20            # courses mesurées pour estimer la place d'une course
@@ -129,16 +129,6 @@ def failure_reason(entry: dict) -> str:
     return "unknown"
 
 
-def resettable(root: Path, state: dict, replays: list[tuple[str, float]] | None) -> list[str]:
-    """Les replays que « Supprimer toutes les analyses » remet à analyser : ceux déjà passés par
-    l'analyse (une entrée dans lot/etat.json ou un dossier de course) et encore présents dans le
-    dossier des replays d'iRacing. Une course dont le replay n'y est plus n'est pas touchée : elle ne
-    pourrait pas être refaite."""
-    courses = Path(root) / "courses"
-    return [name for name, _ in sorted(replays or [], key=lambda r: r[1])
-            if name in state["replays"] or (courses / Path(name).stem).is_dir()]
-
-
 def course_capacity(root: Path, free_gb: float) -> int | None:
     """Combien de courses tiennent encore sur le disque, d'après la taille des dernières analysées."""
     courses = root / "courses"
@@ -243,7 +233,7 @@ def build(root: Path, now: datetime | None = None, *, replays: list[tuple[str, f
     free_gb = round(free / 1e9, 1)
     return {"format": FORMAT, "version": VERSION, "generated_at": now.isoformat(timespec="seconds"), "can_run": can_run,
             "disk": {"free_gb": free_gb, "races_left": course_capacity(root, free_gb)},
-            "running": running, "queue": queue, "resettable": len(resettable(root, state, replays)),
+            "running": running, "queue": queue,
             "auto": {**settings, "next_run": scheduled.isoformat(timespec="seconds") if scheduled else None,
                      "ready_at": auto_ready.isoformat(timespec="seconds") if auto_ready else None},
             "history": history}

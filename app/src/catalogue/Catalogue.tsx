@@ -40,7 +40,7 @@ import {
 } from '@/components';
 import { formatDate, formatDateTime, formatGap, formatLapTime, formatNumber, formatSeconds, gapTone } from '@/lib/format';
 import type { Period } from '@/lib/period';
-import { isResetAnswer, RESET_QUESTION, resetText } from '@/lib/analyses';
+import { isResetAnswer, RESET_QUESTION } from '@/lib/analyses';
 import {
   gapToBest,
   lapTimes,
@@ -491,14 +491,13 @@ export function Catalogue() {
               <Button onClick={() => setConfirmingChallenge(true)}>Confirmation avec question</Button>
               {confirmingChallenge && (
                 <ConfirmDialog
-                  title="Supprimer toutes les analyses"
-                  confirmLabel="Supprimer"
+                  title="Supprimer toutes les données"
+                  confirmLabel="Tout supprimer"
                   challenge={{ question: RESET_QUESTION, accepts: isResetAnswer }}
                   onCancel={() => setConfirmingChallenge(false)}
                   onConfirm={() => setConfirmingChallenge(false)}
-                >
-                  {resetText(14)}
-                </ConfirmDialog>
+                
+/>
               )}
             </Inline>
           </Card>

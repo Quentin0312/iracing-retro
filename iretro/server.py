@@ -12,7 +12,7 @@ elle-même. Contrat des réponses : docs/api.md.
     GET /api/races/<id>       la vue « Une course » (iretro.race_view)
     GET /api/analyses         la vue « Analyses » (iretro.analyses_view)
     POST /api/analyses/run    lance l'analyse de ce qui attend (ou d'une course) ; /stop : l'arrête ; /settings : règle celle de chaque nuit ;
-                              /reset : supprime toutes les analyses pour les refaire
+                              /reset : supprime toutes les données de l'appli
     GET /api/weeks            la liste des semaines (iretro.week_view)
     GET /api/weeks/<clé>      la vue « La semaine » : le bilan de la semaine et le tracé du circuit
     GET /media/<chemin>       une vidéo, chemin relatif à iRacingRetro/
@@ -176,7 +176,7 @@ class Handler(BaseHTTPRequestHandler):
                 if path == "/api/analyses/stop":
                     return self._json(analyses_actions.stop(self.root))
                 if path == "/api/analyses/reset":
-                    return self._json(analyses_actions.reset(self.root, body, replays=self.list_replays()))
+                    return self._json(analyses_actions.reset(self.root, body))
                 if path == "/api/analyses/settings":
                     analyses_actions.save_settings(self.root, body, apply_schedule=self.apply_schedule, runnable=self.runnable)
                     return self._json(analyses_view.build(self.root, replays=self.list_replays(),

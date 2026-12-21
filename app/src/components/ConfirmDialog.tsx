@@ -5,8 +5,8 @@ import styles from './ConfirmDialog.module.css';
 export interface ConfirmDialogProps {
   /** Ce que l'on va faire, à l'affirmatif (« Analyser cette course »). */
   title: string;
-  /** Ce qui va se passer, en une phrase. */
-  children: ReactNode;
+  /** Ce qui va se passer, en une phrase courte au plus (jamais de pavé) ; rien si le titre suffit. */
+  children?: ReactNode;
   /** Libellé du bouton qui confirme (« Analyser »). */
   confirmLabel: string;
   /** Case de choix proposée dans la fenêtre (« Éteindre le PC à la fin ») ; décochée à chaque ouverture. Absente : pas de case. */
@@ -36,7 +36,7 @@ export function ConfirmDialog({ title, children, confirmLabel, option, challenge
       <h2 id="confirm-title" className={styles.title}>
         {title}
       </h2>
-      <p className={styles.text}>{children}</p>
+      {children && <p className={styles.text}>{children}</p>}
       {option && <Checkbox label={option} checked={checked} onChange={setChecked} />}
       {challenge && <TextField label={challenge.question} value={answer} onChange={setAnswer} />}
       <div className={styles.actions}>

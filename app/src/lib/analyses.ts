@@ -156,20 +156,11 @@ export function nightLines(races: readonly HistoryRace[]): NightLine[] {
   return [...lines, ...failures];
 }
 
-/** La question de « Supprimer toutes les analyses » : un clin d'œil voulu par Quentin, la réponse attendue est Hamilton. */
-export const RESET_QUESTION = `Pour confirmer, qui a gagné le championnat du monde de F1 2021${NBSP}?`;
+/** « Supprimer toutes les données » : la blague voulue par Quentin, seule dans la fenêtre (réponse attendue : Hamilton). */
+export const RESET_QUESTION = `Qui a gagné le championnat du monde de F1 2021${NBSP}?`;
 
 /** La réponse tapée, sans tenir compte de la casse ni des espaces (« Lewis Hamilton » aussi) : même règle que le serveur. */
 export function isResetAnswer(answer: string): boolean {
   const text = answer.replace(/\s+/g, '').toLowerCase();
   return text === 'hamilton' || text === 'lewishamilton';
-}
-
-/**
- * Ce que la suppression fait, en peu de mots : seules les courses encore sur le PC (leur replay) peuvent être refaites,
- * les autres sont gardées telles quelles. 8 → « Les résultats des 8 courses encore sur le PC sont supprimés… ».
- */
-export function resetText(count: number): string {
-  const races = count > 1 ? `des ${formatNumber(count)} courses encore sur le PC sont supprimés ; elles reviennent` : 'de la course encore sur le PC sont supprimés ; elle revient';
-  return `Les résultats et les rétrospectives montées ${races} dans « À analyser ». Les vidéos filmées, les réglages et les autres courses sont gardés.`;
 }
