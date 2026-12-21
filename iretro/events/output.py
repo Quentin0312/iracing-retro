@@ -92,13 +92,21 @@ def document(trace: Trace, settings: Settings | None = None, found: Detection | 
     }
 
 
-def build(folder: Path, say=print) -> dict:
-    """Calcule et écrit events.json dans le dossier d'une course, à partir de sa trace et, quand
-    elle existe, de la télémétrie de ma voiture (telemetrie.json.gz)."""
+def compute(folder: Path, trace: Trace | None = None, settings: Settings | None = None) -> dict:
+    """Le document events.json d'une course, sans l'écrire : à partir de sa trace (`trace`, déjà lue,
+    sinon celle du dossier) et, quand ils existent dans le dossier, de la télémétrie de ma voiture
+    (telemetrie.json.gz), du verdict d'iRacing (iracing_laps.json) et de l'analyse (analyse.json)."""
     folder = Path(folder)
     telem = TELEMETRY.read(folder)
-    doc = document(load(TRACE.path(folder)), telemetry=(telem or {}).get("channels") or None,
-                   iracing_laps=IRACING_LAPS.read(folder), analyse=ANALYSE.read(folder))
+    return document(trace if trace is not None else load(TRACE.path(folder)), settings,
+                    telemetry=(telem or {}).get("channels") or None,
+                    iracing_laps=IRACING_LAPS.read(folder), analyse=ANALYSE.read(folder))
+
+
+def build(folder: Path, say=print, trace: Trace | None = None, settings: Settings | None = None) -> dict:
+    """Calcule et écrit events.json dans le dossier d'une course (`compute`), et le renvoie."""
+    folder = Path(folder)
+    doc = compute(folder, trace, settings)
     EVENTS.write(folder, doc)
     say(f"{EVENTS.filename} : {len(doc['events'])} événements")
     return doc

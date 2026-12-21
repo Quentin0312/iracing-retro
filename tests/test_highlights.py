@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from iretro import highlights, simulate, trace as tr
+from iretro import events, highlights, simulate, trace as tr
 from iretro.simulate import Car
 
 
@@ -113,11 +113,46 @@ def test_contact_avec_la_voiture_collee_qui_part_aussi():
     assert "contact_probable" in inc["tags"] and inc["opponent"]["car_idx"] == 3
 
 
-def test_incident_evite(demo):
-    (m,) = of_type(demo, "incident_evite")
-    assert m["opponent"]["car_idx"] == 2
-    assert abs(m["peak_s"] - 585) < 5
-    assert 0 < m["details"]["ecart_s"] < 3
+def test_incident_proche_sans_reaction_pas_filme(demo):
+    """Règle 1 : l'incident d'une voiture devant moi, passée à mon rythme, n'est pas un incident pour
+    moi. Il est dans events.json (`nearby_incident`), pas dans la vidéo."""
+    assert not of_type(demo, "incident_evite")
+    header, rows = simulate.generate(simulate.demo_scenario())
+    doc = events.document(tr.from_rows(header, rows))
+    (e,) = [e for e in doc["events"] if e["kind"] == "nearby_incident"]
+    assert e["opponent"]["car_idx"] == 2 and abs(e["peak_s"] - 585) < 5 and e["my_reaction"] == "none"
+    assert e["id"] not in {m["event_id"] for m in demo["moments"]}
+
+
+def _avoidance(reaction):
+    """events.json d'une scène où une voiture part en tête-à-queue 0,4 s devant moi, et ma réaction."""
+    def ev(id_, kind, start, **kw):
+        return {"id": id_, "kind": kind, "start_s": start, "end_s": start + 8, "peak_s": start + 4, "score": 60,
+                "lap": 3, "opponent": {"car_idx": 2, "name": "Rémi", "car_number": "2"}, "tags": [],
+                "details": {}, "key_windows": [], "children": [], **kw}
+    return {"events": [ev("e01", "start", 30.0, opponent=None, position_before=3, position_after=3,
+                          details={"places_first_lap": 0}),
+                       ev("e02", reaction[0], 400.0, my_reaction=reaction[1],
+                          details={"gap_s": 0.4, "opponent_time_lost_s": 6.0, "my_min_speed_ratio": 0.7})],
+            "pit_stops": []}
+
+
+def test_incident_evite_quand_je_reagis():
+    """Je lève ou je freine pour éviter l'incident d'un autre : un incident évité, filmé ; les
+    chiffres du jugement (evidence) restent dans events.json."""
+    header, rows = simulate.generate(simulate.demo_scenario())
+    t = tr.from_rows(header, rows)
+    r = highlights.detect(t, events=_avoidance(("avoidance", "reaction")))
+    (m,) = of_type(r, "incident_evite")
+    assert m["event_id"] == "e02" and m["opponent"]["car_idx"] == 2 and m["details"] == {
+        "ecart_s": 0.4, "temps_perdu_adversaire_s": 6.0}
+    assert m["description"].endswith("je l'évite.")
+    # je le touche : un incident, filmé comme un contact (Chase, ralenti)
+    (m,) = of_type(highlights.detect(t, events=_avoidance(("incident", "contact"))), "incident")
+    assert "contact_probable" in m["tags"] and m["slow_motion"] and m["camera"]["role"] == "chase"
+    # je passe à mon rythme : rien à filmer
+    r = highlights.detect(t, events=_avoidance(("nearby_incident", "none")))
+    assert [m["type"] for m in r["moments"]] == ["depart"]
 
 
 def test_batailles(demo):
@@ -125,9 +160,24 @@ def test_batailles(demo):
     assert near(battles, 945, tol=60, opponent=1), "dernier tour derrière Alice"
     last = near(battles, 945, tol=60, opponent=1)[0]
     assert "dernier_tour" in last["tags"]
-    assert last["details"]["role"] == "attaque"
+    # règle 4 : pas de rôle global ; sans analyse des virages, la bataille n'a pas de rôle
+    assert "role" not in last["details"] and last["description"].startswith("Bataille avec")
     hugo = [m for m in battles if m["opponent"]["car_idx"] == 7 and m["peak_s"] > 500]
-    assert hugo and hugo[0]["details"]["role"] == "attaque"
+    assert hugo
+
+
+def test_role_d_une_bataille_donne_par_ses_moments():
+    doc = {"events": [{"id": "e01", "kind": "battle", "children": ["e03", "e04"]},
+                      {"id": "e03", "kind": "attack"}, {"id": "e04", "kind": "side_by_side"},
+                      {"id": "e05", "kind": "defense"}]}
+    by_id = {e["id"]: e for e in doc["events"]}
+    assert highlights.battle_role(doc["events"][0], by_id) == "attack"
+    assert highlights.battle_role({"kind": "battle", "children": ["e03", "e05"]}, by_id) is None   # mêlées
+    assert highlights.battle_role({"kind": "battle", "children": ["e04"]}, by_id) is None          # côte à côte
+    e = highlights.event_of({**doc["events"][0], "start_s": 1, "end_s": 50, "peak_s": 20, "score": 70,
+                             "tags": [], "details": {"duration_s": 49, "min_gap_s": 0.2}}, by_id)
+    m = highlights.moment_of(e)
+    assert m.details["role"] == "attaque" and "attaque" in m.tags
 
 
 def test_bataille_seulement_avec_mes_voisins():
@@ -227,7 +277,7 @@ def test_fichier_et_ligne_de_commande(tmp_path, capsys):
     out = tmp_path / "moments.json"
     highlights.main([str(path), "-o", str(out)])
     data = json.loads(out.read_text(encoding="utf-8"))
-    assert data["format"] == "iretro.moments" and data["version"] == "1.2" and data["moments"] and data["clips"]
+    assert data["format"] == "iretro.moments" and data["version"] == "1.3" and data["moments"] and data["clips"]
     spin = near(of_type(data, "sortie_piste"), 330, tol=5)
     assert spin and "marqueur_replay" in spin[0]["tags"]
     assert "Arrivée serrée" in capsys.readouterr().out
