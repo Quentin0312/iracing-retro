@@ -32,25 +32,37 @@ def trace(request):
 
 
 def test_un_evenement_par_moment_fort(trace):
-    """Chaque moment fort est un événement (e07 = m07) ; events.json en a d'autres en plus (attaque,
-    défense, côte à côte), que le montage ne connaît pas, avec les numéros suivants."""
-    moments = highlights.detect(trace)["moments"]
-    evs = {e["id"]: e for e in events.document(trace)["events"]}
-    assert len(evs) >= len(moments) > 0
-    extra = [e for i, e in evs.items() if int(i[1:]) > len(moments)]
-    assert all(e["kind"] in ("attack", "defense", "side_by_side") for e in extra)
+    """Le montage lit events.json (étape 4) : chaque moment fort renvoie à son événement
+    (`event_id`), dont il garde le type, les instants, le score, l'adversaire et les places. Les
+    événements non filmés : l'incident proche sans réaction de ma part (règle 1), l'attaque et la
+    défense probables, le côte à côte."""
+    doc = events.document(trace)
+    moments = highlights.detect(trace, events=doc)["moments"]
+    evs = {e["id"]: e for e in doc["events"]}
+    assert len({m["event_id"] for m in moments}) == len(moments) > 0
+    filmed = {m["event_id"] for m in moments}
+    assert all(e["kind"] in ("nearby_incident", "attack", "defense", "side_by_side")
+               for i, e in evs.items() if i not in filmed)
     for m in moments:
-        e = evs["e" + m["id"][1:]]
-        nearby = m["type"] == "incident_evite" and e["my_reaction"] == "none"
-        assert e["kind"] == ("nearby_incident" if nearby else KINDS[m["type"]])
+        e = evs[m["event_id"]]
+        assert e["kind"] == KINDS[m["type"]]
         assert (e["start_s"], e["end_s"], e["peak_s"], e["lap"], e["score"]) == \
             (m["start_s"], m["end_s"], m["peak_s"], m["lap"], m["score"])
         assert e["opponent"] == m["opponent"]
         assert (e["position_before"], e["position_after"]) == (m["position_before"], m["position_after"])
-        battle = m["type"] == "bataille"   # sans rôle global (règle 4)
-        assert e["tags"] == [TAGS[t] for t in m["tags"] if not (battle and t in ("attaque", "defense"))]
+        battle = m["type"] == "bataille"   # rôle donné par ses moments (règle 4)
+        assert [TAGS[t] for t in m["tags"] if not (battle and t in ("attaque", "defense"))] == \
+            [t for t in e["tags"] if not (e["kind"] == "incident" and t == "probable_contact")]
         legacy = [k for k in e["details"] if k not in reaction.EVIDENCE_KEYS]
         assert legacy == [DETAILS[k] for k in m["details"] if not (battle and k == "role")]
+
+
+def test_le_montage_ne_detecte_rien(trace, monkeypatch):
+    """Avec events.json, highlights ne relance aucune détection (une seule par course)."""
+    doc = events.document(trace)
+    monkeypatch.setattr(events.output, "detect_events", lambda *a, **k: pytest.fail("détection relancée"))
+    monkeypatch.setattr(highlights, "events_document", lambda *a, **k: pytest.fail("détection relancée"))
+    assert highlights.detect(trace, events=doc)["moments"]
 
 
 def test_aucun_nom_francais_dans_events_json(trace):

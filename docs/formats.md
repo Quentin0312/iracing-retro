@@ -19,11 +19,11 @@ ANALYSE.write(dossier, doc)       # écriture atomique, JSON standard (NaN → n
 | Format | Fichier (dans `iRacingRetro/`) | Version | Écrit par | Lu par | Page | Schéma |
 |---|---|---|---|---|---|---|
 | `iretro.trace` | `courses/<course>/trace.jsonl.gz` | 1.1 | parcours du replay | détection, extraction | [format-trace.md](format-trace.md) | [trace.schema.json](schemas/trace.schema.json) |
-| `iretro.moments` | `courses/<course>/moments.json` | 1.2 | détection | capture, plan de montage, extraction | [format-moments.md](format-moments.md) | [moments.schema.json](schemas/moments.schema.json) |
+| `iretro.moments` | `courses/<course>/moments.json` | 1.3 | montage (à partir d'events.json) | capture, plan de montage, extraction | [format-moments.md](format-moments.md) | [moments.schema.json](schemas/moments.schema.json) |
 | `iretro.full-race` | `courses/<course>/course_entiere.json` | 1.1 | capture de la course entière, compression | reprise du lot, plan de montage, extraction | [format-course-entiere.md](format-course-entiere.md) | [full-race.schema.json](schemas/full-race.schema.json) |
 | `iretro.iracing-laps` | `courses/<course>/iracing_laps.json` | 1.0 | `iretro.iracing_laps` (résultats officiels d'iRacing) | extraction, `iretro.events` | [format-iracing-laps.md](format-iracing-laps.md) | [iracing-laps.schema.json](schemas/iracing-laps.schema.json) |
-| `iretro.events` | `courses/<course>/events.json` | 1.5 | `iretro.events` (appelée par l'extraction, l'analyse de performance et la télémétrie) | appli et montage (étapes suivantes de la centralisation) | [format-events.md](format-events.md) | [events.schema.json](schemas/events.schema.json) |
-| `iretro.course` | `courses/<course>/course.json` | 1.3 | extraction | analyse, semaine, télémétrie, appli | [format-course.md](format-course.md) | [course.schema.json](schemas/course.schema.json) |
+| `iretro.events` | `courses/<course>/events.json` | 1.5 | `iretro.events` (appelée par `retro` avant la capture, l'extraction, l'analyse de performance et la télémétrie) | appli et montage (`highlights`) | [format-events.md](format-events.md) | [events.schema.json](schemas/events.schema.json) |
+| `iretro.course` | `courses/<course>/course.json` | 1.4 | extraction | analyse, semaine, télémétrie, appli | [format-course.md](format-course.md) | [course.schema.json](schemas/course.schema.json) |
 | `iretro.positions` | `courses/<course>/positions.json.gz` | 1.1 | extraction | analyse, appli | [format-course.md](format-course.md#positionsjsongz) | [positions.schema.json](schemas/positions.schema.json) |
 | `iretro.circuit` | `courses/<course>/circuit.json` | 1.1 | extraction | analyse, semaine, appli | [format-course.md](format-course.md#circuitjson) | [circuit.schema.json](schemas/circuit.schema.json) |
 | `iretro.index` | `courses/index.json` | 1.2 | extraction | appli | [format-course.md](format-course.md#indexjson) | [index.schema.json](schemas/index.schema.json) |

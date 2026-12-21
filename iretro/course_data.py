@@ -497,9 +497,12 @@ def positions_doc(trace: Trace, rows: list[dict], header: dict) -> dict:
 
 # ---------------------------------------------------------------- extraction
 
-def build(folder: Path) -> tuple[dict, dict, dict | None]:
-    """Construit course.json, positions et circuit à partir du dossier de la course."""
-    from .highlights import detect, find_race
+def build(folder: Path) -> tuple[dict, dict, dict | None, dict]:
+    """Construit course.json, positions, circuit et events.json à partir du dossier de la course.
+    Les événements sont détectés une fois (brique `iretro.events`) ; les moments en viennent."""
+    from . import events
+    from .events import find_race
+    from .highlights import detect
 
     folder = Path(folder)
     root = _root_of(folder)
@@ -570,7 +573,8 @@ def build(folder: Path) -> tuple[dict, dict, dict | None]:
     arrivee = mine["arrivee_officielle"] or mine["arrivee"]
 
     retained = MOMENTS.read(folder)
-    moments, clips = merge_moments(retained, detect(trace))
+    found = events.compute(folder, trace)
+    moments, clips = merge_moments(retained, detect(trace, events=found))
     # captures.json : fichier de la chaîne de capture, pas encore versionné (voir docs/formats.md)
     captures = read_json(folder / "clips" / "captures.json") or {}
     full_race = FULL_RACE.read(folder)
@@ -650,19 +654,17 @@ def build(folder: Path) -> tuple[dict, dict, dict | None]:
         },
         "incidents_replay": [{"t": _r(t), "car_idx": c} for t, c in trace.markers],
     }
-    return course, pos, circ
+    return course, pos, circ, found
 
 
 def extraire(folder: Path, say=print) -> dict:
     """Écrit course.json, positions.json.gz, circuit.json, events.json et met l'index à jour."""
-    from . import events
-
     folder = Path(folder)
-    course, pos, circ = build(folder)
+    course, pos, circ, found = build(folder)
     POSITIONS.write(folder, pos)
     if circ:
         CIRCUIT.write(folder, circ)
-    events.build(folder, say=lambda *_: None)   # avant course.json, que is_up_to_date date
+    EVENTS.write(folder, found)   # avant course.json, que is_up_to_date date
     COURSE.write(folder, course)
     try:
         update_index(folder.parent)

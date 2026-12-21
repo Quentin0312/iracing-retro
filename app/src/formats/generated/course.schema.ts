@@ -8,7 +8,7 @@
 export interface CourseDoc {
   format: 'iretro.course';
   /**
-   * « majeur.mineur » ; version courante 1.3, toute 1.x se lit
+   * « majeur.mineur » ; version courante 1.4, toute 1.x se lit
    */
   version: string | number;
   id: string;
@@ -289,6 +289,10 @@ export interface UnfinishedLap {
 }
 export interface Moment {
   id: string;
+  /**
+   * depuis 1.4 : id de l'événement d'events.json dont vient le moment ; null dans un fichier plus ancien
+   */
+  event_id?: string | null;
   type: string;
   label?: string;
   start_s: number;
