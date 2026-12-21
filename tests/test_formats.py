@@ -232,6 +232,27 @@ def test_ancien_moments_json_lu_par_l_extraction(tmp_path):
     assert c["extraction"]["detection_version"] == "1"
 
 
+def test_moments_et_course_d_avant_les_evenements_relus():
+    """moments.json 1.2 et course.json 1.3 (moments détectés par le montage lui-même) : pas
+    d'événement d'events.json, `event_id` à null."""
+    m = MOMENTS.check({"format": "iretro.moments", "version": "1.2", "moments": [{"id": "m01", "type": "depart"}],
+                       "clips": [], "race_camera_plan": None})
+    assert m["moments"][0]["event_id"] is None and m["race_camera_plan"] is None
+    c = COURSE.check({"format": "iretro.course", "version": "1.3", "iracing": {}, "fichiers": {"trace": "t"},
+                      "voitures": [], "moments": [{"id": "m01", "type": "depart", "retenu": True}]})
+    assert c["moments"][0]["event_id"] is None
+
+
+def test_chaque_moment_renvoie_a_son_evenement(tmp_path):
+    """L'extraction écrit events.json et les moments de course.json qui en viennent (un seul calcul)."""
+    folder, _ = make_course(tmp_path)
+    c = course_data.extraire(folder, say=lambda *_: None)
+    evs = {e["id"]: e for e in formats.EVENTS.load(folder)["events"]}
+    assert c["moments"] and all(m["event_id"] in evs for m in c["moments"])
+    assert all(evs[m["event_id"]]["peak_s"] == m["peak_s"] for m in c["moments"])
+    validate(COURSE, formats.read_json(folder / "course.json"))
+
+
 def test_detection_ecrit_le_format(tmp_path):
     folder, _ = make_course(tmp_path)
     out = tmp_path / "m.json"

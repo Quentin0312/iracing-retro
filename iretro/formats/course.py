@@ -14,6 +14,8 @@ de chaque voiture (`unfinished_lap`), null dans un fichier plus ancien.
 course.json 1.3 : chaque tour dit d'où vient son « propre » (`clean_source` :
 verdict d'iRacing, son meilleur tour ou le replay) et les incidents qu'iRacing
 y a notés (`incident_events`) ; null dans un fichier plus ancien.
+course.json 1.4 : chaque moment renvoie à son événement d'events.json (`event_id`, comme
+moments.json 1.3) ; null dans un fichier plus ancien.
 Index 1.2 : écart au meilleur tour en secondes, catégorie et vignette (page
 « Mes courses »), null dans un index plus ancien.
 """
@@ -46,6 +48,10 @@ def _upgrade_course(doc: dict) -> dict:
     # 1.2 → 1.3 : fichier du verdict d'iRacing
     if isinstance(doc.get("fichiers"), dict):
         doc["fichiers"].setdefault("iracing_laps", None)
+    # 1.3 → 1.4 : événement d'events.json de chaque moment, inconnu avant
+    for m in compat.as_list(doc.get("moments")):
+        if isinstance(m, dict):
+            m.setdefault("event_id", None)
     return doc
 
 
@@ -68,7 +74,7 @@ def _upgrade_index(doc: dict) -> dict:
     return doc
 
 
-COURSE = Format(name="iretro.course", version="1.3", filename="course.json", page="format-course.md",
+COURSE = Format(name="iretro.course", version="1.4", filename="course.json", page="format-course.md",
                 upgrade=_upgrade_course)
 POSITIONS = Format(name="iretro.positions", version="1.1", filename="positions.json.gz",
                    page="format-course.md#positionsjsongz", compact=True, upgrade=_upgrade_iracing_block)
