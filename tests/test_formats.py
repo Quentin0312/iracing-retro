@@ -277,3 +277,38 @@ def test_detection_ecrit_le_fichier_demande_quel_que_soit_son_nom(tmp_path):
     out = tmp_path / "sortie.txt"
     highlights.main([str(folder / "trace.jsonl.gz"), "-o", str(out)])
     assert out.is_file() and formats.read_json(out)["format"] == "iretro.moments"
+
+
+def _conforme(fmt, doc):
+    schema = json.loads(fmt.schema.read_text(encoding="utf-8"))
+    assert list(Draft202012Validator(schema).iter_errors(doc)) == []
+
+
+def test_captures_json_ancien_converti_et_nouveau(tmp_path):
+    from iretro.formats import CLIP_CAPTURES, clip_captures
+    ancien = {"c01": {"fichier": "c01.mp4", "debut_s": 93.85, "synchro": None}}
+    (tmp_path / "captures.json").write_text(json.dumps(ancien), encoding="utf-8")
+    assert clip_captures(tmp_path) == ancien                      # 1.0 : les clips à la racine
+    CLIP_CAPTURES.write(tmp_path, {"clips": ancien})
+    doc = json.loads((tmp_path / "captures.json").read_text(encoding="utf-8"))
+    assert doc["format"] == "iretro.clip-captures" and doc["version"] == "2.0"
+    _conforme(CLIP_CAPTURES, doc)
+    assert clip_captures(tmp_path) == ancien
+    assert clip_captures(tmp_path / "absent") == {}
+
+
+def test_plan_de_montage_versionne_et_ancien_relu(tmp_path):
+    from iretro import montage
+    from iretro.formats import MONTAGE_PLAN
+    (tmp_path / "a.mp4").write_bytes(b"")
+    ancien = {"version": 1, "moments": [{"clip": "a.mp4"}]}
+    _conforme(MONTAGE_PLAN, ancien)
+    (tmp_path / "plan.json").write_text(json.dumps(ancien), encoding="utf-8")
+    assert len(montage.charger_plan(tmp_path / "plan.json").moments) == 1
+    MONTAGE_PLAN.write(tmp_path, {"course": {"tours_total": 12}, "moments": [{"clip": "a.mp4"}]})
+    doc = json.loads((tmp_path / "plan.json").read_text(encoding="utf-8"))
+    _conforme(MONTAGE_PLAN, doc)
+    assert montage.charger_plan(tmp_path / "plan.json").tours_total == 12
+    (tmp_path / "plan.json").write_text(json.dumps({**doc, "version": "2.0"}), encoding="utf-8")
+    with pytest.raises(montage.ErreurPlan):
+        montage.charger_plan(tmp_path / "plan.json")

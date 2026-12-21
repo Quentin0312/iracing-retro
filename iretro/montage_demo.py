@@ -13,13 +13,13 @@ Usage : python -m iretro.montage_demo [DOSSIER] [--monter] [--resolution 720p]
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import subprocess
 import sys
 from pathlib import Path
 
 from .config import config
+from .formats import MONTAGE_PLAN
 
 # (nom, durée du clip, début du clip en temps de session, taille, avec son)
 CLIPS = [
@@ -86,7 +86,6 @@ def _clip(ffmpeg: str, chemin: Path, duree: float, taille: str, son: bool, etiqu
 
 def plan_demo() -> dict:
     return {
-        "version": 1,
         "course": {"serie": "Démo GT3", "circuit": "Circuit factice", "date": "2026-12-19", "tours_total": 12},
         "moments": [
             {
@@ -148,7 +147,7 @@ def generer(dossier: Path, ffmpeg: str | None = None) -> Path:
     for nom, duree, _, taille, son in CLIPS:
         _clip(ffmpeg, clips / f"{nom}.mp4", duree, taille, son, nom.upper())
     plan = dossier / "plan.json"
-    plan.write_text(json.dumps(plan_demo(), indent=2, ensure_ascii=False), encoding="utf-8")
+    MONTAGE_PLAN.write(plan, plan_demo())
     return plan
 
 

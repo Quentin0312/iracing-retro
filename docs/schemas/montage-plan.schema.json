@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retrospectives/docs/schemas/montage-plan.schema.json",
+  "title": "Plan de montage (courses/<course>/clips/plan.json)",
+  "description": "Écrit par le plan de montage (iretro.plan_montage, retro), lu par le montage (iretro.montage). Les premiers plans notaient \"version\": 1 sans champ format. Voir docs/format-montage.md.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "iretro.montage-plan"
+    },
+    "version": {
+      "type": [
+        "string",
+        "integer"
+      ]
+    },
+    "course": {
+      "type": "object",
+      "description": "Facultatif : tours_total, serie, circuit, date ; tout autre champ est ignoré.",
+      "properties": {
+        "tours_total": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    },
+    "moments": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "clip": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "titre": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "clip_debut_session_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "debut_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fin_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "ralentis": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "debut_s": {
+                  "type": "number"
+                },
+                "fin_s": {
+                  "type": "number"
+                },
+                "facteur": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 1
+                }
+              },
+              "required": [
+                "debut_s",
+                "fin_s",
+                "facteur"
+              ]
+            }
+          },
+          "donnees": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "t": {
+                  "type": "number"
+                },
+                "position": {
+                  "type": "integer"
+                },
+                "tour": {
+                  "type": "integer"
+                },
+                "ecart_devant_s": {
+                  "type": "number"
+                },
+                "devant": {
+                  "type": "string"
+                },
+                "ecart_derriere_s": {
+                  "type": "number"
+                },
+                "derriere": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "t"
+              ]
+            }
+          }
+        },
+        "required": [
+          "clip"
+        ]
+      }
+    }
+  },
+  "required": [
+    "version",
+    "moments"
+  ]
+}
