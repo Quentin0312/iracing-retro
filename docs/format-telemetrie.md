@@ -84,7 +84,7 @@ Une valeur par enregistrement (1/60 s), toutes les listes de `channels` ont la m
 | `lf_speed_kmh`, `rf_…`, `lr_…`, `rr_…` | `LFspeed`… | km/h, vitesse de chaque roue |
 | `lf_brake_bar`, `rf_…`, `lr_…`, `rr_…` | `LFbrakeLinePress`… | bar, pression de frein de chaque roue |
 
-Les quatre dernières lignes datent de la 1.1. Une course extraite avant est relue dans son `.ibt` s'il est encore là ; sinon elle garde ses voies, et l'équilibre (sous-virage, survirage, blocage) n'y est pas détecté.
+Les quatre dernières lignes datent de la 1.1. Une course extraite avant est relue dans ses `.ibt` s'ils sont tous encore là ; sinon elle garde ses voies, et l'équilibre (sous-virage, survirage, blocage) n'y est pas détecté.
 
 ## `pilotage.json` : virage par virage
 
@@ -159,9 +159,9 @@ Le moteur de détection (`techniques.py`) lit ensemble frein, accélérateur, vo
 |---|---|---|---|
 | `brake` | `straight_braking` | Freinage en ligne | frein avant que la voiture tourne |
 | | `trail_braking` | Trail braking | frein gardé au moins 0,25 s en tournant, en le relâchant progressivement (pression moyenne sous 80 % de celle à l'entrée du virage) |
-| | `corner_braking` | Freinage en virage | frein gardé en tournant sans le relâcher |
+| | `corner_braking` | Freinage en virage | frein gardé ou appuyé en tournant, sans relâchement progressif |
 | | `light_braking` | Petit freinage | moins de 35 % de pression et moins de 1 s, hors virage |
-| `throttle` | `clean_throttle` | Reprise franche | de la fin du frein à la pleine charge sans redescendre |
+| `throttle` | `clean_throttle` | Reprise franche | de la fin du frein à la pleine charge (tenue 0,3 s) sans redescendre |
 | | `hesitant_throttle` | Reprise hésitante | l'accélérateur redescend d'au moins 15 points en route |
 | | `lift` | Lever de pied | l'accélérateur quitte la pleine charge, sans frein |
 | | `coasting` | Roue libre | ni frein ni accélérateur pendant au moins 0,25 s |

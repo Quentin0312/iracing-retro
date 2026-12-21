@@ -95,6 +95,8 @@ def test_passage_propre():
     ([(4.0, 0), (4.3, .9), (6.0, .85), (6.4, 0)], ["straight_braking"]),                     # fini avant de tourner
     ([(5.0, 0), (5.3, .9), (7.6, .9), (7.65, 0)], ["straight_braking", "corner_braking"]),   # à fond puis lâché d'un coup
     ([(7.6, 0), (7.8, .6), (8.6, 0)], ["trail_braking"]),                                    # tout en virage
+    ([(8.3, 0), (8.4, .5), (8.6, .5), (8.65, 0)], ["corner_braking"]),                       # bref, en plein virage
+    ([(7.8, 0), (8.8, .6), (8.9, 0)], ["corner_braking"]),                                   # la pression monte en tournant
     ([(4.0, 0), (4.1, .25), (4.5, 0)], ["light_braking"]),
     ([(4.0, 0), (4.1, .07), (4.5, 0)], []),                                                  # pied posé sur la pédale
 ])
@@ -113,7 +115,23 @@ def test_trail_braking_dans_un_premier_virage_suivi_d_un_virage_oppose():
     assert "trail_braking" in _types(_detecter(ch), track="brake")
 
 
+def test_frein_relache_quand_la_voiture_se_redresse():
+    ch = _voies(lat_accel_g=[(5.8, 0), (6.4, 1.8), (7.1, 1.8), (7.5, 0), (8.0, -1.8), (9.5, -1.8), (11, 0)])
+    assert _types(_detecter(ch), track="brake") == ["straight_braking", "trail_braking"]
+
+
+def test_mesures_a_l_entree_du_virage():
+    """Pression à l'entrée, pas au pic ; frein lâché après le moment le plus chargé : positif."""
+    m = _tour(_detecter(_voies(brake=[(6.5, 0), (7.4, .9), (7.5, .88), (8.2, 0)])), track="brake")
+    assert m[-1]["kind"] == "trail_braking" and m[-1]["measures"]["brake_at_turn_in_pct"] < 60
+    ch = _voies(brake=[(5, 0), (5.3, .9), (6.5, .85), (8.2, 0)], lat_accel_g=[(6, 0), (7, 1.8), (8.5, 1.0), (10, 0)])
+    assert _tour(_detecter(ch), track="brake")[-1]["measures"]["release_vs_max_load_s"] == pytest.approx(1.1, abs=0.15)
+
+
 @pytest.mark.parametrize("throttle, attendu", [
+    ([(4.8, 1), (5, 0), (7.55, 0), (8.3, 1), (8.4, 1), (8.6, .3), (8.9, .3), (9.5, 1)],
+     ["hesitant_throttle"]),                                                                   # pleine charge touchée
+    ([(0, 1), (20, 1)], []),                                                                   # jamais lâché
     ([(4.8, 1), (5, 0), (7.55, 0), (8.3, .6), (8.6, .3), (9.5, 1)], ["hesitant_throttle"]),
     ([(4.8, 1), (5, 0), (7.55, 0), (8.3, .6), (8.6, .52), (9.5, 1)], ["clean_throttle"]),       # 8 points : rien
     ([(4.8, 1), (5, 0), (5.8, 0), (5.9, .45), (6.0, 0), (7.55, 0), (9, 1)], ["clean_throttle"]),  # coup de gaz au frein
@@ -123,6 +141,11 @@ def test_trail_braking_dans_un_premier_virage_suivi_d_un_virage_oppose():
 ])
 def test_accelerateur(throttle, attendu):
     assert _types(_detecter(_voies(throttle=throttle)), track="throttle") == attendu
+
+
+def test_frein_effleure_pendant_la_reprise():
+    ch = _voies(brake=PROPRE["brake"] + [(8.05, 0), (8.06, .07), (8.2, .07), (8.21, 0)])
+    assert _types(_detecter(ch), track="throttle") == ["clean_throttle"]
 
 
 @pytest.mark.parametrize("change, attendu", [
@@ -142,6 +165,20 @@ def test_equilibre(change, attendu):
     for m in _tour(moments, track="balance"):
         if m["kind"] == "wheel_lock":
             assert m["measures"] == {"wheels": ["lf"], "max_slip_pct": -40.0}
+
+
+def test_voiture_arretee_apres_un_survirage_sans_tete_a_queue():
+    ch = _voies(slip=[(8, 0), (8.2, 5), (8.6, 5), (8.8, 0)])
+    for i, t in enumerate(ch["t"]):
+        if 69.0 <= t < 80:
+            ch["velocity_x_ms"][i], ch["velocity_y_ms"][i], ch["speed_kmh"][i] = -0.002, 0.003, 0.0
+    assert "spin" not in _types(_detecter(ch), track="balance")
+
+
+def test_rotation_inexploitable():
+    ch = _voies()
+    ch["yaw_rate_deg_s"] = [0.0] * len(ch["t"])
+    assert "understeer" not in _types(_detecter(ch))
 
 
 def test_hors_piste_et_au_pas_rien_n_est_nomme():
@@ -208,3 +245,22 @@ def test_ancien_fichier_relu_et_recalcule(course, tmp_path):
     assert extraction.charger(d)["race"] == "gardee" and DRIVING.load(d)["techniques"]
     telemetrie.analyser_dossier(d, dossier_ibt=r["ibt"].parent, racine=tmp_path)
     assert extraction.charger(d)["version"] == TELEMETRY.version and extraction.charger(d)["race"] != "gardee"
+
+
+def test_la_telemetrie_gardee_n_est_jamais_amputee(course, tmp_path):
+    """Course répartie sur deux .ibt dont un a été effacé, ou .ibt devenu illisible : on garde l'extraction 1.0."""
+    from iretro.formats import write_json
+    r, _ = course
+    d = tmp_path / "courses" / "deux_fichiers"
+    shutil.copytree(r["dossier"], d)
+    telem = {**extraction.charger(d), "version": "1.0", "race": "gardee"}
+    deux = {**telem, "sources": telem["sources"] + [{**telem["sources"][0], "file": "efface.ibt"}]}
+    write_json(TELEMETRY.path(d), deux, compact=True)
+    telemetrie.analyser_dossier(d, dossier_ibt=r["ibt"].parent, racine=tmp_path)
+    assert extraction.charger(d)["race"] == "gardee"
+
+    write_json(TELEMETRY.path(d), telem, compact=True)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(extraction, "extraire", lambda *a, **k: (_ for _ in ()).throw(OSError("verrouillé")))
+        telemetrie.analyser_dossier(d, dossier_ibt=r["ibt"].parent, racine=tmp_path)
+    assert extraction.charger(d)["race"] == "gardee"

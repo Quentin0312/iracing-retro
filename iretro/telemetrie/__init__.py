@@ -171,6 +171,32 @@ def _mes_tours(manifeste: dict) -> list[dict]:
     return []
 
 
+def _extraire(manifeste: dict, dossier: Path, dossier_ibt: Path | None, garde: dict | None, ecrire: bool) -> dict:
+    """La télémétrie tirée des .ibt. `garde` : celle déjà extraite par une version plus ancienne, sans les
+    voies ajoutées depuis. C'est une donnée durable : elle n'est remplacée que si tous les .ibt d'où elle
+    vient sont encore là et lisibles, et rendue telle quelle sinon."""
+    fichiers = extraction.trouver(manifeste, dossier_ibt)
+    if garde and not {s["file"] for s in garde["sources"]} <= {f.name for f in fichiers}:
+        return garde
+    if not fichiers:
+        raise AucuneTelemetrie(f"aucun .ibt pour {dossier.name} dans {dossier_ibt or extraction.dossier_ibt_defaut()}")
+    try:
+        telem = extraction.extraire(fichiers, (manifeste.get("session") or {}).get("num_session_course"),
+                                    manifeste.get("id") or dossier.name)
+    except (OSError, ValueError):
+        if garde:
+            return garde
+        raise
+    lus = len(telem["channels"].get("t") or [])
+    if garde and lus < len(garde["channels"]["t"]):
+        return garde
+    if not lus:
+        raise AucuneTelemetrie(f"les .ibt de {dossier.name} ne contiennent pas la session de course")
+    if ecrire:
+        extraction.ecrire(dossier, telem)
+    return telem
+
+
 def analyser_dossier(dossier: Path, dossier_ibt: Path | None = None, racine: Path | None = None,
                      reextraire: bool = False, ecrire: bool = True) -> dict:
     """Rattache la télémétrie à la course, la découpe par virage et écrit
@@ -178,20 +204,9 @@ def analyser_dossier(dossier: Path, dossier_ibt: Path | None = None, racine: Pat
     dossier = Path(dossier)
     racine = Path(racine) if racine else _racine_de(dossier)
     manifeste = COURSE.load(dossier)
-    garde = None if reextraire else extraction.charger(dossier)
-    telem = garde if garde and extraction.complete(garde) else None
-    fichiers = [] if telem else extraction.trouver(manifeste, dossier_ibt)
-    if garde and not fichiers:
-        telem = garde       # extraite par une version plus ancienne et le .ibt n'est plus là : on fait avec
-    if telem is None:
-        if not fichiers:
-            raise AucuneTelemetrie(f"aucun .ibt pour {dossier.name} dans {dossier_ibt or extraction.dossier_ibt_defaut()}")
-        telem = extraction.extraire(fichiers, (manifeste.get("session") or {}).get("num_session_course"),
-                                    manifeste.get("id") or dossier.name)
-        if not telem["channels"].get("t"):
-            raise AucuneTelemetrie(f"les .ibt de {dossier.name} ne contiennent pas la session de course")
-        if ecrire:
-            extraction.ecrire(dossier, telem)
+    telem = None if reextraire else extraction.charger(dossier)
+    if telem is None or not extraction.complete(telem):
+        telem = _extraire(manifeste, dossier, dossier_ibt, garde=telem, ecrire=ecrire)
     tours = _mes_tours(manifeste) or pilotage.tours_depuis_telemetrie(telem["channels"])
     longueur = (telem.get("track") or {}).get("length_m") or (manifeste.get("circuit") or {}).get("longueur_m")
     virages, info = virages_de(dossier, racine, (manifeste.get("circuit") or {}).get("id"), telem["channels"],

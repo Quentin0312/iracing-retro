@@ -83,6 +83,7 @@ class Settings:
     lock_min_s: float = 0.10
     lock_max_drift_deg: float = 15.0    # voiture en travers : une roue ralentie n'est pas un blocage
     spin_deg: float = 45.0              # voiture à plus de 45° de sa trajectoire : tête-à-queue
+    drift_min_ms: float = 5.0
     spin_after_s: float = 1.5           # atteint au plus tard 1,5 s après la fin du survirage
     cg_to_rear_m: float = 1.1           # du centre de la voiture à l'essieu arrière (effet faible)
 
@@ -166,34 +167,46 @@ def _moment(kind: str, i: int, j: int, measures: dict) -> dict:
 
 
 def _released(s: Signals, a: int, b: int) -> bool:
-    """Le frein se relâche progressivement en tournant : au milieu de [a, b], il a déjà nettement baissé.
+    """Le frein se relâche progressivement en tournant, de a (après le pic) à b : assez longtemps, et en
+    baissant nettement.
     Gardé à fond puis lâché d'un coup, c'est un freinage en virage, pas du trail braking."""
     part = s.brake[a:b + 1]
-    return sum(part) / len(part) <= s.cfg.trail_release * s.brake[a]
+    return s.t[b] - s.t[a] >= s.cfg.trail_min_s and sum(part) / len(part) <= s.cfg.trail_release * s.brake[a]
 
 
-def _next_turn(s: Signals, a: int, b: int) -> tuple[int, int] | None:
-    """(début, instant le plus chargé) du virage qui va avec le freinage [a, b], None s'il n'y en a pas."""
+def _turn_around(s: Signals, k: int) -> tuple[int, int, int]:
+    """(début, instant le plus chargé, fin) du virage en cours en k : même côté, sans se décharger."""
+    sign, share = math.copysign(1.0, s.lat[k]), s.cfg.turn_in_share
+
+    def bounds(level):
+        i = j = k
+        while i > 0 and s.lat[i - 1] * sign >= level:
+            i -= 1
+        while j + 1 < s.n and s.lat[j + 1] * sign >= level:
+            j += 1
+        return i, j
+
+    i, j = bounds(share * abs(s.lat[k]))
+    peak = max(range(i, j + 1), key=lambda x: s.lat[x] * sign)
+    i, j = bounds(share * abs(s.lat[peak]))
+    return i, peak, j
+
+
+def _turn_of(s: Signals, a: int, b: int) -> tuple[int, int, int] | None:
+    """Le virage pris pendant le freinage [a, b], None s'il est fait en ligne. Par ordre : celui où le
+    frein se relâche, celui pris plus tôt pendant le freinage, celui qui suit et où le frein se prolonge."""
     c = s.cfg
     if not s.lat or not s.max_lat:
         return None
-    floor = c.turn_min_share * s.max_lat
-    if abs(s.lat[b]) >= floor:          # déjà chargé quand le frein se relâche : c'est ce virage-là
-        sign = math.copysign(1.0, s.lat[b])
-        end = b
-        while end + 1 < s.n and s.lat[end + 1] * sign >= c.turn_in_share * abs(s.lat[b]):
-            end += 1
-        peak = max(range(b, end + 1), key=lambda i: abs(s.lat[i]))
-    else:                               # sinon, le virage le plus chargé dans la seconde et demie qui suit
-        end = max(b + 1, bisect.bisect_right(s.t, s.t[b] + c.turn_after_s))
-        peak = max(range(b, end), key=lambda i: abs(s.lat[i]))
-        if abs(s.lat[peak]) < floor:
-            return None
-        sign = math.copysign(1.0, s.lat[peak])
-    k = peak
-    while k > 0 and s.lat[k] * sign >= c.turn_in_share * abs(s.lat[peak]):
-        k -= 1
-    return k + 1, peak
+    after = max(b + 1, bisect.bisect_right(s.t, s.t[b] + c.turn_after_s))
+    for k in (b, max(range(a, b + 1), key=lambda i: abs(s.lat[i])), max(range(b, after), key=lambda i: abs(s.lat[i]))):
+        if abs(s.lat[k]) < c.turn_min_share * s.max_lat:
+            continue
+        start, peak, end = _turn_around(s, k)
+        together = s.t[min(end, b)] - s.t[max(start, a)]
+        if together >= c.trail_min_s or (start <= a and end >= b):
+            return start, peak, end
+    return None
 
 
 def _brake(s: Signals) -> list[dict]:
@@ -219,22 +232,21 @@ def _brake(s: Signals) -> list[dict]:
         common = {"peak_pct": _r(100 * s.brake[peak], 1), "time_to_peak_s": _r(s.t[peak] - s.t[a]),
                   "reapplied": reapplied, "decel_g": _r(decel, 2),
                   "at_limit": None if decel is None or not s.max_decel else decel >= c.limit_share * s.max_decel}
-        turn = _next_turn(s, a, b)
-        # à partir de où le frein et le virage vont ensemble, une fois la pression maximale passée
-        both = max(turn[0], peak) if turn else b
-        if s.t[b] - s.t[both] < c.trail_min_s:
+        turn = _turn_of(s, a, b)
+        if turn is None:
             light = s.brake[peak] < c.light_peak and s.t[b] - s.t[a] <= c.light_max_s
             out.append(_moment("light_braking" if light else "straight_braking", a, b, common))
             continue
-        common["brake_at_turn_in_pct"] = _r(100 * s.brake[both], 1)
+        turn_in = max(turn[0], a)
+        common["brake_at_turn_in_pct"] = _r(100 * s.brake[turn_in], 1)
         # où finit le frein par rapport au moment le plus chargé du virage (négatif : avant)
         common["release_vs_max_load_s"] = _r(s.t[b] - s.t[turn[1]])
-        if turn[0] > a and s.t[both] - s.t[a] >= c.brake_min_s:
-            out.append(_moment("straight_braking", a, both, common))
+        if s.t[turn_in] - s.t[a] >= c.brake_min_s:
+            out.append(_moment("straight_braking", a, turn_in, common))
         else:
-            both = a            # déjà en virage au moment de freiner : tout le freinage se fait en tournant
-        released = _released(s, max(both, peak), b)
-        out.append(_moment("trail_braking" if released else "corner_braking", both, b, common))
+            turn_in = a         # déjà en virage au moment de freiner : tout le freinage se fait en tournant
+        released = _released(s, max(turn_in, peak), b)
+        out.append(_moment("trail_braking" if released else "corner_braking", turn_in, b, common))
     return out
 
 
@@ -244,14 +256,16 @@ def _pick_ups(s: Signals, a: int) -> list[dict]:
     """Les reprises d'accélérateur qui suivent un freinage fini en a, jusqu'à la pleine charge. Un
     accélérateur relâché pour de bon (roue libre) termine la reprise ; la suivante recommence après."""
     c, out, i = s.cfg, [], a + 1
-    pause = round(c.coast_min_s / s.step)
+    pause, hold = round(c.coast_min_s / s.step), round(c.full_before_s / s.step)
+    if i < s.n and s.throttle[i] >= c.full:
+        return out              # frein effleuré sans lâcher l'accélérateur : rien à reprendre
     while True:
         while i < s.n and s.valid[i] and s.brake[i] < c.brake_min_peak and s.throttle[i] < c.off:
             i += 1
         if i >= s.n or not s.valid[i] or s.brake[i] >= c.brake_min_peak:
             return out
-        start, high, low, drops, off, reached = i, s.throttle[i], None, 0, 0, False
-        while i < s.n and s.valid[i] and s.brake[i] < c.brake_on and off < pause and not reached:
+        start, high, low, drops, off, full = i, s.throttle[i], None, 0, 0, 0
+        while i < s.n and s.valid[i] and s.brake[i] < c.brake_min_peak and off < pause and full < hold:
             x = s.throttle[i]
             if low is None:                             # l'accélérateur monte
                 high = max(high, x)
@@ -262,9 +276,10 @@ def _pick_ups(s: Signals, a: int) -> list[dict]:
                 if x >= low + c.throttle_drop:
                     high, low = x, None
             off = off + 1 if x < c.off else 0
-            reached = x >= c.full
+            full = full + 1 if x >= c.full else 0       # tenue un moment, pas seulement touchée
             i += 1
-        end = max(start, i - 1 - off)
+        reached = full > 0
+        end = max(start, i - (full if reached else 1 + off))
         if drops or reached:
             out.append(_moment("hesitant_throttle" if drops else "clean_throttle", start, end,
                                {"drops": drops, "full": reached}))
@@ -332,7 +347,10 @@ def _interpolate(points: list[tuple[float, float]], x: float) -> float:
 def _balance(s: Signals) -> list[dict]:
     c, out = s.cfg, []
     # angle entre la voiture et sa trajectoire
-    drift = [abs(math.degrees(math.atan2(y, x))) for x, y in zip(s.vx, s.vy)] if s.vx and s.vy else [0.0] * s.n
+    drift = [0.0] * s.n
+    if s.vx and s.vy:                   # à l'arrêt ou presque, l'angle ne veut rien dire
+        drift = [abs(math.degrees(math.atan2(y, x))) if math.hypot(x, y) > c.drift_min_ms else 0.0
+                 for x, y in zip(s.vx, s.vy)]
     wheels = {name: col for name, col in s.wheels.items() if col}
 
     def locked(col, i):
@@ -349,7 +367,7 @@ def _balance(s: Signals) -> list[dict]:
     if not (s.lat and s.yaw and s.steer and s.vx and s.vy and s.max_lat):
         return out
     floor = c.turn_min_share * s.max_lat
-    turning = [s.valid[i] and abs(s.lat[i]) >= floor and s.vx[i] > 5 for i in range(s.n)]
+    turning = [s.valid[i] and abs(s.lat[i]) >= floor and s.vx[i] > c.drift_min_ms for i in range(s.n)]
     idx = [i for i in range(s.n) if turning[i]]
     if len(idx) < 600:          # moins de 10 s de virage : pas de référence
         return out
@@ -386,6 +404,8 @@ def _balance(s: Signals) -> list[dict]:
         ref = _interpolate(usual, max(0.0, curve[i]))
         return extra(i) >= max(c.understeer_min_deg, (c.understeer_ratio - 1) * ref)
 
+    if not usual:               # rotation inexploitable : pas d'habitude à laquelle comparer
+        return out
     for a, b in s.spans(understeer, c.balance_min_s, c.balance_gap_s):
         out.append(_moment("understeer", a, b,
                                {"max_extra_steering_deg": _r(max(extra(i) for i in range(a, b + 1)), 1)}))
