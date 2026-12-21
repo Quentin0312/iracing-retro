@@ -110,7 +110,8 @@ par la capture des clips (courses d'avant la prise unique, ou secours), lu par l
 
 - `fichier` : la vidéo du clip, relative au dossier `clips/` ; `debut_s` : temps de session de sa
   première image ; `synchro` : contrôle de la synchro fait à la capture.
-- Version 1.0 (tous les fichiers écrits jusqu'ici) : les clips directement à la racine
-  (`{"c01": {...}}`), sans champ `format`. Ils sont convertis en mémoire à la lecture, sans être
-  réécrits. La capture (`capture_clips`) écrit encore la 1.0 : elle passera à `CLIP_CAPTURES.write`
-  avec le rangement de la chaîne de capture (correction B du diagnostic de découplage).
+- Écrit par la capture des clips (`capture_clips.capture_all`, par `CLIP_CAPTURES.write`) après
+  chaque clip filmé ; les clips déjà filmés sont gardés.
+- Version 1.0 (fichiers écrits avant le 21/12/2026) : les clips directement à la racine
+  (`{"c01": {...}}`), sans champ `format`. Ils sont convertis en mémoire à la lecture ; un fichier
+  1.0 n'est réécrit en 2.0 que si la capture y ajoute un clip.

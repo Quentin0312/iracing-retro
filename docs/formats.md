@@ -40,7 +40,7 @@ ANALYSE.write(dossier, doc)       # écriture atomique, JSON standard (NaN → n
 
 Les schémas (JSON Schema 2020-12) décrivent la structure et les types : champs obligatoires, valeurs `null` permises, et ils acceptent les champs en plus (une version mineure plus récente reste valide). Les tests vérifient que chaque fichier réellement écrit par la chaîne y est conforme ; les types TypeScript de l'appli en sont générés (`app/src/formats/generated/`, commande `npm run gen:types` dans `app/`).
 
-Tous les fichiers durables ont maintenant un format. Seul reste à brancher l'écriture de `clips/captures.json` par la capture des clips, qui écrit encore la version 1.0 (lue et convertie par `iretro.formats`) : elle passera à `CLIP_CAPTURES.write` avec le rangement de la chaîne de capture.
+Tous les fichiers durables ont un format, et tous s'écrivent et se lisent par `iretro.formats`.
 
 ## Versions
 

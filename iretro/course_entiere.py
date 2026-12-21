@@ -197,19 +197,6 @@ def fin_de_capture(race: dict | None, marge_s: float) -> float | None:
     return max(reperes) + marge_s if reperes else None
 
 
-def deja_faite(dossier: Path) -> bool:
-    """La course entière est déjà filmée : manifeste présent et vidéos là."""
-    m = FULL_RACE.read(dossier)
-    if m is None:
-        return False
-    if m.get("complete") is False:          # essai court : la vraie course reste à filmer
-        return False
-    d, f_ = m.get("debut_s"), m.get("fin_s")
-    if d is not None and f_ is not None and f_ <= d:   # manifeste faux (début périmé, essai du 19/12)
-        return False
-    return bool(m.get("segments")) and all((dossier / Path(s["fichier"]).name).exists() for s in m["segments"])
-
-
 def choisir_camera(voulue: str, groupes: dict[str, int]) -> str | None:
     """Groupe à utiliser : celui demandé s'il existe et est autorisé, sinon Chase,
     sinon la première caméra autorisée (jamais TV ni vue lointaine)."""

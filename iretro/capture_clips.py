@@ -4,8 +4,8 @@ Pour chaque clip de moments.json : se place un peu avant le début, cache
 l'interface, choisit la caméra prévue sur ma voiture, lance la capture, lit en
 x1 en changeant de caméra selon le plan, arrête la capture à la fin. Le fichier
 produit par iRacing (Documents/iRacing/videos) est déplacé dans le dossier des
-clips sous le nom c01.mp4, c02.mp4… et captures.json note le temps de session
-réel de chaque début de capture (format attendu par iretro.plan_montage).
+clips sous le nom c01.mp4, c02.mp4… et captures.json (format iretro.clip-captures,
+docs/format-montage.md) note le temps de session réel de chaque début de capture.
 
 Prérequis : iRacing ouvert sur le replay, capture vidéo activée (vidCaptureEnable=1).
 
@@ -14,12 +14,12 @@ Usage : python -m iretro.capture_clips moments.json CLIPS [--clips c01,c03]
 from __future__ import annotations
 
 import argparse
-import json
 import shutil
 import time
 from pathlib import Path
 
 from .common import IRACING_VIDEOS, camera_group_nums, connect
+from .formats import CLIP_CAPTURES, MOMENTS
 from .iracing.videos import discard_interrupted_capture, snapshot, wait_new_file
 
 PREROLL_S = 2.0
@@ -145,8 +145,8 @@ def capture_all(ir, detection: dict, dest: Path, only: set[str] | None = None, s
     if not car_number:
         from .common import player_car
         car_number = str(player_car(ir).get("car_number"))
-    out_file = dest / "captures.json"
-    captures = json.loads(out_file.read_text(encoding="utf-8")) if out_file.exists() else {}
+    # Clips déjà filmés gardés ; un fichier illisible arrête tout plutôt que d'être écrasé.
+    captures = CLIP_CAPTURES.load(dest)["clips"] if CLIP_CAPTURES.path(dest).exists() else {}
     clips = [c for c in detection["clips"] if not only or c["id"] in only]
     for i, clip in enumerate(clips, 1):
         say(f"Clip {clip['id']} ({i}/{len(clips)}) : {clip['start_s']:.0f}-{clip['end_s']:.0f} s, "
@@ -154,7 +154,7 @@ def capture_all(ir, detection: dict, dest: Path, only: set[str] | None = None, s
         res = capture_clip(ir, clip, sn, car_number, dest, say, son=son)
         if res:
             captures[clip["id"]] = res
-            out_file.write_text(json.dumps(captures, indent=2, ensure_ascii=False), encoding="utf-8")
+            CLIP_CAPTURES.write(dest, {"clips": captures})
     return captures
 
 
@@ -167,7 +167,7 @@ def main():
     ir = connect(timeout_s=10)
     if ir is None:
         raise SystemExit("iRacing ne répond pas : ouvrir le replay d'abord.")
-    detection = json.loads(a.moments.read_text(encoding="utf-8"))
+    detection = MOMENTS.load(a.moments)
     only = set(a.only.split(",")) if a.only else None
     caps = capture_all(ir, detection, a.clips, only)
     print(f"{len(caps)} clips capturés dans {a.clips}")

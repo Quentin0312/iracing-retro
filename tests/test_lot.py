@@ -9,7 +9,7 @@ import pytest
 from iretro import batch_state, lot
 from iretro import course_entiere as ce
 from iretro import planification as pl
-from iretro.formats import COURSE, EVENTS, FULL_RACE
+from iretro.formats import COURSE, EVENTS, FULL_RACE, is_filmed
 
 
 def etat(**replays):
@@ -170,7 +170,7 @@ def test_camera_jamais_tv():
     assert ce.choisir_camera("Chase", {"tv1": 1, "scenic": 2}) is None
 
 
-def test_manifeste_et_deja_faite(tmp_path):
+def test_manifeste_et_course_filmee(tmp_path):
     racine = tmp_path / "iRacingRetro"
     d = racine / "courses" / "c"
     d.mkdir(parents=True)
@@ -180,14 +180,14 @@ def test_manifeste_et_deja_faite(tmp_path):
     m = ce.manifeste(seg, "Chase", "12", 2)
     assert m["fichier"] == "courses/c/course_entiere.mp4"
     assert m["debut_s"] == 491.2 and m["fin_s"] == 2100.5 and m["camera_changes"] is None
-    assert not ce.deja_faite(d)
+    assert not is_filmed(d)
     FULL_RACE.write(d, m)
     assert json.loads((d / ce.FICHIER_JSON).read_text(encoding="utf-8"))["format"] == "iretro.full-race"
-    assert ce.deja_faite(d)
+    assert is_filmed(d)
     (d / ce.FICHIER_JSON).write_text(json.dumps({**m, "version": 1}), encoding="utf-8")   # fichier 1.0
-    assert ce.deja_faite(d)
+    assert is_filmed(d)
     v.rename(d / "autre.mp4")
-    assert not ce.deja_faite(d)
+    assert not is_filmed(d)
 
 
 # ---------- planification ----------
@@ -289,7 +289,7 @@ def test_essai_ou_manifeste_faux_a_refaire(tmp_path):
                        ({**ce.manifeste(seg, "Chase", "10", 2), "debut_s": 491.0}, False),
                        (ce.manifeste(seg, "Chase", "10", 2), True)):
         (tmp_path / ce.FICHIER_JSON).write_text(json.dumps(m), encoding="utf-8")
-        assert ce.deja_faite(tmp_path) is attendu
+        assert is_filmed(tmp_path) is attendu
 
 
 def test_compression_reelle(tmp_path):
@@ -313,7 +313,7 @@ def test_compression_reelle(tmp_path):
     assert m["fichier"] == "courses/c/course_entiere-hevc.mp4"
     assert m["segments"][0]["original"] == "courses/c/course_entiere.mp4"
     assert src.exists() and (d / "course_entiere-hevc.mp4").exists()     # originale gardée
-    assert not lot.a_compresser(d) and ce.deja_faite(d)
+    assert not lot.a_compresser(d) and is_filmed(d)
     assert not list(d.glob("*.part.mp4"))
 
 
@@ -335,7 +335,7 @@ def test_compression_remplace_l_originale_par_defaut(tmp_path):
     assert co.compresser_course(d, say=lambda m: None)
     assert not src.exists() and (d / "course_entiere-hevc.mp4").exists()
     m = json.loads((d / "course_entiere.json").read_text(encoding="utf-8"))
-    assert "original" not in m["segments"][0] and ce.deja_faite(d)
+    assert "original" not in m["segments"][0] and is_filmed(d)
 
 
 def test_nom_libre(tmp_path):
@@ -370,7 +370,7 @@ def test_compression_ne_reprend_pas_la_video_d_un_essai(tmp_path):
     m = json.loads((d / "course_entiere.json").read_text(encoding="utf-8"))
     assert m["fichier"] == "courses/c/course_entiere-hevc-2.mp4"
     assert essai.exists() and (d / "course_entiere-hevc-2.mp4").exists()   # rien d'écrasé
-    assert ce.deja_faite(d)
+    assert is_filmed(d)
 
 
 def test_course_dite_faite_mais_coupee_est_a_refilmer(tmp_path):
