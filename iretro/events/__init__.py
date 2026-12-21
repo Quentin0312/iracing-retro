@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from .detection import (Detection, Event, Race, Settings, detect_events, find_race, gap_s, lap_of, neighbour_gaps,
                         physical_gap_s)
-from .output import build, compute, document, is_up_to_date
+from .output import build, compute, document, for_moments, is_up_to_date
 
-__all__ = ["Detection", "Event", "Race", "Settings", "build", "compute", "detect_events", "document", "find_race", "gap_s",
+__all__ = ["Detection", "Event", "Race", "Settings", "build", "compute", "detect_events", "document", "find_race", "for_moments", "gap_s",
            "is_up_to_date", "lap_of", "neighbour_gaps", "physical_gap_s"]

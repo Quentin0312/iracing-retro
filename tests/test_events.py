@@ -499,3 +499,21 @@ def test_place_perdue_pendant_que_j_evite_un_incident():
     (av,) = remi(doc, "avoidance")
     (lost,) = [e for e in doc["events"] if e["kind"] == "overtaken" and e["opponent"]["car_idx"] == 3]
     assert lost["caused_by"] == av["id"] and lost["counted"] is False
+
+
+
+def test_moments_tires_du_replay_et_du_verdict_seuls(tmp_path):
+    """La capture et l'extraction choisissent les moments sur les mêmes entrées (`for_moments`), que
+    l'analyse de la course existe déjà ou non (course refilmée après un lot)."""
+    from iretro import perf
+    d = tmp_path / "courses" / "rf_1600_oulton_park8"
+    d.mkdir(parents=True)
+    for f in ("trace.jsonl.gz", "iracing_laps.json"):
+        shutil.copy(DONNEES / f, d / f)
+    trace = tr.load(d / "trace.jsonl.gz")
+    avant = events.for_moments(d, trace)
+    course_data.extraire(d, say=lambda *_: None)
+    perf.analyser_dossier(d, tmp_path)
+    apres = events.for_moments(d, trace)
+    assert apres["events"] == avant["events"] and "analyse" not in apres["sources"]
+    assert "analyse" in events.compute(d, trace)["sources"]

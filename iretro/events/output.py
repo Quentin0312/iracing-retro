@@ -103,6 +103,17 @@ def compute(folder: Path, trace: Trace | None = None, settings: Settings | None 
                     iracing_laps=IRACING_LAPS.read(folder), analyse=ANALYSE.read(folder))
 
 
+def for_moments(folder: Path, trace: Trace | None = None, settings: Settings | None = None) -> dict:
+    """Les événements d'où le montage tire les moments filmés, sans écrire events.json : à partir des
+    seules données du replay et du verdict d'iRacing (iracing_laps.json), qui existent dès la
+    capture. La capture (`retro`) et l'extraction (`course_data`) en tirent ainsi les mêmes moments,
+    que l'analyse ou la télémétrie de la course existent déjà ou non ; events.json, lui, les prend en
+    compte (`build`, étape des événements du lot), avec les mêmes `id` pour les événements filmés."""
+    folder = Path(folder)
+    return document(trace if trace is not None else load(TRACE.path(folder)), settings,
+                    iracing_laps=IRACING_LAPS.read(folder))
+
+
 def build(folder: Path, say=print, trace: Trace | None = None, settings: Settings | None = None) -> dict:
     """Calcule et écrit events.json dans le dossier d'une course (`compute`), et le renvoie."""
     folder = Path(folder)

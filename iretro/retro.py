@@ -210,15 +210,15 @@ def main(argv=None):
             scan(ir, trace_path, say=log)
             log(f"Trace : {trace_path}")
 
-        # Les événements de la course d'abord : les moments filmés en sont choisis. Calculés ici sans
-        # être écrits : events.json est écrit par l'étape des événements du lot, après l'analyse et la
-        # télémétrie qui le précisent (les événements filmés, eux, ne dépendent que du replay).
+        # Les événements de la course d'abord : les moments filmés en sont choisis, sur le replay et le
+        # verdict d'iRacing seuls, comme à l'extraction. Pas écrits ici : events.json est écrit par
+        # l'étape des événements du lot, après l'analyse et la télémétrie qui le précisent.
         from . import events
         from .formats import MOMENTS
         from .highlights import detect, filter_score, summary
         from .trace import load
         trace = load(trace_path)
-        evenements = events.compute(folder, trace)
+        evenements = events.for_moments(folder, trace)
         result = filter_score(detect(trace, events=evenements), a.score_min)
         MOMENTS.write(moments_path, result)
         log("Moments forts :\n" + summary(result))

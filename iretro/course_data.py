@@ -502,7 +502,7 @@ def build(folder: Path) -> tuple[dict, dict, dict | None]:
     """Construit course.json, positions et circuit à partir du dossier de la course.
 
     Les moments viennent de la détection actuelle, sur les seules entrées de l'extraction (la trace
-    et le verdict d'iRacing), comme à la capture : course.json ne dépend ni d'events.json, ni de
+    et le verdict d'iRacing), comme à la capture (`events.for_moments`) : course.json ne dépend ni d'events.json, ni de
     l'analyse, ni de la télémétrie, qui viennent après lui. events.json, qui les prend en compte,
     est écrit par l'étape des événements du lot (`python -m iretro.events`)."""
     from . import events
@@ -578,7 +578,7 @@ def build(folder: Path) -> tuple[dict, dict, dict | None]:
     arrivee = mine["arrivee_officielle"] or mine["arrivee"]
 
     retained = MOMENTS.read(folder)
-    found = events.document(trace, iracing_laps=IRACING_LAPS.read(folder))
+    found = events.for_moments(folder, trace)
     moments, clips = merge_moments(retained, detect(trace, events=found))
     captures = clip_captures(folder / "clips")
     full_race = FULL_RACE.read(folder)
