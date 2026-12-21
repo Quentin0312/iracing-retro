@@ -1,7 +1,7 @@
 """Vue « Analyses » de l'appli : ce que le PC analyse, ce qui attend, l'historique, les réglages.
 
 Calculée par le serveur local (`GET /api/analyses`) à partir de `lot/etat.json` (où en est chaque
-replay), de `lot/analysis_settings.json` (l'analyse de chaque nuit), de la liste des replays d'iRacing
+replay, lu par `iretro.batch_state`, l'interface publique du lot : jamais par `iretro.lot`), de `lot/analysis_settings.json` (l'analyse de chaque nuit), de la liste des replays d'iRacing
 et de l'espace disque. Rien n'y est mis en forme : pas de texte, pas de couleur ; l'appli écrit les
 libellés en français. Schéma : docs/schemas/analyses-view.schema.json ; page : docs/format-analyses.md.
 
@@ -16,8 +16,8 @@ import statistics
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import lot
-from .formats import ANALYSIS_SETTINGS, INDEX
+from . import batch_state
+from .formats import ANALYSIS_SETTINGS, INDEX, is_filmed, needs_compression
 
 FORMAT = "iretro.analyses-view"
 VERSION = "1.2"   # 1.1 : running.step, l'étape réelle du lot ; 1.2 : running.stopping
@@ -26,7 +26,7 @@ MAX_NIGHTS = 10                # nuits gardées dans l'historique
 SAMPLE_COURSES = 20            # courses mesurées pour estimer la place d'une course
 DATA_ONLY_MIN = 3.0            # une course déjà filmée et montée : seules les données sont refaites
 COMPRESSION_MIN = 4.0          # compression de la course entière, si elle reste à faire
-# Part de chaque étape du lot dans une analyse complète (lot.ETAPES_AVANCEMENT), pour que la barre
+# Part de chaque étape du lot dans une analyse complète (batch_state.PROGRESS_STEPS), pour que la barre
 # suive les étapes réelles : filmer la course dans iRacing est de loin le plus long.
 STEP_WEIGHTS = {"archive": 0.03, "capture": 0.70, "compression": 0.12, "extraction": 0.07, "analyse": 0.05, "telemetrie": 0.03}
 DEFAULT_SETTINGS = {"nightly": False, "time": "00:00", "shutdown": False}
@@ -59,8 +59,8 @@ def duration_of(root: Path, name: str, typical: timedelta) -> timedelta:
     """Temps que l'analyse de cette course demandera : la durée habituelle si iRacing doit la filmer,
     quelques minutes seulement si elle est déjà filmée et montée (on ne refait alors que les données)."""
     folder = root / "courses" / Path(name).stem
-    if (folder / "moments.json").exists() and lot.course_filmee(folder):
-        return timedelta(minutes=DATA_ONLY_MIN + (COMPRESSION_MIN if lot.a_compresser(folder) else 0))
+    if (folder / "moments.json").exists() and is_filmed(folder):
+        return timedelta(minutes=DATA_ONLY_MIN + (COMPRESSION_MIN if needs_compression(folder) else 0))
     return typical
 
 
@@ -99,7 +99,7 @@ def step_progress(progress: dict | None, now: datetime, own: timedelta) -> tuple
     Renvoie (avancement, étape) ; None si le lot n'a encore rien écrit."""
     if not isinstance(progress, dict):
         return None
-    steps = list(lot.ETAPES_AVANCEMENT)
+    steps = list(batch_state.PROGRESS_STEPS)
     finished = progress.get("finished") or {}
     current = progress.get("current") if progress.get("current") in steps else None
     if current is None and not finished:
@@ -124,7 +124,7 @@ def failure_reason(entry: dict) -> str:
     steps = entry.get("etapes", {})
     for step, reason in (("archive", "copy"), ("retro", "filming"), ("course", "filming"), ("compression", "compression"),
                          ("extraction", "data"), ("analyse", "data"), ("telemetrie", "data")):
-        if steps.get(step) == lot.ECHEC:
+        if steps.get(step) == batch_state.FAILED:
             return reason
     return "unknown"
 
@@ -148,7 +148,7 @@ def build(root: Path, now: datetime | None = None, *, replays: list[tuple[str, f
     """La vue complète. `replays` : (nom du fichier, date de modification) des replays d'iRacing."""
     root = Path(root)
     now = now or datetime.now()
-    state = lot.charger_etat(root / "lot" / "etat.json")
+    state = batch_state.load_state(root / "lot")
     settings = read_settings(root)
     duration = timedelta(minutes=typical_duration_min(state))
     index = INDEX.read(root / "courses") or {"courses": []}
@@ -171,7 +171,7 @@ def build(root: Path, now: datetime | None = None, *, replays: list[tuple[str, f
     # Ce qui tourne : le verrou du lot, qui dit aussi quels replays il traite. La course en cours est
     # celle que le lot marque « en_cours » ; avant qu'il y arrive (il démarre, il attend qu'iRacing
     # soit fermé), c'est la première de son verrou.
-    lock = lot.lire_verrou(root / "lot" / "lot.verrou")
+    lock = batch_state.read_lock(root / "lot")
     running = None
     current = None
     if lock is not None:
@@ -198,11 +198,10 @@ def build(root: Path, now: datetime | None = None, *, replays: list[tuple[str, f
         running = {"id": Path(current[0]).stem if current else None, "track": track,
                    "date": date or (stamp_iso(current[0]) if current else None),
                    "progress": value, "step": step, "ready_at": ready.isoformat(timespec="seconds"),
-                   "stopping": (root / "lot" / "arret.demande").exists()}
+                   "stopping": batch_state.stop_file(root / "lot").exists()}
 
     # Ce qui attend : ce que le lot de cette nuit prendrait, du plus ancien au plus récent.
-    since = datetime.fromisoformat(state["dernier_lot"]).timestamp() if state.get("dernier_lot") else lot.debut_du_jour(now.timestamp())
-    picked = lot.selectionner(list(replays or []), state, since)
+    picked = batch_state.select(list(replays or []), state, batch_state.since(state, now.timestamp()))
     pending = [n for n in picked if not (current and n == current[0])]
     scheduled = next_run(now, settings["time"]) if settings["nightly"] else None
     base = datetime.fromisoformat(running["ready_at"]) if running else (scheduled or now)
@@ -226,12 +225,12 @@ def build(root: Path, now: datetime | None = None, *, replays: list[tuple[str, f
         race = {"id": Path(name).stem, "track": track, "date": date or e["dernier_essai"], "status": status}
         if status != "ready":
             race["reason"] = failure_reason(e)
-            race["will_retry"] = status == "failed" and e.get("essais", 0) < lot.MAX_ESSAIS
+            race["will_retry"] = batch_state.will_retry(e)
         nights.setdefault(night_of(datetime.fromisoformat(e["dernier_essai"])), []).append(race)
     history = [{"night": n, "races": sorted(r, key=lambda x: str(x["date"]))} for n, r in sorted(nights.items(), reverse=True)[:MAX_NIGHTS]]
 
     free_gb = round(free / 1e9, 1)
-    return {"format": FORMAT, "version": VERSION, "generated_at": now.isoformat(timespec="seconds"), "can_run": can_run,
+    return {"format": FORMAT, "version": VERSION, "generated_at": now.isoformat(timespec="seconds"), "can_run": can_run and running is None,
             "disk": {"free_gb": free_gb, "races_left": course_capacity(root, free_gb)},
             "running": running, "queue": queue,
             "auto": {**settings, "next_run": scheduled.isoformat(timespec="seconds") if scheduled else None,

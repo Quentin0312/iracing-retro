@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from iretro import analyses_actions, analyses_view, lot, planification, server
+from iretro import analyses_actions, analyses_view, batch_state, planification, server
 from iretro.formats import ANALYSIS_SETTINGS, INDEX, write_json
 
 NOW = datetime(2026, 12, 20, 21, 0, 0)
@@ -42,7 +42,7 @@ def root(tmp_path) -> Path:
 
 
 def etat(root: Path, **replays) -> None:
-    lot.sauver_etat(root / "lot" / "etat.json", {"version": 1, "dernier_lot": "2026-12-19T00:30:00", "replays": replays})
+    batch_state.save_state(root / "lot" / "etat.json", {"version": 1, "dernier_lot": "2026-12-19T00:30:00", "replays": replays})
 
 
 REPLAYS = [("rf_1600_oulton_park8.rpy", stamp(20, 19, 20)), ("rf_1600_oulton_park9.rpy", stamp(20, 20, 5))]
@@ -95,6 +95,13 @@ def test_analyse_en_cours_exclue_de_la_file(root):
     assert view["running"]["ready_at"] == "2026-12-20T21:25:00" and 0 < view["running"]["progress"] < 1
     assert [q["id"] for q in view["queue"]] == ["rf_1600_oulton_park9"]
     assert view["queue"][0]["ready_at"] == "2026-12-20T22:00:00"   # après celle qui tourne
+
+
+def test_bouton_analyser_inactif_pendant_une_analyse(root):
+    assert analyses_view.build(root, NOW, replays=REPLAYS, free_bytes=10**12, can_run=True)["can_run"] is True
+    (root / "lot" / "lot.verrou").write_text(str(os.getpid()))
+    view = valid(analyses_view.build(root, NOW, replays=REPLAYS, free_bytes=10**12, can_run=True))
+    assert view["running"] is not None and view["can_run"] is False
 
 
 def test_sans_verrou_rien_ne_tourne(root):
@@ -307,14 +314,27 @@ def test_serveur_refuse_les_actions_d_un_autre_site(live):
     assert call(f"{base}/api/analyses/inconnue", {}, JSON)[0] == 404
 
 
+def test_etat_d_un_outil_plus_recent_repond_clairement(live, root):
+    """Un état du lot illisible pour cet outil : un message clair, jamais une connexion coupée, et
+    rien n'est supprimé par la remise à zéro."""
+    base, _, _ = live
+    f = root / "lot" / "etat.json"
+    f.write_text(json.dumps({"format": "iretro.batch-state", "version": "2.0", "dernier_lot": None, "replays": {}}),
+                 encoding="utf-8")
+    status, out = call(f"{base}/api/analyses")
+    assert status == 503 and "illisible" in out["error"]
+    status, out = call(f"{base}/api/analyses/reset", {"answer": "hamilton"}, JSON)
+    assert status == 500 and f.exists() and not (root / "lot" / "lot.verrou").exists()
+
+
 def test_course_deja_filmee_ne_demande_que_quelques_minutes(root, monkeypatch):
     etat(root, **{"rf_1600_oulton_park8.rpy": {"statut": "en_cours", "essais": 1, "dernier_essai": "2026-12-20T20:58:00"}})
     (root / "lot" / "lot.verrou").write_text(str(os.getpid()))
     folder = root / "courses" / "rf_1600_oulton_park8"
     folder.mkdir()
     (folder / "moments.json").write_text("{}")
-    monkeypatch.setattr(lot, "course_filmee", lambda d: True)
-    monkeypatch.setattr(lot, "a_compresser", lambda d: False)
+    monkeypatch.setattr(analyses_view, "is_filmed", lambda d: True)
+    monkeypatch.setattr(analyses_view, "needs_compression", lambda d: False)
     view = valid(analyses_view.build(root, NOW, replays=REPLAYS, free_bytes=10**12))
     assert view["running"]["ready_at"] == "2026-12-20T21:01:00"      # 3 min, pas les 35 d'une analyse complète
     assert 0.5 < view["running"]["progress"] < 0.95

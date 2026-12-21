@@ -45,6 +45,13 @@ def id_sortie(chemin: str) -> str:
 _fabrique = None
 
 
+def reset_policy_factory() -> None:
+    """Oublie la fabrique COM du routage : elle est liée au fil qui l'a créée, la suivante sera
+    recréée pour le fil courant (`son_capture`, à chaque nouveau fil qui touche au routage)."""
+    global _fabrique
+    _fabrique = None
+
+
 def _api():
     import ctypes
     from ctypes import wintypes

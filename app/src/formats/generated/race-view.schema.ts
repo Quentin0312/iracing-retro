@@ -50,6 +50,9 @@ export interface RaceViewDoc {
     places: number | null;
     start_s: number | null;
     end_s: number | null;
+    /**
+     * tour propre, jugé côté Python (course_data.is_clean_lap, champ propre de course.json) : l'appli ne le recalcule pas
+     */
     clean: boolean;
     pit: boolean;
     off_track: boolean;
@@ -277,6 +280,9 @@ export interface RaceViewDoc {
     laps: {
       n: number;
       time_s: number | null;
+      /**
+       * tour propre (course_data.is_clean_lap)
+       */
       clean: boolean;
       pressing_share: number | null;
       pressed_share: number | null;

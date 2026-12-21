@@ -167,7 +167,7 @@ def _com_ici() -> None:
     except OSError:
         pass
     from . import routage_audio
-    routage_audio._fabrique = None
+    routage_audio.reset_policy_factory()
 
 
 def rendre(pid: int) -> bool:
@@ -368,7 +368,7 @@ def sessions_par_sortie(duree_s: float = 3.0) -> list[tuple[str, str, float]]:
 def _essai(replay: str | None) -> None:
     from .capture_clips import capture_clip
     from .common import data_dir, player_car
-    from .enregistreur_son import Enregistreur, _lire_wav
+    from .enregistreur_son import Enregistreur, read_wav
     from .fermeture import fermer_iracing, instantane
     from .launch_replay import open_replay
     from .scan_replay import race_session_num, seek
@@ -426,7 +426,7 @@ def _essai(replay: str | None) -> None:
     print("Son du clip :", "; ".join(l.split("] ", 1)[-1] for l in r.stderr.splitlines() if "_volume" in l))
     if fuite:
         import numpy as np
-        x, _ = _lire_wav(fuite.wav)
+        x, _ = read_wav(fuite.wav)
         crete = float(np.abs(x).max()) if len(x) else 0.0
         print(f"Enceintes pendant la capture : crête {20 * np.log10(max(crete, 1e-6)):.1f} dBFS "
               "(très bas = iRacing ne passait pas par les enceintes ; une musique en cours compterait)")

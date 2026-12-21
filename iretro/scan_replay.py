@@ -184,7 +184,7 @@ def follow_player(ir, player: dict, say=print) -> None:
     if not num:
         return
     try:
-        from .highlights import is_forbidden
+        from .cameras import is_forbidden
         groups = (ir["CameraInfo"] or {}).get("Groups", [])
         allowed = [g for g in groups if not is_forbidden(str(g.get("GroupName", "")))]
         chase = next((g for g in allowed if str(g.get("GroupName", "")).lower() == "chase"), None)

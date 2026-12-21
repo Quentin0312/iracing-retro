@@ -47,12 +47,13 @@ elle est enregistrée et remise dans les clips : voir iretro.son_capture).
 from __future__ import annotations
 
 import argparse
-import json
 import time
 from pathlib import Path
 
 from .common import arret_propre, connect, data_dir, lower_priority, videos_dir
 from .config import config
+from . import formats
+from .formats import MONTAGE_PLAN, clip_captures, is_filmed
 
 
 def log(msg: str) -> None:
@@ -88,8 +89,8 @@ def reprise_prise_unique(folder: Path, out: Path) -> tuple[bool, bool]:
     sinon elle vient d'un autre essai (capture courte, montage interrompu), et elle est refaite.
     Une compression faite après le montage réécrit le manifeste : la vidéo est alors refaite à la
     reprise suivante, ce qui ne coûte que le montage."""
-    from .course_entiere import FICHIER_JSON, deja_faite
-    filmee = deja_faite(folder)
+    from .course_entiere import FICHIER_JSON
+    filmee = is_filmed(folder)
     try:
         montee = filmee and out.stat().st_mtime >= (folder / FICHIER_JSON).stat().st_mtime
     except OSError:
@@ -127,7 +128,6 @@ def main(argv=None):
     trace_path, moments_path, clips_dir = folder / "trace.jsonl.gz", folder / "moments.json", folder / "clips"
     log(f"Dossier : {folder}")
 
-    from .course_entiere import deja_faite
     out = videos_dir() / f"{folder.name}.mp4"
     deja_captures, mal_filmes = set(), set()
     # Prise unique : les moments sont découpés dans la course entière, aucun clip n'est filmé à part.
@@ -146,9 +146,8 @@ def main(argv=None):
     elif a.reprendre:
         if trace_path.exists():
             a.sans_scan = True
-        caps_file = clips_dir / "captures.json"
-        if caps_file.exists():
-            caps = json.loads(caps_file.read_text(encoding="utf-8"))
+        caps = clip_captures(clips_dir)
+        if caps:
             deja_captures = {k for k, v in caps.items() if (clips_dir / v.get("fichier", "")).is_file()}
             mal_filmes = clips_mal_filmes(clips_dir, {k: caps[k]["fichier"] for k in deja_captures})
             if mal_filmes:
@@ -157,12 +156,12 @@ def main(argv=None):
                 log(f"Clips pas filmés en 16/9 à {config().capture.images_par_s} i/s, à refaire : "
                     + ", ".join(sorted(mal_filmes)))
                 deja_captures -= mal_filmes
-        if a.course_entiere and deja_faite(folder):
+        if a.course_entiere and is_filmed(folder):
             a.course_entiere = False
             log("Course entière déjà filmée.")
         prevus = set()
         if a.sans_scan and moments_path.exists():
-            prevus = {c["id"] for c in json.loads(moments_path.read_text(encoding="utf-8")).get("clips", [])}
+            prevus = {c["id"] for c in formats.MOMENTS.load(moments_path).get("clips", [])}
         if out.exists() and prevus <= deja_captures and not mal_filmes:
             a.sans_montage = a.sans_capture = True
             log(f"Vidéo déjà montée : {out}")
@@ -281,8 +280,7 @@ def main(argv=None):
         for w in warnings:
             log(f"Attention : {w}")
         clips_dir.mkdir(parents=True, exist_ok=True)
-        plan_path = clips_dir / "plan.json"
-        plan_path.write_text(json.dumps(plan, indent=2, ensure_ascii=False), encoding="utf-8")
+        plan_path = MONTAGE_PLAN.write(clips_dir, plan)
         monter(plan_path, out)
         log(f"Vidéo : {out}")
     log(f"Terminé en {(time.time() - t0) / 60:.1f} min.")

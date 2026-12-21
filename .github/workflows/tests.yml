@@ -86,6 +86,14 @@ jobs:
         run: npm run build
 
       # Les captures de référence sont faites sous Linux : les tests visuels tournent là seulement.
+      # Chromium de Playwright (~150 Mo) : téléchargé une fois par version de Playwright, pas à chaque passage.
+      - name: Cache de Chromium
+        if: runner.os == 'Linux'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('app/package-lock.json') }}
+
       - name: Chromium pour les tests visuels
         if: runner.os == 'Linux'
         run: npx playwright install --with-deps chromium

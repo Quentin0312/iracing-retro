@@ -1,4 +1,9 @@
-# Plan de montage (`plan.json`)
+# Plan de montage (`plan.json`) et clips filmés à part (`captures.json`)
+
+Format `iretro.montage-plan`, version **1.0** ([schéma](schemas/montage-plan.schema.json)), lu et
+écrit par `iretro.formats.MONTAGE_PLAN`. Les premiers plans notaient `"version": 1` sans champ
+`format` : ils se lisent tels quels. Les clés restent en français (pas de renommage hors version
+majeure).
 
 Le plan de montage fait le lien entre la détection des moments forts, la capture et le montage :
 
@@ -12,7 +17,8 @@ Tous les temps sont en **secondes de session iRacing** (`SessionTime` du SDK), s
 
 ```json
 {
-  "version": 1,
+  "format": "iretro.montage-plan",
+  "version": "1.0",
   "course": {"serie": "GT3 Fixed", "circuit": "Spa", "date": "2026-12-19", "tours_total": 12},
   "moments": [
     {
@@ -84,9 +90,28 @@ Chaque échantillon vaut jusqu'au suivant ; il suffit d'en écrire un quand une 
 `python -m iretro.plan_montage moments.json CLIPS [--monter]` écrit `CLIPS/plan.json` à partir de la sortie de la détection (`docs/moments-forts.md`) :
 
 - une entrée par **clip** de la détection, dans l'ordre de la course ; le fichier est `CLIPS/<id>.mp4` (`c01.mp4`...) ;
-- si la capture écrit `CLIPS/captures.json` (`{"c01": {"fichier": "c01.mp4", "debut_s": 93.85}}`), `debut_s` donne le temps de session réel de la première image ; sinon on suppose que le clip commence à `start_s` ;
+- si la capture écrit `CLIPS/captures.json` (voir plus bas), `debut_s` donne le temps de session réel de la première image ; sinon on suppose que le clip commence à `start_s` ;
 - **prise unique** (décision du 20/12/2026) : un clip qui n'a pas été filmé à part est découpé dans la course entière (`course_entiere.json` du dossier de `moments.json`, [format-course-entiere.md](format-course-entiere.md)) : `clip` est le morceau qui contient son début, `clip_debut_session_s` le temps de session de la première image de ce morceau. Un clip filmé à part (courses d'avant) reste prioritaire ;
 - un bandeau par moment du clip (`label` en titre, `description` en note), à son `start_s` ;
 - `slow_motion` du clip devient des ralentis ×0,5 ;
 - `overlay` du clip devient `donnees` (position, tour, écarts et noms) ; à défaut, `position_before` et `position_after` des moments ;
 - `race.laps` donne le nombre de tours. Un clip introuvable (ni filmé à part, ni dans la course entière) est sauté avec un avertissement.
+
+## Clips filmés à part (`clips/captures.json`)
+
+Format `iretro.clip-captures`, version **2.0** ([schéma](schemas/clip-captures.schema.json)), écrit
+par la capture des clips (courses d'avant la prise unique, ou secours), lu par la reprise de
+`retro`, le plan de montage et l'extraction, toujours par `iretro.formats.clip_captures` :
+
+```json
+{"format": "iretro.clip-captures", "version": "2.0",
+ "clips": {"c01": {"fichier": "c01.mp4", "debut_s": 93.85, "synchro": null}}}
+```
+
+- `fichier` : la vidéo du clip, relative au dossier `clips/` ; `debut_s` : temps de session de sa
+  première image ; `synchro` : contrôle de la synchro fait à la capture.
+- Écrit par la capture des clips (`capture_clips.capture_all`, par `CLIP_CAPTURES.write`) après
+  chaque clip filmé ; les clips déjà filmés sont gardés.
+- Version 1.0 (fichiers écrits avant le 21/12/2026) : les clips directement à la racine
+  (`{"c01": {...}}`), sans champ `format`. Ils sont convertis en mémoire à la lecture ; un fichier
+  1.0 n'est réécrit en 2.0 que si la capture y ajoute un clip.

@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from iretro import lot
+from iretro import batch_state, lot
 from iretro import course_entiere as ce
 from iretro import planification as pl
-from iretro.formats import COURSE, EVENTS, FULL_RACE
+from iretro.formats import COURSE, EVENTS, FULL_RACE, is_filmed
 
 
 def etat(**replays):
@@ -25,7 +25,7 @@ def test_selection_nouveaux_et_reprises():
                 "abandon.rpy": {"statut": "abandonne", "essais": 3},
                 "trop.rpy": {"statut": "echec", "essais": 3}})
     # du plus ancien au plus récent ; l'ancien raté est repris, le vieux jamais vu est ignoré
-    assert lot.selectionner(replays, e, depuis) == ["rate.rpy", "a.rpy", "b.rpy"]
+    assert batch_state.select(replays, e, depuis) == ["rate.rpy", "a.rpy", "b.rpy"]
 
 
 def test_codes_de_retro():
@@ -93,20 +93,20 @@ def test_extraction_a_jour(tmp_path):
 def test_etat_illisible_garde_et_remplace(tmp_path):
     f = tmp_path / "etat.json"
     f.write_text("{pas du json")
-    e = lot.charger_etat(f)
+    e = batch_state.load_state(f)
     assert e["replays"] == {}
     assert any(p.name.startswith("etat.illisible") for p in tmp_path.iterdir())
     e["replays"]["a.rpy"] = {"statut": "fait"}
-    lot.sauver_etat(f, e)
-    assert lot.charger_etat(f)["replays"]["a.rpy"]["statut"] == "fait"
+    batch_state.save_state(f, e)
+    assert batch_state.load_state(f)["replays"]["a.rpy"]["statut"] == "fait"
 
 
 def test_verrou(tmp_path):
     v = tmp_path / "lot.verrou"
-    with lot.Verrou(v):
+    with batch_state.Lock(v):
         assert v.exists()
         try:
-            with lot.Verrou(v):
+            with batch_state.Lock(v):
                 raise AssertionError("deux lots en même temps")
         except SystemExit:
             pass
@@ -115,20 +115,20 @@ def test_verrou(tmp_path):
 
 def test_verrou_dit_quels_replays_le_lot_traite(tmp_path):
     v = tmp_path / "lot.verrou"
-    with lot.Verrou(v, ["a.rpy", "b.rpy"]):
-        lu = lot.lire_verrou(v)
+    with batch_state.Lock(v, ["a.rpy", "b.rpy"]):
+        lu = batch_state.read_lock(v)
         assert lu["replays"] == ["a.rpy", "b.rpy"] and lu["pid"] == os.getpid() and lu["started"]
-    assert lot.lire_verrou(v) is None
+    assert batch_state.read_lock(v) is None
 
 
 def test_lire_verrou_ancien_format_et_perime(tmp_path):
     v = tmp_path / "lot.verrou"
     v.write_text(str(os.getpid()))                    # verrou d'avant : le pid seul
-    assert lot.lire_verrou(v) == {"pid": os.getpid(), "started": None, "replays": []}
-    vieux = time.time() - lot.VERROU_PERIME_S - 10
+    assert batch_state.read_lock(v) == {"pid": os.getpid(), "started": None, "replays": []}
+    vieux = time.time() - batch_state.LOCK_STALE_S - 10
     os.utime(v, (vieux, vieux))
-    assert lot.lire_verrou(v) is None                 # abandonné : un nouveau lot peut partir
-    with lot.Verrou(v):
+    assert batch_state.read_lock(v) is None                 # abandonné : un nouveau lot peut partir
+    with batch_state.Lock(v):
         pass
 
 
@@ -139,8 +139,8 @@ def test_verrou_d_un_lot_arrete_abandonne(tmp_path):
     mort.wait()
     v = tmp_path / "lot.verrou"
     v.write_text(json.dumps({"pid": mort.pid, "started": "2026-12-20T20:00:00", "replays": ["a.rpy"]}))
-    assert lot.lire_verrou(v) is None
-    assert lot.pid_vivant(os.getpid())
+    assert batch_state.read_lock(v) is None
+    assert batch_state.pid_vivant(os.getpid())
 
 
 def test_simulation_ne_fait_rien(tmp_path, monkeypatch, capsys):
@@ -170,7 +170,7 @@ def test_camera_jamais_tv():
     assert ce.choisir_camera("Chase", {"tv1": 1, "scenic": 2}) is None
 
 
-def test_manifeste_et_deja_faite(tmp_path):
+def test_manifeste_et_course_filmee(tmp_path):
     racine = tmp_path / "iRacingRetro"
     d = racine / "courses" / "c"
     d.mkdir(parents=True)
@@ -180,14 +180,14 @@ def test_manifeste_et_deja_faite(tmp_path):
     m = ce.manifeste(seg, "Chase", "12", 2)
     assert m["fichier"] == "courses/c/course_entiere.mp4"
     assert m["debut_s"] == 491.2 and m["fin_s"] == 2100.5 and m["camera_changes"] is None
-    assert not ce.deja_faite(d)
+    assert not is_filmed(d)
     FULL_RACE.write(d, m)
     assert json.loads((d / ce.FICHIER_JSON).read_text(encoding="utf-8"))["format"] == "iretro.full-race"
-    assert ce.deja_faite(d)
+    assert is_filmed(d)
     (d / ce.FICHIER_JSON).write_text(json.dumps({**m, "version": 1}), encoding="utf-8")   # fichier 1.0
-    assert ce.deja_faite(d)
+    assert is_filmed(d)
     v.rename(d / "autre.mp4")
-    assert not ce.deja_faite(d)
+    assert not is_filmed(d)
 
 
 # ---------- planification ----------
@@ -242,7 +242,7 @@ def test_python_console_plutot_que_pythonw(tmp_path):
 def test_reprise_apres_echec_puis_abandon(tmp_path, monkeypatch):
     import types
     monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
-    monkeypatch.setattr(lot, "module_extraction_present", lambda: False)
+    monkeypatch.setattr(lot, "extraire", lambda nom: lot.OK)
     import iretro.fermeture as f
     monkeypatch.setattr(f, "fermer_iracing", lambda *a, **k: [])
     src = tmp_path / "r.rpy"
@@ -289,7 +289,7 @@ def test_essai_ou_manifeste_faux_a_refaire(tmp_path):
                        ({**ce.manifeste(seg, "Chase", "10", 2), "debut_s": 491.0}, False),
                        (ce.manifeste(seg, "Chase", "10", 2), True)):
         (tmp_path / ce.FICHIER_JSON).write_text(json.dumps(m), encoding="utf-8")
-        assert ce.deja_faite(tmp_path) is attendu
+        assert is_filmed(tmp_path) is attendu
 
 
 def test_compression_reelle(tmp_path):
@@ -313,7 +313,7 @@ def test_compression_reelle(tmp_path):
     assert m["fichier"] == "courses/c/course_entiere-hevc.mp4"
     assert m["segments"][0]["original"] == "courses/c/course_entiere.mp4"
     assert src.exists() and (d / "course_entiere-hevc.mp4").exists()     # originale gardée
-    assert not lot.a_compresser(d) and ce.deja_faite(d)
+    assert not lot.a_compresser(d) and is_filmed(d)
     assert not list(d.glob("*.part.mp4"))
 
 
@@ -335,7 +335,7 @@ def test_compression_remplace_l_originale_par_defaut(tmp_path):
     assert co.compresser_course(d, say=lambda m: None)
     assert not src.exists() and (d / "course_entiere-hevc.mp4").exists()
     m = json.loads((d / "course_entiere.json").read_text(encoding="utf-8"))
-    assert "original" not in m["segments"][0] and ce.deja_faite(d)
+    assert "original" not in m["segments"][0] and is_filmed(d)
 
 
 def test_nom_libre(tmp_path):
@@ -370,7 +370,7 @@ def test_compression_ne_reprend_pas_la_video_d_un_essai(tmp_path):
     m = json.loads((d / "course_entiere.json").read_text(encoding="utf-8"))
     assert m["fichier"] == "courses/c/course_entiere-hevc-2.mp4"
     assert essai.exists() and (d / "course_entiere-hevc-2.mp4").exists()   # rien d'écrasé
-    assert ce.deja_faite(d)
+    assert is_filmed(d)
 
 
 def test_course_dite_faite_mais_coupee_est_a_refilmer(tmp_path):
@@ -447,6 +447,63 @@ def test_lancer_interrompt_l_etape_quand_l_arret_est_demande(tmp_path, monkeypat
     assert code == lot.CODE_ARRETE and time.monotonic() - t0 < 20
 
 
+def test_une_etape_n_ouvre_jamais_de_fenetre():
+    # Avec une console (terminal, console cachée de la tâche du soir ou du bouton Analyser),
+    # l'étape la partage ; sans console, elle reçoit une console cachée, jamais une fenêtre.
+    assert lot.drapeaux_etape(windows=True, console=True) == lot.NEW_GROUP
+    assert lot.drapeaux_etape(windows=True, console=False) == lot.NEW_GROUP | lot.NO_WINDOW
+    assert lot.drapeaux_etape(windows=False, console=False) == 0
+
+
+ETAPE_LONGUE = """
+import signal, sys, time
+from pathlib import Path
+signal.signal(signal.SIGBREAK, signal.default_int_handler)   # comme common.arret_propre
+Path(sys.argv[1]).with_name("prete.txt").write_text("")      # prête à recevoir l'arrêt
+try:
+    for _ in range(600):     # pas de long sleep : sous Windows, CTRL+BREAK ne l'interrompt pas
+        time.sleep(0.1)
+except KeyboardInterrupt:
+    Path(sys.argv[1]).write_text("propre")
+"""
+
+LOT_SANS_CONSOLE = """
+import sys, threading, time
+from pathlib import Path
+from iretro import lot
+racine = Path(sys.argv[1])
+lot.DATA_DIR = racine
+lot.DELAI_ARRET_PROPRE_S = 15
+assert not lot.a_une_console()
+def arreter_quand_prete():
+    # L'arrêt est demandé une fois l'étape prête, pas après un délai fixe : sur une machine
+    # lente, un CTRL+BREAK arrivé avant son gestionnaire la tuerait (faux échec).
+    while not (racine / "prete.txt").exists():
+        time.sleep(0.05)
+    lot.fichier_arret().write_text("")
+threading.Thread(target=arreter_quand_prete, daemon=True).start()
+code = lot.lancer([sys.executable, "-c", sys.argv[2], str(racine / "etape.txt")], 120)
+(racine / "lot.txt").write_text(str(code))
+"""
+
+
+@pytest.mark.windows
+@pytest.mark.skipif(sys.prefix != sys.base_prefix,
+                    reason="le python.exe d'un venv est un lanceur : il donne sa propre console cachée au vrai Python")
+def test_lot_sans_console_arrete_l_etape_proprement_sans_fenetre(tmp_path):
+    # Le lot lancé sans console (pythonw, session sans terminal) : l'étape tourne dans une console
+    # cachée, et le bouton Arrêter la prévient quand même par CTRL+BREAK (arrêt propre, pas net).
+    import subprocess
+    (tmp_path / "lot").mkdir()
+    detache = 0x00000008      # DETACHED_PROCESS : aucune console pour le lot
+    r = subprocess.run([sys.executable, "-c", LOT_SANS_CONSOLE, str(tmp_path), ETAPE_LONGUE],
+                       cwd=Path(__file__).parent.parent, creationflags=detache, timeout=60,
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (tmp_path / "lot.txt").read_text() == str(lot.CODE_ARRETE), r.stdout
+    assert (tmp_path / "etape.txt").is_file(), r.stdout       # arrêt propre, pas arrêt net
+
+
 def test_traiter_s_arrete_avant_l_etape_suivante(tmp_path, monkeypatch):
     import types
     monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
@@ -472,10 +529,10 @@ def test_lot_arrete_remet_la_course_comme_avant_et_n_eteint_pas(tmp_path, monkey
     monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
     (tmp_path / "sorties" / "lot").mkdir(parents=True)
     avant = {"statut": "fait", "essais": 1, "dernier_essai": "2026-12-19T01:00:00", "etapes": {"retro": "ok"}}
-    lot.sauver_etat(lot.dossier_lot() / "etat.json", {"version": 1, "dernier_lot": None, "replays": {"deja.rpy": dict(avant)}})
+    batch_state.save_state(lot.dossier_lot() / "etat.json", {"version": 1, "dernier_lot": None, "replays": {"deja.rpy": dict(avant)}})
     monkeypatch.setattr(lot, "attendre_sim_ferme", lambda s: True)
     monkeypatch.setattr(lot, "espace_libre_go", lambda: 1000.0)
-    monkeypatch.setattr(lot, "module_extraction_present", lambda: False)
+    monkeypatch.setattr(lot, "extraire", lambda nom: lot.OK)
     monkeypatch.setattr(f, "fermer_iracing", lambda *a, **k: [])
     monkeypatch.setattr(ec, "restaurer", lambda *a, **k: None)
     eteint = []
@@ -487,10 +544,81 @@ def test_lot_arrete_remet_la_course_comme_avant_et_n_eteint_pas(tmp_path, monkey
     monkeypatch.setattr(lot, "lancer", filme_puis_arret)
 
     assert lot.main(["--replay", "deja", "--replay", "neuve", "--eteindre"]) == 3
-    e = lot.charger_etat(lot.dossier_lot() / "etat.json")
+    e = batch_state.load_state(lot.dossier_lot() / "etat.json")
     assert e["replays"] == {"deja.rpy": avant}       # remise comme avant (et pas d'essai compté)
     assert "neuve.rpy" not in e["replays"]          # jamais commencée
     assert eteint == [] and not lot.fichier_arret().exists() and not (lot.dossier_lot() / "lot.verrou").exists()
+
+
+def test_course_ancienne_arretee_reste_a_analyser(tmp_path, monkeypatch):
+    import iretro.ecran_capture as ec
+    import iretro.fermeture as f
+    rdir = tmp_path / "replay"
+    rdir.mkdir()
+    ancien = rdir / "ancien.rpy"
+    ancien.write_bytes(b"x")
+    os.utime(ancien, (1_000_000_000, 1_000_000_000))      # bien avant minuit
+    monkeypatch.setenv("IRETRO_REPLAY_DIR", str(rdir))
+    monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
+    (tmp_path / "sorties" / "lot").mkdir(parents=True)
+    monkeypatch.setattr(lot, "attendre_sim_ferme", lambda s: True)
+    monkeypatch.setattr(lot, "espace_libre_go", lambda: 1000.0)
+    monkeypatch.setattr(f, "fermer_iracing", lambda *a, **k: [])
+    monkeypatch.setattr(ec, "restaurer", lambda *a, **k: None)
+
+    def arret(cmd, delai):
+        lot.fichier_arret().write_text("")
+        return lot.CODE_ARRETE
+    monkeypatch.setattr(lot, "lancer", arret)
+    assert lot.main(["--replay", "ancien"]) == 3
+    e = batch_state.load_state(lot.dossier_lot() / "etat.json")
+    assert batch_state.select([("ancien.rpy", 1_000_000_000)], e, batch_state.since(e, time.time())) == ["ancien.rpy"]
+
+
+def test_lot_d_un_seul_replay_date_le_lot_sans_cacher_les_autres(tmp_path, monkeypatch):
+    import iretro.ecran_capture as ec
+    import iretro.fermeture as f
+    rdir = tmp_path / "replay"
+    rdir.mkdir()
+    for n in ("a.rpy", "b.rpy"):
+        (rdir / n).write_bytes(b"x")
+    os.utime(rdir / "b.rpy", (time.time() - 600, time.time() - 600))
+    monkeypatch.setenv("IRETRO_REPLAY_DIR", str(rdir))
+    monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
+    (tmp_path / "sorties" / "lot").mkdir(parents=True)
+    monkeypatch.setattr(lot, "attendre_sim_ferme", lambda s: True)
+    monkeypatch.setattr(lot, "espace_libre_go", lambda: 1000.0)
+    monkeypatch.setattr(f, "fermer_iracing", lambda *a, **k: [])
+    monkeypatch.setattr(ec, "restaurer", lambda *a, **k: None)
+    monkeypatch.setattr(lot, "traiter", lambda nom, src, etat, a, sauver=None: etat["replays"].setdefault(nom, {"statut": "fait"}))
+    assert lot.main(["--replay", "a"]) == 0
+    e = batch_state.load_state(lot.dossier_lot() / "etat.json")
+    assert e["dernier_lot"] is not None
+    assert batch_state.select([("b.rpy", time.time() - 600)], e, batch_state.since(e, time.time())) == ["b.rpy"]
+
+
+def test_rattrapage_saute_les_courses_de_ce_lot(tmp_path, monkeypatch):
+    vues = []
+    monkeypatch.setattr(lot, "rattraper_une", lambda nom, e: vues.append(nom))
+    lot.rattraper_extractions({"replays": {"a.rpy": {}, "b.rpy": {}}}, {"a.rpy"})
+    assert vues == ["b.rpy"]
+
+
+def test_duree_cumule_les_essais(tmp_path, monkeypatch):
+    import types
+    import iretro.fermeture as f
+    monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
+    monkeypatch.setattr(f, "fermer_iracing", lambda *a, **k: [])
+    (tmp_path / "sorties" / "lot").mkdir(parents=True)
+    monkeypatch.setattr(lot, "lancer", lambda cmd, d: 0)
+    monkeypatch.setattr(lot, "a_compresser", lambda d: False)
+    monkeypatch.setattr(lot, "course_filmee", lambda d: True)
+    monkeypatch.setattr(lot, "extraire", lambda n: lot.ECHEC)
+    src = tmp_path / "r.rpy"
+    src.write_bytes(b"x")
+    a = types.SimpleNamespace(avant_lot=set(), sans_course_entiere=False, camera_course="Chase", score_min=None, duree_max_h=1)
+    e = etat(**{"r.rpy": {"essais": 1, "statut": "echec", "duree_min": 40.0, "etapes": {}}})
+    assert lot.traiter("r.rpy", src, e, a)["duree_min"] >= 40.0
 
 
 def test_arret_pendant_une_etape_de_donnees_ne_compte_pas_d_echec(tmp_path, monkeypatch):
@@ -520,7 +648,6 @@ def test_arret_pendant_une_etape_de_donnees_ne_compte_pas_d_echec(tmp_path, monk
 def test_arret_pendant_le_rattrapage_ne_change_rien(tmp_path, monkeypatch):
     monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
     (tmp_path / "sorties" / "lot").mkdir(parents=True)
-    monkeypatch.setattr(lot, "module_extraction_present", lambda: True)
     monkeypatch.setattr(lot, "extraction_a_jour", lambda d: False)
 
     def extraction_arretee(nom):
@@ -533,17 +660,17 @@ def test_arret_pendant_le_rattrapage_ne_change_rien(tmp_path, monkeypatch):
 
 
 def test_capture_interrompue_ne_laisse_ni_video_ni_son_partiels(tmp_path):
-    from iretro.capture_clips import _files, jeter_capture_interrompue
+    from iretro.iracing.videos import discard_interrupted_capture, snapshot
     vdir = tmp_path / "videos"
     vdir.mkdir()
     ancienne = vdir / "ancienne.mp4"
     ancienne.write_bytes(b"x")
-    avant = _files(vdir)
+    avant = snapshot(vdir)
     (vdir / "partielle.mp4").write_bytes(b"y" * 100)       # laissée par iRacing à l'arrêt
     son = tmp_path / "course_entiere.wav"
     son.write_bytes(b"z")
     dits = []
-    jeter_capture_interrompue(vdir, avant, [son], say=dits.append)
+    discard_interrupted_capture(vdir, avant, [son], say=dits.append)
     assert ancienne.exists() and not (vdir / "partielle.mp4").exists() and not son.exists()
     assert any("interrompue" in d for d in dits)
 
@@ -555,3 +682,70 @@ def test_python_verifie_avant_de_programmer(tmp_path, monkeypatch):
     monkeypatch.setattr(pl, "MODULES_DU_LOT", ("iretro.lot", "module_absent_du_venv"))
     with pytest.raises(pl.PlanificationError, match="ne peut pas lancer.*module_absent_du_venv"):
         pl.verifier_python(sys.executable)
+
+
+def _valide(fmt, doc):
+    from jsonschema import Draft202012Validator
+    schema = json.loads(fmt.schema.read_text(encoding="utf-8"))
+    assert list(Draft202012Validator(schema).iter_errors(doc)) == []
+
+
+def test_replay_json_versionne_et_ancien_relu(tmp_path):
+    from iretro.formats import REPLAY_ARCHIVE
+    src = tmp_path / "course.rpy"
+    src.write_bytes(b"replay-1")
+    course = tmp_path / "courses" / "course"
+    lot.archiver(src, tmp_path / "replays", course)
+    doc = json.loads((course / "replay.json").read_text(encoding="utf-8"))
+    assert doc["format"] == "iretro.replay-archive" and doc["version"] == REPLAY_ARCHIVE.version
+    _valide(REPLAY_ARCHIVE, doc)
+    ancien = {"version": 1, "replay": "course.rpy", "replay_archive": "replays/course.rpy", "origine": "x",
+              "taille": 8, "sha256": doc["sha256"], "archive_le": "2026-12-19T01:00:00"}
+    (course / "replay.json").write_text(json.dumps(ancien), encoding="utf-8")
+    assert REPLAY_ARCHIVE.load(course)["sha256"] == doc["sha256"]
+    _valide(REPLAY_ARCHIVE, ancien)
+
+
+def test_etat_du_lot_versionne_et_ancien_relu(tmp_path):
+    from iretro.formats import BATCH_STATE, FormatError
+    ancien = {"version": 1, "dernier_lot": None,
+              "replays": {"a.rpy": {"statut": "fait", "essais": 1, "etapes": {"extraction": "module absent"}}}}
+    _valide(BATCH_STATE, ancien)
+    (tmp_path / "etat.json").write_text(json.dumps(ancien), encoding="utf-8")
+    e = batch_state.load_state(tmp_path)
+    assert e["replays"]["a.rpy"]["statut"] == "fait"
+    batch_state.save_state(tmp_path, e)
+    doc = json.loads((tmp_path / "etat.json").read_text(encoding="utf-8"))
+    assert doc["format"] == "iretro.batch-state" and doc["version"] == "1.0"
+    _valide(BATCH_STATE, doc)
+    # écrit par un outil plus récent : refusé, jamais écrasé
+    (tmp_path / "etat.json").write_text(json.dumps({**doc, "version": "2.0"}), encoding="utf-8")
+    with pytest.raises(FormatError):
+        batch_state.load_state(tmp_path)
+
+
+def test_essais_relus_a_l_usage(monkeypatch, tmp_path):
+    """Le nombre d'essais vient du réglage relu à chaque appel, pas d'une constante figée à l'import."""
+    cfg = tmp_path / "config.toml"
+    cfg.write_text("[lot]\nmax_essais = 5\n", encoding="utf-8")
+    monkeypatch.setenv("IRETRO_CONFIG", str(cfg))
+    assert batch_state.max_tries() == 5
+    assert batch_state.will_retry({"statut": "echec", "essais": 4})
+
+
+def test_etat_inaccessible_un_instant_n_est_pas_mis_de_cote(tmp_path, monkeypatch):
+    """Antivirus ou fichier ouvert ailleurs : l'erreur remonte, le bon fichier n'est jamais écarté."""
+    f = tmp_path / "etat.json"
+    batch_state.save_state(f, batch_state.reset_entries(["a.rpy"]))
+    lire = Path.read_text
+
+    def verrouille(self, *a, **k):
+        if self.name == "etat.json":
+            raise PermissionError("fichier ouvert ailleurs")
+        return lire(self, *a, **k)
+    monkeypatch.setattr(Path, "read_text", verrouille)
+    with pytest.raises(OSError):
+        batch_state.load_state(tmp_path)
+    monkeypatch.undo()
+    assert sorted(x.name for x in tmp_path.iterdir()) == ["etat.json"]
+    assert batch_state.load_state(tmp_path)["replays"] == {"a.rpy": {"essais": 0, "etapes": {}}}

@@ -91,7 +91,8 @@ En attendant, chaque besoin a un seul endroit :
 | --- | --- |
 | Réglages et dossiers (config.toml de l'utilisateur dans `%APPDATA%\iRacingRetro`, variables `IRETRO_*`, vrai dossier Documents) | `config.py` (`config()`, `user_file()`) ; `python -m iretro.config` montre la config effective |
 | Dossiers de sortie (`iRacingRetro/`) | `common.py` (`DATA_DIR`, `data_dir()`), alimenté par `config.py` |
-| Connexion au SDK iRacing, voiture du joueur | `common.py` (`connect`, `player_car`) |
+| Connexion au SDK iRacing, voiture du joueur | `common.py` (`connect`, `player_car`) ; groupes de caméras d'un replay : `camera_groups`, `camera_group_nums` |
+| Fichiers vidéo que la capture d'iRacing dépose dans son dossier (lister, nouveaux, attendre la fin d'écriture, jeter une capture interrompue) | `iracing/videos.py` (`snapshot`, `new_files`, `wait_new_file`, `discard_interrupted_capture`), premier morceau de la brique `iracing/` prévue par l'audit |
 | Ouvrir un replay, dossier des replays | `launch_replay.py` |
 | Écran virtuel 16:9, réglages des ini d'iRacing (sauvegarde et remise) | `ecran_capture.py` (`modifier_ini`, `preparer`, `restaurer`) |
 | Processus d'iRacing, fermeture | `fermeture.py` |
@@ -100,7 +101,8 @@ En attendant, chaque besoin a un seul endroit :
 | Remise garantie d'un réglage changé le temps d'un traitement (gardien détaché, RunOnce) | `filet.py` |
 | Lecture du replay en accéléré vers la trace | `scan_replay.py` ; lecture de la trace : `trace.py` |
 | Événements de ma course (dépassements, batailles, incidents, pression…) : seul endroit qui les détecte | `events/` → `events.json` (`detect_events`, `events.gaps`) ; conception : https://claude.ai/artifact/UbvuokvqX7QCkfACwhi6RM ; règles et seuils : tableau des événements détectés (Références) |
-| Moments forts (ce qu'on filme), règles de caméras (jamais de TV) | `highlights.py` (`is_forbidden`, `CAMERA_GROUPS`), à partir des événements |
+| Moments forts (ce qu'on filme), à partir des événements ; caméra selon l'écart (`GapCameras`) | `highlights.py` |
+| Règle des caméras (jamais de TV), rôles de caméra et leurs groupes iRacing | `cameras.py` (`is_forbidden`, `CAMERA_GROUPS`, `camera_group`) ; liste des groupes d'un replay : `common.camera_groups` |
 | Arrêts au stand de toutes les voitures | `stands.py` |
 | Filmage : course entière filmée une fois avec le plan de caméras de toute la course (prise unique, moments découpés dedans) ; clips filmés à part en secours | `course_entiere.py` (manifeste `course_entiere.json`, format `iretro.full-race`), `capture_clips.py` ; plan : `race_camera_plan` de `highlights.py` |
 | Plan de montage, montage ffmpeg, compression HEVC | `plan_montage.py`, `montage.py`, `compression.py` |
@@ -110,6 +112,7 @@ En attendant, chaque besoin a un seul endroit :
 | Analyse de performance, bilan de la semaine | `perf/`, `semaine/` |
 | Télémétrie de ma voiture (.ibt) : lecture, rattachement à la course, pilotage par virage | `telemetrie/` (`ibt.py` seul lecteur du format .ibt) |
 | Chaîne complète, lot du soir, tâche planifiée | `retro.py`, `lot.py`, `planification.py` |
+| État du lot, verrou, demande d'arrêt, choix des courses à analyser (interface publique du lot : le serveur n'importe jamais `lot`) | `batch_state.py` (`load_state`, `read_lock`, `select`), formats `BATCH_STATE`, `REPLAY_ARCHIVE` |
 | Serveur local de l'appli (données par `iretro.formats`, vidéos par morceaux) ; vue « Une course » | `server.py` (`python -m iretro.server`), `race_view.py` ; contrat `docs/api.md` |
 | Appli graphique : composants, design tokens, mise en forme des valeurs, types des formats | `app/` (voir « Appli graphique » plus bas) |
 | Appli installée : Python embarqué, ffmpeg, installateur, mises à jour ; version du code qui tourne | `installer/` (`build_runtime.py`), `iretro/version.py` ; conception et raisons : `docs/installation.md` |
@@ -118,7 +121,10 @@ En attendant, chaque besoin a un seul endroit :
 
 - **Briques indépendantes reliées par des fichiers.** Une brique lit les fichiers d'une autre,
   elle n'importe pas sa logique interne. Pas d'import de fonction privée (`_nom`) d'un autre
-  module : la rendre publique ou la déplacer au bon endroit.
+  module : la rendre publique ou la déplacer au bon endroit. `tests/test_architecture.py` le
+  vérifie, ainsi que : la capture ne charge pas la détection (`highlights`, `events`), le serveur
+  ne connaît le lot que par `batch_state`. Une règle encore enfreinte y est marquée attendue
+  (xfail strict) : la retirer dès qu'elle passe, jamais en ajouter une pour faire passer une PR.
 - **Plateformes (décision du 20/12).** La V1 est une appli **Windows seule**, installée sur le PC
   de Quentin. Les tests Linux restent dans la CI : l'analyse, la détection, le montage et les
   données restent portables (aucun import Windows, `ctypes.windll`, `winreg`, `comtypes`, en tête
@@ -215,6 +221,11 @@ Règles, vérifiées par la CI quand c'est possible :
 - **Fenêtre de confirmation** (`ConfirmDialog`) : un titre qui dit l'action, et au plus une phrase
   courte. Jamais de pavé de texte (ce qui est gardé, supprimé, pourquoi : rien de tout ça). La
   relecture UX le vérifie à chaque fois (demande de Quentin du 21/12).
+- **Règles métier côté Python, une seule fois.** Une notion du vocabulaire (tour propre, tour à
+  l'air libre, pression, moment…) est jugée par une seule fonction Python et servie finale par le
+  serveur ; l'appli l'affiche sans la recalculer ni la compléter. Tour propre :
+  `course_data.is_clean_lap` (champ `clean` de la vue d'une course) ; tour à l'air libre :
+  `events/laps.py` (`clear_air`). Les deux restent séparés (décision du 20/12).
 - **Types** : TypeScript strict, pas de `any`. Les données d'un fichier `iRacingRetro/` sont typées
   par `src/formats/generated/` ; ne jamais réécrire ces types à la main. Après un changement de
   schéma dans `docs/schemas/` : `npm run gen:types` et committer (la CI échoue sinon).
@@ -226,7 +237,12 @@ Règles, vérifiées par la CI quand c'est possible :
   l'étiquette `maj-captures` sur la PR
   (`gh api -X POST repos/Quentin0312/iracing-retro/issues/<n>/labels -f 'labels[]=maj-captures'`) ;
   la CI committe les nouvelles captures sur la branche et relance les tests ; faire
-  `git pull` ensuite, et regarder le diff des images dans la PR. Les contrôles de mise en page (`layoutProblems` de `tests/visual/layout.ts` : débordement, texte de moins de
+  `git pull` ensuite, et regarder le diff des images dans la PR. Une PR qui change l'apparence est
+  rouge aux tests visuels tant que l'étiquette n'est pas posée : c'est normal, la poser dès que le
+  changement est fait. Le commit du robot porte `[skip ci]` (sans cela GitHub crée pour lui une série
+  « Tests » qui attend une approbation et reste en échec) et les tests sont relancés à sa place ; en CI
+  chaque test visuel est réessayé deux fois (`retries` de `playwright.config.ts`) : un écart de
+  quelques pixels propre à la machine passe, un vrai changement échoue aux trois essais. Les contrôles de mise en page (`layoutProblems` de `tests/visual/layout.ts` : débordement, texte de moins de
   11 px, libellé coupé ou sur deux lignes, graduations qui se chevauchent, caractère absent des
   polices embarquées) s'appliquent à chaque
   nouvelle page, aux deux tailles d'écran.

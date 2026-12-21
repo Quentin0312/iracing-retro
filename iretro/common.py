@@ -85,3 +85,9 @@ def camera_groups(ir) -> list:
     cams = as_dict(ir["CameraInfo"])
     return [{"num": g.get("GroupNum"), "name": g.get("GroupName")}
             for g in as_list(cams.get("Groups")) if isinstance(g, dict)]
+
+
+def camera_group_nums(ir) -> dict[str, int]:
+    """Numéro de chaque groupe de caméras du replay, par nom en minuscules : ce qu'attend
+    `cam_switch_num`. Les groupes permis se choisissent par `iretro.cameras`."""
+    return {str(g["name"] or "").lower(): g["num"] for g in camera_groups(ir)}

@@ -1,7 +1,41 @@
-# Avancement d'une analyse en cours (`lot/etat.json`)
+# Fichiers du lot de nuit (`lot/etat.json`, `replay.json`, verrou, demande d'arrêt)
 
-Fichier de la chaîne de capture (pas encore versionné, voir `docs/formats.md`), écrit après
-chaque étape. La page Analyses lit `replays.<nom>.progress` pour montrer le vrai avancement.
+Le lot (`iretro.lot`) et la page Analyses se parlent par ces fichiers, jamais par des imports :
+le serveur les lit et les écrit par **`iretro.batch_state`**, l'interface publique du lot (état,
+verrou, demande d'arrêt, règle qui choisit les courses), qui passe par `iretro.formats`.
+
+## L'état du lot (`lot/etat.json`)
+
+Format `iretro.batch-state`, version **1.0** ([schéma](schemas/batch-state.schema.json)), écrit
+après chaque étape (`essai.json` à la place pour un essai court, même format) :
+
+```json
+{"format": "iretro.batch-state", "version": "1.0",
+ "dernier_lot": "2026-12-20T20:59:00",
+ "replays": {
+  "rf_1600_oulton_park8.rpy": {
+   "statut": "fait", "essais": 1, "dernier_essai": "2026-12-20T21:00:12", "duree_min": 34.6,
+   "etapes": {"archive": "ok", "retro": "ok", "course": "ok", "compression": "ok",
+              "extraction": "ok", "analyse": "ok", "telemetrie": "ignoree"},
+   "progress": {"current": null, "current_since": null, "finished": {"archive": "2026-12-20T21:01:02"}}
+  }}}
+```
+
+- `dernier_lot` : début du dernier lot complet (heure locale, sans fuseau) ; un replay modifié
+  depuis est « nouveau ». Après un lot d'un seul replay (`--replay`), la date avance jusqu'au plus ancien
+  replay nouveau resté en attente (ou au début du lot s'il n'en reste aucun). `null` avant le premier lot (on prend alors depuis minuit).
+- `statut` : `en_cours`, `fait`, `echec` (retenté au lot suivant tant qu'il reste des essais,
+  réglage `[lot] max_essais`), `abandonne`. `erreur` : la cause du dernier échec.
+- `etapes` : `ok`, `echec`, `ignoree` (sans objet) ; `module absent` ne s'écrit plus, mais un état
+  ancien peut le contenir pour l'extraction.
+- Les clés d'origine restent en français (pas de renommage hors version majeure).
+
+Historique : avant la 1.0 versionnée, le fichier notait `"version": 1` sans champ `format` ; il se
+lit tel quel (`legacy_unnamed`) et prend le champ `format` à sa prochaine écriture.
+
+### Avancement d'une analyse en cours (`progress`)
+
+La page Analyses lit `replays.<nom>.progress` pour montrer le vrai avancement.
 
 ```json
 "progress": {
@@ -22,7 +56,7 @@ chaque étape. La page Analyses lit `replays.<nom>.progress` pour montrer le vra
 
 ## Le verrou du lot (`lot/lot.verrou`)
 
-Présent tant qu'un lot tourne, lu par `lot.lire_verrou` ; abandonné au-delà de 12 h ou quand le processus `pid` n'existe plus (lot arrêté ou planté) :
+Présent tant qu'un lot tourne, lu par `batch_state.read_lock` ; abandonné au-delà de 12 h ou quand le processus `pid` n'existe plus (lot arrêté ou planté) :
 
 ```json
 {"pid": 4242, "started": "2026-12-20T20:59:00", "replays": ["rf_1600_oulton_park8.rpy"]}
@@ -39,3 +73,18 @@ seconde : il envoie CTRL+BREAK à l'étape en cours (KeyboardInterrupt dans la c
 remet son et écran ; arrêt net au-delà de 2 min), remet l'entrée de la course telle qu'avant le lot,
 n'en commence aucune autre, n'éteint pas le PC, puis efface le fichier. Un fichier resté d'avant est effacé
 au démarrage du lot suivant.
+
+## La copie archivée du replay (`courses/<course>/replay.json`)
+
+Format `iretro.replay-archive`, version **1.0** ([schéma](schemas/replay-archive.schema.json)),
+écrit par le lot quand il copie le replay dans `replays/` (l'original n'est jamais touché), lu par
+l'extraction (`course.json`, bloc `replay`).
+
+```json
+{"format": "iretro.replay-archive", "version": "1.0", "replay": "rf_1600_oulton_park8.rpy",
+ "replay_archive": "replays/rf_1600_oulton_park8.rpy", "origine": "<dossier des replays>/rf_1600_oulton_park8.rpy",
+ "taille": 31457280, "sha256": "<64 caractères hexadécimaux>", "archive_le": "2026-12-20T21:00:40"}
+```
+
+Réécrit seulement si la copie change (autre contenu ou autre nom). Les premiers fichiers notaient
+`"version": 1` sans champ `format` : ils se lisent tels quels.

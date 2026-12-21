@@ -24,8 +24,9 @@ la nuit), dans iRacingRetro/videos/<course>.mp4 comme retro.
 from __future__ import annotations
 
 import argparse
-import json
 from pathlib import Path
+
+from .formats import MONTAGE_PLAN, clip_captures
 
 # Types de la détection vers types du montage (même vocabulaire, sauf ceux-ci).
 TYPES = {"depassement_gagne": "depassement_fait", "depassement_perdu": "depassement_subi", "erreur": "sortie_piste"}
@@ -99,8 +100,7 @@ def construire(detection: dict, dossier_clips: Path, course_entiere: dict | None
     """course_entiere : manifeste de la course entière (FULL_RACE), où sont découpés les clips non
     filmés à part (prise unique) ; racine : dossier iRacingRetro/, base de ses chemins."""
     dossier_clips = Path(dossier_clips)
-    fichier_captures = dossier_clips / "captures.json"
-    captures = json.loads(fichier_captures.read_text(encoding="utf-8")) if fichier_captures.exists() else {}
+    captures = clip_captures(dossier_clips)
     par_id = {m["id"]: m for m in detection.get("moments", [])}
     race = detection.get("race", {}) or {}
     avertissements, entrees = [], []
@@ -139,8 +139,7 @@ def construire(detection: dict, dossier_clips: Path, course_entiere: dict | None
         })
 
     player = detection.get("player", {}) or {}
-    plan = {"version": 1,
-            "course": {"tours_total": race.get("laps"), "pilote": player.get("name"),
+    plan = {"course": {"tours_total": race.get("laps"), "pilote": player.get("name"),
                        "position_depart": race.get("grid_position"), "position_arrivee": race.get("finish_position")},
             "moments": entrees}
     return plan, avertissements
@@ -167,7 +166,7 @@ def main():
         raise SystemExit("Aucun clip trouvé : rien à monter.")
     sortie = a.sortie or a.clips / "plan.json"
     sortie.parent.mkdir(parents=True, exist_ok=True)   # prise unique : pas de dossier de clips filmés
-    sortie.write_text(json.dumps(plan, indent=2, ensure_ascii=False), encoding="utf-8")
+    MONTAGE_PLAN.write(sortie, plan)
     print(f"Plan de montage : {sortie} ({len(plan['moments'])} clips)")
     if a.monter:
         from .montage import monter

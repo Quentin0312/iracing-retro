@@ -172,7 +172,8 @@
             ]
           },
           "clean": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "tour propre, jugé côté Python (course_data.is_clean_lap, champ propre de course.json) : l'appli ne le recalcule pas"
           },
           "pit": {
             "type": "boolean"
@@ -774,7 +775,8 @@
                     ]
                   },
                   "clean": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "tour propre (course_data.is_clean_lap)"
                   },
                   "pressing_share": {
                     "type": [
