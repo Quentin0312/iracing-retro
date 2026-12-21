@@ -45,7 +45,7 @@ import {
   formatSectorTime,
   gapTone,
 } from '@/lib/format';
-import { cornerTone, exclusionReason, isCleanLap, SAME_GAP_S, STEADY_BAND_S, steadyLaps, winnerComparison, worstCorner } from '@/lib/raceLaps';
+import { cornerTone, exclusionReason, SAME_GAP_S, STEADY_BAND_S, steadyLaps, winnerComparison, worstCorner } from '@/lib/raceLaps';
 import {
   carProgressAt,
   groupLabel,
@@ -555,7 +555,7 @@ function RaceView({
                 <LapSpread
                   laps={spreadLaps.map((lap) => {
                     const why = exclusionReason(lap, race.moments);
-                    return { n: lap.n, time: lap.time_s, best: lap.best, clean: isCleanLap(lap), ...(why ? { note: why } : {}) };
+                    return { n: lap.n, time: lap.time_s, best: lap.best, clean: lap.clean, ...(why ? { note: why } : {}) };
                   })}
                   theoretical={theoretical}
                   band={STEADY_BAND_S}
@@ -613,7 +613,7 @@ function RaceView({
         <Card
           title="Mon chrono face au vainqueur, tour par tour"
           level={3}
-          info="Le départ n’est pas montré. Trait au-dessus d’un point : une voiture devant à moins de 1 s pendant au moins la moitié du tour (je mets la pression). Trait au-dessous : une voiture derrière à moins de 1 s (je suis sous pression). Les deux : dans un train. Aucun trait : air libre. Attaque ou défense probable : du temps perdu dans un virage avec une voiture à moins de 0,5 s (à confirmer par la télémétrie), chiffré par rapport à mon temps médian dans ce virage. Une erreur est chiffrée par rapport à ma moyenne des tours propres. Le vainqueur a les mêmes traits, en ambre."
+          info="Le départ n’est pas montré. Trait au-dessus d’un point : une voiture devant à moins de 1 s pendant au moins la moitié du tour (je mets la pression). Trait au-dessous : une voiture derrière à moins de 1 s (je suis sous pression). Les deux : dans un train. Aucun trait : ni pression mise ni subie. Attaque ou défense probable : du temps perdu dans un virage avec une voiture à moins de 0,5 s (à confirmer par la télémétrie), chiffré par rapport à mon temps médian dans ce virage. Une erreur est chiffrée par rapport à ma moyenne des tours propres. Le vainqueur a les mêmes traits, en ambre."
           action={<Legend items={winnerLegend} label="Légende du graphique" />}
         >
           {race.winner ? (

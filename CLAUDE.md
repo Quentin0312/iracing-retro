@@ -204,6 +204,11 @@ Règles, vérifiées par la CI quand c'est possible :
 - **Fenêtre de confirmation** (`ConfirmDialog`) : un titre qui dit l'action, et au plus une phrase
   courte. Jamais de pavé de texte (ce qui est gardé, supprimé, pourquoi : rien de tout ça). La
   relecture UX le vérifie à chaque fois (demande de Quentin du 21/12).
+- **Règles métier côté Python, une seule fois.** Une notion du vocabulaire (tour propre, tour à
+  l'air libre, pression, moment…) est jugée par une seule fonction Python et servie finale par le
+  serveur ; l'appli l'affiche sans la recalculer ni la compléter. Tour propre :
+  `course_data.is_clean_lap` (champ `clean` de la vue d'une course) ; tour à l'air libre :
+  `events/laps.py` (`clear_air`). Les deux restent séparés (décision du 20/12).
 - **Types** : TypeScript strict, pas de `any`. Les données d'un fichier `iRacingRetro/` sont typées
   par `src/formats/generated/` ; ne jamais réécrire ces types à la main. Après un changement de
   schéma dans `docs/schemas/` : `npm run gen:types` et committer (la CI échoue sinon).

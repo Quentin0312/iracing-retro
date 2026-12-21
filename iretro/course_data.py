@@ -248,6 +248,16 @@ def best_lap_verdict(rows: list[dict], trace: Trace, car: int, t1: float, offici
     return None
 
 
+def is_clean_lap(counted: bool | None, n: int, pit: bool, untimed: bool, sectors: list) -> bool:
+    """**Tour propre**, seule définition de l'outil (vocabulaire de la spec de l'appli) : tour compté
+    par iRacing (ni sortie de piste ni incident selon son jugement, `counted`), hors premier tour,
+    hors stand, chronométré, avec tous ses secteurs. La pression, l'attaque, la défense et le trafic
+    ne retirent pas le « propre » : le **tour à l'air libre** est une notion à part (`events.json`,
+    `laps[].clear_air`). Écrit dans `course.json` (`propre`), servi tel quel à l'appli (`clean`),
+    qui ne le recalcule jamais."""
+    return bool(counted) and not (pit or untimed or n == 1 or None in sectors)
+
+
 def laps_of(trace: Trace, rows: list[dict], car: int, start_s: float, end_s: float | None,
             starts: list[float], official_laps: list[dict] | None = None) -> list[dict]:
     """Tours de la voiture, du départ à son passage sous le damier.
@@ -297,7 +307,7 @@ def laps_of(trace: Trace, rows: list[dict], car: int, start_s: float, end_s: flo
             "temps_officiel_s": official_time,
             "secteurs_s": sectors, "position": trace.position(car, k1),
             "stand": pit, "hors_piste": off, "premier_tour": n == 1,
-            "propre": counts and not (pit or untimed or n == 1 or None in sectors),
+            "propre": is_clean_lap(counts, n, pit, untimed, sectors),
             "incident_events": [e for e in verdict["events"] if e in iracing_laps.INCIDENT_EVENTS]
             if verdict is not None else None,
             "clean_source": source,

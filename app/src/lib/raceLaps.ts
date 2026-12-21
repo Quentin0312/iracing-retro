@@ -18,14 +18,13 @@ export function mean(values: readonly number[]): number | null {
   return values.length > 0 ? values.reduce((sum, v) => sum + v, 0) / values.length : null;
 }
 
-/** Tour propre (vocabulaire) : sans sortie de piste ni incident selon iRacing, hors stand et premier tour. */
-export function isCleanLap(lap: RaceLap): boolean {
-  return lap.clean && !lap.pit && lap.n > 1;
-}
-
-/** Mes tours propres, chronométrés. */
+/**
+ * Mes tours propres, chronométrés. Le « tour propre » (vocabulaire) est jugé une seule fois, côté
+ * Python (`course_data.is_clean_lap`), et servi tel quel dans `lap.clean` : l'appli ne le recalcule
+ * pas. Le tour à l'air libre est une autre notion, qui ne le retire pas.
+ */
 export function steadyLaps(laps: readonly RaceLap[]): (RaceLap & { time_s: number })[] {
-  return laps.filter((lap): lap is RaceLap & { time_s: number } => isCleanLap(lap) && lap.time_s != null);
+  return laps.filter((lap): lap is RaceLap & { time_s: number } => lap.clean && lap.time_s != null);
 }
 
 /**
@@ -44,7 +43,7 @@ export function happensInLap(lap: RaceLap, m: RaceMoment): boolean {
 
 /** Ce qui écarte un tour de la régularité, en mots courts (« tour 5 : sortie de piste »). */
 export function exclusionReason(lap: RaceLap, moments: readonly RaceMoment[]): string | null {
-  if (isCleanLap(lap)) return null;
+  if (lap.clean) return null;
   if (lap.n === 1) return 'départ';
   if (lap.pit) return 'arrêt au stand';
   // Le jugement est celui d'iRacing, tel qu'events.json le donne : ma faute du tour, nommée comme sur la

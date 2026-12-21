@@ -492,3 +492,16 @@ def test_autre_faute_proche_ne_prend_pas_le_clip():
     full = {"moments": [{"id": "m09", "type": "erreur", "start_s": 100.0, "end_s": 110.0, "score": 45}]}
     moments, _ = course_data.merge_moments(retained, full)
     assert [(m["retenu"], m["clip"]) for m in moments] == [(False, None)]
+
+
+def test_tour_propre_une_seule_definition():
+    """Tour propre (vocabulaire) : compté par iRacing, hors premier tour, stand, tour non chronométré
+    ou secteur manquant. Rien d'autre ne le retire (pression, attaque, trafic : air libre à part)."""
+    from iretro.course_data import is_clean_lap
+    assert is_clean_lap(True, 3, pit=False, untimed=False, sectors=[30.1, 31.2, 29.8])
+    assert not is_clean_lap(False, 3, pit=False, untimed=False, sectors=[30.1, 31.2, 29.8])   # sortie ou incident
+    assert not is_clean_lap(None, 3, pit=False, untimed=False, sectors=[30.1])
+    assert not is_clean_lap(True, 1, pit=False, untimed=False, sectors=[30.1])                # départ
+    assert not is_clean_lap(True, 3, pit=True, untimed=False, sectors=[30.1])                 # stand
+    assert not is_clean_lap(True, 3, pit=False, untimed=True, sectors=[30.1])                 # non chronométré
+    assert not is_clean_lap(True, 3, pit=False, untimed=False, sectors=[30.1, None])          # secteur manquant
