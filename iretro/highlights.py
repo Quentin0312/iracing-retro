@@ -1,10 +1,13 @@
 """Moments forts de ma voiture à partir d'une trace de course : ce qu'on filme et comment.
 
 Les événements de la course (dépassements, batailles, incidents…) viennent de la brique
-`iretro.events`, seule à les détecter. Ce module en fait des moments forts : caméra, ralentis,
-regroupement en clips et overlay, puis le fichier moments.json lu par la capture.
+`iretro.events`, seule à les détecter : ce module lit son document events.json et ne détecte rien
+(étape 4 de la centralisation, conception du 20/12/2026). Il en fait des moments forts : il choisit
+ceux qu'on filme, leur caméra et leurs ralentis, les regroupe en clips avec leur overlay, puis écrit
+le fichier moments.json lu par la capture. Chaque moment renvoie à son événement (`event_id`).
 
-Entrée : une trace (.jsonl ou .jsonl.gz, voir docs/format-trace.md).
+Entrée : une trace (.jsonl ou .jsonl.gz, voir docs/format-trace.md) et ses événements (events.json,
+docs/format-events.md) ; en ligne de commande, les événements sont calculés depuis la trace seule.
 Sortie : un fichier JSON avec
   - « moments » : chaque événement détecté, horodaté en temps de session
     (SessionTime, celui que replay_search_session_time attend), avec un
@@ -24,8 +27,9 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .events import Event, Race, detect_events, find_race, gap_s, lap_of, neighbour_gaps  # noqa: F401  (find_race : API publique)
+from .events import Event, Race, find_race, gap_s, lap_of, neighbour_gaps
 from .events import Settings as DetectionSettings
+from .events import document as events_document
 from .formats import MOMENTS, write_json
 from .trace import Trace, load
 
@@ -169,6 +173,45 @@ MOMENT_DETAILS = {
     "pit_entry_s": "entree_stand_s", "pit_exit_s": "sortie_stand_s", "places_from_stop": "places_arret",
 }
 MOMENT_VALUES = {"attack": "attaque", "defense": "defense", "gained": "gagne", "lost": "perdu"}
+# Les types d'events.json que le montage filme. Ne le sont pas : l'incident d'une voiture proche sans
+# réaction de ma part (`nearby_incident`, règle 1 : pas un incident pour moi), l'attaque et la défense
+# probables d'un virage et le côte à côte, que la vidéo montre dans leur bataille.
+FILMED_KINDS = frozenset(MOMENT_TYPES)
+
+
+def battle_role(e: dict, by_id: dict[str, dict]) -> str | None:
+    """Le rôle d'une bataille d'events.json : celui de ses moments (règle 4 : attaque ou défense
+    probables dans un virage), quand ils disent tous la même chose ; None sinon (pas d'analyse des
+    virages, côte à côte seulement, ou attaque et défense mêlées)."""
+    roles = {by_id[c]["kind"] for c in e.get("children") or [] if c in by_id} & {"attack", "defense"}
+    return roles.pop() if len(roles) == 1 else None
+
+
+def event_of(e: dict, by_id: dict[str, dict]) -> Event:
+    """L'événement d'une entrée d'events.json, tel que le montage le lit (noms anglais) : son type
+    (`kind`, qualifié par ma réaction et le verdict d'iRacing), ses étiquettes et les détails que le
+    montage connaît (les chiffres qui justifient le jugement, `evidence`, restent dans events.json).
+    Une bataille reçoit le rôle de ses moments ; l'incident où j'ai touché la voiture d'un autre est
+    filmé comme un contact (ralenti)."""
+    tags = list(e.get("tags") or [])
+    details = {k: v for k, v in (e.get("details") or {}).items() if k in MOMENT_DETAILS}
+    if e["kind"] == "battle" and (role := battle_role(e, by_id)):
+        tags.append(role)
+        details["role"] = role
+    if e["kind"] == "incident" and e.get("my_reaction") == "contact" and "probable_contact" not in tags:
+        tags.append("probable_contact")
+    return Event(e["kind"], e["start_s"], e["end_s"], e["peak_s"], int(e["score"]), lap=e.get("lap"),
+                 opponent=(e.get("opponent") or {}).get("car_idx"), tags=tags, details=details,
+                 position_before=e.get("position_before"), position_after=e.get("position_after"),
+                 key_windows=[(a, b) for a, b in e.get("key_windows") or []])
+
+
+def pit_stop_of(st: dict) -> dict:
+    """Un arrêt aux stands d'events.json avec les valeurs de moments.json (échange en français)."""
+    action = st.get("exit_action")
+    if action and "exchange" in action:
+        action = dict(action, exchange=MOMENT_VALUES.get(action["exchange"], action["exchange"]))
+    return dict(st, exit_action=action) if "exit_action" in st else dict(st)
 
 
 def legacy(e: Event) -> Event:
@@ -505,7 +548,7 @@ def describe(trace: Trace, m: Moment) -> str:
         txt = f"{opp} me dépasse, {tour} : P{m.position_before} → P{m.position_after}."
         return txt + (" Pendant mon incident." if "pendant_mon_incident" in m.tags else "")
     if m.type == "bataille":
-        what = "Défense face à" if d["role"] == "defense" else "Attaque sur"
+        what = {"defense": "Défense face à", "attaque": "Attaque sur"}.get(d.get("role"), "Bataille avec")
         return (f"{what} {opp}, {tour}, pendant {d['duree_s']:.0f} s "
                 f"(écart minimum {d['ecart_min_s']:.2f} s, {d['changements_de_position']} changement(s) de position).")
     if m.type in ("incident", "sortie_piste", "erreur"):
@@ -553,11 +596,16 @@ def describe(trace: Trace, m: Moment) -> str:
     return LABELS.get(m.type, m.type)
 
 
-def detect(trace: Trace, settings: Settings | None = None) -> dict:
+def detect(trace: Trace, settings: Settings | None = None, events: dict | None = None) -> dict:
+    """Le document moments.json d'une course, à partir de ses événements : `events`, le document
+    events.json calculé pour cette trace (`iretro.events.build`) ; sans lui, il est calculé ici depuis
+    la trace seule. Aucune détection ici : le montage choisit, filme et découpe."""
     s = settings or Settings()
-    found = detect_events(trace, s)
-    race, stops = found.race, found.pit_stops
-    moments = [moment_of(e) for e in found.events]
+    doc = events if events is not None else events_document(trace, s)
+    race = find_race(trace)
+    by_id = {e["id"]: e for e in doc["events"]}
+    filmed = [e for e in doc["events"] if e["kind"] in FILMED_KINDS]
+    moments = [moment_of(event_of(e, by_id)) for e in filmed]
     ids = {i: f"m{i + 1:02d}" for i in range(len(moments))}
     clips = build_clips(moments, ids, s)
     cams = GapCameras(trace, race, s)
@@ -578,7 +626,7 @@ def detect(trace: Trace, settings: Settings | None = None) -> dict:
         # caméra au point fort du moment, telle que filmée dans son clip
         cam = role_at(clips, m.peak_s) or DEFAULT_ROLE
         out_moments.append({
-            "id": ids[i], "type": m.type, "label": LABELS.get(m.type, m.type),
+            "id": ids[i], "event_id": filmed[i]["id"], "type": m.type, "label": LABELS.get(m.type, m.type),
             "start_s": round(m.start_s, 2), "end_s": round(m.end_s, 2), "peak_s": round(m.peak_s, 2),
             "lap": m.lap, "score": int(m.score),
             "camera": {"role": cam, "group": camera_group(cam, trace.cameras), "car_idx": me, "car_number": trace.number(me)},
@@ -611,7 +659,7 @@ def detect(trace: Trace, settings: Settings | None = None) -> dict:
         # Plan de caméras de toute la course (moments.json 1.2), filmé par la prise unique
         "race_camera_plan": whole,
         # Tous les arrêts aux stands de la course (données brutes, avec ou sans action en sortie)
-        "pit_stops": [dict(st, name=trace.name(st["car_idx"])) for st in stops],
+        "pit_stops": [pit_stop_of(st) for st in doc["pit_stops"]],
     }
 
 

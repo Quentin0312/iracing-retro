@@ -3,8 +3,8 @@
 La trace du replay (tests/donnees/oulton_park/trace.jsonl.gz, 476 Ko, une
 trace 1.0 lue par le parcours du replay) et le verdict officiel d'iRacing tour par
 tour (iracing_laps.json, récupéré le 20/12/2026) passent par toute la chaîne de
-données, sans iRacing : détection des moments forts (seuil de score 25, celui
-de retro), extraction (course.json, positions) et analyse de performance. Le
+données, sans iRacing : événements (events.json) puis moments forts choisis parmi eux (seuil de
+score 25, celui de retro), extraction (course.json, positions) et analyse de performance. Le
 résultat est comparé à tests/donnees/oulton_park/attendu.json, relevé sur
 cette course et vérifié à l'œil sur la vidéo (15 moments, 7 clips, départ P3,
 arrivée P7, 7 virages, tour théorique 1:44.520, point fort au V4).
@@ -25,7 +25,7 @@ from pathlib import Path
 
 import pytest
 
-from iretro import course_data, highlights, perf, trace as tr
+from iretro import course_data, events, highlights, perf, trace as tr
 from iretro.formats import MOMENTS, POSITIONS, read_json
 
 DONNEES = Path(__file__).resolve().parent / "donnees" / "oulton_park"
@@ -42,7 +42,10 @@ def releve(root: Path) -> dict:
     d.mkdir(parents=True)
     shutil.copy(DONNEES / "trace.jsonl.gz", d / "trace.jsonl.gz")
     shutil.copy(DONNEES / "iracing_laps.json", d / "iracing_laps.json")   # verdict officiel d'iRacing
-    detection = highlights.filter_score(highlights.detect(tr.load(d / "trace.jsonl.gz")), SCORE_MIN)
+    # comme retro : les événements de la course (events.json) d'abord, les moments forts en viennent
+    trace = tr.load(d / "trace.jsonl.gz")
+    detection = highlights.filter_score(highlights.detect(trace, events=events.build(d, say=lambda *_: None, trace=trace)),
+                                        SCORE_MIN)
     MOMENTS.write(d, detection)
     c = course_data.extraire(d, say=lambda *_: None)
     a = perf.analyser_dossier(d, root)

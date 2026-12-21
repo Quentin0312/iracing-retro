@@ -77,7 +77,7 @@ Le script démarre l'application iRacing si besoin, ouvre sa page Replays, trouv
 python -m iretro.retro "oulton_park8.rpy"
 ```
 
-Ouvre le replay, le lit en x16 pour extraire les données (`iretro.scan_replay`), détecte les moments forts (`iretro.highlights`), capture chaque clip avec la capture native d'iRacing (`iretro.capture_clips`) puis monte la vidéo dans `iRacingRetro\videos\<replay>.mp4`. Les données de travail vont dans `iRacingRetro\courses\<replay>\`. Ne rien toucher pendant que ça tourne.
+Ouvre le replay, le lit en x16 pour extraire les données (`iretro.scan_replay`), calcule les événements de la course (`iretro.events`) et en choisit les moments forts (`iretro.highlights`), capture chaque clip avec la capture native d'iRacing (`iretro.capture_clips`) puis monte la vidéo dans `iRacingRetro\videos\<replay>.mp4`. Les données de travail vont dans `iRacingRetro\courses\<replay>\`. Ne rien toucher pendant que ça tourne.
 
 Une fois la capture finie (ou en cas d'erreur), la chaîne referme iRacing elle-même, avant le montage. Elle ne ferme que ce qu'elle a ouvert : une application ou un simulateur déjà ouverts avant le lancement restent ouverts (c'est le cas avec `--deja-ouvert`), et rien n'est fermé si une voiture est en piste. `--garder-iracing` laisse tout ouvert.
 
