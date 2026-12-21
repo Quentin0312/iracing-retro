@@ -7,7 +7,7 @@ et pourquoi. Elle fait foi pour ces choix : les changer, c'est changer cette pag
 ## Vue d'ensemble
 
 ```
-%LOCALAPPDATA%\Programs\iRacingRetro\        dossier d'installation, remplacé à chaque mise à jour
+%LOCALAPPDATA%\Programs\iRacingRetro\        dossier d'installation (NSIS par utilisateur), remplacé à chaque mise à jour
   iRacingRetro.exe                            la fenêtre Electron
   resources\app.asar                          main.js d'Electron et l'interface construite
   resources\runtime\python\                   Python officiel « embeddable » + dépendances
@@ -91,12 +91,26 @@ des variables et la présence de `hevc_nvenc`. La CI le fait à chaque PR (job �
 L'interface construite (`app/dist`) est servie par le serveur depuis `<code>\app\dist`
 (`server.APP_DIST`) : l'installateur l'y pose (section 3).
 
-## 3. Installateur (à venir)
+## 3. Installateur (`app/electron-builder.yml`)
 
-electron-builder, cible NSIS, **par utilisateur** (pas de droits administrateur, dossier dans
-`%LOCALAPPDATA%\Programs`), raccourcis menu Démarrer et bureau. L'appli n'est pas signée : Windows
-affiche un avertissement SmartScreen à la première installation seulement (les mises à jour,
-téléchargées par l'appli, n'en ont pas). La désinstallation laisse réglages, données et vidéos.
+electron-builder, cible NSIS « un clic », **pour l'utilisateur seul** : pas de droits
+administrateur ni de question, dossier dans `%LOCALAPPDATA%\Programs`, raccourcis menu Démarrer
+et bureau, appli lancée à la fin. Il pose dans `resources\` :
+
+- `app.asar` : la fenêtre (`dist-electron`) et les dépendances Node de production ;
+- `runtime\` : le runtime de la section 1 (`app/build/runtime`) ;
+- `runtime\code\app\dist` : l'interface construite, servie par le serveur Python.
+
+Construction (Windows) : `npm run runtime` puis `npm run dist` dans `app/` ; l'installateur sort
+dans `app/release/`. La CI le construit à chaque PR (job « Appli installable »), vérifie son
+contenu, lance le serveur depuis l'appli dépliée, et garde l'installateur 7 jours dans les
+artefacts du job : on peut l'essayer avant la fusion.
+
+L'appli n'est pas signée : Windows affiche un avertissement SmartScreen à la première
+installation seulement (« Informations complémentaires » puis « Exécuter quand même ») ; les mises
+à jour, téléchargées par l'appli elle-même, n'en ont pas. Une signature (Azure Trusted Signing, ou
+un certificat) attend un éventuel partage. La désinstallation laisse réglages, données et vidéos
+(`deleteAppDataOnUninstall: false`, et rien de tout cela n'est dans le dossier d'installation).
 
 ## 4. Mises à jour et versions (à venir)
 
