@@ -8,7 +8,8 @@ elle lit la ligne JSON qui donne le port, et il s'arrête de lui-même si la fen
 (docs/installation.md).
 
 Il n'écoute que sur la machine elle-même (127.0.0.1), n'ouvre aucune fenêtre et ne modifie aucun
-fichier de données : seule la page Analyses lui fait lancer l'analyse et écrire ses réglages. Il lit les données par `iretro.formats`, sert les vidéos (avec la lecture par morceaux
+fichier de données : seules les pages Analyses et Réglages lui font lancer l'analyse, écrire les
+réglages, déplacer ou supprimer les données. Il lit les données par `iretro.formats`, sert les vidéos (avec la lecture par morceaux
 qui permet d'avancer dans une vidéo) et, si l'interface est construite (`app/dist/`), l'interface
 elle-même. Contrat des réponses : docs/api.md.
 
@@ -17,6 +18,9 @@ elle-même. Contrat des réponses : docs/api.md.
     GET /api/analyses         la vue « Analyses » (iretro.analyses_view)
     POST /api/analyses/run    lance l'analyse de ce qui attend (ou d'une course) ; /stop : l'arrête ; /settings : règle celle de chaque nuit ;
                               /reset : supprime toutes les données de l'appli
+    GET /api/settings         la vue « Réglages » (iretro.settings_view) ; POST : change un réglage
+    POST /api/settings/move   déplace le dossier des données (iretro.data_move) ; /check : le vérifie sans rien
+                              changer ; /cancel : l'annule
     GET /api/weeks            la liste des semaines (iretro.week_view)
     GET /api/weeks/<clé>      la vue « La semaine » : le bilan de la semaine et le tracé du circuit
     GET /media/<chemin>       une vidéo, chemin relatif à iRacingRetro/
@@ -28,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import io
 import json
 import mimetypes
 import re
@@ -39,7 +44,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from . import analyses_actions, analyses_view, race_view, week_view
+from . import analyses_actions, analyses_view, data_move, race_view, settings_view, week_view
 from .config import REPO_DIR, config
 from .formats import INDEX, FormatError, dumps
 from .version import app_version, code_version
@@ -90,6 +95,7 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "iretro"
     protocol_version = "HTTP/1.1"  # connexions gardées ouvertes : le lecteur vidéo demande beaucoup de morceaux
     root: Path = Path(".")
+    mover: data_move.Mover = data_move.Mover()   # remplacé par make_server, un par serveur
     dist: Path = APP_DIST
     cache = _Cache()
     # Ce que la page Analyses utilise ; remplacés par les tests pour ne rien lancer.
@@ -135,11 +141,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._race(path.removeprefix("/api/races/"))
             if path == "/api/analyses":
                 try:
-                    view = analyses_view.build(self.root, replays=self.list_replays(),
-                                               can_run=analyses_actions.can_run() if self.runnable is None else self.runnable)
+                    view = self._analyses()
                 except (OSError, FormatError) as e:   # état du lot inaccessible un instant, ou d'un outil plus récent
                     return self._error(503, f"État des analyses illisible : {e}")
                 return self._json(view)
+            if path == "/api/settings":
+                return self._settings()
             if path == "/api/weeks":
                 return self._json(week_view.listing(self.root))
             if path.startswith("/api/weeks/"):
@@ -185,6 +192,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._error(400, "demande illisible")
             if not isinstance(body, dict):
                 return self._error(400, "demande illisible")
+            if path == "/api/settings/move/cancel":
+                self.mover.cancel()
+                return self._settings()
+            if self.mover.active:
+                return self._error(409, "Tes données sont en cours de déplacement.")
             try:
                 if path == "/api/analyses/run":
                     return self._json(analyses_actions.run(self.root, body, replays=self.list_replays(), spawn=self.spawn,
@@ -195,13 +207,32 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(analyses_actions.reset(self.root, body))
                 if path == "/api/analyses/settings":
                     analyses_actions.save_settings(self.root, body, apply_schedule=self.apply_schedule, runnable=self.runnable)
-                    return self._json(analyses_view.build(self.root, replays=self.list_replays(),
-                                                          can_run=analyses_actions.can_run() if self.runnable is None else self.runnable))
+                    return self._json(self._analyses())
+                if path == "/api/settings":
+                    settings_view.save(self.root, body)
+                    return self._settings()
+                if path == "/api/settings/move/check":
+                    plan = self.mover.plan(self.root, str(body.get("folder") or ""))
+                    return self._json({"target": str(plan.target), "size_gb": round(plan.size_bytes / 1e9, 1), "same_disk": plan.same_disk})
+                if path == "/api/settings/move":
+                    if settings_view.data_locked(config(), self.root):
+                        raise data_move.MoveError("Ce dossier est imposé au lancement de l'appli.")
+                    self.mover.start(self.root, str(body.get("folder") or ""))
+                    return self._settings()
             except analyses_actions.ActionError as e:
                 return self._error(e.status, str(e))
+            except (settings_view.SettingError, data_move.MoveError) as e:
+                return self._error(422, str(e))
             return self._error(404, "adresse inconnue")
         except (BrokenPipeError, ConnectionResetError):
             pass
+
+    def _analyses(self) -> dict:
+        return analyses_view.build(self.root, replays=self.list_replays(), moving=self.mover.active,
+                                   can_run=analyses_actions.can_run() if self.runnable is None else self.runnable)
+
+    def _settings(self):
+        self._json(settings_view.build(self.root, self.mover.state(), self.mover.error))
 
     def _race(self, race_id: str):
         folder = self.root / "courses" / race_id
@@ -306,6 +337,20 @@ def make_server(root: Path, port: int, dist: Path = APP_DIST, **actions) -> Thre
                                                 **{k: staticmethod(v) if callable(v) else v for k, v in actions.items()}})
     server = LocalServer(("127.0.0.1", port), handler)
     server.daemon_threads = True
+    server.journal = None    # posé par main (--journal)
+
+    # Le déplacement du dossier des données : le journal, qui y vit, est fermé puis rouvert à sa place.
+    def release() -> None:
+        if server.journal is not None:
+            sys.stdout = sys.stderr = io.StringIO()
+            server.journal.close()
+
+    def attach(folder: Path) -> None:
+        handler.root = Path(folder)
+        if server.journal is not None:
+            server.journal = sys.stdout = sys.stderr = open_journal(folder)
+
+    handler.mover = data_move.Mover(release, attach)
     return server
 
 
@@ -379,6 +424,7 @@ def open_journal(root: Path):
 
 
 def main(argv=None) -> int:
+    data_move.recover(say=lambda message: print(message, file=sys.stderr))   # avant de lire le dossier des données
     cfg = config()
     p = argparse.ArgumentParser(description="Serveur local de l'appli : données et vidéos de iRacingRetro/.")
     p.add_argument("--port", type=int, default=cfg.appli.port, help=f"port d'écoute (défaut : {cfg.appli.port})")
@@ -397,8 +443,7 @@ def main(argv=None) -> int:
     if a.pret_json:
         print(ready_line(server), flush=True)
     if a.journal:
-        journal = open_journal(a.dossier)
-        sys.stdout = sys.stderr = journal
+        server.journal = sys.stdout = sys.stderr = open_journal(a.dossier)
         print(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')} serveur démarré, version {app_version() or code_version()}")
     if a.parent:
         watch_parent(server, a.parent)

@@ -20,7 +20,7 @@ from . import batch_state
 from .formats import ANALYSIS_SETTINGS, INDEX, is_filmed, needs_compression
 
 FORMAT = "iretro.analyses-view"
-VERSION = "1.2"   # 1.1 : running.step, l'étape réelle du lot ; 1.2 : running.stopping
+VERSION = "1.3"   # 1.1 : running.step, l'étape réelle du lot ; 1.2 : running.stopping ; 1.3 : moving
 DEFAULT_DURATION_MIN = 35.0    # tant qu'aucune course n'a été analysée sur ce PC
 MAX_NIGHTS = 10                # nuits gardées dans l'historique
 SAMPLE_COURSES = 20            # courses mesurées pour estimer la place d'une course
@@ -144,8 +144,9 @@ def course_capacity(root: Path, free_gb: float) -> int | None:
 
 # ---------------------------------------------------------------- la vue
 def build(root: Path, now: datetime | None = None, *, replays: list[tuple[str, float]] | None = None,
-          free_bytes: int | None = None, can_run: bool = False) -> dict:
-    """La vue complète. `replays` : (nom du fichier, date de modification) des replays d'iRacing."""
+          free_bytes: int | None = None, can_run: bool = False, moving: bool = False) -> dict:
+    """La vue complète. `replays` : (nom du fichier, date de modification) des replays d'iRacing.
+    `moving` : le dossier des données se déplace ; le verrou est alors le sien, pas celui d'une analyse."""
     root = Path(root)
     now = now or datetime.now()
     state = batch_state.load_state(root / "lot")
@@ -171,7 +172,7 @@ def build(root: Path, now: datetime | None = None, *, replays: list[tuple[str, f
     # Ce qui tourne : le verrou du lot, qui dit aussi quels replays il traite. La course en cours est
     # celle que le lot marque « en_cours » ; avant qu'il y arrive (il démarre, il attend qu'iRacing
     # soit fermé), c'est la première de son verrou.
-    lock = batch_state.read_lock(root / "lot")
+    lock = None if moving else batch_state.read_lock(root / "lot")
     running = None
     current = None
     if lock is not None:
@@ -230,7 +231,8 @@ def build(root: Path, now: datetime | None = None, *, replays: list[tuple[str, f
     history = [{"night": n, "races": sorted(r, key=lambda x: str(x["date"]))} for n, r in sorted(nights.items(), reverse=True)[:MAX_NIGHTS]]
 
     free_gb = round(free / 1e9, 1)
-    return {"format": FORMAT, "version": VERSION, "generated_at": now.isoformat(timespec="seconds"), "can_run": can_run and running is None,
+    return {"format": FORMAT, "version": VERSION, "generated_at": now.isoformat(timespec="seconds"), "can_run": can_run and running is None and not moving,
+            "moving": moving,
             "disk": {"free_gb": free_gb, "races_left": course_capacity(root, free_gb)},
             "running": running, "queue": queue,
             "auto": {**settings, "next_run": scheduled.isoformat(timespec="seconds") if scheduled else None,

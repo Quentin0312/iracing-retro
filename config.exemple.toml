@@ -98,3 +98,6 @@
 [appli]
 # Port du serveur local de l'appli (python -m iretro.server), sur 127.0.0.1 seulement.
 # port = 8765
+
+# La semaine : au clic sur un événement, la vidéo démarre ce nombre de secondes avant.
+# avance_video_s = 5.0
