@@ -71,6 +71,11 @@ def processus() -> dict:
     return {k: v for k, v in parse_tasklist(out).items() if k in names}
 
 
+def sim_ouvert() -> bool:
+    """Le simulateur d'iRacing est-il ouvert (une course, ou une capture en cours) ?"""
+    return SIM_EXE.lower() in processus()
+
+
 def instantane() -> set:
     """Programmes iRacing ouverts à cet instant (à appeler avant d'ouvrir quoi que ce soit)."""
     return set(processus())

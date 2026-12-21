@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .config import config
+from .formats import MONTAGE_PLAN, FormatError, read_json
 
 # « source » : taille du premier clip (ex. 1280x1024 sur un écran 5:4), sans
 # recadrage ; les clips d'une autre taille reçoivent des bandes noires.
@@ -106,12 +107,15 @@ def _nombre(d: dict, cle: str, ctx: str, defaut=None):
 
 def charger_plan(chemin: Path) -> Plan:
     chemin = Path(chemin)
+    if not chemin.exists():
+        raise ErreurPlan(f"plan introuvable : {chemin}")
+    brut = read_json(chemin)
+    if brut is None:
+        raise ErreurPlan(f"{chemin} n'est pas un JSON valide")
     try:
-        brut = json.loads(chemin.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as e:
-        raise ErreurPlan(f"{chemin} n'est pas un JSON valide : {e}") from e
-    if brut.get("version", 1) != 1:
-        raise ErreurPlan("version de plan non prise en charge (attendu : 1)")
+        brut = MONTAGE_PLAN.check(brut)
+    except FormatError as e:
+        raise ErreurPlan(f"version de plan non prise en charge : {e}") from e
     course = brut.get("course") or {}
     tours_total = course.get("tours_total")
     moments_bruts = brut.get("moments")

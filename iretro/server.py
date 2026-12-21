@@ -94,10 +94,10 @@ class Handler(BaseHTTPRequestHandler):
     cache = _Cache()
     # Ce que la page Analyses utilise ; remplacés par les tests pour ne rien lancer.
     list_replays = staticmethod(lambda: _replay_files())
-    spawn = staticmethod(analyses_actions._spawn)
+    spawn = staticmethod(analyses_actions.spawn)
     apply_schedule = None
     runnable = None   # None : seul Windows lance une analyse
-    sim_open = None   # None : iRacing est-il ouvert ? (lot.sim_ouvert)
+    sim_open = None   # None : iRacing est-il ouvert ? (analyses_actions.iracing_open)
 
     def log_message(self, format, *args):  # noqa: A002 - signature imposée
         pass  # pas de bruit dans la console à chaque vidéo demandée
@@ -134,8 +134,12 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/api/races/"):
                 return self._race(path.removeprefix("/api/races/"))
             if path == "/api/analyses":
-                return self._json(analyses_view.build(self.root, replays=self.list_replays(),
-                                                      can_run=analyses_actions.can_run() if self.runnable is None else self.runnable))
+                try:
+                    view = analyses_view.build(self.root, replays=self.list_replays(),
+                                               can_run=analyses_actions.can_run() if self.runnable is None else self.runnable)
+                except (OSError, FormatError) as e:   # état du lot inaccessible un instant, ou d'un outil plus récent
+                    return self._error(503, f"État des analyses illisible : {e}")
+                return self._json(view)
             if path == "/api/weeks":
                 return self._json(week_view.listing(self.root))
             if path.startswith("/api/weeks/"):

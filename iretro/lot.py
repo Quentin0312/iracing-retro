@@ -15,7 +15,7 @@ Pour chaque nouveau replay (du plus ancien au plus récent) :
                 graphique, environ 10 fois plus légère (`python -m iretro.compression`) ;
                 la copie vérifiée remplace l'originale (--garder-original pour la garder) ;
   5. extraction les données de la course pour l'appli (`python -m iretro.course_data`),
-                sans le simulateur ; sautée tant que ce module n'existe pas ;
+                sans le simulateur ;
   6. analyse    l'analyse de performance (`python -m iretro.perf`) : virages, tour
                 théorique, comparaison aux autres. Son échec n'empêche pas la course
                 d'être « faite » : elle est refaite au lot suivant ;
@@ -37,8 +37,10 @@ s'était arrêtée. Aucune vidéo n'est jamais supprimée.
 Si le simulateur est ouvert au lancement (course en cours), le lot attend qu'il
 soit fermé (2 h au plus), sans jamais le fermer.
 
-Tout est noté dans iRacingRetro/lot/ : etat.json (où en est chaque replay) et
-journal/<date>.log (ce qui s'est passé).
+Tout est noté dans iRacingRetro/lot/ : etat.json (où en est chaque replay, format
+`iretro.batch-state`) et journal/<date>.log (ce qui s'est passé). L'état, le verrou et la demande
+d'arrêt se lisent par `iretro.batch_state`, l'interface publique du lot : le serveur et la page
+Analyses n'importent jamais ce module.
 
 Usage :
   python -m iretro.lot                       traiter les nouveaux replays
@@ -57,8 +59,6 @@ from __future__ import annotations
 import argparse
 import copy
 import hashlib
-import importlib.util
-import json
 import os
 import shutil
 import signal
@@ -69,15 +69,13 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from . import batch_state
+from .batch_state import Lock as Verrou
 from .common import DATA_DIR, REPO_DIR
 from .config import config
-from .filet import pid_vivant
+from .formats import REPLAY_ARCHIVE, is_filmed, needs_compression
 
-# Réglables dans la section [lot] de config.toml.
-MAX_ESSAIS = config().lot.max_essais
-DUREE_MAX_COURSE_S = config().lot.duree_max_course_h * 3600   # au-delà, la course est arrêtée et retentée un autre soir
-ATTENTE_SIM_MAX_S = config().lot.attente_sim_max_h * 3600     # simulateur ouvert au lancement : attente maximale
-ESPACE_MIN_GO = config().lot.espace_min_go                    # en dessous, on ne lance plus de capture
+# Réglages de la section [lot] de config.toml : relus à l'usage (config().lot), jamais figés ici.
 DELAI_EXTINCTION_S = 300
 MODULE_EXTRACTION = "iretro.course_data"
 MODULE_ANALYSE = "iretro.perf"
@@ -85,7 +83,7 @@ MODULE_TELEMETRIE = "iretro.telemetrie"
 CODE_SANS_TELEMETRIE = 2            # code de iretro.telemetrie : aucun .ibt pour la course
 CODE_COURSE_RATEE = 3               # code de retro : moments forts faits, course entière ratée
 
-OK, ECHEC, IGNOREE, ABSENT = "ok", "echec", "ignoree", "module absent"
+OK, ECHEC, IGNOREE, ABSENT = batch_state.OK, batch_state.FAILED, batch_state.SKIPPED, batch_state.MISSING
 
 
 def log(msg: str) -> None:
@@ -118,7 +116,7 @@ class Arrete(Exception):
 
 def fichier_arret() -> Path:
     """Posé par la page Analyses (iretro.analyses_actions.stop), lu par le lot entre deux secondes."""
-    return dossier_lot() / "arret.demande"
+    return batch_state.stop_file(dossier_lot())
 
 
 def arret_demande() -> bool:
@@ -126,24 +124,7 @@ def arret_demande() -> bool:
 
 
 # ---------- état (fonctions pures, testées sans Windows) ----------
-def charger_etat(f: Path) -> dict:
-    if f.exists():
-        try:
-            return json.loads(f.read_text(encoding="utf-8"))
-        except ValueError:
-            f.replace(f.with_suffix(f".illisible-{int(time.time())}.json"))   # gardé pour diagnostic
-    return {"version": 1, "dernier_lot": None, "replays": {}}
-
-
-def sauver_etat(f: Path, etat: dict) -> None:
-    tmp = f.with_suffix(".tmp")
-    tmp.write_text(json.dumps(etat, indent=2, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(f)
-
-
-ETAPES_AVANCEMENT = ("archive", "capture", "compression", "extraction", "analyse", "telemetrie")
-
-
+# Lecture et écriture de etat.json, choix des courses, verrou : iretro.batch_state.
 def noter_avancement(e: dict, courante: str | None = None, finie: str | None = None, sauver=None, maintenant=None) -> None:
     """Avancement du replay en cours, lu par la page Analyses (docs/format-lot-etat.md) :
     e["progress"] = {"current": étape en cours ou None, "current_since": heure de début,
@@ -156,26 +137,6 @@ def noter_avancement(e: dict, courante: str | None = None, finie: str | None = N
         p["current"], p["current_since"] = courante, (ts if courante else None)
     if sauver:
         sauver()
-
-
-def debut_du_jour(ts: float) -> float:
-    d = datetime.fromtimestamp(ts)
-    return d.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
-
-
-def selectionner(replays: list[tuple[str, float]], etat: dict, depuis: float, max_essais: int = MAX_ESSAIS) -> list[str]:
-    """Replays à traiter, du plus ancien au plus récent.
-    replays : (nom, date de modification). Nouveaux = modifiés depuis `depuis` et jamais
-    terminés ; plus ceux qui ont échoué et n'ont pas épuisé leurs essais."""
-    choisis = []
-    for nom, mtime in sorted(replays, key=lambda r: r[1]):
-        e = etat["replays"].get(nom)
-        if e is None:
-            if mtime >= depuis:
-                choisis.append(nom)
-        elif e.get("statut") not in ("fait", "abandonne") and e.get("essais", 0) < max_essais:
-            choisis.append(nom)
-    return choisis
 
 
 def statut_final(etapes: dict) -> str:
@@ -211,38 +172,18 @@ def commande_retro(nom: str, course_entiere: bool, camera: str, score_min: int |
 
 def extraction_a_jour(dossier: Path) -> bool:
     """course.json plus récent que tout ce dont il est tiré (règle du module d'extraction)."""
-    try:
-        from .course_data import is_up_to_date
-        return bool(is_up_to_date(dossier))
-    except ImportError:
-        pass
-    cj = dossier / "course.json"
-    if not cj.exists():
-        return False
-    sources = [dossier / n for n in ("trace.jsonl.gz", "moments.json", "clips/captures.json",
-                                         "course_entiere.json", "replay.json")]
-    return all(not s.exists() or s.stat().st_mtime <= cj.stat().st_mtime for s in sources)
+    from .course_data import is_up_to_date
+    return bool(is_up_to_date(dossier))
 
 
 def course_filmee(dossier: Path) -> bool:
     """La course entière est bien filmée : manifeste complet, vidéos présentes."""
-    from .course_entiere import deja_faite
-    return deja_faite(dossier)
+    return is_filmed(dossier)
 
 
 def a_compresser(dossier: Path) -> bool:
     """La course entière existe et un de ses segments n'est pas encore compressé."""
-    from .compression import deja_compresse
-    from .formats import FULL_RACE
-    m = FULL_RACE.read(dossier)
-    return m is not None and any(not deja_compresse(s) for s in m.get("segments") or [])
-
-
-def module_extraction_present() -> bool:
-    try:
-        return importlib.util.find_spec(MODULE_EXTRACTION) is not None
-    except ImportError:
-        return False
+    return needs_compression(dossier)
 
 
 # ---------- archivage ----------
@@ -271,23 +212,75 @@ def archiver(source: Path, archives: Path, course: Path) -> dict:
             tmp.unlink()
             raise OSError(f"copie de {source.name} corrompue")
         tmp.replace(cible)
-    info = {"version": 1, "replay": source.name,
+    info = {"replay": source.name,
             "replay_archive": cible.relative_to(archives.parent).as_posix(),
             "origine": str(source), "taille": source.stat().st_size, "sha256": sha,
             "archive_le": datetime.now().isoformat(timespec="seconds")}
-    rj = course / "replay.json"
-    ancien = json.loads(rj.read_text(encoding="utf-8")) if rj.exists() else None
+    ancien = REPLAY_ARCHIVE.read(course)
     if not ancien or ancien.get("sha256") != sha or ancien.get("replay_archive") != info["replay_archive"]:
-        rj.write_text(json.dumps(info, indent=2, ensure_ascii=False), encoding="utf-8")
+        REPLAY_ARCHIVE.write(course, info)
     return info
 
 
 # ---------- exécution ----------
+NEW_GROUP = 0x00000200       # CREATE_NEW_PROCESS_GROUP : l'étape reçoit CTRL+BREAK sans le lot
+NO_WINDOW = 0x08000000       # CREATE_NO_WINDOW : console cachée, aucune fenêtre sur l'écran de Quentin
+
+
+def sans_fenetre() -> int:
+    """Drapeaux d'une commande courte (taskkill, shutdown) : jamais de fenêtre."""
+    return NO_WINDOW if sys.platform == "win32" else 0
+
+
+def a_une_console() -> bool:
+    """Le lot est-il rattaché à une console (terminal, ou console cachée de la tâche du soir et du
+    bouton Analyser) ? Hors Windows, la question ne se pose pas."""
+    if sys.platform != "win32":
+        return True
+    import ctypes
+    liste = (ctypes.c_uint32 * 1)()
+    return ctypes.windll.kernel32.GetConsoleProcessList(liste, 1) > 0
+
+
+def drapeaux_etape(windows: bool, console: bool) -> int:
+    """Drapeaux de lancement d'une étape. Avec une console, l'étape la partage (visible ou cachée,
+    elle n'ouvre rien) et reçoit CTRL+BREAK par son groupe. Sans console (lot lancé par pythonw,
+    ou par une session sans terminal), Windows ouvrirait une nouvelle fenêtre pour chaque étape :
+    elle reçoit une console cachée à elle (CREATE_NO_WINDOW), que `ctrl_break` rejoint le temps
+    de l'arrêt propre."""
+    if not windows:
+        return 0
+    return NEW_GROUP if console else NEW_GROUP | NO_WINDOW
+
+
+def ctrl_break(p: subprocess.Popen) -> None:
+    """Envoie CTRL+BREAK au groupe de l'étape. Si le lot n'a pas de console, il rejoint un instant
+    la console cachée de l'étape pour le faire (Windows ne l'envoie qu'aux processus de la même
+    console), sans se l'envoyer à lui-même. OSError si c'est impossible."""
+    if sys.platform != "win32":
+        p.send_signal(signal.SIGINT)
+        return
+    if a_une_console():
+        p.send_signal(signal.CTRL_BREAK_EVENT)
+        return
+    import ctypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    if not k.AttachConsole(p.pid):
+        raise OSError(ctypes.get_last_error(), "console de l'étape inaccessible")
+    try:
+        k.SetConsoleCtrlHandler(None, True)
+        if not k.GenerateConsoleCtrlEvent(signal.CTRL_BREAK_EVENT, p.pid):
+            raise OSError(ctypes.get_last_error(), "CTRL+BREAK refusé")
+    finally:
+        k.FreeConsole()
+        k.SetConsoleCtrlHandler(None, False)
+
+
 def lancer(cmd: list[str], delai_s: float) -> int:
     """Lance une commande et recopie sa sortie (écran et journal, via sys.stdout).
     Renvoie son code de sortie (-1 si arrêtée pour dépassement du temps)."""
     env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
-    flags = 0x00000200 if sys.platform == "win32" else 0        # CREATE_NEW_PROCESS_GROUP
+    flags = drapeaux_etape(sys.platform == "win32", a_une_console())
     p = subprocess.Popen(cmd, cwd=REPO_DIR, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          text=True, encoding="utf-8", errors="replace", creationflags=flags)
 
@@ -321,7 +314,7 @@ def lancer(cmd: list[str], delai_s: float) -> int:
 def tuer(p: subprocess.Popen) -> None:
     """Arrêt net d'une étape et de ce qu'elle a lancé (les gardiens d'iretro.filet remettent le son)."""
     if sys.platform == "win32":
-        subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
+        subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True, creationflags=sans_fenetre())
     else:
         p.kill()
     p.wait()
@@ -333,8 +326,8 @@ def interrompre(p: subprocess.Popen, delai_s: float | None = None) -> None:
     log("Arrêt demandé : l'étape en cours se termine proprement…")
     delai_s = DELAI_ARRET_PROPRE_S if delai_s is None else delai_s
     try:
-        p.send_signal(signal.CTRL_BREAK_EVENT if sys.platform == "win32" else signal.SIGINT)
-    except OSError as err:           # pas de console partagée : on ne peut pas le prévenir
+        ctrl_break(p)
+    except OSError as err:           # console injoignable : on ne peut pas le prévenir
         log(f"Arrêt propre impossible ({err}) : arrêt net.")
         tuer(p)
         return
@@ -346,8 +339,8 @@ def interrompre(p: subprocess.Popen, delai_s: float | None = None) -> None:
 
 
 def sim_ouvert() -> bool:
-    from .fermeture import SIM_EXE, processus
-    return SIM_EXE.lower() in processus()
+    from .fermeture import sim_ouvert as ouvert
+    return ouvert()
 
 
 def attendre_sim_ferme(max_s: float) -> bool:
@@ -372,8 +365,6 @@ def espace_libre_go() -> float:
 
 
 def extraire(nom: str) -> str:
-    if not module_extraction_present():
-        return ABSENT
     d = dossier_course(nom)
     if not (d / "trace.jsonl.gz").exists():
         return ECHEC
@@ -385,10 +376,7 @@ def extraire(nom: str) -> str:
 
 
 def analyse_a_jour(dossier: Path) -> bool:
-    try:
-        from .perf import a_jour
-    except ImportError:
-        return True
+    from .perf import a_jour
     return a_jour(dossier)
 
 
@@ -405,10 +393,7 @@ def analyser(nom: str) -> str:
 
 
 def telemetrie_a_jour(dossier: Path) -> bool:
-    try:
-        from .telemetrie import a_jour
-    except ImportError:
-        return True
+    from .telemetrie import a_jour
     return a_jour(dossier)
 
 
@@ -500,16 +485,14 @@ def traiter(nom: str, source: Path, etat: dict, a, sauver=None) -> dict:
     e["statut"] = statut_final(et)
     if e["statut"] == "fait":
         e.pop("erreur", None)
-    elif e["essais"] >= MAX_ESSAIS:
+    elif e["essais"] >= batch_state.max_tries():
         e["statut"] = "abandonne"
     e["duree_min"] = round((time.time() - t0) / 60, 1)
     return e
 
 
 def rattraper_extractions(etat: dict) -> None:
-    """Courses terminées dont l'extraction attendait son module, ou n'est plus à jour."""
-    if not module_extraction_present():
-        return
+    """Courses terminées dont les données ne sont plus à jour (extraction, analyse, télémétrie)."""
     for nom, e in etat["replays"].items():
         if arret_demande():
             return
@@ -536,55 +519,10 @@ def eteindre(simulation: bool = False) -> None:
     msg = "Lot du soir iRacing terminé : extinction dans 5 minutes. Pour annuler : shutdown /a"
     log(msg)
     if not simulation and sys.platform == "win32":
-        subprocess.run(["shutdown", "/s", "/t", str(DELAI_EXTINCTION_S), "/c", msg])
+        subprocess.run(["shutdown", "/s", "/t", str(DELAI_EXTINCTION_S), "/c", msg], creationflags=sans_fenetre())
 
 
-VERROU_PERIME_S = 12 * 3600
-
-
-def lire_verrou(f: Path) -> dict | None:
-    """Le lot qui tourne, d'après son verrou : {"pid", "started", "replays"} ; None s'il n'y en a pas ou
-    s'il est abandonné (plus de 12 h, ou son processus n'existe plus : lot arrêté ou planté).
-    Lu aussi par la page Analyses (docs/format-lot-etat.md).
-    Un ancien verrou ne contient que le pid : started et replays sont alors inconnus."""
-    try:
-        age = time.time() - f.stat().st_mtime
-        texte = f.read_text(encoding="utf-8")
-    except OSError:
-        return None
-    if age >= VERROU_PERIME_S:
-        return None
-    try:
-        doc = json.loads(texte)
-    except ValueError:
-        doc = None
-    if not isinstance(doc, dict):
-        doc = {"pid": int(texte) if texte.strip().isdigit() else None}
-    if isinstance(doc.get("pid"), int) and not pid_vivant(doc["pid"]):
-        return None
-    replays = doc.get("replays")
-    return {"pid": doc.get("pid"), "started": doc.get("started"),
-            "replays": [str(r) for r in replays] if isinstance(replays, list) else []}
-
-
-class Verrou:
-    """Empêche deux lots en même temps (un verrou de plus de 12 h est considéré abandonné).
-    Il dit aussi quels replays ce lot va traiter, pour que la page Analyses montre tout de suite la
-    course lancée en cours, avant même que son traitement commence (attente d'iRacing, archivage)."""
-
-    def __init__(self, f: Path, replays: list[str] | None = None):
-        self.f = f
-        self.replays = list(replays or [])
-
-    def __enter__(self):
-        if lire_verrou(self.f) is not None:
-            raise SystemExit(f"Un lot tourne déjà (verrou {self.f}).")
-        doc = {"pid": os.getpid(), "started": datetime.now().isoformat(timespec="seconds"), "replays": self.replays}
-        self.f.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
-        return self
-
-    def __exit__(self, *exc):
-        self.f.unlink(missing_ok=True)
+# Verrou du lot (un seul lot à la fois) : iretro.batch_state (Verrou = batch_state.Lock).
 
 
 class Double:
@@ -622,7 +560,7 @@ def main(argv=None):
     p.add_argument("--garder-original", action="store_true",
                    help="garder aussi la vidéo originale de la course entière (sinon remplacée par la version compressée vérifiée)")
     p.add_argument("--score-min", type=int)
-    p.add_argument("--duree-max-h", type=float, default=DUREE_MAX_COURSE_S / 3600,
+    p.add_argument("--duree-max-h", type=float, default=config().lot.duree_max_course_h,
                    help="temps maximal pour une course, en heures (défaut 4)")
     p.add_argument("--essai", action="store_true",
                    help="essai court : moments les plus forts seulement, 2 min de course entière")
@@ -636,7 +574,7 @@ def main(argv=None):
 
     from .launch_replay import list_replays, replay_dir
     fichier_etat = dossier_lot() / ("essai.json" if a.essai else "etat.json")
-    etat = charger_etat(fichier_etat)
+    etat = batch_state.load_state(fichier_etat)
     if a.etat:
         return afficher_etat(etat)
 
@@ -655,11 +593,9 @@ def main(argv=None):
     else:
         if a.depuis:
             depuis = datetime.strptime(a.depuis, "%Y-%m-%d").timestamp()
-        elif etat.get("dernier_lot"):
-            depuis = datetime.fromisoformat(etat["dernier_lot"]).timestamp()
         else:
-            depuis = debut_du_jour(time.time())
-        choisis = selectionner([(n, r.stat().st_mtime) for n, r in replays.items()], etat, depuis)
+            depuis = batch_state.since(etat, time.time())
+        choisis = batch_state.select([(n, r.stat().st_mtime) for n, r in replays.items()], etat, depuis)
 
     if a.simulation:
         print(f"Dossier des replays : {replay_dir()}")
@@ -669,7 +605,6 @@ def main(argv=None):
             e = etat["replays"].get(n)
             print(f"  {n}" + (f"  (reprise, essai {e.get('essais', 0) + 1})" if e else ""))
         print(f"Espace libre : {espace_libre_go():.0f} Go")
-        print(f"Extraction des données : {'oui' if module_extraction_present() else 'module pas encore installé'}")
         if a.eteindre:
             print("Le PC s'éteindrait ensuite (5 minutes pour annuler).")
         return
@@ -685,7 +620,7 @@ def main(argv=None):
         arret = False
         try:
             log(f"Lot du soir : {len(choisis)} replay(s) à traiter.")
-            if choisis and not attendre_sim_ferme(ATTENTE_SIM_MAX_S):
+            if choisis and not attendre_sim_ferme(config().lot.attente_sim_max_h * 3600):
                 log("Analyse arrêtée à la demande." if arret_demande() else
                     "Le simulateur est resté ouvert : lot reporté, PC laissé allumé.")
                 return 2
@@ -694,15 +629,16 @@ def main(argv=None):
             lower_priority()
             a.avant_lot = instantane()   # ce qui était ouvert avant le lot n'est jamais fermé
             for i, nom in enumerate(choisis, 1):
-                if espace_libre_go() < ESPACE_MIN_GO:
-                    log(f"Moins de {ESPACE_MIN_GO} Go libres : lot arrêté, rien n'est supprimé.")
+                espace_min = config().lot.espace_min_go
+                if espace_libre_go() < espace_min:
+                    log(f"Moins de {espace_min} Go libres : lot arrêté, rien n'est supprimé.")
                     break
                 if arret_demande():
                     arret = True
                     break
                 log(f"=== {nom} ({i}/{len(choisis)}) ===")
                 try:
-                    e = traiter(nom, replays[nom], etat, a, sauver=lambda: sauver_etat(fichier_etat, etat))
+                    e = traiter(nom, replays[nom], etat, a, sauver=lambda: batch_state.save_state(fichier_etat, etat))
                 except Arrete:
                     # Course remise comme avant le lot : elle reprendra à la prochaine analyse, sans
                     # compter d'essai ; ce qui était déjà fait (clips, vidéo vérifiée) est gardé.
@@ -710,16 +646,16 @@ def main(argv=None):
                         etat["replays"][nom] = avant_lot[nom]
                     else:
                         etat["replays"].pop(nom, None)
-                    sauver_etat(fichier_etat, etat)
+                    batch_state.save_state(fichier_etat, etat)
                     log(f"Analyse arrêtée à la demande : {nom} reprendra à la prochaine analyse.")
                     arret = True
                     break
                 except Exception as err:  # noqa: BLE001  (une course ne doit jamais arrêter le lot)
                     e = etat["replays"].setdefault(nom, {})
-                    e["statut"] = "echec" if e.get("essais", 0) < MAX_ESSAIS else "abandonne"
+                    e["statut"] = "echec" if e.get("essais", 0) < batch_state.max_tries() else "abandonne"
                     e["erreur"] = f"{type(err).__name__} : {err}"
                     log(f"Erreur inattendue : {e['erreur']}")
-                sauver_etat(fichier_etat, etat)
+                batch_state.save_state(fichier_etat, etat)
                 log(f"{nom} : {e.get('statut')}" + (f" ({e['erreur']})" if e.get("erreur") else ""))
             if not arret:
                 rattraper_extractions(etat)
@@ -727,11 +663,11 @@ def main(argv=None):
             if arret:     # ni rattrapage, ni nouvelle date de lot, ni extinction : Quentin est là
                 if a.eteindre:
                     log("Analyse arrêtée : le PC reste allumé.")
-                sauver_etat(fichier_etat, etat)
+                batch_state.save_state(fichier_etat, etat)
                 return 3
             if not a.replay:
                 etat["dernier_lot"] = debut.isoformat(timespec="seconds")
-            sauver_etat(fichier_etat, etat)
+            batch_state.save_state(fichier_etat, etat)
             faits = sum(1 for n in choisis if etat["replays"].get(n, {}).get("statut") == "fait")
             log(f"Lot terminé en {(datetime.now() - debut).seconds / 60:.0f} min : "
                 f"{faits}/{len(choisis)} replay(s) traités.")

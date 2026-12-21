@@ -110,6 +110,7 @@ En attendant, chaque besoin a un seul endroit :
 | Analyse de performance, bilan de la semaine | `perf/`, `semaine/` |
 | Télémétrie de ma voiture (.ibt) : lecture, rattachement à la course, pilotage par virage | `telemetrie/` (`ibt.py` seul lecteur du format .ibt) |
 | Chaîne complète, lot du soir, tâche planifiée | `retro.py`, `lot.py`, `planification.py` |
+| État du lot, verrou, demande d'arrêt, choix des courses à analyser (interface publique du lot : le serveur n'importe jamais `lot`) | `batch_state.py` (`load_state`, `read_lock`, `select`), formats `BATCH_STATE`, `REPLAY_ARCHIVE` |
 | Serveur local de l'appli (données par `iretro.formats`, vidéos par morceaux) ; vue « Une course » | `server.py` (`python -m iretro.server`), `race_view.py` ; contrat `docs/api.md` |
 | Appli graphique : composants, design tokens, mise en forme des valeurs, types des formats | `app/` (voir « Appli graphique » plus bas) |
 | Appli installée : Python embarqué, ffmpeg, installateur, mises à jour ; version du code qui tourne | `installer/` (`build_runtime.py`), `iretro/version.py` ; conception et raisons : `docs/installation.md` |
@@ -118,7 +119,10 @@ En attendant, chaque besoin a un seul endroit :
 
 - **Briques indépendantes reliées par des fichiers.** Une brique lit les fichiers d'une autre,
   elle n'importe pas sa logique interne. Pas d'import de fonction privée (`_nom`) d'un autre
-  module : la rendre publique ou la déplacer au bon endroit.
+  module : la rendre publique ou la déplacer au bon endroit. `tests/test_architecture.py` le
+  vérifie, ainsi que : la capture ne charge pas la détection (`highlights`, `events`), le serveur
+  ne connaît le lot que par `batch_state`. Une règle encore enfreinte y est marquée attendue
+  (xfail strict) : la retirer dès qu'elle passe, jamais en ajouter une pour faire passer une PR.
 - **Plateformes (décision du 20/12).** La V1 est une appli **Windows seule**, installée sur le PC
   de Quentin. Les tests Linux restent dans la CI : l'analyse, la détection, le montage et les
   données restent portables (aucun import Windows, `ctypes.windll`, `winreg`, `comtypes`, en tête
@@ -215,6 +219,11 @@ Règles, vérifiées par la CI quand c'est possible :
 - **Fenêtre de confirmation** (`ConfirmDialog`) : un titre qui dit l'action, et au plus une phrase
   courte. Jamais de pavé de texte (ce qui est gardé, supprimé, pourquoi : rien de tout ça). La
   relecture UX le vérifie à chaque fois (demande de Quentin du 21/12).
+- **Règles métier côté Python, une seule fois.** Une notion du vocabulaire (tour propre, tour à
+  l'air libre, pression, moment…) est jugée par une seule fonction Python et servie finale par le
+  serveur ; l'appli l'affiche sans la recalculer ni la compléter. Tour propre :
+  `course_data.is_clean_lap` (champ `clean` de la vue d'une course) ; tour à l'air libre :
+  `events/laps.py` (`clear_air`). Les deux restent séparés (décision du 20/12).
 - **Types** : TypeScript strict, pas de `any`. Les données d'un fichier `iRacingRetro/` sont typées
   par `src/formats/generated/` ; ne jamais réécrire ces types à la main. Après un changement de
   schéma dans `docs/schemas/` : `npm run gen:types` et committer (la CI échoue sinon).

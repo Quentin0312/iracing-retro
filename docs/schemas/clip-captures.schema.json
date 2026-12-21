@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retrospectives/docs/schemas/clip-captures.schema.json",
+  "title": "Clips filmés à part (courses/<course>/clips/captures.json)",
+  "description": "Écrit par la capture des clips (iretro.capture_clips), lu par la reprise (retro), le plan de montage et l'extraction. Version 2.0 ; un fichier 1.0 (les clips à la racine, sans champ format) est converti en mémoire à la lecture. Voir docs/format-montage.md.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "iretro.clip-captures"
+    },
+    "version": {
+      "type": "string"
+    },
+    "clips": {
+      "type": "object",
+      "description": "Une entrée par id de clip de moments.json (c01, c02…).",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "fichier": {
+            "type": "string",
+            "description": "Vidéo du clip, relative au dossier clips/."
+          },
+          "debut_s": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Temps de session de la première image."
+          },
+          "synchro": {
+            "description": "Contrôle de la synchro image/temps de session au moment de la capture."
+          }
+        },
+        "required": [
+          "fichier"
+        ]
+      }
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "clips"
+  ]
+}

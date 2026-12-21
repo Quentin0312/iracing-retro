@@ -6,7 +6,9 @@ elles démarrent `python -m iretro.lot` dans un processus à part (celui du lot 
 verrou, son journal et son état), exactement comme la tâche programmée. Seul Windows pilote iRacing :
 ailleurs, rien ne se lance (`can_run`).
 
-Bibliothèque standard seulement ; `spawn`, `sim_open` et `apply_schedule` s'injectent pour les tests.
+Le lot ne se connaît que par son interface publique, `iretro.batch_state` (état, verrou, demande
+d'arrêt) : jamais par `iretro.lot`. Bibliothèque standard seulement ; `spawn`, `sim_open` et
+`apply_schedule` s'injectent pour les tests.
 """
 from __future__ import annotations
 
@@ -17,8 +19,8 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from . import analyses_view, lot, planification
-from .formats import ANALYSIS_SETTINGS
+from . import analyses_view, batch_state, planification
+from .formats import ANALYSIS_SETTINGS, FormatError
 
 
 class ActionError(Exception):
@@ -39,7 +41,7 @@ def command(*, replay: str | None, shutdown: bool) -> list[str]:
     return planification.lot_command((["--replay", replay] if replay else []) + (["--eteindre"] if shutdown else []))
 
 
-def _spawn(cmd: list[str]) -> subprocess.Popen:
+def spawn(cmd: list[str]) -> subprocess.Popen:
     """Démarre le lot dans son propre groupe de processus (il continue si l'appli se ferme) avec une
     console cachée, que tous ses sous-processus partagent : pas de fenêtre qui s'ouvre et se referme.
     (DETACHED_PROCESS n'a pas de console : chaque sous-processus en ouvrirait une, vu le 20/12.)"""
@@ -48,6 +50,12 @@ def _spawn(cmd: list[str]) -> subprocess.Popen:
         flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
     return subprocess.Popen(cmd, cwd=planification.code_dir(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      creationflags=flags, close_fds=True)
+
+
+def iracing_open() -> bool:
+    """iRacing est-il ouvert (une course, ou une capture lancée hors de la page) ?"""
+    from .fermeture import sim_ouvert
+    return sim_ouvert()
 
 
 START_TIMEOUT_S = 10.0   # le temps laissé au lot pour démarrer (Python, imports) et poser son verrou
@@ -59,16 +67,16 @@ def wait_started(root: Path, process, timeout_s: float) -> bool:
     antivirus), on répond quand même : la page le verra en cours à sa prochaine lecture."""
     end = time.monotonic() + timeout_s
     while True:
-        if lot.lire_verrou(root / "lot" / "lot.verrou") is not None:
+        if batch_state.read_lock(root / "lot") is not None:
             return True
         if process is not None and process.poll() is not None:
-            return lot.lire_verrou(root / "lot" / "lot.verrou") is not None
+            return batch_state.read_lock(root / "lot") is not None
         if time.monotonic() >= end:
             return True
         time.sleep(0.2)
 
 
-def run(root: Path, body: dict, *, replays: list[tuple[str, float]], spawn: Callable[[list[str]], object] = _spawn,
+def run(root: Path, body: dict, *, replays: list[tuple[str, float]], spawn: Callable[[list[str]], object] = spawn,
         runnable: bool | None = None, sim_open: Callable[[], bool] | None = None,
         start_timeout_s: float = START_TIMEOUT_S) -> dict:
     """Lance l'analyse de tout ce qui attend, ou d'une seule course (`body["id"]`), et ne répond
@@ -88,7 +96,7 @@ def run(root: Path, body: dict, *, replays: list[tuple[str, float]], spawn: Call
         raise ActionError(409, "Aucune course n'attend d'analyse.")
     # iRacing déjà ouvert (une course, ou une capture lancée hors de la page) : deux programmes se
     # battraient pour lui. On refuse plutôt que de laisser le lot attendre en silence.
-    if (sim_open or lot.sim_ouvert)():
+    if (sim_open or iracing_open)():
         raise ActionError(409, "iRacing est ouvert : ferme-le, puis relance l'analyse.")
     process = spawn(command(replay=replay, shutdown=shutdown))
     if not wait_started(root, process, start_timeout_s):
@@ -99,9 +107,9 @@ def run(root: Path, body: dict, *, replays: list[tuple[str, float]], spawn: Call
 def stop(root: Path) -> dict:
     """Demande l'arrêt de l'analyse en cours : le lot interrompt proprement l'étape en cours (iRacing
     refermé, son et écran remis), remet la course comme avant et s'arrête, sans éteindre le PC."""
-    if lot.lire_verrou(root / "lot" / "lot.verrou") is None:
+    if batch_state.read_lock(root / "lot") is None:
         raise ActionError(409, "Aucune analyse n'est en cours.")
-    (root / "lot" / "arret.demande").write_text("", encoding="utf-8")
+    batch_state.stop_file(root / "lot").write_text("", encoding="utf-8")
     return {"stopping": True}
 
 
@@ -153,7 +161,7 @@ def reset(root: Path, body: dict) -> dict:
     lot_dir = root / "lot"
     lot_dir.mkdir(parents=True, exist_ok=True)
     try:
-        lock = lot.Verrou(lot_dir / "lot.verrou").__enter__()
+        lock = batch_state.Lock(lot_dir).__enter__()
     except SystemExit:
         raise ActionError(409, "Une analyse est en cours : arrête-la ou attends la fin, puis recommence.") from None
     failed: list[str] = []
@@ -170,16 +178,18 @@ def reset(root: Path, body: dict) -> dict:
     try:
         # Les courses déjà passées par l'analyse repartent dans « À analyser » (celles dont iRacing a
         # encore le replay) : une entrée neuve chacune, comme un replay jamais vu, sans historique.
-        known = list(lot.charger_etat(lot_dir / "etat.json")["replays"])
+        try:
+            known = list(batch_state.load_state(lot_dir)["replays"])
+        except (OSError, FormatError) as e:
+            raise ActionError(500, f"État des analyses illisible, rien n'a été supprimé : {e}") from e
         for name in DATA_DIRS:
             if (root / name).exists():
                 remove(root / name)
-        kept = {ANALYSIS_SETTINGS.filename, "lot.verrou"}
+        kept = {ANALYSIS_SETTINGS.filename, batch_state.LOCK_NAME}
         for path in lot_dir.iterdir():
             if path.name not in kept:
                 remove(path)
-        lot.sauver_etat(lot_dir / "etat.json", {"version": 1, "dernier_lot": None,
-                                                "replays": {n: {"essais": 0, "etapes": {}} for n in known}})
+        batch_state.save_state(lot_dir, batch_state.reset_entries(known))
     finally:
         lock.__exit__(None, None, None)
     if failed:

@@ -33,10 +33,14 @@ ANALYSE.write(dossier, doc)       # écriture atomique, JSON standard (NaN → n
 | `iretro.telemetrie` | `courses/<course>/telemetrie.json.gz` | 1.0 | télémétrie (.ibt) | télémétrie, `iretro.events`, appli | [format-telemetrie.md](format-telemetrie.md#telemetriejsongz--les-voies-de-la-session-de-course) | [telemetrie.schema.json](schemas/telemetrie.schema.json) |
 | `iretro.pilotage` | `courses/<course>/pilotage.json` | 1.0 | télémétrie (.ibt) | appli | [format-telemetrie.md](format-telemetrie.md#pilotagejson--virage-par-virage) | [pilotage.schema.json](schemas/pilotage.schema.json) |
 | `iretro.analysis-settings` | `lot/analysis_settings.json` | 1.0 | serveur local (page Analyses) | serveur local, planification | [format-analyses.md](format-analyses.md) | [analysis-settings.schema.json](schemas/analysis-settings.schema.json) |
+| `iretro.clip-captures` | `courses/<course>/clips/captures.json` | 2.0 | capture des clips filmés à part | reprise de `retro`, plan de montage, extraction | [format-montage.md](format-montage.md#clips-filmés-à-part-clipscapturesjson) | [clip-captures.schema.json](schemas/clip-captures.schema.json) |
+| `iretro.montage-plan` | `courses/<course>/clips/plan.json` | 1.0 | plan de montage, `retro` | montage | [format-montage.md](format-montage.md) | [montage-plan.schema.json](schemas/montage-plan.schema.json) |
+| `iretro.batch-state` | `lot/etat.json` | 1.0 | lot de nuit | lot, page Analyses (par `iretro.batch_state`) | [format-lot-etat.md](format-lot-etat.md) | [batch-state.schema.json](schemas/batch-state.schema.json) |
+| `iretro.replay-archive` | `courses/<course>/replay.json` | 1.0 | lot de nuit (archivage) | lot, extraction | [format-lot-etat.md](format-lot-etat.md#la-copie-archivée-du-replay-coursescoursereplayjson) | [replay-archive.schema.json](schemas/replay-archive.schema.json) |
 
 Les schémas (JSON Schema 2020-12) décrivent la structure et les types : champs obligatoires, valeurs `null` permises, et ils acceptent les champs en plus (une version mineure plus récente reste valide). Les tests vérifient que chaque fichier réellement écrit par la chaîne y est conforme ; les types TypeScript de l'appli en sont générés (`app/src/formats/generated/`, commande `npm run gen:types` dans `app/`).
 
-Pas encore versionnés, parce qu'ils appartiennent à la chaîne de capture, rangée à part (étapes 5 à 7 de l'audit) : `clips/captures.json` (clips filmés à part, courses d'avant la prise unique), `replay.json`, `lot/etat.json` ([format-lot-etat.md](format-lot-etat.md) pour l'avancement `progress`), et le plan de montage `plan.json` ([format-montage.md](format-montage.md), version propre au montage).
+Tous les fichiers durables ont maintenant un format. Seul reste à brancher l'écriture de `clips/captures.json` par la capture des clips, qui écrit encore la version 1.0 (lue et convertie par `iretro.formats`) : elle passera à `CLIP_CAPTURES.write` avec le rangement de la chaîne de capture.
 
 ## Versions
 

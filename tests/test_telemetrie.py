@@ -362,7 +362,6 @@ def test_lot_retente_une_course_sans_telemetrie(synth, tmp_path, monkeypatch):
     os.utime(r["dossier"] / telemetrie.FICHIER, (vieux, vieux))
     lances = []
     monkeypatch.setattr(lot, "lancer", lambda cmd, d: lances.append(cmd) or 0)
-    monkeypatch.setattr(lot, "module_extraction_present", lambda: True)
     monkeypatch.setattr(lot, "extraction_a_jour", lambda d: True)
     monkeypatch.setattr(lot, "analyse_a_jour", lambda d: True)
     etat = {"replays": {"x.rpy": {"etapes": {"retro": "ok", "extraction": "ok", "telemetrie": "ignoree"}}}}

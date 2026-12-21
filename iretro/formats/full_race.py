@@ -14,6 +14,8 @@ sont en anglais.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 from .. import compat
 from .core import Format
 
@@ -76,3 +78,34 @@ def passage(doc: dict | None, start_s: float, end_s: float) -> dict | None:
     if end - start_s < MIN_PASSAGE_S:
         return None
     return {"fichier": seg["fichier"], "debut_s": seg["debut_s"], "start_s": start_s, "end_s": end}
+
+
+# ---------------------------------------------------------------- état de la vidéo
+# Suffixe d'un morceau recompressé en HEVC par `iretro.compression` (« course_entiere-hevc.mp4 »).
+COMPRESSED_SUFFIX = "-hevc"
+
+
+def is_filmed(folder: str | Path) -> bool:
+    """La course entière est filmée : manifeste complet et vidéos présentes. Lu par le lot (reprise),
+    la capture et la page Analyses ; seule règle de « course filmée »."""
+    folder = Path(folder)
+    m = FULL_RACE.read(folder)
+    if m is None:
+        return False
+    if m.get("complete") is False:          # essai court : la vraie course reste à filmer
+        return False
+    d, f_ = m.get("debut_s"), m.get("fin_s")
+    if d is not None and f_ is not None and f_ <= d:   # manifeste faux (début périmé, essai du 19/12)
+        return False
+    return bool(m.get("segments")) and all((folder / Path(s["fichier"]).name).exists() for s in m["segments"])
+
+
+def segment_compressed(seg: dict) -> bool:
+    """Ce morceau est déjà recompressé (nom en « -hevc » ou drapeau `compresse`)."""
+    return Path(seg["fichier"]).stem.endswith(COMPRESSED_SUFFIX) or seg.get("compresse") is True
+
+
+def needs_compression(folder: str | Path) -> bool:
+    """La course entière existe et un de ses morceaux n'est pas encore recompressé."""
+    m = FULL_RACE.read(folder)
+    return m is not None and any(not segment_compressed(s) for s in m.get("segments") or [])

@@ -27,7 +27,7 @@ import statistics
 import time
 from pathlib import Path
 
-from ..formats import ANALYSE, COURSE, DECOUPAGE, DRIVING
+from ..formats import ANALYSE, COURSE, DECOUPAGE, DRIVING, video_sources, videos_covering
 from . import extraction, pilotage
 from .comparaison import comparer as comparer_passages
 
@@ -102,9 +102,8 @@ def virages_de(dossier: Path | None, racine: Path | None, circuit_id, ch: dict, 
 # ---------------------------------------------------------------- calcul
 
 def _videos(debut: float, fin: float, sources: list[dict]) -> list[dict]:
-    from ..perf.analyse import videos_du_passage
     return [{"source": v["source"], "id": v["id"], "file": v["fichier"], "video_start_s": v["debut_video_s"],
-             "video_end_s": v["fin_video_s"]} for v in videos_du_passage(sources, debut, fin)]
+             "video_end_s": v["fin_video_s"]} for v in videos_covering(sources, debut, fin)]
 
 
 def _mediane(passes: list[dict], f) -> float | None:
@@ -115,7 +114,7 @@ def _mediane(passes: list[dict], f) -> float | None:
 def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: dict,
              manifeste: dict | None = None) -> dict:
     """Le document pilotage.json à partir de la télémétrie, des tours et des virages."""
-    from ..perf.analyse import sources_video, version_outil
+    from ..perf.analyse import version_outil
     ch = telem["channels"]
     longueur = (telem.get("track") or {}).get("length_m") \
         or ((manifeste or {}).get("circuit") or {}).get("longueur_m")
@@ -123,7 +122,7 @@ def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: 
         raise ValueError("longueur du circuit inconnue")
     ps = pilotage.passages(ch, longueur, tours, virages)
     if manifeste:
-        sources = sources_video(manifeste)
+        sources = video_sources(manifeste)
         for p in ps:
             p["videos"] = _videos(p["start_s"], p["end_s"], sources) if p.get("time_s") else []
     par_tour = {t["n"]: t for t in tours}

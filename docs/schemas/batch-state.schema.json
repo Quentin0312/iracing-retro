@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retrospectives/docs/schemas/batch-state.schema.json",
+  "title": "État du lot de nuit (lot/etat.json)",
+  "description": "Où en est chaque replay. Écrit par le lot (iretro.lot), lu par la page Analyses par iretro.batch_state. Les premiers fichiers n'ont pas de champ format et notent \"version\": 1. Voir docs/format-lot-etat.md.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "iretro.batch-state"
+    },
+    "version": {
+      "type": [
+        "string",
+        "integer"
+      ]
+    },
+    "dernier_lot": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Début du dernier lot complet (heure locale ISO, sans fuseau) ; null avant le premier."
+    },
+    "replays": {
+      "type": "object",
+      "description": "Une entrée par fichier de replay (nom avec .rpy).",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "statut": {
+            "enum": [
+              "en_cours",
+              "fait",
+              "echec",
+              "abandonne"
+            ]
+          },
+          "essais": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "dernier_essai": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Début du dernier essai (heure locale ISO)."
+          },
+          "duree_min": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "erreur": {
+            "type": "string"
+          },
+          "etapes": {
+            "type": "object",
+            "description": "Résultat de chaque étape : archive, retro, course, compression, extraction, analyse, telemetrie.",
+            "additionalProperties": {
+              "enum": [
+                "ok",
+                "echec",
+                "ignoree",
+                "module absent"
+              ]
+            }
+          },
+          "progress": {
+            "type": "object",
+            "properties": {
+              "current": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "current_since": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "finished": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "current",
+              "current_since",
+              "finished"
+            ]
+          }
+        },
+        "required": [
+          "essais",
+          "etapes"
+        ]
+      }
+    }
+  },
+  "required": [
+    "version",
+    "dernier_lot",
+    "replays"
+  ]
+}

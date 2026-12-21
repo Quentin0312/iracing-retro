@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retrospectives/docs/schemas/replay-archive.schema.json",
+  "title": "Copie archivée du replay (courses/<course>/replay.json)",
+  "description": "Écrit par le lot à l'archivage du replay, lu par l'extraction. Les premiers fichiers n'ont pas de champ format et notent \"version\": 1. Voir docs/format-lot-etat.md.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "iretro.replay-archive"
+    },
+    "version": {
+      "type": [
+        "string",
+        "integer"
+      ]
+    },
+    "replay": {
+      "type": "string",
+      "description": "Nom du fichier de replay d'iRacing."
+    },
+    "replay_archive": {
+      "type": "string",
+      "description": "La copie, relative au dossier iRacingRetro (replays/…)."
+    },
+    "origine": {
+      "type": "string",
+      "description": "Chemin du replay d'origine."
+    },
+    "taille": {
+      "type": "integer",
+      "description": "Taille en octets."
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "archive_le": {
+      "type": "string",
+      "description": "Heure de l'archivage (heure locale ISO)."
+    }
+  },
+  "required": [
+    "version",
+    "replay",
+    "replay_archive",
+    "taille",
+    "sha256"
+  ]
+}

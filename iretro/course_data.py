@@ -36,8 +36,8 @@ from pathlib import Path
 from . import circuit as circuit_mod
 from . import compat, iracing_laps
 from .common import DATA_DIR
-from .formats import (ANALYSE, CIRCUIT, COURSE, EVENTS, FULL_RACE, INDEX, IRACING_LAPS, MOMENTS, MY_FAULTS, POSITIONS,
-                      TELEMETRY, TRACE, passage, read_json)
+from .formats import (ANALYSE, CIRCUIT, CLIP_CAPTURES, COURSE, EVENTS, FULL_RACE, INDEX, IRACING_LAPS, MOMENTS, MY_FAULTS, POSITIONS,
+                      REPLAY_ARCHIVE, TELEMETRY, TRACE, clip_captures, passage, read_json)
 from .trace import OFF_TRACK, Trace, from_rows, race_rows, read_raw, session_drivers
 from .version import code_version
 
@@ -48,7 +48,8 @@ POSITIONS_FORMAT, POSITIONS_VERSION = POSITIONS.name, POSITIONS.version
 INDEX_VERSION = INDEX.version
 COURSE_FILE, POSITIONS_FILE, CIRCUIT_FILE, INDEX_FILE = COURSE.filename, POSITIONS.filename, CIRCUIT.filename, INDEX.filename
 # Fichiers d'entrée : course.json doit être plus récent qu'eux pour être à jour.
-INPUTS = [TRACE.filename, MOMENTS.filename, IRACING_LAPS.filename, "clips/captures.json", FULL_RACE.filename, "replay.json"]
+INPUTS = [TRACE.filename, MOMENTS.filename, IRACING_LAPS.filename, f"clips/{CLIP_CAPTURES.filename}", FULL_RACE.filename,
+          REPLAY_ARCHIVE.filename]
 
 SOF_K = 1600 / math.log(2)
 MIN_UNFINISHED_LAP = 0.02  # part de tour sous laquelle un tour inachevé n'est pas noté
@@ -239,6 +240,16 @@ def best_lap_verdict(rows: list[dict], trace: Trace, car: int, t1: float, offici
     return None
 
 
+def is_clean_lap(counted: bool | None, n: int, pit: bool, untimed: bool, sectors: list) -> bool:
+    """**Tour propre**, seule définition de l'outil (vocabulaire de la spec de l'appli) : tour compté
+    par iRacing (ni sortie de piste ni incident selon son jugement, `counted`), hors premier tour,
+    hors stand, chronométré, avec tous ses secteurs. La pression, l'attaque, la défense et le trafic
+    ne retirent pas le « propre » : le **tour à l'air libre** est une notion à part (`events.json`,
+    `laps[].clear_air`). Écrit dans `course.json` (`propre`), servi tel quel à l'appli (`clean`),
+    qui ne le recalcule jamais."""
+    return bool(counted) and not (pit or untimed or n == 1 or None in sectors)
+
+
 def laps_of(trace: Trace, rows: list[dict], car: int, start_s: float, end_s: float | None,
             starts: list[float], official_laps: list[dict] | None = None) -> list[dict]:
     """Tours de la voiture, du départ à son passage sous le damier.
@@ -288,7 +299,7 @@ def laps_of(trace: Trace, rows: list[dict], car: int, start_s: float, end_s: flo
             "temps_officiel_s": official_time,
             "secteurs_s": sectors, "position": trace.position(car, k1),
             "stand": pit, "hors_piste": off, "premier_tour": n == 1,
-            "propre": counts and not (pit or untimed or n == 1 or None in sectors),
+            "propre": is_clean_lap(counts, n, pit, untimed, sectors),
             "incident_events": [e for e in verdict["events"] if e in iracing_laps.INCIDENT_EVENTS]
             if verdict is not None else None,
             "clean_source": source,
@@ -574,10 +585,9 @@ def build(folder: Path) -> tuple[dict, dict, dict | None, dict]:
     retained = MOMENTS.read(folder)
     found = events.compute(folder, trace)
     moments, clips = merge_moments(retained, detect(trace, events=found))
-    # captures.json : fichier de la chaîne de capture, pas encore versionné (voir docs/formats.md)
-    captures = read_json(folder / "clips" / "captures.json") or {}
+    captures = clip_captures(folder / "clips")
     full_race = FULL_RACE.read(folder)
-    replay = read_json(folder / "replay.json")
+    replay = REPLAY_ARCHIVE.read(folder)
 
     # carte du circuit
     circ = None
