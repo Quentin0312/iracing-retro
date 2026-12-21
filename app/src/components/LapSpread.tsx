@@ -6,7 +6,7 @@
 // l'axe garde peu de graduations, avec son unité.
 // Un tour anormalement lent (`splitSlowLaps`) n'étire pas l'échelle : il est écrit sous le graphique,
 // « hors échelle », avec son numéro et son temps (choix de Quentin du 21/12).
-import { useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { linearAxis, position, splitSlowLaps } from '@/lib/scales';
 import { useElementWidth } from '@/lib/useElementWidth';
 import styles from './LapSpread.module.css';
@@ -60,7 +60,22 @@ export function stackDots(xs: readonly number[], gap: number): number[] {
 
 export function LapSpread({ laps, theoretical = null, band = 0.3, format, label, axisLabel }: LapSpreadProps) {
   const [ref, width] = useElementWidth<HTMLDivElement>();
-  const [active, setActive] = useState<number | null>(null);
+  const [active, setActiveLap] = useState<number | null>(null);
+  // Un tour hors échelle porte sa bulle juste au-dessus de lui : posée sur le tracé, elle semblerait désigner un autre point.
+  const slowRow = useRef<HTMLDivElement>(null);
+  const [slowBubble, setSlowBubble] = useState<CSSProperties | null>(null);
+  const setActive = (n: number | null) => {
+    const row = slowRow.current;
+    const item = n === null ? null : row?.querySelector<HTMLElement>(`[data-lap="${n}"]`);
+    setActiveLap(n);
+    if (!row || !item) {
+      setSlowBubble(null);
+      return;
+    }
+    const bottom = row.clientHeight - item.offsetTop + 4;
+    const { offsetLeft: left, offsetWidth } = item;
+    setSlowBubble(left > row.clientWidth / 2 ? { bottom, right: row.clientWidth - left - offsetWidth } : { bottom, left });
+  };
   const sorted = [...laps].sort((a, b) => a.time - b.time);
   const clean = sorted.filter((lap) => lap.clean !== false);
   const mean = clean.length > 0 ? clean.reduce((sum, lap) => sum + lap.time, 0) / clean.length : null;
@@ -86,7 +101,7 @@ export function LapSpread({ laps, theoretical = null, band = 0.3, format, label,
   // Ordre de lecture au clavier : les points de gauche à droite, puis les tours hors échelle.
   const readable = [...dots.map((dot) => dot.n), ...slowLaps.map((lap) => lap.n)];
   const current = sorted.find((lap) => lap.n === active) ?? null;
-  const currentX = dots.find((dot) => dot.n === active)?.x ?? 0; // hors échelle : bulle à droite
+  const currentX = dots.find((dot) => dot.n === active)?.x ?? 0;
   // Chaque point de l'échelle porte son temps, le tour théorique compris, de gauche à droite.
   const written = [
     ...dots.map((dot) => ({ key: `t${dot.n}`, x: dot.x, y: dot.y, text: format(dot.time, 3) })),
@@ -95,6 +110,14 @@ export function LapSpread({ laps, theoretical = null, band = 0.3, format, label,
   const showValues = valuesFit(
     written.map((w) => w.x),
     written.map((w) => w.text),
+  );
+
+  const lapText = (lap: LapSpreadLap) => (
+    <>
+      Tour {lap.n} : <strong>{format(lap.time, 3)}</strong>
+      {lap.best ? ' (meilleur tour)' : ''}
+      {lap.clean === false ? ` (pas propre${lap.note ? ` : ${lap.note}` : ''})` : ''}
+    </>
   );
 
   const onPointerMove = (event: PointerEvent<SVGRectElement>) => {
@@ -180,11 +203,9 @@ export function LapSpread({ laps, theoretical = null, band = 0.3, format, label,
           />
         </svg>
       )}
-      {current && (
-        <div className={styles.tooltip} role="status" style={currentX > width / 2 ? { left: 8 } : { right: 8 }}>
-          Tour {current.n} : <strong>{format(current.time, 3)}</strong>
-          {current.best ? ' (meilleur tour)' : ''}
-          {current.clean === false ? ` (pas propre${current.note ? ` : ${current.note}` : ''})` : ''}
+      {current && !slowBubble && (
+        <div className={styles.tooltip} role="status" style={currentX > width / 2 ? { top: 0, left: 8 } : { top: 0, right: 8 }}>
+          {lapText(current)}
         </div>
       )}
       <ul className={styles.srOnly}>
@@ -201,11 +222,12 @@ export function LapSpread({ laps, theoretical = null, band = 0.3, format, label,
       </ul>
     </div>
       {slowLaps.length > 0 && (
-        <div className={styles.slow} aria-hidden="true">
+        <div ref={slowRow} className={styles.slow} aria-hidden={slowBubble ? undefined : true}>
           <span>{slowLaps.length > 1 ? 'Plus lents, hors échelle :' : 'Plus lent, hors échelle :'}</span>
           {slowLaps.map((lap) => (
             <span
               key={lap.n}
+              data-lap={lap.n}
               className={lap.n === active ? styles.slowLapActive : styles.slowLap}
               onPointerEnter={() => setActive(lap.n)}
               onPointerLeave={() => setActive(null)}
@@ -217,6 +239,11 @@ export function LapSpread({ laps, theoretical = null, band = 0.3, format, label,
               <span className={styles.slowTime}>{format(lap.time, 3)}</span>
             </span>
           ))}
+          {current && slowBubble && (
+            <div className={styles.tooltip} role="status" style={slowBubble}>
+              {lapText(current)}
+            </div>
+          )}
         </div>
       )}
     </div>
