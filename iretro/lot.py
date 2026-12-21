@@ -3,10 +3,14 @@
 Pour chaque nouveau replay (du plus ancien au plus récent) :
   1. archive    copie du .rpy dans iRacingRetro/replays/ (l'original n'est jamais
                 touché), avec courses/<replay>/replay.json (taille, empreinte) ;
-  2. retro      la chaîne habituelle, `python -m iretro.retro --reprendre`
-                (ouverture, lecture, moments forts, clips, montage) ;
-  3. course     la course entière filmée avec une seule caméra qui suit ma voiture,
-                dans le même passage du simulateur (`--course-entiere`) ;
+  2. retro      la chaîne habituelle, `python -m iretro.retro --reprendre --sans-montage`
+                (ouverture, lecture, moments forts) ;
+  3. course     la course entière filmée une seule fois avec le plan de caméras de toute
+                la course, dans le même passage du simulateur (`--course-entiere`) : les
+                moments y sont découpés (prise unique, décision du 20/12).
+                La vidéo montée des moments n'est plus faite la nuit, mais à la demande
+                (décision de Quentin du 20/12) : `python -m iretro.plan_montage
+                courses/<course>/moments.json courses/<course>/clips --monter` ;
   4. compression la vidéo de la course entière recompressée en HEVC sur la carte
                 graphique, environ 10 fois plus légère (`python -m iretro.compression`) ;
                 la copie vérifiée remplace l'originale (--garder-original pour la garder) ;
@@ -194,7 +198,8 @@ def etapes_apres_retro(code: int, course_demandee: bool) -> dict:
 
 def commande_retro(nom: str, course_entiere: bool, camera: str, score_min: int | None,
                    course_max_min: float | None = None) -> list[str]:
-    cmd = [sys.executable, "-m", "iretro.retro", nom, "--reprendre"]
+    # Vidéo montée des moments : à la demande, plus la nuit (décision de Quentin du 20/12)
+    cmd = [sys.executable, "-m", "iretro.retro", nom, "--reprendre", "--sans-montage"]
     if course_entiere:
         cmd += ["--course-entiere", "--camera-course", camera]
         if course_max_min:
@@ -227,14 +232,10 @@ def course_filmee(dossier: Path) -> bool:
 
 def a_compresser(dossier: Path) -> bool:
     """La course entière existe et un de ses segments n'est pas encore compressé."""
-    mf = dossier / "course_entiere.json"
-    if not mf.exists():
-        return False
-    try:
-        from .compression import deja_compresse
-        return any(not deja_compresse(s) for s in json.loads(mf.read_text(encoding="utf-8")).get("segments", []))
-    except ValueError:
-        return False
+    from .compression import deja_compresse
+    from .formats import FULL_RACE
+    m = FULL_RACE.read(dossier)
+    return m is not None and any(not deja_compresse(s) for s in m.get("segments") or [])
 
 
 def module_extraction_present() -> bool:

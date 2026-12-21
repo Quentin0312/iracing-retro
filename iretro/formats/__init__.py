@@ -20,6 +20,7 @@ from .analyse import ANALYSE, DECOUPAGE
 from .analyses import ANALYSIS_SETTINGS
 from .core import DOCS_DIR, SCHEMAS_DIR, Format, FormatError, dumps, read_json, write_bytes_atomic, write_json
 from .events import EVENTS
+from .full_race import FULL_RACE, passage, segment_at
 from .course import CIRCUIT, COURSE, INDEX, MY_FAULTS, POSITIONS
 from .iracing import IRACING_LAPS
 from .moments import MOMENTS
@@ -28,11 +29,11 @@ from .telemetrie import DRIVING, TELEMETRY
 from .trace import TRACE, read_raw
 
 # Tous les formats, dans l'ordre de la chaîne : chacun a sa page dans docs/ et son schéma.
-ALL: tuple[Format, ...] = (TRACE, MOMENTS, IRACING_LAPS, EVENTS, COURSE, POSITIONS, CIRCUIT, INDEX, ANALYSE, DECOUPAGE, SEMAINE,
+ALL: tuple[Format, ...] = (TRACE, MOMENTS, FULL_RACE, IRACING_LAPS, EVENTS, COURSE, POSITIONS, CIRCUIT, INDEX, ANALYSE, DECOUPAGE, SEMAINE,
                           TELEMETRY, DRIVING, ANALYSIS_SETTINGS)
 BY_NAME: dict[str, Format] = {f.name: f for f in ALL}
 
 __all__ = ["MY_FAULTS", "Format", "FormatError", "read_json", "write_json", "write_bytes_atomic", "dumps", "read_raw",
            "DOCS_DIR", "SCHEMAS_DIR", "ALL", "BY_NAME",
-           "TRACE", "MOMENTS", "IRACING_LAPS", "EVENTS", "COURSE", "POSITIONS", "CIRCUIT", "INDEX", "ANALYSE", "DECOUPAGE", "SEMAINE",
+           "TRACE", "MOMENTS", "FULL_RACE", "passage", "segment_at", "IRACING_LAPS", "EVENTS", "COURSE", "POSITIONS", "CIRCUIT", "INDEX", "ANALYSE", "DECOUPAGE", "SEMAINE",
            "TELEMETRY", "DRIVING", "ANALYSIS_SETTINGS"]

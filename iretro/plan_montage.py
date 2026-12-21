@@ -4,15 +4,22 @@ Entrées :
 - moments.json, écrit par la détection (iretro.highlights, voir docs/moments-forts.md) ;
 - le dossier des clips capturés : un fichier par clip, nommé d'après son id
   (c01.mp4, c02.mp4...) ;
-- facultatif : captures.json dans ce dossier, écrit par la capture, qui donne
-  pour chaque clip le fichier et le temps de session réel de sa première image
+- facultatif : captures.json dans ce dossier, écrit par la capture des clips, qui
+  donne pour chaque clip le fichier et le temps de session réel de sa première image
   (la capture peut démarrer un peu avant ou après le temps demandé) :
   {"c01": {"fichier": "c01.mp4", "debut_s": 93.85}, ...}
+- facultatif : le manifeste de la course entière (course_entiere.json, format
+  iretro.full-race). Prise unique (décision du 20/12) : un clip qui n'a pas été
+  filmé à part est découpé dans la course entière, filmée avec le même plan de
+  caméras. Un clip filmé à part (courses filmées avant) reste prioritaire.
 
 Sortie : plan.json au format de docs/format-montage.md, une entrée par clip,
 dans l'ordre de la course. Un clip absent est sauté avec un avertissement.
 
-Usage : python -m iretro.plan_montage moments.json CLIPS [-o plan.json] [--monter]
+Usage : python -m iretro.plan_montage moments.json [CLIPS] [-o plan.json] [--monter]
+(le manifeste de la course entière est cherché dans le dossier de moments.json).
+--monter fait la vidéo des moments à la demande (décision de Quentin du 20/12 : plus
+la nuit), dans iRacingRetro/videos/<course>.mp4 comme retro.
 """
 from __future__ import annotations
 
@@ -71,7 +78,26 @@ def _ralentis(clip: dict, debut: float, fin: float) -> list[dict]:
     return res
 
 
-def construire(detection: dict, dossier_clips: Path) -> tuple[dict, list[str]]:
+def _dans_la_course(course_entiere: dict | None, racine: Path | None, debut: float, fin: float,
+                    ) -> tuple[Path | None, float | None, float, float]:
+    """Le passage [debut, fin] dans la course entière (`iretro.formats.passage`) : fichier du morceau
+    qui le contient, temps de session de sa première image, début et fin du passage (coupé si
+    iRacing a coupé la capture pendant). (None, None, debut, fin) s'il n'y est pas."""
+    from .formats import passage
+    p = passage(course_entiere, debut, fin)
+    if p is None:
+        return None, None, debut, fin
+    f = Path(p["fichier"])
+    f = f if f.is_absolute() else (racine / f if racine is not None else f)
+    if not f.exists():
+        return None, None, debut, fin
+    return f, p["debut_s"], p["start_s"], p["end_s"]
+
+
+def construire(detection: dict, dossier_clips: Path, course_entiere: dict | None = None,
+               racine: Path | None = None) -> tuple[dict, list[str]]:
+    """course_entiere : manifeste de la course entière (FULL_RACE), où sont découpés les clips non
+    filmés à part (prise unique) ; racine : dossier iRacingRetro/, base de ses chemins."""
     dossier_clips = Path(dossier_clips)
     fichier_captures = dossier_clips / "captures.json"
     captures = json.loads(fichier_captures.read_text(encoding="utf-8")) if fichier_captures.exists() else {}
@@ -80,13 +106,19 @@ def construire(detection: dict, dossier_clips: Path) -> tuple[dict, list[str]]:
     avertissements, entrees = [], []
 
     for clip in sorted(detection.get("clips", []), key=lambda c: c["start_s"]):
+        debut, fin = clip["start_s"], clip["end_s"]
         fichier, debut_capture = _trouver_clip(dossier_clips, clip["id"], captures)
         if fichier is None:
-            avertissements.append(f"clip {clip['id']} introuvable dans {dossier_clips}, sauté")
+            fichier, debut_capture, debut, fin = _dans_la_course(course_entiere, racine, debut, fin)
+        if fichier is None:
+            avertissements.append(f"clip {clip['id']} introuvable (ni filmé à part dans {dossier_clips}, "
+                                  "ni dans la course entière), sauté")
             continue
+        if fin < clip["end_s"] or debut > clip["start_s"]:
+            avertissements.append(f"clip {clip['id']} réduit à {debut:.1f}-{fin:.1f} s : la capture de la "
+                                  "course entière a été coupée pendant")
         moments = sorted((par_id[i] for i in clip.get("moments", []) if i in par_id), key=lambda m: m["start_s"])
         meilleur = max(moments, key=lambda m: m.get("score", 0)) if moments else {}
-        debut, fin = clip["start_s"], clip["end_s"]
         clip_t0 = debut_capture if debut_capture is not None else debut
         labels = []
         for m in moments:
@@ -117,22 +149,32 @@ def construire(detection: dict, dossier_clips: Path) -> tuple[dict, list[str]]:
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("detection", type=Path, help="moments.json de la détection")
-    p.add_argument("clips", type=Path, help="dossier des clips capturés")
+    p.add_argument("clips", type=Path, nargs="?",
+                   help="dossier des clips filmés à part (défaut : clips/ à côté de moments.json ; "
+                        "vide ou absent en prise unique)")
     p.add_argument("-o", "--sortie", type=Path, help="plan produit (défaut : plan.json dans le dossier des clips)")
-    p.add_argument("--monter", action="store_true", help="lancer le montage ensuite (retro.mp4)")
+    p.add_argument("--monter", action="store_true",
+                   help="lancer le montage ensuite (iRacingRetro/videos/<course>.mp4, à la demande)")
     p.add_argument("--resolution", default="source")
     a = p.parse_args()
-    plan, avert = construire(json.loads(a.detection.read_text(encoding="utf-8")), a.clips)
+    a.clips = a.clips or a.detection.parent / "clips"
+    from .common import DATA_DIR
+    from .formats import FULL_RACE, MOMENTS
+    plan, avert = construire(MOMENTS.load(a.detection), a.clips, FULL_RACE.read(a.detection.parent), DATA_DIR)
     for w in avert:
         print(f"Attention : {w}")
     if not plan["moments"]:
         raise SystemExit("Aucun clip trouvé : rien à monter.")
     sortie = a.sortie or a.clips / "plan.json"
+    sortie.parent.mkdir(parents=True, exist_ok=True)   # prise unique : pas de dossier de clips filmés
     sortie.write_text(json.dumps(plan, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"Plan de montage : {sortie} ({len(plan['moments'])} clips)")
     if a.monter:
         from .montage import monter
-        monter(sortie, sortie.with_name("retro.mp4"), resolution=a.resolution)
+        from .common import videos_dir
+        video = videos_dir() / f"{a.detection.resolve().parent.name}.mp4"   # comme retro, à côté des autres
+        monter(sortie, video, resolution=a.resolution)
+        print(f"Vidéo : {video}")
 
 
 if __name__ == "__main__":

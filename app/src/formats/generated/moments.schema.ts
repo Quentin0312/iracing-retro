@@ -8,7 +8,7 @@
 export interface MomentsDoc {
   format: 'iretro.moments';
   /**
-   * « majeur.mineur » ; version courante 1.1, toute 1.x se lit
+   * « majeur.mineur » ; version courante 1.2, toute 1.x se lit
    */
   version: string | number;
   iracing?: Iracing;
@@ -31,6 +31,10 @@ export interface MomentsDoc {
   };
   moments: Moment[];
   clips: Clip[];
+  /**
+   * Plan de caméras de toute la course, filmé par la prise unique (1.2) ; null dans un fichier plus ancien.
+   */
+  race_camera_plan?: CameraShot[] | null;
   pit_stops?: {
     car_idx: number;
     entry_s: number;
@@ -92,13 +96,7 @@ export interface Clip {
   duration_s?: number;
   score?: number;
   moments: string[];
-  camera_plan?: {
-    from_s: number;
-    to_s: number;
-    role: string;
-    group?: string | null;
-    [k: string]: unknown | undefined;
-  }[];
+  camera_plan?: CameraShot[];
   slow_motion?: {
     from_s: number;
     to_s: number;
@@ -114,5 +112,15 @@ export interface Clip {
     behind?: string | null;
     [k: string]: unknown | undefined;
   }[];
+  [k: string]: unknown | undefined;
+}
+/**
+ * Un plan de caméra : de from_s à to_s (temps de session), rôle (chase, chase_back) et groupe iRacing filmé.
+ */
+export interface CameraShot {
+  from_s: number;
+  to_s: number;
+  role: string;
+  group?: string | null;
   [k: string]: unknown | undefined;
 }

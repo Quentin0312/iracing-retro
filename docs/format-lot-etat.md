@@ -14,7 +14,7 @@ chaque étape. La page Analyses lit `replays.<nom>.progress` pour montrer le vra
 - `current` : étape en cours, `null` entre deux étapes ou une fois le replay fini.
 - `current_since` : heure locale (ISO, sans fuseau) où elle a commencé, `null` si `current` l'est.
 - `finished` : heure de fin de chaque étape terminée (réussie ou non : le résultat est dans `etapes`).
-- Étapes, dans l'ordre : `archive`, `capture` (clips et course entière, une seule étape),
+- Étapes, dans l'ordre : `archive`, `capture` (course entière, d'où sont découpés les moments ; clips à part si la prise unique est désactivée),
   `compression`, `extraction`, `analyse`, `telemetrie`. Une étape sans objet (course entière
   désactivée, extraction échouée) est absente de `finished` ou notée aussitôt finie.
 - `progress` est remis à zéro au début de chaque essai. Le statut du replay (`statut` : `en_cours`,
