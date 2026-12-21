@@ -130,3 +130,26 @@ test('pendant l’arrêt, le bouton attend et la barre le dit', async ({ page })
   expect(await layoutProblems(page)).toEqual([]);
   await expectCapture(page, 'analyses-arret-en-cours.png', test.info());
 });
+
+test('Supprimer toutes les données demande la bonne réponse, puis l’envoie', async ({ page }) => {
+  const { posts } = await openAnalyses(page, { ...read(), running: null });
+  await page.getByRole('button', { name: 'Supprimer toutes les données' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Supprimer toutes les données' });
+  const answer = dialog.getByRole('textbox', { name: /Qui a gagné le championnat du monde de F1 2021/ });
+  await expect(answer).toBeFocused();
+  const confirm = dialog.getByRole('button', { name: 'Tout supprimer' });
+  await expect(confirm).toBeDisabled();
+  await answer.fill('Verstappen');
+  await expect(confirm).toBeDisabled();
+  await answer.fill(' hamilton ');
+  await expect(confirm).toBeEnabled();
+  expect(await layoutProblems(page)).toEqual([]);
+  await expectCapture(page, 'analyses-supprimer.png', test.info());
+  await confirm.click();
+  await expect.poll(() => posts).toEqual([{ url: '/api/analyses/reset', body: { answer: ' hamilton ' } }]);
+});
+
+test('pendant une analyse, Supprimer toutes les données attend', async ({ page }) => {
+  await openAnalyses(page);
+  await expect(page.getByRole('button', { name: 'Supprimer toutes les données' })).toBeDisabled();
+});
