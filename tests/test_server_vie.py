@@ -95,3 +95,21 @@ def test_aucun_autre_site_ne_lit_le_serveur(tmp_path):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_connexion_abandonnee_hors_du_journal(capsys):
+    """Une lecture de vidéo coupée par la fenêtre (connexion abandonnée) n'écrit rien dans le journal ;
+    une vraie erreur, si."""
+    from iretro.server import LocalServer
+
+    def erreur(exc):
+        try:
+            raise exc
+        except Exception:
+            LocalServer.handle_error(object.__new__(LocalServer), None, ("127.0.0.1", 1))
+        return capsys.readouterr().err
+
+    assert erreur(ConnectionAbortedError(10053, "abandonnée")) == ""
+    assert erreur(ConnectionResetError()) == ""
+    assert erreur(BrokenPipeError()) == ""
+    assert "ValueError" in erreur(ValueError("vraie erreur"))
