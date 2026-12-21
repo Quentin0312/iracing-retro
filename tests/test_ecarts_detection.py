@@ -115,6 +115,20 @@ def test_place_gagnee_sur_la_voiture_touchee_fait_partie_du_contact():
     assert autre.caused_by is None and autre.counted is True
 
 
+def test_contact_contredit_par_le_verdict_la_place_reste_une_esquive():
+    # avant-après du 21/12, course 4 avec le verdict : iRacing ne note qu'une sortie de piste dans mon
+    # tour (pas de contact voiture) ; le verdict prime, la place gagnée n'est pas celle d'un contact
+    contact = ev("incident", 100, opponent=2, window=(99.0, 104.0), tags=["probable_contact"])
+    contact.evidence["iracing_events"] = ["off_track"]
+    passe = ev("overtake", 103.0, opponent=2, window=(98.0, 103.0), reaction_=reaction.REACTION)
+    link_causes([contact, passe])
+    assert passe.caused_by is None and passe.my_reaction == reaction.REACTION
+    contact.evidence["iracing_events"] = ["car_contact", "off_track"]
+    passe = ev("overtake", 103.0, opponent=2, window=(98.0, 103.0), reaction_=reaction.REACTION)
+    link_causes([contact, passe])
+    assert passe.caused_by is contact and passe.my_reaction == reaction.CONTACT
+
+
 def test_place_gagnee_sur_la_voiture_touchee_sans_qu_elle_soit_en_perdition():
     contact = ev("incident", 100, opponent=2, window=(99.0, 104.0), tags=["probable_contact"])
     passe = ev("overtake", 102.0, opponent=2)

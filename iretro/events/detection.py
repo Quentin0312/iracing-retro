@@ -930,6 +930,13 @@ def group_battles(events: list[Event], moments: list[Event]) -> None:
             b.children = [m for m in moments if m.opponent == b.opponent and b.start_s <= m.peak_s <= b.end_s]
 
 
+def contact_confirmed(m: Event) -> bool:
+    """Mon contact probable tient : vu dans le replay, et pas contredit par le verdict d'iRacing de
+    son tour quand il existe (prioritaire : sans contact voiture noté, pas de contact)."""
+    noted = m.evidence.get("iracing_events")
+    return "probable_contact" in m.tags and (noted is None or "car_contact" in noted)
+
+
 def link_causes(events: list[Event]) -> None:
     """Règle 2 : un changement de place causé par un incident n'est pas un dépassement, c'est sa
     conséquence. Une seule fenêtre, de la perte de contrôle au retour à un rythme normal :
@@ -956,7 +963,7 @@ def link_causes(events: list[Event]) -> None:
         elif e.type == "overtake":
             # je la passe après l'avoir touchée : la place fait partie de mon contact, pas d'esquive
             e.caused_by = next((m for m in mine if m.opponent == e.opponent
-                                and ("probable_contact" in m.tags or m.my_reaction == reaction.CONTACT)
+                                and (contact_confirmed(m) or m.my_reaction == reaction.CONTACT)
                                 and m.incident_window[0] - 1.0 <= e.peak_s <= m.incident_window[1] + 4.0), None)
             if e.caused_by is not None:
                 e.my_reaction, e.cost_s = reaction.CONTACT, None
