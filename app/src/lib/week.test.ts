@@ -1,0 +1,142 @@
+import { describe, expect, it } from 'vitest';
+import {
+  bestLapOfWeek,
+  cornerTone,
+  LEAD_IN_S,
+  mapEvents,
+  mistakeTitle,
+  momentSegment,
+  momentTitle,
+  overtakeTitle,
+  passageLabel,
+  pickVideo,
+  summarySegments,
+} from './week';
+import type { SemaineDoc } from '@/formats/generated';
+
+const src = (path: string) => `/media/${path}`;
+
+describe('cornerTone', () => {
+  it('vert plus rapide, rouge plus lent, gris en dessous de 0,05 s', () => {
+    expect(cornerTone(-0.31)).toBe('gain');
+    expect(cornerTone(0.11)).toBe('loss');
+    expect(cornerTone(0.04)).toBe('neutral');
+    expect(cornerTone(-0.049)).toBe('neutral');
+    expect(cornerTone(null)).toBe('neutral');
+  });
+});
+
+describe('vidéo d’un moment', () => {
+  const clip = { source: 'clip', fichier: 'courses/a/clips/c01.mp4', debut_video_s: 4.3, fin_video_s: 16.3 };
+  const full = { source: 'course_entiere', fichier: 'courses/a/course.mp4', debut_video_s: 73.3, fin_video_s: 85.3 };
+
+  it('préfère le clip, sinon la course entière, sinon rien', () => {
+    expect(pickVideo([full, clip])).toBe(clip);
+    expect(pickVideo([full])).toBe(full);
+    expect(pickVideo([])).toBeNull();
+    expect(pickVideo(undefined)).toBeNull();
+  });
+
+  it('démarre quelques secondes avant le moment, sans reculer avant le début du fichier', () => {
+    expect(momentSegment(full, src)).toEqual({ src: '/media/courses/a/course.mp4', videoStart: 0, from: 73.3 - LEAD_IN_S, to: 87.3 });
+    expect(momentSegment({ ...clip, debut_video_s: 1.2 }, src).from).toBe(0);
+  });
+});
+
+describe('résumé de la semaine', () => {
+  it('met les moments bout à bout sur une horloge continue, dans l’ordre du montage', () => {
+    const video = (file: string, from: number, to: number) => ({ fichier: file, debut_video_s: from, fin_video_s: to });
+    const base = { course: 'c', type: 'bataille' };
+    const segments = summarySegments(
+      [
+        { ...base, id: 'b', ordre: 2, video: video('b.mp4', 100, 110) },
+        { ...base, id: 'a', ordre: 1, video: video('a.mp4', 50, 65) },
+        { ...base, id: 'sans', ordre: 3, video: null },
+      ],
+      src,
+    );
+    expect(segments).toEqual([
+      { src: '/media/a.mp4', videoStart: -50, from: 0, to: 15 },
+      { src: '/media/b.mp4', videoStart: 15 - 100, from: 15, to: 25 },
+    ]);
+    // L'instant 20 de l'horloge est l'instant 105 de la vidéo b : videoStart + 105 = 20.
+    expect(segments[1] ? segments[1].videoStart + 105 : null).toBe(20);
+  });
+});
+
+describe('libellés', () => {
+  it('dit le moment comme le pilote', () => {
+    expect(momentTitle({ type: 'bataille', adversaire: 'Paul Stirrat', tags: [], tour: 6 })).toBe('Bataille avec Paul Stirrat, tour 6');
+    expect(overtakeTitle({ gagne: true, adversaire: 'David Pagan', position_avant: 6, position_apres: 5, tour: 1 })).toBe('Je dépasse David Pagan, P6 à P5, tour 1');
+    expect(overtakeTitle({ gagne: true, adversaire: 'David Pagan', position_avant: 6, position_apres: 6, tour: 1 })).toBe('Je dépasse David Pagan, tour 1');
+    expect(overtakeTitle({ gagne: false, adversaire: 'Keller', position_avant: null, position_apres: null, tour: null })).toBe('Keller me dépasse');
+  });
+
+  it('retrouve un passage par sa course et son tour', () => {
+    expect(passageLabel({ date: '2026-12-19T17:12:04', tour: 5 })).toMatch(/^sam\. 19 déc\., 17\u00a0h\u00a012, tour 5$/);
+    expect(passageLabel({ date: null, tour: 3 })).toBe('tour 3');
+  });
+});
+
+describe('meilleur tour de la semaine', () => {
+  it('prend le plus court et son écart au meilleur de sa course', () => {
+    expect(
+      bestLapOfWeek([
+        { course: 'a', meilleur_tour_s: 105.1, ecart_meilleur_tour_s: 1.2 },
+        { course: 'b', meilleur_tour_s: 104.5, ecart_meilleur_tour_s: 0.04 },
+        { course: 'c', meilleur_tour_s: null },
+      ]),
+    ).toEqual({ time: 104.5, gap: 0.04 });
+    expect(bestLapOfWeek([])).toBeNull();
+  });
+});
+
+describe('repères de la carte : dépassements et erreurs', () => {
+  const at = { x: 1, y: 2 };
+  const overtake = (id: string, course: string, gagne: boolean, t: number, extra: object = {}) => ({
+    id, course, gagne, t_s: t, carte: at, position_avant: 2, position_apres: gagne ? 1 : 3, tour: 5, adversaire: 'Søren Holm', ...extra,
+  });
+  const spin = {
+    id: 'a/m4', race: 'a', date: null, type: 'sortie_piste' as const, lap: 5, start_s: 485, end_s: 510, peak_s: 491,
+    corner: 'V3', progress: 0.3, map: at, opponent: null, tags: ['perte_de_controle'], position_before: 2, position_after: 7,
+    time_lost_s: 9, videos: [],
+  };
+  const doc = {
+    depassements: {
+      liste: [
+        overtake('a/m5', 'a', false, 493, { tags: ['pendant_mon_incident'] }),   // pendant ma sortie : la sortie le compte
+        overtake('b/m5', 'b', false, 493),                                      // même instant, autre course : vrai dépassement subi
+        overtake('a/m2', 'a', true, 382, { tags: ['erreur_adverse'], avoided_incident: true }),   // esquive : montré
+        overtake('a/m3', 'a', true, 404, { tags: ['erreur_adverse'], avoided_incident: false }),  // il était en difficulté : caché
+        overtake('a/m9', 'a', true, 600, { carte: null }),                      // pas placé sur le circuit
+      ],
+    },
+    mistakes: { list: [spin] },
+  } as unknown as SemaineDoc;
+
+  it('un dépassement subi pendant mon erreur compte dans l’erreur, la place avant et après fait foi', () => {
+    const events = mapEvents(doc);
+    expect(events.overtakes.map((o) => o.id)).toEqual(['b/m5', 'a/m2']);
+    expect(events.mistakes).toHaveLength(1);
+    expect(events.mistakes[0]?.placesLost).toBe(5);
+    expect(mistakeTitle(spin, 5)).toBe('Sortie de piste, +9,0\u00a0s, je perds 5 places, tour 5');
+  });
+
+  it('une sortie de piste sans place perdue et à moins de 1 s n’est pas montrée', () => {
+    const small = { ...spin, id: 'c/m1', race: 'c', time_lost_s: 0.4, position_after: 2 };
+    const costly = { ...small, id: 'c/m2', start_s: 700, end_s: 720, position_after: 3 };   // une place : montrée
+    const d = { depassements: { liste: [] }, mistakes: { list: [small, costly] } } as unknown as SemaineDoc;
+    expect(mapEvents(d).mistakes.map((m) => m.mistake.id)).toEqual(['c/m2']);
+  });
+
+  it('une esquive se dit comme sur Une course', () => {
+    expect(overtakeTitle({ gagne: true, adversaire: 'Søren Holm', position_avant: 4, position_apres: 3, tour: 2, avoided_incident: true })).toBe(
+      'J’évite l’incident de Søren Holm, P4 à P3, tour 2',
+    );
+  });
+
+  it('un bilan sans erreurs relevées (version 1.0) garde tous les dépassements placés', () => {
+    const old = { depassements: { liste: [overtake('a/m5', 'a', false, 493)] }, mistakes: null } as unknown as SemaineDoc;
+    expect(mapEvents(old)).toEqual({ overtakes: [expect.objectContaining({ id: 'a/m5' })], mistakes: [] });
+  });
+});

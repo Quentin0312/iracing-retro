@@ -1,0 +1,356 @@
+"""Lecture d'une trace de course et calculs de base (distance, vitesse, tours).
+
+Une trace est un fichier .jsonl ou .jsonl.gz au format de l'enregistreur
+(voir docs/format-trace.md, lu par iretro.formats.trace) : une ligne d'en-tête, puis une ligne par
+échantillon avec les tableaux CarIdx* de toutes les voitures. Le parcours du
+replay en accéléré produira le même format.
+
+Toute la suite travaille sur la « distance parcourue » de chaque voiture, en
+tours depuis le départ (2,25 = quart du troisième tour). Elle est
+reconstruite à partir de CarIdxLapDistPct, plus fiable que CarIdxLap, qui
+change parfois avec un léger retard sur le passage de la ligne.
+"""
+from __future__ import annotations
+
+import bisect
+import statistics
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import compat
+from .formats.trace import read_raw  # noqa: F401  (lecture du fichier : iretro.formats)
+
+# Valeurs de CarIdxTrackSurface (irsdk_TrkLoc)
+NOT_IN_WORLD, OFF_TRACK, IN_PIT_STALL, APPROACHING_PITS, ON_TRACK = -1, 0, 1, 2, 3
+# Valeurs de SessionState
+STATE_RACING, STATE_CHECKERED, STATE_COOLDOWN = 4, 5, 6
+
+PROFILE_BINS = 100
+
+
+@dataclass
+class Trace:
+    t: list[float]
+    player: int
+    cars: list[int]
+    dist: dict[int, list[float | None]]
+    surface: dict[int, list[int | None]]
+    pit: dict[int, list[bool]]
+    state: list[int | None]
+    drivers: dict[int, dict] = field(default_factory=dict)
+    cameras: list[dict] = field(default_factory=list)
+    markers: list[tuple[float, int | None]] = field(default_factory=list)
+    incident_count: list[int | None] = field(default_factory=list)
+    session_num: int | None = None
+    results: dict[int, dict] = field(default_factory=dict)  # ResultsPositions officiels de la course, par voiture
+    iracing: dict = field(default_factory=dict)  # version d'iRacing qui a produit la trace (compat.iracing_info)
+    # course au temps (SessionLaps « unlimited ») : True, au nombre de tours : False, inconnu : None
+    timed_race: bool | None = None
+    subsession_id: int | None = None  # WeekendInfo.SubSessionID : rapproche les résultats officiels d'iRacing
+    _speed: dict[int, list[float | None]] = field(default_factory=dict, repr=False)
+    _profile: dict[int, list[float]] = field(default_factory=dict, repr=False)
+    _reach: dict[int, tuple[list[float], list[float]]] = field(default_factory=dict, repr=False)
+
+    # ---------- accès simples ----------
+    def __len__(self) -> int:
+        return len(self.t)
+
+    def index_at(self, time_s: float) -> int:
+        """Indice de l'échantillon le plus proche de time_s."""
+        i = bisect.bisect_left(self.t, time_s)
+        if i <= 0:
+            return 0
+        if i >= len(self.t):
+            return len(self.t) - 1
+        return i if self.t[i] - time_s < time_s - self.t[i - 1] else i - 1
+
+    def valid(self, car: int, k: int) -> bool:
+        return self.dist[car][k] is not None
+
+    def on_track(self, car: int, k: int) -> bool:
+        """La voiture roule en piste (ni au stand, ni absente)."""
+        return self.dist[car][k] is not None and not self.pit[car][k]
+
+    def name(self, car: int) -> str:
+        d = self.drivers.get(car, {})
+        return d.get("UserName") or f"voiture {car}"
+
+    def number(self, car: int) -> str | None:
+        n = self.drivers.get(car, {}).get("CarNumber")
+        return str(n) if n is not None else None
+
+    # ---------- vitesse et profil ----------
+    def speed(self, car: int) -> list[float | None]:
+        """Vitesse en tours par seconde, lissée sur environ une seconde."""
+        if car in self._speed:
+            return self._speed[car]
+        d, t = self.dist[car], self.t
+        n = len(t)
+        out: list[float | None] = [None] * n
+        half = 0.5
+        for k in range(n):
+            if d[k] is None:
+                continue
+            lo = hi = k
+            while lo > 0 and d[lo - 1] is not None and t[lo - 1] >= t[k] - half:
+                lo -= 1
+            while hi + 1 < n and d[hi + 1] is not None and t[hi + 1] <= t[k] + half:
+                hi += 1
+            if lo == hi:  # échantillonnage trop lâche : on prend les voisins directs
+                lo = k - 1 if k > 0 and d[k - 1] is not None else k
+                hi = k + 1 if k + 1 < n and d[k + 1] is not None else k
+            if hi > lo and t[hi] > t[lo]:
+                out[k] = (d[hi] - d[lo]) / (t[hi] - t[lo])
+        self._speed[car] = out
+        return out
+
+    def profile(self, car: int) -> list[float]:
+        """Vitesse médiane de la voiture selon la position sur le tour, hors
+        premier tour et stand : sert de référence pour repérer un ralentissement."""
+        if car in self._profile:
+            return self._profile[car]
+        v = self.speed(car)
+        bins: list[list[float]] = [[] for _ in range(PROFILE_BINS)]
+        for k, dk in enumerate(self.dist[car]):
+            if dk is None or dk < 1.0 or self.pit[car][k] or v[k] is None or v[k] <= 0:
+                continue
+            if self.state and self.state[k] is not None and self.state[k] >= STATE_CHECKERED:
+                continue
+            bins[int((dk % 1.0) * PROFILE_BINS) % PROFILE_BINS].append(v[k])
+        meds = [statistics.median(b) if b else None for b in bins]
+        known = [m for m in meds if m]
+        fallback = statistics.median(known) if known else 0.0
+        prof = []
+        for i, m in enumerate(meds):
+            if m:
+                prof.append(m)
+                continue
+            near = [meds[(i + j) % PROFILE_BINS] for j in range(-5, 6) if meds[(i + j) % PROFILE_BINS]]
+            prof.append(statistics.median(near) if near else fallback)
+        self._profile[car] = prof
+        return prof
+
+    def expected_speed(self, car: int, k: int) -> float | None:
+        dk = self.dist[car][k]
+        if dk is None:
+            return None
+        return self.profile(car)[int((dk % 1.0) * PROFILE_BINS) % PROFILE_BINS]
+
+    def time_at_dist(self, car: int, target: float) -> float | None:
+        """Dernier instant (interpolé) où la voiture a atteint la distance target,
+        par recherche dichotomique sur sa distance maximale atteinte."""
+        if car not in self._reach:
+            ts, ds, best = [], [], float("-inf")
+            for tk, dk in zip(self.t, self.dist[car]):
+                if dk is not None and dk > best:
+                    best = dk
+                    ts.append(tk)
+                    ds.append(dk)
+            self._reach[car] = (ts, ds)
+        ts, ds = self._reach[car]
+        i = bisect.bisect_left(ds, target)
+        if i == 0 or i >= len(ds):
+            return ts[0] if i == 0 and ds and ds[0] == target else None
+        d0, d1 = ds[i - 1], ds[i]
+        return ts[i - 1] + (ts[i] - ts[i - 1]) * (target - d0) / (d1 - d0)
+
+    # ---------- tours ----------
+    def crossing_time(self, car: int, target: float, after_s: float = float("-inf")) -> float | None:
+        """Instant (interpolé) où la voiture atteint la distance target."""
+        d, t = self.dist[car], self.t
+        prev = None
+        for k in range(len(t)):
+            if d[k] is None:
+                prev = None
+                continue
+            if prev is not None and t[k] >= after_s and d[prev] < target <= d[k]:
+                span = d[k] - d[prev]
+                return t[prev] + (t[k] - t[prev]) * ((target - d[prev]) / span if span else 0)
+            prev = k
+        return None
+
+    def lap_times(self, car: int) -> list[tuple[int, float, float, float]]:
+        """Tours complets : (numéro, début, fin, durée). Tours avec passage au
+        stand exclus."""
+        d = [x for x in self.dist[car] if x is not None]
+        if not d:
+            return []
+        last = int(max(d))
+        cross = {}
+        for n in range(1, last + 1):
+            ct = self.crossing_time(car, float(n))
+            if ct is not None:
+                cross[n] = ct
+        laps = []
+        for n in range(1, last):
+            if n in cross and n + 1 in cross:
+                t0, t1 = cross[n], cross[n + 1]
+                k0, k1 = self.index_at(t0), self.index_at(t1)
+                if any(self.pit[car][k] for k in range(k0, k1 + 1)):
+                    continue
+                laps.append((n + 1, t0, t1, t1 - t0))
+        return laps
+
+    def position(self, car: int, k: int) -> int | None:
+        """Position en course : 1 + nombre de voitures ayant parcouru plus de distance."""
+        dk = self.dist[car][k]
+        if dk is None:
+            return None
+        return 1 + sum(1 for c in self.cars if c != car and self.dist[c][k] is not None and self.dist[c][k] > dk)
+
+
+# ---------- chargement ----------
+
+def _laps_completed(row: dict, car: int) -> int | None:
+    """Tours bouclés selon iRacing (CarIdxLapCompleted, à défaut CarIdxLap - 1)."""
+    for name, shift in (("CarIdxLapCompleted", 0), ("CarIdxLap", 1)):
+        arr = row.get(name)
+        v = compat.to_int(arr[car]) if isinstance(arr, (list, tuple)) and car < len(arr) else None
+        if v is not None:
+            return v - shift
+    return None
+
+
+def _race_session_num(session: dict | None) -> int | None:
+    for s in compat.as_list(compat.get(session, "SessionInfo", "Sessions")):
+        if isinstance(s, dict) and str(s.get("SessionType", "")).lower() == "race":
+            return s.get("SessionNum")
+    return None
+
+
+def session_drivers(session: dict | None) -> dict[int, dict]:
+    out = {}
+    for d in compat.as_list(compat.get(session, "DriverInfo", "Drivers")):
+        if isinstance(d, dict) and compat.to_int(d.get("CarIdx")) is not None:
+            out[compat.to_int(d["CarIdx"])] = d
+    return out
+
+
+def load(path: str | Path) -> Trace:
+    header, rows, markers = read_raw(path)
+    return from_rows(header, rows, markers)
+
+
+def race_rows(header: dict, rows: list[dict]) -> list[dict]:
+    """Échantillons de la session de course, datés et triés par temps de session.
+    Un échantillon sans temps lisible est écarté."""
+    session = compat.as_dict(header.get("session"))
+    for r in rows:  # la dernière version des infos de session est la plus complète
+        if isinstance(r.get("session"), dict):
+            session = r["session"]
+    race_num = _race_session_num(session)
+    if race_num is not None and any("SessionNum" in r for r in rows):
+        rows = [r for r in rows if r.get("SessionNum") == race_num]
+    out = []
+    for r in rows:
+        t = compat.to_float(r.get("SessionTime"))
+        if t is not None:
+            r["SessionTime"] = t
+            out.append(r)
+    out.sort(key=lambda r: r["SessionTime"])
+    return out
+
+
+def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
+    session = compat.as_dict(header.get("session"))
+    for r in rows:  # la dernière version des infos de session est la plus complète
+        if isinstance(r.get("session"), dict):
+            session = r["session"]
+    race_num = _race_session_num(session)
+    rows = race_rows(header, rows)
+    if not rows:
+        raise ValueError("trace vide : aucun échantillon de course")
+
+    drivers = session_drivers(session)
+    player = compat.to_int(compat.get(header, "player", "car_idx"))
+    if player is None:
+        player = compat.to_int(compat.get(session, "DriverInfo", "DriverCarIdx"))
+    if player is None:
+        raise ValueError("voiture du joueur inconnue (header.player.car_idx)")
+
+    ncar = max(len(compat.as_list(r.get("CarIdxLapDistPct"))) for r in rows)
+    excluded = {i for i, d in drivers.items() if d.get("CarIsPaceCar") or d.get("IsSpectator")}
+    t = [float(r["SessionTime"]) for r in rows]
+
+    def col(r, name, i):
+        arr = r.get(name)
+        return arr[i] if isinstance(arr, (list, tuple)) and i < len(arr) else None
+
+    def num(r, name, i):
+        return compat.to_float(col(r, name, i))
+
+    def whole(r, name, i):
+        return compat.to_int(col(r, name, i))
+
+    dist, surface, pit = {}, {}, {}
+    for c in range(ncar):
+        if c in excluded:
+            continue
+        dc, sc, pc = [], [], []
+        prev_d = prev_p = prev_t = None
+        # écart (en tours entiers) entre notre distance et le compteur d'iRacing,
+        # relevé loin de la ligne (le compteur y change avec un léger retard)
+        lap_offset = None
+        for k, r in enumerate(rows):
+            pct = num(r, "CarIdxLapDistPct", c)
+            surf = whole(r, "CarIdxTrackSurface", c)
+            on_pit = bool(col(r, "CarIdxOnPitRoad", c)) or surf in (IN_PIT_STALL, APPROACHING_PITS)
+            ok = pct is not None and pct >= 0 and surf != NOT_IN_WORLD
+            if not ok:
+                dc.append(None)
+                prev_d = None
+            else:
+                if prev_d is not None and t[k] - prev_t < 5.0:
+                    delta = pct - prev_p
+                    if delta < -0.5:
+                        delta += 1.0
+                    elif delta > 0.5:
+                        delta -= 1.0
+                    d = prev_d + delta
+                else:  # premier point valide ou retour après absence : on se recale sur le compteur de tours
+                    lapc = _laps_completed(r, c)
+                    if lap_offset is not None and lapc is not None and lapc >= 0:
+                        # retour après une absence (déconnexion, remorquage au stand) : même
+                        # correspondance qu'avant avec le compteur d'iRacing, sinon la voiture
+                        # gagnerait un tour fantôme en réapparaissant
+                        d = lapc + lap_offset + pct
+                    elif (lapc or 0) <= 0 and pct > 0.5:
+                        d = pct - 1.0  # sur la grille, juste avant la ligne
+                    else:
+                        d = max(lapc or 0, 0) + pct
+                dc.append(d)
+                lapc = _laps_completed(r, c)
+                if lapc is not None and lapc >= 0 and 0.1 < pct < 0.9:
+                    lap_offset = round(d - pct) - lapc
+                prev_d, prev_p, prev_t = d, pct, t[k]
+            sc.append(surf)
+            pc.append(on_pit)
+        if any(x is not None for x in dc):
+            dist[c], surface[c], pit[c] = dc, sc, pc
+
+    if player not in dist:
+        raise ValueError(f"aucune donnée pour la voiture du joueur ({player})")
+
+    results, timed = {}, None
+    for sess in compat.as_list(compat.get(session, "SessionInfo", "Sessions")):
+        if isinstance(sess, dict) and race_num is not None and sess.get("SessionNum") == race_num:
+            laps = sess.get("SessionLaps")
+            if laps is not None:
+                timed = str(laps).strip().lower() == "unlimited"
+            results = {compat.to_int(r["CarIdx"]): r for r in compat.as_list(sess.get("ResultsPositions"))
+                       if isinstance(r, dict) and compat.to_int(r.get("CarIdx")) is not None}
+    cameras = [g for g in compat.as_list(header.get("camera_groups")) if isinstance(g, dict)]
+    markers = list(markers or []) + [(compat.to_float(m.get("SessionTime")), compat.to_int(m.get("CarIdx")))
+                                     for m in compat.as_list(header.get("incident_markers"))
+                                     if isinstance(m, dict) and compat.to_float(m.get("SessionTime")) is not None]
+    return Trace(
+        t=t, player=player, cars=sorted(dist), dist=dist, surface=surface, pit=pit,
+        state=[compat.to_int(r.get("SessionState")) for r in rows], drivers=drivers, cameras=cameras,
+        markers=sorted(markers, key=lambda m: m[0]),
+        incident_count=[compat.to_int(r.get("PlayerCarMyIncidentCount")) for r in rows],
+        session_num=race_num if race_num is not None else header.get("race_session_num"),
+        results=results,
+        iracing=compat.merge_info(header.get("iracing"), compat.iracing_info(session)),
+        timed_race=timed,
+        subsession_id=compat.to_int(compat.get(session, "WeekendInfo", "SubSessionID")),
+    )

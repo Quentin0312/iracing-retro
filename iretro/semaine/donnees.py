@@ -1,0 +1,100 @@
+"""Lecture des données d'une semaine de course pour le bilan de la semaine.
+
+Seule porte d'entrée de la brique vers les fichiers des autres briques :
+`course.json` et `circuit.json` (extraction, docs/format-course.md),
+`analyse.json` (analyse de performance, docs/format-analyse.md) et la
+référence des virages du circuit (`circuits/<id>/decoupage.json`), tous lus
+par `iretro.formats` (noms, versions, montée de version). Si le contenu de
+l'un d'eux change, c'est le seul fichier de la brique à adapter. Ne dépend ni d'iRacing ni
+des positions brutes, seulement de la bibliothèque standard.
+
+Une **semaine** regroupe les courses d'une même semaine de saison
+(`cles.week_end` = saison-semaine) sur le même circuit avec la même voiture
+(`cles.combo`). Une course sans saison (course hors série) tombe dans sa
+semaine ISO du calendrier.
+"""
+from __future__ import annotations
+
+import datetime as dt
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from ..formats import ANALYSE, CIRCUIT, COURSE, DECOUPAGE
+
+
+@dataclass
+class CourseSemaine:
+    id: str
+    dossier: Path
+    manifeste: dict                  # course.json tel quel
+    analyse: dict | None             # analyse.json, None s'il manque ou est d'une version inconnue
+    circuit: dict | None             # circuit.json (tracé), s'il existe
+    fichiers: list[Path] = field(default_factory=list)
+
+    @property
+    def date(self) -> str:
+        return self.manifeste.get("date") or ""
+
+
+def cle_semaine(manifeste: dict) -> str:
+    """Clé de la semaine d'une course : « saison-semaine_circuit-voiture »."""
+    cles = manifeste.get("cles") or {}
+    combo = cles.get("combo") or "{}-{}".format((manifeste.get("circuit") or {}).get("id"),
+                                                 (manifeste.get("voiture") or {}).get("id"))
+    week_end = cles.get("week_end")
+    if not week_end or str(week_end).startswith("None"):
+        try:
+            iso = dt.date.fromisoformat((manifeste.get("date") or "")[:10]).isocalendar()
+            week_end = f"{iso[0]}-W{iso[1]:02d}"
+        except ValueError:
+            week_end = "sans-date"
+    return f"{week_end}_{combo}"
+
+
+def lire_course(dossier: Path) -> CourseSemaine | None:
+    """Lit une course ; None si course.json manque, n'est pas lisible ou est d'une version inconnue."""
+    dossier = Path(dossier)
+    manifeste = COURSE.read(dossier)
+    if manifeste is None:
+        return None
+    fichiers = [COURSE.path(dossier)]
+    analyse = None
+    if ANALYSE.path(dossier).exists():
+        fichiers.append(ANALYSE.path(dossier))     # même illisible : sa date compte pour « à jour ? »
+        analyse = ANALYSE.read(dossier)
+    circuit = CIRCUIT.read(dossier)
+    if circuit:
+        fichiers.append(CIRCUIT.path(dossier))
+    return CourseSemaine(id=manifeste.get("id") or dossier.name, dossier=dossier, manifeste=manifeste,
+                         analyse=analyse, circuit=circuit if circuit and circuit.get("points") else None,
+                         fichiers=fichiers)
+
+
+def dossiers_courses(racine: Path) -> list[Path]:
+    return sorted(p.parent for p in (Path(racine) / "courses").glob(f"*/{COURSE.filename}"))
+
+
+def lister_semaines(racine: Path) -> dict[str, list[str]]:
+    """Toutes les semaines : {clé: [dossiers des courses, de la plus ancienne à la plus récente]}.
+
+    Ne lit que course.json (léger)."""
+    out: dict[str, list[tuple[str, str]]] = {}
+    for d in dossiers_courses(racine):
+        m = COURSE.read(d)
+        if m is None:
+            continue
+        out.setdefault(cle_semaine(m), []).append((m.get("date") or "", d.name))
+    return {k: [n for _, n in sorted(v)] for k, v in sorted(out.items())}
+
+
+def lire_semaine(racine: Path, cle: str) -> list[CourseSemaine]:
+    """Les courses de la semaine `cle`, de la plus ancienne à la plus récente."""
+    noms = lister_semaines(racine).get(cle) or []
+    courses = [c for c in (lire_course(Path(racine) / "courses" / n) for n in noms) if c]
+    return sorted(courses, key=lambda c: (c.date, c.id))
+
+
+def reference_virages(racine: Path, circuit_id) -> tuple[dict | None, Path]:
+    """Découpage de référence du circuit (circuits/<id>/decoupage.json), s'il existe."""
+    chemin = Path(racine) / "circuits" / str(circuit_id) / DECOUPAGE.filename
+    return DECOUPAGE.read(chemin), chemin

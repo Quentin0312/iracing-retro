@@ -1,0 +1,146 @@
+# Télémétrie de ma voiture (`telemetrie.json.gz`, `pilotage.json`)
+
+Module : `iretro/telemetrie/`. Brique indépendante, sans interface : elle lit les fichiers `.ibt` qu'iRacing enregistre pendant que je roule, les rattache à la bonne course et à ses tours, et les découpe par virage avec le découpage de l'analyse de performance ([format-analyse.md](format-analyse.md)). Elle ne dépend pas d'iRacing ni de pyirsdk, seulement de la bibliothèque standard de Python (PyYAML s'il est installé) : elle tourne sous Windows et Linux.
+
+Le replay n'a ni pédales ni volant : l'analyse de performance dit **où** je perds du temps. La télémétrie dit **pourquoi** : freinage trop tôt, vitesse mini trop basse, gaz repris trop tard.
+
+```
+python -m iretro.telemetrie iRacingRetro\courses\<course>       rattacher et découper une course
+python -m iretro.telemetrie --tout                              toutes les courses
+python -m iretro.telemetrie <course> --comparer V3              mon meilleur et mon pire passage au V3
+python -m iretro.telemetrie <course> --comparer V3-T4 V3-T7     deux passages précis
+python -m iretro.telemetrie --ibt fichier.ibt                   un .ibt seul (essais libres), rien n'est écrit
+python -m iretro.telemetrie --liste                             les .ibt trouvés et ce qu'ils contiennent
+python -m iretro.telemetrie.synthetique                         télémétrie synthétique pour essayer sans iRacing
+```
+
+Code de retour : 0 si tout va bien, 1 en cas d'échec, 2 si aucun `.ibt` ne correspond à la course (rien n'est écrit). Depuis Python (l'appli) : `telemetrie.analyser_dossier(dossier)`, `telemetrie.charger(dossier)`, `telemetrie.a_jour(dossier)`, `telemetrie.comparer(dossier, "V3-T4", "V3-T7")`, `telemetrie.analyser_ibt(chemin)`.
+
+Le lot du soir la lance après l'analyse de performance (étape `telemetrie`) : « ignoree » s'il n'y a pas de `.ibt` pour la course, et son échec n'empêche pas la course d'être faite.
+
+## D'où viennent les `.ibt`
+
+iRacing les écrit dans `Documents\iRacing\telemetry\` quand l'enregistrement est actif (Alt+L dans la voiture, ou en permanence avec `irsdkEnableDisk=1` dans `app.ini`). Un fichier couvre le temps passé dans la voiture : il peut contenir essais, qualification et course, et une course peut se répartir sur plusieurs fichiers. Ils ne contiennent que **ma** voiture, mais toutes ses voies à 60 Hz. Pour un autre dossier : `--dossier-ibt`, le réglage `dossiers.telemetrie` de `config.toml`, ou la variable `IRETRO_TELEMETRIE`.
+
+Les `.ibt` d'origine ne sont ni déplacés ni effacés. Une heure de course pèse quelques centaines de Mo en `.ibt` et environ 4 Mo dans `telemetrie.json.gz` : c'est ce fichier qui est gardé, avec le nom, la taille et l'empreinte du `.ibt` d'où il vient.
+
+**Rattachement** à une course (`course.json`) : même sous-session iRacing (`SubSessionID`) et le fichier contient la session de course (`SessionNum`). Si la sous-session est inconnue d'un côté : même circuit, fichier commencé à moins de 12 h de la course, et contenant la session de course. Les temps sont ceux de la session (`SessionTime`), la même horloge que les vidéos et `course.json`.
+
+## Organisation du code
+
+| Fichier | Rôle |
+|---|---|
+| `ibt.py` | Lecture du format `.ibt` (en-tête, voies, YAML de session). Seule porte d'entrée vers le format : s'il change, c'est le seul fichier à adapter. Vérifiée valeur par valeur contre pyirsdk. |
+| `extraction.py` | Trouver les `.ibt` d'une course, garder la session de course et les voies utiles dans `telemetrie.json.gz`. |
+| `pilotage.py` | Passages par virage et indicateurs de pilotage ; voies d'un passage rééchantillonnées tous les 5 m. |
+| `comparaison.py` | Écarts entre deux passages d'un même virage, constats en clair. |
+| `__init__.py`, `__main__.py` | Interface Python et ligne de commande. Les fichiers se lisent et s'écrivent par `iretro.formats` (`COURSE`, `ANALYSE`, `DECOUPAGE`, `TELEMETRY`, `DRIVING`). |
+| `synthetique.py` | Écriture d'un `.ibt` et télémétrie synthétique (je freine 25 m trop tôt dans mon pire passage au V3) pour les tests et la démo. |
+
+## Conventions
+
+Celles des autres formats ([formats.md](formats.md)) : temps en secondes de session, chemins relatifs à `iRacingRetro/`, `null` pour une valeur inconnue, clés en anglais, textes affichés en français. **Positions en mètres depuis la ligne** (`*_m`), pour comparer directement deux passages. Les virages et les numéros de tour sont ceux de l'analyse de performance : le passage `V3-T5` de `pilotage.json` est celui de `analyse.json`. Versions : `"version": "majeur.mineur"`, déclarées dans `iretro/formats/telemetrie.py` ; tout changement suit la liste « Changer un format » de [formats.md](formats.md).
+
+**Virages utilisés**, par ordre de préférence : ceux d'`analyse.json` ; sinon la référence du circuit (`iRacingRetro/circuits/<id>/decoupage.json`) ; sinon un découpage provisoire tiré de ma vitesse, qui n'est pas gardé comme référence (la référence reste celle de l'analyse de performance, tirée de toutes les voitures).
+
+**Passage propre** (`clean`) : comme dans l'analyse de performance (ni premier tour, ni sortie de piste, ni voie des stands dans ce virage), d'après la télémétrie elle-même (`PlayerTrackSurface`, `OnPitRoad`).
+
+## `telemetrie.json.gz` : les voies de la session de course
+
+Clés en anglais (règle des nouveaux formats, voir [formats.md](formats.md#langue-des-clés)) ; lu et écrit par `iretro.formats.TELEMETRY`.
+
+```json
+{"format": "iretro.telemetrie", "version": "1.0", "race": "spa_course",
+ "extracted": {"at": "2026-12-19T23:10:02+0100"},
+ "iracing": {"version": "2026.12.10.01", "source": "WeekendInfo", "build": "Release", "sdk": null},
+ "sources": [{"file": "bmwm4gt3_spa 2026-12-19 21-40-12.ibt", "path": "C:\\Users\\...\\telemetry\\...",
+              "size": 312000000, "sha1": "...", "date": "2026-12-19T20:40:12+00:00",
+              "records": 190000, "kept": 152000, "ibt_version": 2}],
+ "rate_hz": 60, "session_num": 2, "subsession_id": 222, "car": "BMW M4 GT3",
+ "track": {"id": 341, "name": "Circuit de Spa-Francorchamps", "config": "Grand Prix Pits", "length_m": 7004.0},
+ "channels": {"t": [...], "lap_pct": [...], "speed_kmh": [...], "throttle": [...], "brake": [...]}}
+```
+
+Une valeur par enregistrement (1/60 s), toutes les listes de `channels` ont la même longueur. Une voie absente du `.ibt` n'est pas écrite. `sources` : les `.ibt` d'où viennent les données (plusieurs si la course est répartie sur plusieurs fichiers), `kept` = enregistrements de la session de course gardés.
+
+| Voie | Dans le `.ibt` | Unité |
+|---|---|---|
+| `t` | `SessionTime` | s de session |
+| `lap_pct` | `LapDistPct` | 0 à 1 sur le tour |
+| `lap` | `Lap` | numéro iRacing |
+| `speed_kmh` | `Speed` | km/h |
+| `throttle`, `brake`, `clutch` | `Throttle`, `Brake`, `Clutch` | 0 à 1 |
+| `steering_deg` | `SteeringWheelAngle` | degrés (positif à gauche) |
+| `gear` | `Gear` | -1 marche arrière, 0 point mort |
+| `rpm` | `RPM` | tr/min |
+| `track_surface` | `PlayerTrackSurface` | 0 hors piste, 1-2 stands, 3 piste |
+| `on_pit_road`, `abs_active` | `OnPitRoad`, `BrakeABSactive` | 0 ou 1 |
+| `lat_accel_g`, `long_accel_g` | `LatAccel`, `LongAccel` | g |
+| `lat`, `lon`, `alt_m` | `Lat`, `Lon`, `Alt` | degrés, m (tracé GPS du circuit) |
+| `fuel_l` | `FuelLevel` | l |
+
+## `pilotage.json` : virage par virage
+
+Lu et écrit par `iretro.formats.DRIVING`.
+
+```json
+{"format": "iretro.pilotage", "version": "1.0", "race": "spa_course",
+ "computed": {"at": "...", "tool": "abc1234", "telemetry_version": "1.0"},
+ "iracing": {"version": "2026.12.10.01", "source": "WeekendInfo", "build": "Release", "sdk": null},
+ "telemetry": {"sources": ["....ibt"], "rate_hz": 60, "channels": ["brake", "throttle", ...]},
+ "track_length_m": 4000.0,
+ "segmentation": {"source": "analyse.json", "reference": "circuits/341/decoupage.json",
+                  "corners": [{"id": "V1", "name": "V1", "start_pct": 0.0, "end_pct": 0.1537, "apex_pct": 0.0813}]},
+ "corners": [...],
+ "passes": [...]}
+```
+
+`segmentation.source` : `analyse.json`, `circuit reference` ou `telemetry speed (provisional)` (voir « Virages utilisés »).
+
+### `passes` : chaque passage, avec ses indicateurs
+
+```json
+{"id": "V3-T3", "corner": "V3", "lap": 3, "start_s": 192.454, "end_s": 206.187, "time_s": 13.732,
+ "off_track": false, "pit": false, "clean": true,
+ "entry_speed_kmh": 269.2, "min_speed_kmh": 85.4, "min_speed_m": 1360.1, "exit_speed_kmh": 275.0,
+ "braking": {"start_m": 1179.4, "end_m": 1352.5, "duration_s": 3.883, "distance_m": 173.2,
+             "peak_pct": 100.0, "mean_pct": 67.9, "start_speed_kmh": 241.4, "abs_s": 1.533},
+ "lift_m": null, "full_throttle_m": 1362.0, "full_throttle_share_pct": 33.4, "coast_s": 0.0,
+ "min_gear": 2, "max_steering_deg": 111.7,
+ "videos": [{"source": "course_entiere", "id": null, "file": "courses/spa/course_entiere-hevc.mp4",
+             "video_start_s": 180.454, "video_end_s": 194.187}]}
+```
+
+- `braking` : la première phase de frein du tronçon (frein à plus de 5 %, jusqu'à ce qu'il retombe sous 2 %). `null` si je ne freine pas (courbe rapide) ; `lift_m` dit alors où je lève le pied (accélérateur sous 50 %). `abs_s` : temps passé avec l'ABS actif (`null` si la voie manque).
+- `full_throttle_m` : où je remets pleine charge (plus de 95 %) après le point le plus lent ; `full_throttle_share_pct` : part du temps du tronçon à pleine charge ; `coast_s` : temps sans gaz (moins de 10 %) ni frein.
+- `videos` : comme dans `analyse.json`, chaque vidéo brute qui contient le passage, avec l'instant de début et de fin dans le fichier (absent sans `course.json`).
+
+### `corners` : mon meilleur passage contre mon pire
+
+```json
+{"corner": "V3", "name": "V3", "clean_passes": 7, "best": "V3-T6", "worst": "V3-T4",
+ "median_brake_start_m": 1180.2, "median_min_speed_kmh": 85.1, "median_full_throttle_m": 1362.4,
+ "comparison": {
+   "a": "V3-T6", "b": "V3-T4",
+   "deltas": {"time_s": 0.87, "brake_start_m": -25.8, "brake_end_m": -2.1, "brake_duration_s": 0.4,
+              "brake_peak_pct": 0.0, "entry_speed_kmh": -1.0, "min_speed_kmh": -0.5, "min_speed_m": 0.3,
+              "full_throttle_m": 1.2, "coast_s": 1.0, "exit_speed_kmh": -3.0, "min_gear": 0},
+   "loss_before_apex_s": 0.05, "loss_after_apex_s": 0.82,
+   "time_delta_s": [0.0, 0.0, 0.001, ...],
+   "traces": {"a": {"x_m": [1100.0, 1105.0, ...], "t_s": [...], "speed_kmh": [...], "throttle": [...],
+                    "brake": [...], "steering_deg": [...], "gear": [...]}, "b": {...}},
+   "findings": ["V3-T4 est 0.87 s plus lent que V3-T6.", "Freinage 26 m plus tôt.", "..."]}}
+```
+
+- Les écarts sont toujours **B moins A** (A = meilleur, B = pire) : un `time_s` positif est du temps perdu, un `brake_start_m` négatif un freinage plus tôt, une `min_speed_kmh` négative un passage plus lent au point le plus lent.
+- `traces` : les voies des deux passages rééchantillonnées sur les mêmes positions (tous les 5 m du début à la fin du tronçon), prêtes à superposer sur un graphique. `t_s` : temps écoulé depuis le début du tronçon. `time_delta_s` : B moins A à chaque position, l'écart qui se creuse mètre après mètre. `loss_before_apex_s` et `loss_after_apex_s` coupent l'écart au point le plus lent de A (entrée contre sortie).
+- `findings` : les différences marquantes en clair, en français, de la plus forte à la plus faible (seuils : 5 m de freinage, 5 points de pression, 2 km/h, 10 m de remise des gaz, 0,1 s de roue libre).
+- `comparison` vaut `null` sous deux passages propres. N'importe quelle paire se compare à la demande avec `telemetrie.comparer` ou `--comparer V3-T4 V3-T7`.
+
+## Historique des versions
+
+- `iretro.telemetrie` 1.0, `iretro.pilotage` 1.0 : premières versions (19/12/2026).
+
+## Limites
+
+Vérifiée sur des `.ibt` synthétiques écrits au format du SDK, et sur quatre vrais `.ibt` publics (Red Bull Ring, avril 2023 : course contre l'IA, essais en ligne et hors ligne, fixtures du projet itelem) : lecture identique à pyirsdk sur les 267 voies, session de course isolée, rattachement par circuit et date, tours et virages cohérents (épingle du Remus à 59 km/h en 1re, freinage à 55-80 %). Ces fichiers ne contiennent qu'un tour lancé chacun : la comparaison meilleur contre pire n'a été vérifiée que sur la télémétrie synthétique. Les seuils de freinage restent à revoir sur une de mes courses. Le `.ibt` ne contient que ma voiture : pas de comparaison de pédales avec les autres pilotes.

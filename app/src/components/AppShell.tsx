@@ -1,0 +1,46 @@
+import type { ReactNode } from 'react';
+import styles from './AppShell.module.css';
+
+export interface NavItem<Id extends string> {
+  id: Id;
+  label: string;
+  /** Petit compteur à droite du libellé (courses à analyser). */
+  badge?: string;
+}
+
+export interface AppShellProps<Id extends string> {
+  /** Nom de l'appli, à gauche de la barre. */
+  name: string;
+  items: readonly NavItem<Id>[];
+  current: Id;
+  onNavigate: (id: Id) => void;
+  children: ReactNode;
+}
+
+/** Cadre de l'appli : barre de navigation en haut (titre puis onglets en texte) et zone de page dessous. */
+export function AppShell<Id extends string>({ name, items, current, onNavigate, children }: AppShellProps<Id>) {
+  return (
+    <div className={styles.shell}>
+      <nav className={styles.nav} aria-label="Navigation">
+        <span className={styles.name}>{name}</span>
+        <div className={styles.tabs}>
+          {items.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={styles.tab}
+              aria-current={item.id === current ? 'page' : undefined}
+              onClick={() => onNavigate(item.id)}
+            >
+              {item.label}
+              {item.badge && <span className={styles.badge}>{item.badge}</span>}
+            </button>
+          ))}
+        </div>
+      </nav>
+      <main className={styles.main}>
+        <div className={styles.page}>{children}</div>
+      </main>
+    </div>
+  );
+}

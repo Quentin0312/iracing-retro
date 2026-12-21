@@ -1,0 +1,19 @@
+/* Fichier généré par `npm run gen:types`. Ne pas modifier à la main. */
+export type { AnalyseDoc } from './analyse.schema';
+export type { AnalysesViewDoc } from './analyses-view.schema';
+export type { AnalysisSettingsDoc } from './analysis-settings.schema';
+export type { CircuitDoc } from './circuit.schema';
+export type { CourseDoc } from './course.schema';
+export type { DecoupageDoc } from './decoupage.schema';
+export type { EventsDoc } from './events.schema';
+export type { IndexDoc } from './index.schema';
+export type { IracingLapsDoc } from './iracing-laps.schema';
+export type { MomentsDoc } from './moments.schema';
+export type { PilotageDoc } from './pilotage.schema';
+export type { PositionsDoc } from './positions.schema';
+export type { RaceViewDoc } from './race-view.schema';
+export type { SemaineDoc } from './semaine.schema';
+export type { TelemetrieDoc } from './telemetrie.schema';
+export type { TraceDoc } from './trace.schema';
+export type { WeekListDoc } from './week-list.schema';
+export type { WeekViewDoc } from './week-view.schema';

@@ -1,0 +1,33 @@
+// Les composants de l'appli. Une page n'écrit ni couleur ni taille : elle assemble ces briques.
+export { AppShell, type AppShellProps, type NavItem } from './AppShell';
+export { Card, type CardProps } from './Card';
+export {
+  Chart,
+  type ChartBand,
+  type ChartMark,
+  type ChartPoint,
+  type ChartProps,
+  type ChartReference,
+  type ChartSeries,
+  type ChartX,
+  type ChartY,
+} from './Chart';
+export { Button, Checkbox, PeriodSelect, SegmentedControl, Select, type CheckboxProps } from './Controls';
+export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
+export { DataTable, type Column, type DataTableProps } from './DataTable';
+export { EmptyState } from './EmptyState';
+export { Icon, type IconName } from './Icon';
+export { InfoTip } from './InfoTip';
+export { LapSpread, type LapSpreadLap, type LapSpreadProps } from './LapSpread';
+export { Columns, Grid, Inline, PageHeader, Section, Stack } from './Layout';
+export { Legend, type LegendItem, type LegendMarker, type LegendTone } from './Legend';
+export { MomentsTimeline, type MomentsTimelineProps, type TimelineItem, type TimelineTick } from './MomentsTimeline';
+export { PositionChart, type PositionChartProps, type PositionPoint } from './PositionChart';
+export { RaceCard, RaceCardGrid, type RaceCardProps } from './RaceCard';
+export { LapTimeText, PlacesText } from './RaceCells';
+export { TrackMap, type TrackMapCar, type TrackMapCorner, type TrackMapMark, type TrackMapProps } from './TrackMap';
+export { PassageList, type PassageRow } from './PassageList';
+export { VideoDialog, type VideoDialogProps } from './VideoDialog';
+export { VideoOverlay, VideoPlayer, type VideoMoments, type VideoOverlayProps, type VideoPlayerProps, type VideoSeek } from './VideoPlayer';
+export { ProgressBar, type ProgressBarProps } from './ProgressBar';
+export { GapText, PositionChange, Stat, StatRow, type StatProps } from './Stat';

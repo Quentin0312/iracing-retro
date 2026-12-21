@@ -1,0 +1,133 @@
+"""Fermeture d'iRacing en fin de traitement.
+
+Règle : l'outil ne ferme que ce qu'il a lui-même ouvert.
+- On note les programmes iRacing déjà ouverts avant de commencer (`instantane`).
+- À la fin, on ne ferme que ceux qui sont apparus depuis (`a_fermer`).
+- Le simulateur n'est fermé que s'il est en replay : jamais si une voiture est en
+  piste (session en direct), au cas où.
+
+Fermeture douce d'abord (comme un clic sur la croix), puis forcée si le
+programme ne s'est pas fermé au bout d'un moment. Le simulateur ignore la
+demande de fermeture douce (essai du 19/12 sur le PC) : on ne lui laisse que
+quelques secondes. En replay il n'a rien à enregistrer, le forcer est sans risque.
+"""
+from __future__ import annotations
+
+import csv
+import io
+import subprocess
+import sys
+import time
+
+SIM_EXE = "iRacingSim64DX11.exe"
+UI_EXE = "iRacingUI.exe"
+# Ordre de fermeture : le simulateur avant l'application qui l'a lancé.
+IRACING_EXES = (SIM_EXE, UI_EXE)
+NO_WINDOW = 0x08000000
+# Délai laissé à la fermeture douce avant de forcer, en secondes.
+DELAI_DOUX_S = {SIM_EXE: 5.0, UI_EXE: 30.0}
+
+
+# ---------- fonctions pures (testées sans Windows) ----------
+def parse_tasklist(csv_text: str) -> dict:
+    """Sortie de `tasklist /FO CSV /NH` -> {nom de l'exe en minuscules: [pid, ...]}."""
+    found = {}
+    for row in csv.reader(io.StringIO(csv_text)):
+        if len(row) >= 2 and row[1].strip().isdigit():
+            found.setdefault(row[0].strip().lower(), []).append(int(row[1]))
+    return found
+
+
+def a_fermer(avant, maintenant) -> list:
+    """Programmes iRacing ouverts maintenant mais pas avant, dans l'ordre de fermeture."""
+    avant = {e.lower() for e in avant}
+    maintenant = {e.lower() for e in maintenant}
+    return [e for e in IRACING_EXES if e.lower() in maintenant and e.lower() not in avant]
+
+
+def sim_en_replay(ir) -> bool:
+    """True si le simulateur ne fait que lire un replay (aucune voiture en piste).
+    Sans connexion au SDK, on ne peut rien affirmer : on considère que oui seulement
+    si l'outil a lui-même lancé le simulateur, ce que vérifie l'appelant."""
+    if ir is None:
+        return True
+    try:
+        return not ir["IsOnTrack"] and not ir["IsOnTrackCar"]
+    except Exception:  # noqa: BLE001  (connexion perdue)
+        return True
+
+
+# ---------- Windows ----------
+def _run(args):
+    return subprocess.run(args, capture_output=True, text=True, creationflags=NO_WINDOW if sys.platform == "win32" else 0)
+
+
+def processus() -> dict:
+    """Programmes iRacing ouverts : {exe en minuscules: [pid, ...]}."""
+    if sys.platform != "win32":
+        return {}
+    out = _run(["tasklist", "/FO", "CSV", "/NH"]).stdout
+    names = {e.lower() for e in IRACING_EXES}
+    return {k: v for k, v in parse_tasklist(out).items() if k in names}
+
+
+def instantane() -> set:
+    """Programmes iRacing ouverts à cet instant (à appeler avant d'ouvrir quoi que ce soit)."""
+    return set(processus())
+
+
+def _fermer_exe(exe: str, pids, doux_s: float, say) -> bool:
+    for pid in pids:
+        _run(["taskkill", "/PID", str(pid), "/T"])           # demande polie (WM_CLOSE)
+    deadline = time.time() + doux_s
+    while time.time() < deadline:
+        if exe.lower() not in processus():
+            return True
+        time.sleep(1)
+    say(f"{exe} n'a pas répondu en {doux_s:.0f} s, fermeture forcée.")
+    for pid in processus().get(exe.lower(), []):
+        _run(["taskkill", "/PID", str(pid), "/T", "/F"])
+    time.sleep(2)
+    return exe.lower() not in processus()
+
+
+def fermer_iracing(avant, ir=None, say=print, doux_s: dict = None, avant_appli=None) -> list:
+    """Ferme les programmes iRacing ouverts par l'outil depuis `avant`.
+    Renvoie la liste des programmes fermés. `avant_appli` : appelé une fois le simulateur
+    fermé, juste avant l'application iRacing (même si elle reste ouverte)."""
+    fait = []
+
+    def une_fois():
+        if avant_appli is not None and not fait:
+            fait.append(True)
+            avant_appli()
+    try:
+        return _fermer(avant, ir, say, doux_s, une_fois)
+    finally:
+        une_fois()
+
+
+def _fermer(avant, ir, say, doux_s, avant_appli) -> list:
+    ouverts = processus()
+    cibles = a_fermer(avant, ouverts)
+    if not cibles:
+        return []
+    if SIM_EXE in cibles and not sim_en_replay(ir):
+        say("Une voiture est en piste : iRacing reste ouvert.")
+        return []
+    if ir is not None:
+        try:
+            ir.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
+    doux_s = {**DELAI_DOUX_S, **(doux_s or {})}
+    fermes = []
+    for exe in cibles:
+        if exe == UI_EXE:
+            avant_appli()
+        say(f"Fermeture de {exe}…")
+        if _fermer_exe(exe, ouverts.get(exe.lower(), []), doux_s[exe], say):
+            fermes.append(exe)
+        else:
+            say(f"Impossible de fermer {exe}.")
+    return fermes

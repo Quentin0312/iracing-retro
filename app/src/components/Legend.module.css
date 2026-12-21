@@ -1,0 +1,77 @@
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  list-style: none;
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.marker {
+  --tone: var(--color-text);
+  flex: none;
+  width: 11px;
+  height: 10px;
+  background: var(--tone);
+}
+
+.marker[data-tone='gain'] { --tone: var(--color-gain); }
+.marker[data-tone='loss'] { --tone: var(--color-loss); }
+.marker[data-tone='incident'] { --tone: var(--color-incident); }
+.marker[data-tone='me'] { --tone: var(--color-me); }
+.marker[data-tone='muted'] { --tone: var(--color-text-muted); }
+.marker[data-tone='best-lap'] { --tone: var(--color-series-purple); }
+.marker[data-tone='best-sector'] { --tone: var(--color-series-blue); }
+.marker[data-tone='band'] { --tone: var(--color-band-legend); }
+
+.marker[data-marker='up'] { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.marker[data-marker='down'] { clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.marker[data-marker='diamond'] { width: 11px; height: 11px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.marker[data-marker='square'] { width: 9px; height: 9px; }
+.marker[data-marker='circle'] { width: 10px; height: 10px; border-radius: 50%; }
+.marker[data-marker='dot'] { width: 8px; height: 8px; border-radius: 50%; }
+.marker[data-marker='bar'] { width: 18px; height: 9px; border-radius: 3px; background: var(--color-battle); }
+.marker[data-marker='line'] { width: 3px; height: 12px; }
+.marker[data-marker='hollow-square'] { width: 10px; height: 10px; border: 2px solid var(--tone); background: none; }
+.marker[data-marker='dashed-line'] {
+  width: 2px;
+  height: 12px;
+  background: repeating-linear-gradient(to bottom, var(--tone) 0 3px, transparent 3px 6px);
+}
+
+.band {
+  --tone: var(--color-text);
+  flex: none;
+}
+
+.band[data-tone='muted'] { --tone: var(--color-text-muted); }
+.band[data-tone='winner'] { --tone: var(--color-series-amber); }
+
+.bandLine {
+  stroke: var(--tone);
+  stroke-width: 2;
+}
+
+.bandAbove,
+.bandBelow {
+  stroke: var(--tone);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.bandAbove { stroke-opacity: 0.45; }
+
+.bandBelow {
+  stroke-opacity: 0.8;
+  stroke-dasharray: 0.1 6;
+}

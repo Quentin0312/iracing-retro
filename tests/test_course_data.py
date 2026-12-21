@@ -1,0 +1,481 @@
+"""Tests de l'extraction des données de course (iretro/course_data.py) et du
+tracé du circuit (iretro/circuit.py), sur des courses simulées.
+
+Lancer : python -m pytest tests
+"""
+import bisect
+import gzip
+import json
+import math
+
+import pytest
+
+from iretro import circuit, course_data, highlights, simulate, trace as tr
+
+WEEKEND = {
+    "TrackID": 341, "TrackName": "spa 2024 up", "TrackDisplayName": "Circuit de Spa-Francorchamps",
+    "TrackConfigName": "Grand Prix Pits", "TrackLength": "7.00 km", "TrackCity": "Stavelot",
+    "TrackCountry": "Belgium", "SeriesID": 260, "SeasonID": 5012, "RaceWeek": 3, "SessionID": 111,
+    "SubSessionID": 222, "TrackAirTemp": "21.3 C", "TrackSurfaceTemp": "33.0 C", "TrackSkies": "Partly Cloudy",
+    "WeekendOptions": {"Date": "2026-07-14", "TimeOfDay": "2:00 pm", "StandingStart": 1},
+}
+SPLITS = {"Sectors": [{"SectorNum": 0, "SectorStartPct": 0.0}, {"SectorNum": 1, "SectorStartPct": 0.25},
+                      {"SectorNum": 2, "SectorStartPct": 0.6}]}
+
+
+def enrich(header, rows):
+    """Infos de session complètes, comme les écrit le parcours du replay."""
+    s = header["session"]
+    s["WeekendInfo"] = WEEKEND
+    s["SplitTimeInfo"] = SPLITS
+    for d in s["DriverInfo"]["Drivers"]:
+        d.update({"CarID": 132, "CarScreenName": "BMW M4 GT3", "CarClassID": 2708, "CarClassShortName": "GT3",
+                  "IRating": 1500 + 100 * d["CarIdx"], "UserID": 1000 + d["CarIdx"]})
+    return header, rows
+
+
+def make_course(tmp_path, transform=None, score_min=None, late_results=None):
+    folder = tmp_path / "courses" / "spa_course"
+    folder.mkdir(parents=True)
+    header, rows = enrich(*simulate.generate(simulate.demo_scenario()))
+    if transform:
+        header, rows = transform(header, rows)
+    simulate.write(str(folder / "trace.jsonl.gz"), header, rows)
+    if late_results:
+        with gzip.open(folder / "trace.jsonl.gz", "at", encoding="utf-8") as f:
+            f.write(json.dumps({"type": "session", "session": late_results}) + "\n")
+    result = highlights.detect(tr.load(folder / "trace.jsonl.gz"))
+    if score_min:
+        result = highlights.filter_score(result, score_min)
+    (folder / "moments.json").write_text(json.dumps(result), encoding="utf-8")
+    return folder, result
+
+
+@pytest.fixture(scope="module")
+def demo(tmp_path_factory):
+    folder, _ = make_course(tmp_path_factory.mktemp("demo"))
+    return folder, course_data.extraire(folder, say=lambda *_: None)
+
+
+def test_metadonnees(demo):
+    _, c = demo
+    assert c["format"] == "iretro.course" and c["version"] == course_data.VERSION
+    assert c["circuit"]["nom_affiche"] == "Circuit de Spa-Francorchamps"
+    assert c["circuit"]["longueur_m"] == 7000.0
+    assert c["voiture"]["nom"] == "BMW M4 GT3"
+    assert c["serie"] == {**c["serie"], "id": 260, "saison_id": 5012, "semaine": 3}
+    assert c["cles"] == {"week_end": "5012-3", "combo": "341-132"}
+    assert c["conditions"]["piste_c"] == 33.0
+    assert c["plateau"]["partants"] == 10
+    assert 1900 < c["plateau"]["sof_estime"] < 2000
+    assert c["pilote"]["nom"] == "Moi"
+
+
+def test_resultat_et_tours(demo):
+    _, c = demo
+    r = c["resultat"]
+    assert (r["grille"], r["arrivee"], r["places_gagnees"]) == (5, 4, 1)
+    me = next(v for v in c["voitures"] if v["car_idx"] == c["pilote"]["car_idx"])
+    assert [lap["n"] for lap in me["tours"]] == list(range(1, 11))
+    lap4 = me["tours"][3]
+    assert lap4["hors_piste"] and not lap4["propre"], "tête-à-queue au tour 4"
+    for lap in me["tours"][1:]:
+        assert len(lap["secteurs_s"]) == 3
+        assert abs(sum(lap["secteurs_s"]) - lap["temps_s"]) < 0.01
+        assert 85 < lap["temps_s"] < 100
+    res = me["resume"]
+    assert res["tours_propres"] == 8
+    assert res["tour_theorique_s"] <= res["meilleur_tour_s"] + 0.01
+    assert r["ecart_meilleur_tour_s"] >= 0
+    hugo = next(v for v in c["voitures"] if v["nom"] == "Hugo Blanc")
+    assert any(lap["stand"] for lap in hugo["tours"])
+    assert c["secteurs"]["source"] == "SplitTimeInfo"
+
+
+def test_positions(demo):
+    folder, c = demo
+    p = course_data.load_positions(folder)
+    assert p["format"] == "iretro.positions"
+    n = len(p["t"])
+    assert len(p["voitures"]) == 10
+    for v in p["voitures"].values():
+        assert len(v["distance"]) == len(v["surface"]) == len(v["stand"]) == n
+    assert c["fichiers"]["positions"] == "courses/spa_course/positions.json.gz"
+
+
+def test_relance_identique_et_fraicheur(demo):
+    folder, c = demo
+    assert course_data.is_up_to_date(folder)
+    again = course_data.extraire(folder, say=lambda *_: None)
+    strip = lambda x: {k: v for k, v in x.items() if k != "extraction"}  # noqa: E731
+    assert strip(again) == strip(c)
+    (folder / "moments.json").touch()
+    import os
+    t = (folder / "course.json").stat().st_mtime + 5
+    os.utime(folder / "moments.json", (t, t))
+    assert not course_data.is_up_to_date(folder)
+
+
+def test_vignette_jamais_le_depart():
+    clips = [{"id": "c1", "fichier": "courses/x/clips/c1.mp4", "video_debut_s": 10.0, "debut_s": 10.0},
+             {"id": "c2", "fichier": None, "video_debut_s": None, "debut_s": 50.0}]
+    moments = [{"type": "depart", "retenu": True, "clip": "c1", "score": 99, "peak_s": 12.0},
+               {"type": "depassement_gagne", "retenu": True, "clip": "c1", "score": 80, "peak_s": 16.5},
+               {"type": "bataille", "retenu": True, "clip": "c2", "score": 95, "peak_s": 55.0},
+               {"type": "incident", "retenu": False, "clip": "c1", "score": 98, "peak_s": 14.0}]
+    assert course_data.thumbnail({"clips": clips, "moments": moments}) == {"fichier": "courses/x/clips/c1.mp4", "instant_s": 6.5}
+    # Seul le départ retenu : le clip filmé quand même, quelques secondes après son début
+    assert course_data.thumbnail({"clips": clips, "moments": moments[:1]}) == {"fichier": "courses/x/clips/c1.mp4", "instant_s": 5.0}
+    full = {"fichier": "courses/x/course_entiere.mp4", "video_debut_s": 100.0, "video_fin_s": 1300.0}
+    assert course_data.thumbnail({"clips": clips[1:], "moments": [], "videos": {"course_entiere": full}}) == {
+        "fichier": "courses/x/course_entiere.mp4", "instant_s": 600.0}
+    assert course_data.thumbnail({"clips": clips[1:], "moments": []}) is None
+
+
+def test_ancienne_version_a_reextraire(tmp_path):
+    """Un course.json d'une version plus ancienne du format se réécrit depuis la trace
+    (le lot du soir gagne ainsi les champs ajoutés, comme le tour inachevé en 1.2)."""
+    folder, _ = make_course(tmp_path)
+    course_data.extraire(folder, say=lambda *_: None)
+    assert course_data.is_up_to_date(folder)
+    doc = json.loads((folder / "course.json").read_text(encoding="utf-8"))
+    doc["version"] = "1.1"
+    (folder / "course.json").write_text(json.dumps(doc), encoding="utf-8")
+    assert not course_data.is_up_to_date(folder)
+
+
+def test_index(demo):
+    folder, _ = demo
+    idx = json.loads((folder.parent / "index.json").read_text(encoding="utf-8"))
+    (e,) = idx["courses"]
+    assert e["id"] == "spa_course" and e["arrivee"] == 4 and e["circuit"].startswith("Circuit de Spa")
+    c = json.loads((folder / "course.json").read_text(encoding="utf-8"))
+    assert e["ecart_meilleur_tour_s"] == c["resultat"]["ecart_meilleur_tour_s"]
+
+
+def test_moments_retenus_et_clips_videos(tmp_path):
+    folder, kept = make_course(tmp_path, score_min=80)
+    (folder / "clips").mkdir()
+    first = kept["clips"][0]["id"]
+    (folder / "clips" / f"{first}.mp4").write_bytes(b"")
+    (folder / "clips" / "captures.json").write_text(json.dumps({first: {"fichier": f"{first}.mp4", "debut_s": 25.3}}))
+    (folder / "course_entiere.mp4").write_bytes(b"")
+    (folder / "course_entiere.json").write_text(json.dumps({
+        "version": 1, "fichier": "courses/spa_course/course_entiere.mp4", "debut_s": 12.5, "fin_s": 990.0,
+        "camera": "Chase", "segments": [{"fichier": "courses/spa_course/course_entiere.mp4", "debut_s": 12.5,
+                                         "fin_s": 990.0}]}))
+    (folder / "replay.json").write_text(json.dumps({
+        "version": 1, "replay": "spa.rpy", "replay_archive": "replays/spa.rpy", "sha256": "ab", "taille": 3}))
+    c = course_data.extraire(folder, say=lambda *_: None)
+    retenus = [m for m in c["moments"] if m["retenu"]]
+    ecartes = [m for m in c["moments"] if not m["retenu"]]
+    assert len(retenus) == len(kept["moments"])
+    assert ecartes, "les moments sous le seuil restent dans les données"
+    assert all(m["clip"] for m in retenus) and all(m["id"].startswith("x") for m in ecartes)
+    clip = c["clips"][0]
+    assert clip["fichier"] == f"courses/spa_course/clips/{first}.mp4" and clip["video_debut_s"] == 25.3
+    assert all(cl["fichier"] is None for cl in c["clips"][1:])
+    v = c["videos"]["course_entiere"]
+    assert v["fichier"] == "courses/spa_course/course_entiere.mp4" and v["video_debut_s"] == 12.5
+    assert c["replay"]["archive"] == "replays/spa.rpy"
+    # Vignette de l'appli : le seul clip filmé, au plus fort de son meilleur moment hors départ
+    entry = course_data.index_entry(c)
+    shown = [m for m in retenus if m["clip"] == first and m["type"] not in ("depart", "arrivee")]
+    if shown:
+        best = max(shown, key=lambda m: m.get("score") or 0)
+        assert entry["vignette"] == {"fichier": clip["fichier"], "instant_s": round(max(1.0, best["peak_s"] - 25.3), 2)}
+    else:
+        assert entry["vignette"] == {"fichier": clip["fichier"], "instant_s": 5.0}
+    assert entry["categorie"] == c["serie"]["categorie"]
+
+
+def test_resultats_officiels_en_fin_de_trace(tmp_path):
+    results = {"SessionInfo": {"Sessions": [{"SessionNum": 0, "SessionType": "Race", "ResultsPositions": [
+        {"CarIdx": 4, "Position": 3, "ClassPosition": 2, "Incidents": 4}]}]}}
+    folder, _ = make_course(tmp_path, late_results=results)
+    c = course_data.extraire(folder, say=lambda *_: None)
+    assert c["resultat"]["arrivee"] == 3 and c["resultat"]["incidents"] == 4
+    me = next(v for v in c["voitures"] if v["car_idx"] == 4)
+    assert me["arrivee_classe_officielle"] == 3, "ClassPosition compte à partir de 0"
+    assert highlights.detect(tr.load(folder / "trace.jsonl.gz"))["race"]["finish_position"] == 3
+    assert c["circuit"]["id"] == 341, "les infos de l'en-tête sont gardées"
+
+
+def test_main_code_retour(tmp_path):
+    assert course_data.main([str(tmp_path / "absent")]) == 1
+
+
+# ---------------------------------------------------------------- tracé du circuit
+
+def ellipse(a=1500.0, b=700.0, n=20000):
+    """Circuit elliptique paramétré par l'avancement réel (abscisse curviligne)."""
+    pts = [(a * math.cos(2 * math.pi * i / n), b * math.sin(2 * math.pi * i / n)) for i in range(n + 1)]
+    cum = [0.0]
+    for p, q in zip(pts, pts[1:]):
+        cum.append(cum[-1] + math.dist(p, q))
+    total = cum[-1]
+
+    def at(pct):
+        s = (pct % 1.0) * total
+        i = min(bisect.bisect_right(cum, s), n) - 1
+        (x0, y0), (x1, y1) = pts[i], pts[i + 1]
+        return (x0, y0), math.atan2(x1 - x0, y1 - y0)  # cap horaire depuis le nord
+
+    return total, at
+
+
+def with_heading(length_m, at, noise=0.0):
+    def transform(header, rows):
+        header["session"]["WeekendInfo"] = {**WEEKEND, "TrackLength": f"{length_m / 1000:.4f} km"}
+        header["scalar_vars"] = ["SessionTime", "CamCarIdx", "YawNorth"]
+        player = header["player"]["car_idx"]
+        for k, r in enumerate(rows):
+            pct = r["CarIdxLapDistPct"][player]
+            if pct < 0:
+                continue
+            h = at(pct)[1] + noise * math.sin(k * 1.7)
+            r["YawNorth"] = (h + math.pi) % (2 * math.pi) - math.pi
+            r["CamCarIdx"] = player if k % 50 else 0  # parfois la caméra est ailleurs
+        return header, rows
+    return transform
+
+
+def test_trace_du_circuit(tmp_path):
+    length, at = ellipse()
+    folder, _ = make_course(tmp_path, transform=with_heading(length, at, noise=0.01))
+    c = course_data.extraire(folder, say=lambda *_: None)
+    assert c["fichiers"]["circuit"] == "courses/spa_course/circuit.json"
+    m = json.loads((folder / "circuit.json").read_text(encoding="utf-8"))
+    assert m["tours_utilises"] >= 7
+    assert abs(m["longueur_tracee_m"] - length) / length < 0.002
+    assert m["fermeture_moyenne_m"] < 5
+    (x0, y0), _ = at(0.0)
+    errs = []
+    for pct in [i / 20 for i in range(20)]:
+        (x, y), _ = at(pct)
+        rx, ry = circuit.position_on_map(m, pct)
+        errs.append(math.dist((rx, ry), (x - x0, y - y0)))
+    assert max(errs) < 5, f"écart au vrai tracé : {max(errs):.1f} m"
+
+
+def test_pas_de_trace_sans_cap(demo):
+    folder, c = demo
+    assert c["fichiers"]["circuit"] is None and not (folder / "circuit.json").exists()
+
+
+def test_longueur_du_circuit():
+    assert circuit.track_length_m({"TrackLength": "4.01 km"}) == pytest.approx(4010)
+    assert circuit.track_length_m({"TrackLength": "2.5 mi"}) == pytest.approx(4023.36)
+    assert circuit.track_length_m({}) is None
+
+
+# ---------------------------------------------------------------- tours aberrants (8 courses d'Oulton Park)
+
+def course_de(tmp_path, sc, transform=None):
+    """course.json d'une course simulée, voiture par voiture."""
+    folder = tmp_path / "courses" / "course"
+    folder.mkdir(parents=True)
+    header, rows = enrich(*simulate.generate(sc))
+    if transform:
+        header, rows = transform(header, rows)
+    simulate.write(str(folder / "trace.jsonl.gz"), header, rows)
+    c = course_data.extraire(folder, say=lambda *_: None)
+    return c, {v["car_idx"]: v for v in c["voitures"]}
+
+
+def test_retour_au_stand_ne_cree_pas_de_tour_fantome(tmp_path):
+    """Voiture remorquée au stand : elle disparaît puis réapparaît dans son stand,
+    juste après la ligne. iRacing compte le départ comme un tour bouclé
+    (CarIdxLapCompleted = tours bouclés + 1, vu sur Oulton Park) : se recaler sur
+    ce compteur au retour ajoutait un tour fantôme de 25,9 s (course 6)."""
+    sc = simulate.clean_scenario()
+    lap_s = sc.lap_s
+
+    def remorquage(header, rows):
+        for row in rows:
+            for name in ("CarIdxLapCompleted", "CarIdxLap"):
+                row[name] = [v + 1 if v >= 0 else v for v in row[name]]
+            if 200 <= row["SessionTime"] < 203:  # déconnectée le temps du remorquage
+                row["CarIdxLapDistPct"][3], row["CarIdxTrackSurface"][3] = -1.0, -1
+                row["CarIdxLapCompleted"][3] = row["CarIdxLap"][3] = -1
+            elif row["SessionTime"] >= 203:  # reste dans son stand, juste après la ligne (tour 2 en cours)
+                row["CarIdxLapDistPct"][3], row["CarIdxTrackSurface"][3] = 0.017, 1
+                row["CarIdxOnPitRoad"][3] = True
+                row["CarIdxLapCompleted"][3], row["CarIdxLap"][3] = 2, 3
+        return header, rows
+
+    _, cars = course_de(tmp_path, sc, remorquage)
+    assert [lap["n"] for lap in cars[3]["tours"]] == [1], [lap["temps_s"] for lap in cars[3]["tours"]]
+    assert all(lap["temps_s"] > 0.8 * lap_s for v in cars.values() for lap in v["tours"][1:])
+
+
+@pytest.mark.parametrize("avance_s, sessionlaps", [(30, None), (88.5, "unlimited")])
+def test_course_au_temps_le_dernier_tour_du_vainqueur_compte(tmp_path, avance_s, sessionlaps):
+    """Course au temps (Oulton Park : 12 min) : le damier sort à la fin du temps,
+    le vainqueur finit au passage de ligne suivant. Son dernier tour était
+    perdu, et avec lui le meilleur tour de la course dans 4 courses sur 8.
+    Si le temps s'écoule juste après son passage (1,5 s), seul SessionLaps
+    dit que c'est une course au temps. Une voiture qui passe la ligne entre la
+    fin du temps et l'arrivée du vainqueur doit encore faire un tour."""
+    sc = simulate.clean_scenario()
+    sc.cars[5].gaps = [(sc.start_s, 30.0), (300, 75.0), (1000, 75.0)]  # passe la ligne avant l'arrivée du vainqueur
+    sc.end_after_s = 120.0
+    checkered = sc.start_s + sc.laps * sc.lap_s
+
+    def au_temps(header, rows):
+        if sessionlaps:
+            header["session"]["SessionInfo"]["Sessions"][0]["SessionLaps"] = sessionlaps
+        for row in rows:
+            if checkered - avance_s <= row["SessionTime"] < checkered:
+                row["SessionState"] = 5
+        return header, rows
+
+    c, cars = course_de(tmp_path, sc, au_temps)
+    assert [len(v["tours"]) for v in cars.values()] == [sc.laps] * len(sc.cars)
+    assert c["resultat"]["tours_course"] == sc.laps
+    assert abs(cars[0]["damier_s"] - checkered) < 1.0
+    assert cars[5]["damier_s"] > checkered
+
+
+def test_tour_inacheve_note_a_part(tmp_path):
+    """Oulton Park, 19/12 17h40 : je sors de piste au tour 7, je m'arrête dans l'herbe
+    à 62 % du tour puis je disparais sans repasser la ligne. iRacing compte 6 tours
+    (LapsComplete) : `tours` en garde 6, et le tour 7 est noté inachevé à part, avec sa
+    sortie de piste. Une voiture qui prend le damier n'a pas de tour inachevé."""
+    sc = simulate.clean_scenario()
+    lap_s = sc.lap_s
+    t_off = sc.start_s + (sc.laps - 1) * lap_s + 0.55 * lap_s  # vers 55 % du dernier tour
+
+    stop = []
+
+    def arret(header, rows):
+        for row in rows:
+            t = row["SessionTime"]
+            if t_off <= t < t_off + 10:  # hors piste, s'arrête
+                if not stop:
+                    stop.append(row["CarIdxLapDistPct"][3])
+                row["CarIdxLapDistPct"][3], row["CarIdxTrackSurface"][3] = stop[0], 0
+                row["CarIdxLapCompleted"][3], row["CarIdxLap"][3] = sc.laps - 1, sc.laps
+            elif t >= t_off + 10:  # quitte la course
+                row["CarIdxLapDistPct"][3], row["CarIdxTrackSurface"][3] = -1.0, -1
+                row["CarIdxLapCompleted"][3] = row["CarIdxLap"][3] = -1
+        return header, rows
+
+    c, cars = course_de(tmp_path, sc, arret)
+    assert len(cars[3]["tours"]) == sc.laps - 1 and cars[3]["resume"]["tours"] == sc.laps - 1
+    lap = cars[3]["unfinished_lap"]
+    assert lap["n"] == sc.laps and lap["off_track"] and not lap["pit"]
+    assert lap["start_s"] == cars[3]["tours"][-1]["fin_s"]
+    assert 0.1 < stop[0] < 0.9 and abs(lap["distance"] - stop[0]) < 0.002
+    assert t_off + 9 < lap["end_s"] < t_off + 10.5
+    assert all(v["unfinished_lap"] is None for i, v in cars.items() if i != 3)
+
+
+def test_tour_inacheve_s_arrete_quand_la_voiture_disparait(tmp_path):
+    """Arrêtée au dernier tour puis remorquée dans son stand plus loin sur le tour :
+    le tour inachevé s'arrête là où elle a disparu, pas à la place du stand."""
+    sc = simulate.clean_scenario()
+    lap_s = sc.lap_s
+    t_off = sc.start_s + (sc.laps - 1) * lap_s + 0.3 * lap_s
+    stop = []
+
+    def remorquee(header, rows):
+        for row in rows:
+            t = row["SessionTime"]
+            if t_off <= t < t_off + 5:
+                if not stop:
+                    stop.append(row["CarIdxLapDistPct"][3])
+                row["CarIdxLapDistPct"][3], row["CarIdxTrackSurface"][3] = stop[0], 0
+                row["CarIdxLapCompleted"][3], row["CarIdxLap"][3] = sc.laps - 1, sc.laps
+            elif t_off + 5 <= t < t_off + 8:  # remorquage
+                row["CarIdxLapDistPct"][3], row["CarIdxTrackSurface"][3] = -1.0, -1
+                row["CarIdxLapCompleted"][3] = row["CarIdxLap"][3] = -1
+            elif t >= t_off + 8:  # dans son stand, juste avant la ligne
+                row["CarIdxLapDistPct"][3], row["CarIdxTrackSurface"][3] = 0.95, 1
+                row["CarIdxOnPitRoad"][3] = True
+                row["CarIdxLapCompleted"][3], row["CarIdxLap"][3] = sc.laps - 1, sc.laps
+        return header, rows
+
+    _, cars = course_de(tmp_path, sc, remorquee)
+    lap = cars[3]["unfinished_lap"]
+    assert abs(lap["distance"] - stop[0]) < 0.002 and lap["end_s"] < t_off + 5.5
+
+
+def test_tour_inacheve_absent_d_un_fichier_1_1():
+    """Un course.json 1.1 relu reçoit unfinished_lap = null pour chaque voiture."""
+    from iretro.formats import COURSE
+    doc = COURSE.check({"format": "iretro.course", "version": "1.1", "iracing": {},
+                        "voitures": [{"car_idx": 0, "tours": [], "resume": {}}]})
+    assert doc["voitures"][0]["unfinished_lap"] is None
+
+
+def test_tour_non_chronometre_par_iracing_pas_propre(tmp_path):
+    """Un tour dont iRacing n'a pas donné le chrono (CarIdxLastLapTime inchangé au
+    passage de la ligne) n'entre pas dans le meilleur tour, sauf pour une voiture
+    dont iRacing ne donne aucun chrono."""
+    sc = simulate.clean_scenario()
+
+    def chronos(header, rows):
+        for row in rows:
+            lapc = row["CarIdxLapCompleted"]
+            row["CarIdxLastLapTime"] = [90.0 + 0.01 * (n - 1 if (i == 1 and n == 3) else n) if n > 0 and i != 2
+                                        else -1.0 for i, n in enumerate(lapc)]
+        return header, rows
+
+    _, cars = course_de(tmp_path, sc, chronos)
+    tours = cars[1]["tours"]
+    assert tours[2]["temps_officiel_s"] is None and not tours[2]["propre"]
+    assert all(lap["propre"] for lap in tours[1:] if lap["n"] != 3)
+    assert cars[1]["resume"]["meilleur_tour_n"] != 3
+    # voiture sans aucun chrono d'iRacing : ses tours gardent le temps mesuré
+    assert cars[2]["resume"]["tours_propres"] == sc.laps - 1
+
+
+def test_detection_actuelle_fait_foi_pour_les_moments_retenus():
+    """Batailles retenues à la capture avec l'ancienne règle (tout le peloton) :
+    seules celles que la détection actuelle trouve encore restent, avec leur clip."""
+    def bataille(mid, car, a, b):
+        return {"id": mid, "type": "bataille", "start_s": a, "end_s": b, "score": 70,
+                "opponent": {"car_idx": car}}
+    retained = {"moments": [bataille("m01", 3, 100, 140), bataille("m02", 5, 100, 130),
+                            bataille("m03", 7, 101, 135), {"id": "m04", "type": "depassement_gagne",
+                                                          "start_s": 200.4, "end_s": 203, "score": 80}],
+                "clips": [{"id": "c01", "moments": ["m01", "m02", "m03"]}, {"id": "c02", "moments": ["m04"]}]}
+    full = {"moments": [bataille("m01", 3, 104, 138), bataille("m02", 9, 300, 320),
+                        {"id": "m03", "type": "depassement_gagne", "start_s": 200.0, "end_s": 202.5, "score": 80}]}
+    moments, clips = course_data.merge_moments(retained, full)
+    assert [(m["id"], m["retenu"], m["clip"]) for m in moments] == [
+        ("m01", True, "c01"), ("m04", True, "c02"), ("x02", False, None)]
+    assert moments[0]["start_s"] == 104, "les bornes viennent de la détection actuelle"
+    assert [c["moments"] for c in clips] == [["m01"], ["m04"]], "les clips restent, sans les moments disparus"
+
+
+def test_perte_de_controle_requalifiee_reste_dans_la_video():
+    """Tête-à-queue capturé comme « incident, contact avec David Pagan », que la détection
+    actuelle requalifie en erreur sans adversaire : c'est le même moment, toujours dans son clip."""
+    retained = {"moments": [{"id": "m05", "type": "incident", "start_s": 175.7, "end_s": 195.5, "score": 90,
+                             "opponent": {"car_idx": 4}, "tags": ["contact_probable"]}],
+                "clips": [{"id": "c03", "moments": ["m05"]}]}
+    full = {"moments": [{"id": "m05", "type": "erreur", "start_s": 174.6, "end_s": 195.5, "score": 90,
+                         "opponent": None, "tags": ["perte_de_controle"]}]}
+    moments, _ = course_data.merge_moments(retained, full)
+    assert [(m["id"], m["type"], m["retenu"], m["clip"]) for m in moments] == [("m05", "erreur", True, "c03")]
+
+
+def test_contact_attribue_a_une_autre_voiture_reste_dans_la_video():
+    retained = {"moments": [{"id": "m07", "type": "incident", "start_s": 404.0, "end_s": 420.0, "score": 83,
+                             "opponent": {"car_idx": 1}}], "clips": [{"id": "c04", "moments": ["m07"]}]}
+    full = {"moments": [{"id": "m07", "type": "incident", "start_s": 402.4, "end_s": 420.0, "score": 83,
+                         "opponent": {"car_idx": 6}}]}
+    moments, _ = course_data.merge_moments(retained, full)
+    assert [(m["id"], m["retenu"], m["opponent"]["car_idx"]) for m in moments] == [("m07", True, 6)]
+
+
+def test_autre_faute_proche_ne_prend_pas_le_clip():
+    """Une petite erreur jamais capturée, voisine d'un incident capturé que la détection ne
+    trouve plus, ne prend pas son clip : même faute = débuts à moins de 5 s."""
+    retained = {"moments": [{"id": "m04", "type": "incident", "start_s": 108.0, "end_s": 125.0, "score": 80}],
+                "clips": [{"id": "c04", "moments": ["m04"]}]}
+    full = {"moments": [{"id": "m09", "type": "erreur", "start_s": 100.0, "end_s": 110.0, "score": 45}]}
+    moments, _ = course_data.merge_moments(retained, full)
+    assert [(m["retenu"], m["clip"]) for m in moments] == [(False, None)]

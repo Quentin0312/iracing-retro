@@ -1,0 +1,221 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retrospectives/docs/schemas/trace.schema.json",
+  "title": "Ligne d'une trace (trace.jsonl.gz)",
+  "description": "Chaque ligne de la trace est un objet JSON validé par ce schéma, distingué par « type ». Voir docs/format-trace.md.",
+  "type": "object",
+  "required": [
+    "type"
+  ],
+  "oneOf": [
+    {
+      "$ref": "#/$defs/header"
+    },
+    {
+      "$ref": "#/$defs/sample"
+    },
+    {
+      "$ref": "#/$defs/incident"
+    },
+    {
+      "$ref": "#/$defs/session"
+    }
+  ],
+  "$defs": {
+    "iracing": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "enum": [
+            "WeekendInfo",
+            "installation",
+            null
+          ]
+        },
+        "build": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sdk": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "source",
+        "build",
+        "sdk"
+      ]
+    },
+    "header": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "header"
+        },
+        "format": {
+          "const": "iretro.trace"
+        },
+        "version": {
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "iracing": {
+          "$ref": "#/$defs/iracing"
+        },
+        "player": {
+          "type": "object",
+          "properties": {
+            "car_idx": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "car_idx"
+          ]
+        },
+        "car_vars": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "scalar_vars": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "available_vars": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "camera_groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "num": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "race_session_num": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "session": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "infos de session d'iRacing, telles quelles"
+        }
+      },
+      "required": [
+        "type",
+        "player"
+      ]
+    },
+    "sample": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "s"
+        },
+        "SessionTime": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "CarIdxLapDistPct": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      },
+      "required": [
+        "type",
+        "SessionTime"
+      ]
+    },
+    "incident": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "incident"
+        },
+        "SessionTime": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "CarIdx": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "SessionTime"
+      ]
+    },
+    "session": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "session"
+        },
+        "session": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "type",
+        "session"
+      ]
+    }
+  }
+}

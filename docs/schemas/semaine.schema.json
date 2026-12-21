@@ -1,0 +1,1095 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retrospectives/docs/schemas/semaine.schema.json",
+  "title": "Bilan de la semaine (semaines/<clé>/semaine.json)",
+  "description": "Écrit par iretro.semaine. Voir docs/format-semaine.md.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "iretro.semaine"
+    },
+    "version": {
+      "type": [
+        "string",
+        "integer"
+      ],
+      "description": "« majeur.mineur » ; version courante 1.1, toute 1.x se lit"
+    },
+    "cle": {
+      "type": "string"
+    },
+    "calcul": {
+      "type": "object",
+      "properties": {
+        "le": {
+          "type": "string"
+        },
+        "outil": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "courses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "date": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "analyse": {
+                "type": "boolean"
+              },
+              "virages": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          }
+        }
+      },
+      "required": [
+        "courses"
+      ]
+    },
+    "semaine": {
+      "type": "object",
+      "properties": {
+        "saison_id": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "semaine": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "serie_id": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "circuit": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "nom_affiche": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "configuration": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "longueur_m": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          }
+        },
+        "voiture": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "nom": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "classe": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "du": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "au": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "nb_courses": {
+          "type": "integer"
+        },
+        "categorie": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "nb_courses"
+      ]
+    },
+    "avertissements": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "carte": {
+      "type": "object",
+      "properties": {
+        "trace": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "decoupage": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "virages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "nom": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "debut_pct": {
+                "type": "number"
+              },
+              "fin_pct": {
+                "type": "number"
+              },
+              "apex_pct": {
+                "type": "number"
+              },
+              "vitesse_apex_kmh": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "carte": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y"
+                    ]
+                  }
+                ]
+              },
+              "passages_propres": {
+                "type": "integer"
+              },
+              "meilleur_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "median_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "regularite_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "vitesse_min_mediane_kmh": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "perte_moyenne_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "ecart_a_rythme_egal_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "perte_par_tour_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "meilleur_passage": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pire_passage": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "intensite": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "couleur": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "debut_pct",
+              "fin_pct",
+              "apex_pct"
+            ]
+          }
+        }
+      }
+    },
+    "passages": {
+      "type": "object",
+      "description": "virage → mes passages, du meilleur au pire",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "course": {
+              "type": "string"
+            },
+            "date": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tour": {
+              "type": "integer"
+            },
+            "temps_s": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "ecart_meilleur_s": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "rang": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "vitesse_min_kmh": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "propre": {
+              "type": "boolean"
+            },
+            "hors_piste": {
+              "type": "boolean"
+            },
+            "stand": {
+              "type": "boolean"
+            },
+            "debut_s": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fin_s": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "videos": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/video"
+              }
+            }
+          },
+          "required": [
+            "id",
+            "course",
+            "tour",
+            "propre"
+          ]
+        }
+      }
+    },
+    "comparaison": {
+      "type": "object",
+      "properties": {
+        "reference": {
+          "type": "string"
+        },
+        "virages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "virage": {
+                "type": "string"
+              },
+              "courses": {
+                "type": "integer"
+              },
+              "ecart_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "ecart_a_rythme_egal_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "peloton_median_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "plus_rapide_que": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "meilleur_semaine_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "meilleur_semaine_pilote": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "meilleur_semaine_course": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "virage"
+            ]
+          }
+        },
+        "points_forts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "points_faibles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "evolution": {
+      "type": "object",
+      "properties": {
+        "courses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "course": {
+                "type": "string"
+              },
+              "date": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "grille": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "arrivee": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "tours_propres": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "meilleur_tour_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "tour_moyen_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "regularite_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "tour_theorique_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "gain_theorique_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "ecart_meilleur_tour_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "ecart_tour_moyen_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "course"
+            ]
+          }
+        }
+      }
+    },
+    "progression": {
+      "type": "object"
+    },
+    "enchainements": {
+      "type": "object"
+    },
+    "depassements": {
+      "type": "object",
+      "properties": {
+        "gagnes": {
+          "type": "integer"
+        },
+        "perdus": {
+          "type": "integer"
+        },
+        "non_places": {
+          "type": "integer"
+        },
+        "virages": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "liste": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "course": {
+                "type": "string"
+              },
+              "date": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "gagne": {
+                "type": "boolean"
+              },
+              "tour": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "t_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "virage": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pct": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "carte": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y"
+                    ]
+                  }
+                ]
+              },
+              "adversaire": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "position_avant": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "position_apres": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "score": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "retenu": {
+                "type": "boolean"
+              },
+              "description": {
+                "type": "string"
+              },
+              "videos": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/video"
+                }
+              },
+              "tags": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                },
+                "description": "Étiquettes de la détection : « pendant_mon_incident » (dépassé pendant mon incident), « erreur_adverse » (je double une voiture en difficulté). null avant la 1.1."
+              },
+              "avoided_incident": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "Je double une voiture dont j'ai évité l'incident (esquive). null avant la 1.1."
+              }
+            },
+            "required": [
+              "id",
+              "course",
+              "gagne"
+            ]
+          }
+        }
+      }
+    },
+    "faits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "titre": {
+            "type": "string"
+          },
+          "texte": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "texte"
+        ]
+      }
+    },
+    "action_de_la_semaine": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/moment"
+        }
+      ]
+    },
+    "montage": {
+      "type": "object",
+      "properties": {
+        "duree_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "moments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/moment"
+          }
+        },
+        "non_filmes": {
+          "type": "integer"
+        }
+      }
+    },
+    "mistakes": {
+      "description": "Mes erreurs, sorties de piste et incidents de la semaine, placés sur la carte (1.1 ; null dans un fichier 1.0).",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "list": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "race": {
+                    "type": "string"
+                  },
+                  "date": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "incident",
+                      "sortie_piste",
+                      "erreur"
+                    ]
+                  },
+                  "lap": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "start_s": {
+                    "type": "number"
+                  },
+                  "end_s": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "peak_s": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "corner": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "progress": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "map": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y"
+                        ]
+                      }
+                    ]
+                  },
+                  "opponent": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "position_before": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "position_after": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "time_lost_s": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "videos": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/video"
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "race",
+                  "date",
+                  "type",
+                  "lap",
+                  "start_s",
+                  "end_s",
+                  "peak_s",
+                  "corner",
+                  "progress",
+                  "map",
+                  "opponent",
+                  "tags",
+                  "position_before",
+                  "position_after",
+                  "time_lost_s",
+                  "videos"
+                ]
+              }
+            }
+          },
+          "required": [
+            "list"
+          ]
+        }
+      ]
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "cle",
+    "calcul",
+    "semaine"
+  ],
+  "$defs": {
+    "iracing": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "enum": [
+            "WeekendInfo",
+            "installation",
+            null
+          ]
+        },
+        "build": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sdk": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "source",
+        "build",
+        "sdk"
+      ]
+    },
+    "video": {
+      "type": "object",
+      "description": "Une vidéo brute qui montre l'instant : son fichier (relatif à iRacingRetro/) et l'intervalle à y lire, en secondes depuis le début du fichier.",
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fichier": {
+          "type": "string"
+        },
+        "debut_video_s": {
+          "type": "number"
+        },
+        "fin_video_s": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "fichier",
+        "debut_video_s",
+        "fin_video_s"
+      ]
+    },
+    "moment": {
+      "type": "object",
+      "description": "Un moment du montage de la semaine (même forme que l'action de la semaine).",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "course": {
+          "type": "string"
+        },
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "moment": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "score": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tour": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "description": {
+          "type": "string"
+        },
+        "adversaire": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "debut_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fin_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "duree_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "pic_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "video": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/video"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ordre": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "action_de_la_semaine": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "course",
+        "type"
+      ]
+    }
+  }
+}

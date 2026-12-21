@@ -1,0 +1,302 @@
+"""Serveur local de l'appli : il lit iRacingRetro/ et répond à l'interface (Electron ou navigateur).
+
+    python -m iretro.server              sert l'appli sur http://127.0.0.1:<port> (réglage [appli] port)
+    python -m iretro.server --port 8800  un autre port, le temps d'un essai
+
+Il n'écoute que sur la machine elle-même (127.0.0.1), n'ouvre aucune fenêtre et ne modifie aucun
+fichier de données : seule la page Analyses lui fait lancer l'analyse et écrire ses réglages. Il lit les données par `iretro.formats`, sert les vidéos (avec la lecture par morceaux
+qui permet d'avancer dans une vidéo) et, si l'interface est construite (`app/dist/`), l'interface
+elle-même. Contrat des réponses : docs/api.md.
+
+    GET /api/races            la liste des courses (courses/index.json)
+    GET /api/races/<id>       la vue « Une course » (iretro.race_view)
+    GET /api/analyses         la vue « Analyses » (iretro.analyses_view)
+    POST /api/analyses/run    lance l'analyse de ce qui attend (ou d'une course) ; /stop : l'arrête ; /settings : règle celle de chaque nuit
+    GET /api/weeks            la liste des semaines (iretro.week_view)
+    GET /api/weeks/<clé>      la vue « La semaine » : le bilan de la semaine et le tracé du circuit
+    GET /media/<chemin>       une vidéo, chemin relatif à iRacingRetro/
+    GET /…                    l'interface (app/dist/)
+
+Bibliothèque standard seulement : tourne sous Windows et Linux, sans iRacing.
+"""
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import mimetypes
+import re
+import sys
+import threading
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+from . import analyses_actions, analyses_view, race_view, week_view
+from .config import REPO_DIR, config
+from .formats import INDEX, FormatError, dumps
+
+APP_DIST = REPO_DIR / "app" / "dist"
+RACE_ID = re.compile(r"^[\w.\- ]+$")
+WEEK_KEY = re.compile(r"^[\w.\-]+$")
+CHUNK = 1 << 20
+MEDIA_TYPES = {".mp4": "video/mp4", ".webm": "video/webm", ".mkv": "video/x-matroska", ".mov": "video/quicktime"}
+
+
+def race_list(root: Path) -> dict:
+    """courses/index.json, écrit par l'extraction ; une liste vide si elle n'a jamais tourné."""
+    index = INDEX.read(root / "courses")
+    return index if index is not None else {"format": INDEX.name, "version": INDEX.version, "courses": []}
+
+
+LOOPBACK = re.compile(r"^https?://(127\.0\.0\.1|localhost)(:\d+)?$")
+MAX_BODY = 4096
+
+
+def _replay_files() -> list[tuple[str, float]]:
+    """Les replays d'iRacing : (nom, date de modification) ; vide si le dossier n'existe pas (Linux)."""
+    from .launch_replay import list_replays
+    return [(p.name, p.stat().st_mtime) for p in list_replays()]
+
+
+class _Cache:
+    """Vues déjà calculées, refaites si un fichier de la course a changé (nouvelle extraction)."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._items: dict[str, tuple[tuple, bytes]] = {}
+
+    def get(self, folder: Path, root: Path) -> bytes:
+        key = tuple(sorted((p.name, p.stat().st_mtime_ns) for p in folder.iterdir() if p.is_file()))
+        with self._lock:
+            hit = self._items.get(folder.name)
+            if hit and hit[0] == key:
+                return hit[1]
+        body = gzip.compress(dumps(race_view.build(folder, root), compact=True), compresslevel=5)
+        with self._lock:
+            self._items[folder.name] = (key, body)
+        return body
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "iretro"
+    protocol_version = "HTTP/1.1"  # connexions gardées ouvertes : le lecteur vidéo demande beaucoup de morceaux
+    root: Path = Path(".")
+    dist: Path = APP_DIST
+    cache = _Cache()
+    # Ce que la page Analyses utilise ; remplacés par les tests pour ne rien lancer.
+    list_replays = staticmethod(lambda: _replay_files())
+    spawn = staticmethod(analyses_actions._spawn)
+    apply_schedule = None
+    runnable = None   # None : seul Windows lance une analyse
+    sim_open = None   # None : iRacing est-il ouvert ? (lot.sim_ouvert)
+
+    def log_message(self, format, *args):  # noqa: A002 - signature imposée
+        pass  # pas de bruit dans la console à chaque vidéo demandée
+
+    # ---------------------------------------------------------------- réponses
+    def _headers(self, status: int, content_type: str, length: int, extra: dict | None = None):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(length))
+        # L'interface chargée depuis un fichier (Electron) a pour origine « null ».
+        self.send_header("Access-Control-Allow-Origin", "*")
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+
+    def _json(self, obj, status: int = 200):
+        body = dumps(obj, compact=True)
+        self._headers(status, "application/json; charset=utf-8", len(body), {"Cache-Control": "no-store"})
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _error(self, status: int, message: str):
+        self._json({"error": message}, status)
+
+    # ---------------------------------------------------------------- routes
+    def do_HEAD(self):  # noqa: N802
+        self.do_GET()
+
+    def do_GET(self):  # noqa: N802
+        path = unquote(urlsplit(self.path).path)
+        try:
+            if path == "/api/races":
+                return self._json(race_list(self.root))
+            if path.startswith("/api/races/"):
+                return self._race(path.removeprefix("/api/races/"))
+            if path == "/api/analyses":
+                return self._json(analyses_view.build(self.root, replays=self.list_replays(),
+                                                      can_run=analyses_actions.can_run() if self.runnable is None else self.runnable))
+            if path == "/api/weeks":
+                return self._json(week_view.listing(self.root))
+            if path.startswith("/api/weeks/"):
+                return self._week(path.removeprefix("/api/weeks/"))
+            if path.startswith("/media/"):
+                return self._media(path.removeprefix("/media/"))
+            if path.startswith("/api/"):
+                return self._error(404, "adresse inconnue")
+            return self._static(path)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # le lecteur vidéo a coupé la connexion (on a avancé dans la vidéo) : normal
+
+    # Les actions viennent de la page de l'appli, jamais d'un autre site : origine locale (ou fichier,
+    # pour Electron), contenu JSON, adresse de la machine elle-même.
+    def _allowed(self) -> bool:
+        origin = self.headers.get("Origin")
+        host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
+        return host in ("127.0.0.1", "localhost") and (origin is None or origin == "null" or bool(LOOPBACK.match(origin)))
+
+    def do_OPTIONS(self):  # noqa: N802
+        if not self._allowed():
+            return self._error(403, "origine refusée")
+        self._headers(204, "text/plain", 0, {"Access-Control-Allow-Methods": "GET, POST",
+                                             "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "600"})
+
+    def do_POST(self):  # noqa: N802
+        path = unquote(urlsplit(self.path).path)
+        try:
+            if not self._allowed() or "application/json" not in (self.headers.get("Content-Type") or ""):
+                return self._error(403, "action refusée : elle ne vient pas de l'appli")
+            length = int(self.headers.get("Content-Length") or 0)
+            if length > MAX_BODY:
+                return self._error(413, "demande trop longue")
+            try:
+                body = json.loads(self.rfile.read(length) or b"{}")
+            except ValueError:
+                return self._error(400, "demande illisible")
+            if not isinstance(body, dict):
+                return self._error(400, "demande illisible")
+            try:
+                if path == "/api/analyses/run":
+                    return self._json(analyses_actions.run(self.root, body, replays=self.list_replays(), spawn=self.spawn,
+                                                           runnable=self.runnable, sim_open=self.sim_open))
+                if path == "/api/analyses/stop":
+                    return self._json(analyses_actions.stop(self.root))
+                if path == "/api/analyses/settings":
+                    analyses_actions.save_settings(self.root, body, apply_schedule=self.apply_schedule, runnable=self.runnable)
+                    return self._json(analyses_view.build(self.root, replays=self.list_replays(),
+                                                          can_run=analyses_actions.can_run() if self.runnable is None else self.runnable))
+            except analyses_actions.ActionError as e:
+                return self._error(e.status, str(e))
+            return self._error(404, "adresse inconnue")
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def _race(self, race_id: str):
+        folder = self.root / "courses" / race_id
+        if not RACE_ID.match(race_id) or not folder.is_dir():
+            return self._error(404, f"course inconnue : {race_id}")
+        try:
+            body = self.cache.get(folder, self.root)
+        except FileNotFoundError:
+            return self._error(404, f"données de la course absentes : {race_id}")
+        except FormatError as e:
+            return self._error(422, str(e))
+        accepts_gzip = "gzip" in (self.headers.get("Accept-Encoding") or "")
+        if not accepts_gzip:
+            body = gzip.decompress(body)
+        extra = {"Cache-Control": "no-store", **({"Content-Encoding": "gzip"} if accepts_gzip else {})}
+        self._headers(200, "application/json; charset=utf-8", len(body), extra)
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _week(self, key: str):
+        if not WEEK_KEY.match(key):
+            return self._error(404, f"semaine inconnue : {key}")
+        try:
+            view = week_view.build(self.root, key)
+        except FormatError as e:
+            return self._error(422, str(e))
+        if view is None:
+            return self._error(404, f"semaine inconnue : {key}")
+        self._json(view)
+
+    def _inside(self, base: Path, rel: str) -> Path | None:
+        try:
+            target = (base / rel).resolve()
+            target.relative_to(base.resolve())
+        except (ValueError, OSError):
+            return None
+        return target if target.is_file() else None
+
+    def _media(self, rel: str):
+        target = self._inside(self.root, rel)
+        if target is None or target.suffix.lower() not in MEDIA_TYPES:
+            return self._error(404, "vidéo introuvable")
+        self._file(target, MEDIA_TYPES[target.suffix.lower()])
+
+    def _static(self, path: str):
+        if not (self.dist / "index.html").is_file():
+            return self._error(404, "interface non construite : lancer « npm run build » dans app/")
+        target = self._inside(self.dist, path.lstrip("/")) or (self.dist / "index.html")
+        self._file(target, mimetypes.guess_type(target.name)[0] or "application/octet-stream")
+
+    def _file(self, target: Path, content_type: str):
+        """Fichier entier, ou le morceau demandé (en-tête Range) : c'est ce qui permet au lecteur
+        vidéo d'avancer directement à un instant sans tout télécharger."""
+        size = target.stat().st_size
+        start, end, status = 0, size - 1, 200
+        m = re.match(r"bytes=(\d*)-(\d*)$", self.headers.get("Range") or "")
+        if m and (m.group(1) or m.group(2)):
+            if m.group(1):
+                start = int(m.group(1))
+                end = min(int(m.group(2)), size - 1) if m.group(2) else size - 1
+            else:
+                start = max(0, size - int(m.group(2)))
+            if start > end or start >= size:
+                self._headers(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE, content_type, 0,
+                              {"Content-Range": f"bytes */{size}"})
+                return
+            status = 206
+        extra = {"Accept-Ranges": "bytes"}
+        if status == 206:
+            extra["Content-Range"] = f"bytes {start}-{end}/{size}"
+        self._headers(status, content_type, end - start + 1, extra)
+        if self.command == "HEAD":
+            return
+        with open(target, "rb") as f:
+            f.seek(start)
+            left = end - start + 1
+            while left > 0:
+                chunk = f.read(min(CHUNK, left))
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                left -= len(chunk)
+
+
+def make_server(root: Path, port: int, dist: Path = APP_DIST, **actions) -> ThreadingHTTPServer:
+    """Serveur prêt à tourner (port 0 : un port libre, pour les tests).
+    `actions` remplace ce que fait la page Analyses (list_replays, spawn, apply_schedule, runnable, sim_open)."""
+    handler = type("BoundHandler", (Handler,), {"root": Path(root), "dist": Path(dist), "cache": _Cache(),
+                                                **{k: staticmethod(v) if callable(v) else v for k, v in actions.items()}})
+    server = ThreadingHTTPServer(("127.0.0.1", port), handler)
+    server.daemon_threads = True
+    return server
+
+
+def main(argv=None) -> int:
+    cfg = config()
+    p = argparse.ArgumentParser(description="Serveur local de l'appli : données et vidéos de iRacingRetro/.")
+    p.add_argument("--port", type=int, default=cfg.appli.port, help=f"port d'écoute (défaut : {cfg.appli.port})")
+    p.add_argument("--dossier", type=Path, default=cfg.sorties, help="dossier iRacingRetro/ à servir")
+    a = p.parse_args(argv)
+    try:
+        server = make_server(a.dossier, a.port)
+    except OSError as e:
+        print(f"Impossible d'écouter sur le port {a.port} : {e}", file=sys.stderr)
+        return 1
+    print(f"Appli : http://127.0.0.1:{server.server_address[1]}  (données : {a.dossier}). Ctrl+C pour arrêter.")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

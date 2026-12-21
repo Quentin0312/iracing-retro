@@ -1,0 +1,405 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retrospectives/docs/schemas/events.schema.json",
+  "title": "Événements de ma course (events.json)",
+  "description": "Écrit par la brique iretro.events. Voir docs/format-events.md.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "iretro.events"
+    },
+    "version": {
+      "type": "string",
+      "description": "« majeur.mineur » ; version courante 1.5"
+    },
+    "iracing": {
+      "$ref": "#/$defs/iracing"
+    },
+    "sources": {
+      "type": "array",
+      "description": "Données qui ont servi : replay (toujours), telemetry (télémétrie de ma voiture), iracing (verdict d'iRacing tour par tour)",
+      "items": {
+        "enum": [
+          "replay",
+          "telemetry",
+          "iracing",
+          "analyse"
+        ]
+      }
+    },
+    "settings": {
+      "type": "object",
+      "description": "Seuils de la détection utilisés pour ce fichier"
+    },
+    "player": {
+      "$ref": "#/$defs/car"
+    },
+    "race": {
+      "type": "object",
+      "properties": {
+        "start_s": {
+          "type": "number"
+        },
+        "checkered_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "finish_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "laps": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "ref_lap_s": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "start_s",
+        "checkered_s",
+        "finish_s",
+        "laps",
+        "ref_lap_s"
+      ]
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/event"
+      }
+    },
+    "pit_stops": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "car_idx": {
+            "type": "integer"
+          },
+          "entry_s": {
+            "type": "number"
+          },
+          "exit_s": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "car_idx",
+          "entry_s",
+          "exit_s"
+        ]
+      }
+    },
+    "laps": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "Mes tours complets : pression, part du tour gênée, tour à l'air libre (null dans un fichier antérieur à 1.4)",
+      "items": {
+        "type": "object",
+        "properties": {
+          "n": {
+            "type": "integer"
+          },
+          "start_s": {
+            "type": "number"
+          },
+          "end_s": {
+            "type": "number"
+          },
+          "pit": {
+            "type": "boolean"
+          },
+          "first_lap": {
+            "type": "boolean"
+          },
+          "pressing_share": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "pressed_share": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "pressing": {
+            "type": "boolean"
+          },
+          "pressed": {
+            "type": "boolean"
+          },
+          "disturbed_share": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "clear_air": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "n",
+          "start_s",
+          "end_s",
+          "pit",
+          "first_lap",
+          "pressing_share",
+          "pressed_share",
+          "pressing",
+          "pressed",
+          "disturbed_share",
+          "clear_air"
+        ]
+      }
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "iracing",
+    "sources",
+    "settings",
+    "player",
+    "race",
+    "events",
+    "pit_stops",
+    "laps"
+  ],
+  "$defs": {
+    "iracing": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "enum": [
+            "WeekendInfo",
+            "installation",
+            null
+          ]
+        },
+        "build": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sdk": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "source",
+        "build",
+        "sdk"
+      ]
+    },
+    "car": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "car_idx": {
+          "type": "integer"
+        },
+        "name": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ]
+        },
+        "car_number": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "car_idx"
+      ]
+    },
+    "event": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^e[0-9]+$"
+        },
+        "kind": {
+          "type": "string",
+          "description": "Un de : start, overtake, overtaken, battle, attack, defense, side_by_side, mistake, off_track, incident, avoidance, nearby_incident, close_finish, pit_exit (liste ouverte : un nouveau type est une version mineure)"
+        },
+        "start_s": {
+          "type": "number"
+        },
+        "end_s": {
+          "type": "number"
+        },
+        "peak_s": {
+          "type": "number"
+        },
+        "lap": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "score": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "opponent": {
+          "$ref": "#/$defs/car"
+        },
+        "position_before": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "position_after": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "details": {
+          "type": "object"
+        },
+        "key_windows": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "my_reaction": {
+          "enum": [
+            "none",
+            "reaction",
+            "contact",
+            null
+          ],
+          "description": "Ma réaction à l'incident d'une autre voiture ; null si l'événement n'en est pas né"
+        },
+        "cost_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Temps perdu face à mes autres tours au même endroit"
+        },
+        "caused_by": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^e[0-9]+$",
+          "description": "id de l'événement cause ; un événement causé se montre dans sa cause"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "replay",
+              "telemetry",
+              "iracing",
+              "analyse"
+            ]
+          },
+          "description": "D'où vient le jugement"
+        },
+        "corner": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Virage de l'analyse de performance (V4), pour une attaque ou une défense"
+        },
+        "confidence": {
+          "enum": [
+            "measured",
+            "probable"
+          ],
+          "description": "probable : déduit (attaque, défense), pas mesuré"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^e[0-9]+$"
+          },
+          "description": "Moments d'une bataille (attaque, défense, côte à côte)"
+        },
+        "counted": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Dépassement fait ou subi : compte-t-il comme tel ; null pour les autres types"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "start_s",
+        "end_s",
+        "peak_s",
+        "lap",
+        "score",
+        "opponent",
+        "position_before",
+        "position_after",
+        "tags",
+        "details",
+        "key_windows",
+        "my_reaction",
+        "cost_s",
+        "caused_by",
+        "sources",
+        "corner",
+        "confidence",
+        "children",
+        "counted"
+      ]
+    }
+  }
+}

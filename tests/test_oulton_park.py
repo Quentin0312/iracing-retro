@@ -1,0 +1,140 @@
+"""Test de non-régression sur une vraie course : Oulton Park (19/12/2026).
+
+La trace du replay (tests/donnees/oulton_park/trace.jsonl.gz, 476 Ko, une
+trace 1.0 lue par le parcours du replay) et le verdict officiel d'iRacing tour par
+tour (iracing_laps.json, récupéré le 20/12/2026) passent par toute la chaîne de
+données, sans iRacing : détection des moments forts (seuil de score 25, celui
+de retro), extraction (course.json, positions) et analyse de performance. Le
+résultat est comparé à tests/donnees/oulton_park/attendu.json, relevé sur
+cette course et vérifié à l'œil sur la vidéo (15 moments, 7 clips, départ P3,
+arrivée P7, 7 virages, tour théorique 1:44.520, point fort au V4).
+
+Si un réglage de la détection ou de l'analyse change ce résultat, ce test
+échoue et dit quoi : c'est voulu. Quand le changement est le bon (après
+l'avoir regardé), régénérer la référence et la joindre à la PR, où son diff
+montre ce qui a changé :
+
+    IRETRO_MAJ_ATTENDU=1 python -m pytest tests/test_oulton_park.py
+
+Lancer : python -m pytest tests/test_oulton_park.py
+"""
+import json
+import os
+import shutil
+from pathlib import Path
+
+import pytest
+
+from iretro import course_data, highlights, perf, trace as tr
+from iretro.formats import MOMENTS, POSITIONS, read_json
+
+DONNEES = Path(__file__).resolve().parent / "donnees" / "oulton_park"
+ATTENDU = DONNEES / "attendu.json"
+SCORE_MIN = 25
+TOL_S = 1.0          # instants des moments et des clips
+TOL_TOUR_S = 0.002   # temps au tour
+TOL_PCT = 0.005      # bornes des virages (avancement sur le tour)
+
+
+def releve(root: Path) -> dict:
+    """Ce que la chaîne de données tire de la trace, réduit à ce qui compte."""
+    d = root / "courses" / "rf_1600_oulton_park8"
+    d.mkdir(parents=True)
+    shutil.copy(DONNEES / "trace.jsonl.gz", d / "trace.jsonl.gz")
+    shutil.copy(DONNEES / "iracing_laps.json", d / "iracing_laps.json")   # verdict officiel d'iRacing
+    detection = highlights.filter_score(highlights.detect(tr.load(d / "trace.jsonl.gz")), SCORE_MIN)
+    MOMENTS.write(d, detection)
+    c = course_data.extraire(d, say=lambda *_: None)
+    a = perf.analyser_dossier(d, root)
+    pos = POSITIONS.load(d)
+    me = c["pilote"]["car_idx"]
+    moi = next(v for v in c["voitures"] if v["car_idx"] == me)
+    return {
+        "moments": [{"type": m["type"], "tour": m["lap"], "pic_s": m["peak_s"], "score": m["score"],
+                     "adversaire": (m.get("opponent") or {}).get("car_number"),
+                     "position_avant": m["position_before"], "position_apres": m["position_after"]}
+                    for m in detection["moments"]],
+        "clips": [{"id": k["id"], "debut_s": k["start_s"], "fin_s": k["end_s"], "moments": k["moments"]}
+                  for k in detection["clips"]],
+        "moments_ecartes": sum(1 for m in c["moments"] if not m["retenu"]),
+        "resultat": {k: c["resultat"][k] for k in ("grille", "arrivee", "tours", "tours_course",
+                                                   "meilleur_tour_s", "tour_theorique_s")},
+        "mes_positions_par_tour": [t["position"] for t in moi["tours"]],
+        # tours propres de chaque voiture, jugés comme iRacing (iracing_laps.json)
+        "tours_propres": {str(v["car_idx"]): [t["n"] for t in v["tours"] if t["propre"]] for v in c["voitures"]},
+        "mes_incidents": c["resultat"]["incidents"],
+        "arrivees": {str(v["car_idx"]): v["arrivee"] for v in c["voitures"]},
+        "positions": {"echantillons": len(pos["t"]), "voitures": len(pos["voitures"]),
+                      "ma_distance_finale": round(max(x for x in pos["voitures"][str(me)]["distance"] if x is not None), 3)},
+        "perf": {
+            "virages": [[v["id"], v["debut_pct"], v["fin_pct"]] for v in a["decoupage"]["virages"]],
+            "tours_propres": a["resume"]["tours_propres"],
+            "meilleur_tour_s": a["resume"]["meilleur_tour_s"],
+            "tour_theorique_s": a["resume"]["tour_theorique_s"],
+            "pilotes_compares": len(a["voitures"]),
+            "points_forts": a["comparaison"]["points_forts"],
+            "points_faibles": a["comparaison"]["points_faibles"],
+        },
+    }
+
+
+@pytest.fixture(scope="module")
+def obtenu(tmp_path_factory):
+    doc = releve(tmp_path_factory.mktemp("oulton"))
+    if os.environ.get("IRETRO_MAJ_ATTENDU") == "1":
+        ATTENDU.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    return doc
+
+
+@pytest.fixture(scope="module")
+def attendu():
+    return read_json(ATTENDU)
+
+
+def test_la_trace_est_une_vraie_course_ancienne():
+    header, rows, _ = tr.read_raw(DONNEES / "trace.jsonl.gz")
+    assert "format" not in header and len(rows) > 2900   # trace 1.0, lue telle quelle
+    assert header["session"]["WeekendInfo"]["TrackDisplayName"].startswith("Oulton Park")
+
+
+def test_moments_forts(obtenu, attendu):
+    got, exp = obtenu["moments"], attendu["moments"]
+    cle = lambda m: (m["type"], m["tour"], m["adversaire"])  # noqa: E731
+    manquants = [m for m in exp if not any(cle(m) == cle(g) and abs(g["pic_s"] - m["pic_s"]) <= TOL_S for g in got)]
+    nouveaux = [g for g in got if not any(cle(m) == cle(g) and abs(g["pic_s"] - m["pic_s"]) <= TOL_S for m in exp)]
+    assert not manquants and not nouveaux, f"moments disparus : {manquants}\nmoments apparus : {nouveaux}"
+    for g, m in zip(sorted(got, key=lambda x: (x["pic_s"], x["type"])), sorted(exp, key=lambda x: (x["pic_s"], x["type"]))):
+        assert (g["score"], g["position_avant"], g["position_apres"]) == (m["score"], m["position_avant"], m["position_apres"]), m
+
+
+def test_clips(obtenu, attendu):
+    got, exp = obtenu["clips"], attendu["clips"]
+    assert [k["id"] for k in got] == [k["id"] for k in exp]
+    for g, m in zip(got, exp):
+        assert abs(g["debut_s"] - m["debut_s"]) <= TOL_S and abs(g["fin_s"] - m["fin_s"]) <= TOL_S, m["id"]
+        assert g["moments"] == m["moments"], m["id"]
+    assert obtenu["moments_ecartes"] == attendu["moments_ecartes"]
+
+
+def test_resultat_et_positions(obtenu, attendu):
+    r, e = obtenu["resultat"], attendu["resultat"]
+    assert (r["grille"], r["arrivee"], r["tours"], r["tours_course"]) == (e["grille"], e["arrivee"], e["tours"], e["tours_course"])
+    assert (r["grille"], r["arrivee"]) == (3, 7)                    # vu sur la vidéo et dans les résultats d'iRacing
+    for k in ("meilleur_tour_s", "tour_theorique_s"):
+        assert abs(r[k] - e[k]) <= TOL_TOUR_S, k
+    assert obtenu["mes_positions_par_tour"] == attendu["mes_positions_par_tour"]
+    assert obtenu["tours_propres"] == attendu["tours_propres"]
+    assert obtenu["mes_incidents"] == attendu["mes_incidents"] == 7   # résultats officiels (le replay disait 0)
+    assert obtenu["arrivees"] == attendu["arrivees"]
+    assert obtenu["positions"] == attendu["positions"]
+
+
+def test_analyse_de_performance(obtenu, attendu):
+    p, e = obtenu["perf"], attendu["perf"]
+    assert [v[0] for v in p["virages"]] == [v[0] for v in e["virages"]]
+    for g, m in zip(p["virages"], e["virages"]):
+        assert abs(g[1] - m[1]) <= TOL_PCT and abs(g[2] - m[2]) <= TOL_PCT, m[0]
+    assert abs(p["tour_theorique_s"] - e["tour_theorique_s"]) <= TOL_TOUR_S
+    assert abs(p["meilleur_tour_s"] - e["meilleur_tour_s"]) <= TOL_TOUR_S
+    assert (p["tours_propres"], p["pilotes_compares"]) == (e["tours_propres"], e["pilotes_compares"])
+    assert (p["points_forts"], p["points_faibles"]) == (e["points_forts"], e["points_faibles"])

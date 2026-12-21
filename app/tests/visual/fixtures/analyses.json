@@ -1,0 +1,115 @@
+{
+ "format": "iretro.analyses-view",
+ "version": "1.2",
+ "generated_at": "2026-12-20T20:30:00",
+ "can_run": true,
+ "disk": {
+  "free_gb": 1712.4,
+  "races_left": 812
+ },
+ "running": {
+  "id": "rf_1600_oulton_park9",
+  "track": "Oulton Park",
+  "date": "2026-12-20T19:20:00",
+  "progress": 0.58,
+  "step": {"id": "capture", "index": 2, "count": 6},
+  "ready_at": "2026-12-20T20:36:00",
+  "stopping": false
+ },
+ "queue": [
+  {
+   "id": "rf_1600_oulton_park10",
+   "file": "rf_1600_oulton_park10.rpy",
+   "track": "Oulton Park",
+   "date": "2026-12-20T20:05:00",
+   "ready_at": "2026-12-21T00:35:00"
+  },
+  {
+   "id": "rf_1600_oulton_park11",
+   "file": "rf_1600_oulton_park11.rpy",
+   "track": "Oulton Park",
+   "date": "2026-12-20T20:50:00",
+   "ready_at": "2026-12-21T01:10:00"
+  }
+ ],
+ "auto": {
+  "nightly": true,
+  "time": "00:00",
+  "shutdown": true,
+  "next_run": "2026-12-21T00:00:00",
+  "ready_at": "2026-12-21T01:45:00"
+ },
+ "history": [
+  {
+   "night": "2026-12-19",
+   "races": [
+    {
+     "id": "rf_1600_oulton_park2",
+     "track": "Oulton Park",
+     "date": "2026-12-19T14:13:05",
+     "status": "ready"
+    },
+    {
+     "id": "rf_1600_oulton_park3",
+     "track": "Oulton Park",
+     "date": "2026-12-19T14:48:27",
+     "status": "ready"
+    },
+    {
+     "id": "rf_1600_oulton_park4",
+     "track": "Oulton Park",
+     "date": "2026-12-19T15:43:04",
+     "status": "ready"
+    },
+    {
+     "id": "rf_1600_oulton_park5",
+     "track": "Oulton Park",
+     "date": "2026-12-19T16:14:05",
+     "status": "ready"
+    },
+    {
+     "id": "rf_1600_oulton_park6",
+     "track": "Oulton Park",
+     "date": "2026-12-19T16:42:23",
+     "status": "ready"
+    },
+    {
+     "id": "rf_1600_oulton_park7",
+     "track": "Oulton Park",
+     "date": "2026-12-19T17:12:04",
+     "status": "ready"
+    },
+    {
+     "id": "rf_1600_oulton_park8",
+     "track": "Oulton Park",
+     "date": "2026-12-19T17:40:18",
+     "status": "ready"
+    }
+   ]
+  },
+  {
+   "night": "2026-12-17",
+   "races": [
+    {
+     "id": "rf_1600_oulton_park",
+     "track": "Oulton Park",
+     "date": "2026-12-16T22:25:16",
+     "status": "failed",
+     "reason": "filming",
+     "will_retry": true
+    }
+   ]
+  },
+  {
+   "night": "2026-12-16",
+   "races": [
+    {
+     "id": "rf_1600_oulton_park",
+     "track": "Oulton Park",
+     "date": "2026-12-16T22:25:16",
+     "status": "ready"
+    }
+   ]
+  }
+ ]
+}

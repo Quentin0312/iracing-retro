@@ -1,0 +1,118 @@
+"""Le verdict d'iRacing tour par tour qualifie mes fautes (règle 3 de la conception du 20/12/2026).
+
+Le replay trouve le moment (où, quand, combien de temps perdu) ; iRacing dit ce que c'était, pour
+le tour où il a eu lieu (`iracing_laps.json`, brique `iracing_laps`) :
+
+- contact avec une voiture, contact avec le mur ou un objet, perte de contrôle : incident ;
+- sortie de piste seule : sortie de piste ;
+- rien de noté : erreur (je perds du temps seul, sans sortir).
+
+Le verdict est par tour, pas par moment : avec plusieurs fautes dans le même tour, il qualifie la
+plus grave (score le plus haut) ; les autres gardent le jugement du replay, sauf dans un tour où
+iRacing n'a rien noté (toutes deviennent des erreurs). Sans verdict pour le tour (fichier absent,
+tour non rapproché), le jugement du replay reste.
+
+Un contact avec une voiture noté par iRacing dans mon tour et dans le sien, au moment où je passe
+son incident, est un contact (règle 1, heuristique) : ma réaction devient `contact`.
+
+Bibliothèque standard seulement : tourne sous Windows et Linux, sans iRacing.
+"""
+from __future__ import annotations
+
+from .. import compat
+from ..iracing_laps import INCIDENT_EVENTS, for_race, lap_ending_at
+from ..trace import Trace
+from . import reaction
+
+MY_FAULTS = ("incident", "off_track", "mistake")   # mes fautes : incident, sortie de piste, erreur (Vocabulaire)
+CONTACT_EVENTS = ("contact", "car_contact", "lost_control")   # incident au sens d'iRacing (Vocabulaire)
+TYPE_OF_VERDICT = {"incident": "incident", "off_track": "off_track", "nothing": "mistake"}
+
+
+def laps_of_car(trace: Trace, doc: dict | None, car: int) -> list[tuple[float, float, dict]]:
+    """Les tours d'une voiture dans le replay, chacun avec son verdict d'iRacing : (début, fin, tour).
+    Rapprochés par l'heure du passage de la ligne, comme l'extraction (`iracing_laps.lap_ending_at`)."""
+    official = for_race(doc, trace.subsession_id).get(compat.to_int((trace.drivers.get(car) or {}).get("UserID")))
+    if not official:
+        return []
+    out, prev = [], float("-inf")
+    last = max((x for x in trace.dist[car] if x is not None), default=0.0)
+    for n in range(1, int(last) + 1):
+        t1 = trace.time_at_dist(car, float(n))
+        if t1 is None:
+            continue
+        lap = lap_ending_at(official["laps"], t1)
+        if lap is not None:
+            out.append((prev, t1, lap))
+        prev = t1
+    return out
+
+
+def lap_at(laps: list[tuple[float, float, dict]], time_s: float) -> dict | None:
+    return next((lap for a, b, lap in laps if a < time_s <= b), None)
+
+
+def noted(lap: dict) -> list[str]:
+    return [e for e in lap.get("events") or [] if e in INCIDENT_EVENTS]
+
+
+def verdict_of(lap: dict) -> str:
+    events = noted(lap)
+    if any(e in CONTACT_EVENTS for e in events):
+        return "incident"
+    return "off_track" if "off_track" in events else "nothing"
+
+
+def _judged(e, lap: dict) -> None:
+    e.evidence["iracing_events"] = noted(lap)
+    if "iracing" not in e.sources:
+        e.sources.append("iracing")
+
+
+def qualify_contacts(trace: Trace, events: list, doc: dict | None) -> bool:
+    """Contact noté par iRacing (heuristique : le verdict est par tour, il ne dit ni avec qui ni
+    quand) : quand je passe l'incident d'une voiture, un contact voiture noté dans mon tour et dans
+    le sien, sans autre faute de ma part dans mon tour qui l'expliquerait, est un contact entre
+    nous (règle 1). À appliquer avant `detection.link_causes`, qui recopie la réaction de l'incident
+    sur ses conséquences. Vrai si le verdict a servi."""
+    mine = laps_of_car(trace, doc, trace.player)
+    if not mine:
+        return False
+    faults = [e for e in events if e.type in MY_FAULTS]
+    for e in events:
+        if e.my_reaction == reaction.CONTACT or e.opponent is None or not e.incident_window:
+            continue
+        a = e.incident_window[0]
+        lap = lap_at(mine, a)
+        theirs = lap_at(laps_of_car(trace, doc, e.opponent), a)
+        if lap is None or theirs is None or "car_contact" not in noted(lap) or "car_contact" not in noted(theirs):
+            continue
+        if any(lap_at(mine, f.peak_s) is lap and f.opponent not in (None, e.opponent) for f in faults):
+            continue   # mon contact du tour est déjà celui d'une autre de mes fautes, avec une autre voiture
+        e.my_reaction = reaction.CONTACT
+        _judged(e, lap)
+    return True
+
+
+def qualify_faults(trace: Trace, events: list, doc: dict | None) -> bool:
+    """Le type de mes fautes selon le verdict d'iRacing de leur tour (en place). Vrai s'il a servi."""
+    mine = laps_of_car(trace, doc, trace.player)
+    if not mine:
+        return False
+    groups: dict[int, list] = {}
+    for e in events:
+        lap = lap_at(mine, e.peak_s) if e.type in MY_FAULTS else None
+        if lap is not None:
+            groups.setdefault(id(lap), []).append((lap, e))
+    for group in groups.values():
+        lap = group[0][0]
+        v = verdict_of(lap)
+        worst = max(group, key=lambda x: x[1].score)[1]
+        for _, e in group:
+            if not (e is worst or v == "nothing"):
+                continue   # le verdict du tour qualifie la plus grave ; les autres gardent le replay
+            if TYPE_OF_VERDICT[v] != e.type:
+                e.iracing_type = TYPE_OF_VERDICT[v]
+                e.evidence["replay_kind"] = e.type
+            _judged(e, lap)
+    return True

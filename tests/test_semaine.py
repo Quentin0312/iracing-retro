@@ -1,0 +1,308 @@
+"""Tests du bilan de la semaine (iretro/semaine), sur la semaine synthétique
+(iretro/semaine/synthetique.py : 3 courses où je progresse, V3 faible, V5 fort),
+et des enchaînements et de la progression ajoutés à iretro.perf.
+
+Lancer : python -m pytest tests
+"""
+import json
+import os
+
+import pytest
+
+from iretro import perf, semaine
+from iretro.perf import analyse, progression
+from iretro.semaine import calculs, donnees, synthetique
+from iretro.semaine.__main__ import main as semaine_main
+
+CLE = synthetique.CLE
+
+
+@pytest.fixture(scope="module")
+def sem(tmp_path_factory):
+    racine = tmp_path_factory.mktemp("semaine")
+    synthetique.ecrire(racine)
+    doc = semaine.calculer(racine, CLE)
+    return racine, doc
+
+
+def test_regroupement_par_semaine(sem, tmp_path):
+    racine, doc = sem
+    assert semaine.lister(racine) == {CLE: ["semaine_synth_1", "semaine_synth_2", "semaine_synth_3"]}
+    assert semaine.cle_de(racine / "courses" / "semaine_synth_2") == CLE
+    assert doc["semaine"]["nb_courses"] == 3 and doc["avertissements"] == []
+    # course hors saison : semaine ISO du calendrier
+    assert donnees.cle_semaine({"date": "2026-12-19T17:40:18", "circuit": {"id": 1}, "voiture": {"id": 2}}) \
+        == "2026-W51_1-2"
+
+
+def test_carte_des_virages(sem):
+    _, doc = sem
+    par = {v["id"]: v for v in doc["carte"]["virages"]}
+    assert len(par) == 7 and all(v["carte"] for v in par.values())
+    assert par["V3"]["couleur"] == "rouge" and par["V3"]["intensite"] == 1.0
+    assert par["V5"]["couleur"] == "vert"
+    assert par["V3"]["passages_propres"] == 21                     # 7 par course (pas le tour 1)
+    assert par["V4"]["passages_propres"] == 18                     # et pas la sortie de piste au V4 du tour 4
+    for v in par.values():
+        assert v["perte_par_tour_s"] == pytest.approx(v["perte_moyenne_s"] + max(0, v["ecart_a_rythme_egal_s"]),
+                                                      abs=0.002)
+    assert doc["carte"]["trace"] == "courses/semaine_synth_3/circuit.json"
+
+
+def test_passages_du_meilleur_au_pire(sem):
+    _, doc = sem
+    ps = doc["passages"]["V3"]
+    propres = [p for p in ps if p["propre"]]
+    assert [p["temps_s"] for p in propres] == sorted(p["temps_s"] for p in propres)
+    assert ps.index(propres[-1]) < ps.index(next(p for p in ps if not p["propre"])), "propres d'abord"
+    assert {p["course"] for p in ps} == {"semaine_synth_1", "semaine_synth_2", "semaine_synth_3"}
+    assert propres[0]["rang"] == 1 and propres[0]["ecart_meilleur_s"] == 0
+    assert doc["carte"]["virages"][2]["meilleur_passage"] == propres[0]["id"]
+    assert doc["carte"]["virages"][2]["pire_passage"] == propres[-1]["id"]
+    v = propres[0]["videos"][0]
+    assert v["fichier"].startswith(f"courses/{propres[0]['course']}/")
+    assert v["debut_video_s"] == pytest.approx(propres[0]["debut_s"] - 12.0, abs=0.001)
+
+
+def test_moi_face_aux_autres(sem):
+    _, doc = sem
+    c = doc["comparaison"]
+    assert c["points_faibles"] == ["V3"] and c["points_forts"] == ["V5"]
+    v5 = next(e for e in c["virages"] if e["virage"] == "V5")
+    assert v5["courses"] == 3 and len(v5["par_course"]) == 3 and v5["plus_rapide_que"] == 100.0
+    assert v5["meilleur_semaine_pilote"] == "Léo Leader"
+
+
+def test_evolution_et_progression(sem):
+    _, doc = sem
+    evo = doc["evolution"]
+    meilleurs = [e["meilleur_tour_s"] for e in evo["courses"]]
+    assert meilleurs == sorted(meilleurs, reverse=True), "je progresse d'une course à l'autre"
+    assert evo["tendance"]["gain_s"] == pytest.approx(meilleurs[0] - meilleurs[-1], abs=0.001)
+    ctx = evo["courses"][0]["contexte"]
+    assert ctx["mes_incidents"] == 4 and ctx["piste_c"] == 25 and ctx["partants"] == 8
+    assert "irating" not in json.dumps(doc).lower()
+    p = doc["progression"]
+    assert p["tour"]["sens"] == "progres" and p["tour"]["tendance_s_par_course"] < 0
+    assert p["plus_grand_progres"] is not None and p["plus_grand_recul"] is None
+    assert len(p["virages"]) == 7 and len(p["enchainements"]) == 14
+
+
+def test_enchainements(sem):
+    _, doc = sem
+    e = doc["enchainements"]
+    assert len(e["liste"]) == 14                                   # 7 suites de 2 et 7 de 3 virages
+    assert "V5" in next(x for x in e["liste"] if x["id"] == e["meilleur"])["virages"]
+    assert "V3" in next(x for x in e["liste"] if x["id"] == e["a_travailler"])["virages"]
+    for x in e["liste"]:
+        assert x["perte_enchainement_s"] >= -0.002, "un passage continu ne bat pas la somme des meilleurs"
+
+
+def test_zones_de_depassement(sem):
+    _, doc = sem
+    d = doc["depassements"]
+    assert d["gagnes"] == 4 and d["perdus"] == 1 and d["non_places"] == 0
+    par = {v["virage"]: v for v in d["virages"]}
+    assert par["V5"]["gagnes"] == 4 and par["V3"]["perdus"] == 1
+    for x in d["liste"]:
+        assert x["carte"] is not None and x["videos"]
+        apex = next(v["apex_pct"] for v in doc["carte"]["virages"] if v["id"] == x["virage"])
+        assert abs(x["pct"] - apex) < 0.01
+
+
+def test_faits_et_action(sem):
+    _, doc = sem
+    f = {x["id"]: x for x in doc["faits"]}
+    assert f["volume"]["valeurs"]["tours"] == 24 and f["volume"]["valeurs"]["km"] == 96.0
+    assert f["course_la_plus_propre"]["valeurs"]["course"] == "semaine_synth_2"
+    assert f["pire_virage"]["valeurs"]["virage"] == "V3"
+    assert f["meilleur_virage"]["valeurs"]["virage"] == "V5"
+    assert f["meilleur_tour"]["valeurs"]["course"] == "semaine_synth_3" and f["meilleur_tour"]["videos"]
+    assert {"progression", "meilleur_enchainement", "virage_en_progres", "places"} <= set(f)
+    a = doc["action_de_la_semaine"]
+    assert a["id"] == "semaine_synth_2/m06" and f["action_de_la_semaine"]["videos"]
+
+
+def test_montage_de_la_semaine(sem):
+    _, doc = sem
+    m = doc["montage"]
+    ms = m["moments"]
+    assert ms and m["duree_s"] <= calculs.MONTAGE_MAX_S and len(ms) <= calculs.MONTAGE_MAX_MOMENTS
+    assert sum(x["action_de_la_semaine"] for x in ms) == 1
+    assert sum(x["type"] == "depart" for x in ms) == 1
+    for t in {x["type"] for x in ms}:
+        assert sum(x["type"] == t for x in ms) <= 2
+    assert [(x["date"], x["debut_s"]) for x in ms] == sorted((x["date"], x["debut_s"]) for x in ms)
+    for x in ms:
+        assert x["video"] and x["duree_s"] <= calculs.MOMENT_LONG_S + 0.01
+        assert x["video"]["fin_video_s"] - x["video"]["debut_video_s"] == pytest.approx(x["duree_s"], abs=0.002)
+    for a in ms:
+        for b in ms:
+            if a is not b and a["course"] == b["course"]:
+                assert a["fin_s"] <= b["debut_s"] or b["fin_s"] <= a["debut_s"]
+
+
+def test_decoupage_different_ecarte(sem, tmp_path):
+    racine, _ = sem
+    import shutil
+    r2 = tmp_path / "r"
+    shutil.copytree(racine / "courses", r2 / "courses")
+    a = json.loads((r2 / "courses/semaine_synth_1/analyse.json").read_text(encoding="utf-8"))
+    a["decoupage"]["virages"][1]["debut_pct"] += 0.01
+    (r2 / "courses/semaine_synth_1/analyse.json").write_text(json.dumps(a), encoding="utf-8")
+    os.remove(r2 / "courses/semaine_synth_2/analyse.json")
+    doc = semaine.calculer(r2, CLE, ecrire=False)
+    assert [c["virages"] for c in doc["calcul"]["courses"]] == [False, False, True]
+    assert len(doc["avertissements"]) == 2
+    assert len(doc["evolution"]["courses"]) == 3, "l'évolution garde toutes les courses"
+    assert {p["course"] for p in doc["passages"]["V1"]} == {"semaine_synth_3"}
+    # --analyser recalcule les analyses manquantes
+    doc = semaine.calculer(r2, CLE, ecrire=False, analyser=True)
+    assert doc["calcul"]["courses"][1]["virages"]
+
+
+def test_fichier_relu_et_a_jour(sem):
+    racine, doc = sem
+    relu = semaine.charger(racine, CLE)
+    assert relu["format"] == "iretro.semaine" and relu["faits"] == doc["faits"]
+    assert semaine.a_jour(racine, CLE)
+    out = semaine.chemin(racine, CLE)
+    vieux = (racine / "courses/semaine_synth_2/analyse.json").stat().st_mtime - 5
+    os.utime(out, (vieux, vieux))                  # une analyse plus récente que le bilan
+    assert not semaine.a_jour(racine, CLE)
+    assert semaine_main(["--racine", str(racine), "--tout"]) == 0 and semaine.a_jour(racine, CLE)
+    assert semaine_main(["--racine", str(racine), "--derniere"]) == 0
+    assert semaine_main(["--racine", str(racine), "inconnue"]) == 1
+
+
+# ---------------------------------------------------------------- iretro.perf : enchaînements et progression
+
+def test_sequences_de_virages():
+    assert analyse.sequences(3) == [(0, 1), (1, 2), (2, 0)]        # pas de suite de 3 sur 3 virages : c'est le tour
+    assert (6, 0, 1) in analyse.sequences(7)
+
+
+def test_enchainement_par_dessus_la_ligne():
+    p = lambda v, n, t, ok=True: {"virage": v, "tour": n, "temps_s": t, "debut_s": 0, "fin_s": 0, "propre": ok}  # noqa
+    passages = {2: [p("V1", 2, 10), p("V2", 2, 20), p("V3", 2, 30, ok=False)],
+                3: [p("V1", 3, 11), p("V2", 3, 21), p("V3", 3, 31)],
+                4: [p("V1", 4, 12), p("V2", 4, 22), p("V3", 4, 32, ok=False)]}
+    out = analyse.enchainements_voiture(passages, [(2, 0), (0, 1, 2), (1, 2, 0)])
+    assert [(f["tour"], f["temps_s"]) for f in out[0]] == [(3, 31 + 12)], "V3 du tour 3 puis V1 du tour 4"
+    assert [(f["tour"], f["temps_s"]) for f in out[1]] == [(3, 63.0)], "tours 2 et 4 : V3 pas propre"
+    assert [(f["tour"], f["temps_s"]) for f in out[2]] == [(3, 21 + 31 + 12)]
+
+
+def test_progression_pure():
+    a = lambda c, m: {"course": c, "resume": {"meilleur_tour_s": m, "tour_theorique_s": m - 1},  # noqa: E731
+                      "tours": [{"temps_s": m, "propre": True}],
+                      "virages": [{"virage": "V1", "median_s": m / 2, "meilleur_s": m / 2}]}
+    p = progression.progression([a("x", 62.0), a("y", 61.5), a("z", 61.0)])
+    assert p["tour"]["gain_s"] == 1.0 and p["tour"]["tendance_s_par_course"] == -0.5
+    assert p["virages"][0]["sens"] == "progres" and p["plus_grand_progres"] == "V1"
+    assert progression.progression([a("x", 62.0)])["tour"]["gain_s"] is None
+
+
+def test_analyse_en_version_1_1():
+    assert tuple(map(int, perf.VERSION.split("."))) >= (1, 1)   # enchainements depuis 1.1
+    assert analyse.LONGUEURS_ENCHAINEMENT == (2, 3)
+
+
+# ---------------------------------------------------------------- vue « La semaine » de l'appli
+
+
+def test_la_vue_de_la_semaine_et_sa_liste(sem):
+    """iretro.week_view : le bilan et le tracé, sans rien écrire ; la liste des semaines."""
+    import json as _json
+
+    from jsonschema import Draft202012Validator
+
+    from iretro import week_view
+    from iretro.formats import SCHEMAS_DIR
+
+    racine, _ = sem
+    schemas = {n: _json.loads((SCHEMAS_DIR / f"{n}.schema.json").read_text(encoding="utf-8"))
+               for n in ("week-view", "week-list", "semaine")}
+    fichier = semaine.chemin(racine, CLE)
+    avant = fichier.stat().st_mtime_ns
+    vue = _json.loads(_json.dumps(week_view.build(racine, CLE)))
+    assert fichier.stat().st_mtime_ns == avant
+    assert vue["key"] == CLE and vue["map"] is not None and len(vue["map"]["points"]) > 10
+    for erreurs in (Draft202012Validator(schemas["week-view"]).iter_errors(vue),
+                    Draft202012Validator(schemas["semaine"]).iter_errors(vue["week"])):
+        assert not list(erreurs)
+    liste = week_view.listing(racine)
+    assert Draft202012Validator(schemas["week-list"]).is_valid(liste)
+    assert [w["key"] for w in liste["weeks"]] == [CLE] and liste["weeks"][0]["races"] == 3
+    assert week_view.build(racine, "inconnue") is None
+
+
+def test_le_serveur_sert_la_liste_et_la_vue_de_la_semaine(sem, tmp_path):
+    import json as _json
+    import threading
+    import urllib.error
+    import urllib.request
+
+    from iretro import server
+
+    racine, _ = sem
+    srv = server.make_server(racine, 0, tmp_path)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        liste = _json.load(urllib.request.urlopen(f"{base}/api/weeks"))
+        assert [w["key"] for w in liste["weeks"]] == [CLE]
+        vue = _json.load(urllib.request.urlopen(f"{base}/api/weeks/{CLE}"))
+        assert vue["format"] == "iretro.week-view" and vue["week"]["cle"] == CLE
+        with pytest.raises(urllib.error.HTTPError) as erreur:
+            urllib.request.urlopen(f"{base}/api/weeks/inconnue")
+        assert erreur.value.code == 404
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+# ---------------------------------------------------------------- mes fautes et dépassements (1.1)
+
+def test_mes_fautes_et_depassements_qui_en_decoulent():
+    """Mes erreurs, sorties et incidents sont relevés avec leur place ; un dépassement garde les étiquettes
+    de la détection et sait s'il double une voiture dont j'ai évité l'incident (esquive)."""
+    m = synthetique._moment
+    adv = {"car_idx": 6, "name": "Søren Holm"}
+    autre = {"car_idx": 9, "name": "Mark Dawson"}
+    manifeste = {"date": "2026-12-19T17:40:18", "moments": [
+        m("m1", "incident_evite", "Incident évité", 379, 391, 381.1, 4, 76, adv),
+        m("m2", "depassement_gagne", "Dépassement", 374, 386, 382.2, 4, 60, adv, 3, 2, tags=["erreur_adverse"]),
+        m("m3", "depassement_gagne", "Dépassement", 400, 412, 404.0, 4, 60, autre, 2, 1, tags=["erreur_adverse"]),
+        m("m6", "incident_evite", "Incident évité", 377, 389, 381.0, 4, 70, autre),     # bien avant m3 : pas une esquive
+        m("m7", "depassement_gagne", "Dépassement", 381, 393, 387.5, 4, 60, adv, 2, 1, tags=["erreur_adverse"]),
+        m("m4", "sortie_piste", "Sortie de piste", 485, 510, 491.3, 5, 86, None, 1, 6, tags=["perte_de_controle"]),
+        m("m5", "depassement_perdu", "Dépassement subi", 485, 497, 493.4, 5, 50, adv, 1, 3, tags=["pendant_mon_incident"]),
+    ]}
+    c = donnees.CourseSemaine(id="r", dossier=None, manifeste=manifeste, analyse=None, circuit=None)
+    dep = {d["id"]: d for d in calculs.zones_de_depassement([c], set(), [])["liste"]}
+    assert dep["r/m2"]["avoided_incident"] and not dep["r/m3"]["avoided_incident"]
+    assert dep["r/m7"]["avoided_incident"], "je passe la voiture 6 s après le début de son incident : esquive"
+    assert dep["r/m5"]["tags"] == ["pendant_mon_incident"] and not dep["r/m5"]["avoided_incident"]
+    fautes = calculs.mes_erreurs([c], set(), [])["list"]
+    assert [(f["id"], f["type"], f["lap"], f["position_before"], f["position_after"]) for f in fautes] == \
+        [("r/m4", "sortie_piste", 5, 1, 6)]
+    assert fautes[0]["start_s"] == 485 and fautes[0]["peak_s"] == 491.3 and fautes[0]["map"] is None
+
+
+def test_bilan_1_0_complete_et_recalcule(sem):
+    """Un semaine.json 1.0 se relit (champs 1.1 à null) mais n'est plus « à jour » : l'appli le recalcule."""
+    from iretro.formats import SEMAINE
+    racine, doc = sem
+    vieux = json.loads(json.dumps(doc))
+    vieux["version"] = "1.0"
+    del vieux["mistakes"]
+    for d in vieux["depassements"]["liste"]:
+        del d["tags"], d["avoided_incident"]
+    relu = SEMAINE.check(vieux)
+    assert relu["mistakes"] is None and all(d["tags"] is None for d in relu["depassements"]["liste"])
+    from iretro.formats import write_json
+    write_json(semaine.chemin(racine, CLE), vieux)   # tel qu'un outil 1.0 l'aurait écrit
+    assert not semaine.a_jour(racine, CLE)
+    semaine.calculer(racine, CLE)
+    assert semaine.a_jour(racine, CLE)

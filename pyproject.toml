@@ -1,0 +1,31 @@
+# Réglages des outils de développement. Les dépendances restent dans requirements*.txt.
+[project]
+name = "iretro"
+description = "Rétrospectives de course iRacing : moments forts, montage, données, analyse"
+requires-python = ">=3.11"
+version = "0.1.0"
+license = "GPL-3.0-only"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = [
+    "windows: test qui ne peut tourner que sous Windows (sauté ailleurs)",
+    "iracing: test qui a besoin d'iRacing lancé (sauté sauf si IRETRO_IRACING=1)",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 130
+
+[tool.ruff.lint]
+# Règles qui attrapent de vrais bogues (noms inconnus, imports morts, pièges courants).
+# Le style (longueur de ligne, ordre des imports) n'est pas imposé pour ne pas créer
+# de conflits avec les branches en cours ; à durcir lors du rangement en briques.
+select = ["F", "E", "W", "B"]
+ignore = [
+    "E501",   # longueur de ligne
+    "E702",   # plusieurs instructions sur une ligne
+    "E741",   # noms d'une lettre (l, I, O)
+    "B905",   # zip() sans strict=
+]

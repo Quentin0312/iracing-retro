@@ -1,0 +1,59 @@
+# Formats de données : le contrat entre les briques
+
+Les briques (parcours du replay, détection, extraction, analyse, bilan de la semaine, appli) ne s'appellent pas entre elles : elles se passent des **fichiers**. Ces fichiers vivent des années (le replay, lui, devient illisible à la première mise à jour d'iRacing), donc chacun a un nom de format, une version, une page de documentation et un schéma JSON.
+
+Un seul module les connaît : **`iretro/formats/`**. Toute brique lit et écrit un fichier durable par lui, jamais avec son propre `json.loads` (un test le vérifie pour `perf` et `semaine`).
+
+```python
+from iretro.formats import COURSE, ANALYSE
+
+course = COURSE.load(dossier)     # FileNotFoundError si absent, FormatError si autre format ou version trop récente
+analyse = ANALYSE.read(dossier)   # None au lieu d'une erreur (pour lister sans qu'un fichier abîmé casse tout)
+ANALYSE.write(dossier, doc)       # écriture atomique, JSON standard (NaN → null), « format » et « version » posés en tête
+```
+
+`dossier` peut être le dossier qui contient le fichier ou le fichier lui-même.
+
+## Les formats
+
+| Format | Fichier (dans `iRacingRetro/`) | Version | Écrit par | Lu par | Page | Schéma |
+|---|---|---|---|---|---|---|
+| `iretro.trace` | `courses/<course>/trace.jsonl.gz` | 1.1 | parcours du replay | détection, extraction | [format-trace.md](format-trace.md) | [trace.schema.json](schemas/trace.schema.json) |
+| `iretro.moments` | `courses/<course>/moments.json` | 1.1 | détection | capture, plan de montage, extraction | [format-moments.md](format-moments.md) | [moments.schema.json](schemas/moments.schema.json) |
+| `iretro.iracing-laps` | `courses/<course>/iracing_laps.json` | 1.0 | `iretro.iracing_laps` (résultats officiels d'iRacing) | extraction, `iretro.events` | [format-iracing-laps.md](format-iracing-laps.md) | [iracing-laps.schema.json](schemas/iracing-laps.schema.json) |
+| `iretro.events` | `courses/<course>/events.json` | 1.5 | `iretro.events` (appelée par l'extraction, l'analyse de performance et la télémétrie) | appli et montage (étapes suivantes de la centralisation) | [format-events.md](format-events.md) | [events.schema.json](schemas/events.schema.json) |
+| `iretro.course` | `courses/<course>/course.json` | 1.3 | extraction | analyse, semaine, télémétrie, appli | [format-course.md](format-course.md) | [course.schema.json](schemas/course.schema.json) |
+| `iretro.positions` | `courses/<course>/positions.json.gz` | 1.1 | extraction | analyse, appli | [format-course.md](format-course.md#positionsjsongz) | [positions.schema.json](schemas/positions.schema.json) |
+| `iretro.circuit` | `courses/<course>/circuit.json` | 1.1 | extraction | analyse, semaine, appli | [format-course.md](format-course.md#circuitjson) | [circuit.schema.json](schemas/circuit.schema.json) |
+| `iretro.index` | `courses/index.json` | 1.2 | extraction | appli | [format-course.md](format-course.md#indexjson) | [index.schema.json](schemas/index.schema.json) |
+| `iretro.analyse` | `courses/<course>/analyse.json` | 1.2 | analyse de performance | semaine, télémétrie, `iretro.events`, appli | [format-analyse.md](format-analyse.md) | [analyse.schema.json](schemas/analyse.schema.json) |
+| `iretro.decoupage` | `circuits/<id>/decoupage.json` | 1.0 | analyse de performance | analyse, semaine | [format-analyse.md](format-analyse.md#découpage-en-virages) | [decoupage.schema.json](schemas/decoupage.schema.json) |
+| `iretro.semaine` | `semaines/<clé>/semaine.json` | 1.1 | bilan de la semaine | appli | [format-semaine.md](format-semaine.md) | [semaine.schema.json](schemas/semaine.schema.json) |
+| `iretro.telemetrie` | `courses/<course>/telemetrie.json.gz` | 1.0 | télémétrie (.ibt) | télémétrie, `iretro.events`, appli | [format-telemetrie.md](format-telemetrie.md#telemetriejsongz--les-voies-de-la-session-de-course) | [telemetrie.schema.json](schemas/telemetrie.schema.json) |
+| `iretro.pilotage` | `courses/<course>/pilotage.json` | 1.0 | télémétrie (.ibt) | appli | [format-telemetrie.md](format-telemetrie.md#pilotagejson--virage-par-virage) | [pilotage.schema.json](schemas/pilotage.schema.json) |
+| `iretro.analysis-settings` | `lot/analysis_settings.json` | 1.0 | serveur local (page Analyses) | serveur local, planification | [format-analyses.md](format-analyses.md) | [analysis-settings.schema.json](schemas/analysis-settings.schema.json) |
+
+Les schémas (JSON Schema 2020-12) décrivent la structure et les types : champs obligatoires, valeurs `null` permises, et ils acceptent les champs en plus (une version mineure plus récente reste valide). Les tests vérifient que chaque fichier réellement écrit par la chaîne y est conforme ; les types TypeScript de l'appli en sont générés (`app/src/formats/generated/`, commande `npm run gen:types` dans `app/`).
+
+Pas encore versionnés, parce qu'ils appartiennent à la chaîne de capture, rangée à part (étapes 5 à 7 de l'audit) : `clips/captures.json`, `course_entiere.json`, `replay.json`, `lot/etat.json` ([format-lot-etat.md](format-lot-etat.md) pour l'avancement `progress`), et le plan de montage `plan.json` ([format-montage.md](format-montage.md), version propre au montage).
+
+## Versions
+
+`"version": "majeur.mineur"`.
+
+- **Mineure** (1.1 → 1.2) : champs ajoutés. Un fichier plus ancien est **complété en mémoire** à la lecture (la fonction `upgrade` du format met les nouveaux champs, souvent à `null`), sans être réécrit. Un fichier d'une mineure plus récente se lit tel quel : les champs inconnus sont ignorés.
+- **Majeure** (1.x → 2.0) : changement incompatible (clé renommée ou retirée, sens qui change). Un fichier d'une majeure plus récente que l'outil est **refusé** avec un message clair. Un plus ancien est **converti** à la lecture par `upgrade` tant que le format sait le lire (`oldest_major`) ; on peut aussi le réécrire en relançant l'étape qui le produit (les traces sont gardées).
+- Le champ `version` d'un document lu reste celui du fichier : c'est ce qui permet de savoir s'il faut recalculer (`perf.a_jour`).
+
+## Langue des clés
+
+Décision du 19/12/2026 : **clés en anglais** pour les nouveaux formats et pour la prochaine version **majeure** de chaque format existant ; **textes affichés en français**. On ne renomme pas une clé existante hors montée de version majeure (ce serait casser les anciens fichiers pour rien). Aujourd'hui `trace`, `moments`, `events`, `telemetrie` et `pilotage` sont déjà en anglais ; `course`, `positions`, `circuit`, `index`, `analyse`, `decoupage` et `semaine` passeront en anglais à leur version 2.0, avec la conversion des fichiers 1.x dans `upgrade`.
+
+## Changer un format
+
+1. Modifier le producteur et monter la version dans `iretro/formats/<module>.py` (mineure si on ajoute, majeure si on casse), avec une ligne d'historique.
+2. Compléter `upgrade` pour que les anciens fichiers se lisent (champ ajouté à `null`, ou conversion complète pour une majeure).
+3. Mettre à jour la page `docs/format-*.md` (historique des versions), le schéma `docs/schemas/*.schema.json` et le tableau ci-dessus.
+4. Ajouter un test de lecture d'un ancien fichier.
+5. Régénérer les types de l'appli : `cd app && npm run gen:types` (la CI échoue s'ils ne suivent plus le schéma).
+6. La PR change une interface entre briques : relecture indépendante avant fusion (règle de `CLAUDE.md`).

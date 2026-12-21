@@ -1,0 +1,469 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retrospectives/docs/schemas/moments.schema.json",
+  "title": "Moments forts (moments.json)",
+  "description": "Écrit par la détection (iretro.highlights). Voir docs/format-moments.md. Les fichiers 1.0 n'ont pas de champ « format » et ont « version »: 1.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "iretro.moments"
+    },
+    "version": {
+      "type": [
+        "string",
+        "integer"
+      ],
+      "description": "« majeur.mineur » ; version courante 1.1, toute 1.x se lit"
+    },
+    "iracing": {
+      "$ref": "#/$defs/iracing"
+    },
+    "player": {
+      "type": "object",
+      "properties": {
+        "car_idx": {
+          "type": "integer"
+        },
+        "name": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ]
+        },
+        "car_number": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "car_idx"
+      ]
+    },
+    "race": {
+      "type": "object",
+      "properties": {
+        "session_num": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "start_s": {
+          "type": "number"
+        },
+        "checkered_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "finish_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "laps": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "ref_lap_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "grid_position": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "finish_position": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "start_s"
+      ]
+    },
+    "moments": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/moment"
+      }
+    },
+    "clips": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/clip"
+      }
+    },
+    "pit_stops": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "car_idx": {
+            "type": "integer"
+          },
+          "entry_s": {
+            "type": "number"
+          },
+          "exit_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "duration_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "lap": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "car_idx",
+          "entry_s"
+        ]
+      }
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "player",
+    "race",
+    "moments",
+    "clips"
+  ],
+  "$defs": {
+    "iracing": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "enum": [
+            "WeekendInfo",
+            "installation",
+            null
+          ]
+        },
+        "build": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sdk": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "source",
+        "build",
+        "sdk"
+      ]
+    },
+    "moment": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "start_s": {
+          "type": "number"
+        },
+        "end_s": {
+          "type": "number"
+        },
+        "peak_s": {
+          "type": "number"
+        },
+        "lap": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "score": {
+          "type": "integer"
+        },
+        "camera": {
+          "type": "object",
+          "properties": {
+            "role": {
+              "type": "string"
+            },
+            "group": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "car_idx": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "car_number": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "role"
+          ]
+        },
+        "opponent": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "car_idx": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "integer",
+                    "null"
+                  ]
+                },
+                "car_number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "car_idx"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "position_before": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "position_after": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "slow_motion": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "from_s": {
+                "type": "number"
+              },
+              "to_s": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "from_s",
+              "to_s"
+            ]
+          }
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "details": {
+          "type": "object"
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "start_s",
+        "end_s",
+        "peak_s",
+        "score"
+      ]
+    },
+    "clip": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "start_s": {
+          "type": "number"
+        },
+        "end_s": {
+          "type": "number"
+        },
+        "duration_s": {
+          "type": "number"
+        },
+        "score": {
+          "type": "integer"
+        },
+        "moments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "camera_plan": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "from_s": {
+                "type": "number"
+              },
+              "to_s": {
+                "type": "number"
+              },
+              "role": {
+                "type": "string"
+              },
+              "group": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "from_s",
+              "to_s",
+              "role"
+            ]
+          }
+        },
+        "slow_motion": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "from_s": {
+                "type": "number"
+              },
+              "to_s": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "from_s",
+              "to_s"
+            ]
+          }
+        },
+        "overlay": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "t": {
+                "type": "number"
+              },
+              "position": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "lap": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "gap_ahead_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "ahead": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "gap_behind_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "behind": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "t"
+            ]
+          }
+        }
+      },
+      "required": [
+        "id",
+        "start_s",
+        "end_s",
+        "moments"
+      ]
+    }
+  }
+}

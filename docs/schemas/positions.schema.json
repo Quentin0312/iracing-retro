@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retrospectives/docs/schemas/positions.schema.json",
+  "title": "Positions de toutes les voitures (positions.json.gz)",
+  "description": "Écrit par l'extraction (iretro.course_data), compressé en gzip. Toutes les séries ont la longueur de « t ». Voir docs/format-course.md.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "iretro.positions"
+    },
+    "version": {
+      "type": [
+        "string",
+        "integer"
+      ],
+      "description": "« majeur.mineur » ; version courante 1.1, toute 1.x se lit"
+    },
+    "iracing": {
+      "$ref": "#/$defs/iracing"
+    },
+    "t": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    },
+    "voitures": {
+      "type": "object",
+      "description": "clé : car_idx en texte",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "distance": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "surface": {
+            "type": "array",
+            "items": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "stand": {
+            "type": "array",
+            "items": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        },
+        "required": [
+          "distance"
+        ]
+      },
+      "propertyNames": {
+        "pattern": "^[0-9]+$"
+      }
+    },
+    "etat_session": {
+      "type": "array",
+      "items": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      }
+    },
+    "camera": {
+      "type": "object",
+      "description": "télémétrie de la voiture suivie par la caméra : nom de variable → série",
+      "additionalProperties": {
+        "type": "array"
+      }
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "t",
+    "voitures"
+  ],
+  "$defs": {
+    "iracing": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "enum": [
+            "WeekendInfo",
+            "installation",
+            null
+          ]
+        },
+        "build": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sdk": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "source",
+        "build",
+        "sdk"
+      ]
+    }
+  }
+}

@@ -1,0 +1,23 @@
+.time,
+.places {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.time[data-highlight='best-lap'] {
+  color: var(--color-series-purple);
+  font-weight: 700;
+}
+
+.time[data-highlight='best-sector'] {
+  color: var(--color-series-blue);
+}
+
+.places[data-tone='gain'] {
+  color: var(--color-gain);
+}
+
+.places[data-tone='loss'] {
+  color: var(--color-loss);
+}

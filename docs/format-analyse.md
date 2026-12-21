@@ -1,0 +1,127 @@
+# Analyse de performance (`analyse.json`)
+
+Module : `iretro/perf/`. Brique indépendante, sans interface : elle lit les données déjà extraites d'une course (`course.json`, `positions.json.gz`, `circuit.json`, voir [format-course.md](format-course.md)) et écrit `analyse.json` dans le même dossier. Elle ne dépend ni d'iRacing ni de la trace brute, seulement de la bibliothèque standard de Python : elle tourne sous Windows et Linux.
+
+```
+python -m iretro.perf iRacingRetro\courses\<course>        une course
+python -m iretro.perf --tout                               toutes les courses
+python -m iretro.perf <course> --redecouper                refaire le découpage en virages du circuit
+python -m iretro.perf.synthetique                          course synthétique pour essayer sans iRacing
+```
+
+Depuis Python (l'appli) : `perf.analyser_dossier(dossier)` calcule et écrit, `perf.charger(dossier)` relit, `perf.a_jour(dossier)` dit s'il faut recalculer (fichier absent, d'une version plus ancienne du format, ou plus vieux que ses données). Le lot du soir la lance après l'extraction (étape `analyse`) ; un échec n'empêche pas la course d'être faite, elle est refaite au lot suivant.
+
+## Organisation du code
+
+| Fichier | Rôle |
+|---|---|
+| `donnees.py` | Seule porte d'entrée vers les données de l'extraction, lues par `iretro.formats` (noms, versions, montée de version). Si leur contenu change, c'est le seul fichier de la brique à adapter. |
+| `decoupage.py` | Découpage du circuit en virages (profil de vitesse, référence du circuit). |
+| `analyse.py` | Passages, temps par virage et par tour, tour théorique, régularité, comparaison aux autres, enchaînements de virages, vidéos. |
+| `progression.py` | Progression d'une course à l'autre à partir de plusieurs `analyse.json` (tour, virages, enchaînements). Utilisée par le bilan de la semaine ([format-semaine.md](format-semaine.md)). |
+| `__init__.py`, `__main__.py` | Interface Python et ligne de commande. |
+| `synthetique.py` | Course synthétique dont on connaît l'instant exact de chaque passage (tests, démo). |
+
+## Découpage en virages
+
+Le replay ne dit pas où sont les virages. On les retrouve dans le **profil de vitesse** : la vitesse de toutes les voitures, déduite de leur avancement entre deux échantillons, médiane tous les ~10 m du tour sur leurs tours propres, puis lissée. Chaque creux qui fait perdre au moins 6 % de la vitesse maximale est un virage ; son point le plus lent est l'apex. Les courbes passées à fond n'en sont pas.
+
+Chaque virage est un **tronçon** du tour : du point le plus rapide avant son freinage au point le plus rapide avant le virage suivant (entrée, apex, sortie et la ligne droite qui suit, là où se paie une mauvaise sortie). Le premier tronçon part de la ligne, le dernier y arrive : les tronçons couvrent exactement le tour, donc la somme des temps par virage est le temps du tour.
+
+**Référence du circuit** : pour que les virages restent les mêmes d'une course à l'autre (comparaison d'une semaine à l'autre), le premier découpage d'un circuit est gardé dans `iRacingRetro/circuits/<id du circuit>/decoupage.json` et réutilisé ensuite. Ce fichier peut être corrigé à la main : noms (« Eau Rouge »), virages fusionnés ou ajoutés, tant que les tronçons restent contigus de 0 à 1. `--redecouper` le recalcule.
+
+```json
+{"format": "iretro.decoupage", "version": "1.0", "circuit_id": 341, "circuit": "Circuit de Spa-Francorchamps",
+ "configuration": "Grand Prix Pits", "longueur_m": 7004.0, "source": "profil de vitesse",
+ "depuis_course": "spa_course", "cree_le": "2026-12-19T23:10:02+0100",
+ "virages": [{"id": "V1", "nom": "V1", "debut_pct": 0.0, "fin_pct": 0.1537, "apex_pct": 0.0813,
+              "vitesse_apex_kmh": 117.5, "vitesse_max_avant_kmh": 269.8}]}
+```
+
+## Conventions
+
+Celles de `course.json` : temps en secondes de session (la même horloge que les vidéos), avancement sur le tour de 0 à 1, chemins relatifs à `iRacingRetro/`, `null` pour une valeur inconnue. Versions : `"format": "iretro.analyse"`, `"version": "majeur.mineur"` (mineur = champs ajoutés ; majeur = changement incompatible, `perf.charger` refuse alors l'ancien fichier, qu'on recalcule avec `--tout`). Après une version mineure, `perf.a_jour` dit qu'un ancien fichier est à refaire : le lot suivant le recalcule. 1.1 : `enchainements`. 1.2 : `iracing`, la version du simulateur qui a produit les données (reprise de `course.json`, voir [format-course.md](format-course.md#version-diracing-et-lecture-tolérante)). Toute modification du format met à jour ce document, son schéma ([schemas/analyse.schema.json](schemas/analyse.schema.json)) et la version dans `iretro/formats/analyse.py` (règles communes : [formats.md](formats.md)). `decoupage.json` ([schéma](schemas/decoupage.schema.json)) notait `"version": 1` (nombre) : il passe à `"1.0"`, lu de la même façon.
+
+**Passage propre** : ni premier tour (départ), ni sortie de piste, ni voie des stands **dans ce virage**. Une sortie de piste n'écarte que le virage où elle a lieu, pas tout le tour. Seuls les passages propres entrent dans les meilleurs temps, les médianes, la régularité et le tour théorique.
+
+## Contenu
+
+```json
+{
+ "format": "iretro.analyse", "version": "1.2", "course": "spa_course",
+ "iracing": {"version": "2026.12.16.02", "source": "installation", "build": "Release", "sdk": 2},
+ "calcul": {"le": "...", "outil": "69454cb", "course_version": "1.1", "carte": true},
+ "decoupage": {"source": "référence du circuit", "reference": "circuits/341/decoupage.json",
+               "nb_virages": 7, "longueur_m": 4000.0, "profil_vitesse_kmh": [270.1, ...],
+               "virages": [{"id": "V1", "nom": "V1", "debut_pct": 0.0, "fin_pct": 0.1537, "apex_pct": 0.0813,
+                            "vitesse_apex_kmh": 117.5, "vitesse_max_avant_kmh": 269.8, "carte": {"x": 63.2, "y": 315.7}}]},
+ "pilote": {"car_idx": 3, "nom": "Moi"},
+ "resume": {"tours_propres": 6, "meilleur_tour_s": 63.698, "tour_moyen_s": 64.105, "tour_theorique_s": 63.039,
+            "gain_theorique_s": 0.659, "tour_theorique_secteurs_s": 63.2, "regularite_tours_s": 0.289,
+            "regularite_virages_s": 0.126, "perte_moyenne_par_tour_s": 1.138},
+ "virages": [{"virage": "V1", "passages_propres": 7, "meilleur_s": 10.094, "meilleur_tour_n": 6,
+              "median_s": 10.205, "moyen_s": 10.266, "regularite_s": 0.13, "perte_moyenne_s": 0.172,
+              "vitesse_min_mediane_kmh": 109.3}],
+ "tours": [{"n": 2, "temps_s": 64.415, "propre": true, "virages_s": [10.445, ...], "perte_s": [0.351, ...]}],
+ "comparaison": {...},
+ "enchainements": {...},
+ "passages": [...],
+ "voitures": [...]
+}
+```
+
+- `decoupage` : les virages de cette analyse. `carte` place l'apex sur le tracé de `circuit.json` (absent sans tracé). `profil_vitesse_kmh` : le profil de vitesse médian du tour, une valeur par case de ~10 m (pour un graphique de vitesse).
+- `resume` : mes indicateurs. `tour_theorique_s` = somme de mes meilleurs passages dans chaque virage (plus fin que le tour théorique par secteurs de `course.json`, rappelé dans `tour_theorique_secteurs_s`). `gain_theorique_s` = meilleur tour moins théorique. `regularite_tours_s` = écart-type de mes tours propres ; `regularite_virages_s` = écart-type moyen de mes passages dans un virage. `perte_moyenne_par_tour_s` = ce que je perds en moyenne par tour face à mes meilleurs passages.
+- `virages` : mes statistiques par virage. `perte_moyenne_s` = moyen moins meilleur : là où je suis le moins constant.
+- `tours` : chaque tour, avec le temps de chaque virage et `perte_s`, l'écart à mon meilleur passage dans ce virage (de quoi colorer le tracé selon le temps perdu).
+
+### `comparaison` : où je gagne et où je perds face aux autres
+
+```json
+{"reference": "pilotes de ma classe, temps médian sur leurs passages propres", "rythme_relatif": 0.9888,
+ "points_forts": ["V5"], "points_faibles": ["V3"],
+ "virages": [{"virage": "V3", "pilotes_compares": 7, "mon_median_s": 13.467, "peloton_median_s": 12.236,
+              "ecart_s": 1.231, "ecart_pct": 10.06, "ecart_a_rythme_egal_s": 1.368, "rang": 8,
+              "plus_rapide_que": 0.0, "meilleur_classe_s": 11.795, "meilleur_classe_pilote": "Léo Leader"}]}
+```
+
+Pour chaque virage, mon temps médian face à celui des autres pilotes de ma classe (ceux qui ont au moins 2 passages propres dans le virage) :
+
+- `ecart_s`, `ecart_pct` : moi moins le peloton (médiane de leurs médians). Négatif : je suis plus rapide que le peloton dans ce virage.
+- `ecart_a_rythme_egal_s` : le même écart, une fois retiré ce qu'explique mon rythme général (`rythme_relatif`, médiane de mes rapports au peloton virage par virage, pour qu'un seul virage raté ne fausse pas les autres). C'est lui qui fait ressortir le virage où je perds alors que je suis dans le rythme ailleurs, et celui où je rattrape tout le monde.
+- `rang` : ma place dans ce virage (1 = le plus rapide) ; `plus_rapide_que` : part des pilotes comparés que je bats, en %.
+- `points_forts`, `points_faibles` : au plus trois virages chacun, triés, dont l'écart à rythme égal dépasse 0,1 s et 2 % du temps du virage (en dessous, c'est du bruit).
+
+### `enchainements` : mes enchaînements de virages (depuis 1.1)
+
+```json
+{"longueurs": [2, 3], "critere": "écart aux pilotes de ma classe à rythme égal, en %",
+ "meilleur": "V4-V5", "a_travailler": "V2-V3",
+ "liste": [{"id": "V4-V5", "virages": ["V4", "V5"], "passages_propres": 6, "meilleur_s": 14.243, "meilleur_tour_n": 5,
+            "median_s": 14.31, "somme_meilleurs_s": 14.171, "perte_enchainement_s": 0.072, "pilotes_compares": 7,
+            "peloton_median_s": 14.6, "ecart_s": -0.29, "ecart_a_rythme_egal_s": -0.19, "ecart_a_rythme_egal_pct": -1.33,
+            "rang": 1, "meilleur_passage": {"tour": 5, "temps_s": 14.243, "debut_s": 330.1, "fin_s": 344.343, "videos": []}}]}
+```
+
+Chaque suite de 2 et 3 virages consécutifs (le dernier virage s'enchaîne avec le premier du tour suivant ; pas de suite qui ferait le tour entier). `meilleur_s` est mon meilleur passage **continu** dans la suite, tous les virages propres et d'un seul tenant, et `somme_meilleurs_s` la somme de mes meilleurs passages dans chacun de ces virages, pris dans des tours différents : `perte_enchainement_s` dit ce que me coûte de les enchaîner. Face aux pilotes de ma classe (au moins 2 enchaînements propres), mêmes calculs que pour les virages (`ecart_s`, `ecart_a_rythme_egal_s` avec le même `rythme_relatif`, `rang`), plus l'écart à rythme égal en % du temps, qui permet de comparer des suites de longueurs différentes. `meilleur` : la suite où cet écart est le plus favorable ; sans autres pilotes comparables, celle où la perte d'enchaînement est la plus faible en % (`critere` le dit). `a_travailler` : l'inverse.
+
+### `passages` : chaque passage de ma voiture dans chaque virage
+
+```json
+{"id": "V1-T3", "virage": "V1", "tour": 3, "debut_s": 175.329, "fin_s": 185.733, "temps_s": 10.404,
+ "vitesse_min_kmh": 107.2, "hors_piste": false, "stand": false, "propre": true,
+ "videos": [{"source": "course_entiere", "id": null, "fichier": "courses/spa/course_entiere-hevc.mp4",
+             "debut_video_s": 163.329, "fin_video_s": 173.733},
+            {"source": "clip", "id": "c01", "fichier": "courses/spa/clips/c01.mp4",
+             "debut_video_s": 1.9, "fin_video_s": 12.304}]}
+```
+
+C'est ce qui permettra de cliquer sur un virage et de revoir chaque passage : `videos` liste chaque vidéo brute qui contient le passage en entier (segment de la course entière, clip capturé), avec l'instant de début et de fin dans le fichier (`temps de session - video_debut_s`).
+
+### `voitures` : de quoi comparer à n'importe quel pilote
+
+Une entrée par voiture (`moi` vaut `true` pour la mienne) : `meilleur_tour_s`, `regularite_s`, `tour_theorique_s`, statistiques par virage (`passages_propres`, `meilleur_s`, `median_s`, `regularite_s`) et `tours` : `{"numéro du tour": [temps de chaque virage]}`.
+
+## Limites
+
+Les données du replay n'ont ni pédales ni volant : l'analyse dit **où** je perds du temps et combien, pas pourquoi (freinage, trajectoire). Le pourquoi vient de la télémétrie de ma voiture, quand iRacing l'a enregistrée : voir [format-telemetrie.md](format-telemetrie.md), découpée avec les mêmes virages. La vitesse est déduite de l'avancement échantillonné toutes les ~0,27 s : `vitesse_min_kmh` est une bonne indication, pas une mesure exacte. Le découpage n'a été vérifié que sur des courses synthétiques : à revoir sur la première vraie course (nombre de virages, noms à reporter dans la référence du circuit).

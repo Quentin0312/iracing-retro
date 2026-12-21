@@ -1,0 +1,374 @@
+// Lecteur vidéo de l'appli. Il lit une suite de morceaux bout à bout (les clips du Résumé, ou les
+// segments de la course entière) comme une seule vidéo, et donne à chaque instant le temps de
+// session montré : la carte, la frise et les graphiques se calent dessus. Les vidéos sont brutes ;
+// l'habillage (position, écarts, moment en cours) est dessiné par-dessus par la page (`overlay`).
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { formatClock, locatePlaylist, playlistDuration, playlistTime, segmentFor, type VideoSegment } from '@/lib/race';
+import { EmptyState } from './EmptyState';
+import { Icon } from './Icon';
+import { MomentsStrip } from './MomentsStrip';
+import type { TimelineItem } from './MomentsTimeline';
+import styles from './VideoPlayer.module.css';
+
+export interface VideoSeek {
+  /** Instant à montrer, en secondes de session. */
+  t: number;
+  /** Change à chaque demande, même pour le même instant (deux clics sur le même moment). */
+  key: number;
+}
+
+export interface VideoPlayerProps {
+  /** Nom de la vidéo pour les lecteurs d'écran (« Résumé de la course »). */
+  label: string;
+  segments: readonly VideoSegment[];
+  /** Demande d'aller à un instant (clic sur un moment de la frise) ; la lecture démarre. */
+  seek?: VideoSeek | null;
+  /** Appelé pendant la lecture et après chaque saut, avec le temps de session montré. */
+  onTime: (t: number) => void;
+  /** Habillage dessiné sur l'image. */
+  overlay?: ReactNode;
+  /** À droite sous l'image : le choix de la vidéo. */
+  controls?: ReactNode;
+  /** Texte quand il n'y a rien à lire. */
+  empty: string;
+  /** Appelé quand la lecture démarre ou s'arrête. */
+  onPlayingChange?: (playing: boolean) => void;
+  /** Mes moments, en bandeau en bas de l'image ; un bouton l'affiche ou le cache. */
+  moments?: VideoMoments;
+}
+
+/** Les moments du bandeau : les mêmes que ceux de la frise, et le même clic. */
+export interface VideoMoments {
+  items: readonly TimelineItem[];
+  selected?: string | null;
+  onSelect: (item: TimelineItem) => void;
+  groupLabel?: (items: readonly TimelineItem[]) => string;
+}
+
+// Le choix d'afficher le bandeau est retenu d'une course et d'une séance à l'autre.
+const STRIP_KEY = 'iretro.video.moments';
+const readStripChoice = () => {
+  try {
+    return window.localStorage.getItem(STRIP_KEY) !== 'hidden';
+  } catch {
+    return true;
+  }
+};
+
+export function VideoPlayer({ label, segments, seek = null, onTime, overlay, controls, empty, onPlayingChange, moments }: VideoPlayerProps) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const playerRef = useRef<HTMLDivElement | null>(null);
+  const [index, setIndex] = useState(() => 0);
+  const [playing, setPlaying] = useState(false);
+  const [now, setNow] = useState<number | null>(segments[0]?.from ?? null);
+  const [showStrip, setShowStrip] = useState(readStripChoice);
+  // Le bandeau Mes moments se cale sur la barre de lecture : même début, même largeur.
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const seekRef = useRef<HTMLInputElement | null>(null);
+  const [track, setTrack] = useState<{ left: number; width: number } | null>(null);
+  const hasSegment = segments.length > 0;
+  useLayoutEffect(() => {
+    const frame = frameRef.current;
+    const bar = seekRef.current;
+    if (!frame || !bar) return undefined;
+    const measure = () => {
+      const f = frame.getBoundingClientRect();
+      const b = bar.getBoundingClientRect();
+      setTrack({ left: b.left - f.left, width: b.width });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(frame);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [hasSegment]);
+  // Saut à faire dès que le fichier du morceau est chargé (changement de clip).
+  const pending = useRef<{ t: number; play: boolean } | null>(null);
+  const lastT = useRef<number | null>(segments[0]?.from ?? null);
+  const segment = segments[index];
+
+  const report = useCallback(
+    (t: number) => {
+      lastT.current = t;
+      setNow(t);
+      onTime(t);
+    },
+    [onTime],
+  );
+
+  /** Va à l'instant t (secondes de session) : change de morceau si besoin. */
+  const goTo = useCallback(
+    (t: number, play: boolean) => {
+      const target = segmentFor(segments, t);
+      if (target === null) return;
+      const s = segments[target];
+      if (!s) return;
+      const clamped = Math.min(Math.max(t, s.from), s.to - 0.05);
+      const video = videoRef.current;
+      if (target !== index || !video || video.readyState < 1) {
+        pending.current = { t: clamped, play };
+        setIndex(target);
+        report(clamped);
+        return;
+      }
+      video.currentTime = clamped - s.videoStart;
+      report(clamped);
+      if (play) void video.play().catch(() => setPlaying(false));
+    },
+    [segments, index, report],
+  );
+
+  // Nouvelle liste (Résumé ou Course entière) : on reste au même instant de la course si possible.
+  useEffect(() => {
+    const t = lastT.current;
+    const target = t === null ? 0 : (segmentFor(segments, t) ?? 0);
+    const s = segments[target];
+    pending.current = s ? { t: t === null ? s.from : Math.min(Math.max(t, s.from), s.to - 0.05), play: false } : null;
+    setIndex(target);
+    setPlaying(false);
+  }, [segments]);
+
+  // Demande de saut venue de la page.
+  const seekKey = seek?.key;
+  useEffect(() => {
+    if (seek) goTo(seek.t, true);
+    // seulement quand une nouvelle demande arrive
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seekKey]);
+
+  // Pendant la lecture : le temps de session à chaque image, et le passage au clip suivant.
+  useEffect(() => {
+    if (!playing) return undefined;
+    let frame = 0;
+    const tick = () => {
+      const video = videoRef.current;
+      const s = segments[index];
+      if (video && s) {
+        const t = s.videoStart + video.currentTime;
+        if (t >= s.to) {
+          const next = segments[index + 1];
+          if (next) {
+            pending.current = { t: next.from, play: true };
+            setIndex(index + 1);
+            report(next.from);
+            return;
+          }
+          video.pause();
+          report(s.to);
+          return;
+        }
+        report(t);
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [playing, index, segments, report]);
+
+  const onLoaded = () => {
+    const video = videoRef.current;
+    const s = segments[index];
+    if (!video || !s) return;
+    const target = pending.current ?? { t: s.from, play: false };
+    pending.current = null;
+    video.currentTime = Math.max(0, target.t - s.videoStart);
+    report(target.t);
+    if (target.play) void video.play().catch(() => setPlaying(false));
+  };
+
+  const toggle = () => {
+    const video = videoRef.current;
+    if (!video || !segment) return;
+    if (video.paused) {
+      // À la fin de la dernière partie, la lecture reprend du début.
+      const last = segments.at(-1);
+      if (index === segments.length - 1 && last && (lastT.current ?? 0) >= last.to - 0.1) goTo(segments[0]?.from ?? 0, true);
+      else void video.play().catch(() => setPlaying(false));
+    } else {
+      video.pause();
+    }
+  };
+
+  if (!segment) {
+    return (
+      <div className={styles.player}>
+        <div className={styles.frame}>
+          <div className={styles.empty}>
+            <EmptyState title={empty} />
+          </div>
+        </div>
+        {controls && (
+          <div className={styles.bar}>
+            <div className={styles.spacer} />
+            {controls}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const duration = playlistDuration(segments);
+  const position = now === null ? 0 : playlistTime(segments, index, now);
+  // Plein écran : tout le lecteur (vidéo, habillage et commandes), pas la vidéo seule.
+  const toggleStrip = () => {
+    const next = !showStrip;
+    setShowStrip(next);
+    try {
+      window.localStorage.setItem(STRIP_KEY, next ? 'shown' : 'hidden');
+    } catch {
+      // sans stockage, le choix vaut pour la séance
+    }
+  };
+  const hasMoments = moments !== undefined && moments.items.length > 0;
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void playerRef.current?.requestFullscreen();
+  };
+  return (
+    <div ref={playerRef} className={styles.player}>
+      <div ref={frameRef} className={styles.frame}>
+        <video
+          ref={videoRef}
+          className={styles.video}
+          src={segment.src}
+          preload="metadata"
+          playsInline
+          aria-label={label}
+          onLoadedMetadata={onLoaded}
+          onPlay={() => {
+            setPlaying(true);
+            onPlayingChange?.(true);
+          }}
+          onPause={() => {
+            setPlaying(false);
+            onPlayingChange?.(false);
+          }}
+          onSeeked={() => {
+            const video = videoRef.current;
+            if (video && video.paused) report(segment.videoStart + video.currentTime);
+          }}
+          onClick={toggle}
+        />
+        {/* L'habillage remonte au-dessus du bandeau quand il est affiché. */}
+        <div className={styles.layers}>
+          <div className={styles.overlay}>{overlay}</div>
+          {hasMoments && showStrip && (
+            <MomentsStrip
+              items={moments.items}
+              segments={segments}
+              position={position}
+              track={track}
+              selected={moments.selected ?? null}
+              onSelect={moments.onSelect}
+              onPickPosition={(p) => {
+                const spot = locatePlaylist(segments, p);
+                if (spot) goTo(spot.t, true);
+              }}
+              {...(moments.groupLabel ? { groupLabel: moments.groupLabel } : {})}
+            />
+          )}
+        </div>
+      </div>
+      <div className={styles.bar}>
+        <button type="button" className={styles.play} onClick={toggle} aria-label={playing ? 'Pause' : 'Lecture'}>
+          <Icon name={playing ? 'pause' : 'play'} size={18} />
+        </button>
+        <span className={styles.clock}>
+          {formatClock(position)} / {formatClock(duration)}
+        </span>
+        <input
+          ref={seekRef}
+          className={styles.seek}
+          type="range"
+          min={0}
+          max={Math.max(1, Math.round(duration))}
+          step={1}
+          value={Math.round(position)}
+          aria-label="Avancer dans la vidéo"
+          aria-valuetext={`${formatClock(position)} sur ${formatClock(duration)}`}
+          onChange={(event) => {
+            const spot = locatePlaylist(segments, Number(event.target.value));
+            if (spot) goTo(spot.t, playing);
+          }}
+        />
+        {controls}
+        {hasMoments && (
+          <button
+            type="button"
+            className={styles.play}
+            data-variant="quiet"
+            onClick={toggleStrip}
+            aria-label="Mes moments sur la vidéo"
+            aria-pressed={showStrip}
+            title={showStrip ? 'Cacher Mes moments sur la vidéo' : 'Afficher Mes moments sur la vidéo'}
+          >
+            <Icon name="moments" size={18} />
+          </button>
+        )}
+        <button type="button" className={styles.play} data-variant="quiet" onClick={toggleFullscreen} aria-label="Plein écran" title="Plein écran">
+          <Icon name="fullscreen" size={18} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Une ligne du classement autour de moi : place, nom, écart au chrono (vide pour moi). */
+export interface OverlayRow {
+  position: string;
+  name: string;
+  gap?: string;
+}
+
+export interface VideoOverlayProps {
+  /** En haut à gauche, comme à la télé : la voiture devant, moi, la voiture derrière. */
+  ahead?: OverlayRow | null;
+  me?: OverlayRow | null;
+  behind?: OverlayRow | null;
+  /** En haut à droite : le tour (« Tour 7 / 15 »). */
+  lap?: { value: string; total?: string } | null;
+  /** En bas à gauche : le moment en cours. */
+  moment?: string | null;
+}
+
+/** Habillage de la vidéo, dessiné par l'appli (les vidéos restent sans overlay incrusté). */
+export function VideoOverlay({ ahead, me, behind, lap, moment }: VideoOverlayProps) {
+  const rows = [
+    ahead ? { ...ahead, kind: 'other' } : null,
+    me ? { ...me, kind: 'me' } : null,
+    behind ? { ...behind, kind: 'other' } : null,
+  ].filter((row) => row !== null);
+  // Quand ma place change, les lignes coulissent (vers le bas si je gagne une place, vers le haut
+  // si j'en perds) au lieu de sauter d'un coup. `turn` relance l'animation à chaque changement.
+  const place = me ? Number.parseInt(me.position.replace(/\D/g, ''), 10) : Number.NaN;
+  const previous = useRef(place);
+  const [slide, setSlide] = useState<{ dir: 'up' | 'down'; turn: number } | null>(null);
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = place;
+    if (Number.isNaN(before) || Number.isNaN(place) || before === place) return;
+    setSlide((s) => ({ dir: place < before ? 'down' : 'up', turn: (s?.turn ?? 0) + 1 }));
+  }, [place]);
+  return (
+    <>
+      {rows.length > 0 && (
+        <div key={slide?.turn ?? 0} className={`${styles.panel} ${styles.tower}`} data-slide={slide?.dir}>
+          {rows.map((row) => (
+            <div key={`${row.position}-${row.name}`} className={styles.towerRow} data-me={row.kind === 'me'}>
+              <span className={styles.towerPos}>{row.position}</span>
+              <span className={styles.towerName}>{row.name}</span>
+              <span className={styles.towerGap}>{row.gap ?? ''}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {lap && (
+        <div className={`${styles.panel} ${styles.topRight}`}>
+          <span className={styles.strong}>{lap.value}</span>
+          {lap.total && <span className={styles.small}>{`\u00a0/ ${lap.total}`}</span>}
+        </div>
+      )}
+      {moment && <div className={`${styles.panel} ${styles.bottomLeft}`}>{moment}</div>}
+    </>
+  );
+}

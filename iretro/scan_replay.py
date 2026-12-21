@@ -1,0 +1,228 @@
+"""Parcourt le replay ouvert en accéléré et écrit la trace de la course.
+
+Le replay de la session de course est lu du début à la fin en x16 ; à chaque
+nouvelle image de télémétrie, les tableaux CarIdx* sont écrits dans un fichier
+.jsonl.gz au format de l'enregistreur (docs/moments-forts.md). Les marqueurs
+d'incident du replay sont ensuite relevés avec replay_search(next_incident).
+
+Prérequis : iRacing ouvert sur un replay (python -m iretro.launch_replay).
+
+Usage : python -m iretro.scan_replay [-o trace.jsonl.gz] [--vitesse 16]
+"""
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import time
+from pathlib import Path
+
+from . import compat
+from .common import camera_groups, connect, data_dir, player_car
+
+# Format de la trace : 1.1 ajoute le bloc « iracing » (version du simulateur)
+# et la liste des variables disponibles. Les traces sans « version » sont des 1.0.
+TRACE_FORMAT = "iretro.trace"
+TRACE_VERSION = "1.1"
+
+CAR_VARS = [
+    "CarIdxLap", "CarIdxLapCompleted", "CarIdxLapDistPct", "CarIdxPosition", "CarIdxClassPosition",
+    "CarIdxOnPitRoad", "CarIdxTrackSurface", "CarIdxLastLapTime", "CarIdxBestLapTime", "CarIdxEstTime",
+    "CarIdxF2Time",
+]
+SCALAR_VARS = ["SessionTime", "SessionNum", "SessionState", "SessionFlags", "ReplayFrameNum", "ReplayFrameNumEnd"]
+# Télémétrie de la voiture suivie par la caméra (calée sur ma voiture pendant
+# la lecture) : sert à reconstituer le tracé du circuit (iretro/circuit.py).
+# Chaque variable n'est lue que si le simulateur la fournit.
+CAMERA_CAR_VARS = ["CamCarIdx", "Speed", "Yaw", "YawNorth", "VelocityX", "VelocityY", "Alt",
+                   "Lat", "Lon", "LatAccel", "LongAccel"]
+# Conditions de piste (pour expliquer les écarts de chrono).
+CONDITION_VARS = ["AirTemp", "TrackTempCrew", "TrackTemp", "TrackWetness", "Skies", "WindVel", "WindDir",
+                  "Precipitation"]
+SESSION_KEYS = ["WeekendInfo", "SessionInfo", "DriverInfo", "SplitTimeInfo"]
+
+
+def _read(ir, name):
+    """Une variable ou une section des infos de session ; None si iRacing ne
+    la donne pas ou si elle est d'un type que le SDK ne sait pas lire."""
+    try:
+        return ir[name]
+    except Exception:
+        return None
+
+
+def _installed_version() -> str | None:
+    """Version du simulateur installé (celui qui lit le replay) : le replay
+    ne la donne pas (WeekendInfo.BuildVersion vide)."""
+    extra = []
+    try:
+        from .config import config
+        outils = config().outils
+        extra = [outils.simulateur]
+        if outils.iracing_ui:
+            extra += [Path(outils.iracing_ui).parent, Path(outils.iracing_ui).parent.parent]
+    except Exception:  # config illisible : on cherche aux endroits habituels
+        pass
+    return compat.installed_version(compat.sim_dirs(extra=extra))
+
+
+def _session(ir) -> dict:
+    return {k: _read(ir, k) for k in SESSION_KEYS}
+
+
+def race_session_num(ir) -> int:
+    sessions = [s for s in compat.as_list(compat.get(_read(ir, "SessionInfo"), "Sessions")) if isinstance(s, dict)]
+    for s in sessions:
+        if str(s.get("SessionType", "")).lower() == "race":
+            return s.get("SessionNum")
+    return sessions[-1].get("SessionNum") if sessions else 0
+
+
+def _stable(ir, t: float, wait_s: float = 0.5) -> bool:
+    """Lecture en pause : le temps ne bouge plus, on est bien posé sur une image."""
+    time.sleep(wait_s)
+    t2 = ir["SessionTime"]
+    return t2 is not None and abs(t2 - t) < 0.05
+
+
+def seek(ir, session_num: int, time_s: float, settle_s: float = 2.0, timeout_s: float = 30.0) -> bool:
+    """Se place à time_s dans la session et attend que le simulateur y soit
+    vraiment (juste après le chargement, le premier saut peut être ignoré)."""
+    deadline = time.time() + timeout_s
+    while True:
+        ir.replay_set_play_speed(0)
+        ir.replay_search_session_time(session_num, int(max(0.0, time_s) * 1000))
+        time.sleep(settle_s)
+        t = ir["SessionTime"]
+        if ir["SessionNum"] == session_num and t is not None:
+            if abs(t - max(0.0, time_s)) < 2.0:
+                return True
+            # Début de session demandé : le replay peut ne commencer qu'après
+            # (ex. enregistrement à partir de 491 s) ; iRacing se place alors
+            # sur la première image enregistrée, qu'on accepte.
+            if time_s <= 0 and t > 0 and _stable(ir, t):
+                return True
+        if time.time() > deadline:
+            return False
+
+
+def scan(ir, out: Path, speed: int = 16, say=print) -> Path:
+    sn = race_session_num(ir)
+    names = list(ir.var_headers_names or [])
+    # nom habituel → nom sous lequel ce simulateur la donne (variables
+    # renommées : compat.ALIASES) ; une variable absente n'est pas lue
+    car_map = compat.resolve_vars(CAR_VARS, names)
+    scalar_map = compat.resolve_vars(SCALAR_VARS + CAMERA_CAR_VARS + CONDITION_VARS, names)
+    car_vars, scalar_vars = list(car_map), list(scalar_map)
+    session = _session(ir)
+    header = {"type": "header", "format": TRACE_FORMAT, "version": TRACE_VERSION,
+              "iracing": compat.iracing_info(session, compat.sdk_version(ir), _installed_version()),
+              "player": player_car(ir), "car_vars": car_vars, "scalar_vars": scalar_vars,
+              "available_vars": sorted(names),
+              "camera_groups": camera_groups(ir), "race_session_num": sn,
+              "session": session}
+    missing = compat.missing_vars(names)
+    if missing:
+        say(f"  Attention : variables absentes de cette version d'iRacing : {', '.join(missing)}")
+    say(f"Session de course : {sn}. Lecture du replay en x{speed}…")
+    if not seek(ir, sn, 0):
+        raise RuntimeError("impossible de se placer au début de la session de course")
+    follow_player(ir, header["player"], say)
+    rows = 0
+    last_t = None
+    stalled_since = time.time()
+    t0 = time.time()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_suffix(".part")
+    with gzip.open(tmp, "wt", encoding="utf-8") as f:
+        f.write(json.dumps(compat.json_safe(header)) + "\n")
+        ir.replay_set_play_speed(speed)
+        while True:
+            ir.freeze_var_buffer_latest()
+            st, num = ir["SessionTime"], ir["SessionNum"]
+            if num is not None and num != sn and rows:
+                ir.unfreeze_var_buffer_latest()
+                break  # session suivante : fin de la course
+            if rows == 0 and st is not None and st > 30:
+                ir.unfreeze_var_buffer_latest()  # valeur d'avant le saut, pas encore rafraîchie
+                time.sleep(1 / 120)
+                continue
+            if st is not None and st != last_t:
+                row = {"type": "s"}
+                row.update({v: _read(ir, src) for v, src in scalar_map.items()})
+                row.update({v: _read(ir, src) for v, src in car_map.items()})
+                ir.unfreeze_var_buffer_latest()
+                f.write(json.dumps(compat.json_safe(row), separators=(",", ":")) + "\n")
+                rows += 1
+                last_t = st
+                stalled_since = time.time()
+                if rows % 2000 == 0:
+                    say(f"  {int(st // 60)} min {int(st % 60):02d} s de course lues")
+            else:
+                ir.unfreeze_var_buffer_latest()
+                # fin du replay : le temps n'avance plus pendant 5 s
+                if time.time() - stalled_since > 5:
+                    break
+            if ir["ReplayFrameNumEnd"] is not None and ir["ReplayFrameNumEnd"] <= 1 and rows:
+                break
+            time.sleep(1 / 120)
+        ir.replay_set_play_speed(0)
+        say(f"Lecture terminée : {rows} échantillons en {time.time() - t0:.0f} s.")
+        markers = incident_markers(ir, sn, say)
+        for mt, car in markers:
+            f.write(json.dumps({"type": "incident", "SessionTime": mt, "CarIdx": car}) + "\n")
+        # Infos de session relues à la fin : résultats officiels de la course.
+        f.write(json.dumps(compat.json_safe({"type": "session", "session": _session(ir)})) + "\n")
+    tmp.replace(out)
+    return out
+
+
+def follow_player(ir, player: dict, say=print) -> None:
+    """Cale la caméra sur ma voiture, pour que la télémétrie de la voiture
+    suivie (vitesse, cap) soit la mienne pendant toute la lecture."""
+    num = player.get("car_number")
+    if not num:
+        return
+    try:
+        from .highlights import is_forbidden
+        groups = (ir["CameraInfo"] or {}).get("Groups", [])
+        allowed = [g for g in groups if not is_forbidden(str(g.get("GroupName", "")))]
+        chase = next((g for g in allowed if str(g.get("GroupName", "")).lower() == "chase"), None)
+        group = (chase or (allowed[0] if allowed else {})).get("GroupNum")
+        if group is not None:
+            ir.cam_switch_num(str(num), group, 0)
+    except Exception as e:  # la caméra n'est pas indispensable à la lecture
+        say(f"  caméra non calée sur ma voiture : {e}")
+
+
+def incident_markers(ir, sn: int, say=print, limit: int = 200) -> list[tuple[float, int | None]]:
+    import irsdk
+    seek(ir, sn, 0)
+    found = []
+    for _ in range(limit):
+        before = ir["SessionTime"]
+        ir.replay_search(irsdk.RpySrchMode.next_incident)
+        time.sleep(1.5)
+        t, num = ir["SessionTime"], ir["SessionNum"]
+        if t is None or num != sn or (before is not None and t <= before + 0.05):
+            break
+        found.append((round(t, 2), ir["CamCarIdx"]))
+    say(f"{len(found)} marqueurs d'incident.")
+    return found
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("-o", "--sortie", type=Path)
+    p.add_argument("--vitesse", type=int, default=16)
+    a = p.parse_args()
+    ir = connect(timeout_s=10)
+    if ir is None:
+        raise SystemExit("iRacing ne répond pas : ouvrir un replay d'abord.")
+    out = a.sortie or data_dir("traces") / f"trace-{time.strftime('%Y%m%d-%H%M%S')}.jsonl.gz"
+    scan(ir, out, a.vitesse)
+    print(f"Trace : {out}")
+
+
+if __name__ == "__main__":
+    main()

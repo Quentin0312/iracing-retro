@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retrospectives/docs/schemas/iracing-laps.schema.json",
+  "title": "Verdict d'iRacing tour par tour (courses/<course>/iracing_laps.json)",
+  "description": "Écrit par iretro.iracing_laps à partir des résultats officiels d'iRacing (service de données : results/get, results/lap_data), lu par l'extraction. Voir docs/format-iracing-laps.md.",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "subsession_id",
+    "drivers"
+  ],
+  "properties": {
+    "format": {
+      "const": "iretro.iracing-laps"
+    },
+    "version": {
+      "type": [
+        "string",
+        "integer"
+      ],
+      "description": "« majeur.mineur » ; version courante 1.0, toute 1.x se lit"
+    },
+    "subsession_id": {
+      "type": "integer"
+    },
+    "simsession_number": {
+      "type": "integer",
+      "description": "0 = la course"
+    },
+    "fetched_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "source": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "drivers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "cust_id",
+          "laps"
+        ],
+        "properties": {
+          "cust_id": {
+            "type": "integer",
+            "description": "identifiant iRacing du pilote (UserID dans le replay)"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "incidents": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "points d'incident de la course, officiels"
+          },
+          "laps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/lap"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "lap": {
+      "type": "object",
+      "required": [
+        "n",
+        "time_s",
+        "flags",
+        "events",
+        "incident"
+      ],
+      "properties": {
+        "n": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "numéro du tour chez iRacing (après un remorquage, il peut ne plus suivre celui du replay)"
+        },
+        "end_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "passage de la ligne, en secondes de session (même horloge que le replay)"
+        },
+        "time_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "temps au tour officiel ; null si iRacing ne l'a pas chronométré"
+        },
+        "flags": {
+          "type": "integer",
+          "description": "champ flags brut d'iRacing (bits)"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "ce qu'iRacing a noté sur le tour : off_track, contact, car_contact, lost_control, pitted, invalid, tow, discontinuity, black_flag, first_lap, checkered..."
+        },
+        "incident": {
+          "type": "boolean",
+          "description": "iRacing a noté un incident sur ce tour (même 0x) : il ne compte pas pour son meilleur tour"
+        }
+      }
+    }
+  }
+}

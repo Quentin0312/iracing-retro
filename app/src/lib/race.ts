@@ -1,0 +1,436 @@
+// Ce que la page « Une course » tire de la vue servie par le serveur local (RaceViewDoc) :
+// catégories et libellés des moments, valeurs à un instant de la course, points de la carte,
+// lecture enchaînée des clips du Résumé. Fonctions pures, testées sans navigateur.
+import type { RaceViewDoc } from '@/formats/generated';
+import { formatGap, formatPosition } from './format';
+
+export type RaceMoment = RaceViewDoc['moments'][number];
+export type RaceLap = RaceViewDoc['laps'][number];
+export type RaceTimeline = RaceViewDoc['timeline'];
+
+/**
+ * Catégories de la frise « Mes moments », validées avec Quentin le 20/12 : mes actions en marques
+ * (je dépasse, je suis dépassé, erreur, départ, arrivée) et chaque bataille en barre.
+ * `other` regroupe ce qui reste rare (incident évité devant moi, sortie des stands).
+ */
+export type MomentKind = 'overtake' | 'overtaken' | 'mistake' | 'start' | 'finish' | 'battle' | 'other';
+
+const KIND_BY_TYPE: Record<string, MomentKind> = {
+  depart: 'start',
+  arrivee: 'finish',
+  depassement_gagne: 'overtake',
+  depassement_perdu: 'overtaken',
+  incident: 'mistake',
+  sortie_piste: 'mistake',
+  erreur: 'mistake',
+  bataille: 'battle',
+};
+
+export function momentKind(moment: Pick<RaceMoment, 'type'>): MomentKind {
+  return KIND_BY_TYPE[moment.type] ?? 'other';
+}
+
+/** Libellé de légende du losange : mes erreurs, sorties de piste et incidents (Une course, La semaine). */
+export const MISTAKE_LEGEND_LABEL = 'erreur, sortie de piste, incident';
+
+/** Ce qu'il faut d'un moment pour savoir si un dépassement subi découle de mon erreur. */
+export type AbsorbableMoment = Pick<RaceMoment, 'id' | 'type' | 'position_before' | 'position_after'> & {
+  start_s?: number | null;
+  end_s?: number | null;
+  peak_s?: number | null;
+};
+
+/** Libellé court d'un moment, comme le dirait le pilote (« Je dépasse Søren Holm, P3 à P2 »). */
+export function momentLabel(moment: Pick<RaceMoment, 'type' | 'opponent' | 'position_before' | 'position_after' | 'tags'>): string {
+  const who = moment.opponent ?? 'un pilote';
+  const positions =
+    moment.position_before != null && moment.position_after != null
+      ? `, ${formatPosition(moment.position_before)} à ${formatPosition(moment.position_after)}`
+      : '';
+  const tags = new Set(moment.tags);
+  switch (moment.type) {
+    case 'depart':
+      return moment.position_before != null ? `Départ en ${formatPosition(moment.position_before)}` : 'Départ';
+    case 'arrivee':
+      return moment.position_after != null ? `Arrivée en ${formatPosition(moment.position_after)}` : 'Arrivée';
+    case 'depassement_gagne':
+      return `Je dépasse ${who}${positions}`;
+    case 'depassement_perdu':
+      return `${who} me dépasse${positions}`;
+    case 'bataille':
+      return `Bataille avec ${who}`;
+    case 'incident':
+      // Vocabulaire validé le 20/12 : incident = contact ou dégâts ; perdre du temps seul = erreur.
+      if (tags.has('choc_avec_degats')) return 'Incident avec dégâts';
+      if (tags.has('contact_probable')) return moment.opponent ? `Contact avec ${moment.opponent}` : 'Contact';
+      return 'Erreur';
+    case 'sortie_piste':
+      return 'Sortie de piste';
+    case 'erreur':
+      return 'Erreur de pilotage';
+    case 'incident_evite':
+      return moment.opponent ? `J’évite l’incident de ${moment.opponent}` : 'Incident évité';
+    case 'sortie_stand':
+      return 'Sortie des stands';
+    default:
+      return 'Moment';
+  }
+}
+
+/** Tours couverts par un moment (« tour 4 », « tours 1 à 4 »), d'après mes tours. */
+export function lapSpan(start: number | null, end: number | null, laps: readonly RaceLap[]): string {
+  const lapAt = (t: number | null) => {
+    if (t == null) return null;
+    const lap = laps.find((l) => l.start_s != null && l.end_s != null && t >= l.start_s && t < l.end_s);
+    if (lap) return lap.n;
+    const first = laps[0];
+    if (first?.start_s != null && t < first.start_s) return 1;
+    return laps.at(-1)?.n ?? null;
+  };
+  const a = lapAt(start);
+  const b = lapAt(end);
+  if (a == null) return '';
+  return b == null || b === a ? `tour ${a}` : `tours ${a} à ${b}`;
+}
+
+/** Indice de l'échantillon de la timeline le plus proche de l'instant t (secondes de session). */
+export function timelineIndex(timeline: RaceTimeline, t: number): number | null {
+  const n = timeline.position.length;
+  if (n === 0 || timeline.start_s == null) return null;
+  const i = Math.round((t - timeline.start_s) / timeline.step_s);
+  return Math.min(n - 1, Math.max(0, i));
+}
+
+export interface RaceState {
+  position: number | null;
+  lap: number | null;
+  ahead: number | null;
+  gapAhead: number | null;
+  behind: number | null;
+  gapBehind: number | null;
+}
+
+/** Ma position, mon tour et mes écarts à l'instant t. */
+export function raceStateAt(timeline: RaceTimeline, t: number): RaceState | null {
+  const i = timelineIndex(timeline, t);
+  if (i === null) return null;
+  return {
+    position: timeline.position[i] ?? null,
+    lap: timeline.lap[i] ?? null,
+    ahead: timeline.ahead[i] ?? null,
+    gapAhead: timeline.gap_ahead_s[i] ?? null,
+    behind: timeline.behind[i] ?? null,
+    gapBehind: timeline.gap_behind_s[i] ?? null,
+  };
+}
+
+/** Avancement d'une voiture sur le tour à l'instant t (0 à 1), interpolé entre deux échantillons. */
+export function carProgressAt(timeline: RaceTimeline, car: string, t: number): number | null {
+  const series = timeline.cars[car];
+  if (!series || series.length === 0 || timeline.start_s == null) return null;
+  const x = (t - timeline.start_s) / timeline.step_s;
+  const i = Math.min(series.length - 1, Math.max(0, Math.floor(x)));
+  const a = series[i];
+  const b = series[Math.min(series.length - 1, i + 1)];
+  if (a == null) return b ?? null;
+  if (b == null) return a;
+  let delta = b - a;
+  if (delta < -0.5) delta += 1; // passage de la ligne
+  if (delta > 0.5) delta -= 1;
+  const f = Math.min(1, Math.max(0, x - i));
+  return (((a + delta * f) % 1) + 1) % 1;
+}
+
+export interface MapPoint {
+  x: number;
+  y: number;
+}
+
+/** Place sur la carte d'un avancement sur le tour, interpolée entre les points du tracé. */
+export function mapPointAt(points: readonly (readonly number[])[], progress: number): MapPoint | null {
+  const first = points[0];
+  const last = points.at(-1);
+  if (!first || !last) return null;
+  const pct = (p: readonly number[] | undefined) => p?.[0] ?? 0;
+  let a: readonly number[];
+  let b: readonly number[];
+  let pa: number;
+  let pb: number;
+  if (progress <= pct(first)) return { x: first[1] ?? 0, y: first[2] ?? 0 };
+  if (progress >= pct(last)) {
+    // Au-delà du dernier point, on rejoint le premier : le tracé est fermé.
+    [a, b, pa, pb] = [last, first, pct(last), 1];
+  } else {
+    let lo = 0;
+    let hi = points.length - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (pct(points[mid]) <= progress) lo = mid;
+      else hi = mid;
+    }
+    a = points[lo] ?? first;
+    b = points[hi] ?? last;
+    [pa, pb] = [pct(a), pct(b)];
+  }
+  const f = pb > pa ? (progress - pa) / (pb - pa) : 0;
+  const ax = a[1] ?? 0;
+  const ay = a[2] ?? 0;
+  return { x: ax + ((b[1] ?? 0) - ax) * f, y: ay + ((b[2] ?? 0) - ay) * f };
+}
+
+/**
+ * Rangées des éléments d'une frise : chaque élément va dans la première rangée où il ne touche pas
+ * le précédent (au moins `gap` d'écart). Rend l'indice de rangée de chaque élément, dans l'ordre reçu.
+ */
+export function assignLanes(spans: readonly { start: number; end: number }[], gap = 0): number[] {
+  const order = spans.map((_, i) => i).sort((a, b) => (spans[a]?.start ?? 0) - (spans[b]?.start ?? 0));
+  const laneEnds: number[] = [];
+  const lanes = new Array<number>(spans.length).fill(0);
+  for (const i of order) {
+    const span = spans[i];
+    if (!span) continue;
+    let lane = laneEnds.findIndex((end) => span.start >= end + gap);
+    if (lane === -1) {
+      lane = laneEnds.length;
+      laneEnds.push(span.end);
+    } else {
+      laneEnds[lane] = span.end;
+    }
+    lanes[i] = lane;
+  }
+  return lanes;
+}
+
+/**
+ * Marques d'une frise : plusieurs moments du même genre à moins de `minGap` pixels (quatre pilotes
+ * qui me dépassent pendant mon incident) forment une seule marque, avec leurs membres. `x` place un
+ * instant en pixels ; les moments sont rendus dans l'ordre du temps.
+ */
+export function groupMarks<T extends { kind: string; at: number }>(items: readonly T[], x: (t: number) => number, minGap: number): (T & { members: T[] })[] {
+  const marks: (T & { members: T[] })[] = [];
+  for (const item of [...items].sort((a, b) => a.at - b.at)) {
+    const last = marks.at(-1);
+    if (last && last.kind === item.kind && x(item.at) - x(last.at) < minGap) last.members.push(item);
+    else marks.push({ ...item, members: [item] });
+  }
+  return marks;
+}
+
+/**
+ * Réunit les intervalles d'une même clé (les batailles contre un même pilote) qui se chevauchent ou
+ * se suivent à moins de `gap` secondes, comme dans la maquette validée. Rend le premier de chaque
+ * groupe avec le début et la fin du groupe, dans l'ordre du début.
+ */
+export function mergeSpans<T extends { start: number; end: number }>(
+  items: readonly T[],
+  key: (item: T) => string,
+  gap = 10,
+): { first: T; start: number; end: number }[] {
+  const out: { first: T; start: number; end: number; key: string }[] = [];
+  const open = new Map<string, { first: T; start: number; end: number; key: string }>();
+  for (const item of [...items].sort((a, b) => a.start - b.start)) {
+    const k = key(item);
+    const current = open.get(k);
+    if (current && item.start <= current.end + gap) {
+      current.end = Math.max(current.end, item.end);
+    } else {
+      const group = { first: item, start: item.start, end: item.end, key: k };
+      out.push(group);
+      open.set(k, group);
+    }
+  }
+  return out.map(({ first, start, end }) => ({ first, start, end }));
+}
+
+/**
+ * Ma place à chaque instant sans les sautes d'une ou deux secondes (deux voitures côte à côte, le
+ * passage de la ligne) : une nouvelle place ne compte que si elle tient au moins `minRun` mesures.
+ */
+export function steadyPositions(values: readonly (number | null)[], minRun = 3): (number | null)[] {
+  const out = [...values];
+  let current: number | null = null;
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i] ?? null;
+    if (v === null || current === null || v === current) {
+      if (v !== null) current = v;
+      out[i] = v;
+      continue;
+    }
+    let run = 0;
+    while (i + run < values.length && values[i + run] === v) run++;
+    if (run >= minRun || i + run >= values.length) {
+      current = v;
+    } else {
+      out[i] = current;
+    }
+  }
+  return out;
+}
+
+/** Morceau de vidéo à lire : le fichier, le temps de session de sa première image, la partie à montrer. */
+export interface VideoSegment {
+  src: string;
+  videoStart: number;
+  from: number;
+  to: number;
+}
+
+/** Durée totale d'une liste de morceaux lus bout à bout. */
+export function playlistDuration(segments: readonly VideoSegment[]): number {
+  return segments.reduce((sum, s) => sum + Math.max(0, s.to - s.from), 0);
+}
+
+/** Position dans la liste (secondes depuis le début du premier morceau) d'un instant de session. */
+export function playlistTime(segments: readonly VideoSegment[], index: number, t: number): number {
+  let elapsed = 0;
+  for (let k = 0; k < index; k++) {
+    const s = segments[k];
+    if (s) elapsed += Math.max(0, s.to - s.from);
+  }
+  const current = segments[index];
+  return current ? elapsed + Math.min(Math.max(0, t - current.from), current.to - current.from) : elapsed;
+}
+
+/** Position dans la liste d'un instant de session, ou null si aucun morceau ne le montre (moment hors du résumé). */
+export function playlistPosition(segments: readonly VideoSegment[], t: number): number | null {
+  const index = segments.findIndex((s) => t >= s.from && t <= s.to);
+  return index === -1 ? null : playlistTime(segments, index, t);
+}
+
+/** Inverse de playlistTime : le morceau et l'instant de session à une position de la liste. */
+export function locatePlaylist(segments: readonly VideoSegment[], position: number): { index: number; t: number } | null {
+  let left = Math.max(0, position);
+  for (let k = 0; k < segments.length; k++) {
+    const s = segments[k];
+    if (!s) continue;
+    const length = Math.max(0, s.to - s.from);
+    if (left < length || k === segments.length - 1) return { index: k, t: s.from + Math.min(left, length) };
+    left -= length;
+  }
+  return null;
+}
+
+/** Le morceau qui montre l'instant t ; à défaut le suivant ; à défaut le dernier. */
+export function segmentFor(segments: readonly VideoSegment[], t: number): number | null {
+  if (segments.length === 0) return null;
+  const inside = segments.findIndex((s) => t >= s.from && t < s.to);
+  if (inside !== -1) return inside;
+  const next = segments.findIndex((s) => s.from > t);
+  return next !== -1 ? next : segments.length - 1;
+}
+
+/** Places gagnées ou perdues sur un tour : « +1 », « −2 » (vrai signe moins), rien si aucune. */
+export function formatPlaces(places: number | null | undefined): string {
+  if (places == null || places === 0) return '';
+  return places > 0 ? `+${places}` : `\u2212${-places}`;
+}
+
+/**
+ * Les pilotes qui me passent pendant mon erreur, ma sortie ou mon incident ne sont pas des
+ * dépassements subis mais sa conséquence (vocabulaire validé le 20/12). Rend les moments sans ces
+ * dépassements, et pour chaque erreur le nombre de places qu'elle m'a coûtées. Les moments d'une
+ * même course : la page Une course comme la carte de La semaine (course par course).
+ */
+export function absorbIntoMistakes<M extends AbsorbableMoment>(moments: readonly M[]): { moments: M[]; placesLost: Map<string, number> } {
+  const mistakes = moments.filter((m) => momentKind(m) === 'mistake' && m.start_s != null && m.end_s != null);
+  const placesLost = new Map<string, number>();
+  const kept = moments.filter((m) => {
+    if (momentKind(m) !== 'overtaken') return true;
+    const t = m.peak_s ?? m.start_s;
+    const cause = t == null ? undefined : mistakes.find((x) => t >= (x.start_s ?? 0) && t <= (x.end_s ?? 0));
+    if (!cause) return true;
+    placesLost.set(cause.id, (placesLost.get(cause.id) ?? 0) + 1);
+    return false;
+  });
+  // La détection peut manquer un dépassement dans la mêlée : la place avant et après l'erreur fait foi.
+  for (const m of mistakes) {
+    const drop = m.position_before != null && m.position_after != null ? m.position_after - m.position_before : 0;
+    if (drop > (placesLost.get(m.id) ?? 0)) placesLost.set(m.id, drop);
+  }
+  return { moments: kept, placesLost };
+}
+
+/**
+ * Libellé d'une erreur avec ce qu'elle m'a coûté : « Sortie de piste, je perds 4 places » ; avec le temps
+ * perdu quand on le donne : « Sortie de piste, +5,9 s, je perds 4 places ».
+ */
+export function mistakeLabel(
+  moment: Pick<RaceMoment, 'type' | 'opponent' | 'position_before' | 'position_after' | 'tags'>,
+  placesLost: number,
+  short = false,
+  timeLost: number | null = null,
+): string {
+  const label = short ? momentLabel({ ...moment, opponent: null }) : momentLabel(moment);
+  const parts = [label];
+  if (timeLost != null && Number.isFinite(timeLost) && timeLost > 0) parts.push(formatGap(timeLost, 1));
+  if (placesLost > 0) parts.push(`je perds ${placesLost} ${placesLost > 1 ? 'places' : 'place'}`);
+  return parts.join(', ');
+}
+
+/**
+ * Le fait marquant d'un tour pour la colonne Note. Une erreur d'abord (elle explique souvent le
+ * reste), puis mes dépassements ou ceux que je subis : « Incident, 4 pilotes me dépassent ».
+ * Sans moment : l'état du tour (arrêt au stand, meilleur tour, sortie de piste, départ).
+ */
+export function lapNote(lap: RaceLap, allMoments: readonly RaceMoment[]): string {
+  const { moments, placesLost } = absorbIntoMistakes(allMoments);
+  const inLap = moments.filter(
+    (m) => m.start_s != null && lap.start_s != null && lap.end_s != null && m.start_s >= lap.start_s && m.start_s < lap.end_s,
+  );
+  const of = (kind: MomentKind) => inLap.filter((m) => momentKind(m) === kind);
+  const mistake = of('mistake')[0];
+  const gained = of('overtake');
+  const lost = of('overtaken');
+  // Un seul fait dans le tour : on nomme l'adversaire. Plusieurs : on compte, pour rester court.
+  const several = [mistake ? 1 : 0, gained.length, lost.length].filter((n) => n > 0).length > 1;
+  const parts: string[] = [];
+  // Au premier tour, la place change aussi au départ : le dire explique l'écart avec la colonne Places.
+  if (lap.n === 1 && (mistake || gained.length > 0 || lost.length > 0)) parts.push('Départ');
+  if (mistake) parts.push(mistakeLabel(mistake, placesLost.get(mistake.id) ?? 0, several));
+  const short = (m: RaceMoment) => momentLabel({ ...m, position_before: null, position_after: null });
+  const pilots = (n: number) => (n > 1 ? `${n} pilotes` : '1 pilote');
+  if (gained.length > 1 || (several && gained[0])) parts.push(`je dépasse ${pilots(gained.length)}`);
+  else if (gained[0]) parts.push(short(gained[0]));
+  const verb = lost.length > 1 ? 'me dépassent' : 'me dépasse';
+  if (lost.length > 1 || (several && lost[0])) parts.push(gained.length > 0 ? `${lost.length} ${verb}` : `${pilots(lost.length)} ${verb}`);
+  else if (lost[0]) parts.push(short(lost[0]));
+  if (parts.length > 0) {
+    // Dans la phrase, « Je dépasse », « Contact »… perdent leur majuscule ; un nom de pilote la garde.
+    const lower = (part: string) => (/^(Je|J’|Contact|Sortie|Incident|Erreur)/.test(part) ? part.charAt(0).toLowerCase() + part.slice(1) : part);
+    const text = parts.map((part, i) => (i === 0 ? part : lower(part))).join(', ');
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+  if (lap.pit) return 'Arrêt au stand';
+  if (lap.best) return 'Meilleur tour';
+  if (lap.off_track) return 'Sortie de piste';
+  if (lap.n === 1) return 'Départ';
+  return '';
+}
+
+/** Nom d'un groupe de marques du même genre réunies dans la frise (« 4 pilotes me dépassent »). */
+export function groupLabel(kind: MomentKind, count: number): string {
+  switch (kind) {
+    case 'overtake':
+      return `Je dépasse ${count} pilotes`;
+    case 'overtaken':
+      return `${count} pilotes me dépassent`;
+    case 'mistake':
+      return `${count} erreurs`;
+    default:
+      return `${count} moments`;
+  }
+}
+
+/** Ce que dit la légende pour un moment rare, rangé à part (`other`). */
+export function otherLabel(type: string): string {
+  if (type === 'incident_evite') return 'incident évité';
+  if (type === 'sortie_stand') return 'sortie des stands';
+  return 'autre moment';
+}
+
+/** « 1:05 », « 12:40 » : position dans une vidéo. */
+export function formatClock(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const m = Math.floor(total / 60);
+  return `${m}:${String(total % 60).padStart(2, '0')}`;
+}

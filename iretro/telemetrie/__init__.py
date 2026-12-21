@@ -1,0 +1,264 @@
+"""Télémétrie de ma voiture (.ibt) : brique indépendante, sans interface.
+
+Lit les fichiers .ibt qu'iRacing enregistre pendant que je roule (accélérateur,
+frein, volant, rapport, vitesse, position sur le tour, à 60 Hz), les rattache
+à la bonne course et à ses tours, et les découpe par virage avec le découpage
+de l'analyse de performance (`iretro.perf`). Écrit dans le dossier de la course :
+
+  telemetrie.json.gz   les voies utiles de la session de course (donnée durable,
+                       le .ibt d'origine peut disparaître) ;
+  pilotage.json        chaque passage dans chaque virage avec ses indicateurs
+                       (point de freinage, pression, vitesse mini, remise des
+                       gaz...) et, par virage, mon meilleur passage comparé au pire.
+
+Ne dépend pas d'iRacing ; bibliothèque standard seulement (PyYAML s'il est là) :
+tourne sous Windows et Linux. Formats (clés en anglais) : docs/format-telemetrie.md,
+lus et écrits par `iretro.formats` (TELEMETRY, DRIVING).
+
+    from iretro import telemetrie
+    doc = telemetrie.analyser_dossier("iRacingRetro/courses/<course>")
+    cmp = telemetrie.comparer("iRacingRetro/courses/<course>", "V3-T4", "V3-T7")
+
+En ligne de commande : python -m iretro.telemetrie --help
+"""
+from __future__ import annotations
+
+import statistics
+import time
+from pathlib import Path
+
+from ..formats import ANALYSE, COURSE, DECOUPAGE, DRIVING
+from . import extraction, pilotage
+from .comparaison import comparer as comparer_passages
+
+FORMAT, VERSION, FICHIER = DRIVING.name, DRIVING.version, DRIVING.filename
+
+__all__ = ["FORMAT", "VERSION", "FICHIER", "AucuneTelemetrie", "analyser_dossier", "analyser_ibt", "charger",
+           "a_jour", "comparer"]
+
+
+class AucuneTelemetrie(FileNotFoundError):
+    """Aucun .ibt ne correspond à la course (enregistrement désactivé, fichier effacé...)."""
+
+
+def _racine_de(dossier: Path) -> Path:
+    return Path(dossier).resolve().parent.parent
+
+
+def _r(x, nd=3):
+    return None if x is None else round(float(x), nd)
+
+
+# ---------------------------------------------------------------- virages
+
+def _profil(ch: dict, longueur: float, tours: list[dict]) -> list[float]:
+    """Profil de vitesse (tours par seconde) de mes tours, pour découper sans référence."""
+    from ..perf.decoupage import LISSAGE_M, nb_cases
+    n = nb_cases(longueur)
+    cases: list[list[float]] = [[] for _ in range(n)]
+    t, p, vit = ch["t"], ch["lap_pct"], ch.get("speed_kmh")
+    if not vit:
+        raise ValueError("pas de vitesse dans la télémétrie")
+    # tours lancés seulement ; s'il n'y en a pas (un .ibt court : départ et un tour), tous les tours
+    lances = [tr for tr in tours if tr["n"] > 1] or tours
+    for tr in lances:
+        for i in range(len(t)):
+            if tr["debut_s"] <= t[i] <= tr["fin_s"] and p[i] is not None and vit[i] is not None:
+                cases[int(p[i] * n) % n].append(vit[i] / 3.6 / longueur)
+    prof = [statistics.median(c) if c else None for c in cases]
+    connus = [i for i, x in enumerate(prof) if x is not None]
+    if len(connus) < n // 2:
+        raise ValueError("pas assez de tours pour découper le circuit")
+    for i in range(n):
+        if prof[i] is None:
+            g = max((k for k in connus if k < i), default=connus[-1] - n)
+            d = min((k for k in connus if k > i), default=connus[0] + n)
+            prof[i] = prof[g % n] + (prof[d % n] - prof[g % n]) * (i - g) / (d - g)
+    demi = max(1, round(LISSAGE_M / (longueur / n)))
+    for _ in range(2):
+        prof = [sum(prof[(i + k) % n] for k in range(-demi, demi + 1)) / (2 * demi + 1) for i in range(n)]
+    return prof
+
+
+def virages_de(dossier: Path | None, racine: Path | None, circuit_id, ch: dict, longueur: float,
+               tours: list[dict]) -> tuple[list[dict], dict]:
+    """Les virages, par ordre de préférence : ceux de analyse.json (les mêmes que
+    l'analyse de performance), la référence du circuit, sinon un découpage
+    provisoire tiré de ma vitesse (non gardé comme référence)."""
+    from ..perf import decoupage
+    if dossier:
+        a = ANALYSE.read(dossier)
+        if a and (a.get("decoupage") or {}).get("virages"):
+            return a["decoupage"]["virages"], {"source": "analyse.json", "reference": a["decoupage"].get("reference")}
+    if racine is not None:
+        chemin = decoupage.chemin_reference(racine, circuit_id)
+        ref = DECOUPAGE.read(chemin) if chemin else None
+        if ref and ref.get("virages"):
+            return ref["virages"], {"source": "circuit reference", "reference": chemin.relative_to(racine).as_posix()}
+    virages = decoupage.depuis_profil(_profil(ch, longueur, tours), longueur)
+    return virages, {"source": "telemetry speed (provisional)", "reference": None}
+
+
+# ---------------------------------------------------------------- calcul
+
+def _videos(debut: float, fin: float, sources: list[dict]) -> list[dict]:
+    from ..perf.analyse import videos_du_passage
+    return [{"source": v["source"], "id": v["id"], "file": v["fichier"], "video_start_s": v["debut_video_s"],
+             "video_end_s": v["fin_video_s"]} for v in videos_du_passage(sources, debut, fin)]
+
+
+def _mediane(passes: list[dict], f) -> float | None:
+    xs = [x for x in map(f, passes) if x is not None]
+    return _r(statistics.median(xs), 1) if xs else None
+
+
+def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: dict,
+             manifeste: dict | None = None) -> dict:
+    """Le document pilotage.json à partir de la télémétrie, des tours et des virages."""
+    from ..perf.analyse import sources_video, version_outil
+    ch = telem["channels"]
+    longueur = (telem.get("track") or {}).get("length_m") \
+        or ((manifeste or {}).get("circuit") or {}).get("longueur_m")
+    if not longueur:
+        raise ValueError("longueur du circuit inconnue")
+    ps = pilotage.passages(ch, longueur, tours, virages)
+    if manifeste:
+        sources = sources_video(manifeste)
+        for p in ps:
+            p["videos"] = _videos(p["start_s"], p["end_s"], sources) if p.get("time_s") else []
+    par_tour = {t["n"]: t for t in tours}
+    resume = []
+    for vir in virages:
+        propres = [p for p in ps if p["corner"] == vir["id"] and p.get("clean") and p.get("time_s")]
+        e = {"corner": vir["id"], "name": vir.get("nom", vir["id"]), "clean_passes": len(propres),
+             "best": None, "worst": None, "median_brake_start_m": None, "median_min_speed_kmh": None,
+             "median_full_throttle_m": None, "comparison": None}
+        if propres:
+            e.update(median_brake_start_m=_mediane(propres, lambda p: (p.get("braking") or {}).get("start_m")),
+                     median_min_speed_kmh=_mediane(propres, lambda p: p.get("min_speed_kmh")),
+                     median_full_throttle_m=_mediane(propres, lambda p: p.get("full_throttle_m")))
+        if len(propres) >= 2:
+            a = min(propres, key=lambda p: p["time_s"])
+            b = max(propres, key=lambda p: p["time_s"])
+            xa, xb = vir["debut_pct"] * longueur, vir["fin_pct"] * longueur
+            ta = pilotage.trace(ch, longueur, par_tour[a["lap"]], xa, xb)
+            tb = pilotage.trace(ch, longueur, par_tour[b["lap"]], xa, xb)
+            apex = a.get("min_speed_m") or (vir.get("apex_pct") or 0) * longueur or None
+            e.update(best=a["id"], worst=b["id"], comparison=comparer_passages(a, b, ta, tb, apex))
+        resume.append(e)
+    return {
+        "format": DRIVING.name, "version": DRIVING.version, "race": telem.get("race"),
+        "computed": {"at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "tool": version_outil(),
+                     "telemetry_version": telem.get("version")},
+        "iracing": telem.get("iracing"),
+        "telemetry": {"sources": [s["file"] for s in telem.get("sources", [])],
+                      "rate_hz": telem.get("rate_hz"), "channels": sorted(ch)},
+        "track_length_m": longueur,
+        "segmentation": {**info_virages, "corners": [
+            {"id": x["id"], "name": x.get("nom", x["id"]), "start_pct": x["debut_pct"], "end_pct": x["fin_pct"],
+             "apex_pct": x.get("apex_pct")} for x in virages]},
+        "corners": resume,
+        "passes": ps,
+    }
+
+
+def _mes_tours(manifeste: dict) -> list[dict]:
+    moi = (manifeste.get("pilote") or {}).get("car_idx")
+    for v in manifeste.get("voitures") or []:
+        if v.get("car_idx") == moi:
+            return [t for t in v.get("tours") or [] if t.get("debut_s") is not None and t.get("fin_s") is not None]
+    return []
+
+
+def analyser_dossier(dossier: Path, dossier_ibt: Path | None = None, racine: Path | None = None,
+                     reextraire: bool = False, ecrire: bool = True) -> dict:
+    """Rattache la télémétrie à la course, la découpe par virage et écrit
+    telemetrie.json.gz et pilotage.json. AucuneTelemetrie si aucun .ibt ne correspond."""
+    dossier = Path(dossier)
+    racine = Path(racine) if racine else _racine_de(dossier)
+    manifeste = COURSE.load(dossier)
+    telem = None if reextraire else extraction.charger(dossier)
+    if telem is None:
+        fichiers = extraction.trouver(manifeste, dossier_ibt)
+        if not fichiers:
+            raise AucuneTelemetrie(f"aucun .ibt pour {dossier.name} dans {dossier_ibt or extraction.dossier_ibt_defaut()}")
+        telem = extraction.extraire(fichiers, (manifeste.get("session") or {}).get("num_session_course"),
+                                    manifeste.get("id") or dossier.name)
+        if not telem["channels"].get("t"):
+            raise AucuneTelemetrie(f"les .ibt de {dossier.name} ne contiennent pas la session de course")
+        if ecrire:
+            extraction.ecrire(dossier, telem)
+    tours = _mes_tours(manifeste) or pilotage.tours_depuis_telemetrie(telem["channels"])
+    longueur = (telem.get("track") or {}).get("length_m") or (manifeste.get("circuit") or {}).get("longueur_m")
+    virages, info = virages_de(dossier, racine, (manifeste.get("circuit") or {}).get("id"), telem["channels"],
+                               longueur, tours)
+    doc = calculer(telem, tours, virages, info, manifeste)
+    if ecrire:
+        DRIVING.write(dossier, doc)
+        _recalculer_evenements(dossier)
+    return doc
+
+
+def _recalculer_evenements(dossier: Path) -> None:
+    """La télémétrie précise ma réaction aux incidents des autres (brique iretro.events) : les
+    événements de la course se recalculent dès qu'elle arrive. Un échec ne gêne pas la télémétrie :
+    events.json reste plus ancien que telemetrie.json.gz, l'extraction suivante le recalcule
+    (`course_data.is_up_to_date`)."""
+    from .. import events
+    events.refresh(dossier)
+
+
+def analyser_ibt(chemin: Path, session: int | None = None, racine: Path | None = None) -> dict:
+    """Un .ibt seul (essais libres, sans course.json), sans rien écrire. session :
+    numéro de session à garder (par défaut la dernière du fichier)."""
+    from ..common import DATA_DIR
+    chemin = Path(chemin)
+    info = extraction.infos(chemin)
+    if not info:
+        raise ValueError(f"{chemin} n'est pas un .ibt lisible")
+    if session is None and info["sessions"]:
+        session = info["sessions"][-1]
+    telem = extraction.extraire([chemin], session, chemin.stem)
+    tours = pilotage.tours_depuis_telemetrie(telem["channels"])
+    longueur = telem["track"]["length_m"]
+    virages, inf = virages_de(None, Path(racine) if racine else Path(DATA_DIR), info["circuit_id"],
+                              telem["channels"], longueur, tours)
+    return calculer(telem, tours, virages, inf)
+
+
+def charger(dossier: Path) -> dict | None:
+    """pilotage.json relu ; None s'il est absent, abîmé ou d'une version incompatible."""
+    return DRIVING.read(dossier)
+
+
+def a_jour(dossier: Path, racine: Path | None = None) -> bool:
+    """pilotage.json existe et est plus récent que tout ce dont il est tiré."""
+    dossier = Path(dossier)
+    out = DRIVING.path(dossier)
+    if not out.exists():
+        return False
+    t = out.stat().st_mtime
+    entrees = [COURSE.path(dossier), extraction.TELEMETRY.path(dossier), ANALYSE.path(dossier)]
+    return all(not e.exists() or e.stat().st_mtime <= t for e in entrees)
+
+
+def comparer(dossier: Path, a: str, b: str) -> dict:
+    """Compare deux passages quelconques (ex. "V3-T4" et "V3-T7") d'une course déjà analysée."""
+    doc = charger(dossier)
+    telem = extraction.charger(dossier)
+    if not doc or not telem:
+        raise FileNotFoundError(f"pilotage.json ou telemetrie.json.gz absent dans {dossier}")
+    par_id = {p["id"]: p for p in doc["passes"]}
+    if a not in par_id or b not in par_id:
+        raise KeyError(f"passage inconnu : {a if a not in par_id else b}")
+    pa, pb = par_id[a], par_id[b]
+    if pa["corner"] != pb["corner"]:
+        raise ValueError("les deux passages doivent être dans le même virage")
+    vir = next(x for x in doc["segmentation"]["corners"] if x["id"] == pa["corner"])
+    L = doc["track_length_m"]
+    manifeste = COURSE.read(dossier) or {}
+    tours = {t["n"]: t for t in (_mes_tours(manifeste) or pilotage.tours_depuis_telemetrie(telem["channels"]))}
+    xa, xb = vir["start_pct"] * L, vir["end_pct"] * L
+    ta = pilotage.trace(telem["channels"], L, tours[pa["lap"]], xa, xb)
+    tb = pilotage.trace(telem["channels"], L, tours[pb["lap"]], xa, xb)
+    return comparer_passages(pa, pb, ta, tb, pa.get("min_speed_m") or (vir.get("apex_pct") or 0) * L or None)

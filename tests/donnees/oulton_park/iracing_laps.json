@@ -1,0 +1,866 @@
+{
+ "format": "iretro.iracing-laps",
+ "version": "1.0",
+ "subsession_id": 12345678,
+ "simsession_number": 0,
+ "fetched_at": "2026-12-20T12:14:31+0000",
+ "source": "iRacing data service: results/get, results/lap_data (flags; lap_events derived from flags)",
+ "drivers": [
+  {
+   "cust_id": 900008,
+   "name": "Mark Dawson3",
+   "incidents": 1,
+   "laps": [
+    {
+     "n": 1,
+     "end_s": 159.4787,
+     "time_s": 117.804,
+     "flags": 8196,
+     "events": [
+      "off_track",
+      "first_lap"
+     ],
+     "incident": true
+    },
+    {
+     "n": 2,
+     "end_s": 265.4535,
+     "time_s": 105.9748,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 3,
+     "end_s": 370.6014,
+     "time_s": 105.1479,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 4,
+     "end_s": 477.5056,
+     "time_s": 106.9042,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 5,
+     "end_s": 583.4492,
+     "time_s": 105.9436,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 6,
+     "end_s": 687.3171,
+     "time_s": 103.8679,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 7,
+     "end_s": 792.4288,
+     "time_s": 105.1117,
+     "flags": 16384,
+     "events": [
+      "checkered"
+     ],
+     "incident": false
+    }
+   ]
+  },
+  {
+   "cust_id": 900011,
+   "name": "Jan Vermeulenberg",
+   "incidents": 7,
+   "laps": [
+    {
+     "n": 1,
+     "end_s": 157.7091,
+     "time_s": 116.0324,
+     "flags": 8192,
+     "events": [
+      "first_lap"
+     ],
+     "incident": false
+    },
+    {
+     "n": 2,
+     "end_s": 267.4662,
+     "time_s": 109.7571,
+     "flags": 132,
+     "events": [
+      "off_track",
+      "lost_control"
+     ],
+     "incident": true
+    },
+    {
+     "n": 3,
+     "end_s": 372.9262,
+     "time_s": 105.46,
+     "flags": 4,
+     "events": [
+      "off_track"
+     ],
+     "incident": true
+    },
+    {
+     "n": 4,
+     "end_s": 477.7864,
+     "time_s": 104.8602,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 5,
+     "end_s": 582.5046,
+     "time_s": 104.7182,
+     "flags": 4,
+     "events": [
+      "off_track"
+     ],
+     "incident": true
+    },
+    {
+     "n": 6,
+     "end_s": 686.9535,
+     "time_s": 104.4489,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    }
+   ]
+  },
+  {
+   "cust_id": 900002,
+   "name": "Pablo Moreno",
+   "incidents": 9,
+   "laps": [
+    {
+     "n": 1,
+     "end_s": 156.2134,
+     "time_s": 114.5407,
+     "flags": 8192,
+     "events": [
+      "first_lap"
+     ],
+     "incident": false
+    },
+    {
+     "n": 2,
+     "end_s": 262.3596,
+     "time_s": 106.1462,
+     "flags": 4,
+     "events": [
+      "off_track"
+     ],
+     "incident": true
+    },
+    {
+     "n": 3,
+     "end_s": 368.4313,
+     "time_s": 106.0717,
+     "flags": 4,
+     "events": [
+      "off_track"
+     ],
+     "incident": true
+    },
+    {
+     "n": 4,
+     "end_s": 492.663,
+     "time_s": 124.2317,
+     "flags": 196,
+     "events": [
+      "off_track",
+      "car_contact",
+      "lost_control"
+     ],
+     "incident": true
+    },
+    {
+     "n": 5,
+     "end_s": 601.91,
+     "time_s": 109.247,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 6,
+     "end_s": 717.6153,
+     "time_s": 115.7053,
+     "flags": 128,
+     "events": [
+      "lost_control"
+     ],
+     "incident": true
+    },
+    {
+     "n": 7,
+     "end_s": 827.117,
+     "time_s": 109.5017,
+     "flags": 16384,
+     "events": [
+      "checkered"
+     ],
+     "incident": false
+    }
+   ]
+  },
+  {
+   "cust_id": 900005,
+   "name": "Andrés Ruiz Navarro",
+   "incidents": 6,
+   "laps": [
+    {
+     "n": 1,
+     "end_s": 154.9972,
+     "time_s": 113.3265,
+     "flags": 8192,
+     "events": [
+      "first_lap"
+     ],
+     "incident": false
+    },
+    {
+     "n": 2,
+     "end_s": 260.8852,
+     "time_s": 105.888,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 3,
+     "end_s": 367.4084,
+     "time_s": 106.5232,
+     "flags": 64,
+     "events": [
+      "car_contact"
+     ],
+     "incident": true
+    },
+    {
+     "n": 4,
+     "end_s": 536.7833,
+     "time_s": null,
+     "flags": 2375,
+     "events": [
+      "invalid",
+      "pitted",
+      "off_track",
+      "car_contact",
+      "discontinuity",
+      "tow"
+     ],
+     "incident": true
+    },
+    {
+     "n": 5,
+     "end_s": 650.1,
+     "time_s": null,
+     "flags": 3,
+     "events": [
+      "invalid",
+      "pitted"
+     ],
+     "incident": false
+    },
+    {
+     "n": 6,
+     "end_s": 755.2791,
+     "time_s": 105.1791,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 7,
+     "end_s": 860.2382,
+     "time_s": 104.9591,
+     "flags": 16388,
+     "events": [
+      "off_track",
+      "checkered"
+     ],
+     "incident": true
+    }
+   ]
+  },
+  {
+   "cust_id": 900010,
+   "name": "Max Durand",
+   "incidents": 7,
+   "laps": [
+    {
+     "n": 1,
+     "end_s": 153.7086,
+     "time_s": 112.0399,
+     "flags": 8192,
+     "events": [
+      "first_lap"
+     ],
+     "incident": false
+    },
+    {
+     "n": 2,
+     "end_s": 258.8974,
+     "time_s": 105.1888,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 3,
+     "end_s": 363.8234,
+     "time_s": 104.926,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 4,
+     "end_s": 471.7146,
+     "time_s": 107.8912,
+     "flags": 4,
+     "events": [
+      "off_track"
+     ],
+     "incident": true
+    },
+    {
+     "n": 5,
+     "end_s": 585.8124,
+     "time_s": 114.0978,
+     "flags": 132,
+     "events": [
+      "off_track",
+      "lost_control"
+     ],
+     "incident": true
+    },
+    {
+     "n": 6,
+     "end_s": 691.4522,
+     "time_s": 105.6398,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    }
+   ]
+  },
+  {
+   "cust_id": 900012,
+   "name": "Pieter Smit5",
+   "incidents": 5,
+   "laps": [
+    {
+     "n": 1,
+     "end_s": 158.3556,
+     "time_s": 116.6779,
+     "flags": 8192,
+     "events": [
+      "first_lap"
+     ],
+     "incident": false
+    },
+    {
+     "n": 2,
+     "end_s": 263.3431,
+     "time_s": 104.9875,
+     "flags": 4,
+     "events": [
+      "off_track"
+     ],
+     "incident": true
+    },
+    {
+     "n": 3,
+     "end_s": 367.6445,
+     "time_s": 104.3014,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 4,
+     "end_s": 474.2878,
+     "time_s": 106.6433,
+     "flags": 4,
+     "events": [
+      "off_track"
+     ],
+     "incident": true
+    },
+    {
+     "n": 5,
+     "end_s": 579.1927,
+     "time_s": 104.9049,
+     "flags": 4,
+     "events": [
+      "off_track"
+     ],
+     "incident": true
+    },
+    {
+     "n": 6,
+     "end_s": 683.1047,
+     "time_s": 103.912,
+     "flags": 4,
+     "events": [
+      "off_track"
+     ],
+     "incident": true
+    },
+    {
+     "n": 7,
+     "end_s": 786.9524,
+     "time_s": 103.8477,
+     "flags": 16384,
+     "events": [
+      "checkered"
+     ],
+     "incident": false
+    }
+   ]
+  },
+  {
+   "cust_id": 900009,
+   "name": "Carlos Vidal",
+   "incidents": 2,
+   "laps": [
+    {
+     "n": 1,
+     "end_s": 165.4802,
+     "time_s": 123.8045,
+     "flags": 8192,
+     "events": [
+      "first_lap"
+     ],
+     "incident": false
+    },
+    {
+     "n": 2,
+     "end_s": 271.9192,
+     "time_s": 106.439,
+     "flags": 4,
+     "events": [
+      "off_track"
+     ],
+     "incident": true
+    },
+    {
+     "n": 3,
+     "end_s": 378.6272,
+     "time_s": 106.708,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 4,
+     "end_s": 486.7559,
+     "time_s": 108.1287,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 5,
+     "end_s": 593.7336,
+     "time_s": 106.9777,
+     "flags": 4,
+     "events": [
+      "off_track"
+     ],
+     "incident": true
+    },
+    {
+     "n": 6,
+     "end_s": 700.2571,
+     "time_s": 106.5235,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 7,
+     "end_s": 806.3451,
+     "time_s": 106.088,
+     "flags": 16384,
+     "events": [
+      "checkered"
+     ],
+     "incident": false
+    }
+   ]
+  },
+  {
+   "cust_id": 900003,
+   "name": "Luka Novak",
+   "incidents": 4,
+   "laps": [
+    {
+     "n": 1,
+     "end_s": 153.3343,
+     "time_s": 111.6676,
+     "flags": 8192,
+     "events": [
+      "first_lap"
+     ],
+     "incident": false
+    },
+    {
+     "n": 2,
+     "end_s": 258.257,
+     "time_s": 104.9227,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 3,
+     "end_s": 363.3322,
+     "time_s": 105.0752,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 4,
+     "end_s": 468.9355,
+     "time_s": 105.6033,
+     "flags": 64,
+     "events": [
+      "car_contact"
+     ],
+     "incident": true
+    },
+    {
+     "n": 5,
+     "end_s": 573.0905,
+     "time_s": 104.155,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 6,
+     "end_s": 677.128,
+     "time_s": 104.0375,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 7,
+     "end_s": 781.8386,
+     "time_s": 104.7106,
+     "flags": 16384,
+     "events": [
+      "checkered"
+     ],
+     "incident": false
+    }
+   ]
+  },
+  {
+   "cust_id": 900007,
+   "name": "Hugo Lemaire",
+   "incidents": 5,
+   "laps": [
+    {
+     "n": 1,
+     "end_s": 165.0577,
+     "time_s": 123.386,
+     "flags": 8320,
+     "events": [
+      "lost_control",
+      "first_lap"
+     ],
+     "incident": true
+    },
+    {
+     "n": 2,
+     "end_s": 271.7277,
+     "time_s": 106.67,
+     "flags": 4,
+     "events": [
+      "off_track"
+     ],
+     "incident": true
+    },
+    {
+     "n": 3,
+     "end_s": 384.4452,
+     "time_s": 112.7175,
+     "flags": 4,
+     "events": [
+      "off_track"
+     ],
+     "incident": true
+    },
+    {
+     "n": 4,
+     "end_s": 490.7271,
+     "time_s": 106.2819,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 5,
+     "end_s": 595.8706,
+     "time_s": 105.1435,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 6,
+     "end_s": 700.9056,
+     "time_s": 105.035,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 7,
+     "end_s": 808.2327,
+     "time_s": 107.3271,
+     "flags": 16384,
+     "events": [
+      "checkered"
+     ],
+     "incident": false
+    }
+   ]
+  },
+  {
+   "cust_id": 900001,
+   "name": "Søren Holm",
+   "incidents": 3,
+   "laps": [
+    {
+     "n": 1,
+     "end_s": 154.7545,
+     "time_s": 113.0848,
+     "flags": 8192,
+     "events": [
+      "first_lap"
+     ],
+     "incident": false
+    },
+    {
+     "n": 2,
+     "end_s": 260.5604,
+     "time_s": 105.8059,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 3,
+     "end_s": 367.2171,
+     "time_s": 106.6567,
+     "flags": 4,
+     "events": [
+      "off_track"
+     ],
+     "incident": true
+    },
+    {
+     "n": 4,
+     "end_s": 473.2768,
+     "time_s": 106.0597,
+     "flags": 288,
+     "events": [
+      "contact",
+      "discontinuity"
+     ],
+     "incident": true
+    },
+    {
+     "n": 5,
+     "end_s": 579.4816,
+     "time_s": 106.2048,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 6,
+     "end_s": 684.9754,
+     "time_s": 105.4938,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 7,
+     "end_s": 791.0834,
+     "time_s": 106.108,
+     "flags": 16384,
+     "events": [
+      "checkered"
+     ],
+     "incident": false
+    }
+   ]
+  },
+  {
+   "cust_id": 900006,
+   "name": "Gonçalo Ferreira Costa",
+   "incidents": 4,
+   "laps": [
+    {
+     "n": 1,
+     "end_s": 153.3371,
+     "time_s": 111.6694,
+     "flags": 8192,
+     "events": [
+      "first_lap"
+     ],
+     "incident": false
+    },
+    {
+     "n": 2,
+     "end_s": 258.7254,
+     "time_s": 105.3883,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 3,
+     "end_s": 363.2168,
+     "time_s": 104.4914,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 4,
+     "end_s": 477.2821,
+     "time_s": 114.0653,
+     "flags": 196,
+     "events": [
+      "off_track",
+      "car_contact",
+      "lost_control"
+     ],
+     "incident": true
+    },
+    {
+     "n": 5,
+     "end_s": 583.1161,
+     "time_s": 105.834,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 6,
+     "end_s": 687.1691,
+     "time_s": 104.053,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 7,
+     "end_s": 792.3335,
+     "time_s": 105.1644,
+     "flags": 16384,
+     "events": [
+      "checkered"
+     ],
+     "incident": false
+    }
+   ]
+  },
+  {
+   "cust_id": 900004,
+   "name": "Tom Walker",
+   "incidents": 8,
+   "laps": [
+    {
+     "n": 1,
+     "end_s": 164.2621,
+     "time_s": 122.5884,
+     "flags": 8324,
+     "events": [
+      "off_track",
+      "lost_control",
+      "first_lap"
+     ],
+     "incident": true
+    },
+    {
+     "n": 2,
+     "end_s": 273.2328,
+     "time_s": 108.9707,
+     "flags": 4,
+     "events": [
+      "off_track"
+     ],
+     "incident": true
+    },
+    {
+     "n": 3,
+     "end_s": 381.4871,
+     "time_s": 108.2543,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 4,
+     "end_s": 488.5889,
+     "time_s": 107.1018,
+     "flags": 4,
+     "events": [
+      "off_track"
+     ],
+     "incident": true
+    },
+    {
+     "n": 5,
+     "end_s": 594.6304,
+     "time_s": 106.0415,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 6,
+     "end_s": 700.7689,
+     "time_s": 106.1385,
+     "flags": 0,
+     "events": [],
+     "incident": false
+    },
+    {
+     "n": 7,
+     "end_s": 819.1521,
+     "time_s": 118.3832,
+     "flags": 16516,
+     "events": [
+      "off_track",
+      "lost_control",
+      "checkered"
+     ],
+     "incident": true
+    }
+   ]
+  }
+ ]
+}

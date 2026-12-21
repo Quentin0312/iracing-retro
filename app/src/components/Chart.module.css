@@ -1,0 +1,301 @@
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+}
+
+.head:empty {
+  display: none;
+}
+
+.title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  list-style: none;
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.axisTitle {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.plot {
+  position: relative;
+  min-width: 0;
+  border-radius: var(--radius-sm);
+}
+
+.plot svg {
+  display: block;
+  overflow: visible;
+}
+
+.grid {
+  stroke: var(--color-grid);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.axis {
+  stroke: var(--color-axis);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.yTick,
+.xTick,
+.xTitle {
+  fill: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.yTick {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.reference {
+  stroke: var(--color-text-secondary);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.crosshair {
+  stroke: var(--color-text-muted);
+  stroke-width: 1;
+}
+
+.line {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Un liseré de la couleur du fond détache chaque point de la courbe et des points voisins. */
+.point,
+.keyPoint {
+  fill: var(--series);
+  stroke: var(--color-surface);
+  stroke-width: 2;
+}
+
+.keyLine {
+  stroke: var(--series);
+  stroke-width: 2;
+}
+
+.key {
+  flex: none;
+}
+
+.figure [data-tone='main'] {
+  --series: var(--color-series-main);
+}
+
+.figure [data-tone='blue'] {
+  --series: var(--color-series-blue);
+}
+
+.figure [data-tone='amber'] {
+  --series: var(--color-series-amber);
+}
+
+.figure [data-tone='purple'] {
+  --series: var(--color-series-purple);
+}
+
+/* La série de comparaison (le vainqueur) : ambre, tiretée, points creux. Ses traits de pression
+   gardent sa couleur : on voit d'un coup d'œil à qui est chaque trait quand les points se touchent. */
+.figure [data-tone='reference'] {
+  --series: var(--color-series-amber);
+}
+
+.figure [data-tone='reference'] .line,
+.figure [data-tone='reference'] .keyLine {
+  stroke-dasharray: 5 4;
+}
+
+.figure [data-tone='reference'] .point,
+.figure [data-tone='reference'] .keyPoint {
+  fill: var(--color-surface);
+  stroke: var(--series);
+  stroke-width: 1.5;
+}
+
+/* Bandes de contexte : pleine au-dessus de la courbe, perlée au-dessous. */
+.bandAbove,
+.bandBelow {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bandAbove {
+  stroke-opacity: 0.75;
+}
+
+.bandBelow {
+  stroke-opacity: 0.8;
+  stroke-dasharray: 0.1 6;
+}
+
+.mark {
+  fill: var(--tone);
+  stroke: var(--color-surface);
+  stroke-width: 1.5;
+}
+
+.markHollow {
+  fill: var(--color-surface);
+  stroke: var(--color-text);
+  stroke-width: 2;
+}
+
+.markLabel {
+  fill: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.markDetail {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.figure [data-tone='gain'] {
+  --tone: var(--color-gain);
+}
+
+.figure [data-tone='loss'] {
+  --tone: var(--color-loss);
+}
+
+.figure [data-tone='incident'] {
+  --tone: var(--color-incident);
+}
+
+.figure [data-tone='neutral'] {
+  --tone: var(--color-text);
+}
+
+.markDetail[data-tone] {
+  fill: var(--tone);
+}
+
+/* Sous un losange jaune (erreur), le chiffre est un temps perdu : il reste rouge, comme tout temps perdu. */
+.markDetail[data-tone='incident'] {
+  fill: var(--color-loss);
+}
+
+.hit {
+  fill: transparent;
+  cursor: crosshair;
+}
+
+.empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-md);
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-hover);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tooltipTitle {
+  color: var(--color-text-muted);
+}
+
+.tooltipRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+.tooltipRow strong {
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.caption {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Valeur écrite sur un point : de la couleur de sa série, comme sa courbe. */
+.pointValue {
+  fill: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  /* Un liseré de la couleur de la carte : la valeur se lit même quand la courbe passe derrière. */
+  paint-order: stroke;
+  stroke: var(--color-surface);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.pointValue[data-tone='reference'] { fill: var(--color-text-secondary); }
+.pointValue[data-tone='blue'] { fill: var(--color-series-blue); }
+.pointValue[data-tone='amber'] { fill: var(--color-series-amber); }
+.pointValue[data-tone='purple'] { fill: var(--color-series-purple); }

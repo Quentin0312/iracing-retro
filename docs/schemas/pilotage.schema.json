@@ -1,0 +1,529 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retrospectives/docs/schemas/pilotage.schema.json",
+  "title": "Pilotage virage par virage (courses/<course>/pilotage.json)",
+  "description": "Écrit par la télémétrie (iretro.telemetrie) : chaque passage dans chaque virage avec ses indicateurs de pilotage, et dans chaque virage mon meilleur passage comparé au pire. Mêmes virages et tours que analyse.json. Voir docs/format-telemetrie.md.",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "race",
+    "telemetry",
+    "track_length_m",
+    "segmentation",
+    "corners",
+    "passes"
+  ],
+  "properties": {
+    "format": {
+      "const": "iretro.pilotage"
+    },
+    "version": {
+      "type": [
+        "string",
+        "integer"
+      ],
+      "description": "« majeur.mineur » ; version courante 1.0, toute 1.x se lit"
+    },
+    "race": {
+      "type": "string"
+    },
+    "computed": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "tool": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "telemetry_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "iracing": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "build": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sdk": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    },
+    "telemetry": {
+      "type": "object",
+      "properties": {
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rate_hz": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "track_length_m": {
+      "type": "number"
+    },
+    "segmentation": {
+      "type": "object",
+      "required": [
+        "source",
+        "corners"
+      ],
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "corners": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "start_pct",
+              "end_pct"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "start_pct": {
+                "type": "number"
+              },
+              "end_pct": {
+                "type": "number"
+              },
+              "apex_pct": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "corners": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "corner",
+          "clean_passes",
+          "best",
+          "worst",
+          "comparison"
+        ],
+        "properties": {
+          "corner": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "clean_passes": {
+            "type": "integer"
+          },
+          "best": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "worst": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "median_brake_start_m": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "median_min_speed_kmh": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "median_full_throttle_m": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "comparison": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "a",
+              "b",
+              "deltas",
+              "findings"
+            ],
+            "properties": {
+              "a": {
+                "type": "string"
+              },
+              "b": {
+                "type": "string"
+              },
+              "deltas": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "time_delta_s": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "loss_before_apex_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "loss_after_apex_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "traces": {
+                "type": "object",
+                "properties": {
+                  "a": {
+                    "type": "object",
+                    "required": [
+                      "x_m",
+                      "t_s"
+                    ],
+                    "properties": {
+                      "x_m": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      },
+                      "t_s": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "additionalProperties": {
+                      "type": "array"
+                    }
+                  },
+                  "b": {
+                    "type": "object",
+                    "required": [
+                      "x_m",
+                      "t_s"
+                    ],
+                    "properties": {
+                      "x_m": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      },
+                      "t_s": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "additionalProperties": {
+                      "type": "array"
+                    }
+                  }
+                }
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "passes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "corner",
+          "lap",
+          "start_s",
+          "end_s",
+          "time_s",
+          "clean"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "corner": {
+            "type": "string"
+          },
+          "lap": {
+            "type": "integer"
+          },
+          "start_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "end_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "time_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "clean": {
+            "type": "boolean"
+          },
+          "off_track": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "pit": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "entry_speed_kmh": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "min_speed_kmh": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "min_speed_m": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "exit_speed_kmh": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "braking": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "start_m": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "end_m": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "duration_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "peak_pct": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "mean_pct": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "start_speed_kmh": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "distance_m": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "abs_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          },
+          "lift_m": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "full_throttle_m": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "full_throttle_share_pct": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "coast_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "min_gear": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_steering_deg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "videos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "source",
+                "file",
+                "video_start_s",
+                "video_end_s"
+              ],
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "file": {
+                  "type": "string"
+                },
+                "video_start_s": {
+                  "type": "number"
+                },
+                "video_end_s": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

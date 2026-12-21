@@ -1,0 +1,377 @@
+"""Tests de la détection des moments forts sur des courses simulées.
+
+Lancer : python -m pytest tests
+"""
+import json
+
+import pytest
+
+from iretro import highlights, simulate, trace as tr
+from iretro.simulate import Car
+
+
+def run(sc, markers=None, transform=None):
+    header, rows = simulate.generate(sc)
+    if transform:
+        header, rows = transform(header, rows)
+    t = tr.from_rows(header, rows, markers)
+    return highlights.detect(t)
+
+
+def of_type(result, typ):
+    return [m for m in result["moments"] if m["type"] == typ]
+
+
+def near(moments, time_s, tol=8.0, opponent=None):
+    return [m for m in moments if abs(m["peak_s"] - time_s) <= tol
+            and (opponent is None or (m["opponent"] or {}).get("car_idx") == opponent)]
+
+
+@pytest.fixture(scope="module")
+def demo():
+    return run(simulate.demo_scenario())
+
+
+def test_course_resume(demo):
+    r = demo["race"]
+    assert r["laps"] == 10
+    assert r["grid_position"] == 5
+    assert r["finish_position"] == 4
+    assert abs(r["start_s"] - 30) < 1
+    assert 89 < r["ref_lap_s"] < 93
+
+
+def test_depart_toujours_present(demo):
+    (m,) = of_type(demo, "depart")
+    assert m["score"] >= 90
+    assert m["start_s"] < 30 < m["end_s"]
+
+
+def test_depassements_gagnes(demo):
+    gained = of_type(demo, "depassement_gagne")
+    assert near(gained, 131, opponent=3), "dépassement sur Bruno"
+    assert near(gained, 458, opponent=5), "je repasse Emma"
+    carla = near(gained, 585, tol=10, opponent=2)
+    assert carla and "erreur_adverse" in carla[0]["tags"]
+    assert len(gained) == 3
+
+
+def test_depassements_subis(demo):
+    lost = of_type(demo, "depassement_perdu")
+    during_spin = [m for m in lost if "pendant_mon_incident" in m["tags"]]
+    assert {m["opponent"]["car_idx"] for m in during_spin} == {5, 7}
+    felix = near(lost, 708, tol=10, opponent=6)
+    assert felix and not felix[0]["tags"], "Félix me passe proprement"
+    assert felix[0]["position_before"] == felix[0]["position_after"] - 1
+
+
+def test_passage_au_stand_pas_un_depassement(demo):
+    hugo = [m for m in demo["moments"] if m["type"].startswith("depassement")
+            and m["opponent"]["car_idx"] == 7 and m["peak_s"] > 600]
+    assert hugo == []
+
+
+def test_tete_a_queue(demo):
+    """Tête-à-queue seul : une sortie de piste (incident = contact ou dégâts), pas un incident."""
+    spin = near(of_type(demo, "sortie_piste"), 330, tol=5)
+    assert spin and "perte_de_controle" in spin[0]["tags"]
+    assert 4 <= spin[0]["details"]["temps_perdu_s"] <= 8
+    assert spin[0]["details"]["hors_piste"]
+    assert not near(of_type(demo, "incident"), 330, tol=5)
+
+
+def _spin_scenario(other_gap: float, other_spins: bool):
+    """Je perds le contrôle à 300 s ; une voiture roule à other_gap s de moi (négatif = derrière)."""
+    sc = simulate.clean_scenario()
+    me, other = sc.cars[sc.player], sc.cars[sc.player + 1]
+    g0 = me.gaps[0][1]
+    me.gaps = [(sc.start_s, g0), (300, g0), (302, g0 + 1.5), (306, g0 + 5.0), (1000, g0 + 5.0)]
+    me.off_track = [(301, 305)]
+    og = g0 - other_gap
+    other.gaps = [(sc.start_s, og), (1000, og)] if not other_spins else \
+        [(sc.start_s, og), (300, og), (302, og + 1.6), (306, og + 5.5), (1000, og + 5.5)]
+    return run(sc)
+
+
+def test_voiture_qui_arrive_pendant_mon_tete_a_queue_pas_un_contact():
+    """Remarque de Quentin (Oulton Park, David Pagan) : je perds le contrôle seul, la voiture
+    qui me suivait à 1,5 s me rattrape et me passe pendant que je suis arrêté. Ce n'est pas
+    un contact, et le moment commence à la perte de contrôle."""
+    r = _spin_scenario(-1.5, other_spins=False)
+    assert not of_type(r, "incident"), [m["description"] for m in r["moments"]]
+    (spin,) = near(of_type(r, "sortie_piste"), 300, tol=3)
+    assert spin["opponent"] is None and "contact_probable" not in spin["tags"]
+    assert "perte_de_controle" in spin["tags"]
+    assert spin["peak_s"] <= 302, "le moment commence quand je perds le contrôle"
+    (passe,) = near(of_type(r, "depassement_perdu"), 302, tol=5)
+    assert "pendant_mon_incident" in passe["tags"]
+
+
+def test_contact_avec_la_voiture_collee_qui_part_aussi():
+    r = _spin_scenario(0.25, other_spins=True)
+    (inc,) = near(of_type(r, "incident"), 300, tol=3)
+    assert "contact_probable" in inc["tags"] and inc["opponent"]["car_idx"] == 3
+
+
+def test_incident_evite(demo):
+    (m,) = of_type(demo, "incident_evite")
+    assert m["opponent"]["car_idx"] == 2
+    assert abs(m["peak_s"] - 585) < 5
+    assert 0 < m["details"]["ecart_s"] < 3
+
+
+def test_batailles(demo):
+    battles = of_type(demo, "bataille")
+    assert near(battles, 945, tol=60, opponent=1), "dernier tour derrière Alice"
+    last = near(battles, 945, tol=60, opponent=1)[0]
+    assert "dernier_tour" in last["tags"]
+    assert last["details"]["role"] == "attaque"
+    hugo = [m for m in battles if m["opponent"]["car_idx"] == 7 and m["peak_s"] > 500]
+    assert hugo and hugo[0]["details"]["role"] == "attaque"
+
+
+def test_bataille_seulement_avec_mes_voisins():
+    """Dans un train de voitures espacées de 0,4 s, je ne suis en bataille qu'avec la voiture
+    juste devant et celle juste derrière, pas avec celles qui sont deux places plus loin."""
+    S = 30.0
+    cars = [simulate.Car(f"Pilote {i}", str(10 + i), [(S, 0.4 * i), (1000, 0.4 * i)]) for i in range(5)]
+    cars.append(simulate.Car("Loin", "99", [(S, 8.0), (1000, 8.0)]))
+    r = run(simulate.Scenario(cars=cars, player=2, start_s=S, laps=5))
+    opponents = {m["opponent"]["car_idx"] for m in of_type(r, "bataille")}
+    assert opponents == {1, 3}
+
+
+def test_arrivee_serree(demo):
+    (m,) = of_type(demo, "arrivee")
+    assert m["opponent"]["car_idx"] == 1
+    assert abs(m["details"]["ecart_s"] - 0.2) < 0.05
+    assert m["details"]["devant"] is False
+    assert m["slow_motion"], "ralenti proposé sous 0,3 s"
+
+
+def test_clips_couvrent_les_moments(demo):
+    ids = {m["id"]: m for m in demo["moments"]}
+    seen = set()
+    for c in demo["clips"]:
+        assert c["start_s"] < c["end_s"]
+        plan = c["camera_plan"]
+        assert plan[0]["from_s"] == c["start_s"] and plan[-1]["to_s"] == c["end_s"]
+        assert all(a["to_s"] == b["from_s"] for a, b in zip(plan, plan[1:]))
+        assert all(p["group"] for p in plan)
+        assert not any(highlights.is_forbidden(p["group"]) for p in plan), "caméra TV ou lointaine"
+        seen.update(c["moments"])
+    assert seen == set(ids)
+    # clips dans l'ordre et sans chevauchement
+    assert all(a["end_s"] < b["start_s"] for a, b in zip(demo["clips"], demo["clips"][1:]))
+    # une course de 16 min donne une rétrospective courte
+    assert sum(c["duration_s"] for c in demo["clips"]) < 6 * 60
+
+
+def test_course_sans_histoire():
+    r = run(simulate.clean_scenario())
+    types = {m["type"] for m in r["moments"]}
+    assert types == {"depart"}
+
+
+def test_sans_session_state():
+    """Sans SessionState (donnée absente), départ et arrivée sont déduits des distances."""
+    def strip(header, rows):
+        for row in rows:
+            row.pop("SessionState")
+        return header, rows
+    r = run(simulate.demo_scenario(), transform=strip)
+    assert abs(r["race"]["start_s"] - 30) < 2
+    assert r["race"]["laps"] == 10
+    assert of_type(r, "arrivee")
+    assert near(of_type(r, "depassement_gagne"), 131, opponent=3)
+
+
+def test_voiture_absente_et_decalage_tour():
+    """Une voiture qui disparaît (déconnexion) puis revient ne crée pas de faux dépassement."""
+    sc = simulate.clean_scenario()
+    sc.cars[3].absent = [(200, 230)]
+    sc.lap_lag_samples = 3
+    r = run(sc)
+    assert {m["type"] for m in r["moments"]} == {"depart"}
+
+
+def test_marqueurs_replay():
+    sc = simulate.clean_scenario()
+    markers = [(250.0, 2), (300.0, 1)]  # incident sur ma voiture, puis sur la voiture 6 s devant
+    r = run(sc, markers=markers)
+    assert near(of_type(r, "incident"), 250, tol=1)
+    assert not of_type(r, "incident_evite"), "6 s devant : trop loin pour un incident évité"
+
+
+def test_compteur_incidents_en_direct():
+    def add_count(header, rows):
+        for row in rows:
+            row["PlayerCarMyIncidentCount"] = 0 if row["SessionTime"] < 400 else 2
+        return header, rows
+    r = run(simulate.clean_scenario(), transform=add_count)
+    (m,) = of_type(r, "incident")
+    assert abs(m["peak_s"] - 400) < 1 and m["details"]["points"] == 2
+
+
+def test_filtre_score(demo):
+    f = highlights.filter_score(demo, 75)
+    assert all(m["score"] >= 75 or m["type"] == "depart" for m in f["moments"])
+    kept = {m["id"] for m in f["moments"]}
+    assert all(set(c["moments"]) & kept for c in f["clips"])
+
+
+def test_fichier_et_ligne_de_commande(tmp_path, capsys):
+    path = tmp_path / "course.jsonl.gz"
+    header, rows = simulate.generate(simulate.demo_scenario())
+    simulate.write(str(path), header, rows, markers=[{"SessionTime": 330.0, "CarIdx": None}])
+    out = tmp_path / "moments.json"
+    highlights.main([str(path), "-o", str(out)])
+    data = json.loads(out.read_text(encoding="utf-8"))
+    assert data["format"] == "iretro.moments" and data["version"] == "1.1" and data["moments"] and data["clips"]
+    spin = near(of_type(data, "sortie_piste"), 330, tol=5)
+    assert spin and "marqueur_replay" in spin[0]["tags"]
+    assert "Arrivée serrée" in capsys.readouterr().out
+
+
+def test_camera_absente_remplacee():
+    groups = [{"num": 1, "name": "TV2"}, {"num": 2, "name": "Cockpit"}, {"num": 3, "name": "Chase"}]
+    assert highlights.camera_group("chase_back", groups) == "Chase"
+    assert highlights.camera_group("inconnu", groups) == "Chase"
+    assert highlights.camera_group("chase", []) == "Chase"
+
+
+def test_chase_reculee_est_la_far_chase():
+    groups = [{"num": 1, "name": "Chase"}, {"num": 2, "name": "Far Chase"}, {"num": 3, "name": "Rear Chase"}]
+    assert highlights.camera_group("chase_back", groups) == "Far Chase"
+    assert highlights.camera_group("chase", groups) == "Chase"
+
+
+def test_deux_cameras_stables():
+    """Décision du 20/12/2026 : Chase et Chase reculée (Far Chase). Pas de caméra lointaine."""
+    groupes = {g for gs in highlights.CAMERA_GROUPS.values() for g in gs}
+    assert groupes == {"Chase", "Far Chase"}
+    roles = set(highlights.CAMERA_BY_SITUATION.values())
+    assert roles <= set(highlights.CAMERA_GROUPS) | {highlights.AUTO_ROLE}
+    assert highlights.CAMERA_BY_SITUATION["incident"] == "chase"
+
+
+def test_incident_toujours_en_chase(demo):
+    for m in demo["moments"]:
+        if m["type"] in ("incident", "sortie_piste", "erreur", "incident_evite") or "pendant_mon_incident" in m["tags"]:
+            assert m["camera"]["role"] == "chase", m["type"]
+
+
+# ------------------------------------------------ caméra selon l'écart (20/12/2026)
+# Course de 10 tours (départ 30 s, tour de 90 s). Un Car donne le retard sur la
+# référence au fil du temps : 0,4 s de plus que moi = 0,4 s derrière moi.
+S = 30.0
+
+
+def gap_plan(me: list, other: list, start: float, end: float) -> list[tuple[float, float, str]]:
+    cars = [Car("Léo Leader", "1", [(S, 0.0), (1000, 0.0)]),
+            Car("Moi", "42", me), Car("Rémi Gros", "3", other),
+            Car("Inès Faure", "66", [(S, 60.0), (1000, 60.0)])]
+    header, rows = simulate.generate(simulate.Scenario(cars=cars, player=1, start_s=S))
+    t = tr.from_rows(header, rows)
+    s = highlights.Settings()
+    cams = highlights.GapCameras(t, highlights.find_race(t), s)
+    plan = highlights.smooth_plan(cams.segments(start, end), s.cam_min_shot_s)
+    return [(p["from_s"], p["to_s"], p["role"]) for p in plan]
+
+
+def role_at(plan, x):
+    return next(r for a, b, r in plan if a <= x <= b)
+
+
+def test_voiture_trop_loin_derriere_reste_en_chase():
+    # 1:16 et 1:47 d'Oulton Park 5 : une voiture à 0,9 s derrière ne se voit pas
+    plan = gap_plan([(S, 20.0), (1000, 20.0)], [(S, 20.9), (1000, 20.9)], 200, 260)
+    assert {r for *_, r in plan} == {"chase"}
+
+
+def test_voiture_collee_derriere_en_chase_reculee():
+    plan = gap_plan([(S, 20.0), (1000, 20.0)], [(S, 21.5), (200, 21.5), (215, 20.3), (1000, 20.3)], 230, 260)
+    assert {r for *_, r in plan} == {"chase_back"}
+
+
+def test_voiture_qui_revient_chase_reculee_un_peu_avant():
+    # 2:52 et 3:34 : Chase tant qu'elle est trop loin pour être vue, Chase reculée 1 s avant qu'elle arrive
+    plan = gap_plan([(S, 20.0), (1000, 20.0)],
+                    [(S, 23.0), (200, 23.0), (220, 20.3), (1000, 20.3)], 195, 240)
+    assert role_at(plan, 210) == "chase"
+    assert role_at(plan, 218) == "chase_back"    # 0,5 s à 218,5 s, avec 1 s d'avance
+    assert [r for *_, r in plan] == ["chase", "chase_back"]
+
+
+def test_attaque_devant_en_chase():
+    # 3:55 : bataille devant, personne derrière
+    plan = gap_plan([(S, 20.3), (1000, 20.3)], [(S, 20.0), (1000, 20.0)], 200, 260)
+    assert {r for *_, r in plan} == {"chase"}
+
+
+def test_depassement_fait_en_chase_reculee():
+    # 2:02 : on voit la voiture qu'on dépasse, à côté puis derrière
+    plan = gap_plan([(S, 20.5), (200, 20.5), (230, 19.5), (1000, 19.5)], [(S, 20.0), (1000, 20.0)], 190, 250)
+    assert role_at(plan, 192) == "chase"
+    assert role_at(plan, 215) == "chase_back"    # côte à côte, voiture qui passe derrière
+
+
+def test_pas_de_plan_trop_court():
+    plan = highlights.smooth_plan([
+        {"from_s": 0, "to_s": 10, "role": "chase"}, {"from_s": 10, "to_s": 11, "role": "chase_back"},
+        {"from_s": 11, "to_s": 12.5, "role": "chase"}, {"from_s": 12.5, "to_s": 30, "role": "chase"}], 3.0)
+    assert plan == [{"from_s": 0, "to_s": 10, "role": "chase"}, {"from_s": 10, "to_s": 13, "role": "chase_back"},
+                    {"from_s": 13, "to_s": 30, "role": "chase"}]
+    assert all(p["to_s"] - p["from_s"] >= 3.0 for p in highlights.smooth_plan([
+        {"from_s": 0, "to_s": 1, "role": "chase"}, {"from_s": 1, "to_s": 2, "role": "chase_back"},
+        {"from_s": 2, "to_s": 20, "role": "chase"}], 3.0))
+
+
+def test_jamais_de_camera_tv_ni_lointaine():
+    assert "tv" not in highlights.CAMERA_GROUPS
+    groups = [{"num": i, "name": n} for i, n in enumerate(
+        ["TV1", "TV2", "TV Static", "Blimp", "Chopper", "Scenic", "Pit Lane", "Cockpit"], 1)]
+    for role in ["tv", "blimp", "chase", "chase_back"]:
+        assert highlights.camera_group(role, groups) == "Cockpit"
+    for n in ["TV1", "TV Mixed", "Blimp", "Chopper", "Scenic"]:
+        assert highlights.is_forbidden(n)
+    for n in ["Chase", "Far Chase", "Rear Chase", "Gyro", "Cockpit", "LF Susp"]:
+        assert not highlights.is_forbidden(n)
+
+
+def test_overlay_des_clips(demo):
+    for c in demo["clips"]:
+        ov = c["overlay"]
+        assert ov and c["start_s"] - 0.5 <= ov[0]["t"] and ov[-1]["t"] <= c["end_s"] + 0.5
+        assert all(b["t"] - a["t"] <= 1.5 for a, b in zip(ov, ov[1:]))
+    # dépassement sur Bruno : il est devant puis derrière, position 5 -> 4
+    clip = next(c for c in demo["clips"] if c["start_s"] <= 131 <= c["end_s"])
+    before = [o for o in clip["overlay"] if o["t"] < 128][-1]
+    after = [o for o in clip["overlay"] if o["t"] > 135][0]
+    assert before["position"] == 5 and before["ahead"] == "Bruno Petit" and before["gap_ahead_s"] > 0
+    assert after["position"] == 4 and after["behind"] == "Bruno Petit" and after["gap_behind_s"] > 0
+    # dernier tour : Alice juste devant, écart sous la seconde
+    last = demo["clips"][-1]["overlay"]
+    assert last[-1]["lap"] >= 10
+    assert any(o["ahead"] == "Alice Martin" and o["gap_ahead_s"] < 1 for o in last)
+
+
+def test_choc_avec_degats_puis_casse():
+    """Petit choc hors piste qui coûte peu sur le moment, voiture ralentie ensuite,
+    puis la roue lâche : le choc doit sortir comme un incident, pas une simple sortie."""
+    sc = simulate.clean_scenario()
+    me = sc.cars[sc.player]
+    g0 = me.gaps[0][1]
+    me.gaps = [(sc.start_s, g0), (200, g0), (202, g0 + 0.6), (228, g0 + 3.2), (238, g0 + 25.0), (1000, g0 + 25.0)]
+    me.off_track = [(200.2, 201.8), (229, 238)]
+    res = run(sc)
+    choc = near(of_type(res, "incident"), 200, tol=4)
+    assert choc and "choc_avec_degats" in choc[0]["tags"], [m["description"] for m in res["moments"]]
+    assert choc[0]["slow_motion"]
+    casse = [m for m in of_type(res, "incident") if "suite_choc" in m["tags"]]
+    assert casse and casse[0]["peak_s"] > 225
+
+
+def test_pas_de_degats_sur_course_propre():
+    res = run(simulate.clean_scenario())
+    assert not any("choc_avec_degats" in m["tags"] for m in res["moments"])

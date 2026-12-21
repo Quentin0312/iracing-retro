@@ -1,0 +1,45 @@
+# Moments forts (`moments.json`)
+
+`"format": "iretro.moments"`, version courante **1.1**. Schéma : [schemas/moments.schema.json](schemas/moments.schema.json). Contrat : `iretro/formats/moments.py`.
+
+Écrit par la détection (`iretro.highlights`, appelée par `retro`) dans `iRacingRetro/courses/<course>/`, après filtrage par score : ce sont les moments et clips de la vidéo. Lu par la capture des clips, le plan de montage et l'extraction (`course_data`, qui y ajoute les moments écartés pour la bibliothèque). Comment les moments sont trouvés et notés : [moments-forts.md](moments-forts.md).
+
+## Contenu
+
+```json
+{
+  "format": "iretro.moments", "version": "1.1",
+  "iracing": {"version": "2026.12.16.02", "source": "installation", "build": "Release", "sdk": 2},
+  "player": {"car_idx": 9, "name": "...", "car_number": "10"},
+  "race": {"start_s": 30.2, "checkered_s": 930.2, "finish_s": 946.2, "laps": 10,
+           "ref_lap_s": 91.0, "grid_position": 5, "finish_position": 4},
+  "moments": [{
+    "id": "m04", "type": "depassement_gagne", "label": "Dépassement",
+    "start_s": 123.2, "end_s": 135.2, "peak_s": 131.2, "lap": 2, "score": 80,
+    "camera": {"role": "chase", "group": "Chase", "car_idx": 9, "car_number": "10"},
+    "opponent": {"car_idx": 3, "name": "Bruno Petit", "car_number": "33"},
+    "position_before": 5, "position_after": 4,
+    "slow_motion": [], "tags": [], "details": {},
+    "description": "Je dépasse Bruno Petit (n°33), tour 2 : P5 → P4."
+  }],
+  "clips": [{
+    "id": "c02", "start_s": 93.8, "end_s": 148.6, "duration_s": 54.8, "score": 87,
+    "moments": ["m02", "m04"],
+    "camera_plan": [{"from_s": 93.8, "to_s": 96.4, "role": "chase", "group": "Chase"}],
+    "slow_motion": [{"from_s": 944.7, "to_s": 947.2}],
+    "overlay": [{"t": 127.9, "position": 5, "lap": 2, "gap_ahead_s": 0.12, "ahead": "Bruno Petit",
+                 "gap_behind_s": 0.83, "behind": "Emma Durand"}]
+  }]
+}
+```
+
+Caméras : `role` vaut `chase` (Chase) ou `chase_back` (Chase reculée) ; `group` est le groupe iRacing filmé. La caméra d'un moment est celle de son clip à son point fort. Règle dans [moments-forts.md](moments-forts.md). `role` est une chaîne libre : une nouvelle caméra ne change pas la version du format.
+
+`pit_stops` liste **tous** les arrêts aux stands de la course (toutes les voitures, avec ou sans action), pour une future analyse stratégique : `car_idx`, `name`, `entry_s`, `exit_s`, `duration_s`, `lap`, `position_before` (3 s avant l'entrée), `position_after` (5 s après la sortie), `places` (positif = places gagnées), `retired` (pas ressortie), et `exit_action` (`null`, ou l'adversaire proche à la sortie : `car_idx`, `start_s`, `end_s`, `peak_s`, `close_s`, `gap_at_exit_s`, `gap_min_s`, `ahead_at_exit`, `ahead_at_end`, `exchange`). Pour l'arrêt d'un autre, `exit_action` n'est rempli que s'il ressort près de moi. Calcul dans la brique `iretro/stands.py`, indépendante des moments forts.
+
+## Versions
+
+- **1.0** : `"version": 1`, sans champ `format`. Se lit comme une 1.1 (bloc `iracing` complété à `null`).
+- **1.1** : champ `format` et bloc `iracing` (version du simulateur qui a produit la trace).
+
+Les clés de ce format sont déjà en anglais. Règles communes à tous les formats : [formats.md](formats.md).

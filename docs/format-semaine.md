@@ -1,0 +1,108 @@
+# Bilan de la semaine (`semaine.json`)
+
+Module : `iretro/semaine/`. Brique indépendante, sans interface : elle agrège les courses d'une même semaine de course (même circuit, même voiture) à partir de leurs `course.json` ([format-course.md](format-course.md)) et `analyse.json` ([format-analyse.md](format-analyse.md)), et écrit `iRacingRetro/semaines/<clé>/semaine.json`. Ce sont les données de la page « La semaine » de l'appli. Elle ne dépend ni d'iRacing ni des positions brutes, seulement de la bibliothèque standard de Python : elle tourne sous Windows et Linux.
+
+```
+python -m iretro.semaine                         liste des semaines et de leurs courses
+python -m iretro.semaine --derniere              semaine de la course la plus récente
+python -m iretro.semaine <clé>                   une semaine
+python -m iretro.semaine --tout                  toutes les semaines
+python -m iretro.semaine --tout --analyser       ... en lançant d'abord iretro.perf là où l'analyse manque ou a vieilli
+python -m iretro.semaine.synthetique [RACINE]    semaine synthétique (3 courses) pour essayer sans iRacing
+```
+
+`--racine DIR` lit un autre dossier `iRacingRetro/` (une copie, par exemple). Depuis Python (l'appli) : `semaine.lister(racine)`, `semaine.calculer(racine, clé)` (calcule et écrit), `semaine.charger(racine, clé)` (relit), `semaine.a_jour(racine, clé)`, `semaine.cle_de(dossier_course)`.
+
+## Organisation du code
+
+| Fichier | Rôle |
+|---|---|
+| `donnees.py` | Seule porte d'entrée vers les fichiers des autres briques (`course.json`, `analyse.json`, `circuit.json`, référence des virages). Regroupement des courses par semaine. |
+| `calculs.py` | Fonctions pures, une par bloc de la page : carte, passages, comparaison, évolution, enchaînements, dépassements, faits, action de la semaine, montage. |
+| `__init__.py`, `__main__.py` | Interface Python et ligne de commande. |
+| `synthetique.py` | Semaine synthétique : 3 courses où je progresse, V3 faible, V5 fort. |
+
+La progression virage par virage et les enchaînements sont calculés par le moteur d'analyse (`iretro.perf`, voir [format-analyse.md](format-analyse.md)) ; la semaine les reprend.
+
+## Semaine et clé
+
+Une semaine = les courses de même `cles.week_end` (saison-semaine iRacing) et même `cles.combo` (circuit-voiture). Clé : `<saison>-<semaine>_<circuit>-<voiture>`, par ex. `6678-0_180-163`. Une course sans saison (hors série) va dans sa semaine ISO du calendrier : `2026-W51_180-163`.
+
+**Virages communs.** Les virages doivent être les mêmes dans toutes les courses : ceux de la référence du circuit (`circuits/<id>/decoupage.json`), sinon de l'analyse la plus récente. Une course analysée avec un autre découpage, ou pas analysée, reste dans l'évolution, les faits et les moments, mais pas dans les blocs par virage ; `avertissements` le dit (recalculer avec `python -m iretro.perf --tout`, ou `--analyser`).
+
+## Principes
+
+- Chaque chiffre vient avec son contexte (nombre de passages, de courses, de pilotes comparés, conditions).
+- Les incidents ne sont qu'un contexte (évolution, course la plus propre), jamais une métrique suivie.
+- Rien ne dépend de l'iRating. `sof_estime` n'est recopié que comme contexte (niveau du plateau).
+- Seuls les passages propres (ni premier tour, ni sortie de piste, ni stand dans ce virage) entrent dans les statistiques ; les autres restent listés pour être revus.
+- Temps en secondes de session, chemins relatifs à `iRacingRetro/`, `null` pour une valeur inconnue. Chaque vidéo citée est une vidéo brute, avec l'instant dans le fichier (`debut_video_s`, `fin_video_s`).
+
+## Versions
+
+`"format": "iretro.semaine"`, `"version": "majeur.mineur"` comme les autres fichiers (mineur : champs ajoutés ; majeur : `semaine.charger` refuse l'ancien fichier, à recalculer avec `--tout`). Toute modification met à jour ce document, son schéma ([schemas/semaine.schema.json](schemas/semaine.schema.json)) et la version dans `iretro/formats/semaine.py` (règles communes : [formats.md](formats.md)). Le fichier se recalcule à volonté à partir des courses : il n'est qu'un cache ; un fichier écrit dans une version plus ancienne est recalculé par l'appli (`semaine.a_jour`).
+
+Historique : 1.0, première version ; 1.1, `mistakes` (mes erreurs, sorties de piste et incidents sur la carte) et, sur chaque dépassement, `tags` et `avoided_incident` (null dans un fichier 1.0).
+
+## Contenu
+
+```json
+{"format": "iretro.semaine", "version": "1.1", "cle": "6678-0_180-163",
+ "calcul": {"le": "...", "outil": "abc1234", "courses": [{"id": "...", "date": "...", "analyse": true, "virages": true}]},
+ "semaine": {"saison_id": 6678, "semaine": 0, "serie_id": 520, "categorie": "Formula",
+             "circuit": {"id": 180, "nom_affiche": "Oulton Park Circuit", "configuration": "International", "longueur_m": 4286.5},
+             "voiture": {"id": 163, "nom": "Ray Formula 1600", "classe": ""}, "du": "...", "au": "...", "nb_courses": 1},
+ "avertissements": [],
+ "carte": {...}, "passages": {...}, "comparaison": {...}, "evolution": {...}, "progression": {...},
+ "enchainements": {...}, "depassements": {...}, "mistakes": {...}, "faits": [...], "action_de_la_semaine": {...}, "montage": {...}}
+```
+
+### `carte` : la carte des virages colorés
+
+`trace` : le tracé à dessiner (`courses/<course>/circuit.json` le plus récent, `null` sans tracé) ; `decoupage` : la référence des virages. `virages` : un par virage, avec son tronçon (`debut_pct`, `fin_pct`, `apex_pct`), sa place sur la carte (`carte`) et mes chiffres de la semaine sur mes passages propres : `passages_propres`, `meilleur_s`, `median_s`, `regularite_s` (écart-type), `vitesse_min_mediane_kmh`, `perte_moyenne_s` (moyen moins meilleur de la semaine : ma régularité), `ecart_a_rythme_egal_s` (face aux pilotes de ma classe, médiane des courses), `meilleur_passage`, `pire_passage`.
+
+**Couleur.** `perte_par_tour_s` = `perte_moyenne_s` + `ecart_a_rythme_egal_s` s'il est positif : ce que je perds par tour dans ce virage, par irrégularité et par manque de vitesse face aux autres. `intensite` = cette perte rapportée à celle du pire virage (0 à 1). `couleur` : `vert` sous 0,1 s ou sous 0,3 d'intensité, `rouge` à partir de 0,6, `orange` entre les deux.
+
+### `passages` : tous mes passages d'un virage, du meilleur au pire
+
+`{"V3": [...]}` : les passages propres triés par temps, puis les autres. Chacun : `id` (`<course>/<virage>-T<tour>`), `course`, `date`, `tour`, `temps_s`, `ecart_meilleur_s` (au meilleur de la semaine), `rang` (`null` si pas propre), `vitesse_min_kmh`, `propre`, `hors_piste`, `stand`, `debut_s`, `fin_s`, `videos` (comme dans `analyse.json`). Le meilleur et le pire côte à côte : `carte.virages[].meilleur_passage` et `pire_passage`.
+
+### `comparaison` : moi face aux autres dans chaque virage
+
+Par virage : `courses` comparées, médianes des écarts de chaque course (`ecart_s`, `ecart_a_rythme_egal_s`, `peloton_median_s`), `plus_rapide_que` (moyenne, en %), le meilleur de ma classe sur la semaine (`meilleur_semaine_s`, `_pilote`, `_course`) et le détail `par_course` (`ecart_s`, `ecart_a_rythme_egal_s`, `rang`, `pilotes_compares`). `points_forts`, `points_faibles` : au plus 3 virages, mêmes seuils que l'analyse d'une course (0,1 s et 2 % du temps du virage).
+
+### `evolution` : course après course
+
+`courses` : une ligne par course, dans l'ordre : `grille`, `arrivee`, `tours_propres`, `meilleur_tour_s`, `tour_moyen_s`, `regularite_s` (et `_pct` du tour moyen), `tour_theorique_s`, `gain_theorique_s`, `ecart_meilleur_tour_s`/`_pct`, `ecart_tour_moyen_s`/`_pct`, et `contexte` : `meilleur_tour_course_s`, `partants`, `sof_estime`, `piste_c`, `air_c`, `mes_incidents`, `incidents_autres`. `tendance` : meilleur tour de la première course et de la semaine, `gain_s`, écart au meilleur et régularité de la première et de la dernière course.
+
+### `progression` : mes temps d'une course à l'autre
+
+Calculée par `iretro.perf.progression` sur les courses aux virages communs. Pour le tour (`tour`, `tour_theorique`), chaque virage (`virages`) et chaque enchaînement (`enchainements`) : `par_course` (`median_s`, `meilleur_s`), `gain_s` (médian de la première course moins médian de la dernière : positif = je progresse), `tendance_s_par_course` (pente des médians), `sens` (`progres`, `recul`, `stable` sous 0,05 s). `plus_grand_progres`, `plus_grand_recul` : le virage concerné, ou `null`.
+
+### `enchainements` : mon meilleur enchaînement de virages
+
+Suites de 2 et 3 virages consécutifs (le dernier virage s'enchaîne avec le premier du tour suivant), calculées course par course par `iretro.perf`. Par suite : `meilleur_s` (mon meilleur passage **continu** de la semaine, d'un seul tenant), `meilleur_course`, `meilleur_tour_n`, `meilleur_passage` (avec ses `videos`), `median_s` (médiane des courses), `somme_meilleurs_s` (mes meilleurs passages de la semaine dans ces virages, mis bout à bout), `perte_enchainement_s` (ce que coûte de les enchaîner), `ecart_a_rythme_egal_s`/`_pct` (face aux autres, médiane des courses). `meilleur` : la suite où je suis le plus fort face aux autres, en % du temps (pour comparer des suites de longueurs différentes) ; sans comparaison possible, celle que j'enchaîne le mieux (`critere` le dit). `a_travailler` : l'inverse.
+
+### `depassements` : zones de dépassement
+
+`liste` : chaque dépassement réussi (`gagne: true`) ou subi détecté dans la semaine (moments `depassement_gagne` et `depassement_perdu` de `course.json`, retenus ou non), placé là où était ma voiture à son instant fort : `virage`, `pct` (avancement sur le tour), `carte` (x, y sur le tracé de la course, sinon l'apex du virage), avec `tour`, `adversaire`, `position_avant`/`_apres`, `score`, `description`, `videos`. `tags` : les étiquettes de la détection (`pendant_mon_incident` : on me passe pendant mon erreur ou mon incident ; `erreur_adverse` : je double une voiture en difficulté) ; `avoided_incident` : je double une voiture dont j'ai évité l'incident (le dépassement tombe pendant un moment « incident évité » avec elle, à 5 s près), c'est-à-dire une esquive. Le bilan garde tous les dépassements détectés : c'est l'appli qui applique le vocabulaire (dépassé pendant mon incident = conséquence de l'incident, pas un dépassement subi). `virages` : nombre de dépassements réussis et subis par virage. `non_places` : ceux qu'on n'a pas pu placer (course sans analyse).
+
+### `mistakes` : mes erreurs, sorties de piste et incidents
+
+`list` : chaque moment `erreur`, `sortie_piste` ou `incident` de mes courses de la semaine (vocabulaire de la spec de l'appli), avec les champs du moment de `course.json` (`type`, `lap`, `start_s`, `end_s`, `peak_s` : l'instant où je perds le contrôle, `opponent`, `tags`, `position_before`, `position_after`), `race`, `date`, `time_lost_s`, `videos`, et sa place sur la carte au même titre qu'un dépassement : `corner`, `progress` (avancement sur le tour), `map` (x, y). Clés en anglais (nouveau bloc, règle de [formats.md](formats.md)).
+
+### `faits` : les faits de la semaine
+
+Une liste de `{"id", "titre", "texte", "valeurs", "contexte"?, "videos"?}` : la phrase toute faite et les valeurs dont elle est tirée, pour que l'appli puisse la reformuler. Selon les données : `volume` (« 47 tours, 186 km en 4 courses »), `meilleur_tour`, `progression`, `course_la_plus_propre` (incidents puis sorties de piste ; à partir de 2 courses), `pire_virage`, `meilleur_virage`, `meilleur_enchainement`, `virage_en_progres`, `places` (dépassements réussis et subis, places gagnées), `action_de_la_semaine`.
+
+### `action_de_la_semaine`
+
+La plus belle bataille ou le plus beau dépassement de la semaine, plutôt qu'un « rival » : le moment d'action (dépassement réussi, bataille, arrivée serrée, incident évité) le mieux noté par la détection ; à égalité, celui du dernier tour, puis le plus long. Même forme qu'un moment du montage.
+
+### `montage` : les moments du montage de la semaine
+
+`moments`, dans l'ordre où les monter (par course puis par instant) : `id`, `course`, `moment`, `type`, `label`, `score`, `tour`, `tags`, `description`, `adversaire`, `debut_s`, `fin_s`, `duree_s`, `pic_s`, `video` (la vidéo brute à couper : clip d'abord, sinon course entière), `ordre`, `action_de_la_semaine`. Règles (`regles`) : l'action de la semaine d'abord, puis les mieux notés ; au plus 10 moments et 180 s, 3 par course, un seul départ et 2 de chaque autre type, pas deux moments qui se chevauchent. Un moment de plus de 25 s est recentré sur son instant fort (15 s avant, 10 s après) ; si aucune vidéo ne le couvre en entier, il est réduit à ce qu'une vidéo montre autour de l'instant fort (8 s avant, 4 s après). Les moments qu'aucune vidéo ne montre sont écartés (`non_filmes`). Le montage lui-même reste le travail de la brique de montage.
+
+## Limites
+
+Les virages ne sont nommés que si la référence du circuit l'est (à la main). La qualité des blocs par virage dépend du découpage de l'analyse (vérifié jusqu'ici sur des courses synthétiques et une seule vraie course). Une semaine d'une seule course n'a ni progression ni course la plus propre.

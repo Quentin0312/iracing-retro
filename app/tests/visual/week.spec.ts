@@ -1,0 +1,125 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, test, type Page } from '@playwright/test';
+import { expectCapture, layoutProblems } from './layout';
+
+// Page « La semaine » sur le vrai bilan de la semaine d'Oulton Park (8 courses du 16 au 19 décembre),
+// tel que le serveur local le sert (fixtures/week.json, de iretro.week_view) ; le tracé est le vrai
+// circuit.json. Toutes les vidéos sont le même clip de test (fixtures/clip.webm, 24 s).
+const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
+const read = (name: string) => readFileSync(path.join(fixtures, name));
+
+async function openWeek(page: Page): Promise<void> {
+  await page.route('**/api/weeks', (route) => route.fulfill({ contentType: 'application/json', body: read('weeks.json') }));
+  await page.route('**/api/weeks/*', (route) => route.fulfill({ contentType: 'application/json', body: read('week.json') }));
+  // Comme le serveur local : la vidéo se lit par morceaux (Range), ce qui permet d'avancer à un instant.
+  await page.route('**/media/**', (route) => {
+    const clip = read('clip.webm');
+    const range = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers()['range'] ?? '');
+    if (!range) return route.fulfill({ contentType: 'video/webm', headers: { 'accept-ranges': 'bytes' }, body: clip });
+    const start = Number(range[1]);
+    const end = range[2] ? Math.min(Number(range[2]), clip.length - 1) : clip.length - 1;
+    return route.fulfill({
+      status: 206,
+      contentType: 'video/webm',
+      headers: { 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${clip.length}` },
+      body: clip.subarray(start, end + 1),
+    });
+  });
+  await page.goto('/#/semaine');
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Oulton Park Circuit · Ray Formula 1600');
+  await expect(page.getByRole('img', { name: /^Carte du circuit/ })).toBeVisible();
+}
+
+test('la semaine correspond à sa capture de référence', async ({ page }) => {
+  await openWeek(page);
+  await expectCapture(page, 'la-semaine.png', test.info());
+});
+
+test('la semaine : rien ne déborde, rien de trop petit, aucun libellé coupé', async ({ page }) => {
+  await openWeek(page);
+  expect(await layoutProblems(page)).toEqual([]);
+});
+
+test('la semaine en chiffres, l’en-tête sur une ligne avec la série', async ({ page }) => {
+  await openWeek(page);
+  await expect(page.getByText('Formula · du mer. 16 au sam. 19 déc.')).toBeVisible();
+  await expect(page.getByText('Mon meilleur tour', { exact: true })).toBeVisible();
+  await expect(page.getByText('1:44.496')).toBeVisible();
+});
+
+test('un clic sur un virage montre mes passages dans ce virage', async ({ page }) => {
+  await openWeek(page);
+  await page.getByRole('button', { name: /^V4 :/ }).locator('rect').click();
+  await expect(page.getByRole('heading', { name: 'Mes passages au V4, du meilleur au pire' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Mes passages au V4' }).getByRole('listitem')).toHaveCount(55);
+});
+
+test('un clic sur un dépassement ouvre sa vidéo par-dessus la page, qui démarre avant le moment', async ({ page }) => {
+  await openWeek(page);
+  await page.getByRole('button', { name: /^Je dépasse David Pagan.*voir la vidéo$/ }).first().click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  // Le premier dépassement de David Pagan dans le bilan : son clip commence à `debut_video_s`, la lecture part trois secondes avant.
+  const week = JSON.parse(read('week.json').toString()) as { week: { depassements: { liste: { adversaire: string; videos: { source: string; debut_video_s: number }[] }[] } } };
+  const video = week.week.depassements.liste.find((o) => o.adversaire === 'David Pagan')?.videos.find((v) => v.source === 'clip');
+  const expected = Math.max(0, (video?.debut_video_s ?? 0) - 3);
+  const shown = await dialog.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime);
+  expect(shown).toBeGreaterThanOrEqual(expected - 0.1);
+  expect(shown).toBeLessThan(expected + 1.5);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+});
+
+test('sur la carte, chaque dépassement se vise à la souris : rien ne le recouvre, aucun autre repère ne le touche', async ({ page }) => {
+  await openWeek(page);
+  const blocked = await page.evaluate(() => {
+    const marks = [...document.querySelectorAll<SVGGElement>('svg[role="img"] g[role="button"][aria-label$="voir la vidéo"]')];
+    return marks.flatMap((mark) => {
+      const box = mark.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return hit && mark.contains(hit) ? [] : [mark.getAttribute('aria-label') ?? '?'];
+    });
+  });
+  expect(blocked).toEqual([]);
+  // Les libellés des virages ne passent jamais sur un repère ni sur un autre libellé.
+  const overlaps = await page.evaluate(() => {
+    const svg = document.querySelector('svg[role="img"][aria-label^="Carte du circuit"]');
+    if (!svg) return ['carte absente'];
+    const marks = [...svg.querySelectorAll('g[aria-label$="voir la vidéo"] circle')].map((c) => c.getBoundingClientRect());
+    const labels = [...svg.querySelectorAll('text')].map((t) => ({ text: t.textContent ?? '', box: t.getBoundingClientRect() }));
+    const touch = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    return labels.flatMap(({ text, box }, i) => [
+      ...(marks.some((m) => touch(m, box)) ? [`${text} sur un repère`] : []),
+      ...labels.slice(i + 1).flatMap((o) => (touch(o.box, box) ? [`${text} sur ${o.text}`] : [])),
+    ]);
+  });
+  expect(overlaps).toEqual([]);
+});
+
+test('un dépassé pendant mon erreur n’est pas un dépassement subi : l’erreur le compte en places perdues', async ({ page }) => {
+  await openWeek(page);
+  // Course du 19/12 à 17 h 40, tour 5 : sortie de piste au V2, de P2 à P7 ; les quatre pilotes passés à ce moment-là n'ont pas de triangle.
+  const spin = page.getByRole('button', { name: /^Sortie de piste, \+5,9\ss, je perds 5 places, tour 5, .*voir la vidéo$/ });
+  await expect(spin).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /^Mark Dawson3 me dépasse/ })).toHaveCount(0);
+  await spin.click();
+  await expect(page.getByRole('dialog', { name: /^Sortie de piste, \+5,9\ss, je perds 5 places, tour 5/ })).toBeVisible();
+});
+
+test('un passage se revoit depuis la liste', async ({ page }) => {
+  await openWeek(page);
+  await page.getByRole('button', { name: /^Voir la vidéo du passage/ }).first().click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('button', { name: 'Fermer la vidéo' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('le résumé de la semaine enchaîne les moments du montage', async ({ page }) => {
+  await openWeek(page);
+  await page.getByRole('button', { name: /^Résumé de la semaine/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Résumé de la semaine' })).toBeVisible();
+});

@@ -1,0 +1,141 @@
+// Échelles et graduations du composant Chart. Fonctions pures, testées sans navigateur.
+// Les règles de la spec y sont câblées : graduations rondes, repères de temps selon la période,
+// axe jamais inversé (aucune option ne permet de le retourner).
+import { extent } from 'd3-array';
+import { scaleTime } from 'd3-scale';
+import { timeDay, timeMonday, timeMonth, timeYear, type CountableTimeInterval } from 'd3-time';
+import { formatDate, type DateStyle } from './format';
+import { periodStart, type Period } from './period';
+
+export interface Tick {
+  value: number;
+  label: string;
+}
+
+export interface Axis {
+  /** [plus petit, plus grand] : le plus petit est toujours en bas (ordonnée) ou à gauche (abscisse). */
+  domain: [number, number];
+  ticks: Tick[];
+}
+
+const DAY = 24 * 3600 * 1000;
+
+/** Axe numérique aux graduations rondes (0,5 s, 1 s, 100 points…) qui englobe toutes les valeurs. */
+export function linearAxis(
+  values: readonly number[],
+  format: (value: number) => string,
+  options: { tickCount?: number; includeZero?: boolean; integer?: boolean } = {},
+): Axis {
+  const { tickCount = 4, includeZero = false, integer = false } = options;
+  let [min, max] = extent(values);
+  if (min === undefined || max === undefined) {
+    min = 0;
+    max = 1;
+  }
+  if (includeZero) {
+    min = Math.min(min, 0);
+    max = Math.max(max, 0);
+  }
+  if (min === max) {
+    // Une seule valeur : on ouvre un intervalle autour pour que le point ne soit pas collé à un bord.
+    const pad = integer ? 1 : Math.abs(min) * 0.05 || 1;
+    min -= pad;
+    max += pad;
+  }
+  let step = roundStep((max - min) / Math.max(1, tickCount), integer);
+  for (;;) {
+    const d0 = Math.floor(min / step + 1e-9) * step;
+    const d1 = Math.ceil(max / step - 1e-9) * step;
+    const ticks: Tick[] = [];
+    for (let i = 0; d0 + i * step <= d1 + step * 1e-6; i++) {
+      // Arrondi pour effacer les erreurs de virgule flottante (0.30000000000000004).
+      const value = Number((d0 + i * step).toPrecision(12));
+      ticks.push({ value, label: format(value) });
+    }
+    // Deux graduations ne portent jamais le même libellé : si l'écriture n'a pas assez de décimales
+    // pour ce pas (« 1:32.5 » deux fois), on passe au pas rond suivant.
+    const unique = new Set(ticks.map((tick) => tick.label)).size === ticks.length;
+    if (unique || ticks.length <= 2) return { domain: [Number(d0.toPrecision(12)), Number(d1.toPrecision(12))], ticks };
+    step = roundStep(step * 1.01, integer);
+  }
+}
+
+/** Plus petit pas « rond » (1, 2 ou 5 × une puissance de 10) au moins égal à `raw`. */
+function roundStep(raw: number, integer: boolean): number {
+  const power = 10 ** Math.floor(Math.log10(raw));
+  const ratio = raw / power;
+  const step = (ratio <= 1 ? 1 : ratio <= 2 ? 2 : ratio <= 5 ? 5 : 10) * power;
+  return integer ? Math.max(1, step) : step;
+}
+
+interface TimeStep {
+  interval: CountableTimeInterval;
+  style: DateStyle;
+}
+
+function stepForSpan(spanMs: number): TimeStep {
+  if (spanMs <= 10 * DAY) return { interval: timeDay, style: 'weekday-day' };
+  if (spanMs <= 100 * DAY) return { interval: timeMonday, style: 'day-month' };
+  if (spanMs <= 3 * 366 * DAY) return { interval: timeMonth, style: 'month-year' };
+  return { interval: timeYear, style: 'year' };
+}
+
+const PERIOD_STEPS: Record<Exclude<Period, 'all'>, TimeStep> = {
+  week: { interval: timeDay, style: 'weekday-day' }, // un repère par jour
+  month: { interval: timeMonday, style: 'day-month' }, // un repère par semaine (lundi)
+  year: { interval: timeMonth, style: 'month' }, // un repère par mois
+};
+
+/**
+ * Axe du temps pour une période qui se termine à `end`. Les repères suivent la période :
+ * jours pour une semaine, lundis pour un mois, mois pour une année ; pour tout l'historique,
+ * le pas s'adapte à la durée couverte par les données.
+ * `maxTicks` (selon la largeur disponible) éclaircit les libellés, jamais les données.
+ */
+export function timeAxis(timestamps: readonly number[], period: Period, end: number, maxTicks = 8): Axis {
+  let start = periodStart(period, end);
+  let stop = end;
+  let step: TimeStep;
+  if (start === null) {
+    const [first, last] = extent(timestamps);
+    if (first === undefined) {
+      start = timeMonth.offset(new Date(end), -1).getTime();
+    } else {
+      // Une marge de chaque côté pour que le premier et le dernier point ne touchent pas le cadre.
+      const pad = Math.max((last - first) * 0.04, DAY / 2);
+      start = first - pad;
+      stop = last + pad;
+    }
+    step = stepForSpan(stop - start);
+  } else {
+    step = PERIOD_STEPS[period as Exclude<Period, 'all'>];
+  }
+  const scale = scaleTime().domain([start, stop]);
+  let dates = scale.ticks(step.interval);
+  if (dates.length > maxTicks) {
+    const every = Math.ceil(dates.length / Math.max(1, maxTicks));
+    // On garde les repères les plus récents (on compte depuis la fin).
+    dates = dates.filter((_, i) => (dates.length - 1 - i) % every === 0);
+  }
+  return {
+    domain: [start, stop],
+    ticks: dates.map((d) => ({ value: d.getTime(), label: formatDate(d, step.style) })),
+  };
+}
+
+/** Position en pixels d'une valeur : `range` va du bord du plus petit au bord du plus grand. */
+export function position(value: number, domain: readonly [number, number], range: readonly [number, number]): number {
+  const [d0, d1] = domain;
+  const [r0, r1] = range;
+  if (d1 === d0) return (r0 + r1) / 2;
+  return r0 + ((value - d0) / (d1 - d0)) * (r1 - r0);
+}
+
+/** Valeur d'abscisse la plus proche du pointeur, parmi celles qui ont un point. */
+export function nearest(sortedValues: readonly number[], target: number): number | null {
+  let best: number | null = null;
+  for (const value of sortedValues) {
+    if (best === null || Math.abs(value - target) < Math.abs(best - target)) best = value;
+  }
+  return best;
+}

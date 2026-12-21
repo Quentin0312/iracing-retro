@@ -1,0 +1,236 @@
+"""Vue « Une course » de l'appli (iretro.race_view) et serveur local (iretro.server).
+
+Sur la vraie course d'Oulton Park (tests/donnees/oulton_park) passée par la chaîne de données,
+sans iRacing : la vue respecte son schéma (docs/schemas/race-view.schema.json, d'où viennent les
+types de l'appli), et le serveur sert la liste, la vue et les vidéos, par morceaux.
+"""
+import gzip
+import json
+import shutil
+import threading
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import pytest
+from jsonschema import Draft202012Validator
+
+from iretro import course_data, highlights, perf, race_view, server, trace as tr
+from iretro.formats import COURSE, MOMENTS, SCHEMAS_DIR, write_json
+
+DONNEES = Path(__file__).resolve().parent / "donnees" / "oulton_park"
+RACE = "rf_1600_oulton_park8"
+
+
+@pytest.fixture(scope="module")
+def root(tmp_path_factory) -> Path:
+    root = tmp_path_factory.mktemp("retro")
+    d = root / "courses" / RACE
+    d.mkdir(parents=True)
+    shutil.copy(DONNEES / "trace.jsonl.gz", d / "trace.jsonl.gz")
+    MOMENTS.write(d, highlights.filter_score(highlights.detect(tr.load(d / "trace.jsonl.gz")), 25))
+    course_data.extraire(d, say=lambda *_: None)
+    perf.analyser_dossier(d, root)
+    # Des vidéos factices : deux clips (dont un absent du disque) et la course entière.
+    (d / "clips").mkdir()
+    (d / "clips" / "c01.mp4").write_bytes(bytes(range(256)) * 40)
+    (d / "course_entiere.mp4").write_bytes(b"\0" * 1000)
+    course = COURSE.load(d)
+    course["clips"][0].update(fichier=f"courses/{RACE}/clips/c01.mp4", video_debut_s=36.7)
+    course["clips"][1].update(fichier=f"courses/{RACE}/clips/c02.mp4", video_debut_s=100.0)
+    course["videos"]["course_entiere"] = {"fichier": f"courses/{RACE}/course_entiere.mp4", "video_debut_s": 30.0,
+                                          "video_fin_s": 790.0, "camera": "Chase", "segments": []}
+    COURSE.write(d, course)
+    course_data.update_index(root / "courses")
+    return root
+
+
+@pytest.fixture(scope="module")
+def view(root) -> dict:
+    return json.loads(json.dumps(race_view.build(root / "courses" / RACE, root)))
+
+
+def test_la_vue_respecte_son_schema(view):
+    schema = json.loads((SCHEMAS_DIR / "race-view.schema.json").read_text(encoding="utf-8"))
+    errors = list(Draft202012Validator(schema).iter_errors(view))
+    assert not errors, "\n".join(f"{list(e.absolute_path)} : {e.message}" for e in errors[:10])
+
+
+def test_en_tete_et_tours(view):
+    assert (view["track"], view["grid"], view["finish"], view["starters"]) == ("Oulton Park Circuit", 3, 7, 12)
+    laps = view["laps"]
+    assert [lap["position"] for lap in laps] == [3, 3, 3, 2, 7, 7]
+    # places gagnées ou perdues sur chaque tour, le premier par rapport à la grille
+    assert [lap["places"] for lap in laps] == [0, 0, 0, 1, -5, 0]
+    assert [lap["n"] for lap in laps if lap["best"]] == [3]
+    # un meilleur secteur par secteur, toujours sur un tour propre (ils forment le tour théorique)
+    for k in range(3):
+        best = [lap for lap in laps if lap["best_sectors"][k]]
+        assert len(best) == 1 and best[0]["clean"]
+
+
+def test_moments_retenus_seulement(view):
+    assert len(view["moments"]) == 15   # batailles avec ma voisine directe seulement (#31)
+    assert {m["type"] for m in view["moments"]} >= {"depart", "bataille", "depassement_gagne", "depassement_perdu", "incident"}
+
+
+def test_timeline_ma_position_et_mes_ecarts(view):
+    tl = view["timeline"]
+    n = len(tl["position"])
+    assert all(len(tl[k]) == n for k in ("lap", "ahead", "gap_ahead_s", "behind", "gap_behind_s"))
+    assert all(len(v) == n for v in tl["cars"].values())
+    at = lambda t: int(round((t - tl["start_s"]) / tl["step_s"]))  # noqa: E731
+    # tour 4, juste après mon dépassement (P3 à P2), puis après mon incident du tour 5 (P7)
+    assert tl["position"][at(395)] == 2 and tl["lap"][at(395)] == 4
+    assert tl["position"][at(600)] == 7
+    assert tl["gap_ahead_s"][at(395)] > 0 and tl["gap_behind_s"][at(395)] > 0
+    assert all(p is None or 0 <= p < 1 for v in tl["cars"].values() for p in v)
+
+
+def test_contexte_de_chaque_tour(view):
+    laps = {lap["n"]: lap for lap in view["laps"]}
+    # spec, « Ce que les données permettent » : aux tours 2 et 3 la voiture devant est à moins de 1 s
+    # tout le temps, celle de derrière 42 % du tour 2 ; le seul temps perdu au contact est au V1 du tour 2
+    assert laps[2]["pressing"] and laps[3]["pressing"] and not laps[6]["pressing"]
+    assert laps[2]["pressed_share"] == pytest.approx(0.42, abs=0.05) and not laps[2]["pressed"]
+    assert [(n, [c["corner"] for c in lap["contested"]]) for n, lap in laps.items() if lap["contested"]] == [(2, ["V1"])]
+    assert laps[2]["contested"][0]["close_car"] == "ahead"
+    # tour 4 : l'incident évité explique le temps perdu au V2, ce n'est pas une défense
+    assert laps[4]["contested"] == []
+
+
+def test_virages_face_aux_pilotes_de_mon_niveau(view):
+    assert sorted(view["level"]["drivers"]) == [0, 4, 6, 7]
+    corners = {c["id"]: c for c in view["corners"]}
+    assert len(corners) == 7 and all(c["level_drivers"] == 4 for c in corners.values())
+    worst = max(corners.values(), key=lambda c: c["gap_s"])
+    # médiane contre médiane : V3 (+0,21 s) puis V2 (+0,18 s), que la sortie de piste ne gonfle pas
+    assert worst["id"] == "V3" and worst["gap_s"] > 0.15 and corners["V2"]["gap_s"] > 0.15
+    assert corners["V4"]["gap_s"] < 0   # le point fort de cette course (tests/test_oulton_park.py)
+    # médiane contre médiane : mon temps est celui de analyse.json, pas la moyenne
+    assert all("my_median_s" in c for c in corners.values())
+
+
+def test_vainqueur_et_meilleurs_tours(view):
+    w = view["winner"]
+    assert w["name"] == "Luka Novak" and len(w["laps"]) >= 6 and w["mean_lap_s"] < view["field"]["my_mean_lap_s"]
+    assert view["field"]["my_best_rank"] == 6 and view["field"]["cars"] == 12
+    assert view["field"]["won"] is False
+
+
+def test_classement_inconnu_ne_dit_pas_que_j_ai_gagne(tmp_path, root):
+    """Sans place à l'arrivée, pas de vainqueur, mais ``won`` le dit : null, pas « j'ai gagné »."""
+    d = tmp_path / "courses" / RACE
+    shutil.copytree(root / "courses" / RACE, d)
+    course = COURSE.load(d)
+    for v in course["voitures"]:
+        for k in race_view.RANK_KEYS:
+            v.pop(k, None)
+    COURSE.write(d, course)
+    v = race_view.build(d, tmp_path)
+    assert v["winner"] is None and v["field"]["won"] is None
+
+
+
+def test_sans_analyse(tmp_path, root):
+    d = tmp_path / "courses" / RACE
+    shutil.copytree(root / "courses" / RACE, d)
+    (d / "analyse.json").unlink()
+    v = race_view.build(d, tmp_path)
+    assert v["corners"] == [] and all(lap["contested"] == [] for lap in v["laps"])
+
+
+def test_contexte_lu_dans_events_json(tmp_path, root):
+    """La page ne détecte rien : sans events.json, ni pression ni attaque ou défense (inconnues)."""
+    d = tmp_path / "courses" / RACE
+    shutil.copytree(root / "courses" / RACE, d)
+    (d / "events.json").unlink()
+    v = race_view.build(d, tmp_path)
+    assert all(lap["contested"] == [] and not lap["pressing"] and not lap["pressed"]
+               and lap["pressing_share"] is None for lap in v["laps"])
+
+
+def test_videos_presentes_seulement(view):
+    assert [c["id"] for c in view["videos"]["summary"]] == ["c01"]  # c02 n'est pas sur le disque
+    assert view["videos"]["summary"][0]["video_start_s"] == 36.7
+    assert view["videos"]["full"] == [{"path": f"courses/{RACE}/course_entiere.mp4", "video_start_s": 30.0, "video_end_s": 790.0}]
+
+
+def test_sans_carte_ni_positions(tmp_path, root):
+    d = tmp_path / "courses" / RACE
+    shutil.copytree(root / "courses" / RACE, d)
+    (d / "positions.json.gz").unlink()
+    v = race_view.build(d, tmp_path)
+    assert v["map"] is None and v["timeline"]["position"] == [] and v["laps"]
+
+
+# ---------------------------------------------------------------- serveur
+
+@pytest.fixture(scope="module")
+def base(root, tmp_path_factory):
+    dist = tmp_path_factory.mktemp("dist")
+    (dist / "index.html").write_text("<!doctype html><title>appli</title>", encoding="utf-8")
+    srv = server.make_server(root, 0, dist)
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}"
+    srv.shutdown()
+    srv.server_close()
+
+
+def get(url, headers=None):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=headers or {}), timeout=10) as r:
+        return r.status, dict(r.headers), r.read()
+
+
+def status_of(url):
+    try:
+        return get(url)[0]
+    except urllib.error.HTTPError as e:
+        return e.code
+
+
+def test_serveur_liste_et_vue(base):
+    status, _, body = get(f"{base}/api/races")
+    assert status == 200 and [c["id"] for c in json.loads(body)["courses"]] == [RACE]
+    status, headers, body = get(f"{base}/api/races/{RACE}", {"Accept-Encoding": "gzip"})
+    assert headers["Content-Encoding"] == "gzip"
+    assert json.loads(gzip.decompress(body))["format"] == "iretro.race-view"
+    _, headers, body = get(f"{base}/api/races/{RACE}")
+    assert "Content-Encoding" not in headers and json.loads(body)["id"] == RACE
+
+
+def test_serveur_refuse_ce_qui_n_existe_pas(base):
+    assert status_of(f"{base}/api/races/inconnue") == 404
+    assert status_of(f"{base}/api/races/..%2F..") == 404
+    assert status_of(f"{base}/media/courses/{RACE}/course.json") == 404  # pas une vidéo
+    assert status_of(f"{base}/media/..%2F..%2Fetc%2Fpasswd.mp4") == 404  # hors de iRacingRetro/
+    assert status_of(f"{base}/api/autre") == 404
+
+
+def test_serveur_video_par_morceaux(base):
+    url = f"{base}/media/courses/{RACE}/clips/c01.mp4"
+    status, headers, body = get(url, {"Range": "bytes=100-199"})
+    assert status == 206 and headers["Content-Range"] == "bytes 100-199/10240" and body == bytes(range(100, 200))
+    status, headers, body = get(url)
+    assert status == 200 and headers["Accept-Ranges"] == "bytes" and len(body) == 10240
+    _, _, tail = get(url, {"Range": "bytes=-16"})
+    assert tail == bytes(range(240, 256))
+
+
+def test_serveur_interface(base):
+    status, headers, body = get(f"{base}/")
+    assert status == 200 and b"appli" in body and headers["Content-Type"].startswith("text/html")
+
+
+def test_serveur_vue_refaite_apres_extraction(root, base):
+    d = root / "courses" / RACE
+    course = COURSE.load(d)
+    before = json.loads(get(f"{base}/api/races/{RACE}")[2])["starters"]
+    course["plateau"]["partants"] = before + 1
+    write_json(d / "course.json", course)
+    try:
+        assert json.loads(get(f"{base}/api/races/{RACE}")[2])["starters"] == before + 1
+    finally:
+        course["plateau"]["partants"] = before
+        write_json(d / "course.json", course)

@@ -1,0 +1,253 @@
+import { describe, expect, it } from 'vitest';
+import {
+  assignLanes,
+  carProgressAt,
+  formatClock,
+  formatPlaces,
+  groupLabel,
+  groupMarks,
+  lapNote,
+  lapSpan,
+  locatePlaylist,
+  mapPointAt,
+  mergeSpans,
+  steadyPositions,
+  momentKind,
+  momentLabel,
+  playlistDuration,
+  playlistPosition,
+  playlistTime,
+  raceStateAt,
+  segmentFor,
+  type RaceLap,
+  type RaceMoment,
+  type RaceTimeline,
+  type VideoSegment,
+} from './race';
+
+const moment = (over: Partial<RaceMoment>): RaceMoment => ({
+  id: 'm01',
+  type: 'depassement_gagne',
+  tags: [],
+  start_s: 100,
+  end_s: 112,
+  peak_s: 108,
+  lap: 2,
+  opponent: 'Søren Holm',
+  opponent_car_idx: 0,
+  position_before: 3,
+  position_after: 2,
+  clip: 'c01',
+  ...over,
+});
+
+const lap = (n: number, start: number, end: number, over: Partial<RaceLap> = {}): RaceLap => ({
+  n,
+  time_s: end - start,
+  sectors_s: [],
+  position: 3,
+  places: 0,
+  start_s: start,
+  end_s: end,
+  clean: true,
+  pit: false,
+  off_track: false,
+  best: false,
+  best_sectors: [],
+  pressing_share: 0,
+  pressed_share: 0,
+  pressing: false,
+  pressed: false,
+  contested: [],
+  ...over,
+});
+
+describe('moments', () => {
+  it('range chaque type de la détection dans une catégorie de la frise', () => {
+    expect(momentKind({ type: 'depassement_gagne' })).toBe('overtake');
+    expect(momentKind({ type: 'depassement_perdu' })).toBe('overtaken');
+    expect(momentKind({ type: 'incident' })).toBe('mistake');
+    expect(momentKind({ type: 'bataille' })).toBe('battle');
+    expect(momentKind({ type: 'depart' })).toBe('start');
+    expect(momentKind({ type: 'incident_evite' })).toBe('other');
+  });
+
+  it('écrit un libellé court, sans flèche', () => {
+    expect(momentLabel(moment({}))).toBe('Je dépasse Søren Holm, P3 à P2');
+    expect(momentLabel(moment({ type: 'depassement_perdu', position_before: 2, position_after: 4 }))).toBe(
+      'Søren Holm me dépasse, P2 à P4',
+    );
+    expect(momentLabel(moment({ type: 'bataille' }))).toBe('Bataille avec Søren Holm');
+    expect(momentLabel(moment({ type: 'incident', tags: ['choc_avec_degats'], opponent: null }))).toBe('Incident avec dégâts');
+    expect(momentLabel(moment({ type: 'depart', position_before: 3 }))).toBe('Départ en P3');
+  });
+
+  it('dit sur quels tours se passe un moment', () => {
+    const laps = [lap(1, 40, 150), lap(2, 150, 255), lap(3, 255, 360)];
+    expect(lapSpan(160, 170, laps)).toBe('tour 2');
+    expect(lapSpan(45, 300, laps)).toBe('tours 1 à 3');
+    expect(lapSpan(30, 60, laps)).toBe('tour 1');
+  });
+});
+
+describe('timeline', () => {
+  const timeline: RaceTimeline = {
+    start_s: 100,
+    step_s: 1,
+    position: [3, 3, 2],
+    lap: [1, 1, 2],
+    ahead: [5, 5, 0],
+    gap_ahead_s: [0.4, 0.3, 1.2],
+    behind: [0, 0, 5],
+    gap_behind_s: [0.8, 0.9, 0.1],
+    cars: { '9': [0.9, 0.99, 0.05], '5': [null, 0.5, 0.6] },
+  };
+
+  it('donne ma position et mes écarts à un instant', () => {
+    expect(raceStateAt(timeline, 102.2)).toMatchObject({ position: 2, lap: 2, ahead: 0, gapAhead: 1.2 });
+    expect(raceStateAt(timeline, 50)?.position).toBe(3);
+  });
+
+  it('interpole l’avancement, y compris au passage de la ligne', () => {
+    expect(carProgressAt(timeline, '9', 100.5)).toBeCloseTo(0.945);
+    expect(carProgressAt(timeline, '9', 101.5)).toBeCloseTo(0.02);
+    expect(carProgressAt(timeline, '5', 100.2)).toBeCloseTo(0.5);
+    expect(carProgressAt(timeline, '7', 100)).toBeNull();
+  });
+
+  it('place un avancement sur le tracé', () => {
+    const points = [
+      [0, 0, 0],
+      [0.5, 100, 0],
+      [0.75, 100, 100],
+    ];
+    expect(mapPointAt(points, 0.25)).toEqual({ x: 50, y: 0 });
+    expect(mapPointAt(points, 0.875)).toEqual({ x: 50, y: 50 });
+  });
+});
+
+describe('frise', () => {
+  it('range les éléments qui se chevauchent sur des rangées différentes', () => {
+    expect(assignLanes([{ start: 0, end: 10 }, { start: 5, end: 8 }, { start: 11, end: 20 }, { start: 9, end: 12 }])).toEqual([
+      0, 1, 0, 1,
+    ]);
+    expect(assignLanes([{ start: 0, end: 10 }, { start: 11, end: 12 }], 4)).toEqual([0, 1]);
+  });
+
+  it('réunit les marques proches du même genre, pas celles de genres différents', () => {
+    const marks = groupMarks(
+      [
+        { kind: 'overtaken', at: 12 },
+        { kind: 'overtaken', at: 10 },
+        { kind: 'overtake', at: 11 },
+        { kind: 'overtaken', at: 40 },
+      ],
+      (t) => t,
+      5,
+    );
+    expect(marks.map((m) => [m.kind, m.members.length])).toEqual([
+      ['overtaken', 1],
+      ['overtake', 1],
+      ['overtaken', 1],
+      ['overtaken', 1],
+    ]);
+    expect(groupMarks([{ kind: 'overtaken', at: 10 }, { kind: 'overtaken', at: 12 }], (t) => t, 5)[0]?.members).toHaveLength(2);
+  });
+});
+
+describe('vidéo', () => {
+  const segments: VideoSegment[] = [
+    { src: 'a.mp4', videoStart: 38, from: 40, to: 100 },
+    { src: 'b.mp4', videoStart: 370, from: 374, to: 404 },
+  ];
+
+  it('enchaîne les clips du résumé sur une seule ligne de temps', () => {
+    expect(playlistDuration(segments)).toBe(90);
+    expect(playlistTime(segments, 1, 384)).toBe(70);
+    expect(locatePlaylist(segments, 70)).toEqual({ index: 1, t: 384 });
+    expect(locatePlaylist(segments, 10)).toEqual({ index: 0, t: 50 });
+  });
+
+  it('place un instant de la course sur la ligne de temps de la vidéo, s’il y est montré', () => {
+    expect(playlistPosition(segments, 50)).toBe(10);
+    expect(playlistPosition(segments, 384)).toBe(70);
+    expect(playlistPosition(segments, 200)).toBeNull();
+  });
+
+  it('trouve le clip qui montre un instant, sinon le suivant', () => {
+    expect(segmentFor(segments, 50)).toBe(0);
+    expect(segmentFor(segments, 200)).toBe(1);
+    expect(segmentFor(segments, 900)).toBe(1);
+    expect(segmentFor([], 10)).toBeNull();
+  });
+
+  it('écrit l’heure de la vidéo', () => {
+    expect(formatClock(65.4)).toBe('1:05');
+    expect(formatClock(760)).toBe('12:40');
+  });
+});
+
+describe('groupes de la frise', () => {
+  it('nomme un groupe de marques réunies', () => {
+    expect(groupLabel('overtaken', 4)).toBe('4 pilotes me dépassent');
+    expect(groupLabel('overtake', 2)).toBe('Je dépasse 2 pilotes');
+  });
+});
+
+describe('tableau des tours', () => {
+  it('écrit les places gagnées et perdues avec leur signe', () => {
+    expect(formatPlaces(1)).toBe('+1');
+    expect(formatPlaces(-2)).toBe('\u22122');
+    expect(formatPlaces(0)).toBe('');
+  });
+
+  it('choisit le fait marquant de chaque tour', () => {
+    const moments = [moment({ start_s: 160, peak_s: 168 }), moment({ id: 'm02', type: 'depassement_perdu', start_s: 300, peak_s: 308, opponent: 'Hans' }),
+      moment({ id: 'm03', type: 'depassement_perdu', start_s: 301, peak_s: 309, opponent: 'Paul' })];
+    expect(lapNote(lap(2, 150, 255), moments)).toBe('Je dépasse Søren Holm');
+    expect(lapNote(lap(3, 255, 360), moments)).toBe('2 pilotes me dépassent');
+    // Les pilotes qui me passent pendant mon erreur sont sa conséquence, pas des dépassements subis.
+    const spin = moment({ id: 'm04', type: 'sortie_piste', start_s: 299, end_s: 320, peak_s: 300, opponent: null });
+    expect(lapNote(lap(3, 255, 360), [...moments, spin])).toBe('Sortie de piste, je perds 2 places');
+    // Un dépassement manqué par la détection : la place avant et après l'erreur fait foi.
+    const heavy = { ...spin, position_before: 2, position_after: 5 };
+    expect(lapNote(lap(3, 255, 360), [...moments, heavy])).toBe('Sortie de piste, je perds 3 places');
+    expect(lapNote(lap(3, 255, 360), [...moments, spin, moment({ start_s: 330, peak_s: 338 })])).toBe(
+      'Sortie de piste, je perds 2 places, je dépasse 1 pilote',
+    );
+    const slow = moment({ id: 'm07', type: 'incident', start_s: 299, end_s: 302, peak_s: 300, opponent: null });
+    expect(lapNote(lap(3, 255, 360), [...moments, slow])).toBe('Erreur, 2 pilotes me dépassent');
+    const pass = moment({ start_s: 300, peak_s: 308 });
+    const both = [pass, moment({ id: 'm05', type: 'depassement_perdu', start_s: 310, peak_s: 318, opponent: 'Paul' })];
+    expect(lapNote(lap(3, 255, 360), both)).toBe('Je dépasse 1 pilote, 1 me dépasse');
+    const contact = moment({ id: 'm06', type: 'incident', start_s: 299, end_s: 304, peak_s: 300, opponent: 'Gianluca Tinti', tags: ['contact_probable'] });
+    expect(lapNote(lap(3, 255, 360), [contact])).toBe('Contact avec Gianluca Tinti');
+    expect(lapNote(lap(3, 255, 360), [contact, pass])).toBe('Contact, je dépasse 1 pilote');
+    expect(lapNote(lap(4, 360, 465, { best: true }), moments)).toBe('Meilleur tour');
+    expect(lapNote(lap(1, 40, 150), [])).toBe('Départ');
+    expect(lapNote(lap(1, 40, 150), [moment({ start_s: 60 })])).toBe('Départ, je dépasse Søren Holm');
+  });
+});
+
+describe('mergeSpans', () => {
+  it('réunit les batailles proches contre un même pilote', () => {
+    const items = [
+      { id: 'a', who: 'Ono', start: 0, end: 50 },
+      { id: 'b', who: 'Keller', start: 20, end: 30 },
+      { id: 'c', who: 'Ono', start: 55, end: 80 },
+      { id: 'd', who: 'Ono', start: 200, end: 210 },
+    ];
+    const merged = mergeSpans(items, (i) => i.who);
+    expect(merged.map((m) => [m.first.id, m.start, m.end])).toEqual([
+      ['a', 0, 80],
+      ['b', 20, 30],
+      ['d', 200, 210],
+    ]);
+  });
+});
+
+describe('steadyPositions', () => {
+  it('ignore une place tenue moins de trois secondes', () => {
+    expect(steadyPositions([3, 3, 2, 3, 3, 4, 4, 4, 4, null, 5])).toEqual([3, 3, 3, 3, 3, 4, 4, 4, 4, null, 5]);
+  });
+});

@@ -1,0 +1,73 @@
+import { AppShell, type NavItem } from '@/components';
+import { useHashRoute } from '@/lib/useHashRoute';
+import { Catalogue } from '@/catalogue/Catalogue';
+import { AnalysesPage } from '@/pages/AnalysesPage';
+import { ComingSoon } from '@/pages/ComingSoon';
+import { RacePage } from '@/pages/RacePage';
+import { RacesPage } from '@/pages/RacesPage';
+import { WeekPage } from '@/pages/WeekPage';
+
+// Les pages de l'appli, dans l'ordre du menu (maquette validée). « catalogue » n'est pas dans le menu :
+// c'est la page des développeurs, à l'adresse #/catalogue, qui sert aussi aux tests visuels.
+// « course/<id> » : la page Une course (sans id : la dernière ouverte, sinon la plus récente).
+const ROUTES = ['accueil', 'courses', 'course', 'semaine', 'progression', 'analyses', 'catalogue'] as const;
+type Route = (typeof ROUTES)[number];
+type Page = Exclude<Route, 'catalogue'>;
+
+// Mes courses sert à choisir une course ; Une course montre la dernière ouverte (spec, 20/12).
+const NAV: readonly NavItem<Page>[] = [
+  { id: 'accueil', label: 'Accueil' },
+  { id: 'courses', label: 'Mes courses' },
+  { id: 'course', label: 'Une course' },
+  { id: 'semaine', label: 'La semaine' },
+  { id: 'progression', label: 'Progression' },
+  { id: 'analyses', label: 'Analyses' },
+];
+
+const LAST_RACE_KEY = 'iretro.derniere-course';
+
+// La course ouverte est retenue, même d'un lancement de l'appli à l'autre, une fois chargée : une
+// adresse fausse ou une course disparue ne prend pas la place de la dernière vraie course.
+function rememberRace(id: string): void {
+  try {
+    window.localStorage.setItem(LAST_RACE_KEY, id);
+  } catch {
+    // Stockage indisponible : le menu ouvrira la course la plus récente.
+  }
+}
+
+function lastRace(): string | null {
+  try {
+    return window.localStorage.getItem(LAST_RACE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function App() {
+  const [route, navigate, param] = useHashRoute<Route>(ROUTES, 'accueil');
+  if (route === 'catalogue') return <Catalogue />;
+  const page = NAV.find((item) => item.id === route) ?? NAV[0];
+  if (!page) return null;
+  const openRace = (id: string) => navigate('course', id);
+  const onNavigate = (id: Page) => {
+    const last = id === 'course' ? lastRace() : null;
+    navigate(id, last ?? undefined);
+  };
+  return (
+    <AppShell name="Rétro iRacing" items={NAV} current={page.id} onNavigate={onNavigate}>
+      {route === 'courses' ? (
+        <RacesPage onOpenRace={openRace} />
+      ) : route === 'course' ? (
+        <RacePage raceId={param} onOpenRace={openRace} onBack={() => navigate('courses')} onShown={rememberRace} />
+      ) : route === 'analyses' ? (
+        <AnalysesPage />
+      ) : route === 'semaine' ? (
+        <WeekPage weekKey={param} onOpenWeek={(key) => navigate('semaine', key)} />
+      ) : (
+        /* Chaque page arrive dans son propre chantier, une fois son contenu validé avec Quentin. */
+        <ComingSoon title={page.label} />
+      )}
+    </AppShell>
+  );
+}

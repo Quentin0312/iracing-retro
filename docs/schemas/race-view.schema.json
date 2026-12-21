@@ -1,0 +1,816 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retrospectives/docs/schemas/race-view.schema.json",
+  "title": "Vue « Une course » servie à l'appli (GET /api/races/<id>)",
+  "description": "Réponse du serveur local (iretro.server), calculée par iretro.race_view à partir de course.json, positions.json.gz, circuit.json et analyse.json. Pas un fichier : une réponse d'API, versionnée comme les formats. Temps en secondes de session. Voir docs/api.md.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "iretro.race-view"
+    },
+    "version": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string"
+    },
+    "date": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "track": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "track_config": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "car": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "starters": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "sof": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "incidents": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "grid": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "finish": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "finish_on_track": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "Ma place en passant la ligne, avant les pénalités ; `finish` est la place au classement officiel"
+    },
+    "laps_total": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "race": {
+      "type": "object",
+      "properties": {
+        "start_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "end_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "checkered_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "start_s",
+        "end_s",
+        "checkered_s"
+      ]
+    },
+    "me": {
+      "type": "integer",
+      "description": "car_idx de ma voiture"
+    },
+    "drivers": {
+      "type": "object",
+      "description": "nom de chaque pilote, par car_idx",
+      "additionalProperties": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "laps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "n": {
+            "type": "integer"
+          },
+          "time_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sectors_s": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "position": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "places": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "places gagnées (positif) ou perdues (négatif) sur le tour ; tour 1 : par rapport à la grille"
+          },
+          "start_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "end_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "clean": {
+            "type": "boolean"
+          },
+          "pit": {
+            "type": "boolean"
+          },
+          "off_track": {
+            "type": "boolean"
+          },
+          "best": {
+            "type": "boolean",
+            "description": "mon meilleur tour (tours propres)"
+          },
+          "best_sectors": {
+            "type": "array",
+            "items": {
+              "type": "boolean"
+            },
+            "description": "secteur égal à mon meilleur secteur de la course (tours propres) : ensemble, ils forment le tour théorique"
+          },
+          "pressing_share": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "part du tour avec une voiture devant à moins de 1 s (je mets la pression), de 0 à 1"
+          },
+          "pressed_share": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "part du tour avec une voiture derrière à moins de 1 s (je suis sous pression), de 0 à 1"
+          },
+          "pressing": {
+            "type": "boolean",
+            "description": "je mets la pression pendant au moins la moitié du tour"
+          },
+          "pressed": {
+            "type": "boolean",
+            "description": "je suis sous pression pendant au moins la moitié du tour"
+          },
+          "contested": {
+            "type": "array",
+            "description": "attaque ou défense probable : virage où je perds au moins 0,1 s sur mon temps médian avec une voiture à moins de 0,5 s",
+            "items": {
+              "type": "object",
+              "properties": {
+                "corner": {
+                  "type": "string"
+                },
+                "cost_s": {
+                  "type": "number",
+                  "description": "temps perdu sur mon temps médian dans ce virage"
+                },
+                "close_car": {
+                  "enum": [
+                    "ahead",
+                    "behind"
+                  ],
+                  "description": "ahead : attaque probable ; behind : défense probable"
+                }
+              },
+              "required": [
+                "corner",
+                "cost_s",
+                "close_car"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "n",
+          "time_s",
+          "sectors_s",
+          "position",
+          "places",
+          "start_s",
+          "end_s",
+          "clean",
+          "pit",
+          "off_track",
+          "best",
+          "best_sectors",
+          "pressing_share",
+          "pressed_share",
+          "pressing",
+          "pressed",
+          "contested"
+        ]
+      }
+    },
+    "moments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "description": "type de moment de la détection (docs/moments-forts.md)"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "start_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "end_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "peak_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "lap": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "opponent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "opponent_car_idx": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "position_before": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "position_after": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "clip": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "tags",
+          "start_s",
+          "end_s",
+          "peak_s",
+          "lap",
+          "opponent",
+          "opponent_car_idx",
+          "position_before",
+          "position_after",
+          "clip"
+        ]
+      },
+      "description": "moments retenus pour le résumé"
+    },
+    "map": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "points": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "description": "[avancement, x, y] en mètres (circuit.json)"
+            },
+            "sectors": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "description": "début de chaque secteur officiel, en avancement sur le tour (0 à 1) ; vide si inconnu"
+            }
+          },
+          "required": [
+            "points",
+            "sectors"
+          ]
+        }
+      ]
+    },
+    "timeline": {
+      "type": "object",
+      "properties": {
+        "start_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "step_s": {
+          "type": "number"
+        },
+        "position": {
+          "type": "array",
+          "items": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "description": "ma position (1 + voitures qui ont parcouru plus de distance)"
+        },
+        "lap": {
+          "type": "array",
+          "items": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "description": "mon tour en cours"
+        },
+        "ahead": {
+          "type": "array",
+          "items": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "description": "car_idx de la voiture juste devant (au classement)"
+        },
+        "gap_ahead_s": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "description": "écart au chrono avec elle, positif"
+        },
+        "behind": {
+          "type": "array",
+          "items": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "description": "car_idx de la voiture juste derrière"
+        },
+        "gap_behind_s": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "description": "écart au chrono avec elle, positif"
+        },
+        "cars": {
+          "type": "object",
+          "description": "par car_idx : avancement sur le tour (0 à 1), null hors piste",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          }
+        }
+      },
+      "required": [
+        "start_s",
+        "step_s",
+        "position",
+        "lap",
+        "ahead",
+        "gap_ahead_s",
+        "behind",
+        "gap_behind_s",
+        "cars"
+      ],
+      "description": "Un échantillon toutes les step_s secondes à partir de start_s ; toutes les séries ont la même longueur."
+    },
+    "videos": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "description": "chemin relatif à iRacingRetro/, servi sous /media/"
+              },
+              "moments": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "start_s": {
+                "type": "number",
+                "description": "début de la partie du clip à montrer"
+              },
+              "end_s": {
+                "type": "number"
+              },
+              "video_start_s": {
+                "type": "number",
+                "description": "temps de session de la première image"
+              }
+            },
+            "required": [
+              "id",
+              "path",
+              "moments",
+              "start_s",
+              "end_s",
+              "video_start_s"
+            ]
+          },
+          "description": "Résumé : les clips bruts, dans l'ordre de la course"
+        },
+        "full": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "video_start_s": {
+                "type": "number"
+              },
+              "video_end_s": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "video_start_s",
+              "video_end_s"
+            ]
+          },
+          "description": "Course entière, en un ou plusieurs segments"
+        }
+      },
+      "required": [
+        "summary",
+        "full"
+      ]
+    },
+    "level": {
+      "type": "object",
+      "description": "pilotes de mon niveau : ma classe, tour moyen à moins de max_gap_s du mien",
+      "properties": {
+        "drivers": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "description": "car_idx"
+        },
+        "max_gap_s": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "drivers",
+        "max_gap_s"
+      ],
+      "additionalProperties": false
+    },
+    "corners": {
+      "type": "array",
+      "description": "virages de analyse.json (vide sans analyse) et mon écart aux pilotes de mon niveau",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "start_pct": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "end_pct": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "apex_pct": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "my_median_s": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "mon temps médian dans le virage, passages propres"
+          },
+          "level_median_s": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "médiane des temps médians des pilotes de mon niveau, passages propres"
+          },
+          "level_drivers": {
+            "type": "integer",
+            "description": "pilotes de mon niveau comptés dans ce virage"
+          },
+          "gap_s": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "my_median_s - level_median_s ; positif : plus lent"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "start_pct",
+          "end_pct",
+          "apex_pct",
+          "my_median_s",
+          "level_median_s",
+          "level_drivers",
+          "gap_s"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "field": {
+      "type": "object",
+      "description": "meilleurs tours de ma classe (tours propres)",
+      "properties": {
+        "best_lap_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "my_best_rank": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "cars": {
+          "type": "integer",
+          "description": "voitures de ma classe avec un tour propre"
+        },
+        "my_mean_lap_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "mon tour moyen, tours propres (course.json)"
+        },
+        "won": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "j'ai gagné dans ma classe ; null : classement à l'arrivée inconnu"
+        }
+      },
+      "required": [
+        "best_lap_s",
+        "my_best_rank",
+        "cars",
+        "my_mean_lap_s",
+        "won"
+      ],
+      "additionalProperties": false
+    },
+    "winner": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "description": "vainqueur de ma classe ; null si c'est moi",
+          "properties": {
+            "car_idx": {
+              "type": "integer"
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "mean_lap_s": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "tour moyen, tours propres"
+            },
+            "laps": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "n": {
+                    "type": "integer"
+                  },
+                  "time_s": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "clean": {
+                    "type": "boolean"
+                  },
+                  "pressing_share": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "pressed_share": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "pressing": {
+                    "type": "boolean"
+                  },
+                  "pressed": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "n",
+                  "time_s",
+                  "clean",
+                  "pressing_share",
+                  "pressed_share",
+                  "pressing",
+                  "pressed"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "car_idx",
+            "name",
+            "mean_lap_s",
+            "laps"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "id",
+    "date",
+    "track",
+    "track_config",
+    "car",
+    "starters",
+    "sof",
+    "incidents",
+    "grid",
+    "finish",
+    "finish_on_track",
+    "laps_total",
+    "race",
+    "me",
+    "drivers",
+    "laps",
+    "moments",
+    "map",
+    "timeline",
+    "videos",
+    "level",
+    "corners",
+    "field",
+    "winner"
+  ]
+}

@@ -1,0 +1,167 @@
+.map {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 360px;
+}
+
+.map[data-size='large'] {
+  max-height: 520px;
+}
+
+.asphalt,
+.sector {
+  fill: none;
+  stroke-linejoin: round;
+}
+
+.asphalt,
+.sector {
+  stroke: var(--color-track);
+}
+
+.sector[data-alt='true'] {
+  stroke: var(--color-track-alt);
+}
+
+.sectorLabel {
+  fill: var(--color-text-secondary);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-sm);
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+
+.startLine {
+  stroke: var(--color-text);
+}
+
+.direction {
+  fill: none;
+  stroke: var(--color-text-muted);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.other {
+  fill: var(--color-text-secondary);
+  stroke: var(--color-bg);
+}
+
+/* Ma voiture : un peu plus grosse, en orange (choix de Quentin), dessinée par-dessus les autres voitures. */
+.me {
+  fill: var(--color-me);
+  stroke: var(--color-bg);
+}
+
+/* Carte des virages : la couleur dit le sens de l'écart (vert plus rapide, rouge plus lent). */
+.corner {
+  --tone: var(--color-text-muted);
+}
+
+.corner[data-tone='gain'] { --tone: var(--color-gain); }
+.corner[data-tone='loss'] { --tone: var(--color-loss); }
+
+.cornerLink {
+  stroke: var(--tone);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+.cornerHit {
+  fill: transparent; /* zone de clic seulement : le libellé n'a pas de cadre */
+}
+
+/* Libellé du virage, sans cadre : le numéro en clair, l'écart dans sa couleur. Un liseré de la couleur
+   du fond le détache du trait et de la piste. */
+.cornerLabel {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+  paint-order: stroke;
+  stroke: var(--color-bg);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.cornerId {
+  fill: var(--color-text);
+}
+
+.cornerValue {
+  fill: var(--tone);
+}
+
+/* Le virage choisi : souligné en clair, comme son tronçon de piste. */
+.cornerUnderline {
+  stroke: var(--color-selected);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+/* Zone d'un virage : le tronçon de piste du virage, plus clair que le bitume. Le virage choisi passe en clair
+   (choix de Quentin du 20/12) : ni orange, qui se lit comme un problème, ni liseré, trop fin en petit. */
+.zone {
+  fill: none;
+  stroke: var(--color-track-alt);
+  stroke-linecap: butt;
+  stroke-linejoin: round;
+}
+
+.zone[data-alt='true'] {
+  stroke: color-mix(in srgb, var(--color-track-alt) 45%, var(--color-track));
+}
+
+.zone[data-selected='true'] {
+  stroke: var(--color-selected);
+}
+
+.zone[data-clickable='true'],
+.corner[data-clickable='true'] .cornerHit {
+  cursor: pointer;
+}
+
+.corner:focus-visible {
+  outline: none;
+}
+
+.corner:focus-visible .cornerHit,
+.mark:focus-visible .markHit {
+  stroke: var(--color-accent);
+  stroke-width: 3;
+}
+
+/* Repères d'événements : la forme et la couleur disent le sens, comme sur la frise « Mes moments ». */
+.mark {
+  --tone: var(--color-text-muted);
+}
+
+.mark[data-tone='gain'] { --tone: var(--color-gain); }
+.mark[data-tone='loss'] { --tone: var(--color-loss); }
+.mark[data-tone='incident'] { --tone: var(--color-incident); }
+
+.mark[data-clickable='true'] {
+  cursor: pointer;
+}
+
+.mark:focus-visible {
+  outline: none;
+}
+
+.markShape {
+  fill: var(--tone);
+  stroke: var(--color-bg);
+  stroke-width: 1.5;
+}
+
+.markHit {
+  fill: transparent;
+}
+
+.mark:hover .markShape {
+  stroke: var(--color-text);
+}

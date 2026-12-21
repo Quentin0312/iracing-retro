@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retrospectives/docs/schemas/week-list.schema.json",
+  "title": "Liste de mes semaines servie à l'appli (GET /api/weeks)",
+  "description": "Réponse du serveur local (iretro.server), calculée par iretro.week_view : les semaines de course connues, la plus récente d'abord. Pas un fichier : une réponse d'API, versionnée comme les formats. Voir docs/api.md.",
+  "type": "object",
+  "properties": {
+    "format": { "const": "iretro.week-list" },
+    "version": { "type": "string" },
+    "weeks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": { "type": "string" },
+          "track": { "type": ["string", "null"], "description": "Nom du circuit." },
+          "car": { "type": ["string", "null"] },
+          "category": { "type": ["string", "null"], "description": "Catégorie iRacing de la série." },
+          "from": { "type": "string", "description": "Date de la première course de la semaine." },
+          "to": { "type": "string", "description": "Date de la dernière course de la semaine." },
+          "races": { "type": "integer", "description": "Nombre de courses." }
+        },
+        "required": ["key", "from", "to", "races"]
+      }
+    }
+  },
+  "required": ["format", "version", "weeks"]
+}

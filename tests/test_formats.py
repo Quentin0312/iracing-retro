@@ -1,0 +1,279 @@
+"""Tests du contrat des formats de données (iretro/formats/) et de leurs
+schémas JSON (docs/schemas/) : chaque fichier écrit par une brique est
+conforme à son schéma, les anciens fichiers se lisent, les plus récents sont
+refusés clairement, et aucune brique portable ne relit un fichier durable
+sans passer par iretro.formats.
+
+Lancer : python -m pytest tests/test_formats.py
+"""
+import gzip
+import json
+import math
+import re
+from pathlib import Path
+
+import pytest
+from jsonschema import Draft202012Validator
+
+from iretro import course_data, formats, highlights, perf, semaine, simulate, trace as tr
+from iretro.formats import ALL, ANALYSE, CIRCUIT, COURSE, DECOUPAGE, EVENTS, INDEX, MOMENTS, POSITIONS, SEMAINE, TRACE, FormatError
+from iretro.perf import synthetique as perf_synth
+
+from .test_course_data import make_course
+
+REPO = Path(__file__).resolve().parent.parent
+
+
+def validate(fmt, doc):
+    schema = json.loads(fmt.schema.read_text(encoding="utf-8"))
+    errors = sorted(Draft202012Validator(schema).iter_errors(doc), key=lambda e: list(e.absolute_path))
+    assert not errors, f"{fmt.filename} non conforme à {fmt.schema.name} :\n" + "\n".join(
+        f"  {'/'.join(map(str, e.absolute_path)) or '(racine)'} : {e.message[:200]}" for e in errors[:10])
+
+
+@pytest.fixture(scope="module")
+def racine(tmp_path_factory):
+    """Une course simulée passée par toute la chaîne de données : détection,
+    extraction, analyse de performance, bilan de la semaine."""
+    root = tmp_path_factory.mktemp("formats")
+    folder, _ = make_course(root)
+    course_data.extraire(folder, say=lambda *_: None)
+    perf.analyser_dossier(folder, root)
+    semaine.calculer(root, semaine.cle_de(folder))
+    return root
+
+
+# ---------------------------------------------------------------- registre et documentation
+
+@pytest.mark.parametrize("fmt", ALL, ids=lambda f: f.name)
+def test_chaque_format_a_son_schema_et_sa_page(fmt):
+    schema = json.loads(fmt.schema.read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    if fmt is TRACE:
+        assert schema["$defs"]["header"]["properties"]["format"]["const"] == fmt.name
+    else:
+        assert schema["properties"]["format"]["const"] == fmt.name
+    page = formats.DOCS_DIR / fmt.page.split("#")[0]
+    assert page.exists(), f"page de documentation absente : {page}"
+    assert re.fullmatch(r"\d+\.\d+", fmt.version)
+    overview = (formats.DOCS_DIR / "formats.md").read_text(encoding="utf-8")
+    assert fmt.name in overview and fmt.schema.name in overview and fmt.version in overview
+
+
+def test_noms_uniques():
+    assert len({f.name for f in ALL}) == len(ALL)
+    assert len({f.schema for f in ALL}) == len(ALL)
+
+
+def test_versions_des_briques_alignees_sur_le_registre():
+    from iretro import circuit
+    from iretro.perf import decoupage
+    assert (perf.FORMAT, perf.VERSION, perf.FICHIER) == (ANALYSE.name, ANALYSE.version, ANALYSE.filename)
+    assert (semaine.FORMAT, semaine.VERSION, semaine.FICHIER) == (SEMAINE.name, SEMAINE.version, SEMAINE.filename)
+    assert (course_data.FORMAT, course_data.VERSION) == (COURSE.name, COURSE.version)
+    assert (circuit.FORMAT, circuit.VERSION) == (CIRCUIT.name, CIRCUIT.version)
+    assert (decoupage.FORMAT, decoupage.VERSION) == (DECOUPAGE.name, DECOUPAGE.version)
+
+
+def test_trace_ecrite_par_le_parcours_au_format_du_registre():
+    # scan_replay (chaîne de capture) écrit encore ses propres constantes ; elles
+    # passeront par iretro.formats au rangement en briques (étapes 5 à 7 de l'audit)
+    src = (REPO / "iretro" / "scan_replay.py").read_text(encoding="utf-8")
+    assert f'TRACE_FORMAT = "{TRACE.name}"' in src and f'TRACE_VERSION = "{TRACE.version}"' in src
+
+
+@pytest.mark.parametrize("brique", ["perf", "semaine", "telemetrie"])
+def test_les_briques_portables_lisent_par_formats(brique):
+    """Aucune lecture ni écriture JSON en direct dans perf/, semaine/ et telemetrie/ : tout
+    fichier durable passe par iretro.formats."""
+    for f in sorted((REPO / "iretro" / brique).glob("*.py")):
+        if f.name == "synthetique.py":   # générateur de fausses données anciennes, pour les tests
+            continue
+        src = f.read_text(encoding="utf-8")
+        assert not re.search(r"json\.(loads?|dumps?)\(", src), f"{f.name} lit ou écrit du JSON sans iretro.formats"
+
+
+# ---------------------------------------------------------------- fichiers réels conformes aux schémas
+
+def test_fichiers_de_la_chaine_conformes(racine):
+    folder = racine / "courses" / "spa_course"
+    for fmt, where in [(MOMENTS, folder), (EVENTS, folder), (COURSE, folder), (POSITIONS, folder), (ANALYSE, folder),
+                       (INDEX, racine / "courses"), (DECOUPAGE, racine / "circuits" / "341")]:
+        validate(fmt, formats.read_json(fmt.path(where)))
+    cle = semaine.cle_de(folder)
+    validate(SEMAINE, formats.read_json(semaine.chemin(racine, cle)))
+
+
+def test_valeurs_stockees_conformes_au_registre(racine):
+    folder = racine / "courses" / "spa_course"
+    for fmt in (MOMENTS, EVENTS, COURSE, POSITIONS, ANALYSE):
+        doc = formats.read_json(fmt.path(folder))
+        assert (doc["format"], doc["version"]) == (fmt.name, fmt.version)
+        assert list(doc)[:2] == ["format", "version"]
+
+
+def test_circuit_conforme(tmp_path):
+    perf_synth.ecrire(tmp_path)
+    doc = CIRCUIT.load(tmp_path)
+    validate(CIRCUIT, formats.read_json(CIRCUIT.path(tmp_path)))
+    assert doc["iracing"]["version"] is None   # circuit 1.0 : bloc complété à la lecture
+
+
+def test_lignes_de_trace_conformes(tmp_path):
+    header, rows = simulate.generate(simulate.demo_scenario())
+    header = {**header, "format": TRACE.name, "version": TRACE.version,
+              "iracing": {"version": "2026.12.16.02", "source": "installation", "build": "Release", "sdk": 2}}
+    path = tmp_path / TRACE.filename
+    simulate.write(str(path), header, rows)
+    with gzip.open(path, "at", encoding="utf-8") as f:
+        f.write(json.dumps({"type": "incident", "SessionTime": 120.5, "CarIdx": 3}) + "\n")
+        f.write(json.dumps({"type": "session", "session": {"WeekendInfo": {}}}) + "\n")
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        lines = [json.loads(line) for line in f]
+    schema = json.loads(TRACE.schema.read_text(encoding="utf-8"))
+    v = Draft202012Validator(schema)
+    for line in lines[:50] + lines[-3:]:
+        assert not list(v.iter_errors(line)), line.get("type")
+    h, _, markers = formats.read_raw(path)
+    assert h["iracing"]["version"] == "2026.12.16.02" and markers == [(120.5, 3)]
+
+
+# ---------------------------------------------------------------- lecture, écriture, versions
+
+def test_aller_retour_json_et_gzip(tmp_path):
+    doc = {"t": [0.0, math.nan, 1.5], "voitures": {"4": {"distance": [0.1, None, math.inf]}}}
+    p = POSITIONS.write(tmp_path, doc)
+    assert p == tmp_path / "positions.json.gz" and not (tmp_path / "positions.json.gz.part").exists()
+    with gzip.open(p, "rt", encoding="utf-8") as f:
+        brut = f.read()
+    json.loads(brut, parse_constant=lambda c: pytest.fail(f"{c} écrit dans le JSON"))
+    lu = POSITIONS.load(tmp_path)
+    assert lu["format"] == "iretro.positions" and lu["t"] == [0.0, None, 1.5]
+    assert lu["voitures"]["4"]["distance"] == [0.1, None, None]
+    # deux écritures identiques donnent le même fichier (pas de date dans l'en-tête gzip)
+    POSITIONS.write(tmp_path / "b", doc)
+    assert (tmp_path / "b" / "positions.json.gz").read_bytes() == p.read_bytes()
+
+
+def test_chemin_dossier_ou_fichier(tmp_path):
+    assert COURSE.path(tmp_path) == tmp_path / "course.json"
+    assert COURSE.path(tmp_path / "course.json") == tmp_path / "course.json"
+    assert MOMENTS.path(tmp_path / "x.moments.json") == tmp_path / "x.moments.json"
+    assert DECOUPAGE.path(tmp_path / "circuits" / "180") == tmp_path / "circuits" / "180" / "decoupage.json"
+
+
+def test_absent_illisible_autre_format(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        COURSE.load(tmp_path)
+    assert COURSE.read(tmp_path) is None
+    (tmp_path / "course.json").write_text('{"format": "iretro.cou', encoding="utf-8")   # coupé net
+    with pytest.raises(FileNotFoundError):
+        COURSE.load(tmp_path)
+    (tmp_path / "course.json").write_text('{"format": "iretro.analyse", "version": "1.2"}', encoding="utf-8")
+    with pytest.raises(FormatError, match="attendu 'iretro.course'"):
+        COURSE.load(tmp_path)
+    (tmp_path / "course.json").write_text('[1, 2]', encoding="utf-8")
+    assert COURSE.read(tmp_path) is None
+    with pytest.raises(FormatError):
+        ANALYSE.write(tmp_path, {"format": "iretro.course"})
+
+
+def test_version_majeure_plus_recente_refusee(tmp_path):
+    for fmt in ALL:
+        if fmt is TRACE:
+            continue
+        doc = {"format": fmt.name, "version": f"{fmt.major + 1}.0"}
+        with pytest.raises(FormatError, match="plus récente"):
+            fmt.check(doc)
+        assert not fmt.accepts(doc)
+    # une version mineure plus récente se lit telle quelle
+    assert COURSE.accepts({"format": "iretro.course", "version": "1.9", "nouveau": 1})
+
+
+def test_trace_plus_recente_refusee(tmp_path):
+    header, rows = simulate.generate(simulate.demo_scenario())
+    header["format"], header["version"] = TRACE.name, "2.0"
+    simulate.write(str(tmp_path / "t.jsonl.gz"), header, rows[:10])
+    with pytest.raises(FormatError):
+        tr.read_raw(tmp_path / "t.jsonl.gz")
+
+
+def test_formats_sans_nom_acceptes_seulement_pour_les_premiers_fichiers():
+    assert MOMENTS.accepts({"version": 1, "moments": []})          # moments.json 1.0
+    assert TRACE.accepts({"type": "header"})                       # trace 1.0
+    assert not COURSE.accepts({"version": "1.0"})                  # course.json a toujours eu « format »
+
+
+def test_montees_de_version_en_memoire():
+    m = MOMENTS.check({"version": 1, "moments": [], "clips": []})
+    assert m["version"] == 1 and set(m["iracing"]) == {"version", "source", "build", "sdk"}
+    c = COURSE.check({"format": "iretro.course", "version": "1.0", "session": {"version_simulateur": "2026.03"}})
+    assert c["version"] == "1.0" and c["iracing"]["version"] == "2026.03" and c["iracing"]["source"] == "WeekendInfo"
+    a = ANALYSE.check({"format": "iretro.analyse", "version": "1.0"})
+    assert a["iracing"] is None
+    i = INDEX.check({"format": "iretro.index", "version": "1.0", "courses": [{"id": "x"}]})
+    assert i["courses"][0]["iracing"] is None and i["courses"][0]["ecart_meilleur_tour_s"] is None
+    assert i["courses"][0]["vignette"] is None and i["courses"][0]["categorie"] is None
+    p = POSITIONS.check({"format": "iretro.positions", "version": "1.0", "t": [0.0]})
+    assert p["iracing"]["version"] is None
+    h = TRACE.check({"type": "header", "session": {"WeekendInfo": {"BuildVersion": "2025.1"}}})
+    assert h["iracing"]["version"] == "2025.1"
+
+
+def test_ancien_moments_json_lu_par_l_extraction(tmp_path):
+    """moments.json écrit avant le champ « format » (version 1) : l'extraction le lit pareil."""
+    folder, result = make_course(tmp_path)
+    ref = course_data.extraire(folder, say=lambda *_: None)
+    old = {k: v for k, v in result.items() if k not in ("format", "iracing")}
+    old["version"] = 1
+    (folder / "moments.json").write_text(json.dumps(old), encoding="utf-8")
+    c = course_data.extraire(folder, say=lambda *_: None)
+    assert [m["id"] for m in c["moments"]] == [m["id"] for m in ref["moments"]]
+    assert c["extraction"]["detection_version"] == "1"
+
+
+def test_detection_ecrit_le_format(tmp_path):
+    folder, _ = make_course(tmp_path)
+    out = tmp_path / "m.json"
+    highlights.main([str(folder / "trace.jsonl.gz"), "-o", str(out)])
+    doc = MOMENTS.load(out)
+    assert doc["format"] == "iretro.moments" and doc["version"] == MOMENTS.version
+    validate(MOMENTS, formats.read_json(out))
+
+
+def test_fichiers_abimes_et_bom(tmp_path):
+    p = POSITIONS.write(tmp_path, {"t": list(range(2000)), "voitures": {}})
+    data = bytearray(p.read_bytes())
+    for k in range(40, len(data) - 20, 97):   # octets abîmés au milieu, sans couper le fichier
+        data[k] ^= 0xFF
+    p.write_bytes(bytes(data))
+    assert POSITIONS.read(tmp_path) is None
+    with pytest.raises(FileNotFoundError):
+        POSITIONS.load(tmp_path)
+    (tmp_path / "course.json").write_bytes(b'\xef\xbb\xbf{"format": "iretro.course", "version": "1.1"}')
+    assert COURSE.read(tmp_path)["format"] == "iretro.course"     # BOM du Bloc-notes accepté
+
+
+def test_accepts_ne_modifie_pas_le_document():
+    doc = {"format": "iretro.index", "version": "1.0", "courses": [{"id": "x"}]}
+    assert INDEX.accepts(doc) and doc["courses"] == [{"id": "x"}]
+
+
+def test_reference_des_virages_jamais_ecrasee_sans_prevenir(tmp_path):
+    from iretro.perf import decoupage
+    chemin = tmp_path / "circuits" / "180" / "decoupage.json"
+    assert decoupage.lire_reference(chemin) is None                 # pas encore de référence
+    chemin.parent.mkdir(parents=True)
+    chemin.write_text('{"format": "iretro.decoupage", "version": "2.0", "virages": []}', encoding="utf-8")
+    with pytest.raises(FormatError, match="plus récente"):
+        decoupage.lire_reference(chemin)
+    chemin.write_text('{"format": "iretro.decoupage", "virages": [', encoding="utf-8")   # corrigé à la main, cassé
+    with pytest.raises(ValueError, match="illisible"):
+        decoupage.lire_reference(chemin)
+
+
+def test_detection_ecrit_le_fichier_demande_quel_que_soit_son_nom(tmp_path):
+    folder, _ = make_course(tmp_path)
+    out = tmp_path / "sortie.txt"
+    highlights.main([str(folder / "trace.jsonl.gz"), "-o", str(out)])
+    assert out.is_file() and formats.read_json(out)["format"] == "iretro.moments"

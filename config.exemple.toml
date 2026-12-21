@@ -1,0 +1,94 @@
+# Réglages de l'outil iRacing rétrospectives.
+#
+# Le fichier de réglages vit hors du dossier du code : %APPDATA%\iRacingRetro\config.toml sous
+# Windows, ~/.config/iRacingRetro/config.toml sous Linux. Il est créé au premier lancement à partir
+# de ce modèle (et de l'ancien config.toml de la racine du dépôt s'il existe). Décommenter et
+# modifier seulement ce qui doit changer : tout réglage absent garde sa valeur par défaut,
+# indiquée ici.
+#
+#   python -m iretro.config     affiche la configuration effective et d'où vient chaque valeur
+#
+# Chemins : écrits entre apostrophes, ils peuvent contenir des \ (Windows) tels quels :
+#   sorties = 'D:\iRacing\iRacingRetro'
+# Un chemin relatif part du dossier de ce fichier ; ~ désigne le dossier personnel.
+# Une variable d'environnement (IRETRO_DIR, IRETRO_REPLAY_DIR...) prime sur ce fichier,
+# et une option de la ligne de commande prime sur les deux.
+
+[dossiers]
+# Tout ce que l'outil produit (vidéos, données des courses, diagnostics). Variable : IRETRO_DIR.
+# Défaut : iRacingRetro à côté du dossier du code (appli installée : Documents\iRacingRetro) ;
+# fixé au premier lancement s'il existe déjà, pour que les courses produites restent où elles sont.
+# sorties = '~/Documents/workspace/iRacing/iRacingRetro'
+
+# Dossier iRacing dans Documents (sous Windows, le vrai dossier Documents, même déplacé
+# dans OneDrive). Variable : IRETRO_IRACING_DIR.
+# iracing = '~/Documents/iRacing'
+
+# Replays d'iRacing (.rpy). Défaut : <iracing>/replay. Variable : IRETRO_REPLAY_DIR.
+# replays = '~/Documents/iRacing/replay'
+
+# Où la capture native d'iRacing dépose ses vidéos, aussitôt rangées dans <sorties>.
+# Défaut : <iracing>/videos.
+# videos_iracing = '~/Documents/iRacing/videos'
+
+# Réglages de l'appli iRacing (dont la position de sa fenêtre, config.json), modifiés le temps
+# d'un traitement pour qu'elle s'ouvre sur l'écran virtuel. Défaut : %APPDATA%\iracing-electron.
+# appli_iracing = '~/AppData/Roaming/iracing-electron'
+
+# Où iRacing écrit la télémétrie de ma voiture (.ibt), lue par iretro.telemetrie.
+# Défaut : <iracing>/telemetry. Variable : IRETRO_TELEMETRIE.
+# telemetrie = '~/Documents/iRacing/telemetry'
+
+[outils]
+# ffmpeg : un nom cherché dans le PATH, ou un chemin ; ffprobe est cherché à côté.
+# Variable : IRETRO_FFMPEG.
+# ffmpeg = 'ffmpeg'
+
+# Police des textes de la démo de montage. Défaut : Arial ou Segoe UI sous Windows,
+# DejaVu Sans ou Liberation Sans sous Linux. Variable : IRETRO_POLICE.
+# police = 'C:\Windows\Fonts\arial.ttf'
+
+# Application iRacing (Windows). Défaut : trouvée par le lien iracing:// ou dans Program Files.
+# iracing_ui = 'C:\Program Files (x86)\iRacing\ui\iRacingUI.exe'
+
+# Dossier d'installation du simulateur : sa version (version_system.txt) est notée dans les
+# données de chaque course. Défaut : cherché dans Program Files. Variable : IRETRO_SIM_DIR.
+# simulateur = 'C:\Program Files (x86)\iRacing'
+
+[capture]
+# Images par seconde de la capture native : 60 ou 30.
+# images_par_s = 60
+
+# Caméra de la course entière (une caméra qui suit ma voiture, jamais TV).
+# camera_course = 'Chase'
+
+# Course entière : la capture s'arrête ce nombre de secondes après mon passage sous le damier
+# (le temps de voir arriver les voitures proches), au lieu de filmer jusqu'à la fin du replay.
+# marge_apres_damier_s = 15
+
+# Son pendant la capture : « virtuel » (iRacing joue sur une sortie audio virtuelle comme
+# VB-CABLE, que personne n'écoute ; l'outil l'enregistre et le remet dans les vidéos) ou
+# « enceintes » (son habituel, entendu pendant la capture). Sans sortie virtuelle installée,
+# « virtuel » se comporte comme « enceintes ».
+# son = 'virtuel'
+
+# Sortie virtuelle à utiliser (morceau de son nom). Défaut : CABLE Input (VB-CABLE).
+# Variable : IRETRO_SORTIE_SON.
+# sortie_son = 'CABLE Input'
+
+[lot]
+# Une course ratée est retentée au plus ce nombre de soirs.
+# max_essais = 3
+
+# Au-delà de cette durée (heures), la course est arrêtée et retentée un autre soir.
+# duree_max_course_h = 4.0
+
+# Simulateur ouvert au lancement (course en cours) : attente maximale avant d'abandonner (heures).
+# attente_sim_max_h = 2.0
+
+# Espace libre minimal (Go) : en dessous, plus aucune capture n'est lancée, rien n'est supprimé.
+# espace_min_go = 30.0
+
+[appli]
+# Port du serveur local de l'appli (python -m iretro.server), sur 127.0.0.1 seulement.
+# port = 8765

@@ -1,0 +1,272 @@
+/* Fichier généré par `npm run gen:types` depuis docs/schemas/race-view.schema.json. Ne pas modifier à la main. */
+
+/**
+ * Vue « Une course » servie à l'appli (GET /api/races/<id>)
+ *
+ * Réponse du serveur local (iretro.server), calculée par iretro.race_view à partir de course.json, positions.json.gz, circuit.json et analyse.json. Pas un fichier : une réponse d'API, versionnée comme les formats. Temps en secondes de session. Voir docs/api.md.
+ */
+export interface RaceViewDoc {
+  format: 'iretro.race-view';
+  version: string;
+  id: string;
+  date: string | null;
+  track: string | null;
+  track_config: string | null;
+  car: string | null;
+  starters: number | null;
+  sof: number | null;
+  incidents: number | null;
+  grid: number | null;
+  finish: number | null;
+  /**
+   * Ma place en passant la ligne, avant les pénalités ; `finish` est la place au classement officiel
+   */
+  finish_on_track: number | null;
+  laps_total: number | null;
+  race: {
+    start_s: number | null;
+    end_s: number | null;
+    checkered_s: number | null;
+    [k: string]: unknown | undefined;
+  };
+  /**
+   * car_idx de ma voiture
+   */
+  me: number;
+  /**
+   * nom de chaque pilote, par car_idx
+   */
+  drivers: {
+    [k: string]: string | null | undefined;
+  };
+  laps: {
+    n: number;
+    time_s: number | null;
+    sectors_s: (number | null)[];
+    position: number | null;
+    /**
+     * places gagnées (positif) ou perdues (négatif) sur le tour ; tour 1 : par rapport à la grille
+     */
+    places: number | null;
+    start_s: number | null;
+    end_s: number | null;
+    clean: boolean;
+    pit: boolean;
+    off_track: boolean;
+    /**
+     * mon meilleur tour (tours propres)
+     */
+    best: boolean;
+    /**
+     * secteur égal à mon meilleur secteur de la course (tours propres) : ensemble, ils forment le tour théorique
+     */
+    best_sectors: boolean[];
+    /**
+     * part du tour avec une voiture devant à moins de 1 s (je mets la pression), de 0 à 1
+     */
+    pressing_share: number | null;
+    /**
+     * part du tour avec une voiture derrière à moins de 1 s (je suis sous pression), de 0 à 1
+     */
+    pressed_share: number | null;
+    /**
+     * je mets la pression pendant au moins la moitié du tour
+     */
+    pressing: boolean;
+    /**
+     * je suis sous pression pendant au moins la moitié du tour
+     */
+    pressed: boolean;
+    /**
+     * attaque ou défense probable : virage où je perds au moins 0,1 s sur mon temps médian avec une voiture à moins de 0,5 s
+     */
+    contested: {
+      corner: string;
+      /**
+       * temps perdu sur mon temps médian dans ce virage
+       */
+      cost_s: number;
+      /**
+       * ahead : attaque probable ; behind : défense probable
+       */
+      close_car: 'ahead' | 'behind';
+    }[];
+    [k: string]: unknown | undefined;
+  }[];
+  /**
+   * moments retenus pour le résumé
+   */
+  moments: {
+    id: string;
+    /**
+     * type de moment de la détection (docs/moments-forts.md)
+     */
+    type: string;
+    tags: string[];
+    start_s: number | null;
+    end_s: number | null;
+    peak_s: number | null;
+    lap: number | null;
+    opponent: string | null;
+    opponent_car_idx: number | null;
+    position_before: number | null;
+    position_after: number | null;
+    clip: string | null;
+    [k: string]: unknown | undefined;
+  }[];
+  map: null | {
+    /**
+     * [avancement, x, y] en mètres (circuit.json)
+     */
+    points: number[][];
+    /**
+     * début de chaque secteur officiel, en avancement sur le tour (0 à 1) ; vide si inconnu
+     */
+    sectors: number[];
+    [k: string]: unknown | undefined;
+  };
+  /**
+   * Un échantillon toutes les step_s secondes à partir de start_s ; toutes les séries ont la même longueur.
+   */
+  timeline: {
+    start_s: number | null;
+    step_s: number;
+    /**
+     * ma position (1 + voitures qui ont parcouru plus de distance)
+     */
+    position: (number | null)[];
+    /**
+     * mon tour en cours
+     */
+    lap: (number | null)[];
+    /**
+     * car_idx de la voiture juste devant (au classement)
+     */
+    ahead: (number | null)[];
+    /**
+     * écart au chrono avec elle, positif
+     */
+    gap_ahead_s: (number | null)[];
+    /**
+     * car_idx de la voiture juste derrière
+     */
+    behind: (number | null)[];
+    /**
+     * écart au chrono avec elle, positif
+     */
+    gap_behind_s: (number | null)[];
+    /**
+     * par car_idx : avancement sur le tour (0 à 1), null hors piste
+     */
+    cars: {
+      [k: string]: (number | null)[] | undefined;
+    };
+    [k: string]: unknown | undefined;
+  };
+  videos: {
+    /**
+     * Résumé : les clips bruts, dans l'ordre de la course
+     */
+    summary: {
+      id: string | null;
+      /**
+       * chemin relatif à iRacingRetro/, servi sous /media/
+       */
+      path: string;
+      moments: string[];
+      /**
+       * début de la partie du clip à montrer
+       */
+      start_s: number;
+      end_s: number;
+      /**
+       * temps de session de la première image
+       */
+      video_start_s: number;
+      [k: string]: unknown | undefined;
+    }[];
+    /**
+     * Course entière, en un ou plusieurs segments
+     */
+    full: {
+      path: string;
+      video_start_s: number;
+      video_end_s: number | null;
+      [k: string]: unknown | undefined;
+    }[];
+    [k: string]: unknown | undefined;
+  };
+  /**
+   * pilotes de mon niveau : ma classe, tour moyen à moins de max_gap_s du mien
+   */
+  level: {
+    /**
+     * car_idx
+     */
+    drivers: number[];
+    max_gap_s: number;
+  };
+  /**
+   * virages de analyse.json (vide sans analyse) et mon écart aux pilotes de mon niveau
+   */
+  corners: {
+    id: string;
+    name: string;
+    start_pct: number | null;
+    end_pct: number | null;
+    apex_pct: number | null;
+    /**
+     * mon temps médian dans le virage, passages propres
+     */
+    my_median_s: number | null;
+    /**
+     * médiane des temps médians des pilotes de mon niveau, passages propres
+     */
+    level_median_s: number | null;
+    /**
+     * pilotes de mon niveau comptés dans ce virage
+     */
+    level_drivers: number;
+    /**
+     * my_median_s - level_median_s ; positif : plus lent
+     */
+    gap_s: number | null;
+  }[];
+  /**
+   * meilleurs tours de ma classe (tours propres)
+   */
+  field: {
+    best_lap_s: number | null;
+    my_best_rank: number | null;
+    /**
+     * voitures de ma classe avec un tour propre
+     */
+    cars: number;
+    /**
+     * mon tour moyen, tours propres (course.json)
+     */
+    my_mean_lap_s: number | null;
+    /**
+     * j'ai gagné dans ma classe ; null : classement à l'arrivée inconnu
+     */
+    won: boolean | null;
+  };
+  winner: null | {
+    car_idx: number;
+    name: string | null;
+    /**
+     * tour moyen, tours propres
+     */
+    mean_lap_s: number | null;
+    laps: {
+      n: number;
+      time_s: number | null;
+      clean: boolean;
+      pressing_share: number | null;
+      pressed_share: number | null;
+      pressing: boolean;
+      pressed: boolean;
+    }[];
+  };
+  [k: string]: unknown | undefined;
+}

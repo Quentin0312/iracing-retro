@@ -1,0 +1,554 @@
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+from iretro import lot
+from iretro import course_entiere as ce
+from iretro import planification as pl
+from iretro.formats import COURSE, EVENTS
+
+
+def etat(**replays):
+    return {"version": 1, "dernier_lot": None, "replays": replays}
+
+
+def test_selection_nouveaux_et_reprises():
+    depuis = 1000.0
+    replays = [("vieux.rpy", 500.0), ("b.rpy", 1200.0), ("a.rpy", 1100.0), ("rate.rpy", 400.0),
+               ("fini.rpy", 1300.0), ("abandon.rpy", 1300.0), ("trop.rpy", 300.0)]
+    e = etat(**{"rate.rpy": {"statut": "echec", "essais": 1},
+                "fini.rpy": {"statut": "fait", "essais": 1},
+                "abandon.rpy": {"statut": "abandonne", "essais": 3},
+                "trop.rpy": {"statut": "echec", "essais": 3}})
+    # du plus ancien au plus récent ; l'ancien raté est repris, le vieux jamais vu est ignoré
+    assert lot.selectionner(replays, e, depuis) == ["rate.rpy", "a.rpy", "b.rpy"]
+
+
+def test_codes_de_retro():
+    assert lot.etapes_apres_retro(0, True) == {"retro": "ok", "course": "ok"}
+    assert lot.etapes_apres_retro(0, False) == {"retro": "ok", "course": "ignoree"}
+    assert lot.etapes_apres_retro(3, True) == {"retro": "ok", "course": "echec"}
+    assert lot.etapes_apres_retro(1, True)["retro"] == "echec"
+    assert lot.etapes_apres_retro(-1, False) == {"retro": "echec", "course": "ignoree"}
+
+
+def test_statut_final():
+    base = {"archive": "ok", "retro": "ok", "course": "ok"}
+    assert lot.statut_final({**base, "extraction": "ok"}) == "fait"
+    assert lot.statut_final({**base, "extraction": "module absent"}) == "fait"
+    assert lot.statut_final({**base, "extraction": "echec"}) == "echec"
+    assert lot.statut_final({**base, "course": "echec", "extraction": "ok"}) == "echec"
+    assert lot.statut_final({**base, "archive": "echec", "extraction": "ok"}) == "echec"
+
+
+def test_commande_retro():
+    cmd = lot.commande_retro("x.rpy", True, "Chase", None)
+    assert cmd[1:] == ["-m", "iretro.retro", "x.rpy", "--reprendre", "--course-entiere", "--camera-course", "Chase"]
+    assert "--course-entiere" not in lot.commande_retro("x.rpy", False, "Chase", 40)
+    assert lot.commande_retro("x.rpy", False, "Chase", 40)[-2:] == ["--score-min", "40"]
+
+
+def test_archivage_copie_sans_toucher_l_original(tmp_path):
+    src_dir = tmp_path / "iRacing" / "replay"
+    src_dir.mkdir(parents=True)
+    src = src_dir / "course.rpy"
+    src.write_bytes(b"replay-1")
+    racine = tmp_path / "iRacingRetro"
+    info = lot.archiver(src, racine / "replays", racine / "courses" / "course")
+    assert src.read_bytes() == b"replay-1"                       # original intact
+    assert (racine / "replays" / "course.rpy").read_bytes() == b"replay-1"
+    assert info["replay_archive"] == "replays/course.rpy"
+    rj = json.loads((racine / "courses" / "course" / "replay.json").read_text(encoding="utf-8"))
+    assert rj["sha256"] == info["sha256"] and rj["taille"] == 8
+    # relancer ne recopie rien et n'écrase rien
+    lot.archiver(src, racine / "replays", racine / "courses" / "course")
+    assert sorted(p.name for p in (racine / "replays").iterdir()) == ["course.rpy"]
+    # même nom, contenu différent : les deux sont gardés
+    src.write_bytes(b"replay-2")
+    info2 = lot.archiver(src, racine / "replays", racine / "courses" / "course")
+    assert len(list((racine / "replays").iterdir())) == 2
+    assert info2["replay_archive"] != "replays/course.rpy"
+    assert (racine / "replays" / "course.rpy").read_bytes() == b"replay-1"
+
+
+def test_extraction_a_jour(tmp_path):
+    d = tmp_path
+    (d / "trace.jsonl.gz").write_text("t")
+    assert not lot.extraction_a_jour(d)
+    (d / "course.json").write_text(json.dumps({"format": COURSE.name, "version": COURSE.version}))
+    assert not lot.extraction_a_jour(d)                      # sans events.json : à refaire
+    (d / "events.json").write_text(json.dumps({"format": EVENTS.name, "version": EVENTS.version}))
+    past = time.time() - 100
+    os.utime(d / "trace.jsonl.gz", (past, past))
+    assert lot.extraction_a_jour(d)
+    (d / "course_entiere.json").write_text("{}")             # vidéo de la course ajoutée après
+    os.utime(d / "course.json", (past - 10, past - 10))
+    assert not lot.extraction_a_jour(d)
+
+
+def test_etat_illisible_garde_et_remplace(tmp_path):
+    f = tmp_path / "etat.json"
+    f.write_text("{pas du json")
+    e = lot.charger_etat(f)
+    assert e["replays"] == {}
+    assert any(p.name.startswith("etat.illisible") for p in tmp_path.iterdir())
+    e["replays"]["a.rpy"] = {"statut": "fait"}
+    lot.sauver_etat(f, e)
+    assert lot.charger_etat(f)["replays"]["a.rpy"]["statut"] == "fait"
+
+
+def test_verrou(tmp_path):
+    v = tmp_path / "lot.verrou"
+    with lot.Verrou(v):
+        assert v.exists()
+        try:
+            with lot.Verrou(v):
+                raise AssertionError("deux lots en même temps")
+        except SystemExit:
+            pass
+    assert not v.exists()
+
+
+def test_verrou_dit_quels_replays_le_lot_traite(tmp_path):
+    v = tmp_path / "lot.verrou"
+    with lot.Verrou(v, ["a.rpy", "b.rpy"]):
+        lu = lot.lire_verrou(v)
+        assert lu["replays"] == ["a.rpy", "b.rpy"] and lu["pid"] == os.getpid() and lu["started"]
+    assert lot.lire_verrou(v) is None
+
+
+def test_lire_verrou_ancien_format_et_perime(tmp_path):
+    v = tmp_path / "lot.verrou"
+    v.write_text(str(os.getpid()))                    # verrou d'avant : le pid seul
+    assert lot.lire_verrou(v) == {"pid": os.getpid(), "started": None, "replays": []}
+    vieux = time.time() - lot.VERROU_PERIME_S - 10
+    os.utime(v, (vieux, vieux))
+    assert lot.lire_verrou(v) is None                 # abandonné : un nouveau lot peut partir
+    with lot.Verrou(v):
+        pass
+
+
+def test_verrou_d_un_lot_arrete_abandonne(tmp_path):
+    import subprocess
+    import sys
+    mort = subprocess.Popen([sys.executable, "-c", "pass"])
+    mort.wait()
+    v = tmp_path / "lot.verrou"
+    v.write_text(json.dumps({"pid": mort.pid, "started": "2026-12-20T20:00:00", "replays": ["a.rpy"]}))
+    assert lot.lire_verrou(v) is None
+    assert lot.pid_vivant(os.getpid())
+
+
+def test_simulation_ne_fait_rien(tmp_path, monkeypatch, capsys):
+    rdir = tmp_path / "replay"
+    rdir.mkdir()
+    (rdir / "ce_soir.rpy").write_bytes(b"x")
+    monkeypatch.setenv("IRETRO_REPLAY_DIR", str(rdir))
+    monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
+    lot.main(["--simulation"])
+    out = capsys.readouterr().out
+    assert "ce_soir.rpy" in out
+    assert not (tmp_path / "sorties" / "replays").exists()
+    assert not (tmp_path / "sorties" / "lot" / "etat.json").exists()
+
+
+# ---------- course entière ----------
+def test_nom_des_segments():
+    assert ce.nom_segment(1, ".mp4") == "course_entiere.mp4"
+    assert ce.nom_segment(2, ".mp4") == "course_entiere-02.mp4"
+
+
+def test_camera_jamais_tv():
+    groupes = {"tv1": 1, "chase": 2, "far chase": 3, "blimp": 4}
+    assert ce.choisir_camera("Chase", groupes) == "chase"
+    assert ce.choisir_camera("TV1", groupes) == "chase"
+    assert ce.choisir_camera("Blimp", {"blimp": 4, "gyro": 5}) == "gyro"
+    assert ce.choisir_camera("Chase", {"tv1": 1, "scenic": 2}) is None
+
+
+def test_manifeste_et_deja_faite(tmp_path):
+    racine = tmp_path / "iRacingRetro"
+    d = racine / "courses" / "c"
+    d.mkdir(parents=True)
+    v = d / "course_entiere.mp4"
+    v.write_bytes(b"v")
+    seg = [{"fichier": ce.relatif(v, racine), "debut_s": 491.2, "fin_s": 2100.5}]
+    m = ce.manifeste(seg, "Chase", "12", 2)
+    assert m["fichier"] == "courses/c/course_entiere.mp4"
+    assert m["debut_s"] == 491.2 and m["fin_s"] == 2100.5 and m["version"] == 1
+    assert not ce.deja_faite(d)
+    (d / ce.FICHIER_JSON).write_text(json.dumps(m), encoding="utf-8")
+    assert ce.deja_faite(d)
+    v.rename(d / "autre.mp4")
+    assert not ce.deja_faite(d)
+
+
+# ---------- planification ----------
+def test_heure():
+    assert pl.verifier_heure("23:30") == "23:30"
+    assert pl.verifier_heure("9h05") == "09:05"
+    for bad in ("24:00", "23:60", "demain"):
+        try:
+            pl.verifier_heure(bad)
+            raise AssertionError(bad)
+        except ValueError:
+            pass
+
+
+def test_commande_planificateur(tmp_path):
+    cmd = pl.commande_installer(tmp_path / "t.xml")
+    assert cmd[:2] == ["schtasks", "/Create"] and cmd[cmd.index("/XML") + 1] == str(tmp_path / "t.xml")
+    assert "/F" in cmd
+
+
+def test_tache_en_xml(tmp_path):
+    """La tâche lance le lot avec le Python courant, depuis le dossier du paquet : ni .venv ni
+    script du dépôt supposés (une appli installée la programme aussi)."""
+    import xml.etree.ElementTree as ET
+    from datetime import date
+    xml = pl.task_xml("9h05", ["--eteindre"], user="PC\\pilote", workdir=tmp_path / "appli",
+                      executable=str(tmp_path / "Mon Python" / "python.exe"), today=date(2026, 12, 20))
+    ns = {"t": pl.TASK_NS}
+    t = ET.fromstring(xml)
+    assert t.find("t:Triggers/t:CalendarTrigger/t:StartBoundary", ns).text == "2026-12-20T09:05:00"
+    assert t.find("t:Triggers/t:CalendarTrigger/t:ScheduleByDay/t:DaysInterval", ns).text == "1"
+    # seulement session ouverte : l'appli iRacing a besoin de l'écran
+    assert t.find("t:Principals/t:Principal/t:LogonType", ns).text == "InteractiveToken"
+    assert t.find("t:Principals/t:Principal/t:RunLevel", ns).text == "LeastPrivilege"
+    assert t.find("t:Principals/t:Principal/t:UserId", ns).text == "PC\\pilote"
+    exe = t.find("t:Actions/t:Exec", ns)
+    assert exe.find("t:Command", ns).text == "cmd.exe"
+    assert exe.find("t:Arguments", ns).text == (f'/c title {pl.TITRE_CONSOLE} & '
+                                               f'"{tmp_path / "Mon Python" / "python.exe"}" -m iretro.lot --eteindre')
+    assert exe.find("t:WorkingDirectory", ns).text == str(tmp_path / "appli")
+    assert pl.code_dir() == Path(pl.__file__).resolve().parent.parent
+    assert "&amp;" in xml   # le & de cmd est échappé dans le XML
+
+
+def test_python_console_plutot_que_pythonw(tmp_path):
+    (tmp_path / "python.exe").write_bytes(b"")
+    assert pl.console_python(str(tmp_path / "pythonw.exe")) == str(tmp_path / "python.exe")
+    assert pl.console_python(str(tmp_path / "python.exe")) == str(tmp_path / "python.exe")
+    assert pl.lot_command(["--eteindre"], str(tmp_path / "python.exe"))[1:] == ["-m", "iretro.lot", "--eteindre"]
+
+
+def test_reprise_apres_echec_puis_abandon(tmp_path, monkeypatch):
+    import types
+    monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
+    monkeypatch.setattr(lot, "module_extraction_present", lambda: False)
+    import iretro.fermeture as f
+    monkeypatch.setattr(f, "fermer_iracing", lambda *a, **k: [])
+    src = tmp_path / "r.rpy"
+    src.write_bytes(b"x")
+    a = types.SimpleNamespace(avant_lot=set(), sans_course_entiere=False, camera_course="Chase",
+                              score_min=None, duree_max_h=1)
+    e = etat()
+    codes = iter([3, 0])                       # 1er soir : course entière ratée ; 2e soir : reprise OK
+    lances = []
+    monkeypatch.setattr(lot, "lancer", lambda cmd, d: lances.append(cmd) or next(codes))
+    r = lot.traiter("r.rpy", src, e, a)
+    assert r["statut"] == "echec" and r["etapes"]["retro"] == "ok" and r["etapes"]["course"] == "echec"
+    r = lot.traiter("r.rpy", src, e, a)
+    assert r["statut"] == "fait" and r["essais"] == 2 and "--reprendre" in lances[-1]
+    # une course qui échoue toujours est abandonnée au 3e essai
+    monkeypatch.setattr(lot, "lancer", lambda cmd, d: 1)
+    for _ in range(3):
+        r = lot.traiter("x.rpy", src, e, a)
+    assert r["statut"] == "abandonne"
+
+
+def test_essai_court():
+    cmd = lot.commande_retro("x.rpy", True, "Chase", 70, 2)
+    assert cmd[-4:] == ["--score-min", "70", "--course-max-min", "2"] or "--course-max-min" in cmd
+    try:
+        lot.main(["--essai"])
+        raise AssertionError("--essai sans --replay")
+    except SystemExit:
+        pass
+
+
+def test_temps_frais_ignore_la_valeur_d_avant_le_saut():
+    # 491 (périmé) puis la lecture repart de 0 s
+    lectures = iter([491.0, 491.0, 0.0, 0.0, 0.016, 0.033, 0.05, 0.066])
+    horloge = iter(range(1000))
+    t = ce.attendre_temps_frais(lambda: next(lectures), horloge=lambda: next(horloge), dormir=lambda s: None)
+    assert t == 0.033
+
+
+def test_essai_ou_manifeste_faux_a_refaire(tmp_path):
+    (tmp_path / "course_entiere.mp4").write_bytes(b"v")
+    seg = [{"fichier": "courses/c/course_entiere.mp4", "debut_s": 0.0, "fin_s": 120.0}]
+    for m, attendu in ((ce.manifeste(seg, "Chase", "10", 2, complete=False), False),
+                       ({**ce.manifeste(seg, "Chase", "10", 2), "debut_s": 491.0}, False),
+                       (ce.manifeste(seg, "Chase", "10", 2), True)):
+        (tmp_path / ce.FICHIER_JSON).write_text(json.dumps(m), encoding="utf-8")
+        assert ce.deja_faite(tmp_path) is attendu
+
+
+def test_compression_reelle(tmp_path):
+    import shutil
+    import subprocess
+    import pytest
+    from iretro import compression as co
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg absent")
+    d = tmp_path / "courses" / "c"
+    d.mkdir(parents=True)
+    src = d / "course_entiere.mp4"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=320x240:r=30:d=3",
+                    "-f", "lavfi", "-i", "sine=d=3", "-c:v", "libx264", "-c:a", "aac", "-shortest", str(src)],
+                   check=True)
+    seg = [{"fichier": "courses/c/course_entiere.mp4", "debut_s": 0.0, "fin_s": 3.0}]
+    (d / "course_entiere.json").write_text(json.dumps(ce.manifeste(seg, "Chase", "10", 2)), encoding="utf-8")
+    assert lot.a_compresser(d)
+    assert co.compresser_course(d, remplacer=False, say=lambda m: None)   # --garder-original
+    m = json.loads((d / "course_entiere.json").read_text(encoding="utf-8"))
+    assert m["fichier"] == "courses/c/course_entiere-hevc.mp4"
+    assert m["segments"][0]["original"] == "courses/c/course_entiere.mp4"
+    assert src.exists() and (d / "course_entiere-hevc.mp4").exists()     # originale gardée
+    assert not lot.a_compresser(d) and ce.deja_faite(d)
+    assert not list(d.glob("*.part.mp4"))
+
+
+
+def test_compression_remplace_l_originale_par_defaut(tmp_path):
+    import shutil
+    import subprocess
+    import pytest
+    from iretro import compression as co
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg absent")
+    d = tmp_path / "courses" / "c"
+    d.mkdir(parents=True)
+    src = d / "course_entiere.mp4"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=320x240:r=30:d=2",
+                    "-c:v", "libx264", str(src)], check=True)
+    seg = [{"fichier": "courses/c/course_entiere.mp4", "debut_s": 0.0, "fin_s": 2.0}]
+    (d / "course_entiere.json").write_text(json.dumps(ce.manifeste(seg, "Chase", "10", 2)), encoding="utf-8")
+    assert co.compresser_course(d, say=lambda m: None)
+    assert not src.exists() and (d / "course_entiere-hevc.mp4").exists()
+    m = json.loads((d / "course_entiere.json").read_text(encoding="utf-8"))
+    assert "original" not in m["segments"][0] and ce.deja_faite(d)
+
+
+def test_nom_libre(tmp_path):
+    from iretro import compression as co
+    p = tmp_path / "course_entiere-hevc.mp4"
+    assert co.nom_libre(p) == p
+    p.write_bytes(b"x")
+    (tmp_path / "course_entiere-hevc-2.mp4").write_bytes(b"x")
+    assert co.nom_libre(p) == tmp_path / "course_entiere-hevc-3.mp4"
+
+
+def test_compression_ne_reprend_pas_la_video_d_un_essai(tmp_path):
+    """Lot du 20/12 : la version compressée d'un essai de 2 min existait déjà ; la vraie course
+    filmée ensuite n'était pas compressée et le manifeste pointait vers l'essai."""
+    import shutil
+    import subprocess
+    import pytest
+    from iretro import compression as co
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg absent")
+    d = tmp_path / "courses" / "c"
+    d.mkdir(parents=True)
+    def video(p, s):
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", f"testsrc=s=320x240:r=30:d={s}",
+                        "-c:v", "libx264", str(p)], check=True)
+    essai = d / "course_entiere-hevc.mp4"
+    video(essai, 1)
+    video(d / "course_entiere.mp4", 4)
+    seg = [{"fichier": "courses/c/course_entiere.mp4", "debut_s": 0.0, "fin_s": 4.0}]
+    (d / "course_entiere.json").write_text(json.dumps(ce.manifeste(seg, "Chase", "10", 2)), encoding="utf-8")
+    assert co.compresser_course(d, say=lambda m: None)
+    m = json.loads((d / "course_entiere.json").read_text(encoding="utf-8"))
+    assert m["fichier"] == "courses/c/course_entiere-hevc-2.mp4"
+    assert essai.exists() and (d / "course_entiere-hevc-2.mp4").exists()   # rien d'écrasé
+    assert ce.deja_faite(d)
+
+
+def test_course_dite_faite_mais_coupee_est_a_refilmer(tmp_path):
+    """Simulateur perdu pendant la capture (20/12) : manifeste complete: false, vidéo gardée."""
+    d = tmp_path / "c"
+    d.mkdir()
+    (d / "course_entiere.mp4").write_bytes(b"x")
+    seg = [{"fichier": "courses/c/course_entiere.mp4", "debut_s": 0.0, "fin_s": 300.0}]
+    (d / "course_entiere.json").write_text(json.dumps(ce.manifeste(seg, "Chase", "10", 2, complete=False)),
+                                           encoding="utf-8")
+    assert not lot.course_filmee(d)
+    (d / "course_entiere.json").write_text(json.dumps(ce.manifeste(seg, "Chase", "10", 2)), encoding="utf-8")
+    assert lot.course_filmee(d)
+
+
+def test_capture_coupee_est_un_echec_sauf_en_essai():
+    """Simulateur perdu ou vidéo illisible : retro sort en « course ratée » dès ce lot-ci."""
+    seg = [{"fichier": "courses/c/course_entiere.mp4", "debut_s": 0.0, "fin_s": 300.0}]
+    assert ce.capture_ratee(None)
+    assert not ce.capture_ratee(ce.manifeste(seg, "Chase", "10", 2))
+    coupee = ce.manifeste(seg, "Chase", "10", 2, complete=False)
+    assert ce.capture_ratee(coupee)
+    assert not ce.capture_ratee(coupee, essai=True)
+
+
+def test_compressee_corrompue_n_est_ni_reprise_ni_ecrasee(tmp_path):
+    from iretro import compression as co
+
+    class Outils:
+        ffmpeg = "ffmpeg"
+
+        def sonder(self, p):
+            if p.name.endswith("-hevc.mp4"):
+                raise RuntimeError("illisible")
+            return {"duree": 10.0}
+
+        def lancer(self, args, **k):
+            Path(args[-1]).write_bytes(b"y")
+
+    src = tmp_path / "course_entiere.mp4"
+    src.write_bytes(b"x")
+    (tmp_path / "course_entiere-hevc.mp4").write_bytes(b"corrompu")
+    dest = co.compresser_fichier(src, Outils(), False, False, say=lambda m: None)
+    assert dest.name == "course_entiere-hevc-2.mp4"
+    assert (tmp_path / "course_entiere-hevc.mp4").read_bytes() == b"corrompu"
+
+
+def test_noter_avancement():
+    from datetime import datetime
+    from iretro.lot import noter_avancement
+    e, sauvees = {}, []
+    t = lambda h: datetime(2026, 12, 20, h, 0, 0)  # noqa: E731
+    noter_avancement(e, "capture", sauver=lambda: sauvees.append(1), maintenant=t(20))
+    assert e["progress"] == {"current": "capture", "current_since": "2026-12-20T20:00:00", "finished": {}}
+    noter_avancement(e, finie="capture", maintenant=t(21))
+    noter_avancement(e, "compression", maintenant=t(21))
+    assert e["progress"]["finished"] == {"capture": "2026-12-20T21:00:00"}
+    assert e["progress"]["current"] == "compression"
+    noter_avancement(e, finie="compression", maintenant=t(22))
+    assert e["progress"]["current"] is None and e["progress"]["current_since"] is None
+    assert sauvees == [1]
+
+
+# ---------- bouton Arrêter de la page Analyses ----------
+def test_lancer_interrompt_l_etape_quand_l_arret_est_demande(tmp_path, monkeypatch):
+    import sys
+    import threading
+    monkeypatch.setattr(lot, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(lot, "DELAI_ARRET_PROPRE_S", 10)
+    (tmp_path / "lot").mkdir()
+    threading.Timer(1.0, lambda: lot.fichier_arret().write_text("")).start()
+    t0 = time.monotonic()
+    code = lot.lancer([sys.executable, "-c", "import time; time.sleep(60)"], 120)
+    assert code == lot.CODE_ARRETE and time.monotonic() - t0 < 20
+
+
+def test_traiter_s_arrete_avant_l_etape_suivante(tmp_path, monkeypatch):
+    import types
+    monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
+    monkeypatch.setattr(lot, "arret_demande", lambda: True)
+    src = tmp_path / "r.rpy"
+    src.write_bytes(b"x")
+    a = types.SimpleNamespace(avant_lot=set(), sans_course_entiere=False, camera_course="Chase", score_min=None, duree_max_h=1)
+    try:
+        lot.traiter("r.rpy", src, etat(), a)
+        raise AssertionError("l'arrêt demandé n'a pas arrêté la course")
+    except lot.Arrete:
+        pass
+
+
+def test_lot_arrete_remet_la_course_comme_avant_et_n_eteint_pas(tmp_path, monkeypatch):
+    import iretro.ecran_capture as ec
+    import iretro.fermeture as f
+    rdir = tmp_path / "replay"
+    rdir.mkdir()
+    (rdir / "deja.rpy").write_bytes(b"x")
+    (rdir / "neuve.rpy").write_bytes(b"x")
+    monkeypatch.setenv("IRETRO_REPLAY_DIR", str(rdir))
+    monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
+    (tmp_path / "sorties" / "lot").mkdir(parents=True)
+    avant = {"statut": "fait", "essais": 1, "dernier_essai": "2026-12-19T01:00:00", "etapes": {"retro": "ok"}}
+    lot.sauver_etat(lot.dossier_lot() / "etat.json", {"version": 1, "dernier_lot": None, "replays": {"deja.rpy": dict(avant)}})
+    monkeypatch.setattr(lot, "attendre_sim_ferme", lambda s: True)
+    monkeypatch.setattr(lot, "espace_libre_go", lambda: 1000.0)
+    monkeypatch.setattr(lot, "module_extraction_present", lambda: False)
+    monkeypatch.setattr(f, "fermer_iracing", lambda *a, **k: [])
+    monkeypatch.setattr(ec, "restaurer", lambda *a, **k: None)
+    eteint = []
+    monkeypatch.setattr(lot, "eteindre", lambda *a, **k: eteint.append(1))
+
+    def filme_puis_arret(cmd, delai):          # Quentin clique Arrêter pendant le filmage
+        lot.fichier_arret().write_text("")
+        return lot.CODE_ARRETE
+    monkeypatch.setattr(lot, "lancer", filme_puis_arret)
+
+    assert lot.main(["--replay", "deja", "--replay", "neuve", "--eteindre"]) == 3
+    e = lot.charger_etat(lot.dossier_lot() / "etat.json")
+    assert e["replays"] == {"deja.rpy": avant}       # remise comme avant (et pas d'essai compté)
+    assert "neuve.rpy" not in e["replays"]          # jamais commencée
+    assert eteint == [] and not lot.fichier_arret().exists() and not (lot.dossier_lot() / "lot.verrou").exists()
+
+
+def test_arret_pendant_une_etape_de_donnees_ne_compte_pas_d_echec(tmp_path, monkeypatch):
+    import types
+    import iretro.fermeture as f
+    monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
+    monkeypatch.setattr(f, "fermer_iracing", lambda *a, **k: [])
+    (tmp_path / "sorties" / "lot").mkdir(parents=True)
+    monkeypatch.setattr(lot, "lancer", lambda cmd, d: 0)
+    monkeypatch.setattr(lot, "a_compresser", lambda d: False)
+    monkeypatch.setattr(lot, "course_filmee", lambda d: True)
+
+    def extraction_arretee(nom):               # Quentin clique Arrêter pendant la lecture des données
+        lot.fichier_arret().write_text("")
+        return lot.ECHEC
+    monkeypatch.setattr(lot, "extraire", extraction_arretee)
+    src = tmp_path / "r.rpy"
+    src.write_bytes(b"x")
+    a = types.SimpleNamespace(avant_lot=set(), sans_course_entiere=False, camera_course="Chase", score_min=None, duree_max_h=1)
+    try:
+        lot.traiter("r.rpy", src, etat(), a)
+        raise AssertionError("l'arrêt pendant l'extraction a été noté comme un échec")
+    except lot.Arrete:
+        pass
+
+
+def test_arret_pendant_le_rattrapage_ne_change_rien(tmp_path, monkeypatch):
+    monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
+    (tmp_path / "sorties" / "lot").mkdir(parents=True)
+    monkeypatch.setattr(lot, "module_extraction_present", lambda: True)
+    monkeypatch.setattr(lot, "extraction_a_jour", lambda d: False)
+
+    def extraction_arretee(nom):
+        lot.fichier_arret().write_text("")
+        return lot.ECHEC
+    monkeypatch.setattr(lot, "extraire", extraction_arretee)
+    e = {"version": 1, "replays": {"a.rpy": {"statut": "fait", "etapes": {"retro": "ok", "extraction": "ok"}}}}
+    lot.rattraper_extractions(e)
+    assert e["replays"]["a.rpy"]["etapes"]["extraction"] == "ok"
+
+
+def test_capture_interrompue_ne_laisse_ni_video_ni_son_partiels(tmp_path):
+    from iretro.capture_clips import _files, jeter_capture_interrompue
+    vdir = tmp_path / "videos"
+    vdir.mkdir()
+    ancienne = vdir / "ancienne.mp4"
+    ancienne.write_bytes(b"x")
+    avant = _files(vdir)
+    (vdir / "partielle.mp4").write_bytes(b"y" * 100)       # laissée par iRacing à l'arrêt
+    son = tmp_path / "course_entiere.wav"
+    son.write_bytes(b"z")
+    dits = []
+    jeter_capture_interrompue(vdir, avant, [son], say=dits.append)
+    assert ancienne.exists() and not (vdir / "partielle.mp4").exists() and not son.exists()
+    assert any("interrompue" in d for d in dits)
+
+
+def test_python_verifie_avant_de_programmer(tmp_path, monkeypatch):
+    pl.verifier_python(sys.executable)      # le Python des tests a les dépendances du lot
+    with pytest.raises(pl.PlanificationError, match="Impossible de lancer"):
+        pl.verifier_python(str(tmp_path / "python.exe"))
+    monkeypatch.setattr(pl, "MODULES_DU_LOT", ("iretro.lot", "module_absent_du_venv"))
+    with pytest.raises(pl.PlanificationError, match="ne peut pas lancer.*module_absent_du_venv"):
+        pl.verifier_python(sys.executable)

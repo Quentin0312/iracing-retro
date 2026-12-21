@@ -1,0 +1,69 @@
+"""Son d'iRacing envoyé sur une sortie virtuelle : logique testée sans Windows."""
+import pytest
+
+from iretro import son_capture as sc
+
+DEFAUT = sc.Sortie("{0.0.0.00000000}.{9ed78aa9-c4a6-4960-9554-0654243bf71b}", "Casque (Oculus Virtual Audio Device)")
+CABLE = sc.Sortie("{0.0.0.00000000}.{11111111-2222-3333-4444-555555555555}", "CABLE Input (VB-Audio Virtual Cable)")
+ECRAN = sc.Sortie("{0.0.0.00000000}.{55ef3608-2aea-4823-b46e-3fd22a109ac0}", "DELL E178FP (NVIDIA High Definition Audio)")
+BIGSCREEN = sc.Sortie("{0.0.0.00000000}.{fd8e08f7-9961-459d-8968-9c90254fe772}", "Haut-parleurs (Bigscreen Audio Stream 1.2)")
+
+
+@pytest.fixture(autouse=True)
+def dossier(tmp_path, monkeypatch):
+    monkeypatch.setattr(sc, "DATA_DIR", tmp_path / "retro")
+    return tmp_path
+
+
+def test_choisit_le_cable_jamais_la_sortie_par_defaut():
+    assert sc.choisir_sortie([DEFAUT, ECRAN, BIGSCREEN, CABLE], DEFAUT.id) == CABLE
+    assert sc.choisir_sortie([DEFAUT, ECRAN, BIGSCREEN], DEFAUT.id) is None   # rien de connu : on ne touche à rien
+    assert sc.choisir_sortie([CABLE], CABLE.id) is None                       # écoutée : inutile
+
+
+def test_sortie_imposee():
+    assert sc.choisir_sortie([DEFAUT, BIGSCREEN, CABLE], DEFAUT.id, "bigscreen") == BIGSCREEN
+    assert sc.choisir_sortie([DEFAUT, CABLE], DEFAUT.id, "absente") is None
+
+
+def test_doit_rendre():
+    assert not sc.doit_rendre(None)
+    assert not sc.doit_rendre({"sortie_id": CABLE.id, "impose": False})
+    assert sc.doit_rendre({"sortie_id": CABLE.id, "impose": True})
+    assert sc.doit_rendre({})          # note illisible : prudence
+
+
+def test_etat_ecrit_relu_efface():
+    assert sc.lire_etat() is None
+    sc._ecrire_etat({"sortie_id": CABLE.id, "sortie": CABLE.nom, "impose": True})
+    assert sc.lire_etat()["impose"] is True
+    sc._effacer_etat()
+    assert sc.lire_etat() is None
+
+
+def test_note_illisible(dossier):
+    p = dossier / "retro" / "etat" / "son.json"
+    p.parent.mkdir(parents=True)
+    p.write_text("{pas du json")
+    assert sc.lire_etat() == {}
+
+
+@pytest.mark.skipif(__import__("sys").platform == "win32", reason="comportement hors Windows")
+def test_hors_windows_rien_ne_change():
+    assert sc.preparer(say=lambda _m: None) is None
+    assert sc.lacher(say=lambda _m: None)
+    assert sc.restaurer(say=lambda _m: None)
+    assert sc.lire_etat() is None
+
+
+@pytest.mark.windows
+def test_routage_puis_comtypes_dans_le_meme_fil():
+    """Lot du 20/12 : routage_audio initialisait COM en multithread avant comtypes, et tout
+    `import comtypes` suivant échouait (ouverture du replay, sorties audio). Interpréteur neuf :
+    l'état de COM est propre à chaque fil."""
+    import subprocess
+    import sys
+    code = ("from iretro import routage_audio as r; r.disponible(); "
+            "import comtypes.client; from iretro import son_capture as s; s.lister_sorties()")
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr

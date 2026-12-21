@@ -1,0 +1,353 @@
+{
+ "moments": [
+  {
+   "type": "depart",
+   "tour": 1,
+   "pic_s": 42.73,
+   "score": 90,
+   "adversaire": null,
+   "position_avant": 3,
+   "position_apres": 3
+  },
+  {
+   "type": "bataille",
+   "tour": 1,
+   "pic_s": 68.06,
+   "score": 74,
+   "adversaire": "1",
+   "position_avant": 3,
+   "position_apres": 3
+  },
+  {
+   "type": "bataille",
+   "tour": 1,
+   "pic_s": 60.6,
+   "score": 76,
+   "adversaire": "3",
+   "position_avant": 3,
+   "position_apres": 3
+  },
+  {
+   "type": "bataille",
+   "tour": 3,
+   "pic_s": 261.66,
+   "score": 78,
+   "adversaire": "6",
+   "position_avant": 3,
+   "position_apres": 3
+  },
+  {
+   "type": "bataille",
+   "tour": 2,
+   "pic_s": 203.53,
+   "score": 56,
+   "adversaire": "1",
+   "position_avant": 3,
+   "position_apres": 3
+  },
+  {
+   "type": "bataille",
+   "tour": 3,
+   "pic_s": 301.66,
+   "score": 73,
+   "adversaire": "3",
+   "position_avant": 3,
+   "position_apres": 2
+  },
+  {
+   "type": "depassement_gagne",
+   "tour": 4,
+   "pic_s": 382.2,
+   "score": 60,
+   "adversaire": "6",
+   "position_avant": 3,
+   "position_apres": 2
+  },
+  {
+   "type": "incident_evite",
+   "tour": 4,
+   "pic_s": 381.13,
+   "score": 76,
+   "adversaire": "6",
+   "position_avant": null,
+   "position_apres": null
+  },
+  {
+   "type": "depassement_perdu",
+   "tour": 5,
+   "pic_s": 492.86,
+   "score": 50,
+   "adversaire": "1",
+   "position_avant": 2,
+   "position_apres": 4
+  },
+  {
+   "type": "sortie_piste",
+   "tour": 5,
+   "pic_s": 491.26,
+   "score": 86,
+   "adversaire": null,
+   "position_avant": 2,
+   "position_apres": 7
+  },
+  {
+   "type": "depassement_perdu",
+   "tour": 5,
+   "pic_s": 493.4,
+   "score": 50,
+   "adversaire": "12",
+   "position_avant": 2,
+   "position_apres": 4
+  },
+  {
+   "type": "depassement_perdu",
+   "tour": 5,
+   "pic_s": 498.2,
+   "score": 50,
+   "adversaire": "11",
+   "position_avant": 4,
+   "position_apres": 7
+  },
+  {
+   "type": "depassement_perdu",
+   "tour": 5,
+   "pic_s": 498.73,
+   "score": 50,
+   "adversaire": "8",
+   "position_avant": 4,
+   "position_apres": 7
+  },
+  {
+   "type": "incident",
+   "tour": 7,
+   "pic_s": 732.06,
+   "score": 86,
+   "adversaire": null,
+   "position_avant": 6,
+   "position_apres": 6
+  },
+  {
+   "type": "incident",
+   "tour": 7,
+   "pic_s": 757.4,
+   "score": 95,
+   "adversaire": null,
+   "position_avant": 6,
+   "position_apres": null
+  }
+ ],
+ "clips": [
+  {
+   "id": "c01",
+   "debut_s": 37.73,
+   "fin_s": 101.33,
+   "moments": [
+    "m01",
+    "m02",
+    "m03"
+   ]
+  },
+  {
+   "id": "c02",
+   "debut_s": 136.66,
+   "fin_s": 221.86,
+   "moments": [
+    "m03",
+    "m04",
+    "m05"
+   ]
+  },
+  {
+   "id": "c03",
+   "debut_s": 233.2,
+   "fin_s": 326.93,
+   "moments": [
+    "m04",
+    "m06"
+   ]
+  },
+  {
+   "id": "c04",
+   "debut_s": 374.2,
+   "fin_s": 389.13,
+   "moments": [
+    "m07",
+    "m08"
+   ]
+  },
+  {
+   "id": "c05",
+   "debut_s": 484.86,
+   "fin_s": 504.53,
+   "moments": [
+    "m09",
+    "m10",
+    "m11",
+    "m12",
+    "m13"
+   ]
+  },
+  {
+   "id": "c06",
+   "debut_s": 726.06,
+   "fin_s": 741.06,
+   "moments": [
+    "m14"
+   ]
+  },
+  {
+   "id": "c07",
+   "debut_s": 751.4,
+   "fin_s": 778.66,
+   "moments": [
+    "m15"
+   ]
+  }
+ ],
+ "moments_ecartes": 0,
+ "resultat": {
+  "grille": 3,
+  "arrivee": 7,
+  "tours": 6,
+  "tours_course": 7,
+  "meilleur_tour_s": 104.926,
+  "tour_theorique_s": 104.671
+ },
+ "mes_positions_par_tour": [
+  3,
+  3,
+  3,
+  2,
+  7,
+  7
+ ],
+ "tours_propres": {
+  "0": [
+   2,
+   5,
+   6
+  ],
+  "1": [
+   5
+  ],
+  "2": [
+   2,
+   3,
+   5,
+   6,
+   7
+  ],
+  "3": [
+   3,
+   5,
+   6
+  ],
+  "4": [
+   2,
+   5
+  ],
+  "5": [
+   2,
+   3,
+   5,
+   6
+  ],
+  "6": [
+   4,
+   5,
+   6
+  ],
+  "7": [
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "8": [
+   3,
+   4,
+   6
+  ],
+  "9": [
+   2,
+   3,
+   6
+  ],
+  "10": [
+   4,
+   6
+  ],
+  "11": [
+   3,
+   7
+  ]
+ },
+ "mes_incidents": 7,
+ "arrivees": {
+  "0": 3,
+  "1": 9,
+  "2": 1,
+  "3": 8,
+  "4": 10,
+  "5": 4,
+  "6": 7,
+  "7": 5,
+  "8": 6,
+  "9": 8,
+  "10": 10,
+  "11": 2
+ },
+ "positions": {
+  "echantillons": 2968,
+  "voitures": 12,
+  "ma_distance_finale": 6.625
+ },
+ "perf": {
+  "virages": [
+   [
+    "V1",
+    0.0,
+    0.1457
+   ],
+   [
+    "V2",
+    0.1457,
+    0.2972
+   ],
+   [
+    "V3",
+    0.2972,
+    0.4557
+   ],
+   [
+    "V4",
+    0.4557,
+    0.5769
+   ],
+   [
+    "V5",
+    0.5769,
+    0.7611
+   ],
+   [
+    "V6",
+    0.7611,
+    0.8893
+   ],
+   [
+    "V7",
+    0.8893,
+    1.0
+   ]
+  ],
+  "tours_propres": 3,
+  "meilleur_tour_s": 104.926,
+  "tour_theorique_s": 104.52,
+  "pilotes_compares": 12,
+  "points_forts": [
+   "V4"
+  ],
+  "points_faibles": []
+ }
+}

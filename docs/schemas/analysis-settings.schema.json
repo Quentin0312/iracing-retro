@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retrospectives/docs/schemas/analysis-settings.schema.json",
+  "title": "Réglages de l'analyse de chaque nuit (lot/analysis_settings.json)",
+  "description": "Écrit par le serveur local quand Quentin règle la page Analyses, lu par lui et par iretro.planification. Voir docs/format-analyses.md.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "iretro.analysis-settings"
+    },
+    "version": {
+      "type": "string"
+    },
+    "nightly": {
+      "type": "boolean",
+      "description": "Analyser chaque nuit."
+    },
+    "time": {
+      "type": "string",
+      "pattern": "^\\d{2}:\\d{2}$",
+      "description": "Heure de lancement, HH:MM."
+    },
+    "shutdown": {
+      "type": "boolean",
+      "description": "Éteindre le PC à la fin de l'analyse de la nuit."
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "nightly",
+    "time",
+    "shutdown"
+  ]
+}

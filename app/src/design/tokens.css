@@ -1,0 +1,79 @@
+/*
+ * Design tokens : la seule source des couleurs, tailles de texte, espacements et rayons.
+ * Aucune valeur en dur ailleurs (scripts/check-design.mjs le vérifie en CI).
+ * Valeurs reprises de la maquette validée par Quentin.
+ */
+:root {
+  /* Fonds, du plus profond au plus proche */
+  --color-bg: #0e1116;
+  --color-surface: #151a21; /* carte */
+  --color-surface-raised: #1a2028; /* bloc à l'intérieur d'une carte */
+  --color-surface-hover: #1d232c;
+  --color-border: #232a33;
+  --color-border-strong: #2a313b;
+  --color-overlay: #05070a;
+
+  /* Textes */
+  --color-text: #e8ecf1;
+  --color-text-secondary: #aab4c0;
+  --color-text-muted: #8f9bab; /* le plus discret autorisé : 6:1 sur une carte */
+
+  /* Couleurs qui ont un sens, toujours le même. Jamais décoratives. */
+  --color-gain: #58d68d; /* temps gagné, positif */
+  --color-loss: #ff6b6b; /* temps perdu, négatif */
+  --color-accent: #ff7a45; /* ce qui se clique ou est sélectionné */
+  --color-incident: #f7d046; /* erreur, sortie de piste, incident : le jaune du drapeau (Quentin, 20/12) */
+  --color-selected: #dde5ee; /* virage choisi sur la carte : un clair, sans sens de gain, de perte ni d'incident (Quentin, 20/12) */
+  --color-accent-hover: #ffa07a;
+  --color-on-accent: #14100e;
+  --color-me: var(--color-accent); /* ma voiture sur la carte : choix de Quentin du 20/12 */
+
+  /* Séries d'un graphique, dans cet ordre (palette vérifiée pour les daltoniens sur --color-surface).
+     Une série a aussi sa forme de point : l'identité ne repose jamais sur la couleur seule. */
+  --color-series-main: #e8ecf1; /* mes données */
+  --color-series-blue: #3aa0f5;
+  --color-series-amber: #c48a1a;
+  --color-series-purple: #b57af0; /* par convention de course : le meilleur tour */
+  --color-grid: #232a33;
+
+  /* Vidéo et carte du circuit */
+  --color-video-panel: rgba(10, 12, 16, 0.78); /* encadré posé sur la vidéo */
+  --color-track: #354150; /* bitume de la carte */
+  --color-track-alt: #687a90; /* un secteur sur deux, sur la carte */
+  --color-battle: #3a434f; /* barre d'une bataille dans la frise */
+  --color-axis: #2a313b;
+  --color-band: #1f2a36; /* zone « à moins de 0,3 s de ma moyenne » de la régularité */
+  --color-band-legend: #3a4a5c; /* la même zone dans sa légende, plus visible en petit */
+
+  /* Texte : 11 px est le minimum à l'écran */
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace; /* chiffres alignés */
+  --font-size-xs: 11px;
+  --font-size-sm: 12px;
+  --font-size-md: 13px;
+  --font-size-base: 14px;
+  --font-size-lg: 15px; /* titre de carte */
+  --font-size-xl: 17px; /* titre de groupe */
+  --font-size-value: 22px; /* chiffre clé */
+  --font-size-value-lg: 26px;
+  --font-size-page: 28px; /* titre de page */
+  --line-height: 1.45;
+
+  /* Espacements (multiples de 4) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Rayons */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px; /* carte */
+
+  /* Tailles utiles */
+  --size-control: 40px; /* hauteur d'un bouton ou d'un sélecteur */
+}

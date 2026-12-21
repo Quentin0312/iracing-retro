@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retrospectives/docs/schemas/index.schema.json",
+  "title": "Liste des courses (courses/index.json)",
+  "description": "Écrit par l'extraction (iretro.course_data) : une ligne par course.json lisible, la plus récente d'abord. Voir docs/format-course.md.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "iretro.index"
+    },
+    "version": {
+      "type": [
+        "string",
+        "integer"
+      ],
+      "description": "« majeur.mineur » ; version courante 1.2, toute 1.x se lit"
+    },
+    "courses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ]
+          },
+          "iracing": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/iracing"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "circuit": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ]
+          },
+          "configuration": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ]
+          },
+          "voiture": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ]
+          },
+          "serie_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "categorie": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Catégorie iRacing de la série (Road, Oval, DirtRoad…), de serie.categorie ; depuis 1.2"
+          },
+          "cles": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "grille": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "arrivee": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "meilleur_tour_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "ecart_meilleur_tour_s": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Mon meilleur tour moins le meilleur tour de la course (pilotes de ma classe, tours propres), en secondes ; depuis 1.2"
+          },
+          "ecart_meilleur_tour_pct": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "moments": {
+            "type": "integer"
+          },
+          "retrospective": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "course_entiere": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vignette": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "fichier": {
+                    "type": "string"
+                  },
+                  "instant_s": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "fichier",
+                  "instant_s"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Image de la carte : clip brut (relatif à iRacingRetro/) et instant à montrer dans ce fichier, celui du moment retenu le plus fort hors départ et arrivée ; depuis 1.2"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "courses"
+  ],
+  "$defs": {
+    "iracing": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "enum": [
+            "WeekendInfo",
+            "installation",
+            null
+          ]
+        },
+        "build": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sdk": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "source",
+        "build",
+        "sdk"
+      ]
+    }
+  }
+}

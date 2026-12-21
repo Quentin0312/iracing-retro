@@ -1,0 +1,105 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Un nouveau push sur la même PR annule la série précédente (économise les minutes).
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: ${{ matrix.os }} · Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, python: "3.11" }   # version minimale annoncée dans le README
+          - { os: ubuntu-latest, python: "3.13" }
+          - { os: windows-latest, python: "3.13" }
+    env:
+      IRETRO_CI: "1"            # tests/conftest.py : ffmpeg obligatoire, pas de skip silencieux
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: ffmpeg (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      - name: ffmpeg (Windows)
+        if: runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
+
+      - name: Dépendances
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Lint (ruff)
+        run: ruff check iretro tests
+
+      - name: Tests
+        run: python -m pytest -rs
+
+  app:
+    name: Appli · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: app
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"   # la CI teste l'interface dans Chromium, pas la fenêtre Electron
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Dépendances
+        run: npm ci
+
+      - name: Types des formats, TypeScript, lint, tests unitaires
+        run: npm run check
+
+      - name: Build
+        run: npm run build
+
+      # Les captures de référence sont faites sous Linux : les tests visuels tournent là seulement.
+      - name: Chromium pour les tests visuels
+        if: runner.os == 'Linux'
+        run: npx playwright install --with-deps chromium
+
+      - name: Tests visuels (1280×1024 et 1920×1080)
+        if: runner.os == 'Linux'
+        run: npm run test:visual
+
+      - name: Rapport des tests visuels
+        if: failure() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tests-visuels
+          path: |
+            app/playwright-report
+            app/test-results
+          retention-days: 7

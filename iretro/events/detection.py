@@ -1,0 +1,951 @@
+"""Détecteurs d'événements de ma course, à partir de la trace du replay.
+
+Déplacés tels quels de `highlights.py` (étape 1 de la centralisation, conception du 20/12/2026) :
+même règles, mêmes seuils, même résultat. Un événement dit ce qui s'est passé (type, instants,
+adversaire, places, étiquettes, chiffres) et son importance (`score`, de 0 à 100) ; il ne dit ni
+la caméra, ni les ralentis, ni le découpage en clips, qui restent au montage (`highlights`).
+
+Bibliothèque standard seulement : tourne sous Windows et Linux, sans iRacing.
+"""
+from __future__ import annotations
+
+import math
+import statistics
+from dataclasses import dataclass, field
+
+from ..stands import StandSettings, pit_stops
+from ..trace import OFF_TRACK, STATE_CHECKERED, STATE_RACING, Trace
+from . import laps as lap_view
+from . import reaction, verdict
+from .verdict import MY_FAULTS
+from .gaps import NeighbourGaps, contested_moments
+
+# ---------------------------------------------------------------- réglages
+
+# Échange de places en sortie des stands : valeurs de `stands.py` (en français), noms d'events.json
+EXCHANGE = {"gagne": "gained", "perdu": "lost"}
+
+
+@dataclass
+class Settings:
+    confirm_pass_s: float = 2.0      # un dépassement doit tenir au moins ce temps
+    pass_max_gap_s: float = 3.0      # écart max autour du croisement pour un vrai dépassement
+    battle_gap_s: float = 1.0        # écart max pour parler de bataille
+    battle_min_s: float = 10.0       # durée min d'une bataille
+    battle_tolerance_s: float = 3.0  # trou toléré dans une bataille (écart > seuil brièvement)
+    close_gap_s: float = 0.35        # « roue dans roue »
+    slow_ratio: float = 0.6          # vitesse < 60 % de la normale = ralentissement anormal
+    slow_min_s: float = 0.8
+    offtrack_min_s: float = 0.3
+    incident_merge_s: float = 3.0
+    start_grace_s: float = 20.0      # pas de détection de ralentissement juste après le départ
+    contact_gap_s: float = 0.3       # voiture à moins de 0,3 s quand je perds le contrôle, qui perd du temps elle aussi…
+    contact_overlap_s: float = 0.15  # … ou à moins de 0,15 s (les voitures se touchent presque) = contact probable
+    contact_near_s: float = 0.45     # une voiture plus loin quand je perds le contrôle ne fait que me rattraper
+    onset_ratio: float = 0.9         # la perte de contrôle commence quand ma vitesse passe sous 90 % de la normale…
+    onset_lookback_s: float = 4.0    # … au plus 4 s avant le ralentissement franc
+    spin_ratio: float = 0.25         # vitesse tombée sous 25 % = tête-à-queue ou arrêt (perte de contrôle)
+    avoided_max_gap_s: float = 3.0   # incident d'une voiture jusqu'à 3 s devant moi
+    close_finish_s: float = 1.0
+    last_lap_bonus: int = 15
+    approach_extra_s: float = 12.0   # un dépassement subi ou une défense commence au plus 12 s plus tôt…
+    approach_gap_s: float = 1.5      # … dès que la voiture revient à moins de 1,5 s, pour voir l'approche (et mon erreur)
+    damage_window_s: float = 20.0    # rythme mesuré pendant 20 s après un incident…
+    damage_ratio: float = 0.93       # … sous 93 % de la normale = voiture abîmée (choc avec dégâts)
+    # Ma réaction à l'incident d'une autre voiture (règle 1, conception du 20/12) : à régler sur de vraies courses
+    reaction_window_s: float = 4.0   # mesurée jusqu'à 4 s après être arrivé là où l'autre a perdu le contrôle
+    reaction_cost_s: float = 0.2     # réaction si j'y perds au moins 0,2 s face à mes autres tours…
+    reaction_speed_drop: float = 0.1  # … ou si ma vitesse mini y tombe 10 points sous mon habitude
+    reaction_steer_deg: float = 15.0  # télémétrie : coup de volant de plus de 15° hors de mon habitude…
+    reaction_brake: float = 0.3      # … ou 30 % de frein en plus de mon habitude
+    recovery_max_s: float = 10.0     # retour à un rythme normal (fin d'un incident) cherché au plus 10 s après
+    side_by_side_s: float = 0.1      # côte à côte : ma voisine directe à moins de 0,1 s (moins d'une longueur)…
+    side_by_side_min_s: float = 0.5  # … pendant au moins 0,5 s
+    clear_air_gap_s: float = 1.0     # tour à l'air libre : aucune voiture à moins de 1 s (décision du 20/12)
+    stands: StandSettings = field(default_factory=StandSettings)  # arrêts et action en sortie (iretro/stands.py)
+
+
+@dataclass
+class Event:
+    """Un événement de ma course. `type`, `tags` et `details` portent les noms d'events.json, en
+    anglais ; le montage les traduit dans les noms de moments.json (`highlights.legacy`).
+
+    Les champs après `key_windows` n'existent que dans events.json (le montage ne les lit pas) :
+    ma réaction à l'incident d'une autre voiture, l'événement qui a causé celui-ci (règle 2 : une
+    conséquence se montre dans sa cause), les chiffres qui justifient ce jugement (`evidence`,
+    clés anglaises, ajoutés aux `details` d'events.json) et d'où il vient."""
+    type: str
+    start_s: float
+    end_s: float
+    peak_s: float
+    score: int
+    lap: int | None = None
+    opponent: int | None = None
+    tags: list[str] = field(default_factory=list)
+    details: dict = field(default_factory=dict)
+    position_before: int | None = None
+    position_after: int | None = None
+    key_windows: list[tuple[float, float]] = field(default_factory=list)  # passages les plus serrés d'une bataille
+    my_reaction: str | None = None   # reaction.NONE, REACTION ou CONTACT ; None si aucun incident d'un autre
+    cost_s: float | None = None      # temps que j'y perds face à mon rythme habituel à cet endroit
+    caused_by: Event | None = field(default=None, repr=False, compare=False)
+    evidence: dict = field(default_factory=dict)
+    sources: list[str] = field(default_factory=lambda: ["replay"])
+    iracing_type: str | None = None  # type de faute selon le verdict d'iRacing du tour (règle 3, `verdict.py`)
+    corner: str | None = None        # virage de l'analyse de performance (« V4 »), pour une attaque ou une défense
+    confidence: str = "measured"     # "measured", ou "probable" (attaque ou défense, déduites et non mesurées)
+    children: list[Event] = field(default_factory=list, repr=False, compare=False)  # moments d'une bataille
+    counted: bool | None = None      # dépassement fait ou subi qui compte comme tel (règles 2 et 5, `link_causes`)
+    # incident (le mien ou celui de l'adversaire) : de la perte de contrôle au retour à un rythme normal
+    incident_window: tuple[float, float] | None = field(default=None, repr=False, compare=False)
+
+
+# ---------------------------------------------------------------- contexte de course
+
+
+
+@dataclass
+class Race:
+    start_s: float
+    checkered_s: float | None
+    finish_s: dict[int, float]  # passage sous le drapeau à damier, par voiture
+    ref_lap_s: float
+    laps: int | None
+
+    def player_end(self, trace: Trace) -> float:
+        return self.finish_s.get(trace.player, trace.t[-1])
+
+    def racing(self, car: int, time_s: float) -> bool:
+        return self.start_s <= time_s <= self.finish_s.get(car, float("inf"))
+
+
+def find_start(trace: Trace) -> float:
+    for k in range(1, len(trace)):
+        if trace.state[k] == STATE_RACING and trace.state[k - 1] is not None and trace.state[k - 1] < STATE_RACING:
+            return trace.t[k]
+    # Sans SessionState : premier instant où ma voiture roule vraiment
+    v = trace.speed(trace.player)
+    normal = statistics.median([x for x in v if x and x > 0] or [0.01])
+    for k, x in enumerate(v):
+        if x is not None and x > 0.3 * normal:
+            return trace.t[max(0, k - 1)]
+    return trace.t[0]
+
+
+def find_race(trace: Trace) -> Race:
+    start = find_start(trace)
+    laps = trace.lap_times(trace.player)
+    clean = [lt for (_n, _a, _b, lt) in laps if _n > 1] or [lt for (*_x, lt) in laps]
+    if clean:
+        ref = statistics.median(clean)
+    else:
+        v = [x for x in trace.speed(trace.player) if x and x > 0]
+        ref = 1.0 / statistics.median(v) if v else 90.0
+
+    checkered = None
+    for k in range(1, len(trace)):
+        s = trace.state[k]
+        if s is not None and s >= STATE_CHECKERED and (trace.state[k - 1] or 0) < STATE_CHECKERED:
+            checkered = trace.t[k]
+            break
+    total_laps = None
+    from_state = checkered is not None
+    if checkered is None:
+        # Sans SessionState : le leader a franchi la ligne pour la dernière fois
+        best = max(trace.cars, key=lambda c: max(x for x in trace.dist[c] if x is not None))
+        total_laps = int(max(x for x in trace.dist[best] if x is not None))
+        checkered = trace.crossing_time(best, float(total_laps))
+    finish = {}
+    if checkered is not None:
+        lead = best_car(trace, checkered)
+        after = checkered
+        if lead is not None:
+            dl = trace.dist[lead][trace.index_at(checkered)]
+            if dl is not None:
+                # Course au nombre de tours : le damier sort quand le leader passe la
+                # ligne, il finit à l'instant même. Course au temps : le damier sort à
+                # la fin du temps, le leader finit au passage de ligne suivant.
+                timed = trace.timed_race if from_state else False  # sans SessionState : déjà son passage final
+                if timed is None:  # type de course inconnu : le leader vient-il de passer la ligne ?
+                    line = trace.crossing_time(lead, float(math.floor(dl)), after_s=checkered - 5.0)
+                    timed = not (line is not None and checkered - line <= 3.0)
+                if timed:
+                    ft = trace.crossing_time(lead, float(math.floor(dl)) + 1.0, after_s=checkered - 1e-6)
+                    if ft is not None:
+                        finish[lead] = ft
+                        after = ft  # les autres finissent à leur passage suivant le sien
+                else:
+                    finish[lead] = checkered
+            if total_laps is None:
+                df = trace.dist[lead][trace.index_at(finish[lead])] if lead in finish else dl
+                total_laps = round(df) if df is not None else None
+        for c in trace.cars:
+            if c == lead:
+                continue
+            k = trace.index_at(after)
+            dk = next((trace.dist[c][j] for j in range(k, -1, -1) if trace.dist[c][j] is not None), None)
+            if dk is None:
+                continue
+            target = float(int(dk) + 1) if dk != int(dk) else dk
+            ft = trace.crossing_time(c, target, after_s=after - 1e-6)
+            if ft is not None:
+                finish[c] = ft
+    return Race(start_s=start, checkered_s=checkered, finish_s=finish, ref_lap_s=ref, laps=total_laps)
+
+
+def best_car(trace: Trace, time_s: float) -> int | None:
+    k = trace.index_at(time_s)
+    cands = [c for c in trace.cars if trace.dist[c][k] is not None]
+    return max(cands, key=lambda c: trace.dist[c][k]) if cands else None
+
+
+# ---------------------------------------------------------------- outils
+
+
+def runs(flags: list[bool], t: list[float], min_s: float = 0.0, tolerance_s: float = 0.0) -> list[tuple[int, int]]:
+    """Plages d'indices consécutifs où flags est vrai (trous < tolerance_s comblés)."""
+    out: list[list[int]] = []
+    for k, f in enumerate(flags):
+        if not f:
+            continue
+        if out and t[k] - t[out[-1][1]] <= max(tolerance_s, 1e-9) + (t[k] - t[k - 1] if k else 0):
+            out[-1][1] = k
+        else:
+            out.append([k, k])
+    return [(a, b) for a, b in out if t[b] - t[a] >= min_s]
+
+
+def gap_s(trace: Trace, race: Race, car: int, k: int) -> float | None:
+    """Écart en secondes, positif si car est devant moi (même tour de course).
+
+    Écart « au chrono » : temps écoulé depuis que la voiture de devant est
+    passée là où se trouve celle de derrière, comme un chronométrage. Une
+    simple différence de distance fausserait l'écart selon que l'on est dans
+    une ligne droite ou dans un virage lent."""
+    a, b = trace.dist[car][k], trace.dist[trace.player][k]
+    if a is None or b is None:
+        return None
+    if abs(a - b) > 0.5:
+        return (a - b) * race.ref_lap_s
+    lead, follow_d = (car, b) if a >= b else (trace.player, a)
+    tl = trace.time_at_dist(lead, follow_d)
+    if tl is None:
+        return (a - b) * race.ref_lap_s
+    g = trace.t[k] - tl
+    return g if a >= b else -g
+
+
+def physical_gap_s(trace: Trace, race: Race, car: int, k: int) -> float | None:
+    """Écart physique en piste (tours d'avance ignorés), positif si car est devant."""
+    a, b = trace.dist[car][k], trace.dist[trace.player][k]
+    if a is None or b is None:
+        return None
+    rel = (a - b) % 1.0
+    if rel > 0.5:
+        rel -= 1.0
+    return rel * race.ref_lap_s
+
+
+def lap_of(trace: Trace, k: int) -> int | None:
+    d = trace.dist[trace.player][k]
+    return int(d) + 1 if d is not None and d >= 0 else (1 if d is not None else None)
+
+
+def anomalies(trace: Trace, race: Race, car: int, s: Settings) -> list[dict]:
+    """Ralentissements anormaux et sorties de piste d'une voiture, fusionnés."""
+    v = trace.speed(car)
+    end = race.finish_s.get(car, trace.t[-1])
+    t = trace.t
+    usable = [race.start_s + s.start_grace_s <= t[k] <= end and trace.on_track(car, k) for k in range(len(t))]
+    slow = [usable[k] and v[k] is not None and v[k] < s.slow_ratio * (trace.expected_speed(car, k) or 0)
+            for k in range(len(t))]
+    off = [usable[k] and trace.surface[car][k] == OFF_TRACK for k in range(len(t))]
+    spans = runs(slow, t, s.slow_min_s) + runs(off, t, s.offtrack_min_s)
+    spans.sort()
+    merged: list[list[int]] = []
+    for a, b in spans:
+        if merged and t[a] - t[merged[-1][1]] <= s.incident_merge_s:
+            merged[-1][1] = max(merged[-1][1], b)
+        else:
+            merged.append([a, b])
+    out = []
+    for a, b in merged:
+        lost, min_ratio = 0.0, 1.0
+        for k in range(a, b + 1):
+            exp = trace.expected_speed(car, k) or 0
+            if exp > 0 and v[k] is not None:
+                ratio = max(0.0, v[k] / exp)
+                min_ratio = min(min_ratio, ratio)
+                if k > a:
+                    lost += max(0.0, 1.0 - ratio) * (t[k] - t[k - 1])
+        out.append({
+            "a": a, "b": b, "start": t[a], "end": t[b], "time_lost_s": round(lost, 1),
+            "min_speed_ratio": round(min_ratio, 2),
+            "off_track": any(off[a:b + 1]), "slow": any(slow[a:b + 1]),
+        })
+    # Rythme après l'incident : une voiture qui reste lente après un choc est abîmée
+    # (ex. roue tordue dans un pneu de chicane, puis roue qui casse un tour plus loin).
+    for i, inc in enumerate(out):
+        stop = min(t[inc["b"]] + 1.0 + s.damage_window_s, out[i + 1]["start"] if i + 1 < len(out) else end)
+        ratios, lost_after = [], 0.0
+        for k in range(inc["b"] + 1, len(t)):
+            if t[k] > stop:
+                break
+            exp = trace.expected_speed(car, k) or 0
+            if t[k] < t[inc["b"]] + 1.0 or exp <= 0 or v[k] is None or not usable[k]:
+                continue
+            r = max(0.0, v[k] / exp)
+            ratios.append(r)
+            lost_after += max(0.0, 1.0 - r) * (t[k] - t[k - 1])
+        ratios.sort()
+        median = ratios[len(ratios) // 2] if len(ratios) >= 5 else None
+        inc["pace_after"] = round(median, 2) if median is not None else None
+        inc["damage"] = median is not None and median < s.damage_ratio
+        inc["time_lost_after_s"] = round(lost_after, 1) if inc["damage"] else 0.0
+    return out
+
+
+# ---------------------------------------------------------------- détecteurs
+
+
+def detect_start(trace: Trace, race: Race, s: Settings) -> list[Event]:
+    me = trace.player
+    k0 = trace.index_at(race.start_s)
+    end = race.start_s + 25.0
+    lap1 = trace.crossing_time(me, 1.0, after_s=race.start_s)
+    if lap1 is not None:
+        # jusqu'au premier tiers du premier tour, entre 25 et 40 s
+        third = trace.crossing_time(me, 0.35, after_s=race.start_s)
+        if third is not None:
+            end = min(max(end, third), race.start_s + 40.0)
+    grid = trace.position(me, k0)
+    after = trace.position(me, trace.index_at(lap1)) if lap1 else None
+    m = Event("start", race.start_s - 5.0, end, race.start_s, 90, lap=1,
+               position_before=grid, position_after=after)
+    if grid and after:
+        m.details["places_first_lap"] = grid - after
+        m.score = min(100, 90 + max(0, grid - after) * 2)
+    return [m]
+
+
+def detect_overtakes(trace: Trace, race: Race, s: Settings, incidents: dict[int, list[dict]],
+                     channels: dict | None = None) -> list[Event]:
+    me, t = trace.player, trace.t
+    out = []
+    for c in trace.cars:
+        if c == me:
+            continue
+        side = None      # +1 : c devant moi, -1 : c derrière (côté confirmé)
+        cand = None      # (indice du croisement, nouveau côté)
+        for k in range(len(t)):
+            g = gap_s(trace, race, c, k)
+            if g is None or abs(g) > race.ref_lap_s / 2:
+                cand = None
+                continue
+            cur = 1 if g > 0 else -1
+            if side is None:
+                side = cur
+                continue
+            if cur == side:
+                cand = None
+                continue
+            if cand is None or cand[1] != cur:
+                cand = (k, cur)
+            if t[k] - t[cand[0]] < s.confirm_pass_s:
+                continue
+            kc = cand[0]
+            side, cand = cur, None
+            m = _overtake(trace, race, s, c, kc, gained=(cur == -1), incidents=incidents, channels=channels)
+            if m:
+                out.append(m)
+    return out
+
+
+def _overtake(trace: Trace, race: Race, s: Settings, c: int, kc: int, gained: bool, incidents,
+              channels: dict | None = None) -> Event | None:
+    me, t = trace.player, trace.t
+    tc = t[kc]
+    if not (race.racing(me, tc) and race.racing(c, tc)):
+        return None
+    # Au moins une des deux voitures au stand autour du croisement : ce n'est pas un dépassement en piste
+    k_lo, k_hi = trace.index_at(tc - 5), trace.index_at(tc + 5)
+    if any(trace.pit[me][k] or trace.pit[c][k] for k in range(k_lo, k_hi + 1)):
+        return None
+    # Croisement brutal (téléportation, voiture retirée) : écart trop grand juste avant ou après
+    for k in (trace.index_at(tc - 1), trace.index_at(tc + 1)):
+        g = gap_s(trace, race, c, k)
+        if g is None or abs(g) > s.pass_max_gap_s:
+            return None
+    typ = "overtake" if gained else "overtaken"
+    score = 80 if gained else 70
+    tags = []
+    victim = c if gained else me
+    trouble = next((a for a in incidents.get(victim, []) if a["start"] - 4 <= tc <= a["end"] + 4), None)
+    if trouble is not None:
+        tags.append("opponent_in_trouble" if gained else "during_my_incident")
+        score -= 20
+    before = trace.position(me, trace.index_at(tc - 3))
+    after = trace.position(me, trace.index_at(tc + 3))
+    start = tc - 8
+    # dépassé sans être pris dans mon propre incident : une défense, dont on veut voir l'approche
+    if not gained and "during_my_incident" not in tags:
+        start = min(start, approach_start(trace, race, s, c, start) - 1.0)
+    e = Event(typ, start, tc + 4, tc, score, lap=lap_of(trace, kc), opponent=c,
+              tags=tags, position_before=before, position_after=after)
+    if gained and trouble is not None:
+        # je passe une voiture en perdition : ma réaction à son incident (règle 1), seulement s'il a
+        # commencé devant moi, avant que je la passe (sinon il n'y avait rien à éviter)
+        window = incident_window(trace, c, trouble, s)
+        g = physical_gap_s(trace, race, c, trace.index_at(window[0]))
+        if window[0] < tc and g is not None and g > 0:
+            e.incident_window = window
+            _react(e, my_reaction(trace, race, s, incidents, window[0], g, channels))
+    return e
+
+
+def approach_start(trace: Trace, race: Race, s: Settings, car: int, time_s: float) -> float:
+    """Début de l'approche d'une voiture qui revient sur moi par derrière.
+
+    En remontant le temps depuis time_s, tant que la voiture est derrière moi à
+    moins de approach_gap_s, au plus approach_extra_s plus tôt : on voit d'où vient
+    son élan (mon erreur dans le virage d'avant, par exemple)."""
+    k = trace.index_at(time_s)
+    k_min = trace.index_at(max(race.start_s, time_s - s.approach_extra_s))
+    first = k + 1
+    while k >= k_min:
+        g = gap_s(trace, race, car, k)
+        if g is None or not -s.approach_gap_s <= g < 0:
+            break
+        first = k
+        k -= 1
+    return min(time_s, trace.t[first]) if first < len(trace.t) else time_s
+
+
+def neighbour_gaps(trace: Trace, race: Race, start_s: float) -> dict[int, list[float | None]]:
+    """Écart avec chaque voiture, gardé seulement quand elle est ma voisine directe.
+
+    À chaque instant, seules la voiture juste devant moi et celle juste
+    derrière (dans l'ordre de la course, au même tour ou non) gardent leur
+    écart ; les autres valent None. Dans un peloton, la voiture deux places
+    devant peut être à moins de 1 s sans que je lutte avec elle : je suis en
+    bataille avec la voiture qui me précède ou me suit, pas avec tout le train
+    (spec de l'appli, Vocabulaire de la course : pression, bataille)."""
+    me, t = trace.player, trace.t
+    out: dict[int, list[float | None]] = {c: [None] * len(t) for c in trace.cars if c != me}
+    for k in range(len(t)):
+        if t[k] < start_s or not trace.on_track(me, k) or not race.racing(me, t[k]):
+            continue
+        ahead: tuple[int, float] | None = None
+        behind: tuple[int, float] | None = None
+        for c in out:
+            if not trace.on_track(c, k) or not race.racing(c, t[k]):
+                continue
+            g = gap_s(trace, race, c, k)
+            if g is None:
+                continue
+            if g >= 0 and (ahead is None or g < ahead[1]):
+                ahead = (c, g)
+            elif g < 0 and (behind is None or g > behind[1]):
+                behind = (c, g)
+        for n in (ahead, behind):
+            if n is not None:
+                out[n[0]][k] = n[1]
+    return out
+
+
+def detect_battles(trace: Trace, race: Race, s: Settings,
+                   near: dict[int, list[float | None]] | None = None) -> list[Event]:
+    me, t = trace.player, trace.t
+    out = []
+    near = near if near is not None else neighbour_gaps(trace, race, race.start_s + 5)
+    for c, gaps in near.items():
+        flags = [g is not None and abs(g) <= s.battle_gap_s for g in gaps]
+        for a, b in runs(flags, t, s.battle_min_s, s.battle_tolerance_s):
+            seg = [(k, gaps[k]) for k in range(a, b + 1) if gaps[k] is not None]
+            if not seg:
+                continue
+            kmin, gmin = min(seg, key=lambda x: abs(x[1]))
+            swaps = sum(1 for (_, g1), (_, g2) in zip(seg, seg[1:]) if (g1 > 0) != (g2 > 0))
+            dur = t[b] - t[a]
+            role = "attack" if seg[0][1] > 0 else "defense"  # selon qui était devant au début
+            score = int(45 + min(20, dur / 6) + max(0.0, 1 - abs(gmin)) * 15 + min(10, swaps * 3))
+            close = runs([g is not None and abs(g) <= s.close_gap_s for g in gaps[a:b + 1]], t[a:b + 1], 1.0, 1.0)
+            keys = [(t[a + i], t[a + j]) for i, j in close]
+            start = t[a] - 3
+            if role == "defense":
+                start = min(start, approach_start(trace, race, s, c, start) - 1.0)
+            m = Event("battle", start, t[b] + 3, t[kmin], score, lap=lap_of(trace, kmin), opponent=c,
+                      tags=[role],
+                       details={"duration_s": round(dur, 1), "min_gap_s": round(abs(gmin), 2),
+                                "position_changes": swaps, "role": role},
+                       position_before=trace.position(me, a), position_after=trace.position(me, b),
+                       key_windows=keys)
+            out.append(m)
+    return out
+
+
+def loss_of_control_onset(trace: Trace, car: int, inc: dict, s: Settings, floor: int = 0) -> int:
+    """Indice où la voiture commence à perdre de la vitesse, avant le ralentissement franc.
+
+    Un incident n'est repéré qu'une fois la vitesse sous 60 % de la normale ; la
+    perte de contrôle commence plus tôt, dès que la voiture passe sous 90 %. C'est
+    à cet instant qu'il faut regarder qui était là : les voitures qui arrivent
+    ensuite ne font que rattraper une voiture déjà en perdition. La recherche
+    s'arrête à floor (fin de l'incident précédent) et hors de la piste (stand)."""
+    v, t, a = trace.speed(car), trace.t, inc["a"]
+    k = a
+    while k > floor + 1 and t[a] - t[k - 1] <= s.onset_lookback_s:
+        exp = trace.expected_speed(car, k - 1) or 0
+        if v[k - 1] is None or exp <= 0 or v[k - 1] >= s.onset_ratio * exp or not trace.on_track(car, k - 1):
+            break
+        k -= 1
+    return k
+
+
+def recovered_s(trace: Trace, car: int, inc: dict, s: Settings) -> float:
+    """Retour à un rythme normal après un incident : premier instant après sa fin où la voiture
+    roule au moins à onset_ratio de sa vitesse habituelle pendant 1 s, au plus recovery_max_s après."""
+    v, t, b = trace.speed(car), trace.t, inc["b"]
+    since = None
+    for k in range(b, len(t)):
+        if t[k] - t[b] > s.recovery_max_s:
+            break
+        exp = trace.expected_speed(car, k) or 0
+        if v[k] is not None and exp > 0 and v[k] >= s.onset_ratio * exp:
+            since = t[k] if since is None else since
+            if t[k] - since >= 1.0:
+                return since
+        else:
+            since = None
+    return min(t[-1], t[b] + s.recovery_max_s)
+
+
+def incident_window(trace: Trace, car: int, inc: dict, s: Settings, floor: int = 0) -> tuple[float, float]:
+    """Une seule fenêtre pour un incident (règle 2) : de la perte de contrôle au retour à un rythme normal."""
+    return trace.t[loss_of_control_onset(trace, car, inc, s, floor)], recovered_s(trace, car, inc, s)
+
+
+def contact_car(trace: Trace, race: Race, s: Settings, onset: int, slowdown: int,
+                incidents: dict[int, list[dict]]) -> int | None:
+    """Voiture avec laquelle j'ai probablement eu un contact quand j'ai perdu le contrôle.
+
+    Regardé de 1 s avant la perte de contrôle (onset) jusqu'au ralentissement
+    franc (slowdown, vitesse sous 60 %), pas pendant le tête-à-queue : une voiture
+    qui me rattrape ou me dépasse alors en est la conséquence, pas la cause. Le
+    replay ne dit pas s'il y a eu choc : il faut une voiture presque collée au
+    début de la perte de contrôle (contact_overlap_s), ou déjà proche
+    (contact_near_s) qui passe à moins de contact_gap_s et part elle aussi au même
+    moment, ou perd beaucoup de temps (elle aussi en tête-à-queue). Une voiture qui
+    m'évite en mordant l'herbe bien après ne compte pas."""
+    me, t = trace.player, trace.t
+    t0, t1 = t[onset], max(t[onset], t[slowdown]) + 0.3
+    best_car, best = None, None
+    for c in trace.cars:
+        if c == me:
+            continue
+        early = late = None  # écart le plus faible au début de la perte de contrôle, puis jusqu'au ralentissement franc
+        k = trace.index_at(t0 - 1.0)
+        while k < len(t) and t[k] <= t1:
+            g = physical_gap_s(trace, race, c, k)
+            if g is not None:
+                if t[k] <= t0 + 0.3:
+                    early = abs(g) if early is None else min(early, abs(g))
+                else:
+                    late = abs(g) if late is None else min(late, abs(g))
+            k += 1
+        if early is None or early > s.contact_near_s:
+            continue  # loin quand je perds le contrôle : elle ne fait que me rattraper
+        hit_too = any(x["end"] >= t0 - 1.0 and (x["start"] <= t1 + 0.5 or (
+            x["start"] <= t1 + 3.0 and (x["time_lost_s"] >= 2.0 or x["min_speed_ratio"] < s.spin_ratio)))
+            for x in incidents.get(c, []))
+        closest = min(early, late) if late is not None else early
+        if (early <= s.contact_overlap_s or (closest <= s.contact_gap_s and hit_too)) \
+                and (best is None or early < best):
+            best_car, best = c, early
+    return best_car
+
+
+def detect_my_incidents(trace: Trace, race: Race, s: Settings, incidents: dict[int, list[dict]]) -> list[Event]:
+    """Mes erreurs, sorties de piste et incidents (vocabulaire validé le 20/12).
+
+    Erreur = je perds du temps seul sur la piste ; sortie de piste = roues dehors ;
+    incident = contact ou dégâts. Une perte de contrôle seul, même longue (tête-à-queue),
+    reste une erreur ou une sortie de piste, avec l'étiquette « lost_control » ;
+    le moment commence quand je perds le contrôle, pas quand je suis déjà arrêté."""
+    me, t = trace.player, trace.t
+    out = []
+    prev_b = 0
+    for inc in incidents.get(me, []):
+        b = inc["b"]
+        k0 = loss_of_control_onset(trace, me, inc, s, floor=prev_b)
+        prev_b = b
+        t0 = t[k0]
+        lost = inc["time_lost_s"]
+        opp = contact_car(trace, race, s, k0, inc["a"], incidents)
+        spin = inc["min_speed_ratio"] < s.spin_ratio
+        big = lost >= 3 or spin
+        if inc.get("damage"):  # choc qui abîme la voiture, même s'il coûte peu sur le moment
+            typ, score = "incident", int(min(95, 80 + (lost + inc["time_lost_after_s"]) * 2))
+        elif big:
+            typ = "incident" if opp is not None else ("off_track" if inc["off_track"] else "mistake")
+            score = int(min(95, 75 + lost * 2))
+        elif inc["off_track"]:
+            typ, score = "off_track", int(min(70, 45 + lost * 5))
+        else:
+            typ, score = "mistake", int(min(65, 40 + lost * 5))
+        tags = []
+        if opp is not None:
+            tags.append("probable_contact")
+        elif inc.get("damage"):
+            tags.append("damage")
+        if spin and opp is None:
+            tags.append("lost_control")
+        # Contact avec une voiture qui avait perdu le contrôle avant moi : l'incident est né du sien (règle 1)
+        born = opp is not None and any(loss_of_control_onset(trace, opp, x, s) < k0 and x["end"] >= t0 - 1.0
+                                       for x in incidents.get(opp, []))
+        out.append(Event(typ, t0 - 6, t[b] + 5, t0, score, lap=lap_of(trace, k0), opponent=opp,
+                         tags=tags, my_reaction=reaction.CONTACT if born else None,
+                         incident_window=(t0, recovered_s(trace, me, inc, s)),
+                          details={"time_lost_s": lost, "min_speed_pct": int(inc["min_speed_ratio"] * 100),
+                                   "off_track": inc["off_track"],
+                                   "pace_after_pct": None if inc.get("pace_after") is None else int(inc["pace_after"] * 100),
+                                   "time_lost_after_s": inc.get("time_lost_after_s", 0.0)},
+                          position_before=trace.position(me, trace.index_at(t0 - 2)),
+                          position_after=trace.position(me, trace.index_at(t[b] + 4))))
+    # Un incident qui survient alors que la voiture est déjà abîmée en est la suite
+    for prev, m in zip(out, out[1:]):
+        if "damage" in prev.tags and m.peak_s - prev.peak_s <= race.ref_lap_s * 1.5:
+            m.tags.append("after_damage")
+            if m.type in ("mistake", "off_track") and m.score >= 75:  # la roue abîmée lâche : dégâts, donc incident
+                m.type = "incident"
+                if "lost_control" in m.tags:
+                    m.tags.remove("lost_control")
+            m.details["damage_lap"] = prev.lap
+            prev.details["failure_after_s"] = round(m.peak_s - prev.peak_s, 1)
+    # Marqueurs d'incident du replay sans voiture connue : ils confirment un incident détecté
+    for m in out:
+        if any(car is None and m.start_s <= mt <= m.end_s for mt, car in trace.markers):
+            m.tags.append("replay_marker")
+            m.score = min(100, m.score + 5)
+    # Compteur d'incidents (données en direct uniquement) et marqueurs du replay
+    covered = [(m.start_s, m.end_s) for m in out]
+    extra = []
+    prev = None
+    for k, n in enumerate(trace.incident_count):
+        if n is not None and prev is not None and n > prev:
+            extra.append((t[k], {"incident_points": n - prev}))
+        if n is not None:
+            prev = n
+    for mt, car in trace.markers:
+        if car == me:
+            extra.append((mt, {"replay_marker": True}))
+    for tt, det in extra:
+        if not race.racing(me, tt) or any(a <= tt <= b for a, b in covered):
+            continue
+        k = trace.index_at(tt)
+        out.append(Event("incident", tt - 6, tt + 6, tt, 65, lap=lap_of(trace, k),
+                          details=det))
+        covered.append((tt - 6, tt + 6))
+    return out
+
+
+def my_reaction(trace: Trace, race: Race, s: Settings, incidents: dict[int, list[dict]], onset_s: float,
+                gap: float, channels: dict | None) -> reaction.Reaction:
+    """Ce que j'ai fait en passant l'endroit où une voiture a perdu le contrôle à onset_s, `gap`
+    secondes devant moi : mesuré jusqu'à reaction_window_s après y être arrivé."""
+    me = trace.player
+    excluded = [(x["start"] - 2.0, x["end"] + 2.0) for x in incidents.get(me, [])]
+    until = onset_s + max(0.0, gap) + s.reaction_window_s
+    return reaction.measure(trace, me, onset_s, until, excluded, race.player_end(trace), s, channels)
+
+
+def _react(e: Event, r: reaction.Reaction) -> None:
+    e.my_reaction, e.cost_s, e.evidence, e.sources = r.my_reaction, r.cost_s, r.evidence, r.sources
+
+
+def detect_avoided(trace: Trace, race: Race, s: Settings, incidents: dict[int, list[dict]],
+                   channels: dict | None = None) -> list[Event]:
+    """Incident d'une voiture jusqu'à avoided_max_gap_s devant moi, où je ne suis pas pris. Ma
+    réaction y est mesurée (règle 1) : sans réaction, events.json l'écrit `nearby_incident`."""
+    me, t = trace.player, trace.t
+    mine = incidents.get(me, [])
+    out = []
+    for c in trace.cars:
+        if c == me:
+            continue
+        for inc in incidents.get(c, []):
+            if inc["time_lost_s"] < 2 and inc["min_speed_ratio"] >= 0.3:
+                continue
+            k = inc["a"]
+            g = physical_gap_s(trace, race, c, k)
+            if g is None or not (0 < g <= s.avoided_max_gap_s) or not race.racing(me, t[k]):
+                continue
+            if any(m["start"] - 2 <= t[k] <= m["end"] + 2 or t[k] <= m["start"] <= t[k] + 8 for m in mine):
+                continue  # j'ai été pris dedans : déjà couvert par mon propre incident
+            score = int(55 + (s.avoided_max_gap_s - g) * 8)
+            window = incident_window(trace, c, inc, s)
+            e = Event("avoidance", t[k] - 4, t[k] + 8, t[k], score, lap=lap_of(trace, k), opponent=c,
+                      details={"gap_s": round(g, 2), "opponent_time_lost_s": inc["time_lost_s"]},
+                      incident_window=window)
+            _react(e, my_reaction(trace, race, s, incidents, window[0], g, channels))
+            out.append(e)
+    for mt, car in trace.markers:  # marqueur replay sur une voiture proche
+        if car is None or car == me or any(abs(m.peak_s - mt) < 5 and m.opponent == car for m in out):
+            continue
+        k = trace.index_at(mt)
+        g = physical_gap_s(trace, race, car, k)
+        if g is not None and 0 < g <= s.avoided_max_gap_s and race.racing(me, mt) \
+                and not any(m["start"] - 2 <= mt <= m["end"] + 2 for m in mine):
+            e = Event("avoidance", mt - 4, mt + 8, mt, 55, lap=lap_of(trace, k), opponent=car,
+                      details={"gap_s": round(g, 2), "replay_marker": True}, incident_window=(mt - 1.0, mt + 4.0))
+            _react(e, my_reaction(trace, race, s, incidents, mt, g, channels))
+            out.append(e)
+    return out
+
+
+def detect_finish(trace: Trace, race: Race, s: Settings) -> list[Event]:
+    me = trace.player
+    tf = race.finish_s.get(me)
+    if tf is None:
+        return []
+    kf = trace.index_at(tf)
+    line = round(trace.dist[me][kf]) if trace.dist[me][kf] is not None else None
+    if line is None:
+        return []
+    best = None
+    for c in trace.cars:
+        if c == me:
+            continue
+        tc = trace.crossing_time(c, float(line), after_s=tf - 30)
+        if tc is None or abs(tc - tf) > s.close_finish_s:
+            continue
+        if best is None or abs(tc - tf) < abs(best[1] - tf):
+            best = (c, tc)
+    if best is None:
+        return []
+    c, tc = best
+    gap = abs(tc - tf)
+    m = Event("close_finish", tf - 10, tf + 5, tf, int(85 + (s.close_finish_s - gap) * 15), lap=line,
+              opponent=c,
+               details={"gap_s": round(gap, 3), "ahead": tc > tf},
+               position_after=trace.position(me, trace.index_at(tf + 1)))
+    return [m]
+
+
+def detect_pit_exits(trace: Trace, race: Race, s: Settings, stops: list[dict]) -> list[Event]:
+    """Arrêts aux stands : exclus des moments forts, sauf s'il se passe quelque
+    chose à la sortie (spec). Une voiture du même tour à moins de 1 s de moi
+    après mon retour en piste, ou un adversaire qui ressort de son arrêt juste
+    devant ou derrière moi. Les places gagnées ou perdues par l'arrêt sont
+    dans les détails ; tous les arrêts, avec ou sans action, sont dans
+    « pit_stops » de la sortie."""
+    me = trace.player
+    out: list[Event] = []
+    mine = [st for st in stops if st["car_idx"] == me]
+    for st in stops:
+        act = st["exit_action"]
+        if act is None:
+            continue
+        own = st["car_idx"] == me
+        opp = act["car_idx"]
+        if not own and any(m["exit_action"] and m["exit_action"]["car_idx"] == opp
+                           and abs(m["exit_s"] - st["exit_s"]) < s.stands.window_s for m in mine):
+            continue  # nous sommes ressortis ensemble : déjà couvert par mon propre arrêt
+        t_exit = st["exit_s"]
+        score = 50 + int(max(0.0, 1 - act["gap_min_s"]) * 15) + int(min(10, act["close_s"] / 3))
+        if act["exchange"] == "gagne":
+            score += 15
+        elif act["exchange"] == "perdu":
+            score += 10
+        defending = not act["ahead_at_exit"]  # l'adversaire est derrière moi au retour en piste
+        start = t_exit - 6.0 if own else act["start_s"] - 6.0
+        end = max(act["end_s"], act["peak_s"]) + 4.0
+        tags = ["my_stop" if own else "opponent_stop", "defense" if defending else "attack"]
+        details = {"gap_at_exit_s": act["gap_at_exit_s"], "min_gap_s": act["gap_min_s"], "close_s": act["close_s"],
+                   "exchange": EXCHANGE.get(act["exchange"], act["exchange"]), "stop_s": st["duration_s"], "pit_entry_s": st["entry_s"],
+                   "pit_exit_s": t_exit}
+        if own:
+            details["places_from_stop"] = st["places"]
+        k_peak = trace.index_at(act["peak_s"])
+        out.append(Event("pit_exit", start, end, act["peak_s"], min(90, score), lap=lap_of(trace, k_peak),
+                         opponent=opp, tags=tags, details=details,
+                          position_before=st["position_before"] if own else trace.position(me, trace.index_at(act["start_s"])),
+                          position_after=trace.position(me, trace.index_at(end))))
+    return out
+
+
+# ---------------------------------------------------------------- assemblage
+
+
+def apply_last_lap(trace: Trace, race: Race, s: Settings, moments: list[Event]) -> None:
+    tf = race.finish_s.get(trace.player)
+    if tf is None:
+        return
+    line = trace.dist[trace.player][trace.index_at(tf)]
+    lap_start = trace.crossing_time(trace.player, float(round(line) - 1)) if line is not None else None
+    if lap_start is None:
+        return
+    for m in moments:
+        if m.type in ("battle", "overtake", "overtaken", "incident", "off_track", "mistake") \
+                and m.end_s >= lap_start and m.peak_s <= tf + 1:
+            m.tags.append("last_lap")
+            m.score = min(100, m.score + s.last_lap_bonus)
+
+
+# ---------------------------------------------------------------- assemblage
+
+
+@dataclass
+class Detection:
+    """Ce que la détection tire d'une trace : le contexte de la course, mes événements (triés par
+    début, le plus important d'abord à égalité) et tous les arrêts aux stands de la course."""
+    race: Race
+    events: list[Event]
+    pit_stops: list[dict]
+    used_verdict: bool = False   # le verdict d'iRacing a qualifié mes fautes
+    moments: list[Event] = field(default_factory=list)   # attaque, défense, côte à côte : pas pour le montage
+    laps: list[dict] = field(default_factory=list)      # mes tours : pression, part gênée, air libre (`laps.py`)
+
+
+def racing_gaps(trace: Trace, race: Race) -> NeighbourGaps:
+    """Écart au chrono avec ma voisine directe devant et derrière, à chaque échantillon : les autres
+    voitures seulement quand elles sont en piste et en course (comme `neighbour_gaps`) ; une voiture
+    qui entre au stand ou a fini n'est ni attaquée, ni défendue, ni ne met la pression."""
+    me, t = trace.player, trace.t
+    racing = {c: [d if c == me or (d is not None and trace.on_track(c, k) and race.racing(c, t[k])) else None
+                  for k, d in enumerate(trace.dist[c])] for c in trace.cars}
+    return NeighbourGaps({"t": t, "voitures": {c: {"distance": racing[c]} for c in trace.cars}}, me, race.ref_lap_s)
+
+
+def detect_contested(trace: Trace, race: Race, events: list[Event], analyse: dict | None,
+                     gaps: NeighbourGaps | None = None) -> list[Event]:
+    """Attaque et défense probables, virage par virage (règle 4 : par moment, pas par bataille).
+    Règle de `gaps.contested_moments` (virage perdu d'au moins 0,1 s face à mon temps médian, voiture
+    à moins de 0,5 s devant ou derrière), sur les virages de l'analyse de performance : sans
+    analyse.json, aucune. Les virages expliqués par une de mes fautes ou un incident évité n'en sont pas."""
+    if not analyse:
+        return []
+    me = trace.player
+    gaps = gaps or racing_gaps(trace, race)
+    # le temps perdu s'explique par une de mes fautes ou un incident évité (pas par un incident proche
+    # sans réaction de ma part) ; tous les événements comptent, pas seulement ceux filmés (règle 6)
+    explained = [(e.start_s, e.end_s) for e in events if e.type in MY_FAULTS or (
+        e.type == "avoidance" and e.my_reaction != reaction.NONE)]
+    out = []
+    for m in contested_moments(analyse, gaps, explained):
+        attack = m["close_car"] == "ahead"
+        a, b = m["start_s"], m["end_s"]
+        out.append(Event("attack" if attack else "defense", a, b, (a + b) / 2, int(min(70, 40 + m["cost_s"] * 100)),
+                         lap=m["lap"], opponent=m["car_idx"], details={"gap_s": m["gap_s"]},
+                         position_before=trace.position(me, trace.index_at(a)),
+                         position_after=trace.position(me, trace.index_at(b)),
+                         cost_s=m["cost_s"], corner=m["corner"], confidence="probable"))
+    return out
+
+
+def detect_side_by_side(trace: Trace, race: Race, s: Settings, near: dict[int, list[float | None]]) -> list[Event]:
+    """Côte à côte : ma voisine directe à moins de side_by_side_s (moins d'une longueur) pendant au
+    moins side_by_side_min_s. Le même écart que la caméra « Chase reculée » (`highlights.GapCameras`),
+    mais avec son propre seuil (règle 5 : la caméra garde ses marges, qui servent l'image)."""
+    me, t = trace.player, trace.t
+    out = []
+    for c, gaps in near.items():
+        flags = [g is not None and abs(g) <= s.side_by_side_s for g in gaps]
+        for a, b in runs(flags, t, s.side_by_side_min_s, 0.3):
+            seg = [abs(gaps[k]) for k in range(a, b + 1) if gaps[k] is not None]
+            kmin = min((k for k in range(a, b + 1) if gaps[k] is not None), key=lambda k: abs(gaps[k]))
+            out.append(Event("side_by_side", t[a], t[b], t[kmin], 50, lap=lap_of(trace, kmin), opponent=c,
+                             details={"duration_s": round(t[b] - t[a], 1), "min_gap_s": round(min(seg), 2)},
+                             position_before=trace.position(me, a), position_after=trace.position(me, b)))
+    return out
+
+
+def group_battles(events: list[Event], moments: list[Event]) -> None:
+    """Règle 4 : une bataille regroupe les moments (attaque, défense, côte à côte) face au même
+    pilote pendant qu'on reste à moins de 1 s ; son rôle vient de ses moments, pas de qui était devant
+    au début."""
+    for b in events:
+        if b.type == "battle":
+            b.children = [m for m in moments if m.opponent == b.opponent and b.start_s <= m.peak_s <= b.end_s]
+
+
+def link_causes(events: list[Event]) -> None:
+    """Règle 2 : un changement de place causé par un incident n'est pas un dépassement, c'est sa
+    conséquence. Une seule fenêtre, de la perte de contrôle au retour à un rythme normal :
+    - je suis passé pendant mon erreur, ma sortie ou mon incident : causé par elle ; pendant que
+      j'évite l'incident d'une autre voiture (réaction) : causé par l'incident évité ;
+    - je passe une voiture pendant son incident : causé par l'événement de son incident, quand il
+      existe (incident évité ou incident proche) ;
+    - un incident qui suit un choc avec dégâts est causé par ce choc (étiquette « after_damage »).
+    Puis, pour chaque dépassement fait ou subi, s'il compte comme tel (`counted`)."""
+    # mes fautes, et l'incident d'un autre où je l'ai touché (le contact en fait mon incident, règle 1)
+    mine = [e for e in events if e.incident_window and (e.type in MY_FAULTS or (
+        e.type == "avoidance" and e.my_reaction == reaction.CONTACT))]
+    others = [e for e in events if e.type == "avoidance" and e.incident_window]
+    for e in events:
+        if e.type == "overtaken":
+            e.caused_by = next((m for m in mine if m.incident_window[0] - 1.0 <= e.peak_s <= m.incident_window[1]), None)
+            if e.caused_by is None:   # je lève ou je freine pour éviter un incident, une voiture me passe
+                e.caused_by = next((m for m in others if m.my_reaction == reaction.REACTION and m.opponent != e.opponent
+                                    and m.incident_window[0] - 1.0 <= e.peak_s <= m.incident_window[1] + 4.0), None)
+        elif e.type == "overtake" and e.incident_window:
+            e.caused_by = next((m for m in others if m.opponent == e.opponent
+                                and m.incident_window[0] - 1.0 <= e.peak_s <= m.incident_window[1] + 4.0), None)
+            if e.caused_by is not None:  # une seule mesure de ma réaction pour la scène : celle de son incident
+                e.my_reaction, e.cost_s = e.caused_by.my_reaction, e.caused_by.cost_s
+                e.evidence, e.sources = dict(e.caused_by.evidence), list(e.caused_by.sources)
+    faults = [e for e in mine if e.type in MY_FAULTS]
+    for prev, m in zip(faults, faults[1:]):
+        if "after_damage" in m.tags and "damage" in prev.tags:
+            m.caused_by = prev
+    # Ce qui compte comme dépassement (« mes dépassements », « dépassé ») : ni une place perdue pendant
+    # mon incident, ni une place gagnée sur une voiture déjà en perdition avant que je la passe, avec
+    # ou sans réaction de ma part (décision de Quentin du 20/12 : sans réaction, ce n'est pas un
+    # dépassement comme les autres ; la page qui le montre le dit en gris, avec le même symbole).
+    # Sans événement cause (incident trop loin pour un incident évité), le dépassement porte lui-même
+    # ma réaction ; l'étiquette « during_my_incident » (fenêtre du montage, plus large) compte aussi.
+    for e in events:
+        if e.type == "overtaken":
+            e.counted = e.caused_by is None and "during_my_incident" not in e.tags
+        elif e.type == "overtake":
+            e.counted = e.caused_by is None and e.incident_window is None
+
+
+def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dict | None = None,
+                  iracing_laps: dict | None = None, analyse: dict | None = None) -> Detection:
+    """Tous les événements de ma course. `telemetry` : les voies de telemetrie.json.gz
+    (`channels`) quand un .ibt de la course existe ; elles précisent ma réaction. `iracing_laps` :
+    le verdict d'iRacing tour par tour (iracing_laps.json), qui qualifie mes fautes. `analyse` :
+    l'analyse de performance (analyse.json), dont les virages situent l'attaque et la défense.
+
+    `events` : les événements que le montage connaît (`highlights` en fait ses moments forts) ;
+    `moments` : les autres (attaque, défense, côte à côte), que seul events.json écrit."""
+    s = settings or Settings()
+    race = find_race(trace)
+    incidents = {c: anomalies(trace, race, c, s) for c in trace.cars}
+    events: list[Event] = []
+    near = neighbour_gaps(trace, race, race.start_s + 5)
+    events += detect_start(trace, race, s)
+    events += detect_overtakes(trace, race, s, incidents, telemetry)
+    events += detect_battles(trace, race, s, near)
+    events += detect_my_incidents(trace, race, s, incidents)
+    events += detect_avoided(trace, race, s, incidents, telemetry)
+    events += detect_finish(trace, race, s)
+    stops = pit_stops(trace, lambda c, k: gap_s(trace, race, c, k), race.start_s, race.finish_s, s.stands)
+    pit_exits = detect_pit_exits(trace, race, s, stops)
+    # Un dépassement déjà raconté par l'action en sortie de stand n'est pas répété
+    events = [e for e in events if not (e.type in ("overtake", "overtaken") and any(
+        p.opponent == e.opponent and p.details["exchange"] and p.start_s <= e.peak_s <= p.end_s for p in pit_exits))]
+    events += pit_exits
+    apply_last_lap(trace, race, s, events)
+    used_verdict = verdict.qualify_contacts(trace, events, iracing_laps)
+    link_causes(events)
+    used_verdict = verdict.qualify_faults(trace, events, iracing_laps) or used_verdict
+    events.sort(key=lambda e: (e.start_s, -e.score))
+    gaps = racing_gaps(trace, race)
+    moments = detect_contested(trace, race, events, analyse, gaps) + detect_side_by_side(trace, race, s, near)
+    moments.sort(key=lambda e: (e.start_s, -e.score))
+    group_battles(events, moments)
+    laps = lap_view.laps_context(trace, race, gaps, s.clear_air_gap_s)
+    return Detection(race=race, events=events, pit_stops=stops, used_verdict=used_verdict, moments=moments,
+                     laps=laps)

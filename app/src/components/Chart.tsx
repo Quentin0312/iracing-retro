@@ -1,0 +1,565 @@
+// Le composant graphique de l'appli : le seul. Tout graphique en courbe passe par lui, pour que
+// les règles de la spec soient appliquées d'office, sans que chaque page ait à y penser :
+//   - titre court, axes gradués avec leur unité, légende dès qu'il y a deux séries ;
+//   - quadrillage léger sur les deux axes, graduations rondes, repères de temps selon la période ;
+//   - chaque point est dessiné (on voit combien de données il y a), valeur au survol et au clavier ;
+//   - axe jamais inversé : le plus petit est en bas, aucune option ne le retourne ;
+//   - un seul axe vertical (jamais deux échelles sur le même graphique).
+import { useId, useMemo, useState, type KeyboardEvent, type PointerEvent, type ReactElement } from 'react';
+import type { MarkTone, SeriesTone } from '@/design/tones';
+import { SERIES_TONES } from '@/design/tones';
+import { formatDate } from '@/lib/format';
+import { filterByPeriod, type Period } from '@/lib/period';
+import { linearAxis, nearest, position, timeAxis, type Axis } from '@/lib/scales';
+import { useElementWidth } from '@/lib/useElementWidth';
+import { InfoTip } from './InfoTip';
+import styles from './Chart.module.css';
+
+export interface ChartPoint {
+  /** Abscisse : une date en millisecondes (axe du temps) ou un nombre (tour, virage…). */
+  x: number;
+  y: number;
+}
+
+/**
+ * Contexte d'un point, dessiné comme une bande le long de la courbe, de la couleur de la série :
+ * pleine au-dessus, perlée au-dessous (vocabulaire de la course : au-dessus = je mets la pression,
+ * au-dessous = je suis sous pression). La légende de la page dit ce que veut dire chaque bande.
+ */
+export interface ChartBand {
+  x: number;
+  above?: boolean;
+  below?: boolean;
+  /** Ce que dit la bande, repris dans l'infobulle (« je mets la pression 100 % du tour »). */
+  description?: string;
+}
+
+export interface ChartSeries {
+  id: string;
+  /** Nom affiché dans la légende et l'infobulle (« Moi », « Vainqueur »). */
+  name: string;
+  /**
+   * Couleur de la série. À fixer quand la série doit garder sa couleur d'un graphique à l'autre.
+   * `reference` : la série à laquelle on se compare (le vainqueur), en gris, tiretée, points creux.
+   */
+  tone?: SeriesTone;
+  points: readonly ChartPoint[];
+  bands?: readonly ChartBand[];
+}
+
+/**
+ * Repère posé sur un point (`on`, il remplace le point), au-dessus ou au-dessous : un dépassement
+ * (triangle), une erreur (losange), une attaque ou défense probable (carré creux). Mêmes formes et
+ * couleurs que la frise « Mes moments ».
+ */
+export interface ChartMark {
+  x: number;
+  y: number;
+  shape: 'up' | 'down' | 'diamond' | 'square';
+  tone: MarkTone;
+  place?: 'on' | 'above' | 'below';
+  /** Quelques mots écrits à côté du repère (« V1 »), et un chiffre dessous, de la couleur du repère. */
+  label?: string;
+  detail?: string;
+  /** Phrase complète, dans l'infobulle et pour les lecteurs d'écran. */
+  description: string;
+}
+
+export type ChartX =
+  /** Axe du temps : `period` vient du PeriodSelect de la page, `end` est la date de fin (souvent aujourd'hui). */
+  | { kind: 'time'; period: Period; end: number }
+  /** Axe numérique : `label` nomme l'unité (« Tour »), affichée sous l'axe et dans l'infobulle. */
+  | { kind: 'number'; label: string; integer?: boolean };
+
+export interface ChartY {
+  /** Unité de l'axe (« s », « min:s », « points ») : toujours affichée au-dessus de l'axe. */
+  unit: string;
+  /** Ce que mesure l'axe, seulement si le titre du graphique ne le dit pas déjà (pas d'intitulé en double). */
+  label?: string;
+  /** Écriture d'une graduation, sans l'unité (« 0,5 », « 1:32.0 »). */
+  format: (value: number) => string;
+  /** Écriture complète d'une valeur dans l'infobulle ; par défaut `format` suivi de l'unité. */
+  formatValue?: (value: number) => string;
+  /** Écriture d'une valeur écrite sur son point (`showValues`) ; par défaut `format`. */
+  formatPoint?: (value: number) => string;
+  /** Force le zéro dans l'axe (pour un écart à une référence). */
+  includeZero?: boolean;
+  /** Valeurs entières seulement (positions, iRating). */
+  integer?: boolean;
+  /** Nombre de graduations visé (4 par défaut) : plus, pour lire de petits écarts sur une grande plage. */
+  tickCount?: number;
+}
+
+export interface ChartReference {
+  y: number;
+  /** Nom court du repère (« ma moyenne »). */
+  label: string;
+}
+
+export interface ChartProps {
+  /** Titre court qui dit ce que le graphique montre. */
+  title: string;
+  /** Masque le titre quand la carte qui contient le graphique le porte déjà (il reste lu par les lecteurs d'écran). */
+  hideTitle?: boolean;
+  info?: string;
+  x: ChartX;
+  y: ChartY;
+  series: readonly ChartSeries[];
+  /** Repères horizontaux en pointillés (une moyenne, un objectif). */
+  references?: readonly ChartReference[];
+  /** Ce que vaut un point (« 1 point = 1 course »). */
+  pointMeaning?: string;
+  /** Hauteur de la zone de tracé, en pixels. */
+  height?: number;
+  /** Texte affiché quand aucune donnée ne tombe dans la période. */
+  empty?: string;
+  marks?: readonly ChartMark[];
+  /**
+   * Écrit la valeur sur chaque point (peu de points, valeurs à lire sans survoler) : au-dessus de la
+   * courbe la plus haute, au-dessous de l'autre. Les graduations restent peu nombreuses.
+   */
+  showValues?: boolean;
+  /** Avec `showValues`, l'infobulle ne répète pas les valeurs : elle dit seulement ce que le graphique ne montre pas (quelle course, quand). */
+  describeX?: (x: number) => string | undefined;
+}
+
+type Shape = 'circle' | 'diamond' | 'square' | 'triangle';
+
+// Chaque couleur de série a sa forme : l'identité ne repose jamais sur la couleur seule.
+const SHAPES: Record<SeriesTone, Shape> = { main: 'circle', blue: 'diamond', amber: 'square', purple: 'triangle', reference: 'circle' };
+
+const MARGIN = { top: 10, right: 14, bottom: 26 };
+const BAND_OFFSET = 9; // écart entre le point et sa bande de contexte, en pixels
+const BAND_HALF = 8; // demi-longueur du trait d'une bande, en pixels
+const MARK_STEP = 15; // écart entre deux repères empilés au-dessus ou au-dessous d'un point
+const LABEL_LINE = 14; // hauteur d'une ligne de texte d'un repère
+const VALUE_ROOM = 18; // place gardée au-dessus et au-dessous du tracé pour les valeurs écrites sur les points
+
+function MarkShape({ mark, cx, cy }: { mark: ChartMark; cx: number; cy: number }) {
+  const r = 6;
+  switch (mark.shape) {
+    case 'up':
+      return <path className={styles.mark} data-tone={mark.tone} d={`M${cx} ${cy - r}L${cx + r} ${cy + r * 0.8}L${cx - r} ${cy + r * 0.8}Z`} />;
+    case 'down':
+      return <path className={styles.mark} data-tone={mark.tone} d={`M${cx - r} ${cy - r * 0.8}L${cx + r} ${cy - r * 0.8}L${cx} ${cy + r}Z`} />;
+    case 'diamond':
+      return <path className={styles.mark} data-tone={mark.tone} d={`M${cx} ${cy - r - 1}L${cx + r + 1} ${cy}L${cx} ${cy + r + 1}L${cx - r - 1} ${cy}Z`} />;
+    case 'square':
+      return <rect className={styles.markHollow} x={cx - r + 1} y={cy - r + 1} width={2 * r - 2} height={2 * r - 2} />;
+  }
+}
+const POINT_RADIUS = 4;
+const Y_TICK_CHAR_WIDTH = 7.4; // chasse fixe en --font-size-sm
+
+function Marker({ shape, cx, cy, r, className }: { shape: Shape; cx: number; cy: number; r: number; className?: string | undefined }) {
+  switch (shape) {
+    case 'circle':
+      return <circle className={className} cx={cx} cy={cy} r={r} />;
+    case 'square':
+      return <rect className={className} x={cx - r * 0.9} y={cy - r * 0.9} width={r * 1.8} height={r * 1.8} rx={1} />;
+    case 'diamond': {
+      const d = r * 1.25;
+      return <path className={className} d={`M${cx} ${cy - d}L${cx + d} ${cy}L${cx} ${cy + d}L${cx - d} ${cy}Z`} />;
+    }
+    case 'triangle': {
+      const d = r * 1.25;
+      return <path className={className} d={`M${cx} ${cy - d}L${cx + d} ${cy + d * 0.85}L${cx - d} ${cy + d * 0.85}Z`} />;
+    }
+  }
+}
+
+function Key({ tone }: { tone: SeriesTone }) {
+  return (
+    <svg className={styles.key} data-tone={tone} width="22" height="12" viewBox="0 0 22 12" aria-hidden="true">
+      <line x1="0" y1="6" x2="22" y2="6" className={styles.keyLine} />
+      <Marker shape={SHAPES[tone]} cx={11} cy={6} r={POINT_RADIUS} className={styles.keyPoint} />
+    </svg>
+  );
+}
+
+export function Chart({
+  title,
+  hideTitle = false,
+  info,
+  x,
+  y,
+  series,
+  references = [],
+  pointMeaning,
+  height = 200,
+  empty = 'Pas de données sur cette période.',
+  marks = [],
+  showValues = false,
+  describeX,
+}: ChartProps) {
+  const titleId = useId();
+  const [plotRef, width] = useElementWidth<HTMLDivElement>();
+  const [activeX, setActiveX] = useState<number | null>(null);
+
+  // Séries prêtes à tracer : couleur fixée, points de la période, triés par abscisse.
+  const visible = useMemo(
+    () =>
+      series.map((item, index) => {
+        const tone = item.tone ?? SERIES_TONES[index % SERIES_TONES.length] ?? 'main';
+        const inPeriod = x.kind === 'time' ? filterByPeriod(item.points, (p) => p.x, x.period, x.end) : [...item.points];
+        const points = inPeriod.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)).sort((a, b) => a.x - b.x);
+        return { id: item.id, name: item.name, tone, points, bands: item.bands ?? [] };
+      }),
+    [series, x],
+  );
+  const xValues = useMemo(
+    () => [...new Set(visible.flatMap((item) => item.points.map((p) => p.x)))].sort((a, b) => a - b),
+    [visible],
+  );
+  const hasData = xValues.length > 0;
+
+  const yAxis: Axis = useMemo(
+    () =>
+      linearAxis([...visible.flatMap((item) => item.points.map((p) => p.y)), ...references.map((r) => r.y)], y.format, {
+        ...(y.includeZero === undefined ? {} : { includeZero: y.includeZero }),
+        ...(y.integer === undefined ? {} : { integer: y.integer }),
+        ...(y.tickCount === undefined ? {} : { tickCount: y.tickCount }),
+      }),
+    [visible, references, y],
+  );
+
+  // Place au-dessus du tracé pour les repères et leurs mots, quand il y en a.
+  // Place au-dessus du tracé : la plus haute pile de repères, plus les deux lignes d'un texte.
+  const maxAbove = Math.max(0, ...marks.map((m) => marks.filter((o) => o.place === 'above' && o.x === m.x).length));
+  const top =
+    MARGIN.top +
+    (showValues ? VALUE_ROOM : 0) +
+    (marks.length > 0 ? BAND_OFFSET + 8 + maxAbove * MARK_STEP : 0) +
+    (marks.some((m) => m.label || m.detail) ? 2 * LABEL_LINE : 0);
+  const marginLeft = Math.ceil(Math.max(...yAxis.ticks.map((tick) => tick.label.length), 2) * Y_TICK_CHAR_WIDTH) + 12;
+  const plotWidth = Math.max(0, width - marginLeft - MARGIN.right);
+  const bottom = top + height + (marks.some((m) => m.place === 'below') ? MARK_STEP : 0) + (showValues ? VALUE_ROOM : 0);
+  const xRange = [marginLeft, marginLeft + plotWidth] as const;
+  const plotBottom = top + height;
+  const yRange = [plotBottom, top] as const; // le plus petit en bas, toujours
+
+  const xAxis: Axis = useMemo(() => {
+    const maxTicks = Math.max(2, Math.floor(plotWidth / 64));
+    if (x.kind === 'time') return timeAxis(xValues, x.period, x.end, maxTicks);
+    // Axe numérique : il couvre juste les données (un tour 0 n'existe pas), avec une petite marge.
+    const axis = linearAxis(xValues, (value) => String(value), { tickCount: maxTicks, integer: x.integer ?? true });
+    const first = xValues[0] ?? axis.domain[0];
+    const last = xValues.at(-1) ?? axis.domain[1];
+    const pad = (last - first) * 0.03 || 0.5;
+    const ticks = axis.ticks.filter((tick) => tick.value >= first && tick.value <= last);
+    // Le premier point (le tour 1) est gradué lui aussi, s'il ne colle pas à la graduation suivante.
+    const [t0, t1] = ticks;
+    if (t0 && t0.value > first && (t1 === undefined || t0.value - first >= (t1.value - t0.value) / 2)) {
+      ticks.unshift({ value: first, label: String(first) });
+    }
+    return { domain: [first - pad, last + pad], ticks };
+  }, [x, xValues, plotWidth]);
+
+  const px = (value: number) => position(value, xAxis.domain, xRange);
+  const py = (value: number) => position(value, yAxis.domain, yRange);
+
+  const formatX = (value: number) =>
+    x.kind === 'time' ? formatDate(value, 'day-month-year') : `${x.label} ${value}`;
+  const formatY = (value: number) => y.formatValue?.(value) ?? `${y.format(value)}\u00a0${y.unit}`;
+
+  const onPointerMove = (event: PointerEvent<SVGRectElement>) => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const ratio = bounds.width > 0 ? (event.clientX - bounds.left) / bounds.width : 0;
+    const target = xAxis.domain[0] + ratio * (xAxis.domain[1] - xAxis.domain[0]);
+    setActiveX(nearest(xValues, target));
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!hasData) return;
+    if (event.key === 'Escape') {
+      setActiveX(null);
+      return;
+    }
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const index = activeX === null ? -1 : xValues.indexOf(activeX);
+    const next =
+      event.key === 'ArrowRight'
+        ? Math.min(xValues.length - 1, index + 1)
+        : index === -1
+          ? xValues.length - 1
+          : Math.max(0, index - 1);
+    setActiveX(xValues[next] ?? null);
+  };
+
+  const active =
+    activeX === null
+      ? null
+      : {
+          x: activeX,
+          rows: visible.flatMap((item) => {
+            const point = item.points.find((p) => p.x === activeX);
+            const band = item.bands.find((b) => b.x === activeX);
+            return point ? [{ id: item.id, name: item.name, tone: item.tone, y: point.y, context: band?.description }] : [];
+          }),
+          marks: marks.filter((m) => m.x === activeX),
+        };
+  // L'infobulle se range du côté opposé au point survolé, pour ne pas cacher ses voisins.
+  const tooltipOnLeft = active !== null && px(active.x) > marginLeft + plotWidth / 2;
+  const svgHeight = bottom + MARGIN.bottom + (x.kind === 'number' ? 18 : 0);
+
+  // Une bande est un trait court collé à son point, au-dessus ou au-dessous : elle appartient à son
+  // point seul et ne croise jamais la courbe, même quand deux courbes se croisent.
+  // Quand plusieurs séries ont un trait au même tour, chacune décale le sien sur le côté (la première
+  // à gauche) : deux points confondus gardent chacun leurs traits visibles.
+  const withBands = visible.filter((item) => item.bands.length > 0).map((item) => item.id);
+  const bandShift = (id: string, x0: number) => {
+    const here = withBands.filter((other) => visible.find((v) => v.id === other)?.bands.some((b) => b.x === x0));
+    const i = here.indexOf(id);
+    return here.length > 1 ? (i - (here.length - 1) / 2) * (2 * BAND_HALF + 3) : 0;
+  };
+  const bandPath = (points: readonly ChartPoint[], x0: number, offset: number, shift = 0) => {
+    const point = points.find((p) => p.x === x0);
+    if (!point) return '';
+    const y = py(point.y) + offset;
+    const x = px(x0) + shift;
+    return `${(x - BAND_HALF).toFixed(1)},${y.toFixed(1)} ${(x + BAND_HALF).toFixed(1)},${y.toFixed(1)}`;
+  };
+  // La série de comparaison écarte un peu plus ses bandes : deux courbes proches ne les confondent pas.
+  const bandOffset = (tone: SeriesTone) => (tone === 'reference' ? BAND_OFFSET + 5 : BAND_OFFSET);
+  const isOn = (p: ChartPoint) => marks.some((m) => (m.place ?? 'on') === 'on' && m.x === p.x && m.y === p.y);
+
+  const drawn: ReactElement[] = [];
+  for (const item of visible) {
+    drawn.push(
+      <g key={item.id} data-tone={item.tone}>
+        {item.bands.map((band) => (
+          <g key={band.x}>
+            {band.above && <polyline className={styles.bandAbove} points={bandPath(item.points, band.x, -bandOffset(item.tone), bandShift(item.id, band.x))} />}
+            {band.below && <polyline className={styles.bandBelow} points={bandPath(item.points, band.x, bandOffset(item.tone), bandShift(item.id, band.x))} />}
+          </g>
+        ))}
+        {item.points.length > 1 && (
+          <polyline className={styles.line} points={item.points.map((p) => `${px(p.x)},${py(p.y)}`).join(' ')} />
+        )}
+        {item.points.filter((p) => !isOn(p)).map((p) => (
+          <Marker
+            key={p.x}
+            shape={SHAPES[item.tone]}
+            cx={px(p.x)}
+            cy={py(p.y)}
+            r={p.x === activeX ? POINT_RADIUS + 2 : POINT_RADIUS}
+            className={styles.point}
+          />
+        ))}
+      </g>,
+    );
+  }
+  // Valeurs écrites sur les points : au-dessus pour la série la plus haute à cette abscisse, au-dessous pour les autres.
+  const valueEls = showValues
+    ? visible.flatMap((item) =>
+        item.points.map((p) => {
+          const others = visible.filter((o) => o.id !== item.id).flatMap((o) => o.points.filter((q) => q.x === p.x));
+          const above = others.every((q) => q.y <= p.y);
+          return (
+            <text key={`${item.id}:${p.x}`} className={styles.pointValue} data-tone={item.tone} x={px(p.x)} y={py(p.y) + (above ? -(POINT_RADIUS + 6) : POINT_RADIUS + 14)} textAnchor="middle">
+              {(y.formatPoint ?? y.format)(p.y)}
+            </text>
+          );
+        }),
+      )
+    : [];
+  // Repères : sur le point, puis empilés au-dessus (au-delà de la bande) ou au-dessous.
+  const stack = new Map<string, number>();
+  // Le texte d'un repère posé sur le point passe au-dessus des repères empilés au-dessus de ce point.
+  const aboveAt = (x: number) => marks.filter((m) => m.place === 'above' && m.x === x).length;
+  const markEls = marks.map((mark, i) => {
+    const place = mark.place ?? 'on';
+    const key = `${mark.x}:${place}`;
+    const rank = stack.get(key) ?? 0;
+    stack.set(key, rank + 1);
+    const cx = px(mark.x);
+    const shift = place === 'on' ? 0 : (BAND_OFFSET + 8 + rank * MARK_STEP) * (place === 'above' ? -1 : 1);
+    const cy = py(mark.y) + shift;
+    const stacked = place === 'on' && aboveAt(mark.x) > 0 ? 8 + aboveAt(mark.x) * MARK_STEP : 0;
+    const textBottom = place === 'below' ? cy + 20 : cy - 11 - (place === 'on' ? BAND_OFFSET + stacked : 0);
+    // Près d'un bord, le texte part du repère vers l'intérieur au lieu d'être centré (il couvrirait l'axe).
+    const anchor = cx - marginLeft < 70 ? 'start' : marginLeft + plotWidth - cx < 70 ? 'end' : 'middle';
+    const tx = anchor === 'start' ? cx - 6 : anchor === 'end' ? cx + 6 : cx;
+    return (
+      <g key={i}>
+        <MarkShape mark={mark} cx={cx} cy={cy} />
+        {(mark.label || mark.detail) && (
+          <text className={styles.markLabel} x={tx} y={place === 'below' ? textBottom : textBottom - (mark.detail && mark.label ? LABEL_LINE : 0)} textAnchor={anchor}>
+            {mark.label && <tspan x={tx}>{mark.label}</tspan>}
+            {mark.detail && (
+              <tspan x={tx} dy={mark.label ? LABEL_LINE : 0} className={styles.markDetail} data-tone={mark.tone}>
+                {mark.detail}
+              </tspan>
+            )}
+          </text>
+        )}
+      </g>
+    );
+  });
+
+  return (
+    <figure className={styles.figure} aria-labelledby={titleId}>
+      <figcaption className={styles.head}>
+        <span id={titleId} className={hideTitle ? styles.srOnly : styles.title}>
+          {title}
+          {info && !hideTitle && <InfoTip text={info} />}
+        </span>
+        {/* Légende dès qu'il y a plus d'un tracé à distinguer : deux séries, ou une série et un repère. */}
+        {visible.length + references.length > 1 && (
+          <ul className={styles.legend} aria-label="Légende">
+            {visible.map((item) => (
+              <li key={item.id}>
+                <Key tone={item.tone} />
+                {item.name}
+              </li>
+            ))}
+            {references.map((reference) => (
+              <li key={reference.label}>
+                <svg className={styles.key} width="22" height="12" viewBox="0 0 22 12" aria-hidden="true">
+                  <line x1="0" y1="6" x2="22" y2="6" className={styles.reference} />
+                </svg>
+                {reference.label}
+              </li>
+            ))}
+          </ul>
+        )}
+      </figcaption>
+      <div className={styles.axisTitle}>
+        {y.label ? `${y.label} (${y.unit})` : y.unit}
+      </div>
+      <div
+        ref={plotRef}
+        className={styles.plot}
+        tabIndex={hasData ? 0 : -1}
+        role="group"
+        aria-label={`${title}. Flèches gauche et droite pour lire les valeurs.`}
+        onKeyDown={onKeyDown}
+        onBlur={() => setActiveX(null)}
+      >
+        {width > 0 && (
+          <svg width={width} height={svgHeight} role="img" aria-labelledby={titleId}>
+            {yAxis.ticks.map((tick) => (
+              <g key={tick.value}>
+                {hasData && (
+                  <line className={styles.grid} x1={marginLeft} x2={marginLeft + plotWidth} y1={py(tick.value)} y2={py(tick.value)} />
+                )}
+                {hasData && (
+                  <text className={styles.yTick} x={marginLeft - 8} y={py(tick.value)} dy="0.35em" textAnchor="end">
+                    {tick.label}
+                  </text>
+                )}
+              </g>
+            ))}
+            {xAxis.ticks.map((tick) => (
+              <g key={tick.value}>
+                {hasData && <line className={styles.grid} x1={px(tick.value)} x2={px(tick.value)} y1={top} y2={bottom} />}
+                <text className={styles.xTick} x={px(tick.value)} y={bottom + 17} textAnchor="middle">
+                  {tick.label}
+                </text>
+              </g>
+            ))}
+            <line className={styles.axis} x1={marginLeft} x2={marginLeft} y1={top} y2={bottom} />
+            <line className={styles.axis} x1={marginLeft} x2={marginLeft + plotWidth} y1={bottom} y2={bottom} />
+            {x.kind === 'number' && (
+              <text className={styles.xTitle} x={marginLeft + plotWidth / 2} y={bottom + 36} textAnchor="middle">
+                {x.label}
+              </text>
+            )}
+            {hasData &&
+              references.map((reference) => (
+                <line
+                  key={reference.label}
+                  className={styles.reference}
+                  x1={marginLeft}
+                  x2={marginLeft + plotWidth}
+                  y1={py(reference.y)}
+                  y2={py(reference.y)}
+                />
+              ))}
+            {active && <line className={styles.crosshair} x1={px(active.x)} x2={px(active.x)} y1={top} y2={bottom} />}
+            {drawn}
+            {valueEls}
+            {markEls}
+            {hasData && (showValues ? describeX !== undefined : true) && (
+              <rect
+                className={styles.hit}
+                x={marginLeft}
+                y={top}
+                width={plotWidth}
+                height={bottom - top}
+                onPointerMove={onPointerMove}
+                onPointerLeave={() => setActiveX(null)}
+              />
+            )}
+          </svg>
+        )}
+        {!hasData && <p className={styles.empty}>{empty}</p>}
+        {active && active.rows.length > 0 && (!showValues || describeX !== undefined) && (
+          <div
+            className={styles.tooltip}
+            role="status"
+            style={
+              tooltipOnLeft
+                ? { left: marginLeft + 8, top: top + 4 }
+                : { right: MARGIN.right + 8, top: top + 4 }
+            }
+          >
+            <div className={styles.tooltipTitle}>{formatX(active.x)}</div>
+            {showValues && describeX && <div className={styles.tooltipRow}>{describeX(active.x)}</div>}
+            {!showValues && active.rows.map((row) => (
+              <div key={row.id} className={styles.tooltipRow}>
+                <Key tone={row.tone} />
+                <strong>{formatY(row.y)}</strong>
+                {visible.length > 1 && <span>{row.name}</span>}
+                {row.context && <span>· {row.context}</span>}
+              </div>
+            ))}
+            {!showValues && active.marks.map((mark, i) => (
+              <div key={i} className={styles.tooltipRow}>
+                {mark.description}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      {pointMeaning && hasData && <p className={styles.caption}>{pointMeaning}</p>}
+      {/* Les mêmes valeurs en tableau, pour les lecteurs d'écran : l'infobulle n'est jamais le seul accès. */}
+      {hasData && (
+        <table className={styles.srOnly}>
+          <caption>{title}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{x.kind === 'time' ? 'Date' : x.label}</th>
+              {visible.map((item) => (
+                <th key={item.id} scope="col">
+                  {item.name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {xValues.map((value) => (
+              <tr key={value}>
+                <th scope="row">{formatX(value)}</th>
+                {visible.map((item) => {
+                  const point = item.points.find((p) => p.x === value);
+                  return <td key={item.id}>{point ? formatY(point.y) : ''}</td>;
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {hasData && marks.length > 0 && (
+        <ul className={styles.srOnly}>
+          {marks.map((mark, i) => (
+            <li key={i}>
+              {formatX(mark.x)} : {mark.description}
+            </li>
+          ))}
+        </ul>
+      )}
+    </figure>
+  );
+}

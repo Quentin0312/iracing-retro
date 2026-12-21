@@ -1,0 +1,3 @@
+# Fichiers comparés octet par octet par `npm run gen:types -- --check` : mêmes fins de ligne partout.
+* text=auto eol=lf
+*.png binary

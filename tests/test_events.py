@@ -1,0 +1,468 @@
+"""Tests de la brique des événements (iretro/events/) : seule détection de l'outil.
+
+Étape 1 de la centralisation : les détecteurs ont été déplacés de highlights.py sans changer le
+résultat. Les moments forts sont donc exactement les événements, filmés ; events.json les écrit
+avec des noms anglais, sans laisser passer un nom français.
+
+Lancer : python -m pytest tests/test_events.py
+"""
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from iretro import course_data, events, highlights, simulate, trace as tr
+from iretro.events import reaction
+from iretro.formats import EVENTS
+
+DONNEES = Path(__file__).resolve().parent / "donnees" / "oulton_park"
+# noms anglais d'events.json pour chaque nom de moments.json (tables du montage, `highlights.legacy`)
+KINDS = {v: k for k, v in highlights.MOMENT_TYPES.items()}
+TAGS = {v: k for k, v in highlights.MOMENT_TAGS.items()}
+DETAILS = {v: k for k, v in highlights.MOMENT_DETAILS.items()}
+
+
+@pytest.fixture(scope="module", params=["oulton_park", "demo"])
+def trace(request):
+    if request.param == "oulton_park":
+        return tr.load(DONNEES / "trace.jsonl.gz")
+    header, rows = simulate.generate(simulate.demo_scenario())
+    return tr.from_rows(header, rows)
+
+
+def test_un_evenement_par_moment_fort(trace):
+    """Chaque moment fort est un événement (e07 = m07) ; events.json en a d'autres en plus (attaque,
+    défense, côte à côte), que le montage ne connaît pas, avec les numéros suivants."""
+    moments = highlights.detect(trace)["moments"]
+    evs = {e["id"]: e for e in events.document(trace)["events"]}
+    assert len(evs) >= len(moments) > 0
+    extra = [e for i, e in evs.items() if int(i[1:]) > len(moments)]
+    assert all(e["kind"] in ("attack", "defense", "side_by_side") for e in extra)
+    for m in moments:
+        e = evs["e" + m["id"][1:]]
+        nearby = m["type"] == "incident_evite" and e["my_reaction"] == "none"
+        assert e["kind"] == ("nearby_incident" if nearby else KINDS[m["type"]])
+        assert (e["start_s"], e["end_s"], e["peak_s"], e["lap"], e["score"]) == \
+            (m["start_s"], m["end_s"], m["peak_s"], m["lap"], m["score"])
+        assert e["opponent"] == m["opponent"]
+        assert (e["position_before"], e["position_after"]) == (m["position_before"], m["position_after"])
+        battle = m["type"] == "bataille"   # sans rôle global (règle 4)
+        assert e["tags"] == [TAGS[t] for t in m["tags"] if not (battle and t in ("attaque", "defense"))]
+        legacy = [k for k in e["details"] if k not in reaction.EVIDENCE_KEYS]
+        assert legacy == [DETAILS[k] for k in m["details"] if not (battle and k == "role")]
+
+
+def test_aucun_nom_francais_dans_events_json(trace):
+    doc = events.document(trace)
+    for e in doc["events"]:
+        assert e["kind"] in (*highlights.MOMENT_TYPES, "nearby_incident", "attack", "defense", "side_by_side")
+        assert all(t in highlights.MOMENT_TAGS for t in e["tags"]), e["tags"]
+        assert all(k in highlights.MOMENT_DETAILS or k in reaction.EVIDENCE_KEYS for k in e["details"]), list(e["details"])
+        french = {v for k, v in highlights.MOMENT_VALUES.items() if k != v}
+        assert not any(v in french for v in e["details"].values() if isinstance(v, str))
+    for st in doc["pit_stops"]:
+        assert (st.get("exit_action") or {}).get("exchange") in (None, "gained", "lost")
+
+
+def test_chaque_type_de_moment_a_son_nom_anglais():
+    assert set(highlights.MOMENT_TYPES.values()) == set(highlights.LABELS)
+
+
+def test_chaque_nom_de_la_detection_a_son_nom_dans_moments_json(trace):
+    """Le montage traduit chaque nom de la brique (anglais) dans ceux de moments.json : aucun nom
+    anglais ne doit y passer tel quel."""
+    for m in highlights.detect(trace)["moments"]:
+        assert m["type"] in highlights.LABELS
+        assert all(t in highlights.MOMENT_TAGS.values() for t in m["tags"]), m["tags"]
+        assert all(k in highlights.MOMENT_DETAILS.values() for k in m["details"]), list(m["details"])
+
+
+def test_reglages_de_detection_partages_avec_le_montage():
+    s = highlights.Settings(battle_gap_s=0.8, cam_back_s=0.4)
+    assert isinstance(s, events.Settings) and s.battle_gap_s == 0.8
+    doc = events.document(tr.load(DONNEES / "trace.jsonl.gz"), settings=s)
+    assert doc["settings"]["battle_gap_s"] == 0.8 and "cam_back_s" not in doc["settings"]
+
+
+def test_extraction_ecrit_events_json_et_le_redemande(tmp_path):
+    d = tmp_path / "courses" / "oulton"
+    d.mkdir(parents=True)
+    shutil.copy(DONNEES / "trace.jsonl.gz", d / "trace.jsonl.gz")
+    course_data.extraire(d, say=lambda *_: None)
+    doc = EVENTS.load(d)
+    assert (doc["format"], doc["version"]) == (EVENTS.name, EVENTS.version)
+    n = len(course_data.COURSE.load(d)["moments"])
+    assert sorted(int(e["id"][1:]) for e in doc["events"])[:n] == list(range(1, n + 1))
+    assert course_data.is_up_to_date(d)
+    EVENTS.path(d).unlink()   # course extraite avant la brique : l'extraction est à refaire
+    assert not course_data.is_up_to_date(d)
+
+
+def test_ligne_de_commande(tmp_path):
+    shutil.copy(DONNEES / "trace.jsonl.gz", tmp_path / "trace.jsonl.gz")
+    from iretro.events.__main__ import main
+    assert main([str(tmp_path)]) == 0
+    assert EVENTS.load(tmp_path)["events"]
+
+
+# ---------------------------------------------------------------- étape 2 : ma réaction, les causes
+
+S = 30.0
+
+
+def scene(me_gaps, other_gaps, other_off, me_off=()):
+    """Rémi (voiture 2) roule devant moi (voiture 1) et part à la faute vers 400 s."""
+    cars = [simulate.Car("Léo Leader", "1", [(S, 0.0), (1000, 0.0)]),
+            simulate.Car("Moi", "42", me_gaps, off_track=list(me_off)),
+            simulate.Car("Rémi Gros", "3", other_gaps, off_track=[other_off]),
+            simulate.Car("Inès Faure", "66", [(S, 60.0), (1000, 60.0)])]
+    header, rows = simulate.generate(simulate.Scenario(cars=cars, player=1, start_s=S))
+    return tr.from_rows(header, rows)
+
+
+REMI_SPINS = [(S, 1.0), (400, 1.0), (404, 8.0), (1000, 8.0)]
+
+
+def remi(doc, kind):
+    return [e for e in doc["events"] if e["kind"] == kind and (e["opponent"] or {}).get("car_idx") == 2]
+
+
+def test_sans_reaction_incident_proche_et_place_gagnee_sans_reaction():
+    doc = events.document(scene([(S, 2.0), (1000, 2.0)], REMI_SPINS, (400, 404)))
+    (near,) = remi(doc, "nearby_incident")
+    assert near["my_reaction"] == "none" and near["cost_s"] < 0.2
+    assert not remi(doc, "avoidance")
+    (over,) = remi(doc, "overtake")
+    assert over["my_reaction"] == "none" and over["caused_by"] == near["id"]
+
+
+def test_je_leve_le_pied_incident_evite():
+    me = [(S, 2.0), (400.5, 2.0), (403.5, 2.5), (1000, 2.5)]   # 0,5 s perdues en passant
+    doc = events.document(scene(me, REMI_SPINS, (400, 404)))
+    (av,) = remi(doc, "avoidance")
+    assert av["my_reaction"] == "reaction" and 0.3 <= av["cost_s"] <= 0.8
+    assert av["details"]["my_min_speed_pct"] < av["details"]["usual_min_speed_pct"]
+    assert av["sources"] == ["replay"]
+    (over,) = remi(doc, "overtake")
+    assert over["caused_by"] == av["id"] and over["my_reaction"] == "reaction"
+
+
+def test_je_le_touche_contact():
+    me = [(S, 1.2), (400.6, 1.2), (404, 7.0), (1000, 7.0)]
+    doc = events.document(scene(me, [(S, 1.0), (400, 1.0), (404, 8.0), (1000, 8.0)], (400, 404), me_off=[(400.6, 404)]))
+    (inc,) = [e for e in doc["events"] if e["kind"] == "incident"]
+    assert (inc["opponent"] or {}).get("car_idx") == 2 and inc["my_reaction"] == "contact"
+    assert "probable_contact" in inc["tags"]
+
+
+def test_coup_de_volant_vu_par_la_telemetrie():
+    t = scene([(S, 2.0), (1000, 2.0)], REMI_SPINS, (400, 404))
+    me = t.player
+    ok = [k for k in range(len(t)) if t.dist[me][k] is not None]
+    channels = {"t": [t.t[k] for k in ok], "lap_pct": [t.dist[me][k] % 1.0 for k in ok],
+                "steering_deg": [40.0 if 401 <= t.t[k] <= 402 else 0.0 for k in ok],
+                "brake": [0.0 for _ in ok]}
+    doc = events.document(t, telemetry=channels)
+    assert doc["sources"] == ["replay", "telemetry"]
+    (av,) = remi(doc, "avoidance")
+    assert av["my_reaction"] == "reaction" and av["sources"] == ["replay", "telemetry"]
+    assert av["details"]["steering_dev_deg"] >= 30
+    assert av["cost_s"] < 0.2   # sans la télémétrie, ce coup de volant ne se voyait pas
+
+
+def test_places_perdues_pendant_mon_erreur_causees_par_elle():
+    doc = events.document(tr.load(DONNEES / "trace.jsonl.gz"))
+    by_id = {e["id"]: e for e in doc["events"]}
+    lost = [e for e in doc["events"] if e["kind"] == "overtaken" and e["lap"] == 5]
+    assert len(lost) == 4 and {by_id[e["caused_by"]]["kind"] for e in lost} == {"off_track"}
+    # tour 4 : je lève le pied en passant la voiture 6 en perdition, la place gagnée vient de là
+    (av,) = [e for e in doc["events"] if e["kind"] == "avoidance"]
+    assert av["my_reaction"] == "reaction" and av["details"]["my_min_speed_pct"] < 80
+    (over,) = [e for e in doc["events"] if e["kind"] == "overtake"]
+    assert over["caused_by"] == av["id"]
+    # le second incident du tour 7 est la suite du choc avec dégâts
+    after = next(e for e in doc["events"] if "after_damage" in e["tags"])
+    assert "damage" in by_id[after["caused_by"]]["tags"]
+
+
+def test_events_json_1_0_complete_a_la_lecture():
+    doc = EVENTS.check({"format": "iretro.events", "version": "1.0", "events": [{"id": "e01", "kind": "start"}]})
+    assert doc["version"] == "1.0" and doc["sources"] == ["replay"]
+    e = doc["events"][0]
+    assert (e["my_reaction"], e["cost_s"], e["caused_by"], e["sources"]) == (None, None, None, ["replay"])
+
+
+def test_events_json_ancien_fait_refaire_l_extraction(tmp_path):
+    d = tmp_path / "courses" / "oulton"
+    d.mkdir(parents=True)
+    shutil.copy(DONNEES / "trace.jsonl.gz", d / "trace.jsonl.gz")
+    course_data.extraire(d, say=lambda *_: None)
+    assert course_data.is_up_to_date(d)
+    old = EVENTS.load(d)
+    old["version"] = "1.0"
+    EVENTS.path(d).write_text(json.dumps(old))
+    assert not course_data.is_up_to_date(d)
+
+
+def test_telemetrie_un_freinage_decale_de_quelques_metres_n_est_pas_une_reaction():
+    # mes autres tours freinent entre 0,500 et 0,520 du tour ; ce tour-ci 5 m plus tôt (~1 position)
+    def lap(t0, brake_from):
+        ts = [t0 + i * 0.05 for i in range(400)]                      # 20 s, de 0,45 à 0,55 du tour
+        pct = [0.45 + i * 0.00025 for i in range(400)]
+        return ts, pct, [1.0 if p >= brake_from else 0.0 for p in pct]
+    laps = [lap(100.0, 0.5), lap(200.0, 0.502), lap(300.0, 0.501), lap(400.0, 0.4985)]
+    channels = {"t": sum((x[0] for x in laps), []), "lap_pct": sum((x[1] for x in laps), []),
+                "brake": sum((x[2] for x in laps), []), "steering_deg": [0.0] * 1600}
+    usual = [(100.0, 120.0), (200.0, 220.0), (300.0, 320.0)]
+    r = reaction.telemetry_reaction(channels, 400.0, 420.0, usual, steer_deg=15.0, brake=0.3)
+    assert r["reacted"] is False
+
+
+def test_rien_de_mesurable_reaction_inconnue(monkeypatch):
+    monkeypatch.setattr(reaction, "replay_reaction", lambda *a, **k: {})
+    t = scene([(S, 2.0), (1000, 2.0)], REMI_SPINS, (400, 404))
+    doc = events.document(t)
+    (av,) = remi(doc, "avoidance")          # pas « incident proche » : on ne sait pas
+    assert av["my_reaction"] is None and av["cost_s"] is None
+
+
+# ---------------------------------------------------------------- étape 2 : le verdict d'iRacing
+
+MOI, VOISIN = 900010, 900006   # cust_id d'iRacing de Quentin et de la voiture 6 (car_idx 5)
+
+
+def verdict(**laps):
+    """Le verdict officiel d'Oulton Park, avec des tours de Quentin réécrits : verdict(q5=[...])."""
+    doc = json.loads((DONNEES / "iracing_laps.json").read_text(encoding="utf-8"))
+    me = next(d for d in doc["drivers"] if d["cust_id"] == MOI)
+    for lap in me["laps"]:
+        if f"q{lap['n']}" in laps:
+            lap["events"] = laps[f"q{lap['n']}"]
+            lap["incident"] = bool(lap["events"])
+    return doc
+
+
+@pytest.fixture(scope="module")
+def oulton():
+    return tr.load(DONNEES / "trace.jsonl.gz")
+
+
+def by_peak(doc, peak):
+    return next(e for e in doc["events"] if abs(e["peak_s"] - peak) < 0.5)
+
+
+def test_verdict_d_iracing_perte_de_controle_est_un_incident(oulton):
+    sans = events.document(oulton)
+    avec = events.document(oulton, iracing_laps=verdict())
+    assert by_peak(sans, 491.26)["kind"] == "off_track"
+    e = by_peak(avec, 491.26)     # tour 5 : iRacing note sortie de piste et perte de contrôle
+    assert e["kind"] == "incident" and e["details"]["replay_kind"] == "off_track"
+    assert e["details"]["iracing_events"] == ["off_track", "lost_control"] and "iracing" in e["sources"]
+    assert avec["sources"] == ["replay", "iracing"]
+    # tour 7 : pas de verdict pour ce tour (course non finie pour iRacing), le replay reste seul
+    assert by_peak(avec, 732.06)["kind"] == "incident" and "iracing" not in by_peak(avec, 732.06)["sources"]
+
+
+def test_verdict_d_iracing_rien_de_note_est_une_erreur(oulton):
+    e = by_peak(events.document(oulton, iracing_laps=verdict(q5=[])), 491.26)
+    assert e["kind"] == "mistake" and e["details"]["iracing_events"] == []
+
+
+def test_verdict_d_iracing_sortie_seule(oulton):
+    e = by_peak(events.document(oulton, iracing_laps=verdict(q5=["off_track"])), 491.26)
+    assert e["kind"] == "off_track" and "replay_kind" not in e["details"]
+
+
+def test_contact_note_par_iracing_des_deux_cotes(oulton):
+    # tour 4 : la voiture 6 note un contact voiture ; si iRacing en notait un pour moi aussi
+    doc = events.document(oulton, iracing_laps=verdict(q4=["car_contact"]))
+    e = by_peak(doc, 381.13)
+    assert e["kind"] == "incident" and e["my_reaction"] == "contact"
+    assert by_peak(events.document(oulton, iracing_laps=verdict()), 381.13)["my_reaction"] == "reaction"
+
+
+def test_contact_note_par_iracing_reaction_inconnue(oulton, monkeypatch):
+    monkeypatch.setattr(reaction, "replay_reaction", lambda *a, **k: {})
+    e = by_peak(events.document(oulton, iracing_laps=verdict(q4=["car_contact"])), 381.13)
+    assert e["kind"] == "incident" and e["my_reaction"] == "contact"
+
+
+def test_events_json_1_1_lu_tel_quel():
+    doc = EVENTS.check({"format": "iretro.events", "version": "1.1", "sources": ["replay"],
+                        "events": [{"id": "e01", "kind": "avoidance", "my_reaction": "reaction", "cost_s": 0.4,
+                                    "caused_by": None, "sources": ["replay"]}]})
+    assert doc["version"] == "1.1" and doc["events"][0]["my_reaction"] == "reaction"
+
+
+def test_verdict_d_une_autre_course_ignore(oulton):
+    doc = verdict()
+    doc["subsession_id"] = 1
+    assert events.document(oulton, iracing_laps=doc)["sources"] == ["replay"]
+
+
+# ---------------------------------------------------------------- étape 2 : attaque et défense par moment
+
+@pytest.fixture(scope="module")
+def oulton_analysee(tmp_path_factory):
+    """Oulton Park extraite puis analysée : l'analyse de performance recalcule events.json."""
+    from iretro import perf
+    root = tmp_path_factory.mktemp("oulton")
+    d = root / "courses" / "rf_1600_oulton_park8"
+    d.mkdir(parents=True)
+    for f in ("trace.jsonl.gz", "iracing_laps.json"):
+        shutil.copy(DONNEES / f, d / f)
+    course_data.extraire(d, say=lambda *_: None)
+    perf.analyser_dossier(d, root)
+    return EVENTS.load(d)
+
+
+def test_attaque_probable_dans_un_virage_regroupee_dans_sa_bataille(oulton_analysee):
+    doc = oulton_analysee
+    assert doc["sources"] == ["replay", "iracing", "analyse"]
+    by_id = {e["id"]: e for e in doc["events"]}
+    (att,) = [e for e in doc["events"] if e["kind"] == "attack"]
+    assert (att["lap"], att["corner"], att["confidence"]) == (2, "V1", "probable")
+    assert att["opponent"]["car_number"] == "6" and att["cost_s"] >= 0.1 and att["details"]["gap_s"] < 0.5
+    battle = next(e for e in doc["events"] if att["id"] in e["children"])
+    assert battle["kind"] == "battle" and battle["opponent"] == att["opponent"]
+    # la bataille n'a plus de rôle global : ce sont ses moments qui le disent
+    assert all(by_id[c]["kind"] in ("attack", "defense", "side_by_side") for c in battle["children"])
+    assert not {"attack", "defense"} & set(battle["tags"]) and "role" not in battle["details"]
+
+
+def test_sans_analyse_ni_attaque_ni_defense(oulton):
+    doc = events.document(oulton)
+    assert not [e for e in doc["events"] if e["kind"] in ("attack", "defense")]
+    assert all(e["confidence"] == "measured" and e["corner"] is None for e in doc["events"])
+
+
+def test_cote_a_cote():
+    cars = [simulate.Car("Léo Leader", "1", [(S, 0.0), (1000, 0.0)]),
+            simulate.Car("Moi", "42", [(S, 2.0), (1000, 2.0)]),
+            simulate.Car("Rémi Gros", "3", [(S, 3.0), (300, 3.0), (310, 2.05), (320, 2.05), (330, 3.0), (1000, 3.0)]),
+            simulate.Car("Inès Faure", "66", [(S, 60.0), (1000, 60.0)])]
+    header, rows = simulate.generate(simulate.Scenario(cars=cars, player=1, start_s=S))
+    doc = events.document(tr.from_rows(header, rows))
+    (sbs,) = [e for e in doc["events"] if e["kind"] == "side_by_side"]
+    assert sbs["opponent"]["car_idx"] == 2 and 300 < sbs["start_s"] < sbs["end_s"] < 335
+    assert sbs["details"]["min_gap_s"] <= 0.1
+
+
+def test_events_json_1_2_complete_a_la_lecture():
+    doc = EVENTS.check({"format": "iretro.events", "version": "1.2", "sources": ["replay"],
+                        "events": [{"id": "e01", "kind": "battle", "my_reaction": None, "cost_s": None,
+                                    "caused_by": None, "sources": ["replay"]}]})
+    e = doc["events"][0]
+    assert (e["corner"], e["confidence"], e["children"]) == (None, "measured", [])
+
+
+def test_recalcul_sans_trace_ou_en_echec(tmp_path):
+    assert events.refresh(tmp_path, say=lambda *_: None) is False
+    (tmp_path / "trace.jsonl.gz").write_bytes(b"abime")
+    said = []
+    assert events.refresh(tmp_path, say=said.append) is False and said
+
+
+def test_analyse_plus_recente_que_les_evenements_fait_refaire_l_extraction(tmp_path):
+    import os
+    d = tmp_path / "courses" / "oulton"
+    d.mkdir(parents=True)
+    shutil.copy(DONNEES / "trace.jsonl.gz", d / "trace.jsonl.gz")
+    course_data.extraire(d, say=lambda *_: None)
+    assert course_data.is_up_to_date(d)
+    (d / "analyse.json").write_text("{}")   # recalcul des événements raté après l'analyse
+    t = EVENTS.path(d).stat().st_mtime + 5
+    os.utime(d / "analyse.json", (t, t))
+    assert not course_data.is_up_to_date(d)
+
+
+# ---------------------------------------------------------------- étape 2 : tours à l'air libre
+
+def test_tours_a_l_air_libre_oulton(oulton):
+    laps = {lap["n"]: lap for lap in events.document(oulton)["laps"]}
+    assert laps[1]["clear_air"] is None and laps[1]["first_lap"]          # le départ ne compte pas
+    assert [laps[n]["clear_air"] for n in (2, 3, 4, 5, 6)] == [False, False, False, False, True]
+    assert laps[2]["disturbed_share"] == 1.0 and laps[6]["disturbed_share"] == 0.0
+    assert laps[2]["pressing"] and laps[2]["pressing_share"] == 1.0       # collé à la n°6 au tour 2
+
+
+def test_air_libre_course_sans_histoire_et_attarde():
+    sc = simulate.clean_scenario()        # voitures espacées de 6 s
+    header, rows = simulate.generate(sc)
+    laps = events.document(tr.from_rows(header, rows))["laps"]
+    assert all(lap["clear_air"] for lap in laps if lap["n"] > 1)
+    # un attardé (un tour de retard, 10 s devant moi en piste) ralentit au tour 3 : je le rattrape,
+    # je le passe, il finit 10 s derrière. Ce tour-là seulement n'est plus à l'air libre.
+    lap = 12.0 + 90.0
+    sc.cars.append(simulate.Car("Attardé", "77", [(S, lap - 10), (200, lap - 10), (230, lap - 0.5), (240, lap - 0.5),
+                                                  (260, lap + 10), (1000, lap + 10)]))
+    header, rows = simulate.generate(sc)
+    laps = {x["n"]: x for x in events.document(tr.from_rows(header, rows))["laps"]}
+    assert laps[3]["clear_air"] is False and 0 < laps[3]["disturbed_share"] < 1
+    assert all(laps[n]["clear_air"] for n in (2, 4, 5))
+    assert not laps[3]["pressing"]   # un attardé ne met pas la pression : ce n'est pas ma voisine en course
+
+
+def test_tour_avec_arret_au_stand_pas_juge():
+    cars = [simulate.Car("Léo Leader", "1", [(S, 0.0), (1000, 0.0)]),
+            simulate.Car("Moi", "42", [(S, 20.0), (395, 20.0), (425, 45.0), (1000, 45.0)], pit=[(395, 425)])]
+    header, rows = simulate.generate(simulate.Scenario(cars=cars, player=1, start_s=S))
+    pit = [lap for lap in events.document(tr.from_rows(header, rows))["laps"] if lap["pit"]]
+    assert pit and all(lap["clear_air"] is None for lap in pit)
+
+
+def test_events_json_1_3_sans_tours():
+    doc = EVENTS.check({"format": "iretro.events", "version": "1.3", "sources": ["replay"], "events": []})
+    assert doc["laps"] is None
+
+
+def test_tours_sans_passage_de_ligne_connu_pas_donnes():
+    from iretro.events import laps as lap_view
+    cars = [simulate.Car("Léo Leader", "1", [(S, 0.0), (1000, 0.0)]),
+            simulate.Car("Moi", "42", [(S, 6.0), (1000, 6.0)], absent=[(150, 260)])]   # trou de 110 s
+    header, rows = simulate.generate(simulate.Scenario(cars=cars, player=1, start_s=S))
+    t = tr.from_rows(header, rows)
+    laps = lap_view.my_laps(t, events.find_race(t))
+    assert all(80 < lap["end_s"] - lap["start_s"] < 100 for lap in laps)   # jamais deux tours comptés pour un
+    assert [lap["first_lap"] for lap in laps].count(True) == 1 and laps[0]["first_lap"]
+
+
+# ---------------------------------------------------------------- étape 2 : ce qui compte comme dépassement
+
+def test_place_gagnee_sans_reaction_pas_un_depassement_ordinaire():
+    doc = events.document(scene([(S, 2.0), (1000, 2.0)], REMI_SPINS, (400, 404)))
+    (over,) = remi(doc, "overtake")
+    assert over["my_reaction"] == "none" and over["counted"] is False    # en gris là où c'est pertinent
+
+
+def test_ce_qui_compte_comme_depassement(oulton):
+    doc = events.document(oulton)
+    passes = [e for e in doc["events"] if e["kind"] in ("overtake", "overtaken")]
+    # tour 4 : place gagnée en évitant la n°6 (montrée dans l'esquive) ; tour 5 : places perdues pendant ma sortie
+    assert passes and all(e["counted"] is False for e in passes)
+    assert all(e["counted"] is None for e in doc["events"] if e["kind"] not in ("overtake", "overtaken"))
+    header, rows = simulate.generate(simulate.demo_scenario())
+    demo = events.document(tr.from_rows(header, rows))
+    clean = [e for e in demo["events"] if e["kind"] in ("overtake", "overtaken") and e["counted"]]
+    assert {(e["kind"], e["opponent"]["car_idx"]) for e in clean} == {("overtake", 3), ("overtake", 5), ("overtaken", 6)}
+
+
+def test_events_json_1_4_sans_counted():
+    doc = EVENTS.check({"format": "iretro.events", "version": "1.4", "sources": ["replay"], "laps": [],
+                        "events": [{"id": "e01", "kind": "overtake"}]})
+    assert doc["events"][0]["counted"] is None
+
+
+def test_place_perdue_pendant_que_j_evite_un_incident():
+    # Rémi part à la faute devant moi, je lève le pied (0,9 s perdues) et Inès, collée derrière, me passe
+    me = [(S, 2.0), (400.5, 2.0), (404.5, 2.9), (1000, 2.9)]
+    cars = [simulate.Car("Léo Leader", "1", [(S, 0.0), (1000, 0.0)]),
+            simulate.Car("Moi", "42", me),
+            simulate.Car("Rémi Gros", "3", REMI_SPINS, off_track=[(400, 404)]),
+            simulate.Car("Inès Faure", "66", [(S, 2.6), (400.5, 2.6), (404.5, 2.6), (1000, 2.6)])]
+    header, rows = simulate.generate(simulate.Scenario(cars=cars, player=1, start_s=S))
+    doc = events.document(tr.from_rows(header, rows))
+    (av,) = remi(doc, "avoidance")
+    (lost,) = [e for e in doc["events"] if e["kind"] == "overtaken" and e["opponent"]["car_idx"] == 3]
+    assert lost["caused_by"] == av["id"] and lost["counted"] is False

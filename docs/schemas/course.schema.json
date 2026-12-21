@@ -1,0 +1,1325 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retrospectives/docs/schemas/course.schema.json",
+  "title": "Données d'une course (course.json)",
+  "description": "Écrit par l'extraction (iretro.course_data). Voir docs/format-course.md. Temps en secondes de session, chemins relatifs à iRacingRetro/, null = inconnu.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "iretro.course"
+    },
+    "version": {
+      "type": [
+        "string",
+        "integer"
+      ],
+      "description": "« majeur.mineur » ; version courante 1.3, toute 1.x se lit"
+    },
+    "id": {
+      "type": "string"
+    },
+    "iracing": {
+      "$ref": "#/$defs/iracing"
+    },
+    "date": {
+      "type": "string"
+    },
+    "extraction": {
+      "type": "object",
+      "properties": {
+        "le": {
+          "type": "string"
+        },
+        "outil": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "detection_version": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ]
+        },
+        "lecture_trace": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      }
+    },
+    "circuit": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "nom": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ]
+        },
+        "nom_affiche": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ]
+        },
+        "configuration": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ]
+        },
+        "longueur_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ville": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ]
+        },
+        "pays": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ]
+        },
+        "virages": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "voiture": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "nom": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ]
+        },
+        "nom_court": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ]
+        },
+        "chemin": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ]
+        },
+        "classe_id": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "classe": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "serie": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "saison_id": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "semaine": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "ligue_id": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    },
+    "session": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "subsession_id": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "num_session_course": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "tours_prevus": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "depart": {
+          "enum": [
+            "arrêté",
+            "lancé",
+            null
+          ]
+        },
+        "version_simulateur": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "en_jeu": {
+      "type": "object"
+    },
+    "conditions": {
+      "type": "object"
+    },
+    "plateau": {
+      "type": "object",
+      "properties": {
+        "partants": {
+          "type": "integer"
+        },
+        "sof_estime": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "split": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "nb_splits": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    },
+    "cles": {
+      "type": "object",
+      "properties": {
+        "week_end": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "combo": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "pilote": {
+      "type": "object",
+      "properties": {
+        "car_idx": {
+          "type": "integer"
+        },
+        "nom": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ]
+        },
+        "numero": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "user_id": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "irating": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "licence": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "car_idx"
+      ]
+    },
+    "resultat": {
+      "type": "object",
+      "properties": {
+        "grille": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "arrivee": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "places_gagnees": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "tours": {
+          "type": "integer"
+        },
+        "tours_course": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "incidents": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "meilleur_tour_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tour_moyen_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "regularite_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tour_theorique_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "meilleur_tour_course_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ecart_meilleur_tour_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ecart_meilleur_tour_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "meilleur_tour_moyen_course_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ecart_tour_moyen_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ecart_tour_moyen_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "grille",
+        "arrivee"
+      ]
+    },
+    "chrono": {
+      "type": "object",
+      "properties": {
+        "depart_s": {
+          "type": "number"
+        },
+        "damier_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fin_trace_s": {
+          "type": "number"
+        },
+        "tour_reference_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "depart_s"
+      ]
+    },
+    "secteurs": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "debuts_pct": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        }
+      },
+      "required": [
+        "debuts_pct"
+      ]
+    },
+    "voitures": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/voiture"
+      }
+    },
+    "moments": {
+      "type": "array",
+      "items": {
+        "allOf": [
+          {
+            "$ref": "#/$defs/moment"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "retenu": {
+                "type": "boolean"
+              },
+              "clip": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "retenu"
+            ]
+          }
+        ]
+      }
+    },
+    "clips": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "moments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "debut_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "fin_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "duree_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "score": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cameras": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from_s": {
+                  "type": "number"
+                },
+                "to_s": {
+                  "type": "number"
+                },
+                "role": {
+                  "type": "string"
+                },
+                "group": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "from_s",
+                "to_s",
+                "role"
+              ]
+            }
+          },
+          "ralentis": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from_s": {
+                  "type": "number"
+                },
+                "to_s": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "from_s",
+                "to_s"
+              ]
+            }
+          },
+          "fichier": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "video_debut_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "fichier",
+          "video_debut_s"
+        ]
+      }
+    },
+    "videos": {
+      "type": "object",
+      "properties": {
+        "retrospective": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "fichier": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "fichier"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "course_entiere": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "fichier": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "video_debut_s": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "video_fin_s": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "camera": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "segments": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "fichier": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "video_debut_s": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "video_fin_s": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "fichier",
+                      "video_debut_s"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "fichier",
+                "video_debut_s"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "retrospective",
+        "course_entiere"
+      ]
+    },
+    "replay": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "fichier": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "archive": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sha256": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "taille": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "fichiers": {
+      "type": "object",
+      "properties": {
+        "trace": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "moments": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "positions": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "circuit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "iracing_laps": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "depuis 1.3 : verdict d'iRacing utilisé (iracing_laps.json), null s'il n'y en a pas"
+        }
+      }
+    },
+    "incidents_replay": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "t": {
+            "type": "number"
+          },
+          "car_idx": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "t"
+        ]
+      }
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "id",
+    "date",
+    "circuit",
+    "voiture",
+    "pilote",
+    "resultat",
+    "chrono",
+    "voitures",
+    "moments",
+    "clips",
+    "videos"
+  ],
+  "$defs": {
+    "iracing": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "enum": [
+            "WeekendInfo",
+            "installation",
+            null
+          ]
+        },
+        "build": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sdk": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "source",
+        "build",
+        "sdk"
+      ]
+    },
+    "tour": {
+      "type": "object",
+      "properties": {
+        "n": {
+          "type": "integer"
+        },
+        "debut_s": {
+          "type": "number"
+        },
+        "fin_s": {
+          "type": "number"
+        },
+        "temps_s": {
+          "type": "number"
+        },
+        "temps_officiel_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "secteurs_s": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "position": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "stand": {
+          "type": "boolean"
+        },
+        "hors_piste": {
+          "type": "boolean",
+          "description": "relevé du replay : la voiture a été vue hors piste au moins une fois sur le tour"
+        },
+        "premier_tour": {
+          "type": "boolean"
+        },
+        "propre": {
+          "type": "boolean",
+          "description": "tour qui compte : ni premier tour, ni stand, ni chrono manquant, et compté par iRacing (voir clean_source)"
+        },
+        "incident_events": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string",
+            "enum": [
+              "off_track",
+              "contact",
+              "car_contact",
+              "lost_control"
+            ]
+          },
+          "description": "depuis 1.3 : incidents notés par iRacing sur ce tour (même à 0x), [] s'il n'en a noté aucun ; null sans le verdict d'iRacing (iracing_laps.json)"
+        },
+        "clean_source": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "iracing",
+            "best_lap",
+            "replay",
+            null
+          ],
+          "description": "depuis 1.3 : d'où vient le jugement de « propre » : iracing (verdict tour par tour d'iRacing), best_lap (le meilleur tour d'iRacing a retenu ou écarté ce tour), replay (relevé hors piste dans le replay, à défaut) ; null dans un fichier plus ancien"
+        }
+      },
+      "required": [
+        "n",
+        "debut_s",
+        "fin_s",
+        "temps_s",
+        "propre"
+      ]
+    },
+    "resume": {
+      "type": "object",
+      "properties": {
+        "tours": {
+          "type": "integer"
+        },
+        "tours_propres": {
+          "type": "integer"
+        },
+        "meilleur_tour_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "meilleur_tour_n": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "tour_moyen_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tour_median_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "regularite_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "meilleurs_secteurs_s": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "tour_theorique_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "tours",
+        "tours_propres"
+      ]
+    },
+    "voiture": {
+      "type": "object",
+      "properties": {
+        "car_idx": {
+          "type": "integer"
+        },
+        "nom": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ]
+        },
+        "numero": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "user_id": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "equipe": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ]
+        },
+        "voiture": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ]
+        },
+        "voiture_id": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "classe": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ]
+        },
+        "classe_id": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "irating": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "licence": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ]
+        },
+        "grille": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "arrivee": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "arrivee_officielle": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "arrivee_classe_officielle": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "incidents": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "abandon": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "damier_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tours": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tour"
+          }
+        },
+        "resume": {
+          "$ref": "#/$defs/resume"
+        },
+        "unfinished_lap": {
+          "description": "Tour commencé mais jamais terminé (arrêt, abandon, déconnexion, fin du replay) ; null si la voiture a pris le damier. Hors de tours et des résumés. Depuis 1.2.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/unfinished_lap"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "car_idx",
+        "tours",
+        "resume"
+      ]
+    },
+    "moment": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "start_s": {
+          "type": "number"
+        },
+        "end_s": {
+          "type": "number"
+        },
+        "peak_s": {
+          "type": "number"
+        },
+        "lap": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "score": {
+          "type": "integer"
+        },
+        "camera": {
+          "type": "object",
+          "properties": {
+            "role": {
+              "type": "string"
+            },
+            "group": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "car_idx": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "car_number": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "role"
+          ]
+        },
+        "opponent": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "car_idx": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "integer",
+                    "null"
+                  ]
+                },
+                "car_number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "car_idx"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "position_before": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "position_after": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "slow_motion": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "from_s": {
+                "type": "number"
+              },
+              "to_s": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "from_s",
+              "to_s"
+            ]
+          }
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "details": {
+          "type": "object"
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "start_s",
+        "end_s",
+        "peak_s",
+        "score"
+      ]
+    },
+    "unfinished_lap": {
+      "type": "object",
+      "properties": {
+        "n": {
+          "type": "integer",
+          "description": "Numéro du tour inachevé"
+        },
+        "start_s": {
+          "type": "number",
+          "description": "Passage de la ligne précédente (ou départ), temps de session"
+        },
+        "end_s": {
+          "type": "number",
+          "description": "Dernière fois que la voiture est vue sur ce tour"
+        },
+        "distance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Part du tour parcourue, au plus loin"
+        },
+        "position": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "pit": {
+          "type": "boolean"
+        },
+        "off_track": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "n",
+        "start_s",
+        "end_s",
+        "distance",
+        "position",
+        "pit",
+        "off_track"
+      ]
+    }
+  }
+}

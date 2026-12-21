@@ -1,0 +1,91 @@
+# Plan de montage (`plan.json`)
+
+Le plan de montage fait le lien entre la détection des moments forts, la capture et le montage :
+
+1. la **détection** lit le replay en accéléré et écrit la liste des moments (type, début, fin, données d'overlay) ;
+2. la **capture** enregistre un clip vidéo par moment (avec un peu de marge avant et après) et note le temps de session au début du clip (`clip_debut_session_s`) ;
+3. le **montage** (`python -m iretro.montage plan.json`) découpe, incruste l'overlay, applique les ralentis et assemble.
+
+Tous les temps sont en **secondes de session iRacing** (`SessionTime` du SDK), sauf mention contraire. C'est la même horloge que celle des données du replay, ce qui évite toute conversion entre détection et montage.
+
+## Exemple
+
+```json
+{
+  "version": 1,
+  "course": {"serie": "GT3 Fixed", "circuit": "Spa", "date": "2026-12-19", "tours_total": 12},
+  "moments": [
+    {
+      "type": "depassement_fait",
+      "titre": "Dépassement sur M. Leroy",
+      "clip": "clips/m02.mp4",
+      "clip_debut_session_s": 412.0,
+      "debut_s": 414.0,
+      "fin_s": 427.0,
+      "note": "Il perdait 0,4 s par tour depuis 3 tours",
+      "ralentis": [{"debut_s": 420.5, "fin_s": 422.5, "facteur": 0.5}],
+      "donnees": [
+        {"t": 414.0, "position": 6, "tour": 4, "ecart_devant_s": 0.4, "devant": "M. Leroy",
+         "ecart_derriere_s": 1.6, "derriere": "J. Dupont"},
+        {"t": 421.5, "position": 5, "tour": 4, "ecart_devant_s": 2.1, "devant": "A. Martin",
+         "ecart_derriere_s": 0.1, "derriere": "M. Leroy"}
+      ]
+    }
+  ]
+}
+```
+
+Un plan complet de démonstration : `python -m iretro.montage_demo DOSSIER` (clips factices compris).
+
+## Champs
+
+### `course` (facultatif)
+
+| Champ | Rôle |
+|---|---|
+| `tours_total` | Affiché à côté du tour en cours (« Tour 4/12 »). |
+| `serie`, `circuit`, `date` | Titre du fichier vidéo (métadonnées). Tout autre champ est ignoré, et peut servir à l'historique. |
+
+### `moments` (obligatoire, dans l'ordre de la vidéo)
+
+| Champ | Obligatoire | Rôle |
+|---|---|---|
+| `clip` | oui | Vidéo capturée, chemin absolu ou relatif au plan. N'importe quelle résolution : elle est remise au format de sortie (bandes noires si le ratio diffère). Un clip sans son reçoit un silence. |
+| `type` | non | `depart`, `depassement_fait`, `depassement_subi`, `bataille`, `defense`, `incident`, `incident_evite`, `sortie_piste`, `dernier_tour`, `arrivee`, `meilleur_tour`, `sortie_stand`. Donne le titre par défaut. |
+| `titre` | non | Bandeau affiché 4 s au début du moment, et nom du chapitre. |
+| `clip_debut_session_s` | non | Temps de session de la première image du clip. Par défaut : `debut_s` (le clip commence pile au moment). |
+| `debut_s`, `fin_s` | non | Partie du clip à garder. Par défaut : tout le clip. |
+| `ralentis` | non | Liste de `{debut_s, fin_s, facteur}`, facteur entre 0,1 et 1 (0,5 = deux fois plus lent). À réserver aux contacts et arrivées serrées, comme le veut la spécification. |
+| `note` | non | Ligne de contexte sous le titre (ex. rythme de l'adversaire). |
+| `donnees` | non | Échantillons d'overlay, voir ci-dessous. |
+
+### `donnees` : échantillons d'overlay
+
+Chaque échantillon vaut jusqu'au suivant ; il suffit d'en écrire un quand une valeur change (écrire tous les échantillons à 10 Hz fonctionne aussi, le texte n'est redessiné que s'il change à l'arrondi près). Tous les champs sauf `t` sont facultatifs : ce qui manque n'est pas affiché.
+
+| Champ | Affichage |
+|---|---|
+| `t` | Temps de session de l'échantillon. |
+| `position`, `tour` | Encadré en bas à gauche : « P5  Tour 4/12 ». Quand la position change, l'encadré clignote en vert (gain) ou en rouge (perte). |
+| `ecart_devant_s`, `devant` | « Devant M. Leroy  0,4 s ». |
+| `ecart_derriere_s`, `derriere` | « Derrière J. Dupont  1,6 s ». |
+
+## Rendu
+
+- Taille : par défaut celle des captures, sans recadrage (1280 × 1024 avec l'écran 5:4 actuel ; format accepté pour l'instant). Un clip d'une autre taille reçoit des bandes noires. `--resolution 1080p` ou `1440p` produit du 16:9, avec des bandes noires sur les côtés pour une capture 5:4.
+- 60 images par seconde.
+- Fondu enchaîné de 0,5 s entre deux moments (`--fondu 0` pour des coupes sèches).
+- Un chapitre par moment dans le MP4 (VLC et la plupart des lecteurs permettent de sauter d'un moment à l'autre).
+- Son : celui des clips (moteur, spotter s'il est capturé), pas de musique, conformément à la spécification. Pendant un ralenti, le son est étiré sans changer de hauteur.
+- Encodage : NVENC (carte NVIDIA) si disponible, sinon x264 sur le processeur.
+
+## Depuis la détection
+
+`python -m iretro.plan_montage moments.json CLIPS [--monter]` écrit `CLIPS/plan.json` à partir de la sortie de la détection (`docs/moments-forts.md`) :
+
+- une entrée par **clip** de la détection, dans l'ordre de la course ; le fichier est `CLIPS/<id>.mp4` (`c01.mp4`...) ;
+- si la capture écrit `CLIPS/captures.json` (`{"c01": {"fichier": "c01.mp4", "debut_s": 93.85}}`), `debut_s` donne le temps de session réel de la première image ; sinon on suppose que le clip commence à `start_s` ;
+- un bandeau par moment du clip (`label` en titre, `description` en note), à son `start_s` ;
+- `slow_motion` du clip devient des ralentis ×0,5 ;
+- `overlay` du clip devient `donnees` (position, tour, écarts et noms) ; à défaut, `position_before` et `position_after` des moments ;
+- `race.laps` donne le nombre de tours. Un clip absent est sauté avec un avertissement.

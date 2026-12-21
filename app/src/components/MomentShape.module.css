@@ -1,0 +1,17 @@
+.shape {
+  --tone: var(--color-text);
+  width: 14px;
+  height: 13px;
+  background: var(--tone);
+}
+
+.shape[data-kind='overtake'] { --tone: var(--color-gain); }
+.shape[data-kind='overtaken'],
+.shape[data-kind='mistake'] { --tone: var(--color-incident); }
+.shape[data-kind='other'] { --tone: var(--color-text-muted); }
+
+.shape[data-shape='up'] { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.shape[data-shape='down'] { clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.shape[data-shape='diamond'] { width: 14px; height: 14px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.shape[data-shape='square'] { width: 11px; height: 11px; }
+

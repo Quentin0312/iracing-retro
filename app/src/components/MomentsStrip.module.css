@@ -1,0 +1,81 @@
+/* Posé en bas de l'image, en semi-transparence : la course reste visible derrière. */
+.strip {
+  position: relative;
+  flex: none;
+  background: linear-gradient(to top, var(--color-video-panel), transparent);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.mark {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+.mark:hover {
+  background: var(--color-surface-hover);
+}
+
+.count {
+  margin-left: 3px;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* La bataille : un trait de 4 px dans une zone de clic de 8 px. */
+.bar {
+  position: absolute;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.bar::after {
+  position: absolute;
+  /* 1 px d'écart entre deux batailles qui se suivent : elles ne se lisent pas comme une barre de progression. */
+  inset: 2px 1px;
+  border-radius: 3px;
+  background: var(--color-battle);
+  content: '';
+}
+
+.bar:hover::after {
+  background: var(--color-border-strong);
+}
+
+.mark[data-selected='true'],
+.bar[data-selected='true'] {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+/* L'instant montré : le même trait blanc que dans la frise. */
+.now {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--color-text);
+  pointer-events: none;
+}
+
+.join {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--color-text-muted);
+  opacity: 0.4;
+  pointer-events: none;
+}

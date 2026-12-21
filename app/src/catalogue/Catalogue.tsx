@@ -1,0 +1,498 @@
+// Catalogue des composants : chaque brique de l'appli avec des données inventées.
+// Page des développeurs (adresse #/catalogue), photographiée par les tests visuels en 1280 × 1024
+// et 1920 × 1080. Un nouveau composant ou une nouvelle variante s'ajoute ici.
+import { useState } from 'react';
+import {
+  AppShell,
+  LapSpread,
+  PassageList,
+  VideoDialog,
+  Button,
+  Card,
+  Chart,
+  Checkbox,
+  ConfirmDialog,
+  DataTable,
+  EmptyState,
+  GapText,
+  Grid,
+  Inline,
+  LapTimeText,
+  Legend,
+  MomentsTimeline,
+  PageHeader,
+  PeriodSelect,
+  PlacesText,
+  PositionChange,
+  PositionChart,
+  ProgressBar,
+  RaceCard,
+  RaceCardGrid,
+  Section,
+  SegmentedControl,
+  Select,
+  Stat,
+  StatRow,
+  TrackMap,
+  VideoOverlay,
+  VideoPlayer,
+  type Column,
+} from '@/components';
+import { formatDate, formatDateTime, formatGap, formatLapTime, formatNumber, formatSeconds, gapTone } from '@/lib/format';
+import type { Period } from '@/lib/period';
+import {
+  gapToBest,
+  lapTimes,
+  myAverageLap,
+  NOW,
+  positions,
+  races,
+  timelineItems,
+  timelineTicks,
+  trackCars,
+  trackPoints,
+  winnerAverageLap,
+  type RaceRow,
+} from './data';
+
+const COMBOS = [
+  { id: 'all', label: 'Toutes mes courses' },
+  { id: 'oulton', label: 'Oulton Park · BMW M4 GT3' },
+] as const;
+
+const raceColumns: readonly Column<RaceRow>[] = [
+  { id: 'date', header: 'Date', cell: (race) => formatDate(race.date) },
+  { id: 'track', header: 'Circuit', cell: (race) => race.track },
+  { id: 'car', header: 'Voiture', cell: (race) => race.car },
+  { id: 'positions', header: 'Départ et arrivée', numeric: true, cell: (race) => <PositionChange start={race.start} finish={race.finish} /> },
+  { id: 'best', header: 'Mon meilleur tour', numeric: true, cell: (race) => formatLapTime(race.bestLap) },
+  {
+    id: 'gap',
+    header: 'Écart au meilleur de la course',
+    info: 'Mon meilleur tour comparé au meilleur tour de la course, tous pilotes confondus.',
+    numeric: true,
+    cell: (race) => <GapText seconds={race.gapToBest} />,
+  },
+  { id: 'moments', header: 'Moments forts', numeric: true, cell: (race) => formatNumber(race.moments) },
+];
+
+const cleanLaps = lapTimes.filter((lap) => lap.x !== 1 && lap.x !== 5);
+const cleanAverage = cleanLaps.reduce((sum, lap) => sum + lap.y, 0) / cleanLaps.length;
+
+export function Catalogue() {
+  const [period, setPeriod] = useState<Period>('month');
+  const [combo, setCombo] = useState<(typeof COMBOS)[number]['id']>('all');
+  const [shutdown, setShutdown] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [confirmingPlain, setConfirmingPlain] = useState(false);
+  const [opened, setOpened] = useState<string | null>(null);
+  const [dialog, setDialog] = useState(false);
+  const [moment, setMoment] = useState<string>('m6');
+  const [video, setVideo] = useState<'summary' | 'full'>('summary');
+
+  return (
+    <AppShell
+      name="Rétro iRacing"
+      items={[{ id: 'catalogue', label: 'Catalogue' }]}
+      current="catalogue"
+      onNavigate={() => undefined}
+    >
+      <PageHeader
+        context="Données inventées"
+        title="Catalogue des composants"
+        filters={
+          <>
+            <Select label="Circuit et voiture" options={COMBOS} value={combo} onChange={setCombo} />
+            <PeriodSelect value={period} onChange={setPeriod} />
+          </>
+        }
+      />
+
+      <Section title="Chiffres clés" subtitle="Stat et GapText dans une carte ; StatRow pour l'en-tête d'une course">
+        <StatRow>
+          <Stat label="Départ" value="P3" />
+          <Stat label="Arrivée" value="P5" detail="P2 sur la ligne" />
+          <Stat label="Tours" value="7" />
+          <Stat label="Partants" value="11" />
+        </StatRow>
+        <Grid columns={3}>
+          <Card
+            title="Écart au meilleur de la course"
+            info="Mon meilleur tour comparé au meilleur tour de la course, tous pilotes confondus."
+            level={3}
+          >
+            <Stat
+              label="Dernière course, Oulton Park"
+              value={formatGap(0.37)}
+              tone={gapTone(0.37)}
+              size="lg"
+              detail={
+                <>
+                  <GapText seconds={-0.84} /> depuis le 8 novembre
+                </>
+              }
+            />
+          </Card>
+          <Card title="Mon meilleur tour" level={3}>
+            <Stat label="Tour 9 sur 15" value={formatLapTime(91.842)} size="lg" detail="Tour théorique : 1:31.240" />
+          </Card>
+          <Card title="Virage 4" info="Mon temps moyen dans le virage comparé à mon meilleur passage." level={3}>
+            <Stat label="Par tour, face à mon meilleur passage" value={formatGap(0.25)} tone={gapTone(0.25)} size="lg" detail="15 passages" />
+          </Card>
+        </Grid>
+      </Section>
+
+      <Section title="Graphiques" subtitle="un seul composant, Chart">
+        <Grid columns={2}>
+          <Card title="Mon écart au meilleur tour, course par course" level={3}>
+            <Chart
+              title="Mon écart au meilleur tour, course par course"
+              hideTitle
+              x={{ kind: 'time', period, end: NOW }}
+              y={{ unit: 's', format: (v) => formatNumber(v, 1), formatValue: (v) => formatSeconds(v), includeZero: true }}
+              series={[{ id: 'me', name: 'Moi', points: gapToBest }]}
+            />
+          </Card>
+          <Card title="Mon tour moyen face au vainqueur" info="Tours propres seulement : sans incident, sans arrêt au stand." level={3}>
+            <Chart
+              title="Mon tour moyen face au vainqueur"
+              hideTitle
+              x={{ kind: 'time', period, end: NOW }}
+              y={{ unit: 'min:s', format: (v) => formatLapTime(v, 1), formatValue: (v) => formatLapTime(v) }}
+              series={[
+                { id: 'me', name: 'Moi', tone: 'main', points: myAverageLap },
+                { id: 'winner', name: 'Vainqueur', tone: 'blue', points: winnerAverageLap },
+              ]}
+              pointMeaning="1 point = 1 course"
+            />
+          </Card>
+          <Card title="Mes temps au tour" level={3}>
+            <Chart
+              title="Mes temps au tour"
+              hideTitle
+              x={{ kind: 'number', label: 'Tour' }}
+              y={{ unit: 'min:s', format: (v) => formatLapTime(v, 1), formatValue: (v) => formatLapTime(v) }}
+              series={[{ id: 'me', name: 'Moi', points: lapTimes }]}
+              references={[{ y: cleanAverage, label: 'Ma moyenne sur les tours propres' }]}
+            />
+          </Card>
+          <Card title="Sans données" level={3}>
+            <Chart
+              title="Sans données"
+              hideTitle
+              x={{ kind: 'time', period, end: NOW }}
+              y={{ label: 'iRating', unit: 'points', format: (v) => formatNumber(v), integer: true }}
+              series={[{ id: 'me', name: 'Moi', points: [] }]}
+              empty="Aucune course sur cette période."
+            />
+          </Card>
+        </Grid>
+      </Section>
+
+      <Section title="Tableau" subtitle="DataTable">
+        <Card title="Mes courses" level={3} action={opened ? `Course ouverte : ${opened}` : undefined}>
+          <DataTable
+            caption="Mes dernières courses, la plus récente en haut"
+            columns={raceColumns}
+            rows={races}
+            rowKey={(race) => race.id}
+            onRowClick={(race) => setOpened(`${race.track}, ${formatDate(race.date)}`)}
+            rowActionLabel={(race) => `Ouvrir la course ${race.track} du ${formatDate(race.date)}`}
+          />
+        </Card>
+      </Section>
+
+
+      <Section title="Mes courses" subtitle="RaceCard dans RaceCardGrid ; arrivée en vert si j’ai gagné des places">
+        <RaceCardGrid>
+          {[races[0], races[2], races[4]].flatMap((race) => (race ? [race] : [])).map((race) => (
+            <RaceCard
+              key={race.id}
+              track={race.track}
+              car={race.car}
+              when={formatDateTime(race.date)}
+              start={race.start}
+              finish={race.finish}
+              moments={race.moments}
+              thumbnail={null}
+              figures={[
+                { label: 'Mon meilleur tour', value: formatLapTime(race.bestLap) },
+                {
+                  label: 'Écart au meilleur tour',
+                  value: <GapText seconds={race.gapToBest} />,
+                  info: 'Mon meilleur tour comparé au meilleur tour de la course, pilotes de ma classe.',
+                },
+              ]}
+              onOpen={() => setOpened(`${race.track}, ${formatDate(race.date)}`)}
+            />
+          ))}
+        </RaceCardGrid>
+      </Section>
+
+      <Section title="Une course" subtitle="VideoPlayer, MomentsTimeline, TrackMap, PositionChart, Legend">
+        <VideoPlayer
+          label="Résumé de la course"
+          // Une vidéo d'exemple sans fichier : l'image reste noire, le bandeau Mes moments se voit.
+          segments={[{ src: 'about:blank', videoStart: 0, from: -5, to: 1420 }]}
+          onTime={() => undefined}
+          moments={{ items: timelineItems, selected: moment, onSelect: (item) => setMoment(item.id) }}
+          empty="Pas de résumé pour cette course."
+          controls={
+            <SegmentedControl
+              label="Vidéo"
+              options={[
+                { id: 'summary', label: 'Résumé' },
+                { id: 'full', label: 'Course entière' },
+              ]}
+              value={video}
+              onChange={setVideo}
+            />
+          }
+          overlay={
+            <VideoOverlay
+              ahead={{ position: 'P4', name: 'Lindqvist', gap: '0,42\u00a0s' }}
+              me={{ position: 'P5', name: 'Moi' }}
+              behind={{ position: 'P6', name: 'Keller', gap: '0,30\u00a0s' }}
+              lap={{ value: 'Tour 7', total: '15' }}
+              moment="Je dépasse Keller, P6 à P5"
+            />
+          }
+        />
+        <Card
+          title="Mes moments"
+          level={3}
+          action={
+            <Legend
+              items={[
+                { label: 'je dépasse', marker: 'up', tone: 'gain' },
+                { label: 'je suis dépassé', marker: 'down', tone: 'loss' },
+                { label: 'erreur', marker: 'diamond', tone: 'loss' },
+                { label: 'départ, arrivée', marker: 'square', tone: 'neutral' },
+                { label: 'bataille', marker: 'bar', tone: 'neutral' },
+              ]}
+            />
+          }
+        >
+          <MomentsTimeline
+            items={timelineItems}
+            ticks={timelineTicks}
+            range={[-5, 1420]}
+            now={580}
+            selected={moment}
+            onSelect={(item) => setMoment(item.id)}
+          />
+        </Card>
+        <Grid columns={3}>
+          <Card
+            title="Position sur le circuit"
+            level={3}
+            action={
+              <Legend
+                items={[
+                  { label: 'moi', marker: 'circle', tone: 'neutral' },
+                  { label: 'autres voitures', marker: 'dot', tone: 'muted' },
+                ]}
+              />
+            }
+          >
+            <TrackMap points={trackPoints} cars={trackCars} label="Carte du circuit, ma voiture en P5" />
+          </Card>
+          <Card title="Ma position, tour par tour" level={3}>
+            <PositionChart title="Ma position, tour par tour" points={positions} currentLap={7} />
+          </Card>
+          <Card
+            title="Chronos et places"
+            level={3}
+            action={
+              <Legend
+                items={[
+                  { label: 'meilleur tour', marker: 'square', tone: 'best-lap' },
+                  { label: 'meilleur secteur', marker: 'square', tone: 'best-sector' },
+                ]}
+              />
+            }
+          >
+            <Inline>
+              <LapTimeText value="1:31.842" highlight="best-lap" />
+              <LapTimeText value="33.950" highlight="best-sector" />
+              <LapTimeText value="1:32.115" />
+              <PlacesText places={1} />
+              <PlacesText places={-2} />
+            </Inline>
+          </Card>
+        </Grid>
+      </Section>
+
+      <Section title="Mes tours sur une course" subtitle="LapSpread, TrackMap avec virages, Chart avec bandes et repères">
+        <Grid columns={2} align="start">
+          <Card title="Régularité : mes 9 tours propres" level={3}>
+            <LapSpread
+              laps={cleanLaps.map((lap) => ({ n: lap.x, time: lap.y, best: lap.x === 9 }))}
+              theoretical={91.24}
+              format={(v, digits) => formatLapTime(v, digits)}
+              axisLabel="Temps au tour (min:s)"
+              label="Mes 9 tours propres"
+            />
+          </Card>
+          <Card title="Mes virages face aux pilotes de mon niveau" level={3}>
+            <TrackMap
+              points={trackPoints}
+              corners={[
+                { id: 'V1', progress: 0.08, value: formatGap(-0.21), tone: 'gain', description: 'V1 : −0,21 s par tour' },
+                { id: 'V2', progress: 0.3, value: formatGap(0.02), tone: 'neutral', description: 'V2 : pareil' },
+                { id: 'V3', progress: 0.55, value: formatGap(0.38), tone: 'loss', description: 'V3 : +0,38 s par tour' },
+              ]}
+              label="Carte des virages"
+            />
+          </Card>
+        </Grid>
+        <Card title="Mon chrono face au vainqueur, tour par tour" level={3}>
+          <Chart
+            title="Mon chrono face au vainqueur, tour par tour"
+            hideTitle
+            x={{ kind: 'number', label: 'Tour' }}
+            y={{ label: 'Temps au tour', unit: 'min:s', format: (v) => formatLapTime(v, 1), formatValue: (v) => formatLapTime(v) }}
+            series={[
+              {
+                id: 'me',
+                name: 'Moi',
+                tone: 'main',
+                points: lapTimes.filter((lap) => lap.x > 1),
+                bands: [
+                  { x: 3, above: true, description: 'je mets la pression 100 % du tour' },
+                  { x: 4, above: true, below: true, description: 'dans un train' },
+                ],
+              },
+              {
+                id: 'winner',
+                name: 'Vainqueur',
+                tone: 'reference',
+                points: lapTimes.filter((lap) => lap.x > 1).map((lap) => ({ x: lap.x, y: lap.y - 0.4 })),
+              },
+            ]}
+            marks={[
+              { x: 6, y: lapTimes.find((lap) => lap.x === 6)?.y ?? 92, shape: 'up', tone: 'gain', place: 'above', description: 'Je dépasse Rossi' },
+              {
+                x: 2,
+                y: lapTimes.find((lap) => lap.x === 2)?.y ?? 92,
+                shape: 'square',
+                tone: 'neutral',
+                label: 'défense V1',
+                detail: formatGap(0.25),
+                description: 'Défense probable au V1, +0,25 s',
+              },
+            ]}
+          />
+        </Card>
+      </Section>
+
+      <Section title="La semaine" subtitle="TrackMap avec zones de virages et repères, PassageList, VideoDialog, Chart avec valeurs sur les points">
+        <Grid columns={2} align="start">
+          <Card
+            title="Ma semaine sur le circuit"
+            level={3}
+            action={
+              <Legend
+                items={[
+                  { label: 'je dépasse', marker: 'up', tone: 'gain' },
+                  { label: 'je suis dépassé', marker: 'down', tone: 'loss' },
+                ]}
+                label="Légende de la carte"
+              />
+            }
+          >
+            <TrackMap
+              points={trackPoints}
+              size="large"
+              corners={[
+                { id: 'V1', progress: 0.08, span: [0, 0.2], value: formatGap(-0.21), tone: 'gain', description: 'V1 : −0,21 s par passage', onSelect: () => undefined },
+                { id: 'V2', progress: 0.3, span: [0.2, 0.45], value: formatGap(0.02), tone: 'neutral', description: 'V2 : pareil', onSelect: () => undefined },
+                { id: 'V3', progress: 0.55, span: [0.45, 0.7], value: formatGap(0.38), tone: 'loss', selected: true, description: 'V3 : +0,38 s par passage', onSelect: () => undefined },
+                { id: 'V4', progress: 0.85, span: [0.7, 1], value: formatGap(-0.05), tone: 'gain', description: 'V4 : −0,05 s par passage', onSelect: () => undefined },
+              ]}
+              marks={[
+                { id: 'a', x: trackPoints[10]?.[1] ?? 0, y: trackPoints[10]?.[2] ?? 0, shape: 'up', tone: 'gain', description: 'Je dépasse Keller, tour 6', onSelect: () => undefined },
+                { id: 'b', x: trackPoints[60]?.[1] ?? 0, y: trackPoints[60]?.[2] ?? 0, shape: 'down', tone: 'loss', description: 'Novak me dépasse, tour 1', onSelect: () => undefined },
+              ]}
+              label="Carte du circuit : mes virages et mes dépassements de la semaine"
+            />
+          </Card>
+          <Card title="Mes passages au V3, du meilleur au pire" level={3}>
+            <PassageList
+              label="Mes passages au V3"
+              rows={[
+                { id: '1', label: 'ven. 18 déc., 21 h 40, tour 10', lost: 0, onPlay: () => undefined },
+                { id: '2', label: 'ven. 18 déc., 19 h 00, tour 7', lost: 0.05, onPlay: () => undefined },
+                { id: '3', label: 'mer. 16 déc., 21 h 40, tour 3', lost: 0.11, onPlay: () => undefined },
+                { id: '4', label: 'mar. 15 déc., 21 h 40, tour 9', lost: 0.24 },
+                { id: '5', label: 'mar. 15 déc., 21 h 40, tour 4', lost: 0.45, onPlay: () => undefined },
+              ]}
+            />
+            <Inline>
+              <Button onClick={() => setDialog(true)}>Ouvrir le lecteur par-dessus la page</Button>
+            </Inline>
+          </Card>
+        </Grid>
+        <Card title="Mes chronos, course par course" level={3}>
+          <Chart
+            title="Mes chronos, course par course"
+            hideTitle
+            x={{ kind: 'number', label: 'Course', integer: true }}
+            y={{ unit: 'min:s', format: (v) => formatLapTime(v, 1), formatPoint: (v) => formatLapTime(v, 2), tickCount: 3 }}
+            series={[
+              { id: 'best', name: 'Meilleur tour', tone: 'main', points: [92.25, 92.01, 92.1, 91.84].map((y, i) => ({ x: i + 1, y })) },
+              { id: 'mean', name: 'Tour moyen', tone: 'blue', points: [92.71, 92.55, 92.62, 92.3].map((y, i) => ({ x: i + 1, y })) },
+            ]}
+            pointMeaning="1 point = 1 course"
+            showValues
+            height={200}
+          />
+        </Card>
+        {dialog && (
+          <VideoDialog
+            title="Je dépasse Keller, tour 6"
+            subtitle="mer. 16 déc., 21 h 40"
+            segments={[{ src: '/catalogue-clip.webm', videoStart: 0, from: 0, to: 10 }]}
+            onClose={() => setDialog(false)}
+          />
+        )}
+      </Section>
+
+      <Section title="Avancement et états" subtitle="ProgressBar, EmptyState, Button, Checkbox, ConfirmDialog">
+        <Grid columns={2}>
+          <Card title="Analyse en cours" level={3}>
+            <ProgressBar label="Course Oulton Park de 21 h 10" detail="prête dans 6 min" value={0.62} />
+            <ProgressBar label="Course Spa-Francorchamps de 22 h 05" detail="durée pas encore connue" />
+          </Card>
+          <Card title="Boutons" level={3}>
+            <Inline>
+              <Button variant="primary" onClick={() => undefined}>
+                Analyser mes courses
+              </Button>
+              <Button onClick={() => undefined}>Voir la course</Button>
+              <Button onClick={() => undefined} disabled>
+                Indisponible
+              </Button>
+              <Checkbox label="Éteindre le PC à la fin" checked={shutdown} onChange={setShutdown} />
+              <Button onClick={() => setConfirming(true)}>Fenêtre de confirmation</Button>
+              {confirming && (
+                <ConfirmDialog title="Analyser cette course" confirmLabel="Analyser" option="Éteindre le PC à la fin" onCancel={() => setConfirming(false)} onConfirm={() => setConfirming(false)}>
+                  L’analyse démarre tout de suite.
+                </ConfirmDialog>
+              )}
+              <Button onClick={() => setConfirmingPlain(true)}>Confirmation sans choix</Button>
+              {confirmingPlain && (
+                <ConfirmDialog title="Arrêter l’analyse" confirmLabel="Arrêter" onCancel={() => setConfirmingPlain(false)} onConfirm={() => setConfirmingPlain(false)}>
+                  L’étape en cours s’arrête proprement.
+                </ConfirmDialog>
+              )}
+            </Inline>
+          </Card>
+        </Grid>
+        <EmptyState title="Aucune course analysée pour l’instant.">
+          Tes courses apparaîtront ici après la prochaine analyse.
+        </EmptyState>
+      </Section>
+    </AppShell>
+  );
+}

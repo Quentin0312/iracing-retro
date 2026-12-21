@@ -1,0 +1,188 @@
+.box {
+  display: flex;
+  min-width: 0;
+}
+
+.gutter {
+  position: relative;
+  flex: none;
+}
+
+.track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.fade {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  width: 56px;
+  background: linear-gradient(to right, transparent, var(--color-surface));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms;
+}
+
+.fade[data-visible='true'] {
+  opacity: 1;
+}
+
+.scroll {
+  overflow-x: auto;
+  scrollbar-color: var(--color-border-strong) transparent; /* barre visible : la frise continue à droite */
+  overflow-y: hidden;
+  padding-bottom: var(--space-1);
+  border-radius: var(--radius-sm);
+}
+
+.inner {
+  position: relative;
+}
+
+.inner[data-pickable='true'] {
+  cursor: pointer;
+}
+
+.tick {
+  position: absolute;
+  top: 0;
+  border-left: 1px solid var(--color-grid);
+}
+
+.tickLabel {
+  position: absolute;
+  left: 0;
+  padding-left: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+.axis {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: 1px solid var(--color-axis);
+}
+
+.rowLabel {
+  position: absolute;
+  left: 0;
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  padding-right: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+.rowLine {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: 1px dashed var(--color-grid);
+}
+
+.mark {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+.count {
+  margin-left: 3px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.mark:hover {
+  background: var(--color-surface-hover);
+}
+
+.mark[data-selected='true'],
+.bar[data-selected='true'] {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+.bar {
+  position: absolute;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--color-battle);
+  cursor: pointer;
+}
+
+.bar:hover {
+  background: var(--color-border-strong);
+}
+
+.now {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--color-text);
+  pointer-events: none;
+}
+
+.placeTick {
+  position: absolute;
+  right: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
+}
+
+.positions {
+  position: absolute;
+  left: 0;
+  overflow: visible;
+}
+
+.placeLine {
+  stroke: var(--color-grid);
+}
+
+.positionPath {
+  fill: none;
+  stroke: var(--color-series-main);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.positionDot {
+  fill: var(--color-series-main);
+}
+
+.positionHover {
+  fill: var(--color-surface);
+  stroke: var(--color-series-main);
+  stroke-width: 2;
+}
+
+.positionReadout {
+  position: absolute;
+  z-index: 2;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+  pointer-events: none;
+}

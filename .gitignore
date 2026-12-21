@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+# Réglages propres à la machine (modèle : config.exemple.toml).
+/config.toml

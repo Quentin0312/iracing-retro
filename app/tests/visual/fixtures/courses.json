@@ -1,0 +1,262 @@
+{
+ "format": "iretro.index",
+ "version": "1.2",
+ "courses": [
+  {
+   "id": "rf_1600_oulton_park8",
+   "date": "2026-12-19T17:40:18",
+   "version": "1.1",
+   "iracing": {
+    "version": "2026.12.16.02",
+    "source": "installation",
+    "build": "Release",
+    "sdk": 2
+   },
+   "circuit": "Oulton Park Circuit",
+   "configuration": "International",
+   "voiture": "Ray Formula 1600",
+   "serie_id": 520,
+   "cles": {
+    "week_end": "6678-0",
+    "combo": "180-163"
+   },
+   "grille": 3,
+   "arrivee": 7,
+   "meilleur_tour_s": 104.926,
+   "ecart_meilleur_tour_s": 1.078,
+   "ecart_meilleur_tour_pct": 1.04,
+   "moments": 14,
+   "retrospective": "videos/rf_1600_oulton_park8.mp4",
+   "course_entiere": "courses/rf_1600_oulton_park8/course_entiere-20261220-065812-hevc.mp4",
+   "categorie": "Formula",
+   "vignette": {
+    "fichier": "courses/rf_1600_oulton_park8/clips/c02.mp4",
+    "instant_s": 6.0
+   }
+  },
+  {
+   "id": "rf_1600_oulton_park7",
+   "date": "2026-12-19T17:12:04",
+   "version": "1.1",
+   "iracing": {
+    "version": "2026.12.16.02",
+    "source": "installation",
+    "build": "Release",
+    "sdk": 2
+   },
+   "circuit": "Oulton Park Circuit",
+   "configuration": "International",
+   "voiture": "Ray Formula 1600",
+   "serie_id": 520,
+   "cles": {
+    "week_end": "6678-0",
+    "combo": "180-163"
+   },
+   "grille": 9,
+   "arrivee": 6,
+   "meilleur_tour_s": 104.496,
+   "ecart_meilleur_tour_s": 0.039,
+   "ecart_meilleur_tour_pct": 0.04,
+   "moments": 24,
+   "retrospective": "videos/rf_1600_oulton_park7.mp4",
+   "course_entiere": "courses/rf_1600_oulton_park7/course_entiere-hevc.mp4",
+   "categorie": "Formula",
+   "vignette": {
+    "fichier": "courses/rf_1600_oulton_park7/clips/c03.mp4",
+    "instant_s": 6.0
+   }
+  },
+  {
+   "id": "rf_1600_oulton_park6",
+   "date": "2026-12-19T16:42:23",
+   "version": "1.1",
+   "iracing": {
+    "version": "2026.12.16.02",
+    "source": "installation",
+    "build": "Release",
+    "sdk": 2
+   },
+   "circuit": "Oulton Park Circuit",
+   "configuration": "International",
+   "voiture": "Ray Formula 1600",
+   "serie_id": 520,
+   "cles": {
+    "week_end": "6678-0",
+    "combo": "180-163"
+   },
+   "grille": 2,
+   "arrivee": 4,
+   "meilleur_tour_s": 105.074,
+   "ecart_meilleur_tour_s": 0.95,
+   "ecart_meilleur_tour_pct": 0.91,
+   "moments": 14,
+   "retrospective": "videos/rf_1600_oulton_park6.mp4",
+   "course_entiere": "courses/rf_1600_oulton_park6/course_entiere-hevc.mp4",
+   "categorie": "Formula",
+   "vignette": {
+    "fichier": "courses/rf_1600_oulton_park6/clips/c04.mp4",
+    "instant_s": 6.0
+   }
+  },
+  {
+   "id": "rf_1600_oulton_park5",
+   "date": "2026-12-19T16:14:05",
+   "version": "1.1",
+   "iracing": {
+    "version": "2026.12.16.02",
+    "source": "installation",
+    "build": "Release",
+    "sdk": 2
+   },
+   "circuit": "Oulton Park Circuit",
+   "configuration": "International",
+   "voiture": "Ray Formula 1600",
+   "serie_id": 520,
+   "cles": {
+    "week_end": "6678-0",
+    "combo": "180-163"
+   },
+   "grille": 11,
+   "arrivee": 7,
+   "meilleur_tour_s": 106.126,
+   "ecart_meilleur_tour_s": 1.33,
+   "ecart_meilleur_tour_pct": 1.27,
+   "moments": 31,
+   "retrospective": "videos/rf_1600_oulton_park5.mp4",
+   "course_entiere": "courses/rf_1600_oulton_park5/course_entiere-hevc.mp4",
+   "categorie": "Formula",
+   "vignette": {
+    "fichier": "courses/rf_1600_oulton_park5/clips/c02.mp4",
+    "instant_s": 6.0
+   }
+  },
+  {
+   "id": "rf_1600_oulton_park4",
+   "date": "2026-12-19T15:43:04",
+   "version": "1.1",
+   "iracing": {
+    "version": "2026.12.16.02",
+    "source": "installation",
+    "build": "Release",
+    "sdk": 2
+   },
+   "circuit": "Oulton Park Circuit",
+   "configuration": "International",
+   "voiture": "Ray Formula 1600",
+   "serie_id": 520,
+   "cles": {
+    "week_end": "6678-0",
+    "combo": "180-163"
+   },
+   "grille": 10,
+   "arrivee": 5,
+   "meilleur_tour_s": 105.074,
+   "ecart_meilleur_tour_s": 0.55,
+   "ecart_meilleur_tour_pct": 0.53,
+   "moments": 14,
+   "retrospective": "videos/rf_1600_oulton_park4.mp4",
+   "course_entiere": "courses/rf_1600_oulton_park4/course_entiere-hevc.mp4",
+   "categorie": "Formula",
+   "vignette": {
+    "fichier": "courses/rf_1600_oulton_park4/clips/c03.mp4",
+    "instant_s": 6.0
+   }
+  },
+  {
+   "id": "rf_1600_oulton_park3",
+   "date": "2026-12-19T14:48:27",
+   "version": "1.1",
+   "iracing": {
+    "version": "2026.12.16.02",
+    "source": "installation",
+    "build": "Release",
+    "sdk": 2
+   },
+   "circuit": "Oulton Park Circuit",
+   "configuration": "International",
+   "voiture": "Ray Formula 1600",
+   "serie_id": 520,
+   "cles": {
+    "week_end": "6678-0",
+    "combo": "180-163"
+   },
+   "grille": 3,
+   "arrivee": 5,
+   "meilleur_tour_s": 106.089,
+   "ecart_meilleur_tour_s": 1.82,
+   "ecart_meilleur_tour_pct": 1.75,
+   "moments": 41,
+   "retrospective": "videos/rf_1600_oulton_park3.mp4",
+   "course_entiere": "courses/rf_1600_oulton_park3/course_entiere-20261220-074906-hevc.mp4",
+   "categorie": "Formula",
+   "vignette": {
+    "fichier": "courses/rf_1600_oulton_park3/clips/c04.mp4",
+    "instant_s": 6.0
+   }
+  },
+  {
+   "id": "rf_1600_oulton_park2",
+   "date": "2026-12-19T14:13:05",
+   "version": "1.1",
+   "iracing": {
+    "version": "2026.12.16.02",
+    "source": "installation",
+    "build": "Release",
+    "sdk": 2
+   },
+   "circuit": "Oulton Park Circuit",
+   "configuration": "International",
+   "voiture": "Ray Formula 1600",
+   "serie_id": 520,
+   "cles": {
+    "week_end": "6678-0",
+    "combo": "180-163"
+   },
+   "grille": 3,
+   "arrivee": 3,
+   "meilleur_tour_s": 105.229,
+   "ecart_meilleur_tour_s": 0.818,
+   "ecart_meilleur_tour_pct": 0.78,
+   "moments": 6,
+   "retrospective": "videos/rf_1600_oulton_park2.mp4",
+   "course_entiere": "courses/rf_1600_oulton_park2/course_entiere-hevc.mp4",
+   "categorie": "Formula",
+   "vignette": {
+    "fichier": "courses/rf_1600_oulton_park2/clips/c02.mp4",
+    "instant_s": 6.0
+   }
+  },
+  {
+   "id": "rf_1600_oulton_park",
+   "date": "2026-12-16T22:25:16",
+   "version": "1.1",
+   "iracing": {
+    "version": "2026.12.16.02",
+    "source": "installation",
+    "build": "Release",
+    "sdk": 2
+   },
+   "circuit": "Oulton Park Circuit",
+   "configuration": "International",
+   "voiture": "Ray Formula 1600",
+   "serie_id": 520,
+   "cles": {
+    "week_end": "6678-0",
+    "combo": "180-163"
+   },
+   "grille": 7,
+   "arrivee": 7,
+   "meilleur_tour_s": 107.047,
+   "ecart_meilleur_tour_s": 1.675,
+   "ecart_meilleur_tour_pct": 1.59,
+   "moments": 20,
+   "retrospective": "videos/rf_1600_oulton_park.mp4",
+   "course_entiere": "courses/rf_1600_oulton_park/course_entiere-hevc-2.mp4",
+   "categorie": "Formula",
+   "vignette": {
+    "fichier": "courses/rf_1600_oulton_park/clips/c03.mp4",
+    "instant_s": 6.0
+   }
+  }
+ ]
+}

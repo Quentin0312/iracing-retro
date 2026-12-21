@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retrospectives/docs/schemas/decoupage.schema.json",
+  "title": "Virages de référence d'un circuit (circuits/<id>/decoupage.json)",
+  "description": "Écrit par l'analyse de performance (iretro.perf) la première fois qu'un circuit est découpé, réutilisé ensuite pour que les virages gardent leurs numéros. Voir docs/format-analyse.md.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "iretro.decoupage"
+    },
+    "version": {
+      "type": [
+        "string",
+        "integer"
+      ],
+      "description": "« majeur.mineur » ; version courante 1.0, toute 1.x se lit"
+    },
+    "circuit_id": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "circuit": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "configuration": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "longueur_m": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "source": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "depuis_course": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "cree_le": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "virages": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/virage"
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "virages"
+  ],
+  "$defs": {
+    "iracing": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "enum": [
+            "WeekendInfo",
+            "installation",
+            null
+          ]
+        },
+        "build": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sdk": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "source",
+        "build",
+        "sdk"
+      ]
+    },
+    "virage": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "nom": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "debut_pct": {
+          "type": "number"
+        },
+        "fin_pct": {
+          "type": "number"
+        },
+        "apex_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "vitesse_apex_kmh": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "vitesse_max_avant_kmh": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "carte": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            },
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "debut_pct",
+        "fin_pct"
+      ]
+    }
+  }
+}

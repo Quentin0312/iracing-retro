@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retrospectives/docs/schemas/week-view.schema.json",
+  "title": "Vue « La semaine » servie à l'appli (GET /api/weeks/<clé>)",
+  "description": "Réponse du serveur local (iretro.server), calculée par iretro.week_view : le bilan de la semaine (semaine.json, relu ou recalculé en mémoire s'il n'est plus à jour) et le tracé du circuit (circuit.json de la course la plus récente). Pas un fichier : une réponse d'API, versionnée comme les formats. Voir docs/api.md.",
+  "type": "object",
+  "properties": {
+    "format": { "const": "iretro.week-view" },
+    "version": { "type": "string" },
+    "key": { "type": "string", "description": "Clé de la semaine (« 6678-0_180-163 »)." },
+    "week": { "type": "object", "description": "Le bilan de la semaine, tel que le décrit docs/format-semaine.md (schéma semaine.schema.json ; l'appli le type par SemaineDoc)." },
+    "map": {
+      "description": "Le tracé du circuit, ou null s'il n'a pas pu être reconstitué.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "properties": {
+            "points": {
+              "type": "array",
+              "description": "[avancement, x vers l'est, y vers le nord] en mètres, comme la vue d'une course.",
+              "items": { "type": "array", "items": { "type": "number" } }
+            }
+          },
+          "required": ["points"]
+        }
+      ]
+    }
+  },
+  "required": ["format", "version", "key", "week", "map"]
+}
