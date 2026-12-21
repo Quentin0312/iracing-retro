@@ -155,3 +155,12 @@ export function nightLines(races: readonly HistoryRace[]): NightLine[] {
   }
   return [...lines, ...failures];
 }
+
+/** « Supprimer toutes les données » : la blague voulue par Quentin, seule dans la fenêtre (réponse attendue : Hamilton). */
+export const RESET_QUESTION = `Qui a gagné le championnat du monde de F1 2021${NBSP}?`;
+
+/** La réponse tapée, sans tenir compte de la casse ni des espaces (« Lewis Hamilton » aussi) : même règle que le serveur. */
+export function isResetAnswer(answer: string): boolean {
+  const text = answer.replace(/\s+/g, '').toLowerCase();
+  return text === 'hamilton' || text === 'lewishamilton';
+}

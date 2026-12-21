@@ -201,6 +201,9 @@ Règles, vérifiées par la CI quand c'est possible :
   dans `info`. Vocabulaire du pilote (« analyse », « course », jamais « traitement », « lot »,
   « replay »). Pas d'emoji, de flèche ni de caractère spécial dans un texte : `Icon` (les polices
   embarquées ne couvrent que le latin, le reste changerait d'aspect selon la machine).
+- **Fenêtre de confirmation** (`ConfirmDialog`) : un titre qui dit l'action, et au plus une phrase
+  courte. Jamais de pavé de texte (ce qui est gardé, supprimé, pourquoi : rien de tout ça). La
+  relecture UX le vérifie à chaque fois (demande de Quentin du 21/12).
 - **Types** : TypeScript strict, pas de `any`. Les données d'un fichier `iRacingRetro/` sont typées
   par `src/formats/generated/` ; ne jamais réécrire ces types à la main. Après un changement de
   schéma dans `docs/schemas/` : `npm run gen:types` et committer (la CI échoue sinon).
