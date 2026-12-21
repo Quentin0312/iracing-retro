@@ -81,7 +81,7 @@ def _group_nums(ir) -> dict[str, int]:
 
 
 def _switch(ir, car_number: str, group: str, nums: dict[str, int], say=print) -> None:
-    from .highlights import is_forbidden
+    from .cameras import is_forbidden
     if is_forbidden(group):
         say(f"  caméra « {group} » interdite (TV ou vue lointaine), on garde la précédente")
         return

@@ -38,7 +38,7 @@ Le spotter (`CarLeftRight`) n'est pas utilisé : il vaut toujours 0 dans un repl
 
 `moments.json` : format décrit dans [format-moments.md](format-moments.md) (moments, clips, plan de caméras, overlay, arrêts aux stands).
 
-Tous les temps sont en `SessionTime` de la session de course : c'est la valeur qu'attend `replay_search_session_time(session_num, ms)`. La caméra vise toujours ma voiture (`cam_switch_num(car_number, group_num, 0)`). Aucune caméra TV ni vue lointaine (TV, Blimp, Chopper, Scenic, Pit Lane), même en secours, décision du 19/12/2026.
+Tous les temps sont en `SessionTime` de la session de course : c'est la valeur qu'attend `replay_search_session_time(session_num, ms)`. La caméra vise toujours ma voiture (`cam_switch_num(car_number, group_num, 0)`). Aucune caméra TV ni vue lointaine (TV, Blimp, Chopper, Scenic, Pit Lane), même en secours, décision du 19/12/2026. Cette règle, les rôles de caméra et leurs groupes iRacing vivent dans `iretro/cameras.py` (`is_forbidden`, `CAMERA_GROUPS`, `camera_group`), lu par la détection comme par la capture.
 
 Caméra selon l'écart réel avec mes voisins, choisie par Quentin le 20/12/2026 après la vidéo d'Oulton Park 5 (`GapCameras` dans `highlights.py`, seuils dans `Settings`). Deux caméras stables d'iRacing qui suivent ma voiture :
 

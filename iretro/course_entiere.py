@@ -85,7 +85,7 @@ def plan_resolu(plan: list[dict] | None, groupes: dict[str, int], defaut: str) -
     """Le plan avec, pour chaque plan, le groupe iRacing à filmer (en minuscules, clé de `groupes`) :
     celui prévu s'il existe dans ce replay et est autorisé, sinon `defaut`. Plans voisins de même
     groupe fusionnés."""
-    from .highlights import is_forbidden
+    from .cameras import is_forbidden
     out: list[tuple[float, float, str]] = []
     for p in plan or []:
         g = str(p.get("group") or "").lower()
@@ -213,7 +213,7 @@ def deja_faite(dossier: Path) -> bool:
 def choisir_camera(voulue: str, groupes: dict[str, int]) -> str | None:
     """Groupe à utiliser : celui demandé s'il existe et est autorisé, sinon Chase,
     sinon la première caméra autorisée (jamais TV ni vue lointaine)."""
-    from .highlights import is_forbidden
+    from .cameras import is_forbidden
     for cand in (voulue, CAMERA_PAR_DEFAUT, "Far Chase", "Rear Chase"):
         if cand and not is_forbidden(cand) and cand.lower() in groupes:
             return cand.lower()

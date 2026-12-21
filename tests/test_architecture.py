@@ -116,7 +116,6 @@ def test_pas_d_import_prive_dans_la_capture():
     assert found == [], repr(found)
 
 
-@pytest.mark.xfail(strict=True, reason="correction B : la capture lit encore highlights.is_forbidden (futur cameras.py)")
 def test_la_capture_ne_charge_pas_la_detection():
     found = sorted({(m, t) for m, t in IMPORTS if m in CAPTURE and _within(t, DETECTION)})
     assert found == [], repr(found)

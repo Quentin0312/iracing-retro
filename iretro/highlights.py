@@ -27,6 +27,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .cameras import CAMERA_PRIORITY, DEFAULT_ROLE, camera_group
 from .events import Event, Race, find_race, gap_s, lap_of, neighbour_gaps
 from .events import Settings as DetectionSettings
 from .events import document as events_document
@@ -49,24 +50,8 @@ class Settings(DetectionSettings):
     cam_min_shot_s: float = 3.0      # plan le plus court : une coupe trop rapide rend mal
 
 
-# Rôles de caméra -> groupes iRacing, par ordre de préférence.
-# Décision du 19/12/2026 : uniquement des caméras qui suivent ma voiture. Jamais de TV.
-# Décision du 20/12/2026 (Quentin) : deux caméras stables d'iRacing.
-# - « chase » : la Chase, derrière ma voiture ;
-# - « chase_back » (Chase reculée) : la Far Chase, où l'on voit aussi la voiture juste
-#   derrière ou à côté. Abaissée dans l'outil caméra là où un réglage existe (Oulton Park),
-#   d'origine ailleurs.
-# Pas de caméra lointaine : essayée le 20/12 (Gyro 50 m derrière, en téléobjectif), elle
-# tremble et ne montre la voiture qui suit qu'à moins de 0,6 s. Pas de vue vers l'arrière
-# (Rear Chase) : le sujet passerait sur l'adversaire. Pas de caméra roue.
-CAMERA_GROUPS = {
-    "chase": ["Chase", "Far Chase"],
-    "chase_back": ["Far Chase", "Chase"],
-}
-DEFAULT_ROLE = "chase"
+# Rôles de caméra, groupes iRacing et règle « jamais de TV » : iretro.cameras.
 AUTO_ROLE = "auto"   # caméra choisie instant par instant selon l'écart (GapCameras)
-# Ordre de priorité quand deux caméras se disputent un instant : la plus large l'emporte
-CAMERA_PRIORITY = {"chase": 0, "chase_back": 1}
 
 # Caméra selon la situation (décision du 20/12/2026). Sur un incident, toujours la Chase.
 # Partout ailleurs, la caméra suit l'écart réel avec la voiture de derrière ou de devant
@@ -80,8 +65,6 @@ CAMERA_BY_SITUATION = {
     "pit_exit": AUTO_ROLE,
     "incident": "chase",
 }
-# Groupes interdits, même en dernier recours (comparaison sur le début du nom)
-FORBIDDEN_GROUPS = ("tv", "blimp", "chopper", "scenic", "pit lane", "pit")
 
 LABELS = {
     "depart": "Départ",
@@ -512,22 +495,6 @@ def overlay(trace: Trace, race: Race, start: float, end: float, step_s: float = 
         })
         last_t = t[k]
     return out
-
-
-def is_forbidden(group: str) -> bool:
-    return (group or "").strip().lower().startswith(FORBIDDEN_GROUPS)
-
-
-def camera_group(role: str, available: list[dict]) -> str:
-    """Groupe iRacing pour un rôle. Ne renvoie jamais une caméra TV ou lointaine :
-    si aucun candidat n'existe, on prend Chase puis toute caméra autorisée."""
-    names = {(g.get("name") or "").lower(): g.get("name") for g in available}
-    wanted = [c for c in CAMERA_GROUPS.get(role, []) + CAMERA_GROUPS[DEFAULT_ROLE] if not is_forbidden(c)]
-    for cand in wanted:
-        if not names or cand.lower() in names:
-            return names.get(cand.lower(), cand)
-    allowed = [n for n in names.values() if not is_forbidden(n)]
-    return allowed[0] if allowed else wanted[0]
 
 
 def describe(trace: Trace, m: Moment) -> str:
