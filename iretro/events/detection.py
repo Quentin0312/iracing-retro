@@ -53,6 +53,7 @@ class Settings:
     approach_gap_s: float = 1.5      # … dès que la voiture revient à moins de 1,5 s, pour voir l'approche (et mon erreur)
     damage_window_s: float = 20.0    # rythme mesuré pendant 20 s après un incident…
     damage_ratio: float = 0.93       # … sous 93 % de la normale = voiture abîmée (choc avec dégâts)
+    pace_before_s: float = 10.0      # rythme mesuré pendant les 10 s avant une faute : la référence des dégâts
     # Ma réaction à l'incident d'une autre voiture (règle 1, conception du 20/12) : à régler sur de vraies courses
     reaction_window_s: float = 4.0   # mesurée jusqu'à 4 s après être arrivé là où l'autre a perdu le contrôle
     reaction_cost_s: float = 0.2     # réaction si j'y perds au moins 0,2 s face à mes autres tours…
@@ -305,24 +306,37 @@ def anomalies(trace: Trace, race: Race, car: int, s: Settings) -> list[dict]:
             "min_speed_ratio": round(min_ratio, 2),
             "off_track": any(off[a:b + 1]), "slow": any(slow[a:b + 1]),
         })
-    # Rythme après l'incident : une voiture qui reste lente après un choc est abîmée
-    # (ex. roue tordue dans un pneu de chicane, puis roue qui casse un tour plus loin).
-    for i, inc in enumerate(out):
-        stop = min(t[inc["b"]] + 1.0 + s.damage_window_s, out[i + 1]["start"] if i + 1 < len(out) else end)
-        ratios, lost_after = [], 0.0
-        for k in range(inc["b"] + 1, len(t)):
-            if t[k] > stop:
+
+    def median_ratio(k_from: int, t_from: float, t_to: float) -> tuple[float | None, float]:
+        """Vitesse médiane / vitesse habituelle entre t_from et t_to (en course, hors stand), et le
+        temps perdu face à l'habituelle sur ce tronçon ; None sous 5 échantillons."""
+        ratios, lost_ = [], 0.0
+        for k in range(max(1, k_from), len(t)):
+            if t[k] > t_to:
                 break
             exp = trace.expected_speed(car, k) or 0
-            if t[k] < t[inc["b"]] + 1.0 or exp <= 0 or v[k] is None or not usable[k]:
+            if t[k] < t_from or exp <= 0 or v[k] is None or not usable[k]:
                 continue
             r = max(0.0, v[k] / exp)
             ratios.append(r)
-            lost_after += max(0.0, 1.0 - r) * (t[k] - t[k - 1])
+            lost_ += max(0.0, 1.0 - r) * (t[k] - t[k - 1])
         ratios.sort()
-        median = ratios[len(ratios) // 2] if len(ratios) >= 5 else None
+        return (ratios[len(ratios) // 2] if len(ratios) >= 5 else None), lost_
+
+    # Rythme après l'incident : une voiture qui reste lente après un choc est abîmée
+    # (ex. roue tordue dans un pneu de chicane, puis roue qui casse un tour plus loin). Comparé au
+    # rythme juste avant la faute (décision du 21/12) : dans le trafic du premier tour, une voiture
+    # qui roulait déjà sous son habitude avant la faute n'est pas abîmée pour autant.
+    for i, inc in enumerate(out):
+        # avant la perte de contrôle (au plus onset_lookback_s avant le ralentissement), après la faute précédente
+        to = inc["start"] - s.onset_lookback_s
+        since = max(out[i - 1]["end"] if i else float("-inf"), to - s.pace_before_s)
+        before, _ = median_ratio(trace.index_at(since), since, to)
+        inc["pace_before"] = round(before, 2) if before is not None else None
+        stop = min(t[inc["b"]] + 1.0 + s.damage_window_s, out[i + 1]["start"] if i + 1 < len(out) else end)
+        median, lost_after = median_ratio(inc["b"] + 1, t[inc["b"]] + 1.0, stop)
         inc["pace_after"] = round(median, 2) if median is not None else None
-        inc["damage"] = median is not None and median < s.damage_ratio
+        inc["damage"] = median is not None and median / min(1.0, before or 1.0) < s.damage_ratio
         inc["time_lost_after_s"] = round(lost_after, 1) if inc["damage"] else 0.0
     return out
 
@@ -599,11 +613,15 @@ def contact_car(trace: Trace, race: Race, s: Settings, onset: int, slowdown: int
     return best_car
 
 
-def follows_damage(prev: Event, m: Event, ref_lap_s: float) -> bool:
-    """Ma faute `m` est la suite des dégâts de ma faute précédente `prev` : à au plus 1,5 tour de
-    référence, et sans contact à elle (un nouveau contact avec une voiture a sa propre cause)."""
+def follows_damage(prev: Event, m: Event, ref_lap_s: float, s: Settings) -> bool:
+    """Ma faute `m` est la suite des dégâts de ma faute précédente `prev` (décision du 21/12) : à au
+    plus 1,5 tour de référence, la voiture encore lente juste avant (sous `damage_ratio` de son
+    rythme habituel ; rythme inconnu : encore lente), et sans autre cause visible (un nouveau contact
+    avec une voiture a sa propre cause)."""
+    before = m.details.get("pace_before_pct")
     return ("damage" in prev.tags and "probable_contact" not in m.tags
-            and m.peak_s - prev.peak_s <= ref_lap_s * 1.5)
+            and m.peak_s - prev.peak_s <= ref_lap_s * 1.5
+            and (before is None or before < s.damage_ratio * 100))
 
 
 def detect_my_incidents(trace: Trace, race: Race, s: Settings, incidents: dict[int, list[dict]]) -> list[Event]:
@@ -649,12 +667,13 @@ def detect_my_incidents(trace: Trace, race: Race, s: Settings, incidents: dict[i
                           details={"time_lost_s": lost, "min_speed_pct": int(inc["min_speed_ratio"] * 100),
                                    "off_track": inc["off_track"],
                                    "pace_after_pct": None if inc.get("pace_after") is None else int(inc["pace_after"] * 100),
+                                   "pace_before_pct": None if inc.get("pace_before") is None else int(inc["pace_before"] * 100),
                                    "time_lost_after_s": inc.get("time_lost_after_s", 0.0)},
                           position_before=trace.position(me, trace.index_at(t0 - 2)),
                           position_after=trace.position(me, trace.index_at(t[b] + 4))))
     # Un incident qui survient alors que la voiture est déjà abîmée en est la suite
     for prev, m in zip(out, out[1:]):
-        if follows_damage(prev, m, race.ref_lap_s):
+        if follows_damage(prev, m, race.ref_lap_s, s):
             m.tags.append("after_damage")
             if m.type in ("mistake", "off_track") and m.score >= 75:  # la roue abîmée lâche : dégâts, donc incident
                 m.type = "incident"

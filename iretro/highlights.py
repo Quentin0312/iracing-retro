@@ -149,6 +149,7 @@ MOMENT_DETAILS = {
     "places_first_lap": "places_premier_tour", "duration_s": "duree_s", "min_gap_s": "ecart_min_s",
     "position_changes": "changements_de_position", "role": "role", "time_lost_s": "temps_perdu_s",
     "min_speed_pct": "vitesse_min_pct", "off_track": "hors_piste", "pace_after_pct": "rythme_apres_pct",
+    "pace_before_pct": "rythme_avant_pct",
     "time_lost_after_s": "temps_perdu_ensuite_s", "damage_lap": "choc_lap", "failure_after_s": "suite_s",
     "incident_points": "points", "replay_marker": "marqueur_replay", "gap_s": "ecart_s",
     "opponent_time_lost_s": "temps_perdu_adversaire_s", "ahead": "devant", "gap_at_exit_s": "ecart_sortie_s",

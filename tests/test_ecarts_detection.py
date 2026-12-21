@@ -141,14 +141,35 @@ def test_degats_notes_apres_un_contact():
     assert inc["details"]["pace_after_pct"] < 93
 
 
-def test_nouveau_contact_apres_des_degats_reste_a_part():
-    # avant-après du 21/12, course 4 : un contact avec une autre voiture, après mes dégâts, a sa propre cause
+def test_suite_des_degats_voiture_encore_lente_et_sans_autre_cause():
+    # avant-après du 21/12, course 4 : une faute n'est la suite des dégâts que si la voiture est encore
+    # lente juste avant, et sans nouveau contact (qui a sa propre cause)
+    s = Settings()
     choc = Event("incident", 100, 115, 105, 80, tags=["probable_contact", "damage"])
-    faute = Event("mistake", 180, 186, 183, 80, tags=[])
-    contact = Event("off_track", 180, 186, 183, 80, tags=["probable_contact"])
-    assert follows_damage(choc, faute, ref_lap_s=95.0)
-    assert not follows_damage(choc, contact, ref_lap_s=95.0)
-    assert not follows_damage(choc, Event("mistake", 300, 306, 303, 80, tags=[]), ref_lap_s=95.0)
+
+    def faute(tags=(), before=None, peak=183):
+        return Event("mistake", peak - 3, peak + 3, peak, 80, tags=list(tags), details={"pace_before_pct": before})
+
+    assert follows_damage(choc, faute(before=88), 95.0, s)
+    assert follows_damage(choc, faute(), 95.0, s)                       # rythme inconnu : encore lente
+    assert not follows_damage(choc, faute(before=99), 95.0, s)          # rythme retrouvé
+    assert not follows_damage(choc, faute(["probable_contact"], before=88), 95.0, s)
+    assert not follows_damage(choc, faute(before=88, peak=300), 95.0, s)
+
+
+def test_pas_de_degats_si_la_voiture_roulait_deja_aussi_lentement_avant():
+    # je roule à 92 % de mon rythme dans le trafic, une petite faute, puis toujours 92 % : pas abîmée
+    me = [(S, 1.2), (1000, 1.2)]
+    t = course(me, [], me_off=[(200, 201)])
+    from iretro.events.detection import anomalies
+    race = events.find_race(t)
+    sp = t.speed(t.player)
+    for k in range(t.index_at(180), t.index_at(230)):    # 92 % de 180 s à 230 s, faute comprise
+        if sp[k] is not None:
+            sp[k] *= 0.92
+    (a,) = [x for x in anomalies(t, race, t.player, Settings()) if abs(x["start"] - 200) < 3]
+    assert a["pace_before"] is not None and a["pace_before"] < 0.95
+    assert not a["damage"]
 
 
 def test_events_json_1_5_lu_tel_quel_et_a_refaire():
