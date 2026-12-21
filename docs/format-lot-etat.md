@@ -25,7 +25,9 @@ après chaque étape (`essai.json` à la place pour un essai court, même format
   depuis est « nouveau ». Après un lot d'un seul replay (`--replay`), la date avance jusqu'au plus ancien
   replay nouveau resté en attente (ou au début du lot s'il n'en reste aucun). `null` avant le premier lot (on prend alors depuis minuit).
 - `statut` : `en_cours`, `fait`, `echec` (retenté au lot suivant tant qu'il reste des essais,
-  réglage `[lot] max_essais`), `abandonne`. `erreur` : la cause du dernier échec.
+  réglage `[lot] max_essais`), `abandonne`. `erreur` : la cause du dernier échec. Un `en_cours` sans
+  lot vivant (verrou absent ou pid disparu) vient d'un lot mort en route : le lot suivant remet en
+  ordre ce qu'il a laissé, le passe en `echec` (« lot arrêté net pendant … ») et le reprend.
 - `etapes` : `ok`, `echec`, `ignoree` (sans objet) ; `module absent` ne s'écrit plus, mais un état
   ancien peut le contenir pour l'extraction.
 - Les clés d'origine restent en français (pas de renommage hors version majeure).

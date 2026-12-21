@@ -312,6 +312,7 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
         while True:
             t, num = ir["SessionTime"], ir["SessionNum"]
             if num is not None and num != sn:
+                say("Course entière : session suivante atteinte, la course est finie.")
                 break                                  # session suivante : la course est finie
             if t is not None and t != t_prec:
                 t_prec, fige_depuis = t, time.time()
@@ -319,6 +320,9 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
                 if not getattr(ir, "is_connected", True):
                     say("Course entière : simulateur perdu en cours de capture, course à refilmer.")
                     coupe = True
+                elif t is not None:
+                    say(f"Course entière : le temps du replay n'avance plus depuis {ARRET_SI_FIGE_S:.0f} s "
+                        f"(fin du replay ?), arrêt à {int(t // 60)} min {int(t % 60):02d} s de session.")
                 break                                  # fin du replay (ou simulateur perdu)
             if arret_s is not None and t is not None and t >= arret_s:
                 say(f"Course entière : arrivée passée, arrêt à {int(t // 60)} min {int(t % 60):02d} s de session.")
@@ -356,6 +360,8 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
         if interrompu:          # bouton Arrêter : ni vidéo ni son partiels qui traînent
             discard_interrupted_capture(vdir, avant, [dossier / f"{NOM_VIDEO}.wav"] if son else [], say)
 
+    # Chaque étape après la capture le dit au journal : si l'une ne répond plus, on sait laquelle.
+    say("Course entière : capture arrêtée, attente de la fin d'écriture de la vidéo par iRacing…")
     dernier = wait_new_file(vdir, avant, timeout=180)
     fichiers = new_files(vdir, avant) or ([dernier] if dernier else [])
     if not fichiers:
@@ -369,6 +375,7 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
         shutil.move(str(f), cible)
         segments.append({"fichier": relatif(cible), "debut_s": None, "fin_s": None})
     chemins = [dossier / Path(sg["fichier"]).name for sg in segments]
+    say(f"Course entière : vidéo rangée ({len(chemins)} fichier(s)), synchronisation avec les données…")
     durees = [duree_video(f) for f in chemins]
     # La capture native ne dit pas où chaque morceau commence : le premier est daté par la coupe
     # de repère si on la retrouve ; les suivants le suivent sans trou (dater_segments).
@@ -418,6 +425,7 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
     if son and enreg.prise is None:
         say(f"Course entière : son non enregistré ({enreg.erreur}).")
     elif son:
+        say("Course entière : remise du son enregistré dans la vidéo…")
         # Les morceaux se suivent sans trou : chacun commence où le précédent finit.
         t = t_image0
         for f, d in zip(chemins, durees):

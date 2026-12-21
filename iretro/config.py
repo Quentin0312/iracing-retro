@@ -126,6 +126,7 @@ class Lot:
     duree_max_course_h: float = 4.0      # au-delà, la course est arrêtée et retentée un autre soir
     attente_sim_max_h: float = 2.0       # simulateur ouvert au lancement : attente maximale
     espace_min_go: float = 30.0          # en dessous, plus aucune capture n'est lancée
+    silence_max_min: float = 20.0        # étape sans signe de vie (journal, fichiers) : arrêtée net
 
 
 @dataclass(frozen=True)

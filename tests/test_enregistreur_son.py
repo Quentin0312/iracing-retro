@@ -36,3 +36,28 @@ def test_coupe_cherchee_dans_la_fenetre():
     # une coupe parasite (vue Scenic qui change de plan) hors fenêtre, la vraie dedans
     scores = [(i / 30, 0.34 if i == 128 else 0.17 if i == 44 else 0.02) for i in range(150)]
     assert choisir_coupe(scores, fenetre=(0.0, 1.6)) == pytest.approx(44 / 30, abs=1e-3)
+
+
+def test_outils_jamais_attendus_sans_fin(tmp_path, monkeypatch):
+    # ffprobe ou ffmpeg qui ne répond plus : l'étape continue (durée inconnue, coupe introuvable,
+    # son non remis) au lieu d'attendre jusqu'à l'arrêt net du lot.
+    import subprocess
+
+    from iretro import enregistreur_son as es
+    from iretro import synchro
+    vus = []
+
+    def bloque(args, **k):
+        vus.append(k)
+        raise subprocess.TimeoutExpired(args, k.get("timeout"))
+
+    monkeypatch.setattr(subprocess, "run", bloque)
+    video = tmp_path / "v.mp4"
+    video.write_bytes(b"v")
+    assert es.duree_video(video) is None
+    assert synchro.scores_de_coupe(video) == []
+    prise = es.Prise(tmp_path / "s.wav", 0.0, 1.0)
+    with pytest.raises(RuntimeError, match="n'a pas remis le son"):
+        es.remettre_son(video, prise, 0.0, retard_s=0.0)
+    assert video.read_bytes() == b"v" and not (tmp_path / "v.son-tmp.mp4").exists()
+    assert all(k["timeout"] and k["stdin"] == subprocess.DEVNULL for k in vus) and len(vus) == 3

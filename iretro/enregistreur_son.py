@@ -124,10 +124,22 @@ def _ffmpeg() -> str:
     return config().outils.ffmpeg or "ffmpeg"
 
 
+# Délais maximum des outils lancés après la capture : jamais d'attente sans fin (un ffmpeg bloqué
+# ferait tourner l'étape à vide jusqu'à l'arrêt net du lot). ffprobe lit l'en-tête : quelques
+# secondes ; remettre le son recopie toute la vidéo (17 Go pour une course) : bien moins d'une heure.
+DELAI_FFPROBE_S = 120.0
+DELAI_REMISE_SON_S = 3600.0
+
+
 def duree_video(video: Path) -> float | None:
+    """Durée de la vidéo en secondes ; None si elle est illisible (ou ffprobe sans réponse)."""
     probe = Path(_ffmpeg()).with_name(Path(_ffmpeg()).name.replace("ffmpeg", "ffprobe"))
-    r = subprocess.run([str(probe) if probe.exists() else "ffprobe", "-v", "error", "-show_entries",
-                        "format=duration", "-of", "csv=p=0", str(video)], capture_output=True, text=True)
+    try:
+        r = subprocess.run([str(probe) if probe.exists() else "ffprobe", "-v", "error", "-show_entries",
+                            "format=duration", "-of", "csv=p=0", str(video)], capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL, timeout=DELAI_FFPROBE_S)
+    except subprocess.TimeoutExpired:
+        return None
     try:
         return float(r.stdout.strip())
     except ValueError:
@@ -143,12 +155,18 @@ def remettre_son(video: Path, prise: Prise, t_ordre: float, retard_s: float | No
     decal = t_ordre + retard - prise.debut   # position du début de la vidéo dans le WAV
     entree = ["-ss", f"{decal:.3f}"] if decal >= 0 else ["-itsoffset", f"{-decal:.3f}"]
     tmp = video.with_name(video.stem + ".son-tmp" + video.suffix)
-    r = subprocess.run([_ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(video),
-                        *entree, "-i", str(prise.wav), "-map", "0:v:0", "-map", "1:a:0",
-                        # apad + shortest : le son est complété par du silence, la vidéo garde
-                        # toute sa longueur même si l'enregistrement s'arrête avant elle.
-                        "-c:v", "copy", "-af", "apad", "-c:a", "aac", "-b:a", "192k", "-shortest",
-                        "-movflags", "+faststart", str(tmp)], capture_output=True, text=True)
+    try:
+        r = subprocess.run([_ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(video),
+                            *entree, "-i", str(prise.wav), "-map", "0:v:0", "-map", "1:a:0",
+                            # apad + shortest : le son est complété par du silence, la vidéo garde
+                            # toute sa longueur même si l'enregistrement s'arrête avant elle.
+                            "-c:v", "copy", "-af", "apad", "-c:a", "aac", "-b:a", "192k", "-shortest",
+                            "-movflags", "+faststart", str(tmp)], capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL, timeout=DELAI_REMISE_SON_S)
+    except subprocess.TimeoutExpired:
+        tmp.unlink(missing_ok=True)
+        raise RuntimeError(f"ffmpeg n'a pas remis le son en {DELAI_REMISE_SON_S / 60:.0f} min : arrêté, "
+                           "vidéo gardée sans le son enregistré") from None
     if r.returncode != 0 or not tmp.exists():
         if tmp.exists():
             tmp.unlink()

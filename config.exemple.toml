@@ -95,6 +95,10 @@
 # Espace libre minimal (Go) : en dessous, plus aucune capture n'est lancée, rien n'est supprimé.
 # espace_min_go = 30.0
 
+# Une étape qui n'écrit plus rien au journal et ne modifie plus aucun fichier (course, vidéo
+# d'iRacing) depuis ce nombre de minutes est figée : arrêtée net, la capture est retentée une fois.
+# silence_max_min = 20.0
+
 [appli]
 # Port du serveur local de l'appli (python -m iretro.server), sur 127.0.0.1 seulement.
 # port = 8765

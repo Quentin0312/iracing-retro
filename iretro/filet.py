@@ -6,6 +6,11 @@ elle doit le remettre même si elle plante ou si le PC est coupé net :
 - une entrée « RunOnce » de Windows le remet à la prochaine ouverture de session.
 
 Chaque brique fournit un `main(argv)` qui comprend les arguments qu'elle donne ici.
+
+Un gardien, comme le lot lancé à la main, doit survivre à celui qui le lance : `demarrer_detache`
+le fait naître hors de son arbre de processus (WMI), car un outil qui range ses processus dans un
+« job » Windows, ou qui tue tout leur arbre en se fermant, tue aussi ceux d'un autre groupe
+(lot du 21/12 arrêté net en pleine capture à la fin de la session qui l'avait lancé).
 """
 from __future__ import annotations
 
@@ -15,6 +20,11 @@ import sys
 from pathlib import Path
 
 RUNONCE = r"Software\Microsoft\Windows\CurrentVersion\RunOnce"
+DETACHED = 0x00000008        # DETACHED_PROCESS : sans console (pythonw)
+NEW_GROUP = 0x00000200       # CREATE_NEW_PROCESS_GROUP
+NO_WINDOW = 0x08000000       # CREATE_NO_WINDOW : console cachée
+BREAKAWAY = 0x01000000       # CREATE_BREAKAWAY_FROM_JOB : hors du job de l'appelant, s'il le permet
+DELAI_WMI_S = 60.0
 
 
 def commande_python(module: str, args: list[str]) -> list[str]:
@@ -66,16 +76,71 @@ def runonce(nom: str, module: str, args: list[str], actif: bool) -> None:
         pass
 
 
+# PowerShell crée le processus par WMI (Win32_Process.Create) : son parent est le service WMI, il
+# n'appartient ni au job ni à l'arbre de l'appelant. Fenêtre cachée (ShowWindow = 0) : une
+# console, s'il en faut une, existe mais ne s'affiche pas. Commande et dossier passés par
+# l'environnement : aucun guillemet à échapper.
+SCRIPT_WMI = (
+    "$si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ShowWindow=[uint16]0}; "
+    "$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments "
+    "@{CommandLine=$env:IRETRO_DETACHE_CMD; CurrentDirectory=$env:IRETRO_DETACHE_DIR; "
+    "ProcessStartupInformation=$si}; "
+    "Write-Output \"$($r.ReturnValue) $($r.ProcessId)\"")
+
+
+def commande_wmi() -> list[str]:
+    return ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", SCRIPT_WMI]
+
+
+def lire_reponse_wmi(texte: str) -> int | None:
+    """« 0 1234 » (code de Win32_Process.Create, pid) -> 1234 ; None si la création a échoué."""
+    for ligne in reversed((texte or "").strip().splitlines()):
+        morceaux = ligne.split()
+        if len(morceaux) == 2 and all(m.isdigit() for m in morceaux):
+            return int(morceaux[1]) if morceaux[0] == "0" and int(morceaux[1]) > 0 else None
+    return None
+
+
+def demarrer_detache(cmd: list[str], cwd: Path | None = None, console: bool = False, say=print,
+                     run=subprocess.run, popen=subprocess.Popen) -> int | None:
+    """Démarre `cmd` pour qu'il survive à l'appelant (et à l'outil qui l'a lancé), sans fenêtre.
+    console : il lui faut une console (cachée), que ses sous-processus partageront (le lot) ;
+    sinon aucune (pythonw, gardien). Renvoie son pid, None s'il n'a pas pu démarrer.
+    Windows : par WMI d'abord ; à défaut, détaché du job de l'appelant s'il le permet, puis
+    simplement détaché. Ailleurs : nouvelle session (rien n'est piloté hors Windows)."""
+    cwd = Path(cwd) if cwd else Path.cwd()
+    if sys.platform != "win32":
+        p = popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                  stderr=subprocess.DEVNULL, start_new_session=True)
+        return p.pid
+    env = {**os.environ, "IRETRO_DETACHE_CMD": subprocess.list2cmdline(cmd), "IRETRO_DETACHE_DIR": str(cwd)}
+    try:
+        r = run(commande_wmi(), env=env, capture_output=True, text=True, timeout=DELAI_WMI_S,
+                stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
+        pid = lire_reponse_wmi(r.stdout)
+        if pid is not None:
+            return pid
+        say(f"Démarrage par WMI refusé ({(r.stdout + r.stderr).strip()[-200:]}), démarrage détaché.")
+    except (OSError, subprocess.TimeoutExpired) as e:
+        say(f"Démarrage par WMI impossible ({e}), démarrage détaché.")
+    base = NEW_GROUP | (NO_WINDOW if console else DETACHED)
+    for flags in (base | BREAKAWAY, base):          # le job peut refuser qu'on en sorte
+        try:
+            return popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, creationflags=flags, close_fds=True).pid
+        except OSError as e:
+            erreur = e
+    say(f"Démarrage impossible ({erreur}).")
+    return None
+
+
 def lancer_gardien(module: str, args: list[str], say=print) -> None:
-    """Lance `iretro.<module>.main(args + [pid de la chaîne])`, détaché."""
+    """Lance `iretro.<module>.main(args + [pid de la chaîne])`, détaché : il survit à la chaîne
+    même tuée avec tout son arbre de processus (arrêt net du lot, fin de la session qui l'a lancé)."""
     if sys.platform != "win32":
         return
-    flags = 0x00000008 | 0x00000200 | 0x08000000  # DETACHED | NEW_GROUP | NO_WINDOW
-    try:
-        subprocess.Popen(commande_python(module, [*args, str(os.getpid())]),
-                         creationflags=flags, close_fds=True)
-    except OSError as e:
-        say(f"Gardien non lancé ({e}).")
+    if demarrer_detache(commande_python(module, [*args, str(os.getpid())]), say=lambda m: None) is None:
+        say("Gardien non lancé.")
 
 
 def pid_vivant(pid: int) -> bool:

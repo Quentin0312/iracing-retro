@@ -241,7 +241,7 @@ def test_lot_lance_la_telemetrie(synth, tmp_path, monkeypatch):
     monkeypatch.setattr(lot, "dossier_course", lambda nom: r["dossier"])
     lances = []
     codes = iter([0, 2])
-    monkeypatch.setattr(lot, "lancer", lambda cmd, d: lances.append(cmd) or next(codes))
+    monkeypatch.setattr(lot, "lancer", lambda cmd, d, **k: lances.append(cmd) or next(codes))
     telemetrie.analyser_dossier(r["dossier"])
     assert lot.telemetrie("x.rpy") == "ok" and not lances, "déjà à jour : rien à relancer"
     vieux = (r["dossier"] / "course.json").stat().st_mtime - 5
@@ -361,7 +361,7 @@ def test_lot_retente_une_course_sans_telemetrie(synth, tmp_path, monkeypatch):
     vieux = (r["dossier"] / "course.json").stat().st_mtime - 5
     os.utime(r["dossier"] / telemetrie.FICHIER, (vieux, vieux))
     lances = []
-    monkeypatch.setattr(lot, "lancer", lambda cmd, d: lances.append(cmd) or 0)
+    monkeypatch.setattr(lot, "lancer", lambda cmd, d, **k: lances.append(cmd) or 0)
     monkeypatch.setattr(lot, "extraction_a_jour", lambda d: True)
     monkeypatch.setattr(lot, "analyse_a_jour", lambda d: True)
     etat = {"replays": {"x.rpy": {"etapes": {"retro": "ok", "extraction": "ok", "telemetrie": "ignoree"}}}}
