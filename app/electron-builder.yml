@@ -18,6 +18,8 @@ extraResources:
     to: runtime/code/app/dist
 win:
   target: nsis
+  # Sans espace : le nom reste le même une fois déposé dans une release GitHub (latest.yml le cite).
+  artifactName: iRacingRetro-Setup-${version}.${ext}
 nsis:
   # Installation pour l'utilisateur seul (%LOCALAPPDATA%\Programs), sans droits administrateur.
   oneClick: true
@@ -28,3 +30,10 @@ nsis:
   # Réglages (%APPDATA%\iRacingRetro), données et vidéos (iRacingRetro\) ne sont jamais touchés.
   deleteAppDataOnUninstall: false
   runAfterFinish: true
+# Où l'appli cherche ses mises à jour (electron-updater) : releases du dépôt public, lues sans jeton.
+# La publication elle-même est faite par .github/workflows/publication.yml, pas par electron-builder.
+publish:
+  provider: github
+  owner: Quentin0312
+  repo: iracing-retro
+  releaseType: release

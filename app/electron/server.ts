@@ -113,3 +113,24 @@ export function startServer(location: ServerLocation, parentPid: number, timeout
 export function stopServer(server: RunningServer | null): void {
   if (server && server.process.exitCode === null && !server.process.killed) server.process.kill();
 }
+
+/**
+ * Arrête le serveur et attend qu'il soit sorti (au plus `timeoutMs`) : avant une mise à jour, le Python
+ * embarqué doit être libéré pour que l'installateur puisse le remplacer.
+ */
+export function stopServerAndWait(server: RunningServer | null, timeoutMs = 5000): Promise<void> {
+  if (!server || server.process.exitCode !== null || server.process.signalCode !== null) return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, timeoutMs);
+    server.process.once('exit', () => {
+      clearTimeout(timer);
+      resolve();
+    });
+    server.process.kill();
+  });
+}
+
+/** Vrai si la vue « Analyses » du serveur (GET /api/analyses) montre une analyse en cours. */
+export function analysisRunning(view: unknown): boolean {
+  return typeof view === 'object' && view !== null && (view as { running?: unknown }).running != null;
+}
