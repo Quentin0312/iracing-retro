@@ -10,6 +10,8 @@ npm run electron       # build puis fenêtre Electron (lance le serveur : IRETRO
 npm run check          # types des formats, TypeScript, lint, règles de design, tests unitaires
 npm run test:visual    # contrôles de mise en page en 1280×1024 et 1920×1080 (captures comparées en CI seulement)
 npm run gen:types      # types TypeScript depuis docs/schemas/
+npm run runtime        # (Windows) Python embarqué, code et ffmpeg dans build/runtime/
+npm run dist           # (Windows) installateur dans release/ (docs/installation.md)
 ```
 
 | Dossier | Contenu |

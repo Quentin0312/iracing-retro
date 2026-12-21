@@ -104,12 +104,13 @@ jobs:
             app/test-results
           retention-days: 7
 
-  # Le Python embarqué, le code et ffmpeg de l'appli installée (installer/build_runtime.py,
-  # docs/installation.md) : construits et lancés sous Windows à chaque PR.
+  # L'appli installée (docs/installation.md) : Python embarqué, code et ffmpeg
+  # (installer/build_runtime.py), puis l'installateur (electron-builder), construits et essayés
+  # sous Windows à chaque PR ; l'installateur reste téléchargeable 7 jours.
   runtime:
     name: Appli installable · Windows
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       PYTHONIOENCODING: utf-8
     steps:
@@ -127,3 +128,48 @@ jobs:
 
       - name: Construire et essayer le runtime
         run: python installer/build_runtime.py
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Installateur (electron-builder)
+        working-directory: app
+        run: |
+          npm ci
+          npm run dist
+
+      - name: Contenu de l'installateur
+        working-directory: app
+        shell: bash
+        run: |
+          test -f release/win-unpacked/resources/runtime/python/python.exe
+          test -f release/win-unpacked/resources/runtime/code/iretro/server.py
+          test -f release/win-unpacked/resources/runtime/code/app/dist/index.html
+          test -f release/win-unpacked/resources/runtime/ffmpeg/ffmpeg.exe
+          ls -la release/*.exe
+
+      # Le serveur démarre depuis l'appli dépliée, comme la fenêtre le lance (--pret-json).
+      - name: Le serveur de l'appli installée répond
+        working-directory: app/release/win-unpacked/resources/runtime/code
+        shell: bash
+        env:
+          IRETRO_CONFIG_DIR: ${{ runner.temp }}/reglages
+        run: |
+          ../python/python.exe -u -m iretro.server --port-libre --pret-json --dossier "$RUNNER_TEMP/sorties" > "$RUNNER_TEMP/serveur.txt" 2>&1 &
+          pid=$!
+          for i in $(seq 1 30); do grep -q '"ready"' "$RUNNER_TEMP/serveur.txt" && break; sleep 1; done
+          cat "$RUNNER_TEMP/serveur.txt"
+          url=$(python -c "import json,sys; print(json.loads(open(sys.argv[1]).readline())['url'])" "$RUNNER_TEMP/serveur.txt")
+          curl -fsS "${url}api/races"
+          curl -fsS "$url" | grep -q '<div id="root"'
+          kill $pid
+
+      - name: Installateur à télécharger (7 jours)
+        uses: actions/upload-artifact@v4
+        with:
+          name: installateur-windows
+          path: app/release/*.exe
+          retention-days: 7
