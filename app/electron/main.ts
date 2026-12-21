@@ -2,13 +2,15 @@
 // et l'arrête à la fermeture. Aucune logique métier ici : les données viennent du serveur (iretro),
 // par HTTP. Conception : docs/installation.md, section 2.
 import path from 'node:path';
-import { app, BrowserWindow, dialog, shell } from 'electron';
-import { locateServer, startServer, stopServer, type RunningServer } from './server.js';
+import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
+import { locateServer, startServer, stopServer, stopServerAndWait, type RunningServer } from './server.js';
+import { Updates } from './updates.js';
 
 // En développement avec Vite (npm run dev), le serveur est lancé à part et Vite lui relaie les données.
 const devUrl = process.env['IRETRO_APP_DEV_URL'];
 let server: RunningServer | null = null;
 let quitting = false;
+const updates = new Updates(app.getVersion());
 
 // Le cache de la fenêtre (stockage local de l'interface) va dans %LOCALAPPDATA%\iRacingRetro\electron :
 // pas dans %APPDATA%\iRacingRetro, qui porte les réglages de Quentin (config.toml) et rien d'autre.
@@ -24,7 +26,12 @@ function createWindow(url: string): BrowserWindow {
     show: false, // affichée seulement une fois prête : pas de fenêtre blanche
     backgroundColor: '#0e1116', // = --color-bg (src/design/tokens.css), avant le chargement du CSS
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      preload: path.join(import.meta.dirname, 'preload.cjs'),
+    },
   });
   window.once('ready-to-show', () => window.show());
 
@@ -76,6 +83,37 @@ async function launch(): Promise<void> {
   createWindow(server.ready.url);
 }
 
+// Mises à jour (docs/installation.md, section 4) : l'interface lit l'état et demande l'installation.
+// Seule la page de l'appli (servie par son serveur, ou Vite en développement) peut les demander.
+function fromApp(event: IpcMainInvokeEvent): boolean {
+  const origin = server?.ready.url ?? devUrl;
+  return origin !== undefined && (event.senderFrame?.url ?? '').startsWith(origin);
+}
+
+ipcMain.handle('updates:state', (event) => {
+  if (!fromApp(event)) throw new Error('refusé');
+  return updates.current;
+});
+ipcMain.handle('updates:install', (event) => {
+  if (!fromApp(event)) throw new Error('refusé');
+  if (!server) return 'server-unreachable';
+  const running = server;
+  return updates.install(running.ready.url, {
+    beforeInstall: async () => {
+      quitting = true;
+      await stopServerAndWait(running);
+    },
+    onFailed: (message) => {
+      dialog.showErrorBox("La mise à jour n'a pas pu s'installer", `${message}\n\nL'appli redémarre sur la version actuelle.`);
+      app.relaunch();
+      app.exit(0);
+    },
+  });
+});
+updates.onChange((state) => {
+  for (const window of BrowserWindow.getAllWindows()) window.webContents.send('updates:changed', state);
+});
+
 // Une seule appli à la fois : un deuxième lancement ramène la fenêtre déjà ouverte.
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -88,7 +126,10 @@ if (!app.requestSingleInstanceLock()) {
     }
   });
 
-  void app.whenReady().then(launch);
+  void app.whenReady().then(async () => {
+    await launch();
+    if (app.isPackaged) updates.start(); // depuis le dépôt, pas de release à suivre
+  });
 
   app.on('window-all-closed', () => app.quit());
 
