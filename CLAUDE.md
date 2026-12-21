@@ -1,4 +1,4 @@
-# Règles du dépôt iracing-retrospectives
+# Règles du dépôt iracing-retro
 
 Ce fichier est lu par chaque session de Claude qui travaille sur le dépôt. Il porte les acquis
 du projet pour que personne n'ait à les répéter. Le suivre est obligatoire ; s'il est faux ou
@@ -38,14 +38,6 @@ npm run dev                   # dans le navigateur ; catalogue des composants : 
 La CI (`.github/workflows/tests.yml`) lance lint + tests sous Linux et Windows à chaque PR, et pour
 l'appli `npm run check` (Linux et Windows) + les tests visuels (Linux).
 Une PR ne se fusionne qu'avec une CI verte.
-
-**Tant que la CI GitHub est bloquée** (facturation, depuis le 20/12 ; choix de Quentin du 20/12 :
-« toute PR, jusqu'au retour de la CI ») : les tests en local remplacent la CI verte comme condition
-de fusion. Linux dans le conteneur de Claude (`python -m pytest`, `ruff check iretro tests`, et pour
-l'appli `npm run check`) ; Windows sur le PC de Quentin par la session qui y tourne (`python -m pytest`
-dans un worktree temporaire, jamais dans son dépôt principal). Les résultats des deux vont dans la
-PR. Les captures de référence des tests visuels ne peuvent pas être régénérées pendant ce temps :
-une PR qui change l'apparence attend la CI. Cette règle tombe dès que la CI tourne de nouveau.
 
 ## Process : à faire à chaque tâche
 
