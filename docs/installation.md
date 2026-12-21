@@ -121,7 +121,10 @@ un certificat) attend un éventuel partage. La désinstallation laisse réglages
 
 **Publication** (`.github/workflows/publication.yml`) : chaque fusion dans main publie une version
 (choix de Quentin du 21/12 : avec un seul utilisateur, pas de canal « stable » à part ; pour rester
-sur une version, il suffit de ne pas mettre à jour).
+sur une version, il suffit de ne pas mettre à jour). La publication attend que les tests du commit
+de main soient passés (workflow « Tests ») : une fusion qui casse main n'est jamais proposée. Elle ne
+part jamais d'une autre branche : un numéro trop haut bloquerait les suivantes (electron-updater ne
+redescend pas).
 
 - Numéro : `<majeur>.<mineur>` de `app/package.json`, puis le nombre de commits de main
   (`0.1.57`) : toujours croissant, retrouvable depuis le commit. Il est écrit dans `package.json`
@@ -136,17 +139,29 @@ sur une version, il suffit de ne pas mettre à jour).
 **Dans l'appli** (`app/electron/updates.ts`, electron-updater, releases lues sans jeton) :
 
 - elle cherche une nouvelle version au démarrage puis toutes les 4 h, et la télécharge en
-  arrière-plan (seulement les morceaux changés, grâce au `.blockmap`) ;
+  arrière-plan (seulement les morceaux changés, grâce au `.blockmap`) ; une fois une version prête,
+  elle ne cherche plus jusqu'à son installation (un nouveau téléchargement effacerait l'installateur
+  prêt) : la suivante est proposée après le redémarrage ;
 - elle **ne l'installe que sur demande** (`autoInstallOnAppQuit: false`) : l'interface lit l'état
   (`window.iretro.updates.state()` et `onChange`, `electron/preload.cts`) et demande l'installation
   (`install()`) ; l'appli s'arrête, l'installateur passe en silence et la relance ;
 - l'installation est **refusée pendant une analyse** (`running` de `GET /api/analyses`, qui voit
-  aussi l'analyse de nuit) : l'installateur remplacerait le Python embarqué qu'elle utilise ;
+  aussi l'analyse de nuit) : l'installateur remplacerait le Python embarqué qu'elle utilise. Une
+  réponse du serveur autre que 200, ou aucune réponse en 5 s, refuse aussi ;
+- avant l'installateur, l'appli arrête son serveur et attend qu'il soit sorti (le Python embarqué
+  doit être libre). Si l'installateur ne part pas (fichier effacé, antivirus), l'appli le dit et
+  redémarre sur la version actuelle ;
+- seule la page de l'appli peut lire l'état ou demander l'installation (origine vérifiée) ;
 - depuis le dépôt (appli non installée), rien n'est cherché.
 
 Une mise à jour remplace seulement le dossier d'installation : réglages, données, vidéos et cache de
 la fenêtre sont ailleurs. La tâche de nuit pointe vers `…\resources\runtime\python\python.exe`,
 chemin qui ne change pas d'une version à l'autre.
 
-L'endroit de l'interface où apparaissent la version et le bouton de mise à jour se valide avec
-Quentin avant d'être construit (expérience visible).
+Limite connue : une analyse de nuit qui démarrerait pendant les quelques secondes de l'installation
+échouerait (son Python est en train d'être remplacé) ; elle repart la nuit suivante. La parer
+demanderait que l'installation prenne le verrou du lot (`lot.py`, chaîne de capture), à faire avec le
+prochain chantier sur le lot.
+
+Choix de Quentin du 21/12 : la version installée et le bouton « Mettre à jour » sont à droite de la
+barre du haut de l'appli.

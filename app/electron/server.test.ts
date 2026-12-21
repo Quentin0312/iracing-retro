@@ -1,5 +1,6 @@
+import { spawn } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { analysisRunning, locateServer, parseReadyLine, serverArgs } from './server';
+import { analysisRunning, locateServer, parseReadyLine, serverArgs, stopServerAndWait, type RunningServer } from './server';
 
 describe('locateServer', () => {
   const base = { resourcesPath: 'R', repoDir: 'D', env: {}, exists: () => false };
@@ -49,5 +50,20 @@ describe('analysisRunning', () => {
     expect(analysisRunning({ running: null, queue: [] })).toBe(false);
     expect(analysisRunning({})).toBe(false);
     expect(analysisRunning(null)).toBe(false);
+  });
+});
+
+describe('stopServerAndWait', () => {
+  const ready = { port: 1, url: 'http://127.0.0.1:1/', version: null };
+
+  it('rend la main une fois le processus sorti', async () => {
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)']);
+    await new Promise((resolve) => child.once('spawn', resolve));
+    await stopServerAndWait({ process: child, ready } as RunningServer);
+    expect(child.exitCode !== null || child.signalCode !== null).toBe(true);
+  });
+
+  it('ne fait rien sans serveur', async () => {
+    await expect(stopServerAndWait(null)).resolves.toBeUndefined();
   });
 });

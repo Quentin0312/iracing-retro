@@ -2,11 +2,14 @@ name: Publication
 
 # Chaque fusion dans main publie une version de l'appli (choix de Quentin du 21/12) : la CI construit
 # l'installateur et le dépose dans une release GitHub, que l'appli installée propose en mise à jour.
-# Conception : docs/installation.md, section 4.
+# Seulement une fois les tests de ce commit de main passés (workflow « Tests ») : une fusion qui casse
+# main n'est jamais proposée. Conception : docs/installation.md, section 4.
 on:
-  push:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
     branches: [main]
-  workflow_dispatch:
+  workflow_dispatch:   # republier main à la main (ex. après une release supprimée)
 
 # Une publication à la fois, dans l'ordre des fusions ; aucune n'est annulée.
 concurrency:
@@ -19,16 +22,25 @@ permissions:
 jobs:
   publish:
     name: Installateur Windows dans une release
+    # Jamais depuis une autre branche : une version publiée est installée par l'appli, et un numéro trop
+    # haut bloquerait les suivantes (electron-updater ne redescend pas).
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main')
     runs-on: windows-latest
     timeout-minutes: 40
     env:
       PYTHONIOENCODING: utf-8
+      # Le commit testé (workflow_run) ou main (à la main).
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ env.SHA }}
           fetch-depth: 0   # tout l'historique : numéro de version et fichiers changés depuis la dernière
 
       # <majeur>.<mineur> de app/package.json, puis le nombre de commits de main : toujours croissant,
@@ -88,5 +100,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "iRacingRetro $VERSION" --generate-notes \
+          gh release create "v$VERSION" --target "$SHA" --title "iRacingRetro $VERSION" --generate-notes \
             "iRacingRetro-Setup-$VERSION.exe" "iRacingRetro-Setup-$VERSION.exe.blockmap" latest.yml
