@@ -1,4 +1,5 @@
-import { AppShell, type NavItem } from '@/components';
+import { AppShell, AppVersion, type NavItem } from '@/components';
+import { useAppUpdates } from '@/lib/updates';
 import { useHashRoute } from '@/lib/useHashRoute';
 import { Catalogue } from '@/catalogue/Catalogue';
 import { AnalysesPage } from '@/pages/AnalysesPage';
@@ -46,6 +47,7 @@ function lastRace(): string | null {
 
 export function App() {
   const [route, navigate, param] = useHashRoute<Route>(ROUTES, 'accueil');
+  const updates = useAppUpdates();
   if (route === 'catalogue') return <Catalogue />;
   const page = NAV.find((item) => item.id === route) ?? NAV[0];
   if (!page) return null;
@@ -55,7 +57,13 @@ export function App() {
     navigate(id, last ?? undefined);
   };
   return (
-    <AppShell name="Rétro iRacing" items={NAV} current={page.id} onNavigate={onNavigate}>
+    <AppShell
+      name="Rétro iRacing"
+      items={NAV}
+      current={page.id}
+      onNavigate={onNavigate}
+      aside={updates && <AppVersion version={updates.version} next={updates.next} blocked={updates.blocked} onUpdate={updates.install} />}
+    >
       {route === 'courses' ? (
         <RacesPage onOpenRace={openRace} />
       ) : route === 'course' ? (

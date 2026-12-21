@@ -1,5 +1,6 @@
 // Les composants de l'appli. Une page n'écrit ni couleur ni taille : elle assemble ces briques.
 export { AppShell, type AppShellProps, type NavItem } from './AppShell';
+export { AppVersion, type AppVersionProps } from './AppVersion';
 export { Card, type CardProps } from './Card';
 export {
   Chart,
