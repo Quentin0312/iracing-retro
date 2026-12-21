@@ -1,7 +1,8 @@
 """Lecture des données d'une semaine de course pour le bilan de la semaine.
 
 Seule porte d'entrée de la brique vers les fichiers des autres briques :
-`course.json` et `circuit.json` (extraction, docs/format-course.md),
+`course.json` et `circuit.json` (extraction, docs/format-course.md), `events.json` (événements
+de ma course, docs/format-events.md),
 `analyse.json` (analyse de performance, docs/format-analyse.md) et la
 référence des virages du circuit (`circuits/<id>/decoupage.json`), tous lus
 par `iretro.formats` (noms, versions, montée de version). Si le contenu de
@@ -19,7 +20,7 @@ import datetime as dt
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..formats import ANALYSE, CIRCUIT, COURSE, DECOUPAGE
+from ..formats import ANALYSE, CIRCUIT, COURSE, DECOUPAGE, EVENTS
 
 
 @dataclass
@@ -29,6 +30,7 @@ class CourseSemaine:
     manifeste: dict                  # course.json tel quel
     analyse: dict | None             # analyse.json, None s'il manque ou est d'une version inconnue
     circuit: dict | None             # circuit.json (tracé), s'il existe
+    evenements: dict | None = None   # events.json : les événements de ma course, seule source des dépassements et erreurs
     fichiers: list[Path] = field(default_factory=list)
 
     @property
@@ -65,9 +67,13 @@ def lire_course(dossier: Path) -> CourseSemaine | None:
     circuit = CIRCUIT.read(dossier)
     if circuit:
         fichiers.append(CIRCUIT.path(dossier))
+    evenements = None
+    if EVENTS.path(dossier).exists():
+        fichiers.append(EVENTS.path(dossier))
+        evenements = EVENTS.read(dossier)
     return CourseSemaine(id=manifeste.get("id") or dossier.name, dossier=dossier, manifeste=manifeste,
                          analyse=analyse, circuit=circuit if circuit and circuit.get("points") else None,
-                         fichiers=fichiers)
+                         evenements=evenements, fichiers=fichiers)
 
 
 def dossiers_courses(racine: Path) -> list[Path]:

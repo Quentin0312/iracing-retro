@@ -272,9 +272,9 @@
           "id": {
             "type": "string"
           },
-          "type": {
+          "kind": {
             "type": "string",
-            "description": "type de moment de la détection (docs/moments-forts.md)"
+            "description": "type de l'événement dans events.json (docs/format-events.md) : start, overtake, overtaken, battle, mistake, off_track, incident, avoidance, close_finish, pit_exit…"
           },
           "tags": {
             "type": "array",
@@ -330,6 +330,36 @@
               "null"
             ]
           },
+          "part_of": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "id du moment dont celui-ci est la conséquence (caused_by d'events.json, quand la frise montre la cause) : la page le montre dans sa cause, jamais seul"
+          },
+          "counted": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "dépassement fait ou subi : compte-t-il comme tel (counted d'events.json) ; null pour les autres types"
+          },
+          "my_reaction": {
+            "enum": [
+              "none",
+              "reaction",
+              "contact",
+              null
+            ],
+            "description": "ma réaction à l'incident d'une autre voiture (my_reaction d'events.json)"
+          },
+          "time_lost_s": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "temps perdu dans une de mes fautes (details.time_lost_s d'events.json)"
+          },
           "clip": {
             "type": [
               "string",
@@ -339,7 +369,7 @@
         },
         "required": [
           "id",
-          "type",
+          "kind",
           "tags",
           "start_s",
           "end_s",
@@ -349,10 +379,14 @@
           "opponent_car_idx",
           "position_before",
           "position_after",
+          "part_of",
+          "counted",
+          "my_reaction",
+          "time_lost_s",
           "clip"
         ]
       },
-      "description": "moments retenus pour le résumé"
+      "description": "tous les événements de ma course (events.json), sauf attaque, défense, côte à côte et incident d'une voiture proche sans réaction"
     },
     "map": {
       "anyOf": [

@@ -265,6 +265,7 @@ export function Catalogue() {
             <Legend
               items={[
                 { label: 'je dépasse', marker: 'up', tone: 'gain' },
+                { label: 'place gagnée sur une voiture en difficulté', marker: 'up', tone: 'muted' },
                 { label: 'je suis dépassé', marker: 'down', tone: 'loss' },
                 { label: 'erreur', marker: 'diamond', tone: 'loss' },
                 { label: 'départ, arrivée', marker: 'square', tone: 'neutral' },
@@ -372,6 +373,7 @@ export function Catalogue() {
             ]}
             marks={[
               { x: 6, y: lapTimes.find((lap) => lap.x === 6)?.y ?? 92, shape: 'up', tone: 'gain', place: 'above', description: 'Je dépasse Rossi' },
+              { x: 4, y: lapTimes.find((lap) => lap.x === 4)?.y ?? 92, shape: 'up', tone: 'muted', place: 'above', description: 'Je passe Ito, en difficulté' },
               {
                 x: 2,
                 y: lapTimes.find((lap) => lap.x === 2)?.y ?? 92,

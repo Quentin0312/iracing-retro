@@ -212,6 +212,10 @@
   --tone: var(--color-text);
 }
 
+.figure [data-tone='muted'] {
+  --tone: var(--color-text-muted);
+}
+
 .markDetail[data-tone] {
   fill: var(--tone);
 }

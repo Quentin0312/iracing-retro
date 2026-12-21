@@ -8,7 +8,7 @@
 export interface SemaineDoc {
   format: 'iretro.semaine';
   /**
-   * « majeur.mineur » ; version courante 1.1, toute 1.x se lit
+   * « majeur.mineur » ; version courante 2.0, toute 2.x se lit (une 1.x se recalcule)
    */
   version: string | number;
   cle: string;
@@ -171,16 +171,27 @@ export interface SemaineDoc {
       position_apres?: number | null;
       score?: number | null;
       retenu?: boolean;
-      description?: string;
       videos?: Video[];
       /**
-       * Étiquettes de la détection : « pendant_mon_incident » (dépassé pendant mon incident), « erreur_adverse » (je double une voiture en difficulté). null avant la 1.1.
+       * Étiquettes de l'événement (events.json) : « during_my_incident » (dépassé pendant mon incident), « opponent_in_trouble » (je double une voiture en difficulté).
        */
       tags?: string[] | null;
       /**
-       * Je double une voiture dont j'ai évité l'incident (esquive). null avant la 1.1.
+       * Je double une voiture dont j'ai évité l'incident (esquive).
        */
       avoided_incident?: boolean | null;
+      /**
+       * id (dans la course) de l'événement dont ce dépassement est la conséquence : mon incident, l'incident que j'évite. Montré dans sa cause, jamais seul.
+       */
+      part_of?: string | null;
+      /**
+       * Compte-t-il comme un dépassement (counted d'events.json) ; faux : place perdue pendant mon incident, place gagnée sur une voiture en perdition.
+       */
+      counted?: boolean | null;
+      /**
+       * Ma réaction à l'incident de la voiture passée (my_reaction d'events.json).
+       */
+      my_reaction?: 'none' | 'reaction' | 'contact' | null;
       [k: string]: unknown | undefined;
     }[];
     [k: string]: unknown | undefined;
@@ -206,7 +217,10 @@ export interface SemaineDoc {
       id: string;
       race: string;
       date: string | null;
-      type: 'incident' | 'sortie_piste' | 'erreur';
+      /**
+       * type de l'événement (events.json)
+       */
+      kind: 'mistake' | 'off_track' | 'incident';
       lap: number | null;
       start_s: number;
       end_s: number | null;
@@ -222,6 +236,10 @@ export interface SemaineDoc {
       tags: string[];
       position_before: number | null;
       position_after: number | null;
+      /**
+       * id de la faute dont celle-ci est la conséquence (un incident qui suit un choc avec dégâts) : montrée dans sa cause, jamais seule
+       */
+      part_of: string | null;
       time_lost_s: number | null;
       videos: Video[];
       [k: string]: unknown | undefined;
@@ -250,6 +268,10 @@ export interface Moment {
   date?: string | null;
   moment?: string;
   type: string;
+  /**
+   * type de l'événement d'events.json (le moment m07 est l'événement e07), pour le libellé
+   */
+  kind?: string | null;
   label?: string;
   score?: number | null;
   tour?: number | null;

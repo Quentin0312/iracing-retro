@@ -13,7 +13,7 @@
         "string",
         "integer"
       ],
-      "description": "« majeur.mineur » ; version courante 1.1, toute 1.x se lit"
+      "description": "« majeur.mineur » ; version courante 2.0, toute 2.x se lit (une 1.x se recalcule)"
     },
     "cle": {
       "type": "string"
@@ -674,9 +674,6 @@
               "retenu": {
                 "type": "boolean"
               },
-              "description": {
-                "type": "string"
-              },
               "videos": {
                 "type": "array",
                 "items": {
@@ -691,14 +688,37 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "Étiquettes de la détection : « pendant_mon_incident » (dépassé pendant mon incident), « erreur_adverse » (je double une voiture en difficulté). null avant la 1.1."
+                "description": "Étiquettes de l'événement (events.json) : « during_my_incident » (dépassé pendant mon incident), « opponent_in_trouble » (je double une voiture en difficulté)."
               },
               "avoided_incident": {
                 "type": [
                   "boolean",
                   "null"
                 ],
-                "description": "Je double une voiture dont j'ai évité l'incident (esquive). null avant la 1.1."
+                "description": "Je double une voiture dont j'ai évité l'incident (esquive)."
+              },
+              "part_of": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "id (dans la course) de l'événement dont ce dépassement est la conséquence : mon incident, l'incident que j'évite. Montré dans sa cause, jamais seul."
+              },
+              "counted": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "Compte-t-il comme un dépassement (counted d'events.json) ; faux : place perdue pendant mon incident, place gagnée sur une voiture en perdition."
+              },
+              "my_reaction": {
+                "enum": [
+                  "none",
+                  "reaction",
+                  "contact",
+                  null
+                ],
+                "description": "Ma réaction à l'incident de la voiture passée (my_reaction d'events.json)."
               }
             },
             "required": [
@@ -787,13 +807,14 @@
                       "null"
                     ]
                   },
-                  "type": {
+                  "kind": {
                     "type": "string",
                     "enum": [
-                      "incident",
-                      "sortie_piste",
-                      "erreur"
-                    ]
+                      "mistake",
+                      "off_track",
+                      "incident"
+                    ],
+                    "description": "type de l'événement (events.json)"
                   },
                   "lap": {
                     "type": [
@@ -874,6 +895,13 @@
                       "null"
                     ]
                   },
+                  "part_of": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "id de la faute dont celle-ci est la conséquence (un incident qui suit un choc avec dégâts) : montrée dans sa cause, jamais seule"
+                  },
                   "time_lost_s": {
                     "type": [
                       "number",
@@ -891,7 +919,7 @@
                   "id",
                   "race",
                   "date",
-                  "type",
+                  "kind",
                   "lap",
                   "start_s",
                   "end_s",
@@ -903,6 +931,7 @@
                   "tags",
                   "position_before",
                   "position_after",
+                  "part_of",
                   "time_lost_s",
                   "videos"
                 ]
@@ -1010,6 +1039,13 @@
         },
         "type": {
           "type": "string"
+        },
+        "kind": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "type de l'événement d'events.json (le moment m07 est l'événement e07), pour le libellé"
         },
         "label": {
           "type": "string"

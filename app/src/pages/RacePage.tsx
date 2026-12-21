@@ -50,9 +50,11 @@ import {
   carProgressAt,
   groupLabel,
   lapNote,
-  absorbIntoMistakes,
   lapSpan,
   MISTAKE_LEGEND_LABEL,
+  PASSED_LEGEND_LABEL,
+  placesLost,
+  standaloneMoments,
   mistakeLabel,
   steadyPositions,
   mergeSpans,
@@ -75,6 +77,7 @@ const VIDEO_MODES = [
 
 const KIND_LEGEND: Record<MomentKind, LegendItem> = {
   overtake: { label: 'je dépasse', marker: 'up', tone: 'gain' },
+  passed: { label: PASSED_LEGEND_LABEL, marker: 'up', tone: 'muted' },
   overtaken: { label: 'je suis dépassé', marker: 'down', tone: 'loss' },
   mistake: { label: MISTAKE_LEGEND_LABEL, marker: 'diamond', tone: 'incident' },
   start: { label: 'départ, arrivée', marker: 'square', tone: 'neutral' },
@@ -116,7 +119,8 @@ const WINNER_LEGEND: readonly (LegendItem & { shown: (c: ReturnType<typeof winne
   { label: 'au-dessous : je suis sous pression', marker: 'band-below', tone: 'neutral', shown: (c) => [c.me, c.winner].some((s) => s?.bands.some((b) => b.below)) },
   { label: 'vainqueur : mêmes traits, en ambre', marker: 'band-above', tone: 'winner', shown: (c) => (c.winner?.bands.length ?? 0) > 0 },
   { label: 'attaque ou défense probable', marker: 'hollow-square', tone: 'neutral', shown: (c) => c.marks.some((m) => m.shape === 'square') },
-  { label: 'je dépasse', marker: 'up', tone: 'gain', shown: (c) => c.marks.some((m) => m.shape === 'up') },
+  { label: 'je dépasse', marker: 'up', tone: 'gain', shown: (c) => c.marks.some((m) => m.shape === 'up' && m.tone === 'gain') },
+  { label: PASSED_LEGEND_LABEL, marker: 'up', tone: 'muted', shown: (c) => c.marks.some((m) => m.shape === 'up' && m.tone === 'muted') },
   { label: 'je suis dépassé', marker: 'down', tone: 'loss', shown: (c) => c.marks.some((m) => m.shape === 'down') },
   { label: MISTAKE_LEGEND_LABEL, marker: 'diamond', tone: 'incident', shown: (c) => c.marks.some((m) => m.shape === 'diamond') },
 ];
@@ -231,13 +235,12 @@ function RaceView({
   const lapsTotal = race.laps_total ?? laps.length;
   const bestLap = laps.find((lap) => lap.best);
   const state = raceStateAt(race.timeline, now);
-  const shownMoments = useMemo(() => absorbIntoMistakes(race.moments), [race.moments]);
-  const current = momentAt(shownMoments.moments, now);
+  const shownMoments = useMemo(() => standaloneMoments(race.moments), [race.moments]);
+  const current = momentAt(shownMoments, now);
 
   const items: TimelineItem[] = useMemo(() => {
     // Les pilotes qui me passent pendant mon erreur en sont la conséquence : comptés dans l'erreur.
-    const { moments, placesLost } = absorbIntoMistakes(race.moments);
-    const all = moments
+    const all = shownMoments
       .filter((m) => m.start_s != null && m.end_s != null)
       .map((m) => {
         const start = m.start_s ?? 0;
@@ -247,12 +250,12 @@ function RaceView({
         return {
           id: m.id,
           kind,
-          type: m.type,
+          type: m.kind,
           at: m.peak_s ?? start,
           start,
           end,
           label: (() => {
-            const text = kind === 'mistake' ? mistakeLabel(m, placesLost.get(m.id) ?? 0) : momentLabel(m);
+            const text = kind === 'mistake' ? mistakeLabel(m, placesLost(m)) : momentLabel(m);
             return span ? `${text}, ${span}` : text;
           })(),
           ...(m.opponent ? { opponent: m.opponent } : {}),
@@ -268,7 +271,7 @@ function RaceView({
       return { ...first, start, end, label: span ? `${label}, ${span}` : label };
     });
     return [...all.filter((i) => i.kind !== 'battle'), ...battles];
-  }, [race.moments, laps]);
+  }, [shownMoments, laps]);
   const legend = useMemo(() => {
     const seen = new Map<string, LegendItem>();
     const others = new Set<string>();
@@ -276,7 +279,7 @@ function RaceView({
       if (item.kind === 'other') others.add(otherLabel(item.type ?? ''));
       else seen.set(KIND_LEGEND[item.kind].label, KIND_LEGEND[item.kind]);
     }
-    const order = ['je dépasse', 'je suis dépassé', KIND_LEGEND.mistake.label, 'départ, arrivée', 'bataille'];
+    const order = ['je dépasse', PASSED_LEGEND_LABEL, 'je suis dépassé', KIND_LEGEND.mistake.label, 'départ, arrivée', 'bataille'];
     const main = [...seen.values()].sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label));
     // Les moments rares (incident évité, sortie des stands) disent ce qu'ils sont.
     return others.size > 0 ? [...main, { ...KIND_LEGEND.other, label: [...others].join(', ') }] : main;
@@ -296,8 +299,10 @@ function RaceView({
   const onSelect = (item: TimelineItem) => {
     setSelected(item.id);
     setEngaged(true);
-    // On démarre une seconde avant le moment, pour le voir arriver.
+    // On démarre une seconde avant le moment, pour le voir arriver. Un moment que le résumé ne
+    // montre pas (la frise les montre tous) se voit dans la course entière, comme un clic dans le vide.
     const t = item.start - 1;
+    if (mode === 'summary' && !summary.some((s) => item.at >= s.from && item.at < s.to) && full.length > 0) setMode('full');
     setNow(t);
     setSeek((previous) => ({ t, key: (previous?.key ?? 0) + 1 }));
   };
@@ -468,7 +473,7 @@ function RaceView({
                     me={tower.me}
                     behind={tower.behind}
                     lap={currentLap !== null ? { value: `Tour ${currentLap}`, total: formatNumber(lapsTotal) } : null}
-                    moment={current ? (momentKind(current) === 'mistake' ? mistakeLabel(current, shownMoments.placesLost.get(current.id) ?? 0) : momentLabel(current)) : null}
+                    moment={current ? (momentKind(current) === 'mistake' ? mistakeLabel(current, placesLost(current)) : momentLabel(current)) : null}
                   />
                 }
               />
@@ -496,8 +501,8 @@ function RaceView({
         title="Mes moments"
         info={
           summary.length > 0 || full.length > 0
-            ? 'Les moments de la course retenus pour le résumé, et ma place à chaque instant. Un clic lance la vidéo du moment. Un chiffre à côté d’une marque : plusieurs moments du même genre au même endroit. Le trait blanc suit la vidéo.'
-            : 'Les moments de la course retenus pour le résumé, et ma place à chaque instant. Un clic place la carte sur le moment. Un chiffre à côté d’une marque : plusieurs moments du même genre au même endroit.'
+            ? 'Les moments de ma course, et ma place à chaque instant. Un clic lance la vidéo du moment. Un chiffre à côté d’une marque : plusieurs moments du même genre au même endroit. Le trait blanc suit la vidéo.'
+            : 'Les moments de ma course, et ma place à chaque instant. Un clic place la carte sur le moment. Un chiffre à côté d’une marque : plusieurs moments du même genre au même endroit.'
         }
         action={<Legend items={legend} label="Légende de la frise" />}
       >
