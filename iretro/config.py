@@ -35,10 +35,15 @@ from dataclasses import dataclass, field, fields
 from datetime import date
 from pathlib import Path
 
+from .version import BUILD_FILE
+
 REPO_DIR = Path(__file__).resolve().parent.parent
-# Appli empaquetée (PyInstaller) : le dossier du code n'est pas un dépôt, il n'y a ni ancien
-# config.toml ni dossier frère iRacingRetro à y chercher.
-INSTALLED = bool(getattr(sys, "frozen", False))
+# Appli installée (docs/installation.md) : le dossier du code n'est pas un dépôt, il n'y a ni ancien
+# config.toml ni dossier frère iRacingRetro à y chercher. Elle se reconnaît au build.json posé à
+# côté du paquet à sa construction (ou à un exécutable figé, par prudence).
+INSTALLED = BUILD_FILE.is_file() or bool(getattr(sys, "frozen", False))
+# ffmpeg livré avec l'appli installée, dans le dossier frère du code (resources/ffmpeg).
+BUNDLED_FFMPEG = REPO_DIR.parent / "ffmpeg" / ("ffmpeg.exe" if sys.platform == "win32" else "ffmpeg")
 
 
 def main_checkout(code_dir: Path) -> Path:
@@ -96,7 +101,8 @@ class Dossiers:
 
 @dataclass(frozen=True)
 class Outils:
-    ffmpeg: str | None = None            # défaut : ffmpeg du PATH (ffprobe est cherché à côté)
+    ffmpeg: str | None = None            # défaut : celui de l'appli installée, sinon ffmpeg du PATH
+                                         # (ffprobe est cherché à côté)
     police: Path | None = None           # défaut : Arial/Segoe sous Windows, DejaVu/Liberation sous Linux
     iracing_ui: Path | None = None       # défaut : d'après le lien iracing:// enregistré par iRacing
     simulateur: Path | None = None       # dossier d'installation du simulateur ; défaut : cherché dans Program Files
@@ -183,6 +189,11 @@ def default_outputs_dir() -> Path:
     """Dossier des sorties sans réglage : iRacingRetro/ à côté du dossier du code (le rangement
     du PC de Quentin), ou dans Documents pour une appli installée."""
     return (dossier_documents() if INSTALLED else REPO_DIR.parent) / "iRacingRetro"
+
+
+def bundled_ffmpeg() -> str | None:
+    """Le ffmpeg livré avec l'appli installée, s'il est là (avec l'encodeur de la carte NVIDIA)."""
+    return str(BUNDLED_FFMPEG) if INSTALLED and BUNDLED_FFMPEG.is_file() else None
 
 
 def settings_dir(env: dict | None = None) -> Path:
@@ -453,7 +464,7 @@ def resoudre(brut: dict, base: Path, fichier: Path | None = None, origines: dict
     if ff and (os.sep in ff or "/" in ff):
         ff = str(_chemin(ff, base))
     outils = Outils(
-        ffmpeg=ff or shutil.which("ffmpeg"),
+        ffmpeg=ff or bundled_ffmpeg() or shutil.which("ffmpeg"),
         police=_chemin(o["police"], base) if o.get("police") else None,
         iracing_ui=_chemin(o["iracing_ui"], base) if o.get("iracing_ui") else None,
         simulateur=_chemin(o["simulateur"], base) if o.get("simulateur") else None,

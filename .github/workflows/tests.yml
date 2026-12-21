@@ -22,7 +22,7 @@ jobs:
         include:
           - { os: ubuntu-latest, python: "3.11" }   # version minimale annoncée dans le README
           - { os: ubuntu-latest, python: "3.13" }
-          - { os: windows-latest, python: "3.13" }
+          - { os: windows-latest, python: "3.14" }   # = le Python embarqué dans l'appli installée
     env:
       IRETRO_CI: "1"            # tests/conftest.py : ffmpeg obligatoire, pas de skip silencieux
       PYTHONIOENCODING: utf-8
@@ -49,7 +49,7 @@ jobs:
           pip install -r requirements.txt -r requirements-dev.txt
 
       - name: Lint (ruff)
-        run: ruff check iretro tests
+        run: ruff check iretro tests installer
 
       - name: Tests
         run: python -m pytest -rs
@@ -103,3 +103,25 @@ jobs:
             app/playwright-report
             app/test-results
           retention-days: 7
+
+  # Le Python embarqué, le code et ffmpeg de l'appli installée (installer/build_runtime.py,
+  # docs/installation.md) : construits et lancés sous Windows à chaque PR.
+  runtime:
+    name: Appli installable · Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"   # même version mineure que le Python embarqué (PYTHON_VERSION)
+
+      - name: Téléchargements déjà vérifiés (Python embarqué, ffmpeg)
+        uses: actions/cache@v4
+        with:
+          path: app/build/cache
+          key: runtime-${{ hashFiles('installer/build_runtime.py') }}
+
+      - name: Construire et essayer le runtime
+        run: python installer/build_runtime.py

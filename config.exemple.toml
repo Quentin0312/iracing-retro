@@ -41,6 +41,7 @@
 
 [outils]
 # ffmpeg : un nom cherché dans le PATH, ou un chemin ; ffprobe est cherché à côté.
+# Défaut : celui livré avec l'appli installée, sinon ffmpeg du PATH.
 # Variable : IRETRO_FFMPEG.
 # ffmpeg = 'ffmpeg'
 
