@@ -531,6 +531,9 @@ def describe(trace: Trace, m: Moment) -> str:
             txt += f", contact probable avec {opp}"
         if "choc_avec_degats" in m.tags:
             txt = f"Choc avec dégâts, {tour} : la voiture roule ensuite à {d['rythme_apres_pct']} % de son rythme"
+            if "contact_probable" in m.tags and opp:
+                txt = f"Contact probable avec {opp}, avec dégâts, {tour} : la voiture roule ensuite à " \
+                      f"{d['rythme_apres_pct']} % de son rythme"
             if d.get("suite_s"):
                 txt += f", puis lâche {d['suite_s']:.0f} s plus tard"
         if "suite_choc" in m.tags:

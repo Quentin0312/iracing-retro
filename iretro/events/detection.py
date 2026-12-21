@@ -61,6 +61,7 @@ class Settings:
     reaction_brake: float = 0.3      # … ou 30 % de frein en plus de mon habitude
     recovery_max_s: float = 10.0     # retour à un rythme normal (fin d'un incident) cherché au plus 10 s après
     pace_s: float = 1.0              # rythme pris ou retrouvé : au moins onset_ratio de la vitesse habituelle pendant 1 s
+    pace_max_s: float = 20.0         # au départ : fautes cherchées dès le rythme pris, au plus tard 20 s après le départ
     side_by_side_s: float = 0.1      # côte à côte : ma voisine directe à moins de 0,1 s (moins d'une longueur)…
     side_by_side_min_s: float = 0.5  # … pendant au moins 0,5 s
     clear_air_gap_s: float = 1.0     # tour à l'air libre : aucune voiture à moins de 1 s (décision du 20/12)
@@ -267,14 +268,16 @@ def at_pace_s(trace: Trace, car: int, k0: int, s: Settings, until_s: float = flo
 
 def anomalies(trace: Trace, race: Race, car: int, s: Settings) -> list[dict]:
     """Ralentissements anormaux et sorties de piste d'une voiture, fusionnés. Cherchés dès que la
-    voiture a pris son rythme après le départ (décision du 21/12, écart N°13) : la lente montée en
-    vitesse d'un départ arrêté n'est pas un ralentissement, mais un accrochage au premier virage en est un."""
+    voiture a pris son rythme après le départ (décision du 21/12, écart N°13), au plus tard
+    pace_max_s après : la lente montée en vitesse d'un départ arrêté n'est pas un ralentissement, mais
+    un accrochage au premier virage en est un."""
     v = trace.speed(car)
     end = race.finish_s.get(car, trace.t[-1])
     t = trace.t
-    paced = at_pace_s(trace, car, trace.index_at(race.start_s), s)
-    if paced is None:
-        return []
+    # au plus tard pace_max_s après le départ : une voiture prise dans un accordéon, ou accrochée
+    # avant d'avoir pris son rythme, n'échappe pas à la détection (comme avant la décision du 21/12)
+    paced = at_pace_s(trace, car, trace.index_at(race.start_s), s, until_s=race.start_s + s.pace_max_s)
+    paced = min(paced, race.start_s + s.pace_max_s) if paced is not None else race.start_s + s.pace_max_s
     usable = [paced <= t[k] <= end and trace.on_track(car, k) for k in range(len(t))]
     slow = [usable[k] and v[k] is not None and v[k] < s.slow_ratio * (trace.expected_speed(car, k) or 0)
             for k in range(len(t))]
@@ -925,11 +928,11 @@ def link_causes(events: list[Event]) -> None:
         elif e.type == "overtake":
             # je la passe après l'avoir touchée : la place fait partie de mon contact, pas d'esquive
             e.caused_by = next((m for m in mine if m.opponent == e.opponent
-                                and (m.type == "incident" or m.my_reaction == reaction.CONTACT)
+                                and ("probable_contact" in m.tags or m.my_reaction == reaction.CONTACT)
                                 and m.incident_window[0] - 1.0 <= e.peak_s <= m.incident_window[1] + 4.0), None)
             if e.caused_by is not None:
-                e.my_reaction, e.cost_s, e.evidence = reaction.CONTACT, None, {}
-                e.sources = list(e.caused_by.sources)
+                e.my_reaction, e.cost_s = reaction.CONTACT, None
+                e.evidence, e.sources = dict(e.caused_by.evidence), list(e.caused_by.sources)
                 continue
             if not e.incident_window:
                 continue

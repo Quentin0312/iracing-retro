@@ -79,6 +79,19 @@ def test_pas_de_faute_au_demarrage_avant_d_avoir_pris_son_rythme():
 
 # ---------------------------------------------------------------- N°15, N°17, N°20 : les causes
 
+def test_detection_au_plus_tard_20_s_apres_le_depart():
+    # ma voiture ne prend jamais son rythme (90 % pendant 1 s) : on cherche quand même après 20 s
+    t = course([(S, 2.0), (1000, 2.0)], [("Rémi Gros", [(S, 20.0), (1000, 20.0)], [])])
+    s = Settings(onset_ratio=5.0)   # rythme impossible à atteindre
+    race = events.find_race(t)
+    from iretro.events.detection import at_pace_s
+    assert at_pace_s(t, t.player, t.index_at(race.start_s), s) is None
+    s2 = Settings(onset_ratio=5.0, slow_ratio=5.0)   # tout est « lent » : une anomalie dès 20 s
+    from iretro.events.detection import anomalies
+    (first, *_) = anomalies(t, race, t.player, s2)
+    assert abs(first["start"] - (race.start_s + s2.pace_max_s)) < 0.5
+
+
 def ev(typ, peak, opponent=None, window=None, reaction_=None, tags=()):
     return Event(typ, peak - 5, peak + 5, peak, 50, opponent=opponent, incident_window=window,
                  my_reaction=reaction_, tags=list(tags))
