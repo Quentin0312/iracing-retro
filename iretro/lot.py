@@ -66,6 +66,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Collection
 from datetime import datetime
 from pathlib import Path
 
@@ -417,6 +418,7 @@ def traiter(nom: str, source: Path, etat: dict, a, sauver=None) -> dict:
     e["statut"] = "en_cours"
     et = e.setdefault("etapes", {})
     t0 = time.time()
+    deja_min = e.get("duree_min") if e.get("essais", 0) > 1 and isinstance(e.get("duree_min"), (int, float)) else 0
     e["progress"] = {"current": None, "current_since": None, "finished": {}}
     def note(courante=None, finie=None):
         noter_avancement(e, courante, finie, sauver)
@@ -487,13 +489,17 @@ def traiter(nom: str, source: Path, etat: dict, a, sauver=None) -> dict:
         e.pop("erreur", None)
     elif e["essais"] >= batch_state.max_tries():
         e["statut"] = "abandonne"
-    e["duree_min"] = round((time.time() - t0) / 60, 1)
+    # durée totale de la course : les essais précédents comptent aussi, pas seulement la reprise
+    e["duree_min"] = round(deja_min + (time.time() - t0) / 60, 1)
     return e
 
 
-def rattraper_extractions(etat: dict) -> None:
-    """Courses terminées dont les données ne sont plus à jour (extraction, analyse, télémétrie)."""
+def rattraper_extractions(etat: dict, deja_vues: Collection[str] = ()) -> None:
+    """Courses terminées dont les données ne sont plus à jour (extraction, analyse, télémétrie).
+    `deja_vues` : celles que ce lot vient de traiter, déjà à jour (sinon « Pas de télémétrie » deux fois)."""
     for nom, e in etat["replays"].items():
+        if nom in deja_vues:
+            continue
         if arret_demande():
             return
         avant = copy.deepcopy(e)
@@ -590,6 +596,7 @@ def main(argv=None):
             if n in etat["replays"]:
                 etat["replays"][n]["statut"] = "echec"
                 etat["replays"][n]["essais"] = 0
+                etat["replays"][n].pop("duree_min", None)
     else:
         if a.depuis:
             depuis = datetime.strptime(a.depuis, "%Y-%m-%d").timestamp()
@@ -618,6 +625,7 @@ def main(argv=None):
         sys.stdout = Double(ecran, journal)
         fichier_arret().unlink(missing_ok=True)   # reste d'un arrêt d'avant : il ne vise pas ce lot
         arret = False
+        traitees: set[str] = set()
         try:
             log(f"Lot du soir : {len(choisis)} replay(s) à traiter.")
             if choisis and not attendre_sim_ferme(config().lot.attente_sim_max_h * 3600):
@@ -637,15 +645,15 @@ def main(argv=None):
                     arret = True
                     break
                 log(f"=== {nom} ({i}/{len(choisis)}) ===")
+                traitees.add(nom)
                 try:
                     e = traiter(nom, replays[nom], etat, a, sauver=lambda: batch_state.save_state(fichier_etat, etat))
                 except Arrete:
                     # Course remise comme avant le lot : elle reprendra à la prochaine analyse, sans
                     # compter d'essai ; ce qui était déjà fait (clips, vidéo vérifiée) est gardé.
-                    if nom in avant_lot:
-                        etat["replays"][nom] = avant_lot[nom]
-                    else:
-                        etat["replays"].pop(nom, None)
+                    # (jamais vue avant : une entrée vierge, pas rien, sinon une course ancienne, plus
+                    # « nouvelle » depuis minuit, sortirait de la file « À analyser »)
+                    etat["replays"][nom] = avant_lot.get(nom) or {"essais": 0, "etapes": {}}
                     batch_state.save_state(fichier_etat, etat)
                     log(f"Analyse arrêtée à la demande : {nom} reprendra à la prochaine analyse.")
                     arret = True
@@ -658,7 +666,7 @@ def main(argv=None):
                 batch_state.save_state(fichier_etat, etat)
                 log(f"{nom} : {e.get('statut')}" + (f" ({e['erreur']})" if e.get("erreur") else ""))
             if not arret:
-                rattraper_extractions(etat)
+                rattraper_extractions(etat, traitees)
                 arret = arret_demande()
             if arret:     # ni rattrapage, ni nouvelle date de lot, ni extinction : Quentin est là
                 if a.eteindre:
@@ -667,6 +675,11 @@ def main(argv=None):
                 return 3
             if not a.replay:
                 etat["dernier_lot"] = debut.isoformat(timespec="seconds")
+            else:   # un seul replay : la date avance sans cacher ceux qui attendent encore
+                attente = [r.stat().st_mtime for n, r in replays.items()
+                           if n not in etat["replays"] and r.stat().st_mtime >= batch_state.since(etat, time.time())]
+                limite = min([debut.timestamp(), *attente])
+                etat["dernier_lot"] = datetime.fromtimestamp(limite).isoformat(timespec="seconds")
             batch_state.save_state(fichier_etat, etat)
             faits = sum(1 for n in choisis if etat["replays"].get(n, {}).get("statut") == "fait")
             log(f"Lot terminé en {(datetime.now() - debut).seconds / 60:.0f} min : "
