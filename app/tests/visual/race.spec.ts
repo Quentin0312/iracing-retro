@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { expectCapture, layoutProblems } from './layout';
+import { fulfillVideo, playedFrames, recordPlayback } from './media';
 
 // Page « Une course » sur la vraie course d'Oulton Park des tests Python (tests/donnees/oulton_park),
 // telle que le serveur local la sert (fixtures/race.json, produit par iretro.race_view). Le tracé du
@@ -11,17 +12,40 @@ import { expectCapture, layoutProblems } from './layout';
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const read = (name: string) => readFileSync(path.join(fixtures, name));
 
-async function openRace(page: Page, options: { video?: boolean; full?: boolean } = {}): Promise<void> {
+interface Passage {
+  file: string;
+  from: number;
+  to: number;
+}
+
+interface TestRace {
+  id: string;
+  videos: { summary: object[]; full: object[] };
+}
+
+async function openRace(page: Page, options: { video?: boolean; full?: boolean; passages?: Passage[]; fullTake?: string } = {}): Promise<void> {
   await page.route('**/api/races', (route) => route.fulfill({ contentType: 'application/json', body: read('races.json') }));
   await page.route('**/api/races/*', (route) => {
-    const race = JSON.parse(read('race.json').toString()) as { id: string; videos: { summary: unknown[]; full: unknown[] } };
+    const race = JSON.parse(read('race.json').toString()) as TestRace;
     race.id = decodeURIComponent(route.request().url().split('/').pop() ?? race.id);
     if (!options.video) race.videos.summary = [];
+    // Passages du résumé choisis par le test ; chaque fichier est le clip de test, posé à 370 s de session.
+    if (options.passages) {
+      race.videos.summary = options.passages.map(({ file, from, to }, i) => ({
+        id: `p${i}`,
+        path: `courses/test/${file}`,
+        moments: [],
+        start_s: from,
+        end_s: to,
+        video_start_s: 370,
+      }));
+    }
+    if (options.fullTake) race.videos.full = [{ path: `courses/test/${options.fullTake}`, video_start_s: 370, video_end_s: 394 }];
     // Course entière de test : le même clip, posé à 300 s de session.
     if (options.full) race.videos.full = [{ path: 'courses/test/course_entiere.webm', video_start_s: 300, video_end_s: 324 }];
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify(race) });
   });
-  await page.route('**/media/**', (route) => route.fulfill({ contentType: 'video/webm', body: read('clip.webm') }));
+  await page.route('**/media/**', (route) => fulfillVideo(route, read('clip.webm')));
   await page.goto('/#/course');
   await page.evaluate(() => document.fonts.ready);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Oulton Park Circuit · Ray Formula 1600');
@@ -90,6 +114,28 @@ test('le bas de page : régularité, virages face aux pilotes de mon niveau, chr
   await expect(chart).toContainText('incident');   // tour 5 : perte de contrôle notée par iRacing
 });
 
+test('un tour très lent est écrit sous la régularité, et se lit au survol et au clavier', async ({ page }) => {
+  await openRace(page);
+  const card = page.locator('section').filter({ has: page.getByRole('heading', { name: /^Régularité/ }) }).last();
+  const slow = card.locator('[data-lap="5"]');
+  await expect(card.getByText('Plus lent, hors échelle :')).toBeVisible();
+  await expect(slow).toContainText('1:54.098');
+  await expect(card.locator('svg circle')).not.toHaveCount(0);
+  // L'échelle ne va plus jusqu'au tour lent.
+  await expect(card.getByRole('img', { name: /^Mes 5 tours/ })).not.toContainText('1:54');
+  await slow.hover();
+  await expect(card.getByRole('status')).toContainText('Tour 5 : 1:54.098 (pas propre');
+  // Sa bulle est juste au-dessus de lui, pas sur le tracé où elle désignerait un autre point.
+  const bubble = await card.getByRole('status').boundingBox();
+  const item = await slow.boundingBox();
+  expect(Math.abs((bubble?.y ?? 0) + (bubble?.height ?? 0) - (item?.y ?? 0))).toBeLessThan(10);
+  await page.mouse.move(0, 0);
+  // Au clavier, il vient après les points de l'échelle.
+  await card.getByRole('group', { name: /^Mes 5 tours/ }).focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(card.getByRole('status')).toContainText('Tour 5');
+});
+
 test('un clic sur un moment lance sa vidéo, et la page suit la vidéo', async ({ page }) => {
   await openRace(page, { video: true });
   await frise(page).getByRole('button', { name: /^J’évite l’incident de Gonçalo Ferreira Costa/ }).click();
@@ -146,9 +192,8 @@ test('un clic là où le résumé n’a pas de clip passe en course entière', a
   // La frise compte 1 px par seconde : 381,1 s est au centre de la marque, 310 s est 71 px plus à gauche.
   await page.mouse.click(mark.x + mark.width / 2 - 71, curve.y + curve.height - 4);
   await expect(page.getByRole('button', { name: 'Course entière', pressed: true })).toBeVisible();
-  // Le saut lui-même est vérifié par le test du clic dans le vide : ici le serveur de test ne
-  // permet pas de se déplacer dans ce second fichier (pas de lecture par morceaux).
   await expect(page.locator('video')).toHaveAttribute('src', /course_entiere\.webm$/);
+  await expect.poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => 300 + video.currentTime)).toBeGreaterThan(308);
 });
 
 test('le bandeau Mes moments du lecteur : un clic sur un moment y amène la vidéo', async ({ page }) => {
@@ -178,4 +223,113 @@ test('le bandeau Mes moments se cache, et le choix est retenu', async ({ page })
   await expect(strip(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'Mes moments sur la vidéo' }).click();
   await expect(strip(page)).toBeVisible();
+});
+
+// Depuis la prise unique, tous les passages du résumé sont dans le même fichier ; les anciennes courses ont un
+// fichier par clip. Le lecteur se comporte pareil dans les deux cas.
+for (const [name, files] of [
+  ['dans le même fichier', ['prise.webm', 'prise.webm']],
+  ['dans deux fichiers', ['c01.webm', 'c02.webm']],
+] as const) {
+  const passages: Passage[] = [
+    { file: files[0], from: 371, to: 373 },
+    { file: files[1], from: 376, to: 380 },
+  ];
+  const session = (page: Page) => page.locator('video').evaluate((video: HTMLVideoElement) => 370 + video.currentTime);
+  const paused = (page: Page) => page.locator('video').evaluate((video: HTMLVideoElement) => video.paused);
+  const ready = (page: Page) => expect.poll(() => session(page)).toBeCloseTo(371, 1);
+
+  test(`deux passages ${name} : le résumé saute de l’un à l’autre, s’arrête à la fin et reprend du début`, async ({ page }) => {
+    await openRace(page, { video: true, passages });
+    await ready(page);
+    await recordPlayback(page);
+    await page.getByRole('button', { name: 'Lecture', exact: true }).click();
+    await expect(page.getByText('0:06 / 0:06')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('button', { name: 'Lecture', exact: true })).toBeVisible();
+    expect(await paused(page)).toBe(true);
+    const shown = (await playedFrames(page)).map((f) => 370 + f.t);
+    expect(shown.some((t) => t > 376 && t < 380)).toBe(true);
+    // Ni l'entre-deux, ni la suite du fichier (quelques images de marge, le temps que le saut se fasse).
+    expect(shown.filter((t) => t < 370.9 || (t > 373.3 && t < 375.9) || t > 380.3)).toEqual([]);
+    await page.getByRole('button', { name: 'Lecture', exact: true }).click();
+    await expect.poll(() => session(page)).toBeLessThan(373);
+    expect(await session(page)).toBeGreaterThan(370.9);
+    expect(await paused(page)).toBe(false);
+  });
+
+  test(`deux passages ${name} : un seul clic sur un moment de l’autre passage y va`, async ({ page }) => {
+    await openRace(page, { video: true, passages });
+    await ready(page);
+    await frise(page).getByRole('button', { name: /^J’évite l’incident de Gonçalo Ferreira Costa/ }).click();
+    await expect.poll(() => session(page), { timeout: 2_000 }).toBeGreaterThan(376);
+    await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+    expect(await paused(page)).toBe(false);
+  });
+
+  test(`deux passages ${name} : en pause, la barre va dans l’autre passage et reste en pause`, async ({ page }) => {
+    await openRace(page, { video: true, passages });
+    await ready(page);
+    const bar = page.getByRole('slider', { name: 'Avancer dans la vidéo' });
+    await bar.fill('4');   // 2 s dans le second passage
+    await expect.poll(() => session(page)).toBeCloseTo(378, 1);
+    expect(await paused(page)).toBe(true);
+    await bar.fill('1');
+    await expect.poll(() => session(page)).toBeCloseTo(372, 1);
+    expect(await paused(page)).toBe(true);
+    await expect(page.getByRole('button', { name: 'Lecture', exact: true })).toBeVisible();
+  });
+}
+
+test('un passage qui dépasse la fin de son fichier laisse la place au suivant', async ({ page }) => {
+  // Le fichier s'arrête à 394 s de session : le premier passage ne peut pas aller jusqu'à 395 s.
+  await openRace(page, { video: true, passages: [{ file: 'c01.webm', from: 392.5, to: 395 }, { file: 'c02.webm', from: 371, to: 373 }] });
+  await page.getByRole('button', { name: 'Lecture', exact: true }).click();
+  const video = page.locator('video');
+  await expect(video).toHaveAttribute('src', /c02\.webm$/, { timeout: 10_000 });
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => (v.paused ? 0 : v.currentTime))).toBeGreaterThan(1.2);
+});
+
+test('résumé et course entière dans le même fichier : changer de vidéo garde l’instant et met en pause', async ({ page }) => {
+  await openRace(page, { video: true, passages: [{ file: 'prise.webm', from: 371, to: 373 }, { file: 'prise.webm', from: 376, to: 390 }], fullTake: 'prise.webm' });
+  const video = page.locator('video');
+  await frise(page).getByRole('button', { name: /^J’évite l’incident de Gonçalo Ferreira Costa/ }).click();
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(6.5);
+  await page.getByRole('button', { name: 'Course entière' }).click();
+  await expect(page.getByRole('button', { name: 'Lecture', exact: true })).toBeVisible();
+  expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+  expect(await video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(6.5);
+  // Le bandeau Mes moments reste calé sur la barre de lecture (il se repliait en un point).
+  const marks = await strip(page).getByRole('button').evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().x));
+  expect(Math.max(...marks) - Math.min(...marks)).toBeGreaterThan(20);
+});
+
+test('aucun message de la politique de sécurité dans la console', async ({ page }) => {
+  const refused: string[] = [];
+  page.on('console', (message) => {
+    if (/Content Security Policy/i.test(message.text())) refused.push(message.text());
+  });
+  await openRace(page, { video: true });
+  // Les polices ne se chargent qu'à la demande : on les demande toutes, petites polices intégrées comprises.
+  const failed = await page.evaluate(async () => {
+    const results = await Promise.allSettled([...document.fonts].map((face) => face.load()));
+    return results.filter((r) => r.status === 'rejected').length;
+  });
+  expect(failed).toBe(0);
+  expect(refused).toEqual([]);
+});
+
+test('un clic sur Lecture pendant le chargement de la vidéo est gardé', async ({ page }) => {
+  await openRace(page, { video: true });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/media/**', async (route) => {
+    await held;
+    await fulfillVideo(route, read('clip.webm'));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Lecture', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  release();
+  const video = page.locator('video');
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => (v.paused ? 0 : v.currentTime))).toBeGreaterThan(2.2);
 });

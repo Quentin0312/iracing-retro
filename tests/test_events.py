@@ -97,18 +97,22 @@ def test_reglages_de_detection_partages_avec_le_montage():
     assert doc["settings"]["battle_gap_s"] == 0.8 and "cam_back_s" not in doc["settings"]
 
 
-def test_extraction_ecrit_events_json_et_le_redemande(tmp_path):
+def test_events_json_ecrit_par_sa_seule_etape(tmp_path):
     d = tmp_path / "courses" / "oulton"
     d.mkdir(parents=True)
     shutil.copy(DONNEES / "trace.jsonl.gz", d / "trace.jsonl.gz")
     course_data.extraire(d, say=lambda *_: None)
+    assert not EVENTS.path(d).exists(), "l'extraction n'écrit pas events.json"
+    assert course_data.is_up_to_date(d), "course.json ne dépend pas d'events.json"
+    assert not events.is_up_to_date(d)
+    events.build(d, say=lambda *_: None)
     doc = EVENTS.load(d)
     assert (doc["format"], doc["version"]) == (EVENTS.name, EVENTS.version)
     n = len(course_data.COURSE.load(d)["moments"])
     assert sorted(int(e["id"][1:]) for e in doc["events"])[:n] == list(range(1, n + 1))
-    assert course_data.is_up_to_date(d)
-    EVENTS.path(d).unlink()   # course extraite avant la brique : l'extraction est à refaire
-    assert not course_data.is_up_to_date(d)
+    assert events.is_up_to_date(d) and course_data.is_up_to_date(d)
+    EVENTS.path(d).unlink()   # seuls les événements sont à refaire
+    assert not events.is_up_to_date(d) and course_data.is_up_to_date(d)
 
 
 def test_ligne_de_commande(tmp_path):
@@ -207,16 +211,18 @@ def test_events_json_1_0_complete_a_la_lecture():
     assert (e["my_reaction"], e["cost_s"], e["caused_by"], e["sources"]) == (None, None, None, ["replay"])
 
 
-def test_events_json_ancien_fait_refaire_l_extraction(tmp_path):
+def test_events_json_ancien_fait_refaire_les_evenements_seuls(tmp_path):
     d = tmp_path / "courses" / "oulton"
     d.mkdir(parents=True)
     shutil.copy(DONNEES / "trace.jsonl.gz", d / "trace.jsonl.gz")
     course_data.extraire(d, say=lambda *_: None)
-    assert course_data.is_up_to_date(d)
+    events.build(d, say=lambda *_: None)
+    assert events.is_up_to_date(d)
     old = EVENTS.load(d)
     old["version"] = "1.0"
     EVENTS.path(d).write_text(json.dumps(old))
-    assert not course_data.is_up_to_date(d)
+    assert not events.is_up_to_date(d)
+    assert course_data.is_up_to_date(d)
 
 
 def test_telemetrie_un_freinage_decale_de_quelques_metres_n_est_pas_une_reaction():
@@ -319,7 +325,7 @@ def test_verdict_d_une_autre_course_ignore(oulton):
 
 @pytest.fixture(scope="module")
 def oulton_analysee(tmp_path_factory):
-    """Oulton Park extraite puis analysée : l'analyse de performance recalcule events.json."""
+    """Oulton Park extraite puis analysée, puis ses événements calculés (ordre du lot)."""
     from iretro import perf
     root = tmp_path_factory.mktemp("oulton")
     d = root / "courses" / "rf_1600_oulton_park8"
@@ -328,6 +334,7 @@ def oulton_analysee(tmp_path_factory):
         shutil.copy(DONNEES / f, d / f)
     course_data.extraire(d, say=lambda *_: None)
     perf.analyser_dossier(d, root)
+    events.build(d, say=lambda *_: None)
     return EVENTS.load(d)
 
 
@@ -382,24 +389,27 @@ def test_events_json_1_2_complete_a_la_lecture():
     assert (e["corner"], e["confidence"], e["children"]) == (None, "measured", [])
 
 
-def test_recalcul_sans_trace_ou_en_echec(tmp_path):
-    assert events.refresh(tmp_path, say=lambda *_: None) is False
-    (tmp_path / "trace.jsonl.gz").write_bytes(b"abime")
-    said = []
-    assert events.refresh(tmp_path, say=said.append) is False and said
+def test_events_json_absent_ou_illisible_est_a_refaire(tmp_path):
+    assert not events.is_up_to_date(tmp_path)
+    EVENTS.path(tmp_path).write_text("abime")
+    assert not events.is_up_to_date(tmp_path)
 
 
-def test_analyse_plus_recente_que_les_evenements_fait_refaire_l_extraction(tmp_path):
+@pytest.mark.parametrize("entree", ["analyse.json", "telemetrie.json.gz", "iracing_laps.json"])
+def test_entree_plus_recente_fait_refaire_les_evenements_seuls(tmp_path, entree):
     import os
     d = tmp_path / "courses" / "oulton"
     d.mkdir(parents=True)
     shutil.copy(DONNEES / "trace.jsonl.gz", d / "trace.jsonl.gz")
     course_data.extraire(d, say=lambda *_: None)
-    assert course_data.is_up_to_date(d)
-    (d / "analyse.json").write_text("{}")   # recalcul des événements raté après l'analyse
+    events.build(d, say=lambda *_: None)
+    assert events.is_up_to_date(d)
+    (d / entree).write_bytes(b"{}")   # analyse ou télémétrie arrivée après les événements
     t = EVENTS.path(d).stat().st_mtime + 5
-    os.utime(d / "analyse.json", (t, t))
-    assert not course_data.is_up_to_date(d)
+    os.utime(d / entree, (t, t))
+    assert not events.is_up_to_date(d)
+    if entree != "iracing_laps.json":   # le verdict d'iRacing, lui, est aussi une entrée de l'extraction
+        assert course_data.is_up_to_date(d), "l'extraction n'est pas à refaire"
 
 
 # ---------------------------------------------------------------- étape 2 : tours à l'air libre
@@ -491,3 +501,21 @@ def test_place_perdue_pendant_que_j_evite_un_incident():
     (av,) = remi(doc, "avoidance")
     (lost,) = [e for e in doc["events"] if e["kind"] == "overtaken" and e["opponent"]["car_idx"] == 3]
     assert lost["caused_by"] == av["id"] and lost["counted"] is False
+
+
+
+def test_moments_tires_du_replay_et_du_verdict_seuls(tmp_path):
+    """La capture et l'extraction choisissent les moments sur les mêmes entrées (`for_moments`), que
+    l'analyse de la course existe déjà ou non (course refilmée après un lot)."""
+    from iretro import perf
+    d = tmp_path / "courses" / "rf_1600_oulton_park8"
+    d.mkdir(parents=True)
+    for f in ("trace.jsonl.gz", "iracing_laps.json"):
+        shutil.copy(DONNEES / f, d / f)
+    trace = tr.load(d / "trace.jsonl.gz")
+    avant = events.for_moments(d, trace)
+    course_data.extraire(d, say=lambda *_: None)
+    perf.analyser_dossier(d, tmp_path)
+    apres = events.for_moments(d, trace)
+    assert apres["events"] == avant["events"] and "analyse" not in apres["sources"]
+    assert "analyse" in events.compute(d, trace)["sources"]

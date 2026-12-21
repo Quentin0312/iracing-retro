@@ -41,6 +41,16 @@ def resume(doc: dict) -> str:
     return "\n".join(lignes)
 
 
+def analyser_manquantes(racine: Path, noms: list[str]) -> None:
+    """--analyser : l'analyse de performance (iretro.perf) des courses dont analyse.json manque ou
+    n'est plus à jour, lancée ici, par la ligne de commande, et non par la brique de la semaine."""
+    from .. import perf
+    for nom in noms:
+        d = racine / "courses" / nom
+        if not perf.a_jour(d, racine):
+            perf.analyser_dossier(d, racine)
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("cle", nargs="?", help="clé de la semaine (voir la liste)")
@@ -73,7 +83,9 @@ def main(argv=None) -> int:
     echecs = 0
     for k in cles:
         try:
-            print(resume(calculer(racine, k, analyser=a.analyser)))
+            if a.analyser:
+                analyser_manquantes(racine, semaines.get(k) or [])
+            print(resume(calculer(racine, k)))
         except Exception as e:  # une semaine ratée n'empêche pas les autres
             echecs += 1
             print(f"Échec du bilan de la semaine {k} : {type(e).__name__}: {e}", file=sys.stderr)

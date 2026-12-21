@@ -68,10 +68,7 @@ def analyser_dossier(dossier: Path, racine: Path | None = None, redecouper: bool
     virages, info = decoupage.decouper(course, racine, redecouper=redecouper)
     doc = analyser(course, virages, info)
     if ecrire:
-        ANALYSE.write(dossier, doc)
-        # ses virages situent l'attaque et la défense de la brique des événements, qui se recalcule
-        from .. import events
-        events.refresh(dossier)
+        ANALYSE.write(dossier, doc)   # ses virages précisent les événements : étape suivante du lot
     return doc
 
 

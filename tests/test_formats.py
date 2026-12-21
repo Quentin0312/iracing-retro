@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from iretro import course_data, formats, highlights, perf, semaine, simulate, trace as tr
+from iretro import course_data, events, formats, highlights, perf, semaine, simulate, trace as tr
 from iretro.formats import ALL, ANALYSE, CIRCUIT, COURSE, DECOUPAGE, EVENTS, INDEX, MOMENTS, POSITIONS, SEMAINE, TRACE, FormatError
 from iretro.perf import synthetique as perf_synth
 
@@ -39,6 +39,7 @@ def racine(tmp_path_factory):
     folder, _ = make_course(root)
     course_data.extraire(folder, say=lambda *_: None)
     perf.analyser_dossier(folder, root)
+    events.build(folder, say=lambda *_: None)   # étape des événements du lot, après l'analyse
     semaine.calculer(root, semaine.cle_de(folder))
     return root
 
@@ -244,9 +245,10 @@ def test_moments_et_course_d_avant_les_evenements_relus():
 
 
 def test_chaque_moment_renvoie_a_son_evenement(tmp_path):
-    """L'extraction écrit events.json et les moments de course.json qui en viennent (un seul calcul)."""
+    """Les moments de course.json renvoient aux événements d'events.json, écrit ensuite par son étape."""
     folder, _ = make_course(tmp_path)
     c = course_data.extraire(folder, say=lambda *_: None)
+    events.build(folder, say=lambda *_: None)
     evs = {e["id"]: e for e in formats.EVENTS.load(folder)["events"]}
     assert c["moments"] and all(m["event_id"] in evs for m in c["moments"])
     assert all(evs[m["event_id"]]["peak_s"] == m["peak_s"] for m in c["moments"])
