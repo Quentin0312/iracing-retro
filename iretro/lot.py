@@ -223,11 +223,64 @@ def archiver(source: Path, archives: Path, course: Path) -> dict:
 
 
 # ---------- exécution ----------
+NEW_GROUP = 0x00000200       # CREATE_NEW_PROCESS_GROUP : l'étape reçoit CTRL+BREAK sans le lot
+NO_WINDOW = 0x08000000       # CREATE_NO_WINDOW : console cachée, aucune fenêtre sur l'écran de Quentin
+
+
+def sans_fenetre() -> int:
+    """Drapeaux d'une commande courte (taskkill, shutdown) : jamais de fenêtre."""
+    return NO_WINDOW if sys.platform == "win32" else 0
+
+
+def a_une_console() -> bool:
+    """Le lot est-il rattaché à une console (terminal, ou console cachée de la tâche du soir et du
+    bouton Analyser) ? Hors Windows, la question ne se pose pas."""
+    if sys.platform != "win32":
+        return True
+    import ctypes
+    liste = (ctypes.c_uint32 * 1)()
+    return ctypes.windll.kernel32.GetConsoleProcessList(liste, 1) > 0
+
+
+def drapeaux_etape(windows: bool, console: bool) -> int:
+    """Drapeaux de lancement d'une étape. Avec une console, l'étape la partage (visible ou cachée,
+    elle n'ouvre rien) et reçoit CTRL+BREAK par son groupe. Sans console (lot lancé par pythonw,
+    ou par une session sans terminal), Windows ouvrirait une nouvelle fenêtre pour chaque étape :
+    elle reçoit une console cachée à elle (CREATE_NO_WINDOW), que `ctrl_break` rejoint le temps
+    de l'arrêt propre."""
+    if not windows:
+        return 0
+    return NEW_GROUP if console else NEW_GROUP | NO_WINDOW
+
+
+def ctrl_break(p: subprocess.Popen) -> None:
+    """Envoie CTRL+BREAK au groupe de l'étape. Si le lot n'a pas de console, il rejoint un instant
+    la console cachée de l'étape pour le faire (Windows ne l'envoie qu'aux processus de la même
+    console), sans se l'envoyer à lui-même. OSError si c'est impossible."""
+    if sys.platform != "win32":
+        p.send_signal(signal.SIGINT)
+        return
+    if a_une_console():
+        p.send_signal(signal.CTRL_BREAK_EVENT)
+        return
+    import ctypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    if not k.AttachConsole(p.pid):
+        raise OSError(ctypes.get_last_error(), "console de l'étape inaccessible")
+    try:
+        k.SetConsoleCtrlHandler(None, True)
+        if not k.GenerateConsoleCtrlEvent(signal.CTRL_BREAK_EVENT, p.pid):
+            raise OSError(ctypes.get_last_error(), "CTRL+BREAK refusé")
+    finally:
+        k.FreeConsole()
+        k.SetConsoleCtrlHandler(None, False)
+
+
 def lancer(cmd: list[str], delai_s: float) -> int:
     """Lance une commande et recopie sa sortie (écran et journal, via sys.stdout).
     Renvoie son code de sortie (-1 si arrêtée pour dépassement du temps)."""
     env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
-    flags = 0x00000200 if sys.platform == "win32" else 0        # CREATE_NEW_PROCESS_GROUP
+    flags = drapeaux_etape(sys.platform == "win32", a_une_console())
     p = subprocess.Popen(cmd, cwd=REPO_DIR, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          text=True, encoding="utf-8", errors="replace", creationflags=flags)
 
@@ -261,7 +314,7 @@ def lancer(cmd: list[str], delai_s: float) -> int:
 def tuer(p: subprocess.Popen) -> None:
     """Arrêt net d'une étape et de ce qu'elle a lancé (les gardiens d'iretro.filet remettent le son)."""
     if sys.platform == "win32":
-        subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
+        subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True, creationflags=sans_fenetre())
     else:
         p.kill()
     p.wait()
@@ -273,8 +326,8 @@ def interrompre(p: subprocess.Popen, delai_s: float | None = None) -> None:
     log("Arrêt demandé : l'étape en cours se termine proprement…")
     delai_s = DELAI_ARRET_PROPRE_S if delai_s is None else delai_s
     try:
-        p.send_signal(signal.CTRL_BREAK_EVENT if sys.platform == "win32" else signal.SIGINT)
-    except OSError as err:           # pas de console partagée : on ne peut pas le prévenir
+        ctrl_break(p)
+    except OSError as err:           # console injoignable : on ne peut pas le prévenir
         log(f"Arrêt propre impossible ({err}) : arrêt net.")
         tuer(p)
         return
@@ -466,7 +519,7 @@ def eteindre(simulation: bool = False) -> None:
     msg = "Lot du soir iRacing terminé : extinction dans 5 minutes. Pour annuler : shutdown /a"
     log(msg)
     if not simulation and sys.platform == "win32":
-        subprocess.run(["shutdown", "/s", "/t", str(DELAI_EXTINCTION_S), "/c", msg])
+        subprocess.run(["shutdown", "/s", "/t", str(DELAI_EXTINCTION_S), "/c", msg], creationflags=sans_fenetre())
 
 
 # Verrou du lot (un seul lot à la fois) : iretro.batch_state (Verrou = batch_state.Lock).

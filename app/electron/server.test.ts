@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { locateServer, parseReadyLine, serverArgs } from './server';
+
+describe('locateServer', () => {
+  const base = { resourcesPath: 'R', repoDir: 'D', env: {}, exists: () => false };
+
+  it("prend le Python et le code livrés avec l'appli installée", () => {
+    const where = locateServer({ ...base, packaged: true, platform: 'win32' });
+    expect(where.python.replaceAll('\\', '/')).toBe('R/runtime/python/python.exe');
+    expect(where.codeDir.replaceAll('\\', '/')).toBe('R/runtime/code');
+  });
+
+  it('depuis le dépôt : IRETRO_PYTHON, puis le .venv, puis le Python du PATH', () => {
+    expect(locateServer({ ...base, packaged: false, platform: 'win32', env: { IRETRO_PYTHON: 'C:/py.exe' } }).python).toBe('C:/py.exe');
+    const venv = locateServer({ ...base, packaged: false, platform: 'win32', exists: () => true });
+    expect(venv.python.replaceAll('\\', '/')).toBe('D/.venv/Scripts/python.exe');
+    expect(locateServer({ ...base, packaged: false, platform: 'win32' }).python).toBe('python');
+    expect(locateServer({ ...base, packaged: false, platform: 'linux' }).codeDir).toBe('D');
+  });
+});
+
+describe('serverArgs', () => {
+  it("lance le serveur lié à la fenêtre, avec un port libre si celui des réglages est pris", () => {
+    expect(serverArgs(42)).toEqual(['-u', '-m', 'iretro.server', '--port-libre', '--pret-json', '--parent', '42', '--journal']);
+  });
+});
+
+describe('parseReadyLine', () => {
+  it('lit la ligne prête du serveur', () => {
+    expect(parseReadyLine('{"ready": true, "port": 8765, "url": "http://127.0.0.1:8765/", "version": "0.1.42"}\r')).toEqual({
+      port: 8765,
+      url: 'http://127.0.0.1:8765/',
+      version: '0.1.42',
+    });
+    expect(parseReadyLine('{"ready": true, "port": 8765, "url": "http://127.0.0.1:8765/", "version": null}')?.version).toBeNull();
+  });
+
+  it('ignore toute autre ligne', () => {
+    expect(parseReadyLine('Appli : http://127.0.0.1:8765')).toBeNull();
+    expect(parseReadyLine('{"ready": false, "port": 1, "url": "x"}')).toBeNull();
+    expect(parseReadyLine('[1, 2]')).toBeNull();
+    expect(parseReadyLine('null')).toBeNull();
+  });
+});

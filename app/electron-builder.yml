@@ -1,0 +1,30 @@
+# Installateur Windows de l'appli (electron-builder, cible NSIS). Conception : docs/installation.md.
+# Construit par `npm run dist` (Windows), après `npm run runtime` (Python embarqué, code, ffmpeg).
+appId: io.github.quentin0312.iracingretro
+productName: iRacingRetro
+copyright: GPL-3.0-only
+directories:
+  output: release
+# Dans app.asar : seulement la fenêtre (dist-electron) et les dépendances Node de production.
+files:
+  - dist-electron/**/*
+  - package.json
+extraResources:
+  # Python embarqué, paquet iretro et ffmpeg : resources/runtime (installer/build_runtime.py).
+  - from: build/runtime
+    to: runtime
+  # L'interface construite, servie par le serveur Python depuis <code>/app/dist (server.APP_DIST).
+  - from: dist
+    to: runtime/code/app/dist
+win:
+  target: nsis
+nsis:
+  # Installation pour l'utilisateur seul (%LOCALAPPDATA%\Programs), sans droits administrateur.
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: iRacingRetro
+  # Réglages (%APPDATA%\iRacingRetro), données et vidéos (iRacingRetro\) ne sont jamais touchés.
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true

@@ -35,10 +35,12 @@ npm run check                 # types des formats à jour, TypeScript strict, li
 npm run test:visual           # tests visuels Playwright en 1280×1024 et 1920×1080
 python -m iretro.server       # (à la racine) serveur des données et des vidéos, http://127.0.0.1:8765
 npm run dev                   # dans le navigateur ; catalogue des composants : http://localhost:5173/#/catalogue
+npm run runtime && npm run dist   # (Windows) installateur dans app/release/ (docs/installation.md)
 ```
 
 La CI (`.github/workflows/tests.yml`) lance lint + tests sous Linux et Windows à chaque PR, et pour
-l'appli `npm run check` (Linux et Windows) + les tests visuels (Linux).
+l'appli `npm run check` (Linux et Windows) + les tests visuels (Linux), et sous Windows construit et
+essaie l'appli installable (runtime + installateur, gardé 7 jours dans les artefacts).
 Une PR ne se fusionne qu'avec une CI verte.
 
 ## Process : à faire à chaque tâche
@@ -167,9 +169,9 @@ En attendant, chaque besoin a un seul endroit :
 
 ## Appli graphique (`app/`)
 
-Electron + React + Vite + TypeScript strict. La fenêtre Electron (`app/electron/main.ts`) ne fait
-qu'afficher l'interface ; les données viendront du serveur Python local, qui les lit par
-`iretro.formats`. Règles de design, vocabulaire et grille de revue : spec de l'appli,
+Electron + React + Vite + TypeScript strict. La fenêtre Electron (`app/electron/main.ts`) démarre
+le serveur Python local, affiche l'interface qu'il sert et l'arrête à la fermeture (`electron/server.ts`,
+`docs/installation.md`) ; les données viennent de ce serveur, qui les lit par `iretro.formats`. Règles de design, vocabulaire et grille de revue : spec de l'appli,
 https://claude.ai/artifact/4ZMRLjbkCNSVdEGx7rxv9f. Maquette validée :
 https://claude.ai/artifact/LJYzc1S8zUNSqgdssxLksr.
 
