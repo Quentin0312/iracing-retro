@@ -4,8 +4,8 @@
 // `band` secondes de ma moyenne. Les tours trop proches pour tenir côte à côte s'empilent.
 // Le temps de chaque tour est écrit au-dessus de son point (s'ils tiennent tous sans se toucher) ;
 // l'axe garde peu de graduations, avec son unité.
-// Un tour anormalement lent (`splitSlowLaps`) n'étire pas l'échelle : l'axe s'arrête, coupé, et ce tour
-// est posé après la coupure, « hors échelle », avec son temps toujours écrit.
+// Un tour anormalement lent (`splitSlowLaps`) n'étire pas l'échelle : il est écrit sous le graphique,
+// « hors échelle », avec son numéro et son temps (choix de Quentin du 21/12).
 import { useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { linearAxis, position, splitSlowLaps } from '@/lib/scales';
 import { useElementWidth } from '@/lib/useElementWidth';
@@ -81,12 +81,15 @@ export function LapSpread({ laps, theoretical = null, band = 0.3, format, label,
   const plot = PLOT + depth * ROW;
   const base = MARGIN.top + plot / 2 + (depth * ROW) / 2;
   const height = MARGIN.top + plot + MARGIN.bottom;
-  const onScale = kept.map((lap, i) => ({ ...lap, x: px(lap.time), y: base - (rows[i] ?? 0) * ROW }));
-  const dots = [...onScale];
-  const current = dots.find((dot) => dot.n === active) ?? null;
+  const dots = kept.map((lap, i) => ({ ...lap, x: px(lap.time), y: base - (rows[i] ?? 0) * ROW }));
+  const slowLaps = [...slow].sort((a, b) => a.n - b.n);
+  // Ordre de lecture au clavier : les points de gauche à droite, puis les tours hors échelle.
+  const readable = [...dots.map((dot) => dot.n), ...slowLaps.map((lap) => lap.n)];
+  const current = sorted.find((lap) => lap.n === active) ?? null;
+  const currentX = dots.find((dot) => dot.n === active)?.x ?? 0; // hors échelle : bulle à droite
   // Chaque point de l'échelle porte son temps, le tour théorique compris, de gauche à droite.
   const written = [
-    ...onScale.map((dot) => ({ key: `t${dot.n}`, x: dot.x, y: dot.y, text: format(dot.time, 3) })),
+    ...dots.map((dot) => ({ key: `t${dot.n}`, x: dot.x, y: dot.y, text: format(dot.time, 3) })),
     ...(theoretical != null ? [{ key: 'theoretical', x: px(theoretical), y: base, text: format(theoretical, 3) }] : []),
   ].sort((a, b) => a.x - b.x);
   const showValues = valuesFit(
@@ -107,9 +110,9 @@ export function LapSpread({ laps, theoretical = null, band = 0.3, format, label,
     if (event.key === 'Escape') setActive(null);
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
-    const index = dots.findIndex((dot) => dot.n === active);
-    const next = event.key === 'ArrowRight' ? Math.min(dots.length - 1, index + 1) : index <= 0 ? 0 : index - 1;
-    setActive(dots[index === -1 && event.key === 'ArrowLeft' ? dots.length - 1 : next]?.n ?? null);
+    const index = active === null ? -1 : readable.indexOf(active);
+    const next = event.key === 'ArrowRight' ? Math.min(readable.length - 1, index + 1) : index === -1 ? readable.length - 1 : Math.max(0, index - 1);
+    setActive(readable[next] ?? null);
   };
 
   return (
@@ -118,7 +121,7 @@ export function LapSpread({ laps, theoretical = null, band = 0.3, format, label,
     <div
       ref={ref}
       className={styles.plot}
-      tabIndex={dots.length > 0 ? 0 : -1}
+      tabIndex={readable.length > 0 ? 0 : -1}
       role="group"
       aria-label={`${label}. Flèches gauche et droite pour lire chaque tour.`}
       onKeyDown={onKeyDown}
@@ -178,7 +181,7 @@ export function LapSpread({ laps, theoretical = null, band = 0.3, format, label,
         </svg>
       )}
       {current && (
-        <div className={styles.tooltip} role="status" style={current.x > width / 2 ? { left: 8 } : { right: 8 }}>
+        <div className={styles.tooltip} role="status" style={currentX > width / 2 ? { left: 8 } : { right: 8 }}>
           Tour {current.n} : <strong>{format(current.time, 3)}</strong>
           {current.best ? ' (meilleur tour)' : ''}
           {current.clean === false ? ` (pas propre${current.note ? ` : ${current.note}` : ''})` : ''}
@@ -197,14 +200,21 @@ export function LapSpread({ laps, theoretical = null, band = 0.3, format, label,
         {mean !== null && <li>Moyenne : {format(mean, 3)}</li>}
       </ul>
     </div>
-      {slow.length > 0 && (
-        <div className={styles.axisTitle} style={{ display: 'flex', gap: '4px 16px', flexWrap: 'wrap' }}>
-          <span>{slow.length > 1 ? 'Plus lents, hors échelle :' : 'Plus lent, hors échelle :'}</span>
-          {[...slow].sort((a, b) => a.n - b.n).map((lap) => (
-            <span key={lap.n} style={{ display: 'inline-flex', gap: 6, alignItems: 'center', whiteSpace: 'nowrap' }}>
-              <svg width={12} height={12}><circle className={lap.clean === false ? styles.disturbed : styles.dot} cx={6} cy={6} r={5} /></svg>
+      {slowLaps.length > 0 && (
+        <div className={styles.slow} aria-hidden="true">
+          <span>{slowLaps.length > 1 ? 'Plus lents, hors échelle :' : 'Plus lent, hors échelle :'}</span>
+          {slowLaps.map((lap) => (
+            <span
+              key={lap.n}
+              className={lap.n === active ? styles.slowLapActive : styles.slowLap}
+              onPointerEnter={() => setActive(lap.n)}
+              onPointerLeave={() => setActive(null)}
+            >
+              <svg width={2 * RADIUS + 2} height={2 * RADIUS + 2}>
+                <circle className={lap.clean === false ? styles.disturbed : styles.dot} cx={RADIUS + 1} cy={RADIUS + 1} r={RADIUS} />
+              </svg>
               tour {lap.n}
-              <svg width={62} height={14}><text className={styles.value} x={0} y={11}>{format(lap.time, 3)}</text></svg>
+              <span className={styles.slowTime}>{format(lap.time, 3)}</span>
             </span>
           ))}
         </div>

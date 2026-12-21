@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultPeriod, filterByPeriod } from './period';
-import { linearAxis, nearest, position, timeAxis } from './scales';
+import { linearAxis, nearest, position, timeAxis, splitSlowLaps } from './scales';
 
 const DAY = 24 * 3600 * 1000;
 const end = new Date(2026, 11, 19, 12).getTime(); // samedi 19 décembre 2026, midi
@@ -89,5 +89,31 @@ describe('période', () => {
     expect(defaultPeriod(times, end)).toBe('month');
     expect(defaultPeriod(times.slice(0, 2), end)).toBe('all');
     expect(defaultPeriod([end - DAY, end - 2 * DAY, end - 3 * DAY, end - 4 * DAY], end)).toBe('week');
+  });
+});
+
+describe('splitSlowLaps', () => {
+  const laps = (...times: number[]) => times.map((time) => ({ time }));
+  const slowTimes = (...times: number[]) => splitSlowLaps(laps(...times)).slow.map((lap) => lap.time);
+
+  it('sort de l’échelle un tour qui écrase les autres, sans en perdre aucun', () => {
+    const { kept, slow } = splitSlowLaps(laps(105.2, 104.9, 105.4, 125.9, 105.6, 107.2));
+    expect(slow.map((lap) => lap.time)).toEqual([125.9]);
+    expect(kept).toHaveLength(5);
+  });
+
+  it('en sort plusieurs, même quand ils tirent la moyenne vers le haut', () => {
+    expect(slowTimes(105.2, 104.9, 105.4, 125.9, 118, 111.4, 105.6, 105.3)).toEqual([125.9, 118, 111.4]);
+  });
+
+  it('garde un tour à moins de 3 s du tour médian, et des tours peu réguliers', () => {
+    expect(slowTimes(105.2, 105.2, 105.3, 108.1)).toEqual([]);
+    expect(slowTimes(100, 102, 104, 106, 108, 112)).toEqual([]);
+  });
+
+  it('accepte aucun, un ou deux tours', () => {
+    expect(slowTimes()).toEqual([]);
+    expect(slowTimes(105)).toEqual([]);
+    expect(slowTimes(105, 140)).toEqual([]);
   });
 });
