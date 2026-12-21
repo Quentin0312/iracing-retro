@@ -76,3 +76,38 @@ CIRCUIT = Format(name="iretro.circuit", version="1.1", filename="circuit.json", 
                  upgrade=_upgrade_iracing_block)
 INDEX = Format(name="iretro.index", version="1.2", filename="index.json", page="format-course.md#indexjson",
                upgrade=_upgrade_index)
+
+
+# ---------------------------------------------------------------- vidéos d'une course
+# Où voir un instant de la course, d'après les vidéos que course.json déclare (`videos`, `clips`) :
+# lu par l'analyse de performance, le bilan de la semaine et la télémétrie.
+
+def video_sources(course: dict) -> list[dict]:
+    """Vidéos brutes, la plage de temps de session qu'elles montrent (`debut`, `fin`) et le temps de
+    session de leur première image (`origine`, d'où se compte l'instant dans le fichier)."""
+    out = []
+    ce = (course.get("videos") or {}).get("course_entiere") or {}
+    for seg in ce.get("segments") or ([ce] if ce.get("fichier") else []):
+        if seg.get("fichier") and seg.get("video_debut_s") is not None:
+            out.append({"source": "course_entiere", "id": None, "fichier": seg["fichier"],
+                        "debut": seg["video_debut_s"], "fin": seg.get("video_fin_s") or float("inf"),
+                        "origine": seg["video_debut_s"]})
+    for c in course.get("clips") or []:
+        if c.get("fichier") and c.get("video_debut_s") is not None and c.get("debut_s") is not None \
+                and c.get("fin_s") is not None:
+            # Un clip montre son passage, de sa première image (ou de son début) à sa fin : la capture
+            # d'un clip s'arrête à sa fin. Découpé dans la course entière (prise unique), son fichier
+            # commence bien avant lui : seul le clip compte, l'instant se compte depuis la 1re image.
+            out.append({"source": "clip", "id": c["id"], "fichier": c["fichier"],
+                        "debut": max(c["video_debut_s"], c["debut_s"]), "fin": c["fin_s"],
+                        "origine": c["video_debut_s"]})
+    return out
+
+
+def videos_covering(sources: list[dict], start: float, end: float) -> list[dict]:
+    """Où voir un passage : chaque vidéo qui le contient en entier, et l'instant dans la vidéo."""
+    def r(x):
+        return None if x is None else round(float(x), 3)
+    return [{"source": s["source"], "id": s["id"], "fichier": s["fichier"],
+             "debut_video_s": r(start - s.get("origine", s["debut"])), "fin_video_s": r(end - s.get("origine", s["debut"]))}
+            for s in sources if s["debut"] <= start and end <= s["fin"]]

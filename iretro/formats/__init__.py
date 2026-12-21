@@ -23,7 +23,7 @@ from .capture import CLIP_CAPTURES, MONTAGE_PLAN, clip_captures
 from .core import DOCS_DIR, SCHEMAS_DIR, Format, FormatError, dumps, read_json, write_bytes_atomic, write_json
 from .events import EVENTS
 from .full_race import COMPRESSED_SUFFIX, FULL_RACE, is_filmed, needs_compression, passage, segment_compressed, segment_at
-from .course import CIRCUIT, COURSE, INDEX, MY_FAULTS, POSITIONS
+from .course import CIRCUIT, COURSE, INDEX, MY_FAULTS, POSITIONS, video_sources, videos_covering
 from .iracing import IRACING_LAPS
 from .moments import MOMENTS
 from .semaine import SEMAINE
@@ -39,5 +39,5 @@ BY_NAME: dict[str, Format] = {f.name: f for f in ALL}
 __all__ = ["MY_FAULTS", "Format", "FormatError", "read_json", "write_json", "write_bytes_atomic", "dumps", "read_raw",
            "DOCS_DIR", "SCHEMAS_DIR", "ALL", "BY_NAME",
            "TRACE", "MOMENTS", "FULL_RACE", "passage", "segment_at", "COMPRESSED_SUFFIX", "is_filmed", "needs_compression",
-           "segment_compressed", "BATCH_STATE", "REPLAY_ARCHIVE", "CLIP_CAPTURES", "MONTAGE_PLAN", "clip_captures", "IRACING_LAPS", "EVENTS", "COURSE", "POSITIONS", "CIRCUIT", "INDEX", "ANALYSE", "DECOUPAGE", "SEMAINE",
+           "segment_compressed", "video_sources", "videos_covering", "BATCH_STATE", "REPLAY_ARCHIVE", "CLIP_CAPTURES", "MONTAGE_PLAN", "clip_captures", "IRACING_LAPS", "EVENTS", "COURSE", "POSITIONS", "CIRCUIT", "INDEX", "ANALYSE", "DECOUPAGE", "SEMAINE",
            "TELEMETRY", "DRIVING", "ANALYSIS_SETTINGS"]

@@ -19,8 +19,8 @@ import time
 
 from ..circuit import position_on_map
 from ..perf.progression import progression as progression_courses
-from ..perf.analyse import SEUIL_POINT_PCT, SEUIL_POINT_S, sources_video, version_outil, videos_du_passage
-from ..formats import SEMAINE
+from ..perf.analyse import point_threshold, version_outil
+from ..formats import SEMAINE, video_sources, videos_covering
 from ..formats.events import shown_events
 from .donnees import CourseSemaine
 
@@ -204,7 +204,7 @@ def comparaison_semaine(virages: list[dict], ecarts: dict[str, list[tuple[str, d
         })
 
     def seuil(e):
-        return max(SEUIL_POINT_S, SEUIL_POINT_PCT / 100 * (e["peloton_median_s"] or 0))
+        return point_threshold(e["peloton_median_s"])
 
     tri = sorted((e for e in lignes if e["ecart_a_rythme_egal_s"] is not None), key=lambda e: e["ecart_a_rythme_egal_s"])
     return {
@@ -324,11 +324,11 @@ def fenetre_video(manifeste: dict, debut: float, fin: float, pic: float | None =
     les meilleures caméras). À défaut, celles qui montrent au moins la fenêtre
     autour de l'instant fort `pic` (MARGE_VIDEO_S) : la fenêtre renvoyée est
     alors réduite à celle-là."""
-    sources = [s for s in sources_video(manifeste) if s["fin"] > s["debut"]]
-    vids = videos_du_passage(sources, debut, fin)
+    sources = [s for s in video_sources(manifeste) if s["fin"] > s["debut"]]
+    vids = videos_covering(sources, debut, fin)
     if not vids and pic is not None:
         a, b = max(debut, pic - MARGE_VIDEO_S[0]), min(fin, pic + MARGE_VIDEO_S[1])
-        vids = videos_du_passage(sources, a, b)
+        vids = videos_covering(sources, a, b)
         if vids:
             debut, fin = a, b
     return sorted(vids, key=lambda v: v["source"] != "clip"), debut, fin

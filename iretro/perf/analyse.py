@@ -17,7 +17,7 @@ from pathlib import Path
 from ..circuit import position_on_map
 from .donnees import HORS_PISTE, SURFACES_STAND, Course, Voiture, instants
 
-from ..formats import ANALYSE
+from ..formats import ANALYSE, video_sources, videos_covering
 
 FORMAT = ANALYSE.name
 VERSION = ANALYSE.version   # historique des versions : iretro/formats/analyse.py
@@ -101,40 +101,22 @@ def theorique(stats: list[dict]) -> float | None:
 
 # ---------------------------------------------------------------- vidéos
 
-def sources_video(manifeste: dict) -> list[dict]:
-    """Vidéos brutes, la plage de temps de session qu'elles montrent (`debut`, `fin`) et le temps de
-    session de leur première image (`origine`, d'où se compte l'instant dans le fichier)."""
-    out = []
-    ce = (manifeste.get("videos") or {}).get("course_entiere") or {}
-    for seg in ce.get("segments") or ([ce] if ce.get("fichier") else []):
-        if seg.get("fichier") and seg.get("video_debut_s") is not None:
-            out.append({"source": "course_entiere", "id": None, "fichier": seg["fichier"],
-                        "debut": seg["video_debut_s"], "fin": seg.get("video_fin_s") or float("inf"),
-                        "origine": seg["video_debut_s"]})
-    for c in manifeste.get("clips") or []:
-        if c.get("fichier") and c.get("video_debut_s") is not None and c.get("debut_s") is not None \
-                and c.get("fin_s") is not None:
-            # Un clip montre son passage, de sa première image (ou de son début) à sa fin : la capture
-            # d'un clip s'arrête à sa fin. Découpé dans la course entière (prise unique), son fichier
-            # commence bien avant lui : seul le clip compte, l'instant se compte depuis la 1re image.
-            out.append({"source": "clip", "id": c["id"], "fichier": c["fichier"],
-                        "debut": max(c["video_debut_s"], c["debut_s"]), "fin": c["fin_s"],
-                        "origine": c["video_debut_s"]})
-    return out
-
-
-def videos_du_passage(sources: list[dict], debut: float, fin: float) -> list[dict]:
-    """Où voir le passage : chaque vidéo qui le contient en entier, et l'instant dans la vidéo."""
-    return [{"source": s["source"], "id": s["id"], "fichier": s["fichier"],
-             "debut_video_s": _r(debut - s.get("origine", s["debut"])), "fin_video_s": _r(fin - s.get("origine", s["debut"]))}
-            for s in sources if s["debut"] <= debut and fin <= s["fin"]]
+# Où voir un passage (vidéos de course.json) : outils communs à l'analyse, la semaine et la
+# télémétrie, rangés avec le format qu'ils lisent (iretro.formats.course). Anciens noms gardés.
+sources_video = video_sources
+videos_du_passage = videos_covering
 
 
 # ---------------------------------------------------------------- comparaison aux autres
 
+def point_threshold(peloton_median_s: float | None) -> float:
+    """Écart (à rythme égal) à partir duquel un virage est un point fort ou faible, et pas du bruit :
+    seule règle, partagée par l'analyse d'une course et le bilan de la semaine."""
+    return max(SEUIL_POINT_S, SEUIL_POINT_PCT / 100 * (peloton_median_s or 0))
+
+
 def _seuil(e: dict) -> float:
-    """Écart à partir duquel un virage est un point fort ou faible, et pas du bruit."""
-    return max(SEUIL_POINT_S, SEUIL_POINT_PCT / 100 * e["peloton_median_s"])
+    return point_threshold(e["peloton_median_s"])
 
 
 def comparaison(mes_stats: list[dict], autres: dict[int, list[dict]], noms: dict[int, str | None],
