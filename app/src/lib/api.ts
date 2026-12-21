@@ -91,7 +91,7 @@ export function useAnalyses(): { resource: Resource<AnalysesViewDoc>; reload: ()
 }
 
 /** Une action de la page Analyses (lancer, arrêter, régler) ; répond le message du serveur en cas de refus. */
-export async function postAction(path: '/api/analyses/run' | '/api/analyses/stop' | '/api/analyses/settings', body: Record<string, unknown>): Promise<{ ok: true } | { ok: false; message: string }> {
+export async function postAction(path: '/api/analyses/run' | '/api/analyses/stop' | '/api/analyses/settings' | '/api/analyses/reset', body: Record<string, unknown>): Promise<{ ok: true } | { ok: false; message: string }> {
   try {
     const response = await fetch(`${apiBase()}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (response.ok) return { ok: true };

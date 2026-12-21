@@ -12,7 +12,7 @@ export {
   type ChartX,
   type ChartY,
 } from './Chart';
-export { Button, Checkbox, PeriodSelect, SegmentedControl, Select, type CheckboxProps } from './Controls';
+export { Button, Checkbox, PeriodSelect, SegmentedControl, Select, TextField, type CheckboxProps } from './Controls';
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
 export { DataTable, type Column, type DataTableProps } from './DataTable';
 export { EmptyState } from './EmptyState';

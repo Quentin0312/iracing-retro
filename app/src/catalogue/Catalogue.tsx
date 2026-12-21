@@ -40,6 +40,7 @@ import {
 } from '@/components';
 import { formatDate, formatDateTime, formatGap, formatLapTime, formatNumber, formatSeconds, gapTone } from '@/lib/format';
 import type { Period } from '@/lib/period';
+import { isResetAnswer, RESET_QUESTION } from '@/lib/analyses';
 import {
   gapToBest,
   lapTimes,
@@ -85,6 +86,7 @@ export function Catalogue() {
   const [shutdown, setShutdown] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [confirmingPlain, setConfirmingPlain] = useState(false);
+  const [confirmingChallenge, setConfirmingChallenge] = useState(false);
   const [opened, setOpened] = useState<string | null>(null);
   const [dialog, setDialog] = useState(false);
   const [moment, setMoment] = useState<string>('m6');
@@ -487,6 +489,17 @@ export function Catalogue() {
                 <ConfirmDialog title="Arrêter l’analyse" confirmLabel="Arrêter" onCancel={() => setConfirmingPlain(false)} onConfirm={() => setConfirmingPlain(false)}>
                   L’étape en cours s’arrête proprement.
                 </ConfirmDialog>
+              )}
+              <Button onClick={() => setConfirmingChallenge(true)}>Confirmation avec question</Button>
+              {confirmingChallenge && (
+                <ConfirmDialog
+                  title="Supprimer toutes les données"
+                  confirmLabel="Tout supprimer"
+                  challenge={{ question: RESET_QUESTION, accepts: isResetAnswer }}
+                  onCancel={() => setConfirmingChallenge(false)}
+                  onConfirm={() => setConfirmingChallenge(false)}
+                
+/>
               )}
             </Inline>
           </Card>
