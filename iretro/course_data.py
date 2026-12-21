@@ -36,7 +36,7 @@ from pathlib import Path
 from . import circuit as circuit_mod
 from . import compat, iracing_laps
 from .common import DATA_DIR
-from .formats import (ANALYSE, CIRCUIT, COURSE, EVENTS, FULL_RACE, INDEX, IRACING_LAPS, MOMENTS, MY_FAULTS, POSITIONS,
+from .formats import (ANALYSE, CIRCUIT, CLIP_CAPTURES, COURSE, EVENTS, FULL_RACE, INDEX, IRACING_LAPS, MOMENTS, MY_FAULTS, POSITIONS,
                       REPLAY_ARCHIVE, TELEMETRY, TRACE, clip_captures, passage, read_json)
 from .trace import OFF_TRACK, Trace, from_rows, race_rows, read_raw, session_drivers
 from .version import code_version
@@ -48,7 +48,8 @@ POSITIONS_FORMAT, POSITIONS_VERSION = POSITIONS.name, POSITIONS.version
 INDEX_VERSION = INDEX.version
 COURSE_FILE, POSITIONS_FILE, CIRCUIT_FILE, INDEX_FILE = COURSE.filename, POSITIONS.filename, CIRCUIT.filename, INDEX.filename
 # Fichiers d'entrée : course.json doit être plus récent qu'eux pour être à jour.
-INPUTS = [TRACE.filename, MOMENTS.filename, IRACING_LAPS.filename, "clips/captures.json", FULL_RACE.filename, "replay.json"]
+INPUTS = [TRACE.filename, MOMENTS.filename, IRACING_LAPS.filename, f"clips/{CLIP_CAPTURES.filename}", FULL_RACE.filename,
+          REPLAY_ARCHIVE.filename]
 
 SOF_K = 1600 / math.log(2)
 MIN_UNFINISHED_LAP = 0.02  # part de tour sous laquelle un tour inachevé n'est pas noté
