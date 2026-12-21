@@ -14,6 +14,8 @@ incomplet, le corriger dans la même PR.
 - Tableau de suivi des fonctionnalités (référence de chaque tâche) : https://claude.ai/artifact/KqRnm4tqXqQeswWAM3vQKd
 - Spécification, dont la section « Décisions » qui fait foi : https://claude.ai/artifact/2N9QAW8sqa2CSzrYkWzfxP
 - Audit du 19/12/2026 (priorités d'architecture) : https://claude.ai/artifact/57Guv4oALeSxrxq74QkekV
+- Tableau des événements détectés (source de vérité de la détection : un type d'événement par ligne, seuils exacts,
+  données sources, où c'est affiché, validation) : https://claude.ai/artifact/Txea6JJMyAhQ2ECirP4KMo
 - Formats de données : vue d'ensemble `docs/formats.md`, une page `docs/format-*.md` et un schéma
   `docs/schemas/*.schema.json` par format. Moments forts : `docs/moments-forts.md`.
 
@@ -71,6 +73,12 @@ Une PR ne se fusionne qu'avec une CI verte.
    faire » en une ou deux phrases). L'historique détaillé va dans la PR, pas dans le tableau.
 8. **Validation réelle d'abord** : quand 5 lignes ou plus sont « À tester », ne pas ajouter de
    nouvelle fonction à la chaîne de capture ; aider plutôt à valider ce qui attend.
+9. **Détection d'événements : mettre à jour le tableau.** Toute modification de la détection (`iretro/events/`,
+   `stands.py`, un seuil de `Settings` ou de `StandSettings`, une constante de `events/gaps.py` ou de `events/laps.py`,
+   une règle de `reaction.py` ou de `verdict.py`, un nouveau type d'événement) met à jour le tableau des événements
+   détectés (voir Références) dans la même PR : ligne du type concerné (définition, critère avec les seuils exacts,
+   données sources, fonction, regroupements, affichage, validation, PR), onglet « Écarts à trancher » si le code et la
+   spec divergent. Le dire dans la PR. Une PR qui touche la détection sans cette mise à jour n'est pas prête.
 
 ## Où vit quoi
 
@@ -89,7 +97,7 @@ En attendant, chaque besoin a un seul endroit :
 | Son d'iRacing capturé sans passer par les enceintes (VB-CABLE, sortie par application) | `son_capture.py` ; routage Windows : `routage_audio.py` ; enregistrement et recalage : `enregistreur_son.py`, `synchro.py` |
 | Remise garantie d'un réglage changé le temps d'un traitement (gardien détaché, RunOnce) | `filet.py` |
 | Lecture du replay en accéléré vers la trace | `scan_replay.py` ; lecture de la trace : `trace.py` |
-| Événements de ma course (dépassements, batailles, incidents, pression…) : seul endroit qui les détecte | `events/` → `events.json` (`detect_events`, `events.gaps`) ; conception : https://claude.ai/artifact/UbvuokvqX7QCkfACwhi6RM |
+| Événements de ma course (dépassements, batailles, incidents, pression…) : seul endroit qui les détecte | `events/` → `events.json` (`detect_events`, `events.gaps`) ; conception : https://claude.ai/artifact/UbvuokvqX7QCkfACwhi6RM ; règles et seuils : tableau des événements détectés (Références) |
 | Moments forts (ce qu'on filme), règles de caméras (jamais de TV) | `highlights.py` (`is_forbidden`, `CAMERA_GROUPS`), à partir des événements |
 | Arrêts au stand de toutes les voitures | `stands.py` |
 | Filmage : course entière filmée une fois avec le plan de caméras de toute la course (prise unique, moments découpés dedans) ; clips filmés à part en secours | `course_entiere.py` (manifeste `course_entiere.json`, format `iretro.full-race`), `capture_clips.py` ; plan : `race_camera_plan` de `highlights.py` |
