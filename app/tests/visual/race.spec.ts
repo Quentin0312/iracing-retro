@@ -262,19 +262,23 @@ test('un passage qui dépasse la fin de son fichier laisse la place au suivant',
   // Le fichier s'arrête à 394 s de session : le premier passage ne peut pas aller jusqu'à 395 s.
   await openRace(page, { video: true, passages: [{ file: 'c01.webm', from: 392.5, to: 395 }, { file: 'c02.webm', from: 371, to: 373 }] });
   await page.getByRole('button', { name: 'Lecture', exact: true }).click();
-  await expect(page.locator('video')).toHaveAttribute('src', /c02\.webm$/, { timeout: 10_000 });
-  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  const video = page.locator('video');
+  await expect(video).toHaveAttribute('src', /c02\.webm$/, { timeout: 10_000 });
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => (v.paused ? 0 : v.currentTime))).toBeGreaterThan(1.2);
 });
 
 test('résumé et course entière dans le même fichier : changer de vidéo garde l’instant et met en pause', async ({ page }) => {
-  await openRace(page, { video: true, passages: [{ file: 'prise.webm', from: 371, to: 390 }], fullTake: 'prise.webm' });
+  await openRace(page, { video: true, passages: [{ file: 'prise.webm', from: 371, to: 373 }, { file: 'prise.webm', from: 376, to: 390 }], fullTake: 'prise.webm' });
   const video = page.locator('video');
-  await page.getByRole('button', { name: 'Lecture', exact: true }).click();
-  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(2);
+  await frise(page).getByRole('button', { name: /^J’évite l’incident de Gonçalo Ferreira Costa/ }).click();
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(6.5);
   await page.getByRole('button', { name: 'Course entière' }).click();
   await expect(page.getByRole('button', { name: 'Lecture', exact: true })).toBeVisible();
   expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
-  expect(await video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(2);
+  expect(await video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(6.5);
+  // Le bandeau Mes moments reste calé sur la barre de lecture (il se repliait en un point).
+  const marks = await strip(page).getByRole('button').evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().x));
+  expect(Math.max(...marks) - Math.min(...marks)).toBeGreaterThan(20);
 });
 
 test('aucun message de la politique de sécurité dans la console', async ({ page }) => {
@@ -290,4 +294,20 @@ test('aucun message de la politique de sécurité dans la console', async ({ pag
   });
   expect(failed).toBe(0);
   expect(refused).toEqual([]);
+});
+
+test('un clic sur Lecture pendant le chargement de la vidéo est gardé', async ({ page }) => {
+  await openRace(page, { video: true });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/media/**', async (route) => {
+    await held;
+    await fulfillVideo(route, read('clip.webm'));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Lecture', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  release();
+  const video = page.locator('video');
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => (v.paused ? 0 : v.currentTime))).toBeGreaterThan(2.2);
 });

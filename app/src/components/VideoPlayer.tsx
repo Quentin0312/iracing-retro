@@ -58,7 +58,9 @@ const readStripChoice = () => {
 export function VideoPlayer({ label, segments, seek = null, onTime, overlay, controls, empty, onPlayingChange, moments }: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const playerRef = useRef<HTMLDivElement | null>(null);
-  const [index, setIndex] = useState(() => 0);
+  const [wantedIndex, setIndex] = useState(0);
+  // Une liste plus courte vient d'arriver (Course entière) : on reste sur un morceau qui existe, sans démonter la vidéo.
+  const index = Math.max(0, Math.min(wantedIndex, segments.length - 1));
   const [playing, setPlaying] = useState(false);
   const [now, setNow] = useState<number | null>(segments[0]?.from ?? null);
   const [showStrip, setShowStrip] = useState(readStripChoice);
@@ -105,6 +107,13 @@ export function VideoPlayer({ label, segments, seek = null, onTime, overlay, con
     setJump((n) => n + 1);
   }, []);
 
+  /** Lance la lecture. Interrompue par un saut (AbortError), elle reprend avec lui : ce n'est pas un arrêt. */
+  const startPlayback = (video: HTMLVideoElement) => {
+    video.play().catch((error: unknown) => {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) setPlaying(false);
+    });
+  };
+
   /** Fait le saut demandé, si le fichier de son morceau est affiché et chargé. */
   const applyJump = () => {
     const video = videoRef.current;
@@ -113,7 +122,7 @@ export function VideoPlayer({ label, segments, seek = null, onTime, overlay, con
     pending.current = null;
     video.currentTime = Math.max(0, target.t - segment.videoStart);
     report(target.t);
-    if (target.play) void video.play().catch(() => setPlaying(false));
+    if (target.play) startPlayback(video);
     else video.pause();
     setPlaying(target.play);
   };
@@ -196,11 +205,20 @@ export function VideoPlayer({ label, segments, seek = null, onTime, overlay, con
   const toggle = () => {
     const video = videoRef.current;
     if (!video || !segment) return;
+    if (pending.current) {
+      // Le fichier se charge encore : le saut en attente garde ce que je viens de demander.
+      const play = !pending.current.play;
+      pending.current.play = play;
+      setPlaying(play);
+      if (play) startPlayback(video);
+      else video.pause();
+      return;
+    }
     if (video.paused) {
       // À la fin de la dernière partie, la lecture reprend du début.
       const last = segments.at(-1);
       if (index === segments.length - 1 && last && (lastT.current ?? 0) >= last.to - 0.1) goTo(segments[0]?.from ?? 0, true);
-      else void video.play().catch(() => setPlaying(false));
+      else startPlayback(video);
     } else {
       video.pause();
     }
@@ -309,7 +327,7 @@ export function VideoPlayer({ label, segments, seek = null, onTime, overlay, con
           aria-valuetext={`${formatClock(position)} sur ${formatClock(duration)}`}
           onChange={(event) => {
             const spot = locatePlaylist(segments, Number(event.target.value));
-            if (spot) goTo(spot.t, playing);
+            if (spot) goTo(spot.t, pending.current?.play ?? playing);
           }}
         />
         {controls}
