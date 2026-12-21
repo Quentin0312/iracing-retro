@@ -1,4 +1,5 @@
-"""Actions de la page « Analyses » : lancer l'analyse maintenant, l'arrêter, régler celle de chaque nuit.
+"""Actions de la page « Analyses » : lancer l'analyse maintenant, l'arrêter, régler celle de chaque nuit,
+tout supprimer (remise à zéro des données de l'appli).
 
 Le serveur local (`POST /api/analyses/...`) les appelle ; elles ne lancent jamais iRacing elles-mêmes :
 elles démarrent `python -m iretro.lot` dans un processus à part (celui du lot du soir, avec son
@@ -9,6 +10,7 @@ Bibliothèque standard seulement ; `spawn`, `sim_open` et `apply_schedule` s'inj
 """
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 import time
@@ -16,6 +18,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from . import analyses_view, lot, planification
+from .formats import ANALYSIS_SETTINGS
 
 
 class ActionError(Exception):
@@ -119,3 +122,66 @@ def save_settings(root: Path, body: dict, *, apply_schedule: Callable[[dict], No
         except planification.PlanificationError as e:
             raise ActionError(500, str(e)) from e
     return analyses_view.write_settings(root, settings)
+
+
+# ---------------------------------------------------------------- tout supprimer
+# Remise à zéro des données de l'appli : tout ce que l'outil a produit dans iRacingRetro/ disparaît
+# (courses, vidéos, analyses, semaines, découpage des circuits, historique des analyses, journaux).
+# Les courses déjà analysées reviennent dans « À analyser ».
+# Restent les copies des replays (`replays/`) et ce qui fait fonctionner l'appli, pas ses données : les réglages de l'analyse de chaque nuit,
+# et `etat/` (réglages d'origine d'iRacing et du son, sauvegardés pour être remis). On ne supprime que
+# des dossiers connus de l'outil, jamais tout le dossier racine : un réglage de dossier erroné ne peut
+# pas effacer autre chose.
+DATA_DIRS = ("courses", "videos", "semaines", "circuits", "diagnostics", "logs", "traces", "demo")
+RESET_ANSWER = "hamilton"   # « Qui a gagné le championnat du monde de F1 2021 ? » : la blague voulue par Quentin
+
+
+def answer_ok(answer: object) -> bool:
+    """La réponse tapée pour confirmer, sans tenir compte de la casse ni des espaces (« Lewis Hamilton » aussi)."""
+    if not isinstance(answer, str):
+        return False
+    text = "".join(answer.split()).lower()
+    return text in (RESET_ANSWER, "lewis" + RESET_ANSWER)
+
+
+def reset(root: Path, body: dict) -> dict:
+    """Supprime toutes les données de l'appli (voir DATA_DIRS). Les copies des replays sont gardées
+    (choix de Quentin du 21/12 : une copie ne se recrée pas si iRacing a effacé l'original). Refusé pendant une analyse ; le verrou du lot est pris le temps de la
+    suppression, pour qu'aucune ne démarre entre-temps."""
+    if not answer_ok(body.get("answer")):
+        raise ActionError(422, "Ce n'est pas la bonne réponse : rien n'a été supprimé.")
+    lot_dir = root / "lot"
+    lot_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        lock = lot.Verrou(lot_dir / "lot.verrou").__enter__()
+    except SystemExit:
+        raise ActionError(409, "Une analyse est en cours : arrête-la ou attends la fin, puis recommence.") from None
+    failed: list[str] = []
+
+    def remove(path: Path) -> None:
+        try:
+            if path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path)
+            else:
+                path.unlink(missing_ok=True)
+        except OSError:
+            failed.append(path.name)
+
+    try:
+        # Les courses déjà passées par l'analyse repartent dans « À analyser » (celles dont iRacing a
+        # encore le replay) : une entrée neuve chacune, comme un replay jamais vu, sans historique.
+        known = list(lot.charger_etat(lot_dir / "etat.json")["replays"])
+        for name in DATA_DIRS:
+            if (root / name).exists():
+                remove(root / name)
+        kept = {ANALYSIS_SETTINGS.filename, "lot.verrou"}
+        for path in lot_dir.iterdir():
+            if path.name not in kept:
+                remove(path)
+        lot.sauver_etat(lot_dir / "etat.json", {"version": 1, "dernier_lot": None,
+                                                "replays": {n: {"essais": 0, "etapes": {}} for n in known}})
+    finally:
+        lock.__exit__(None, None, None)
+    if failed:
+        raise ActionError(500, f"Pas tout supprimé : {len(failed)} fichiers sont ouverts ailleurs. Ferme-les et recommence.")
+    return {"reset": True}

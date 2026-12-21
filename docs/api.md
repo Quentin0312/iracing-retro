@@ -22,13 +22,14 @@ En développement, `npm run dev` (dans `app/`) relaie `/api` et `/media` vers ce
 | `GET /api/analyses` | La vue « Analyses » (`iretro.analyses-view`, [format-analyses.md](format-analyses.md)) : espace disque, analyse en cours, file d'attente, analyse de chaque nuit, historique |
 | `POST /api/analyses/run` | Lance l'analyse de tout ce qui attend, ou d'une course (`{"id": "<course>", "shutdown": false}`). Windows seulement. Répond une fois le lot démarré (son verrou posé, 10 s d'attente au plus), pour que la vue montre aussitôt la course en cours ; 409 si une analyse tourne déjà, si rien n'attend ou si iRacing est ouvert ; 500 si le lot s'est arrêté sans démarrer |
 | `POST /api/analyses/stop` | Demande l'arrêt de l'analyse en cours (`{}`) : le lot interrompt proprement l'étape en cours (iRacing refermé, son et écran remis), remet la course comme avant (elle repart en attente, sans compter d'essai) et s'arrête sans éteindre le PC. 409 si rien ne tourne |
+| `POST /api/analyses/reset` | Supprime toutes les données de l'appli (`{"answer": "Hamilton"}` : la réponse tapée dans la fenêtre de confirmation, sans tenir compte de la casse ni des espaces ; 422 sinon). Efface `courses/`, `videos/`, `semaines/`, `circuits/` (découpage en virages, recalculé), `diagnostics/`, `logs/`, `traces/`, `demo/` et tout `lot/` sauf `analysis_settings.json` ; les courses déjà analysées reviennent dans « À analyser » (entrée neuve dans `lot/etat.json`, celles dont iRacing a encore le replay). **Gardés** : les réglages, `etat/` (réglages d'origine d'iRacing et du son, à remettre) et les copies des replays (`replays/`). Ne touche que ces dossiers connus, jamais le reste de la racine. Prend le verrou du lot le temps de la suppression ; ne lance rien. 409 si une analyse tourne ; 500 si un fichier ouvert ailleurs n'a pas pu être supprimé |
 | `POST /api/analyses/settings` | Règle l'analyse de chaque nuit (`{"nightly": true, "time": "00:00", "shutdown": false}`), la programme sous Windows, répond la vue à jour |
 | `GET /api/weeks` | Mes semaines de course (même circuit, même voiture), la plus récente d'abord : clé, circuit, voiture, catégorie, dates, nombre de courses. Schéma [week-list.schema.json](schemas/week-list.schema.json) |
 | `GET /api/weeks/<clé>` | La vue « La semaine » (ci-dessous) ; 404 si aucune course n'en fait partie, 422 si un fichier est d'une version illisible |
 | `GET /media/<chemin>` | Une vidéo (`.mp4`, `.mkv`, `.webm`, `.mov`), chemin relatif à `iRacingRetro/`. Lecture par morceaux (`Range`) : le lecteur avance directement à un instant |
 | `GET /…` | L'interface construite (`app/dist/`) |
 
-Les deux `POST` ne viennent que de l'appli : contenu `application/json`, adresse de la machine elle-même
+Les `POST` ne viennent que de l'appli : contenu `application/json`, adresse de la machine elle-même
 et origine locale (ou fichier, pour Electron), sinon 403. Le serveur ne lance jamais iRacing lui-même : il démarre
 `python -m iretro.lot` (verrou, journal et état du lot du soir).
 

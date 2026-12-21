@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCapacity, formatClock, formatDisk, formatLaunchTime, formatNextRun, formatNight, formatReadyIn, formatStep, nightLines, raceLabel } from './analyses';
+import { formatCapacity, formatClock, formatDisk, formatLaunchTime, formatNextRun, formatNight, formatReadyIn, formatStep, isResetAnswer, nightLines, raceLabel } from './analyses';
 
 const NOW = new Date('2026-12-20T21:00:00');
 const plain = (text: string) => text.replaceAll('\u00a0', ' ');
@@ -82,5 +82,12 @@ describe('formatStep', () => {
     expect(formatStep({ id: 'telemetrie', index: 6, count: 6 })).toBe('Lecture de la télémétrie');
     expect(formatStep(null)).toBeNull();
     expect(formatStep(undefined)).toBeNull();
+  });
+});
+
+describe('Supprimer toutes les données', () => {
+  it('accepte Hamilton sans tenir compte de la casse ni des espaces', () => {
+    for (const answer of ['Hamilton', ' hamilton ', 'HAMILTON', 'Ham ilton', 'Lewis Hamilton']) expect(isResetAnswer(answer)).toBe(true);
+    for (const answer of ['Verstappen', '', 'Hamiltonn', 'Hamil']) expect(isResetAnswer(answer)).toBe(false);
   });
 });
