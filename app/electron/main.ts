@@ -1,11 +1,21 @@
-// Fenêtre Electron de l'appli : elle ne fait qu'afficher l'interface web (dist/ ou le serveur Vite en dev).
-// Aucune logique métier ici : les données viennent du serveur Python local (iretro), par HTTP.
+// Fenêtre Electron de l'appli : elle démarre le serveur Python local, affiche l'interface qu'il sert,
+// et l'arrête à la fermeture. Aucune logique métier ici : les données viennent du serveur (iretro),
+// par HTTP. Conception : docs/installation.md, section 2.
 import path from 'node:path';
-import { app, BrowserWindow, shell } from 'electron';
+import { app, BrowserWindow, dialog, shell } from 'electron';
+import { locateServer, startServer, stopServer, type RunningServer } from './server.js';
 
+// En développement avec Vite (npm run dev), le serveur est lancé à part et Vite lui relaie les données.
 const devUrl = process.env['IRETRO_APP_DEV_URL'];
+let server: RunningServer | null = null;
+let quitting = false;
 
-function createWindow(): void {
+// Le cache de la fenêtre (stockage local de l'interface) va dans %LOCALAPPDATA%\iRacingRetro\electron :
+// pas dans %APPDATA%\iRacingRetro, qui porte les réglages de Quentin (config.toml) et rien d'autre.
+const localAppData = process.env['LOCALAPPDATA'];
+if (localAppData) app.setPath('userData', path.join(localAppData, 'iRacingRetro', 'electron'));
+
+function createWindow(url: string): BrowserWindow {
   const window = new BrowserWindow({
     width: 1280,
     height: 1024,
@@ -19,30 +29,73 @@ function createWindow(): void {
   window.once('ready-to-show', () => window.show());
 
   // Un lien externe s'ouvre dans le navigateur, jamais dans la fenêtre de l'appli.
-  window.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://')) void shell.openExternal(url);
+  window.webContents.setWindowOpenHandler(({ url: target }) => {
+    if (target.startsWith('https://')) void shell.openExternal(target);
     return { action: 'deny' };
   });
 
   // Un lien ordinaire vers un site ne remplace jamais l'interface : il part dans le navigateur.
-  window.webContents.on('will-navigate', (event, url) => {
-    if (url === window.webContents.getURL().split('#')[0] || (devUrl && url.startsWith(devUrl))) return;
-    if (url.startsWith('file://')) return;
+  window.webContents.on('will-navigate', (event, target) => {
+    if (target.startsWith(url)) return;
     event.preventDefault();
-    if (url.startsWith('https://')) void shell.openExternal(url);
+    if (target.startsWith('https://')) void shell.openExternal(target);
   });
 
-  if (devUrl) void window.loadURL(devUrl);
-  else void window.loadFile(path.join(import.meta.dirname, '..', 'dist', 'index.html'));
+  void window.loadURL(url);
+  return window;
 }
 
-void app.whenReady().then(() => {
-  createWindow();
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+async function launch(): Promise<void> {
+  if (devUrl) {
+    createWindow(devUrl);
+    return;
+  }
+  const location = locateServer({
+    packaged: app.isPackaged,
+    resourcesPath: process.resourcesPath,
+    repoDir: path.join(import.meta.dirname, '..', '..'),
+    platform: process.platform,
+    env: process.env,
   });
-});
+  try {
+    server = await startServer(location, process.pid);
+  } catch (error) {
+    dialog.showErrorBox(
+      "L'appli n'a pas pu démarrer",
+      `${error instanceof Error ? error.message : String(error)}\n\nLes messages du serveur sont dans iRacingRetro\\logs\\serveur.log.`,
+    );
+    app.quit();
+    return;
+  }
+  // Le serveur ne s'arrête qu'avec la fenêtre : s'il tombe avant, l'appli le dit et se ferme.
+  server.process.once('exit', (code) => {
+    if (quitting) return;
+    dialog.showErrorBox("Le serveur de l'appli s'est arrêté", `Code ${code ?? 'inconnu'}. Voir iRacingRetro\\logs\\serveur.log, puis relancer l'appli.`);
+    app.quit();
+  });
+  createWindow(server.ready.url);
+}
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
-});
+// Une seule appli à la fois : un deuxième lancement ramène la fenêtre déjà ouverte.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    const [window] = BrowserWindow.getAllWindows();
+    if (window) {
+      if (window.isMinimized()) window.restore();
+      window.focus();
+    }
+  });
+
+  void app.whenReady().then(launch);
+
+  app.on('window-all-closed', () => app.quit());
+
+  // Le serveur s'arrête avec l'appli (et de lui-même si elle plante : option --parent).
+  // Une analyse lancée depuis l'appli continue : elle a son propre groupe de processus.
+  app.on('before-quit', () => {
+    quitting = true;
+    stopServer(server);
+  });
+}

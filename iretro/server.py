@@ -3,6 +3,10 @@
     python -m iretro.server              sert l'appli sur http://127.0.0.1:<port> (réglage [appli] port)
     python -m iretro.server --port 8800  un autre port, le temps d'un essai
 
+La fenêtre de l'appli installée le lance avec `--port-libre --pret-json --parent <pid> --journal` :
+elle lit la ligne JSON qui donne le port, et il s'arrête de lui-même si la fenêtre disparaît
+(docs/installation.md).
+
 Il n'écoute que sur la machine elle-même (127.0.0.1), n'ouvre aucune fenêtre et ne modifie aucun
 fichier de données : seule la page Analyses lui fait lancer l'analyse et écrire ses réglages. Il lit les données par `iretro.formats`, sert les vidéos (avec la lecture par morceaux
 qui permet d'avancer dans une vidéo) et, si l'interface est construite (`app/dist/`), l'interface
@@ -28,6 +32,7 @@ import mimetypes
 import re
 import sys
 import threading
+import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -36,6 +41,7 @@ from urllib.parse import unquote, urlsplit
 from . import analyses_actions, analyses_view, race_view, week_view
 from .config import REPO_DIR, config
 from .formats import INDEX, FormatError, dumps
+from .version import app_version, code_version
 
 APP_DIST = REPO_DIR / "app" / "dist"
 RACE_ID = re.compile(r"^[\w.\- ]+$")
@@ -267,14 +273,67 @@ class Handler(BaseHTTPRequestHandler):
                 left -= len(chunk)
 
 
+class LocalServer(ThreadingHTTPServer):
+    # Sous Windows, SO_REUSEADDR laisse un second programme écouter sur un port déjà pris (les deux
+    # se le partagent sans erreur) : on ne le pose pas, pour qu'un port pris soit refusé.
+    allow_reuse_address = sys.platform != "win32"
+
+
 def make_server(root: Path, port: int, dist: Path = APP_DIST, **actions) -> ThreadingHTTPServer:
     """Serveur prêt à tourner (port 0 : un port libre, pour les tests).
     `actions` remplace ce que fait la page Analyses (list_replays, spawn, apply_schedule, runnable, sim_open)."""
     handler = type("BoundHandler", (Handler,), {"root": Path(root), "dist": Path(dist), "cache": _Cache(),
                                                 **{k: staticmethod(v) if callable(v) else v for k, v in actions.items()}})
-    server = ThreadingHTTPServer(("127.0.0.1", port), handler)
+    server = LocalServer(("127.0.0.1", port), handler)
     server.daemon_threads = True
     return server
+
+
+def bind(root: Path, port: int, fallback: bool = False, **actions) -> ThreadingHTTPServer:
+    """Le serveur sur `port` ; s'il est pris et que `fallback` est vrai, sur un port libre."""
+    try:
+        return make_server(root, port, **actions)
+    except OSError:
+        if not fallback:
+            raise
+        return make_server(root, 0, **actions)
+
+
+def watch_parent(server: ThreadingHTTPServer, pid: int, interval_s: float = 2.0, alive=None) -> threading.Thread:
+    """Arrête le serveur dès que le processus `pid` (la fenêtre de l'appli) n'existe plus : rien ne
+    reste en arrière-plan si la fenêtre plante ou est tuée sans avoir pu l'arrêter."""
+    from .filet import pid_vivant
+    alive = alive or pid_vivant
+
+    def run():
+        while alive(pid):
+            time.sleep(interval_s)
+        server.shutdown()
+
+    t = threading.Thread(target=run, name="parent", daemon=True)
+    t.start()
+    return t
+
+
+def ready_line(server: ThreadingHTTPServer) -> str:
+    """La ligne JSON écrite sur la sortie standard quand le serveur écoute (lue par la fenêtre de l'appli)."""
+    port = server.server_address[1]
+    return json.dumps({"ready": True, "port": port, "url": f"http://127.0.0.1:{port}/", "version": app_version()})
+
+
+JOURNAL_MAX = 5 << 20
+
+
+def open_journal(root: Path):
+    """iRacingRetro/logs/serveur.log, en ajout ; l'ancien passe en serveur.1.log au-delà de 5 Mo."""
+    f = Path(root) / "logs" / "serveur.log"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if f.stat().st_size > JOURNAL_MAX:
+            f.replace(f.with_name("serveur.1.log"))
+    except OSError:
+        pass
+    return open(f, "a", encoding="utf-8", buffering=1)
 
 
 def main(argv=None) -> int:
@@ -282,12 +341,25 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser(description="Serveur local de l'appli : données et vidéos de iRacingRetro/.")
     p.add_argument("--port", type=int, default=cfg.appli.port, help=f"port d'écoute (défaut : {cfg.appli.port})")
     p.add_argument("--dossier", type=Path, default=cfg.sorties, help="dossier iRacingRetro/ à servir")
+    # Options de la fenêtre de l'appli (app/electron), qui démarre et arrête le serveur :
+    p.add_argument("--port-libre", action="store_true", help="si le port est pris, en prendre un libre")
+    p.add_argument("--pret-json", action="store_true", help="écrire une ligne JSON {ready, port, url} une fois à l'écoute")
+    p.add_argument("--parent", type=int, default=None, help="s'arrêter quand ce processus n'existe plus")
+    p.add_argument("--journal", action="store_true", help="messages dans iRacingRetro/logs/serveur.log (après la ligne prête)")
     a = p.parse_args(argv)
     try:
-        server = make_server(a.dossier, a.port)
+        server = bind(a.dossier, a.port, fallback=a.port_libre)
     except OSError as e:
         print(f"Impossible d'écouter sur le port {a.port} : {e}", file=sys.stderr)
         return 1
+    if a.pret_json:
+        print(ready_line(server), flush=True)
+    if a.journal:
+        journal = open_journal(a.dossier)
+        sys.stdout = sys.stderr = journal
+        print(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')} serveur démarré, version {app_version() or code_version()}")
+    if a.parent:
+        watch_parent(server, a.parent)
     print(f"Appli : http://127.0.0.1:{server.server_address[1]}  (données : {a.dossier}). Ctrl+C pour arrêter.")
     try:
         server.serve_forever()
@@ -295,6 +367,8 @@ def main(argv=None) -> int:
         pass
     finally:
         server.server_close()
+        if a.journal:
+            print(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')} serveur arrêté")
     return 0
 
 

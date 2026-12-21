@@ -53,7 +53,7 @@ PYTHON = Download(f"https://www.python.org/ftp/python/{PYTHON_VERSION}/python-{P
 FFMPEG_VERSION = "9.0.2"
 FFMPEG = Download(f"https://github.com/GyanD/codexffmpeg/releases/download/{FFMPEG_VERSION}/"
                   f"ffmpeg-{FFMPEG_VERSION}-full_build-shared.zip",
-                  "")
+                  "8d31e162f1616e37aab3fa2db991b97e1b8dbeb1c8465fd81a81be16ff91b328")
 
 # Ce que le code lit à côté du paquet iretro (voir config.TEMPLATE_FILE, formats.SCHEMAS_DIR).
 CODE_FILES = ["config.exemple.toml", "LICENSE"]
@@ -114,7 +114,7 @@ def fetch(item: Download, cache: Path) -> Path:
     cache.mkdir(parents=True, exist_ok=True)
     target = cache / item.name
     if not target.is_file():
-        print(f"Téléchargement de {item.url}")
+        print(f"Téléchargement de {item.url}", flush=True)
         tmp = target.with_suffix(target.suffix + ".part")
         with urllib.request.urlopen(item.url, timeout=120) as r, open(tmp, "wb") as f:
             shutil.copyfileobj(r, f, 1 << 20)
