@@ -55,7 +55,8 @@ def standing_gap_s(standing: Standing, reach: Reach, lead: int, follow: int, k: 
 
 class NeighbourGaps:
     """Écart au chrono avec la voiture juste devant et juste derrière une voiture donnée, à chaque
-    échantillon de positions.json (même calcul que `timeline`, pour n'importe quelle voiture)."""
+    échantillon de positions.json (voisines par la distance parcourue, pour n'importe quelle voiture : sert à la
+    pression pendant les tours ; la place et les voisines au classement : `trace.Standing`)."""
 
     def __init__(self, positions: dict, car: int, ref_lap_s: float):
         t = positions.get("t") or []

@@ -120,3 +120,40 @@ def test_replay_coupe_avant_mon_arrivee_place_sur_la_ligne_inconnue(tmp_path):
     course, view = extract(tmp_path, scenario(0, 8, 20, end_after_s=10.0), rows_of(1, 0, 0))
     assert me_in(course)["damier_s"] is None
     assert view["finish_on_track"] is None and view["finish"] == 3
+
+
+def timed(sc, before_s=20.0):
+    """Course au temps : le damier sort `before_s` avant l'arrivée du premier."""
+    header, rows = simulate.generate(sc)
+    header["session"]["SessionInfo"]["Sessions"][0]["SessionLaps"] = "unlimited"
+    end = sc.start_s + sc.laps * sc.lap_s
+    for row in rows:
+        if end - before_s <= row["SessionTime"] < end:
+            row["SessionState"] = 5
+    return tr.from_rows(header, rows)
+
+
+def test_course_au_temps_victoire_prise_dans_le_dernier_tour():
+    # je suis 1 s derrière le leader quand le temps expire (280 s), 0,5 s devant lui sur la ligne
+    trace = timed(scenario([(0, 0), (282, 0), (292, 1.5)], [(0, 1.0)], 20, player=1, end_after_s=120))
+    race = events.find_race(trace)
+    assert race.finish_s[1] == pytest.approx(301, abs=0.5) and race.finish_s[0] == pytest.approx(301.5, abs=0.5)
+    assert race.laps == LAPS
+    assert race.standing.position(1, trace.index_at(330)) == 1
+
+
+def test_course_au_temps_leader_qui_abandonne_dans_le_dernier_tour():
+    # la voiture 2, à un tour, passe la ligne avant le nouveau premier : elle doit encore finir après lui
+    sc = scenario([(0, 0)], [(0, 10)], [(0, 5), (120, 5), (200, 95)], player=1, end_after_s=150)
+    sc.cars[0].absent.append((290.0, 1e9))
+    sc.laps += 1   # le simulateur arrête les voitures après son dernier tour : il lui en faut un de plus
+    race = events.find_race(timed(sc, before_s=110))   # damier à 280 s, dans le troisième tour
+    assert 0 not in race.finish_s and race.laps == LAPS
+    assert race.finish_s[1] == pytest.approx(310, abs=0.5) and race.finish_s[2] > race.finish_s[1]
+
+
+def test_tour_de_l_overlay_apres_une_arrivee_a_un_tour():
+    trace = tr.from_rows(*simulate.generate(scenario(0, 8, [(0, 20), (120, 20), (200, 100)])))
+    race = events.find_race(trace)
+    end = race.finish_s[2]
+    assert highlights.overlay(trace, race, end - 3, end + 5)[-1]["lap"] == LAPS - 1

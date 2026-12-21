@@ -66,8 +66,7 @@ def timeline(positions: dict, me: int, start_s: float, end_s: float, laps: int |
                 out[key].append(None)
             continue
         out["position"].append(position)
-        dm = standing.distance(me, k)
-        lap = int(dm) if standing.finished(me, k) else int(dm) + 1 if dm >= 0 else 1
+        lap = standing.lap(me, k)
         out["lap"].append(min(lap, laps) if laps else lap)
         ahead, behind = standing.neighbours(me, k)
         out["ahead"].append(ahead)

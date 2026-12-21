@@ -92,6 +92,13 @@ class Standing:
         """Instant auquel la voiture était à `distance` : son arrivée une fois le damier pris."""
         return self.finish_s[car] if self.finished(car, k) else self.t[k]
 
+    def lap(self, car: int, k: int) -> int | None:
+        """Tour en cours ; une fois arrivée, le dernier tour bouclé."""
+        d = self.distance(car, k)
+        if d is None:
+            return None
+        return int(d) if self.finished(car, k) else int(d) + 1 if d >= 0 else 1
+
     def _key(self, car: int, k: int) -> tuple[float, float] | None:
         d = self.distance(car, k)
         return None if d is None else (d, -self.finish_s[car] if self.finished(car, k) else float("-inf"))

@@ -174,17 +174,21 @@ def find_race(trace: Trace) -> Race:
             if dl is not None:
                 # Course au nombre de tours : le damier sort quand le leader passe la
                 # ligne, il finit à l'instant même. Course au temps : le damier sort à
-                # la fin du temps, le leader finit au passage de ligne suivant.
+                # la fin du temps, le premier finit au passage de ligne suivant.
                 timed = trace.timed_race if from_state else False  # sans SessionState : déjà son passage final
                 line = trace.crossing_time(lead, float(math.floor(dl)), after_s=checkered - 5.0)
                 just_crossed = line is not None and checkered - line <= 3.0
                 if timed is None:  # type de course inconnu : le leader vient-il de passer la ligne ?
                     timed = not just_crossed
                 if timed:
-                    ft = trace.crossing_time(lead, float(math.floor(dl)) + 1.0, after_s=checkered - 1e-6)
-                    if ft is not None:
-                        finish[lead] = ft
-                        after = ft  # les autres finissent à leur passage suivant le sien
+                    # le vainqueur est le premier à passer cette ligne : pas forcément le leader au
+                    # damier, qui peut être doublé ou abandonner dans le dernier tour
+                    target = float(math.floor(dl)) + 1.0
+                    arrivals = {c: ft for c in trace.cars
+                                if (ft := trace.crossing_time(c, target, after_s=checkered - 1e-6)) is not None}
+                    if arrivals:
+                        lead = min(arrivals, key=arrivals.get)
+                        finish[lead] = after = arrivals[lead]  # les autres finissent à leur passage suivant le sien
                 else:
                     # son vrai passage : l'état de la session change un peu après
                     finish[lead] = after = line if just_crossed else checkered

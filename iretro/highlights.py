@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .cameras import CAMERA_PRIORITY, DEFAULT_ROLE, camera_group
-from .events import Event, Race, find_race, lap_of, neighbour_gaps
+from .events import Event, Race, find_race, neighbour_gaps
 from .events import Settings as DetectionSettings
 from .events import document as events_document
 from .events.gaps import standing_gap_s
@@ -471,7 +471,7 @@ def overlay(trace: Trace, race: Race, start: float, end: float, step_s: float = 
         if trace.dist[me][k] is None:
             continue
         pos = race.standing.position(me, k)
-        lap = lap_of(trace, k)
+        lap = race.standing.lap(me, k)
         if race.laps and lap and lap > race.laps:
             lap = race.laps  # après le damier : on reste sur le dernier tour
         if last_t is not None and t[k] - last_t < step_s and out and out[-1]["position"] == pos:
