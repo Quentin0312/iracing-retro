@@ -23,7 +23,11 @@ Pour chaque nouveau replay (du plus ancien au plus récent) :
                 par virage (`python -m iretro.telemetrie`) : freinage, vitesse mini,
                 remise des gaz, meilleur passage contre pire. Sautée (« ignoree »)
                 s'il n'y a pas de .ibt pour cette course ; son échec n'empêche pas
-                non plus la course d'être « faite ».
+                non plus la course d'être « faite » ;
+  8. evenements les événements de ma course (`python -m iretro.events`, events.json), une
+                fois par course, après l'extraction, l'analyse et la télémétrie qui les
+                précisent. Son échec n'empêche pas la course d'être « faite » : seule cette
+                étape est refaite au lot suivant.
 Puis, en option, le PC s'éteint (avec 5 minutes pour annuler : `shutdown /a`),
 seulement si le lot a eu des replays à traiter.
 
@@ -81,6 +85,7 @@ DELAI_EXTINCTION_S = 300
 MODULE_EXTRACTION = "iretro.course_data"
 MODULE_ANALYSE = "iretro.perf"
 MODULE_TELEMETRIE = "iretro.telemetrie"
+MODULE_EVENEMENTS = "iretro.events"
 CODE_SANS_TELEMETRIE = 2            # code de iretro.telemetrie : aucun .ibt pour la course
 CODE_COURSE_RATEE = 3               # code de retro : moments forts faits, course entière ratée
 
@@ -410,6 +415,23 @@ def telemetrie(nom: str) -> str:
     return OK if code == 0 else (IGNOREE if code == CODE_SANS_TELEMETRIE else ECHEC)
 
 
+def evenements_a_jour(dossier: Path) -> bool:
+    from .events import is_up_to_date
+    return is_up_to_date(dossier)
+
+
+def evenements(nom: str) -> str:
+    """Événements de ma course (events.json), une fois l'extraction, l'analyse et la télémétrie faites."""
+    d = dossier_course(nom)
+    if not (d / "course.json").exists():
+        return ECHEC
+    if evenements_a_jour(d):
+        return OK
+    log(f"Événements de {nom}…")
+    code = lancer([sys.executable, "-m", MODULE_EVENEMENTS, str(d)], 900)
+    return OK if code == 0 else ECHEC
+
+
 def traiter(nom: str, source: Path, etat: dict, a, sauver=None) -> dict:
     from .fermeture import fermer_iracing
     e = etat["replays"].setdefault(nom, {"essais": 0, "etapes": {}})
@@ -482,6 +504,8 @@ def traiter(nom: str, source: Path, etat: dict, a, sauver=None) -> dict:
         et["analyse"] = analyser(nom)
         note("telemetrie", finie="analyse")
         et["telemetrie"] = telemetrie(nom)
+        # quelques secondes, comptées dans la dernière étape de la barre d'avancement de la page Analyses
+        et["evenements"] = evenements(nom)
         note(finie="telemetrie")
     note()
     e["statut"] = statut_final(et)
@@ -495,7 +519,7 @@ def traiter(nom: str, source: Path, etat: dict, a, sauver=None) -> dict:
 
 
 def rattraper_extractions(etat: dict, deja_vues: Collection[str] = ()) -> None:
-    """Courses terminées dont les données ne sont plus à jour (extraction, analyse, télémétrie).
+    """Courses terminées dont les données ne sont plus à jour (extraction, analyse, télémétrie, événements).
     `deja_vues` : celles que ce lot vient de traiter, déjà à jour (sinon « Pas de télémétrie » deux fois)."""
     for nom, e in etat["replays"].items():
         if nom in deja_vues:
@@ -510,7 +534,7 @@ def rattraper_extractions(etat: dict, deja_vues: Collection[str] = ()) -> None:
 
 
 def rattraper_une(nom: str, e: dict) -> None:
-    """Les données d'une course terminée remises à jour (extraction, analyse, télémétrie)."""
+    """Les données d'une course terminée remises à jour (extraction, analyse, télémétrie, événements)."""
     if e.get("etapes", {}).get("retro") == OK and not extraction_a_jour(dossier_course(nom)):
         e["etapes"]["extraction"] = extraire(nom)
     if e.get("etapes", {}).get("extraction") == OK and not analyse_a_jour(dossier_course(nom)):
@@ -519,6 +543,9 @@ def rattraper_une(nom: str, e: dict) -> None:
     # complété depuis ; c'est rapide, le rattachement ne lit d'abord que les en-têtes
     if e.get("etapes", {}).get("extraction") == OK and not telemetrie_a_jour(dossier_course(nom)):
         e["etapes"]["telemetrie"] = telemetrie(nom)
+    # en dernier : ils lisent l'analyse et la télémétrie ; seul un events.json périmé est refait
+    if e.get("etapes", {}).get("extraction") == OK and not evenements_a_jour(dossier_course(nom)):
+        e["etapes"]["evenements"] = evenements(nom)
 
 
 def eteindre(simulation: bool = False) -> None:

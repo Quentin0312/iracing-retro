@@ -276,7 +276,7 @@ def test_reprise_garde_ce_qui_a_ete_ecrit_apres_dans_l_ancien_dossier(place):
     data_move.note_path().write_text(json.dumps({"phase": "copy", "source": str(source), "target": str(target),
                                                  "at_ns": time.time_ns(), "pid": 1}))
     time.sleep(0.02)
-    (source / "nouveau.txt").write_text("écrit après")
+    (source / "nouveau.txt").write_text("écrit après", encoding="utf-8")
     recover(lambda m: None)
     assert content(source) == {"nouveau.txt": "écrit après".encode()} and content(target) == FILES
 
@@ -304,7 +304,7 @@ def test_un_dossier_rempli_par_un_autre_n_est_pas_pris_pour_le_renommage(place):
     target = chosen / "iRacingRetro"
     data_move._write_note(data_move.Plan(source, target, 0, True), "rename")
     target.mkdir()
-    (target / "autre.txt").write_text("pas à nous")
+    (target / "autre.txt").write_text("pas à nous", encoding="utf-8")
     recover(lambda m: None)
     assert cf.config().sorties == source and content(source) == FILES
     assert content(target) == {"autre.txt": "pas à nous".encode()} and not data_move.note_path().exists()

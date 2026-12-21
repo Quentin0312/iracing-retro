@@ -55,19 +55,13 @@ def _entrees(racine: Path, cle: str) -> tuple[list, dict | None, Path | None]:
     return courses, ref, chemin_ref
 
 
-def calculer(racine: Path, cle: str, ecrire: bool = True, analyser: bool = False) -> dict:
+def calculer(racine: Path, cle: str, ecrire: bool = True) -> dict:
     """Calcule le bilan de la semaine `cle` et l'écrit dans semaines/<clé>/semaine.json.
 
-    analyser : lance d'abord l'analyse de performance (iretro.perf) des courses
-    dont analyse.json manque ou n'est plus à jour. Sans cela, la brique ne fait
-    que lire : une course sans analyse n'entre que dans l'évolution et les faits."""
+    La brique ne fait que lire les fichiers des autres : une course sans analyse de performance
+    n'entre que dans l'évolution et les faits (l'analyse est une étape du lot ; en ligne de
+    commande, `--analyser` la lance avant)."""
     racine = Path(racine)
-    if analyser:
-        from .. import perf
-        for nom in lister_semaines(racine).get(cle) or []:
-            d = racine / "courses" / nom
-            if not perf.a_jour(d, racine):
-                perf.analyser_dossier(d, racine)
     courses, ref, chemin_ref = _entrees(racine, cle)
     rel = chemin_ref.relative_to(racine).as_posix() if chemin_ref else None
     doc = bilan(cle, courses, ref, rel)
