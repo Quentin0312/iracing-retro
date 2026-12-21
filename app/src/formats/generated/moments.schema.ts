@@ -3,12 +3,12 @@
 /**
  * Moments forts (moments.json)
  *
- * Écrit par la détection (iretro.highlights). Voir docs/format-moments.md. Les fichiers 1.0 n'ont pas de champ « format » et ont « version »: 1.
+ * Écrit par le montage (iretro.highlights), à partir des événements d'events.json. Voir docs/format-moments.md. Les fichiers 1.0 n'ont pas de champ « format » et ont « version »: 1.
  */
 export interface MomentsDoc {
   format: 'iretro.moments';
   /**
-   * « majeur.mineur » ; version courante 1.2, toute 1.x se lit
+   * « majeur.mineur » ; version courante 1.3, toute 1.x se lit
    */
   version: string | number;
   iracing?: Iracing;
@@ -55,6 +55,10 @@ export interface Iracing {
 }
 export interface Moment {
   id: string;
+  /**
+   * depuis 1.3 : id de l'événement d'events.json dont vient le moment ; null dans un fichier plus ancien
+   */
+  event_id?: string | null;
   type: string;
   label?: string;
   start_s: number;
