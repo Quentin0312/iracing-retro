@@ -7,7 +7,7 @@ et pourquoi. Elle fait foi pour ces choix : les changer, c'est changer cette pag
 ## Vue d'ensemble
 
 ```
-%LOCALAPPDATA%\Programs\iRacingRetro\        dossier d'installation, remplacé à chaque mise à jour
+%LOCALAPPDATA%\Programs\iRacingRetro\        dossier d'installation (NSIS par utilisateur), remplacé à chaque mise à jour
   iRacingRetro.exe                            la fenêtre Electron
   resources\app.asar                          main.js d'Electron et l'interface construite
   resources\runtime\python\                   Python officiel « embeddable » + dépendances
@@ -59,22 +59,63 @@ Construction : `python installer/build_runtime.py` (Windows, Python 3.14) produi
 `app/build/runtime/`, le précompile et le lance pour vérifier les imports, la version, le passage
 des variables et la présence de `hevc_nvenc`. La CI le fait à chaque PR (job « Appli installable »).
 
-## 2. Le serveur, démarré et arrêté par la fenêtre (à venir)
+## 2. Le serveur, démarré et arrêté par la fenêtre (`app/electron/`)
 
-`app/electron/main.ts` lance `runtime\python\python.exe -m iretro.server` sans console
-(`windowsHide`) à l'ouverture, attend qu'il réponde, puis charge l'interface depuis lui
-(`http://127.0.0.1:<port>/`, même origine pour les données et les vidéos). Le port est celui des
-réglages (`[appli] port`, 8765) ; s'il est pris, le serveur en prend un libre et le dit à la
-fenêtre. Il s'arrête à la fermeture de la fenêtre, et de lui-même si la fenêtre disparaît
-(plantage). Une analyse lancée depuis l'appli continue après sa fermeture (elle a déjà son propre
-groupe de processus). Une seule fenêtre à la fois : un deuxième lancement ramène la première.
+`main.ts` lance le serveur sans console (`windowsHide`) à l'ouverture (`server.ts`) :
 
-## 3. Installateur (à venir)
+    <python> -u -m iretro.server --port-libre --pret-json --parent <pid de la fenêtre> --journal
 
-electron-builder, cible NSIS, **par utilisateur** (pas de droits administrateur, dossier dans
-`%LOCALAPPDATA%\Programs`), raccourcis menu Démarrer et bureau. L'appli n'est pas signée : Windows
-affiche un avertissement SmartScreen à la première installation seulement (les mises à jour,
-téléchargées par l'appli, n'en ont pas). La désinstallation laisse réglages, données et vidéos.
+- **Python** : `resources\runtime\python\python.exe` dans l'appli installée, dossier de travail
+  `resources\runtime\code`. Depuis le dépôt : `IRETRO_PYTHON`, sinon le `.venv`, sinon le Python
+  du PATH.
+- **Port** : celui des réglages (`[appli] port`, 8765). S'il est pris, le serveur en prend un libre
+  (`--port-libre`) et l'écrit dans sa ligne prête (`--pret-json`, une ligne JSON
+  `{"ready", "port", "url", "version"}`). La fenêtre l'attend (60 s au plus), puis charge
+  l'interface depuis le serveur, qui sert aussi les données et les vidéos (même origine). Un port
+  stable garde le stockage local de l'interface (dernière course ouverte, bandeau masqué…).
+  Sous Windows, le serveur ne pose pas `SO_REUSEADDR`, qui laisserait deux programmes écouter
+  sur le même port sans erreur.
+- **Journal** : après sa ligne prête, le serveur écrit ses messages dans
+  `iRacingRetro\logs\serveur.log` (`--journal`, l'ancien passe en `serveur.1.log` au-delà de
+  5 Mo).
+- **Arrêt** : à la fermeture de la fenêtre (`before-quit`). Si la fenêtre plante ou est tuée, le
+  serveur s'arrête de lui-même (`--parent` : sous Windows, il garde un handle sur le processus de la
+  fenêtre et l'attend, ce qui empêche aussi Windows de redonner son numéro à un autre processus).
+  S'il tombe pendant l'usage, la fenêtre le dit et se ferme. Une analyse lancée depuis l'appli
+  continue après la fermeture : elle a son propre groupe de processus (`analyses_actions`).
+- **Personne d'autre ne le lit** : l'interface venant du serveur lui-même, il n'envoie aucun en-tête
+  CORS (un site ouvert dans un navigateur ne peut lire aucune réponse), refuse toute adresse qui
+  n'est pas la machine (`Host`, contre le « DNS rebinding ») et toute action venue d'une autre
+  origine que la sienne ou celle de Vite.
+- **Une seule fenêtre** : un deuxième lancement ramène la première (`requestSingleInstanceLock`).
+- **Cache d'Electron** dans `%LOCALAPPDATA%\iRacingRetro\electron`, jamais dans
+  `%APPDATA%\iRacingRetro`, qui ne porte que les réglages.
+- En développement avec Vite (`IRETRO_APP_DEV_URL`), la fenêtre charge Vite et ne lance pas de
+  serveur : on le lance à part, Vite lui relaie les données (`vite.config.ts`).
+
+L'interface construite (`app/dist`) est servie par le serveur depuis `<code>\app\dist`
+(`server.APP_DIST`) : l'installateur l'y pose (section 3).
+
+## 3. Installateur (`app/electron-builder.yml`)
+
+electron-builder, cible NSIS « un clic », **pour l'utilisateur seul** : pas de droits
+administrateur ni de question, dossier dans `%LOCALAPPDATA%\Programs`, raccourcis menu Démarrer
+et bureau, appli lancée à la fin. Il pose dans `resources\` :
+
+- `app.asar` : la fenêtre (`dist-electron`) et les dépendances Node de production ;
+- `runtime\` : le runtime de la section 1 (`app/build/runtime`) ;
+- `runtime\code\app\dist` : l'interface construite, servie par le serveur Python.
+
+Construction (Windows) : `npm run runtime` puis `npm run dist` dans `app/` ; l'installateur sort
+dans `app/release/`. La CI le construit à chaque PR (job « Appli installable »), vérifie son
+contenu, lance le serveur depuis l'appli dépliée, et garde l'installateur 7 jours dans les
+artefacts du job : on peut l'essayer avant la fusion.
+
+L'appli n'est pas signée : Windows affiche un avertissement SmartScreen à la première
+installation seulement (« Informations complémentaires » puis « Exécuter quand même ») ; les mises
+à jour, téléchargées par l'appli elle-même, n'en ont pas. Une signature (Azure Trusted Signing, ou
+un certificat) attend un éventuel partage. La désinstallation laisse réglages, données et vidéos
+(`deleteAppDataOnUninstall: false`, et rien de tout cela n'est dans le dossier d'installation).
 
 ## 4. Mises à jour et versions (à venir)
 
