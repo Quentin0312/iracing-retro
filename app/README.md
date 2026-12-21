@@ -6,7 +6,7 @@ Electron + React + Vite + TypeScript strict. Les règles à suivre pour y travai
 ```
 npm ci
 npm run dev            # interface dans le navigateur (http://localhost:5173, catalogue : #/catalogue)
-npm run electron       # build puis fenêtre Electron
+npm run electron       # build puis fenêtre Electron (lance le serveur : IRETRO_PYTHON, .venv ou python du PATH)
 npm run check          # types des formats, TypeScript, lint, règles de design, tests unitaires
 npm run test:visual    # contrôles de mise en page en 1280×1024 et 1920×1080 (captures comparées en CI seulement)
 npm run gen:types      # types TypeScript depuis docs/schemas/
@@ -14,7 +14,7 @@ npm run gen:types      # types TypeScript depuis docs/schemas/
 
 | Dossier | Contenu |
 | --- | --- |
-| `electron/` | fenêtre Electron, sans logique métier |
+| `electron/` | fenêtre Electron, sans logique métier : démarre et arrête le serveur Python (`server.ts`) |
 | `src/design/` | design tokens (`tokens.css`) et styles de base |
 | `src/components/` | composants réutilisables, exportés par `index.ts` |
 | `src/lib/` | mise en forme des valeurs, périodes, échelles des graphiques |
