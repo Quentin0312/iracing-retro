@@ -10,14 +10,13 @@ dans docs/format-analyse.md.
 from __future__ import annotations
 
 import statistics
-import subprocess
 import time
-from pathlib import Path
 
 from ..circuit import position_on_map
 from .donnees import HORS_PISTE, SURFACES_STAND, Course, Voiture, instants
 
 from ..formats import ANALYSE, video_sources, videos_covering
+from ..version import code_version
 
 FORMAT = ANALYSE.name
 VERSION = ANALYSE.version   # historique des versions : iretro/formats/analyse.py
@@ -262,12 +261,8 @@ def enchainements(tous: dict[int, dict[int, list[dict]]], moi: int, autres: list
 # ---------------------------------------------------------------- document complet
 
 def version_outil() -> str | None:
-    try:
-        r = subprocess.run(["git", "-C", str(Path(__file__).resolve().parents[2]), "rev-parse", "--short", "HEAD"],
-                           capture_output=True, text=True, timeout=5)
-        return r.stdout.strip() or None
-    except (OSError, subprocess.SubprocessError):
-        return None
+    """Le commit du code qui a fait le calcul (iretro.version, appli installée comprise)."""
+    return code_version()
 
 
 def analyser(course: Course, virages: list[dict], info_decoupage: dict) -> dict:

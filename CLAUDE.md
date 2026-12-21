@@ -24,7 +24,7 @@ incomplet, le corriger dans la même PR.
 ```
 pip install -r requirements.txt -r requirements-dev.txt
 python -m pytest              # tous les tests (Windows ; Linux en CI pour la partie portable)
-ruff check iretro tests       # lint, bloquant en CI
+ruff check iretro tests installer   # lint, bloquant en CI
 ```
 
 Appli graphique (dossier `app/`, Node 22) :
@@ -58,7 +58,7 @@ Une PR ne se fusionne qu'avec une CI verte.
    (`grep -rn` dans le code, relire la maquette et la spec pour un visuel). Un utilitaire qui existe
    s'améliore à sa place ; un graphe déjà validé (ex. régularité de l'Accueil, carte des virages de
    La semaine) se réutilise tel quel sur une autre page, adapté à ses données.
-5. **Tester** : `python -m pytest` et `ruff check iretro tests` passent avant la PR. Une nouvelle
+5. **Tester** : `python -m pytest` et `ruff check iretro tests installer` passent avant la PR. Une nouvelle
    logique portable vient avec ses tests ; un test qui exige Windows est marqué
    `@pytest.mark.windows`, un test qui exige iRacing `@pytest.mark.iracing`.
    La vraie course d'Oulton Park (`tests/test_oulton_park.py`) est le test de non-régression de la
@@ -111,6 +111,7 @@ En attendant, chaque besoin a un seul endroit :
 | État du lot, verrou, demande d'arrêt, choix des courses à analyser (interface publique du lot : le serveur n'importe jamais `lot`) | `batch_state.py` (`load_state`, `read_lock`, `select`), formats `BATCH_STATE`, `REPLAY_ARCHIVE` |
 | Serveur local de l'appli (données par `iretro.formats`, vidéos par morceaux) ; vue « Une course » | `server.py` (`python -m iretro.server`), `race_view.py` ; contrat `docs/api.md` |
 | Appli graphique : composants, design tokens, mise en forme des valeurs, types des formats | `app/` (voir « Appli graphique » plus bas) |
+| Appli installée : Python embarqué, ffmpeg, installateur, mises à jour ; version du code qui tourne | `installer/` (`build_runtime.py`), `iretro/version.py` ; conception et raisons : `docs/installation.md` |
 
 ## Règles de conception
 
@@ -158,7 +159,7 @@ En attendant, chaque besoin a un seul endroit :
 - **Rien pendant la course.** Aucun programme de l'outil ne tourne pendant une session VR :
   tout vient du replay, après la course.
 - **Pour le PC de Quentin d'abord.** Ce qui ne servirait qu'à partager l'outil (cartes AMD ou
-  Intel, traduction en anglais, installeur…) attend dans la section « Pour un éventuel partage »
+  Intel, traduction en anglais, pilotes de capture posés par l'installateur…) attend dans la section « Pour un éventuel partage »
   du tableau de suivi ; on ne le fait tout de suite que si cela fait vraiment gagner du temps plus
   tard, et on ne ferme jamais la porte au partage.
 
