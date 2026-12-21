@@ -9,8 +9,10 @@ Sortie : un fichier JSON avec
   - « moments » : chaque événement détecté, horodaté en temps de session
     (SessionTime, celui que replay_search_session_time attend), avec un
     score de 0 à 100, une caméra suggérée et une phrase de description ;
-  - « clips » : les moments regroupés en extraits à capturer, chacun avec son
-    plan de caméras et ses ralentis éventuels.
+  - « clips » : les moments regroupés en extraits, chacun avec son plan de caméras et ses
+    ralentis éventuels ;
+  - « race_camera_plan » : le plan de caméras de toute la course, filmée une seule fois (prise
+    unique) ; les clips y sont découpés.
 
 Usage : python -m iretro.highlights trace.jsonl.gz [-o moments.json] [--score-min 25]
 """
@@ -298,13 +300,17 @@ class GapCameras:
         for k in ks:
             raw.append(self.raw_role(k, raw[-1] if raw else None))
         plan: list[dict] = []
+        last = 0   # dernier échantillon dans la seconde qui vient (temps croissants : fenêtre glissante,
+        #            pour que le plan de toute la course se calcule en un passage)
         for i, k in enumerate(ks):
             x = tr.t[k]
             if x > end:
                 break
+            last = max(last, i)
+            while last + 1 < len(ks) and tr.t[ks[last + 1]] <= x + s.cam_lead_s:
+                last += 1
             # la caméra la plus large prévue dans la seconde qui vient
-            window = [raw[j] for j in range(i, len(ks)) if tr.t[ks[j]] <= x + s.cam_lead_s]
-            role = max(window, key=CAMERA_PRIORITY.__getitem__)
+            role = max(raw[i:last + 1], key=CAMERA_PRIORITY.__getitem__)
             a = max(start, x)
             if plan and plan[-1]["role"] == role:
                 continue
@@ -370,6 +376,51 @@ def apply_gap_cameras(clips: list[dict], cams: GapCameras, s: Settings) -> None:
             else:
                 plan.append(p)
         c["camera_plan"] = smooth_plan(plan, s.cam_min_shot_s)
+
+
+def race_camera_plan(clips: list[dict], cams: GapCameras, start: float, end: float, s: Settings) -> list[dict]:
+    """Plan de caméras de toute la course, pour la prise unique (décision du 20/12/2026) : la course
+    entière est filmée une fois, et les moments y sont découpés. Hors des clips, la caméra selon
+    l'écart (GapCameras) ; dans chaque clip, exactement son plan (Chase sur incident, Chase reculée
+    quand une voiture est collée), pour qu'un moment découpé soit filmé comme son clip l'aurait été.
+    Un plan hors clip plus court que cam_min_shot_s est fondu dans son voisin."""
+    windows = sorted((c["start_s"], c["end_s"], c["camera_plan"]) for c in clips if c.get("camera_plan"))
+    if end <= start:
+        return []
+    base = smooth_plan(cams.segments(start, end), s.cam_min_shot_s)
+    pieces: list[dict] = []          # {"from_s", "to_s", "role", "clip": bool}
+    cursor = start
+    for a, b, plan in windows:
+        a, b = max(a, cursor), min(b, end)
+        if b <= a:
+            continue
+        pieces += [{**p, "from_s": max(p["from_s"], cursor), "to_s": min(p["to_s"], a), "clip": False}
+                   for p in base if p["to_s"] > cursor and p["from_s"] < a]
+        pieces += [{**p, "from_s": max(p["from_s"], a), "to_s": min(p["to_s"], b), "clip": True}
+                   for p in plan if p["to_s"] > a and p["from_s"] < b]
+        cursor = b
+    pieces += [{**p, "from_s": max(p["from_s"], cursor), "clip": False} for p in base if p["to_s"] > cursor]
+    pieces = [p for p in pieces if p["to_s"] - p["from_s"] > 1e-6]
+    out: list[dict] = []
+    for p in pieces:
+        if out and out[-1]["role"] == p["role"]:
+            out[-1]["to_s"] = p["to_s"]
+            out[-1]["clip"] = out[-1]["clip"] or p["clip"]
+        elif out and not p["clip"] and p["to_s"] - p["from_s"] < s.cam_min_shot_s:
+            out[-1]["to_s"] = p["to_s"]           # bout de plan hors clip trop court : le plan d'avant continue
+        elif out and not out[-1]["clip"] and out[-1]["to_s"] - out[-1]["from_s"] < s.cam_min_shot_s:
+            out[-1].update(role=p["role"], to_s=p["to_s"], clip=p["clip"])   # idem, fondu dans le suivant
+        else:
+            out.append(dict(p))
+    merged: list[dict] = []
+    for p in out:
+        if merged and merged[-1]["role"] == p["role"]:
+            merged[-1]["to_s"] = p["to_s"]
+        else:
+            merged.append({"from_s": round(p["from_s"], 2), "to_s": round(p["to_s"], 2), "role": p["role"]})
+    if merged:
+        merged[0]["from_s"], merged[-1]["to_s"] = round(start, 2), round(end, 2)
+    return merged
 
 
 def role_at(clips: list[dict], time_s: float) -> str | None:
@@ -509,11 +560,17 @@ def detect(trace: Trace, settings: Settings | None = None) -> dict:
     moments = [moment_of(e) for e in found.events]
     ids = {i: f"m{i + 1:02d}" for i in range(len(moments))}
     clips = build_clips(moments, ids, s)
-    apply_gap_cameras(clips, GapCameras(trace, race, s), s)
+    cams = GapCameras(trace, race, s)
+    apply_gap_cameras(clips, cams, s)
+    # Prise unique : toute la course (de l'ouverture de la session de course à la fin de la trace)
+    # filmée avec ce plan ; il reprend le plan de chaque clip.
+    whole = race_camera_plan(clips, cams, trace.t[0], trace.t[-1], s) if trace.t else []
     for c in clips:
         for p in c["camera_plan"]:
             p["group"] = camera_group(p["role"], trace.cameras)
         c["overlay"] = overlay(trace, race, c["start_s"], c["end_s"])
+    for p in whole:
+        p["group"] = camera_group(p["role"], trace.cameras)
 
     me = trace.player
     out_moments = []
@@ -551,6 +608,8 @@ def detect(trace: Trace, settings: Settings | None = None) -> dict:
         },
         "moments": out_moments,
         "clips": clips,
+        # Plan de caméras de toute la course (moments.json 1.2), filmé par la prise unique
+        "race_camera_plan": whole,
         # Tous les arrêts aux stands de la course (données brutes, avec ou sans action en sortie)
         "pit_stops": [dict(st, name=trace.name(st["car_idx"])) for st in stops],
     }

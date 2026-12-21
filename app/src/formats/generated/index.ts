@@ -6,6 +6,7 @@ export type { CircuitDoc } from './circuit.schema';
 export type { CourseDoc } from './course.schema';
 export type { DecoupageDoc } from './decoupage.schema';
 export type { EventsDoc } from './events.schema';
+export type { FullRaceDoc } from './full-race.schema';
 export type { IndexDoc } from './index.schema';
 export type { IracingLapsDoc } from './iracing-laps.schema';
 export type { MomentsDoc } from './moments.schema';

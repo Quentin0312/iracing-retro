@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retrospectives/docs/schemas/full-race.schema.json",
+  "title": "Vidéo de la course entière (course_entiere.json)",
+  "description": "Écrit par la capture de la course entière (iretro.course_entiere) et mis à jour par la compression. Voir docs/format-course-entiere.md. Les fichiers 1.0 n'ont pas de champ « format » et ont « version »: 1.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "iretro.full-race"
+    },
+    "version": {
+      "type": [
+        "string",
+        "integer"
+      ],
+      "description": "« majeur.mineur » ; version courante 1.1, toute 1.x se lit"
+    },
+    "fichier": {
+      "type": "string",
+      "description": "Premier morceau, chemin relatif à iRacingRetro/"
+    },
+    "debut_s": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Temps de session de la première image du premier morceau"
+    },
+    "fin_s": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Temps de session à l'arrêt de la capture"
+    },
+    "camera": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Caméra du début (la seule en 1.0)"
+    },
+    "car_number": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "session_num": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "complete": {
+      "type": "boolean",
+      "description": "false : capture coupée (essai court, simulateur perdu), course à refilmer"
+    },
+    "segments": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/segment"
+      }
+    },
+    "camera_changes": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "Caméras réellement filmées, dans l'ordre (1.1) ; null : une seule caméra, camera",
+      "items": {
+        "type": "object",
+        "properties": {
+          "t": {
+            "type": "number",
+            "description": "Temps de session du changement"
+          },
+          "group": {
+            "type": "string",
+            "description": "Groupe de caméra iRacing"
+          }
+        },
+        "required": [
+          "t",
+          "group"
+        ]
+      }
+    },
+    "sync_check": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Contrôle de la synchro en cours de vidéo par les changements de caméra (1.1) ; null s'il n'y en a pas eu",
+      "properties": {
+        "checked": {
+          "type": "integer"
+        },
+        "found": {
+          "type": "integer"
+        },
+        "median_offset_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "max_offset_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "checked",
+        "found"
+      ]
+    }
+  },
+  "required": [
+    "fichier",
+    "segments"
+  ],
+  "$defs": {
+    "segment": {
+      "type": "object",
+      "properties": {
+        "fichier": {
+          "type": "string"
+        },
+        "debut_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Temps de session de la première image du morceau ; null si inconnu"
+        },
+        "fin_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "synchro": {
+          "type": "string",
+          "enum": [
+            "coupe",
+            "changements",
+            "estimee"
+          ],
+          "description": "Comment le premier morceau est daté"
+        },
+        "compresse": {
+          "type": "boolean"
+        },
+        "original": {
+          "type": "string",
+          "description": "Vidéo d'origine gardée à la compression (--garder-original)"
+        }
+      },
+      "required": [
+        "fichier"
+      ]
+    }
+  }
+}

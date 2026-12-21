@@ -15,7 +15,6 @@ Usage : python -m iretro.compression DOSSIER_DE_LA_COURSE [--garder-original]
 from __future__ import annotations
 
 import argparse
-import json
 import subprocess
 import sys
 from pathlib import Path
@@ -103,11 +102,11 @@ def compresser_fichier(src: Path, outils, nvenc: bool, remplacer: bool, say=prin
 
 def compresser_course(dossier: Path, remplacer: bool = True, outils=None, say=print) -> bool:
     """Compresse les segments de la course entière d'un dossier de course. True si tout est fait."""
-    mf = dossier / "course_entiere.json"
-    if not mf.exists():
+    from .formats import FULL_RACE
+    m = FULL_RACE.read(dossier)
+    if m is None:
         say("Pas de course entière dans ce dossier.")
         return False
-    m = json.loads(mf.read_text(encoding="utf-8"))
     if outils is None:
         from .montage import trouver_outils
         outils = trouver_outils(None, "x264", False)
@@ -127,9 +126,9 @@ def compresser_course(dossier: Path, remplacer: bool = True, outils=None, say=pr
         # Manifeste réécrit après chaque segment : si le suivant échoue, il ne pointe pas
         # vers une originale déjà supprimée (la course serait refilmée pour rien).
         m["fichier"] = m["segments"][0]["fichier"]
-        mf.write_text(json.dumps(m, indent=2, ensure_ascii=False), encoding="utf-8")
+        FULL_RACE.write(dossier, m)
     m["fichier"] = m["segments"][0]["fichier"]
-    mf.write_text(json.dumps(m, indent=2, ensure_ascii=False), encoding="utf-8")
+    FULL_RACE.write(dossier, m)
     return True
 
 

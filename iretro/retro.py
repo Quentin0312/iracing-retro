@@ -1,13 +1,25 @@
 """Rétrospective complète d'une course, sans clic.
 
 Enchaîne : ouverture du replay (application iRacing), lecture en accéléré
-pour extraire les données, détection des moments forts, capture de chaque
-clip, puis montage de la vidéo finale.
+pour extraire les données, détection des moments forts, filmage, puis montage
+de la vidéo finale.
+
+Prise unique (décision du 20/12, réglage [capture] prise_unique, par défaut) : avec
+--course-entiere, la course est filmée une seule fois, avec le plan de caméras de
+toute la course (moments.json, race_camera_plan), et les moments sont découpés dans
+cette vidéo : plus de clips filmés à part. Une course déjà filmée clip par clip
+garde ses clips. Si iRacing lâche en plein filmage, aucun moment n'est monté : la
+course est refilmée à la reprise (--reprendre, lot du soir suivant). Sans
+--course-entiere, ou avec prise_unique = false, chaque clip est filmé à part,
+comme avant. Le lot du soir passe --sans-montage : la vidéo montée des moments se
+fait à la demande (décision de Quentin du 20/12), par cette commande ou par
+`python -m iretro.plan_montage moments.json clips --monter`.
 
 La vidéo finale va dans iRacingRetro/videos/<nom du replay>.mp4,
 avec toutes les autres. Les données de travail vont dans
 iRacingRetro/courses/<nom du replay>/ : trace.jsonl.gz, moments.json,
-clips/ (c01.mp4…, captures.json, plan.json).
+course_entiere.mp4 et .json, clips/ (plan.json ; c01.mp4…, captures.json
+pour les clips filmés à part).
 
 iRacing est refermé dès qu'il n'est plus utile (après la capture, avant le
 montage), et aussi en cas d'erreur. Seuls les programmes que la chaîne a
@@ -19,9 +31,9 @@ Usage :
   python -m iretro.retro "oulton_park8.rpy"  un replay précis
   python -m iretro.retro --deja-ouvert      utiliser le replay déjà ouvert dans le simulateur
   python -m iretro.retro --score-min 40     ne garder que les moments les plus forts
-  python -m iretro.retro --course-entiere  filmer aussi la course entière (une seule caméra)
+  python -m iretro.retro --course-entiere  filmer la course entière, d'où sont découpés les moments
 Options pour reprendre une étape : --sans-scan (réutilise trace.jsonl.gz),
---sans-capture (réutilise les clips), --sans-montage.
+--sans-capture (réutilise les clips filmés à part), --sans-montage.
 --reprendre : saute tout ce qui est déjà fait (trace, clips déjà capturés,
 course entière, vidéo finale), pour relancer une course qui a échoué.
 --garder-iracing : ne pas refermer iRacing à la fin.
@@ -70,6 +82,21 @@ def clips_mal_filmes(clips_dir: Path, fichiers: dict[str, str], sonder=None) -> 
     return mauvais
 
 
+def reprise_prise_unique(folder: Path, out: Path) -> tuple[bool, bool]:
+    """Reprise d'une course en prise unique : (course entière déjà bien filmée, vidéo des moments
+    déjà montée). La vidéo montée ne compte que si elle est plus récente que la course filmée :
+    sinon elle vient d'un autre essai (capture courte, montage interrompu), et elle est refaite.
+    Une compression faite après le montage réécrit le manifeste : la vidéo est alors refaite à la
+    reprise suivante, ce qui ne coûte que le montage."""
+    from .course_entiere import FICHIER_JSON, deja_faite
+    filmee = deja_faite(folder)
+    try:
+        montee = filmee and out.stat().st_mtime >= (folder / FICHIER_JSON).stat().st_mtime
+    except OSError:
+        montee = False
+    return filmee, montee
+
+
 def main(argv=None):
     arret_propre()               # bouton Arrêter : iRacing, son et écran remis par le finally ci-dessous
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -103,7 +130,20 @@ def main(argv=None):
     from .course_entiere import deja_faite
     out = videos_dir() / f"{folder.name}.mp4"
     deja_captures, mal_filmes = set(), set()
-    if a.reprendre:
+    # Prise unique : les moments sont découpés dans la course entière, aucun clip n'est filmé à part.
+    unique = a.course_entiere and config().capture.prise_unique
+    if unique:
+        a.sans_capture = True
+    if a.reprendre and unique:
+        a.sans_scan = a.sans_scan or trace_path.exists()
+        filmee, montee = reprise_prise_unique(folder, out)
+        if filmee:
+            a.course_entiere = False
+            log("Course entière déjà filmée.")
+        if montee:
+            a.sans_montage = True
+            log(f"Vidéo déjà montée : {out}")
+    elif a.reprendre:
         if trace_path.exists():
             a.sans_scan = True
         caps_file = clips_dir / "captures.json"
@@ -171,10 +211,11 @@ def main(argv=None):
             scan(ir, trace_path, say=log)
             log(f"Trace : {trace_path}")
 
+        from .formats import MOMENTS
         from .highlights import detect, filter_score, summary
         from .trace import load
         result = filter_score(detect(load(trace_path)), a.score_min)
-        moments_path.write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
+        MOMENTS.write(moments_path, result)
         log("Moments forts :\n" + summary(result))
 
         nom_son = sortie_son.nom if sortie_son else None
@@ -191,7 +232,8 @@ def main(argv=None):
             m = filmer(ir, folder, a.camera_course, result["player"].get("car_number"),
                        result.get("race", {}).get("session_num"), say=log, son=nom_son,
                        max_s=a.course_max_min * 60 if a.course_max_min else None,
-                       arret_s=fin_de_capture(result.get("race"), config().capture.marge_apres_damier_s))
+                       arret_s=fin_de_capture(result.get("race"), config().capture.marge_apres_damier_s),
+                       plan=result.get("race_camera_plan") if unique else None)
             if capture_ratee(m, essai=bool(a.course_max_min)):
                 log("Attention : la course entière n'a pas été filmée en entier.")
                 course_ratee = True
@@ -221,19 +263,27 @@ def main(argv=None):
             from .son_capture import restaurer as restaurer_son
             restaurer_son(say=log)
 
+    if unique and course_ratee and not a.sans_montage:
+        # Prise unique : les moments sont dans la course entière, coupée ou perdue. Rien n'est monté ;
+        # la reprise refilme la course puis monte la vidéo.
+        log("Vidéo des moments forts non montée : la course entière est à refilmer.")
+        a.sans_montage = True
     if not a.sans_montage:
+        from .common import DATA_DIR
+        from .formats import FULL_RACE
         from .montage import monter
         from .plan_montage import construire
-        plan, warnings = construire(result, clips_dir)
+        plan, warnings = construire(result, clips_dir, FULL_RACE.read(folder), DATA_DIR)
         for w in warnings:
             log(f"Attention : {w}")
+        clips_dir.mkdir(parents=True, exist_ok=True)
         plan_path = clips_dir / "plan.json"
         plan_path.write_text(json.dumps(plan, indent=2, ensure_ascii=False), encoding="utf-8")
         monter(plan_path, out)
         log(f"Vidéo : {out}")
     log(f"Terminé en {(time.time() - t0) / 60:.1f} min.")
     if course_ratee:
-        raise SystemExit(3)   # vidéo des moments forts faite, course entière à refaire
+        raise SystemExit(3)   # course entière à refaire (et, en prise unique, la vidéo des moments forts)
 
 
 if __name__ == "__main__":

@@ -100,7 +100,7 @@ En attendant, chaque besoin a un seul endroit :
 | Événements de ma course (dépassements, batailles, incidents, pression…) : seul endroit qui les détecte | `events/` → `events.json` (`detect_events`, `events.gaps`) ; conception : https://claude.ai/artifact/UbvuokvqX7QCkfACwhi6RM |
 | Moments forts (ce qu'on filme), règles de caméras (jamais de TV) | `highlights.py` (`is_forbidden`, `CAMERA_GROUPS`), à partir des événements |
 | Arrêts au stand de toutes les voitures | `stands.py` |
-| Capture des clips / de la course entière | `capture_clips.py`, `course_entiere.py` |
+| Filmage : course entière filmée une fois avec le plan de caméras de toute la course (prise unique, moments découpés dedans) ; clips filmés à part en secours | `course_entiere.py` (manifeste `course_entiere.json`, format `iretro.full-race`), `capture_clips.py` ; plan : `race_camera_plan` de `highlights.py` |
 | Plan de montage, montage ffmpeg, compression HEVC | `plan_montage.py`, `montage.py`, `compression.py` |
 | Formats de données : noms de fichiers, versions, lecture, écriture, montée de version | `formats/` (`COURSE.load`, `ANALYSE.read`, `MOMENTS.write`…) ; vue d'ensemble `docs/formats.md` |
 | Extraction des données durables d'une course (`course.json`, positions, circuit) | `course_data.py` (`extraire`) ; relecture par `formats/` |

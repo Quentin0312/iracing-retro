@@ -1,6 +1,6 @@
 # Détection des moments forts
 
-Module : `iretro/highlights.py`. Il lit une **trace** de course (les données du replay parcouru en accéléré), reçoit les événements de ma course de la brique `iretro/events/` (seul endroit qui les détecte, voir `docs/format-events.md`), en fait la liste horodatée des moments forts, puis les regroupe en **clips** à capturer.
+Module : `iretro/highlights.py`. Il lit une **trace** de course (les données du replay parcouru en accéléré), reçoit les événements de ma course de la brique `iretro/events/` (seul endroit qui les détecte, voir `docs/format-events.md`), en fait la liste horodatée des moments forts, puis les regroupe en **clips** : des passages découpés dans la course entière, filmée une seule fois avec un plan de caméras calculé ici pour toute la course (prise unique).
 
 ```
 python -m iretro.highlights trace.jsonl.gz -o moments.json [--score-min 25]
@@ -53,6 +53,8 @@ La Far Chase d'origine (15 m derrière, 8 m de haut) regarde vers le bas : la vo
 Essayé et abandonné le 20/12 : une caméra lointaine (Gyro 50 m derrière, en téléobjectif) tremble et ne montre la voiture qui suit qu'à moins de 0,6 s ; une caméra qui regarde vers l'avant ne peut pas montrer une voiture à 1 s (40 m derrière moi, donc derrière elle). Jamais de vue tournée vers l'arrière (Rear Chase), qui déplacerait le sujet sur l'adversaire, ni de caméra roue.
 
 Un clip réunit les moments qui se chevauchent ou se suivent à moins de 2 s. Son plan de caméras prend, à chaque instant, la règle du moment le mieux noté (caméra selon l'écart, ou Chase sur un incident) ; une bataille cède la place aux moments plus précis qu'elle contient (dépassement, incident). La caméra d'un moment (`camera` dans `moments.json`) est celle de son clip à son point fort.
+
+**Prise unique** (décision du 20/12/2026) : la course est filmée une seule fois, et les clips sont des passages de cette vidéo. Son plan de caméras (`race_camera_plan`) suit la même règle sur toute la course : caméra selon l'écart hors des clips, plan du clip tel quel dans chaque clip (un moment découpé est donc filmé comme son clip l'aurait été). Un plan de moins de 3 s hors d'un clip est fondu dans son voisin.
 
 `overlay` donne, pour l'habillage, ma position, le tour et les écarts au chrono avec les voitures juste devant et juste derrière (au classement, tours d'avance compris), environ une fois par seconde et à chaque changement de position.
 

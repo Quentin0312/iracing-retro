@@ -85,7 +85,8 @@ Chaque échantillon vaut jusqu'au suivant ; il suffit d'en écrire un quand une 
 
 - une entrée par **clip** de la détection, dans l'ordre de la course ; le fichier est `CLIPS/<id>.mp4` (`c01.mp4`...) ;
 - si la capture écrit `CLIPS/captures.json` (`{"c01": {"fichier": "c01.mp4", "debut_s": 93.85}}`), `debut_s` donne le temps de session réel de la première image ; sinon on suppose que le clip commence à `start_s` ;
+- **prise unique** (décision du 20/12/2026) : un clip qui n'a pas été filmé à part est découpé dans la course entière (`course_entiere.json` du dossier de `moments.json`, [format-course-entiere.md](format-course-entiere.md)) : `clip` est le morceau qui contient son début, `clip_debut_session_s` le temps de session de la première image de ce morceau. Un clip filmé à part (courses d'avant) reste prioritaire ;
 - un bandeau par moment du clip (`label` en titre, `description` en note), à son `start_s` ;
 - `slow_motion` du clip devient des ralentis ×0,5 ;
 - `overlay` du clip devient `donnees` (position, tour, écarts et noms) ; à défaut, `position_before` et `position_after` des moments ;
-- `race.laps` donne le nombre de tours. Un clip absent est sauté avec un avertissement.
+- `race.laps` donne le nombre de tours. Un clip introuvable (ni filmé à part, ni dans la course entière) est sauté avec un avertissement.

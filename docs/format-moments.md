@@ -1,14 +1,14 @@
 # Moments forts (`moments.json`)
 
-`"format": "iretro.moments"`, version courante **1.1**. Schéma : [schemas/moments.schema.json](schemas/moments.schema.json). Contrat : `iretro/formats/moments.py`.
+`"format": "iretro.moments"`, version courante **1.2**. Schéma : [schemas/moments.schema.json](schemas/moments.schema.json). Contrat : `iretro/formats/moments.py`.
 
-Écrit par la détection (`iretro.highlights`, appelée par `retro`) dans `iRacingRetro/courses/<course>/`, après filtrage par score : ce sont les moments et clips de la vidéo. Lu par la capture des clips, le plan de montage et l'extraction (`course_data`, qui y ajoute les moments écartés pour la bibliothèque). Comment les moments sont trouvés et notés : [moments-forts.md](moments-forts.md).
+Écrit par la détection (`iretro.highlights`, appelée par `retro`) dans `iRacingRetro/courses/<course>/`, après filtrage par score : ce sont les moments et clips de la vidéo. Lu par la capture (course entière et clips), le plan de montage et l'extraction (`course_data`, qui y ajoute les moments écartés pour la bibliothèque). Comment les moments sont trouvés et notés : [moments-forts.md](moments-forts.md).
 
 ## Contenu
 
 ```json
 {
-  "format": "iretro.moments", "version": "1.1",
+  "format": "iretro.moments", "version": "1.2",
   "iracing": {"version": "2026.12.16.02", "source": "installation", "build": "Release", "sdk": 2},
   "player": {"car_idx": 9, "name": "...", "car_number": "10"},
   "race": {"start_s": 30.2, "checkered_s": 930.2, "finish_s": 946.2, "laps": 10,
@@ -29,11 +29,15 @@
     "slow_motion": [{"from_s": 944.7, "to_s": 947.2}],
     "overlay": [{"t": 127.9, "position": 5, "lap": 2, "gap_ahead_s": 0.12, "ahead": "Bruno Petit",
                  "gap_behind_s": 0.83, "behind": "Emma Durand"}]
-  }]
+  }],
+  "race_camera_plan": [{"from_s": 0.3, "to_s": 101.3, "role": "chase_back", "group": "Far Chase"},
+                       {"from_s": 101.3, "to_s": 791.1, "role": "chase", "group": "Chase"}]
 }
 ```
 
 Caméras : `role` vaut `chase` (Chase) ou `chase_back` (Chase reculée) ; `group` est le groupe iRacing filmé. La caméra d'un moment est celle de son clip à son point fort. Règle dans [moments-forts.md](moments-forts.md). `role` est une chaîne libre : une nouvelle caméra ne change pas la version du format.
+
+`race_camera_plan` : le plan de caméras de **toute la course**, filmé par la prise unique (décision du 20/12/2026 : la course est filmée une fois, les moments y sont découpés, voir [format-course-entiere.md](format-course-entiere.md)). Hors des clips, la caméra selon l'écart avec mes voisins ; dans chaque clip, exactement le `camera_plan` du clip, pour qu'un moment découpé dans la course soit filmé comme son clip. Il couvre toute la trace (de l'ouverture de la session de course à sa fin) ; avant son début, la capture prend son premier plan, après sa fin le dernier. Il est calculé avant le filtrage par score : un moment écarté de la vidéo garde sa caméra (Chase sur incident).
 
 `pit_stops` liste **tous** les arrêts aux stands de la course (toutes les voitures, avec ou sans action), pour une future analyse stratégique : `car_idx`, `name`, `entry_s`, `exit_s`, `duration_s`, `lap`, `position_before` (3 s avant l'entrée), `position_after` (5 s après la sortie), `places` (positif = places gagnées), `retired` (pas ressortie), et `exit_action` (`null`, ou l'adversaire proche à la sortie : `car_idx`, `start_s`, `end_s`, `peak_s`, `close_s`, `gap_at_exit_s`, `gap_min_s`, `ahead_at_exit`, `ahead_at_end`, `exchange`). Pour l'arrêt d'un autre, `exit_action` n'est rempli que s'il ressort près de moi. Calcul dans la brique `iretro/stands.py`, indépendante des moments forts.
 
@@ -41,5 +45,6 @@ Caméras : `role` vaut `chase` (Chase) ou `chase_back` (Chase reculée) ; `group
 
 - **1.0** : `"version": 1`, sans champ `format`. Se lit comme une 1.1 (bloc `iracing` complété à `null`).
 - **1.1** : champ `format` et bloc `iracing` (version du simulateur qui a produit la trace).
+- **1.2** : `race_camera_plan`, plan de caméras de toute la course (prise unique). `null` dans un fichier plus ancien : la course avait été filmée clip par clip.
 
 Les clés de ce format sont déjà en anglais. Règles communes à tous les formats : [formats.md](formats.md).

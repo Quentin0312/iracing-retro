@@ -37,8 +37,8 @@ from pathlib import Path
 from . import circuit as circuit_mod
 from . import compat, iracing_laps
 from .common import DATA_DIR, REPO_DIR
-from .formats import (ANALYSE, CIRCUIT, COURSE, EVENTS, INDEX, IRACING_LAPS, MOMENTS, MY_FAULTS, POSITIONS, TELEMETRY, TRACE,
-                      read_json)
+from .formats import (ANALYSE, CIRCUIT, COURSE, EVENTS, FULL_RACE, INDEX, IRACING_LAPS, MOMENTS, MY_FAULTS, POSITIONS,
+                      TELEMETRY, TRACE, passage, read_json)
 from .trace import OFF_TRACK, Trace, from_rows, race_rows, read_raw, session_drivers
 
 # Noms de fichiers et versions : iretro.formats (le contrat entre les briques).
@@ -48,7 +48,7 @@ POSITIONS_FORMAT, POSITIONS_VERSION = POSITIONS.name, POSITIONS.version
 INDEX_VERSION = INDEX.version
 COURSE_FILE, POSITIONS_FILE, CIRCUIT_FILE, INDEX_FILE = COURSE.filename, POSITIONS.filename, CIRCUIT.filename, INDEX.filename
 # Fichiers d'entrée : course.json doit être plus récent qu'eux pour être à jour.
-INPUTS = [TRACE.filename, MOMENTS.filename, IRACING_LAPS.filename, "clips/captures.json", "course_entiere.json", "replay.json"]
+INPUTS = [TRACE.filename, MOMENTS.filename, IRACING_LAPS.filename, "clips/captures.json", FULL_RACE.filename, "replay.json"]
 
 SOF_K = 1600 / math.log(2)
 MIN_UNFINISHED_LAP = 0.02  # part de tour sous laquelle un tour inachevé n'est pas noté
@@ -430,18 +430,30 @@ def merge_moments(retained: dict | None, full: dict) -> tuple[list[dict], list[d
     return out, clips
 
 
-def clip_entries(clips: list[dict], captures: dict, folder: Path, root: Path) -> list[dict]:
+def clip_entries(clips: list[dict], captures: dict, folder: Path, root: Path, full_race: dict | None = None) -> list[dict]:
+    """Les clips et la vidéo où les voir : le clip filmé à part s'il existe (courses filmées avant la
+    prise unique), sinon le passage dans la course entière (prise unique, décision du 20/12) ;
+    `video_debut_s` est alors le temps de session de la première image de la course entière."""
     out = []
     for c in clips:
         cap = compat.as_dict(captures.get(c["id"]))
         f = folder / "clips" / (cap.get("fichier") or f"{c['id']}.mp4")
+        video, video_start = (_rel(f, root), cap.get("debut_s")) if f.exists() else (None, None)
+        start, end, duration = c.get("start_s"), c.get("end_s"), c.get("duration_s")
+        if video is None and compat.to_float(start) is not None and compat.to_float(end) is not None:
+            # même découpe que le montage : coupée là où iRacing a coupé la capture
+            p = passage(full_race, float(start), float(end))
+            if p is not None and (root / p["fichier"]).exists():
+                video, video_start = _rel(p["fichier"], root), p["debut_s"]
+                if (p["start_s"], p["end_s"]) != (start, end):
+                    start, end, duration = p["start_s"], p["end_s"], round(p["end_s"] - p["start_s"], 1)
         out.append({
             "id": c["id"], "moments": c.get("moments", []),
-            "debut_s": c.get("start_s"), "fin_s": c.get("end_s"), "duree_s": c.get("duration_s"),
+            "debut_s": start, "fin_s": end, "duree_s": duration,
             "score": c.get("score"), "cameras": c.get("camera_plan", []), "ralentis": c.get("slow_motion", []),
-            "fichier": _rel(f, root) if f.exists() else None,
+            "fichier": video,
             # temps de session de la première image : synchronise vidéo et données
-            "video_debut_s": cap.get("debut_s"),
+            "video_debut_s": video_start,
         })
     return out
 
@@ -559,9 +571,9 @@ def build(folder: Path) -> tuple[dict, dict, dict | None]:
 
     retained = MOMENTS.read(folder)
     moments, clips = merge_moments(retained, detect(trace))
-    # fichiers de la chaîne de capture, pas encore versionnés (voir docs/formats.md)
+    # captures.json : fichier de la chaîne de capture, pas encore versionné (voir docs/formats.md)
     captures = read_json(folder / "clips" / "captures.json") or {}
-    full_race = read_json(folder / "course_entiere.json")
+    full_race = FULL_RACE.read(folder)
     replay = read_json(folder / "replay.json")
 
     # carte du circuit
@@ -625,7 +637,7 @@ def build(folder: Path) -> tuple[dict, dict, dict | None]:
         "secteurs": {"source": sector_source, "debuts_pct": [round(s, 4) for s in starts]},
         "voitures": cars,
         "moments": moments,
-        "clips": clip_entries(clips, captures, folder, root),
+        "clips": clip_entries(clips, captures, folder, root, full_race),
         "videos": videos(folder, root, full_race),
         "replay": None if not replay else {
             "fichier": replay.get("replay"), "archive": _rel(replay.get("replay_archive"), root),
