@@ -447,6 +447,53 @@ def test_lancer_interrompt_l_etape_quand_l_arret_est_demande(tmp_path, monkeypat
     assert code == lot.CODE_ARRETE and time.monotonic() - t0 < 20
 
 
+def test_une_etape_n_ouvre_jamais_de_fenetre():
+    # Avec une console (terminal, console cachée de la tâche du soir ou du bouton Analyser),
+    # l'étape la partage ; sans console, elle reçoit une console cachée, jamais une fenêtre.
+    assert lot.drapeaux_etape(windows=True, console=True) == lot.NEW_GROUP
+    assert lot.drapeaux_etape(windows=True, console=False) == lot.NEW_GROUP | lot.NO_WINDOW
+    assert lot.drapeaux_etape(windows=False, console=False) == 0
+
+
+ETAPE_LONGUE = """
+import signal, sys, time
+from pathlib import Path
+signal.signal(signal.SIGBREAK, signal.default_int_handler)   # comme common.arret_propre
+try:
+    time.sleep(60)
+except KeyboardInterrupt:
+    Path(sys.argv[1]).write_text("propre")
+"""
+
+LOT_SANS_CONSOLE = """
+import sys, threading
+from pathlib import Path
+from iretro import lot
+racine = Path(sys.argv[1])
+lot.DATA_DIR = racine
+lot.DELAI_ARRET_PROPRE_S = 15
+assert not lot.a_une_console()
+threading.Timer(2.0, lambda: lot.fichier_arret().write_text("")).start()
+code = lot.lancer([sys.executable, "-c", sys.argv[2], str(racine / "etape.txt")], 120)
+(racine / "lot.txt").write_text(str(code))
+"""
+
+
+@pytest.mark.windows
+def test_lot_sans_console_arrete_l_etape_proprement_sans_fenetre(tmp_path):
+    # Le lot lancé sans console (pythonw, session sans terminal) : l'étape tourne dans une console
+    # cachée, et le bouton Arrêter la prévient quand même par CTRL+BREAK (arrêt propre, pas net).
+    import subprocess
+    (tmp_path / "lot").mkdir()
+    detache = 0x00000008      # DETACHED_PROCESS : aucune console pour le lot
+    r = subprocess.run([sys.executable, "-c", LOT_SANS_CONSOLE, str(tmp_path), ETAPE_LONGUE],
+                       cwd=Path(__file__).parent.parent, creationflags=detache, timeout=60,
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (tmp_path / "lot.txt").read_text() == str(lot.CODE_ARRETE)
+    assert (tmp_path / "etape.txt").read_text() == "propre"
+
+
 def test_traiter_s_arrete_avant_l_etape_suivante(tmp_path, monkeypatch):
     import types
     monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
