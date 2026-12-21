@@ -79,9 +79,14 @@ des variables et la présence de `hevc_nvenc`. La CI le fait à chaque PR (job �
   `iRacingRetro\logs\serveur.log` (`--journal`, l'ancien passe en `serveur.1.log` au-delà de
   5 Mo).
 - **Arrêt** : à la fermeture de la fenêtre (`before-quit`). Si la fenêtre plante ou est tuée, le
-  serveur s'arrête de lui-même dans les 2 s (`--parent`, qui surveille le processus de la fenêtre).
+  serveur s'arrête de lui-même (`--parent` : sous Windows, il garde un handle sur le processus de la
+  fenêtre et l'attend, ce qui empêche aussi Windows de redonner son numéro à un autre processus).
   S'il tombe pendant l'usage, la fenêtre le dit et se ferme. Une analyse lancée depuis l'appli
   continue après la fermeture : elle a son propre groupe de processus (`analyses_actions`).
+- **Personne d'autre ne le lit** : l'interface venant du serveur lui-même, il n'envoie aucun en-tête
+  CORS (un site ouvert dans un navigateur ne peut lire aucune réponse), refuse toute adresse qui
+  n'est pas la machine (`Host`, contre le « DNS rebinding ») et toute action venue d'une autre
+  origine que la sienne ou celle de Vite.
 - **Une seule fenêtre** : un deuxième lancement ramène la première (`requestSingleInstanceLock`).
 - **Cache d'Electron** dans `%LOCALAPPDATA%\iRacingRetro\electron`, jamais dans
   `%APPDATA%\iRacingRetro`, qui ne porte que les réglages.

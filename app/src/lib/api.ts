@@ -1,19 +1,13 @@
 // Accès aux données : tout passe par le serveur local (python -m iretro.server), qui lit iRacingRetro/
 // par iretro.formats. En développement, Vite relaie /api et /media vers lui (vite.config.ts) ; une fois
-// construite, l'interface est servie par lui (même adresse). Depuis un fichier (Electron sans serveur
-// de pages), on vise le serveur sur la machine.
+// construite, l'interface est servie par lui, y compris dans la fenêtre de l'appli : même adresse,
+// donc des chemins relatifs.
 import { useEffect, useState } from 'react';
 import type { AnalysesViewDoc, IndexDoc, RaceViewDoc, SemaineDoc, WeekListDoc, WeekViewDoc } from '@/formats/generated';
 
-const DEFAULT_PORT = 8765;
-
-function apiBase(): string {
-  return window.location.protocol === 'file:' ? `http://127.0.0.1:${DEFAULT_PORT}` : '';
-}
-
 /** Adresse d'une vidéo, d'après son chemin relatif à iRacingRetro/. */
 export function mediaUrl(path: string): string {
-  return `${apiBase()}/media/${path.split('/').map(encodeURIComponent).join('/')}`;
+  return `/media/${path.split('/').map(encodeURIComponent).join('/')}`;
 }
 
 /** Pourquoi une donnée manque : serveur injoignable, donnée absente (404) ou illisible. */
@@ -31,7 +25,7 @@ class ApiError extends Error {
 async function getJson<T>(path: string, signal: AbortSignal): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${apiBase()}${path}`, { signal });
+    response = await fetch(path, { signal });
   } catch (error) {
     throw new ApiError('offline', error instanceof Error ? error.message : String(error));
   }
@@ -93,7 +87,7 @@ export function useAnalyses(): { resource: Resource<AnalysesViewDoc>; reload: ()
 /** Une action de la page Analyses (lancer, arrêter, régler) ; répond le message du serveur en cas de refus. */
 export async function postAction(path: '/api/analyses/run' | '/api/analyses/stop' | '/api/analyses/settings' | '/api/analyses/reset', body: Record<string, unknown>): Promise<{ ok: true } | { ok: false; message: string }> {
   try {
-    const response = await fetch(`${apiBase()}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (response.ok) return { ok: true };
     const error = (await response.json().catch(() => null)) as { error?: string } | null;
     return { ok: false, message: error?.error ?? `réponse ${response.status}` };
