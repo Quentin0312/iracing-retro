@@ -27,6 +27,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.request
 import zipfile
 from dataclasses import dataclass
@@ -193,7 +194,11 @@ print(json.dumps({"version": version.app_version(), "code": version.code_version
 def smoke_test(out: Path) -> None:
     """Lance le runtime construit : imports (dont les dépendances Windows), version, ffmpeg avec NVENC."""
     python = out / "python" / "python.exe"
-    r = subprocess.run([str(python), "-c", SMOKE_TEST], capture_output=True, text=True, encoding="utf-8")
+    # Réglages dans un dossier jetable : le code installé créerait sinon %APPDATA%\iRacingRetro\config.toml
+    # sur la machine qui construit, sans reprendre l'ancien config.toml du dépôt.
+    with tempfile.TemporaryDirectory(prefix="iretro-reglages-") as settings:
+        r = subprocess.run([str(python), "-c", SMOKE_TEST], capture_output=True, text=True, encoding="utf-8",
+                           env={**os.environ, "IRETRO_CONFIG_DIR": settings})
     if r.returncode != 0:
         raise BuildError(f"Le Python embarqué ne démarre pas correctement :\n{r.stdout}{r.stderr}")
     print(f"Runtime vérifié : {r.stdout.strip()}")
