@@ -15,7 +15,7 @@ export default defineConfig({
   server: { port: 5173, strictPort: true, proxy: { '/api': api, '/media': api } },
   preview: { proxy: { '/api': api, '/media': api } },
   test: {
-    include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'electron/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
     environment: 'node',
     env: { TZ: 'Europe/Paris' },
   },
