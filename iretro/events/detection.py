@@ -651,6 +651,8 @@ def detect_my_incidents(trace: Trace, race: Race, s: Settings, incidents: dict[i
             typ, score = "off_track", int(min(70, 45 + lost * 5))
         else:
             typ, score = "mistake", int(min(65, 40 + lost * 5))
+        if opp is not None:   # un contact probable n'est jamais une erreur ni une sortie de piste seule
+            typ = "incident"
         tags = []
         if opp is not None:
             tags.append("probable_contact")

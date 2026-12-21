@@ -157,6 +157,15 @@ def test_suite_des_degats_voiture_encore_lente_et_sans_autre_cause():
     assert not follows_damage(choc, faute(before=88, peak=300), 95.0, s)
 
 
+def test_petite_faute_avec_contact_probable_est_un_incident():
+    # avant-après du 21/12, course 4 : peu de temps perdu, mais une voiture en perdition contre moi
+    me = [(S, 1.2), (400.6, 1.2), (402, 1.6), (1000, 1.6)]
+    remi = [(S, 1.0), (400, 1.0), (404, 8.0), (1000, 8.0)]
+    doc = events.document(course(me, [("Rémi Gros", remi, [(400, 404)])], me_off=[(400.6, 402)]))
+    (e,) = [e for e in doc["events"] if "probable_contact" in e["tags"]]
+    assert e["kind"] == "incident" and e["details"]["time_lost_s"] < 3
+
+
 def test_pas_de_degats_si_la_voiture_roulait_deja_aussi_lentement_avant():
     # je roule à 92 % de mon rythme dans le trafic, une petite faute, puis toujours 92 % : pas abîmée
     me = [(S, 1.2), (1000, 1.2)]
