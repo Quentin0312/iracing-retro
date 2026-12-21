@@ -1,0 +1,91 @@
+# Appli installée : empaquetage, serveur, installateur, mises à jour
+
+La V1 s'installe sur le PC de Quentin par un installateur Windows et se met à jour depuis les
+releases GitHub du dépôt public (spec, décisions du 20/12 et du 21/12). Cette page décrit comment,
+et pourquoi. Elle fait foi pour ces choix : les changer, c'est changer cette page dans la même PR.
+
+## Vue d'ensemble
+
+```
+%LOCALAPPDATA%\Programs\iRacingRetro\        dossier d'installation, remplacé à chaque mise à jour
+  iRacingRetro.exe                            la fenêtre Electron
+  resources\app.asar                          main.js d'Electron et l'interface construite
+  resources\runtime\python\                   Python officiel « embeddable » + dépendances
+  resources\runtime\code\                     le paquet iretro, config.exemple.toml, docs/schemas, build.json
+  resources\runtime\ffmpeg\                   ffmpeg.exe, ffprobe.exe et leurs DLL
+
+%APPDATA%\iRacingRetro\config.toml            réglages de Quentin (iretro.config), jamais touchés par l'installateur
+<dossier des sorties>\iRacingRetro\           vidéos, données, journaux (réglage [dossiers] sorties)
+%LOCALAPPDATA%\iRacingRetro\electron\         cache de la fenêtre Electron (stockage local de l'interface)
+```
+
+Règle : **rien n'est écrit dans le dossier d'installation pendant l'usage** (sauf les `.pyc` que
+Python régénérerait au besoin). Tout ce qui doit survivre à une mise à jour vit ailleurs, dans les
+trois dossiers du bas, que ni la mise à jour ni la désinstallation ne touchent.
+
+## 1. Python embarqué (`installer/build_runtime.py`)
+
+Le code Python (serveur, analyse, capture, lot) est livré avec **le Python officiel « embeddable »
+de python.org** (`python.exe` signé par la Python Software Foundation), les dépendances de
+`requirements.txt` installées dans son `Lib\site-packages`, et le paquet `iretro` à côté, dans
+`runtime\code`. ffmpeg vient de gyan.dev (build « full shared », avec l'encodeur NVENC).
+
+Pourquoi pas PyInstaller :
+
+- le code lance partout des sous-processus `python -m iretro.…` (`lot.py`, `filet.py`,
+  `planification.lot_command` pour la tâche de nuit, `analyses_actions`) ; avec un vrai
+  `python.exe`, ils marchent tels quels, sans couche de traduction ;
+- un `python.exe` signé est bien moins souvent pris pour un virus que l'amorce d'un exécutable
+  PyInstaller (non signé) ;
+- pas d'import caché à déclarer ni de cache comtypes à rediriger ; et une session de Claude sur le
+  PC peut lancer le Python installé pour diagnostiquer, comme depuis le dépôt.
+
+Le Python embarqué est **isolé de la machine** par `python3XX._pth` : il ignore `PYTHONPATH`, le
+registre, le dossier `site-packages` de l'utilisateur et toutes les variables `PYTHON*`. Ses
+chemins sont seulement : la bibliothèque standard, `Lib\site-packages` et `..\code`. Comme le lot
+pose `PYTHONIOENCODING` et `PYTHONUNBUFFERED` pour lire la sortie de ses sous-processus,
+`installer/sitecustomize.py` applique ces deux variables-là, comme un Python ordinaire.
+
+Le code se sait installé grâce à `runtime\code\build.json` (`{"version", "commit"}`, écrit à la
+construction) : `config.INSTALLED` est vrai, la version vient de `iretro.version`
+(`app_version()`, `code_version()`), et ffmpeg par défaut est celui livré
+(`config.bundled_ffmpeg()`, un réglage `[outils] ffmpeg` reste prioritaire).
+
+Le Python embarqué a la même version mineure que la CI Windows (3.14) : les tests Windows tournent
+donc sur la version qui sera livrée. Changer de version = changer `PYTHON_VERSION`, l'adresse et
+l'empreinte dans `build_runtime.py`, et la version Python des jobs Windows de la CI.
+
+Construction : `python installer/build_runtime.py` (Windows, Python 3.14) produit
+`app/build/runtime/`, le précompile et le lance pour vérifier les imports, la version, le passage
+des variables et la présence de `hevc_nvenc`. La CI le fait à chaque PR (job « Appli installable »).
+
+## 2. Le serveur, démarré et arrêté par la fenêtre (à venir)
+
+`app/electron/main.ts` lance `runtime\python\python.exe -m iretro.server` sans console
+(`windowsHide`) à l'ouverture, attend qu'il réponde, puis charge l'interface depuis lui
+(`http://127.0.0.1:<port>/`, même origine pour les données et les vidéos). Le port est celui des
+réglages (`[appli] port`, 8765) ; s'il est pris, le serveur en prend un libre et le dit à la
+fenêtre. Il s'arrête à la fermeture de la fenêtre, et de lui-même si la fenêtre disparaît
+(plantage). Une analyse lancée depuis l'appli continue après sa fermeture (elle a déjà son propre
+groupe de processus). Une seule fenêtre à la fois : un deuxième lancement ramène la première.
+
+## 3. Installateur (à venir)
+
+electron-builder, cible NSIS, **par utilisateur** (pas de droits administrateur, dossier dans
+`%LOCALAPPDATA%\Programs`), raccourcis menu Démarrer et bureau. L'appli n'est pas signée : Windows
+affiche un avertissement SmartScreen à la première installation seulement (les mises à jour,
+téléchargées par l'appli, n'en ont pas). La désinstallation laisse réglages, données et vidéos.
+
+## 4. Mises à jour et versions (à venir)
+
+- **Une version par fusion dans main** (choix de Quentin du 21/12) : la CI construit l'installateur
+  et le publie dans une release GitHub, numérotée `<majeur>.<mineur>.<nombre de commits de main>`
+  (toujours croissant, retrouvable depuis le commit).
+- L'appli (electron-updater, releases lues sans jeton) cherche une nouvelle version au démarrage
+  puis régulièrement, la télécharge en arrière-plan (seulement les morceaux changés), et **ne
+  l'installe que sur un clic de Quentin** : pour rester sur une version stable, il suffit de ne pas
+  cliquer. Jamais pendant une analyse (les fichiers du Python embarqué seraient en cours d'usage).
+- La version installée s'affiche dans l'appli. Les anciennes versions restent téléchargeables sur
+  la page des releases, pour revenir en arrière.
+- Les réglages et données étant hors du dossier d'installation, une mise à jour ne les touche pas ;
+  la tâche de nuit pointe vers `…\resources\runtime\python\python.exe`, chemin qui ne change pas.
