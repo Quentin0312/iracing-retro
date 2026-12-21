@@ -4,8 +4,10 @@
 // `band` secondes de ma moyenne. Les tours trop proches pour tenir côte à côte s'empilent.
 // Le temps de chaque tour est écrit au-dessus de son point (s'ils tiennent tous sans se toucher) ;
 // l'axe garde peu de graduations, avec son unité.
+// Un tour anormalement lent (`splitSlowLaps`) n'étire pas l'échelle : l'axe s'arrête, coupé, et ce tour
+// est posé après la coupure, « hors échelle », avec son temps toujours écrit.
 import { useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { linearAxis, nearest, position } from '@/lib/scales';
+import { linearAxis, position, splitSlowLaps } from '@/lib/scales';
 import { useElementWidth } from '@/lib/useElementWidth';
 import styles from './LapSpread.module.css';
 
@@ -37,6 +39,8 @@ const MARGIN = { left: 28, right: 28, top: 22, bottom: 24 }; // en haut : la pla
 const RADIUS = 5;
 const ROW = 12; // décalage vertical entre deux points empilés
 const PLOT = 54; // hauteur de la zone des points
+const OFF_SCALE = 156; // largeur de la zone « hors échelle », à droite de la coupure
+const OFF_ROW = 16; // hauteur d'un tour hors échelle : son point, et son temps à côté
 const VALUE_CHAR = 7.2; // largeur d'un caractère d'une valeur (police à chasse fixe, petite taille)
 
 /** Les valeurs tiennent côte à côte sous leurs points, sans se toucher. */
@@ -62,26 +66,31 @@ export function LapSpread({ laps, theoretical = null, band = 0.3, format, label,
   const sorted = [...laps].sort((a, b) => a.time - b.time);
   const clean = sorted.filter((lap) => lap.clean !== false);
   const mean = clean.length > 0 ? clean.reduce((sum, lap) => sum + lap.time, 0) / clean.length : null;
+  const { kept, slow } = splitSlowLaps(sorted);
   // L'échelle couvre aussi la zone autour de ma moyenne, pour qu'elle ne déborde jamais du tracé.
   const values = [
-    ...sorted.map((lap) => lap.time),
+    ...kept.map((lap) => lap.time),
     ...(theoretical != null ? [theoretical] : []),
     ...(mean !== null ? [mean - band, mean + band] : []),
   ];
   // Peu de graduations, toujours le même nombre : les temps sont écrits sur les points.
   const axis = linearAxis(values, (v) => format(v, 1), { tickCount: 3 });
   const x0 = MARGIN.left;
-  const x1 = Math.max(x0 + 1, width - MARGIN.right);
+  const x1 = Math.max(x0 + 1, width - MARGIN.right - (slow.length > 0 ? OFF_SCALE : 0));
+  const offX = x1 + 30; // les points hors échelle, après la coupure de l'axe
   const px = (v: number) => position(v, axis.domain, [x0, x1]);
-  const rows = stackDots(sorted.map((lap) => px(lap.time)), 2 * RADIUS + 2);
+  const rows = stackDots(kept.map((lap) => px(lap.time)), 2 * RADIUS + 2);
   const depth = Math.max(0, ...rows);
-  const base = MARGIN.top + PLOT / 2 + (depth * ROW) / 2;
-  const height = MARGIN.top + PLOT + depth * ROW + MARGIN.bottom;
-  const dots = sorted.map((lap, i) => ({ ...lap, x: px(lap.time), y: base - (rows[i] ?? 0) * ROW }));
+  const plot = Math.max(PLOT + depth * ROW, slow.length * OFF_ROW + 12);
+  const base = MARGIN.top + plot / 2 + (depth * ROW) / 2;
+  const height = MARGIN.top + plot + MARGIN.bottom;
+  const onScale = kept.map((lap, i) => ({ ...lap, x: px(lap.time), y: base - (rows[i] ?? 0) * ROW }));
+  const offScale = slow.map((lap, i) => ({ ...lap, x: offX, y: (slow.length === 1 ? base : MARGIN.top + plot / 2) + (i - (slow.length - 1) / 2) * OFF_ROW }));
+  const dots = [...onScale, ...offScale];
   const current = dots.find((dot) => dot.n === active) ?? null;
-  // Chaque point porte son temps, le tour théorique compris, de gauche à droite.
+  // Chaque point de l'échelle porte son temps, le tour théorique compris, de gauche à droite.
   const written = [
-    ...dots.map((dot) => ({ key: `t${dot.n}`, x: dot.x, y: dot.y, text: format(dot.time, 3) })),
+    ...onScale.map((dot) => ({ key: `t${dot.n}`, x: dot.x, y: dot.y, text: format(dot.time, 3) })),
     ...(theoretical != null ? [{ key: 'theoretical', x: px(theoretical), y: base, text: format(theoretical, 3) }] : []),
   ].sort((a, b) => a.x - b.x);
   const showValues = valuesFit(
@@ -91,9 +100,12 @@ export function LapSpread({ laps, theoretical = null, band = 0.3, format, label,
 
   const onPointerMove = (event: PointerEvent<SVGRectElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect();
-    const target = event.clientX - bounds.left + x0;
-    const x = nearest(dots.map((dot) => dot.x).sort((a, b) => a - b), target);
-    setActive(dots.find((dot) => dot.x === x)?.n ?? null);
+    const x = event.clientX - bounds.left + x0;
+    const y = event.clientY - bounds.top;
+    // Le point le plus proche en largeur ; entre deux points empilés, celui à la hauteur du pointeur.
+    const distance = (dot: { x: number; y: number }) => Math.abs(dot.x - x) + Math.abs(dot.y - y) / 1000;
+    const closest = dots.reduce<(typeof dots)[number] | null>((a, b) => (a && distance(a) <= distance(b) ? a : b), null);
+    setActive(closest?.n ?? null);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape') setActive(null);
@@ -158,11 +170,28 @@ export function LapSpread({ laps, theoretical = null, band = 0.3, format, label,
                 {w.text}
               </text>
             ))}
+          {slow.length > 0 && (
+            <g>
+              <path
+                className={styles.break}
+                d={`M${x1 + 8} ${height - MARGIN.bottom + 4}l6 -${plot + 8}M${x1 + 13} ${height - MARGIN.bottom + 4}l6 -${plot + 8}`}
+              />
+              <text className={styles.offName} x={offX + 12} y={height - 6}>
+                plus lent, hors échelle
+              </text>
+              {offScale.map((dot) => (
+                <text key={dot.n} className={styles.value} x={dot.x + 12} y={dot.y + 4}>
+                  <tspan className={styles.offName}>tour {dot.n}</tspan>
+                  <tspan x={dot.x + 62}>{format(dot.time, 3)}</tspan>
+                </text>
+              ))}
+            </g>
+          )}
           <rect
             className={styles.hit}
             x={x0}
             y={0}
-            width={x1 - x0}
+            width={Math.max(1, (slow.length > 0 ? width : x1) - x0)}
             height={height}
             onPointerMove={onPointerMove}
             onPointerLeave={() => setActive(null)}
@@ -180,6 +209,7 @@ export function LapSpread({ laps, theoretical = null, band = 0.3, format, label,
         {sorted.map((lap) => (
           <li key={lap.n}>
             Tour {lap.n} : {format(lap.time, 3)}
+            {slow.includes(lap) ? ', hors échelle' : ''}
             {lap.best ? ', meilleur tour' : ''}
             {lap.clean === false ? `, pas propre${lap.note ? ` : ${lap.note}` : ''}` : ''}
           </li>
