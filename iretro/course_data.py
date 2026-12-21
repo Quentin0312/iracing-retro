@@ -29,17 +29,17 @@ from __future__ import annotations
 import argparse
 import math
 import statistics
-import subprocess
 import sys
 import time
 from pathlib import Path
 
 from . import circuit as circuit_mod
 from . import compat, iracing_laps
-from .common import DATA_DIR, REPO_DIR
+from .common import DATA_DIR
 from .formats import (ANALYSE, CIRCUIT, COURSE, EVENTS, FULL_RACE, INDEX, IRACING_LAPS, MOMENTS, MY_FAULTS, POSITIONS,
                       TELEMETRY, TRACE, passage, read_json)
 from .trace import OFF_TRACK, Trace, from_rows, race_rows, read_raw, session_drivers
+from .version import code_version
 
 # Noms de fichiers et versions : iretro.formats (le contrat entre les briques).
 # Gardés ici sous leurs anciens noms pour le code qui les importe encore.
@@ -82,15 +82,6 @@ def _rel(path: Path | str | None, root: Path) -> str | None:
         return p.resolve().relative_to(root).as_posix()
     except ValueError:
         return p.as_posix()
-
-
-def _git_version() -> str | None:
-    try:
-        r = subprocess.run(["git", "-C", str(REPO_DIR), "rev-parse", "--short", "HEAD"],
-                           capture_output=True, text=True, timeout=5)
-        return r.stdout.strip() or None
-    except (OSError, subprocess.SubprocessError):
-        return None
 
 
 def _version_tuple(v) -> tuple[int, ...]:
@@ -618,7 +609,7 @@ def build(folder: Path) -> tuple[dict, dict, dict | None, dict]:
         # version du simulateur qui a produit les données (compat.iracing_info)
         "iracing": trace.iracing,
         "extraction": {
-            "le": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "outil": _git_version(),
+            "le": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "outil": code_version(),
             # version de moments.json telle qu'écrite ("1" pour les premiers fichiers), None sans moments.json
             "detection_version": str(retained["version"]) if retained and retained.get("version") is not None else None,
             # lignes de la trace sautées à la lecture (illisibles, trace coupée)
