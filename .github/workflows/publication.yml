@@ -38,7 +38,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ env.SHA }}
           fetch-depth: 0   # tout l'historique : numéro de version et fichiers changés depuis la dernière
@@ -62,14 +62,14 @@ jobs:
             echo "Version $version (précédente : ${last:-aucune})."
           fi
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         if: steps.version.outputs.skip != 'true'
         with:
           python-version: "3.14"   # = PYTHON_VERSION de installer/build_runtime.py
 
       - name: Téléchargements déjà vérifiés (Python embarqué, ffmpeg)
         if: steps.version.outputs.skip != 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: app/build/cache
           key: runtime-${{ hashFiles('installer/build_runtime.py') }}
@@ -78,7 +78,7 @@ jobs:
         if: steps.version.outputs.skip != 'true'
         run: python installer/build_runtime.py --version "${{ steps.version.outputs.version }}"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         if: steps.version.outputs.skip != 'true'
         with:
           node-version: 22
