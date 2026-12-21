@@ -262,47 +262,59 @@ def test_le_serveur_sert_la_liste_et_la_vue_de_la_semaine(sem, tmp_path):
         srv.server_close()
 
 
-# ---------------------------------------------------------------- mes fautes et dépassements (1.1)
+# ---------------------------------------------------------------- mes fautes et dépassements (events.json)
 
-def test_mes_fautes_et_depassements_qui_en_decoulent():
-    """Mes erreurs, sorties et incidents sont relevés avec leur place ; un dépassement garde les étiquettes
-    de la détection et sait s'il double une voiture dont j'ai évité l'incident (esquive)."""
-    m = synthetique._moment
+def test_mes_fautes_et_depassements_lus_dans_events_json():
+    """Dépassements et fautes viennent d'events.json, tels que la brique des événements les juge : une
+    place gagnée pendant l'incident que j'évite en est la conséquence (esquive), une place perdue
+    pendant ma sortie de piste aussi, une voiture en perdition passée sans réaction ne compte pas."""
+    m, ev = synthetique._moment, synthetique.evenement
     adv = {"car_idx": 6, "name": "Søren Holm"}
     autre = {"car_idx": 9, "name": "Mark Dawson"}
-    manifeste = {"date": "2026-12-19T17:40:18", "moments": [
-        m("m1", "incident_evite", "Incident évité", 379, 391, 381.1, 4, 76, adv),
-        m("m2", "depassement_gagne", "Dépassement", 374, 386, 382.2, 4, 60, adv, 3, 2, tags=["erreur_adverse"]),
-        m("m3", "depassement_gagne", "Dépassement", 400, 412, 404.0, 4, 60, autre, 2, 1, tags=["erreur_adverse"]),
-        m("m6", "incident_evite", "Incident évité", 377, 389, 381.0, 4, 70, autre),     # bien avant m3 : pas une esquive
-        m("m7", "depassement_gagne", "Dépassement", 381, 393, 387.5, 4, 60, adv, 2, 1, tags=["erreur_adverse"]),
-        m("m4", "sortie_piste", "Sortie de piste", 485, 510, 491.3, 5, 86, None, 1, 6, tags=["perte_de_controle"]),
-        m("m5", "depassement_perdu", "Dépassement subi", 485, 497, 493.4, 5, 50, adv, 1, 3, tags=["pendant_mon_incident"]),
-    ]}
-    c = donnees.CourseSemaine(id="r", dossier=None, manifeste=manifeste, analyse=None, circuit=None)
-    dep = {d["id"]: d for d in calculs.zones_de_depassement([c], set(), [])["liste"]}
-    assert dep["r/m2"]["avoided_incident"] and not dep["r/m3"]["avoided_incident"]
-    assert dep["r/m7"]["avoided_incident"], "je passe la voiture 6 s après le début de son incident : esquive"
-    assert dep["r/m5"]["tags"] == ["pendant_mon_incident"] and not dep["r/m5"]["avoided_incident"]
+    evite = m("m1", "incident_evite", "Incident évité", 379, 391, 381.1, 4, 76, adv)
+    esquive = m("m2", "depassement_gagne", "Dépassement", 374, 386, 382.2, 4, 60, adv, 3, 2, tags=["erreur_adverse"])
+    cadeau = m("m3", "depassement_gagne", "Dépassement", 400, 412, 404.0, 4, 60, autre, 2, 1, tags=["erreur_adverse"])
+    sortie = m("m4", "sortie_piste", "Sortie de piste", 485, 510, 491.3, 5, 86, None, 1, 6, tags=["perte_de_controle"])
+    subi = m("m5", "depassement_perdu", "Dépassement subi", 485, 497, 493.4, 5, 50, adv, 1, 3, tags=["pendant_mon_incident"])
+    propre = m("m6", "depassement_gagne", "Dépassement", 600, 612, 604.0, 6, 70, autre, 6, 5)
+    touche = m("m7", "depassement_gagne", "Dépassement", 700, 712, 704.0, 7, 60, autre, 5, 4)
+    pendant = m("m8", "depassement_perdu", "Dépassement subi", 380, 392, 383.0, 4, 50, autre, 2, 3)
+    evenements = {"events": [ev(touche, counted=False, my_reaction="contact"), ev(pendant, caused_by="e1", counted=False),
+        ev(evite, my_reaction="reaction"), ev(esquive, caused_by="e1", counted=False, my_reaction="reaction"),
+        ev(cadeau, counted=False, my_reaction="none"), ev(sortie),
+        ev(subi, caused_by="e4", counted=False), ev(propre)]}
+    manifeste = {"date": "2026-12-19T17:40:18", "moments": [evite, esquive, cadeau, sortie, subi, propre, touche, pendant]}
+    c = donnees.CourseSemaine(id="r", dossier=None, manifeste=manifeste, analyse=None, circuit=None, evenements=evenements)
+    zones = calculs.zones_de_depassement([c], set(), [])
+    dep = {d["id"]: d for d in zones["liste"]}
+    assert dep["r/e2"]["avoided_incident"] and dep["r/e2"]["part_of"] == "e1"
+    assert not dep["r/e3"]["avoided_incident"] and dep["r/e3"]["counted"] is False and dep["r/e3"]["my_reaction"] == "none"
+    assert dep["r/e5"]["part_of"] == "e4" and dep["r/e5"]["tags"] == ["during_my_incident"]
+    # avec un contact, l'incident est le mien : pas une esquive ; une place perdue pendant l'esquive non plus
+    assert not dep["r/e7"]["avoided_incident"] and not dep["r/e8"]["avoided_incident"]
+    # seuls les dépassements qui comptent sont comptés : le dernier, fait proprement
+    assert (zones["gagnes"], zones["perdus"]) == (1, 0)
     fautes = calculs.mes_erreurs([c], set(), [])["list"]
-    assert [(f["id"], f["type"], f["lap"], f["position_before"], f["position_after"]) for f in fautes] == \
-        [("r/m4", "sortie_piste", 5, 1, 6)]
+    assert [(f["id"], f["kind"], f["lap"], f["position_before"], f["position_after"], f["part_of"]) for f in fautes] == \
+        [("r/e4", "off_track", 5, 1, 6, None)]
     assert fautes[0]["start_s"] == 485 and fautes[0]["peak_s"] == 491.3 and fautes[0]["map"] is None
 
 
-def test_bilan_1_0_complete_et_recalcule(sem):
-    """Un semaine.json 1.0 se relit (champs 1.1 à null) mais n'est plus « à jour » : l'appli le recalcule."""
-    from iretro.formats import SEMAINE
+def test_sans_events_json_ni_depassement_ni_faute():
+    manifeste = {"date": "2026-12-19T17:40:18", "moments": [
+        synthetique._moment("m1", "depassement_gagne", "Dépassement", 374, 386, 382.2, 4, 60, None, 3, 2)]}
+    c = donnees.CourseSemaine(id="r", dossier=None, manifeste=manifeste, analyse=None, circuit=None)
+    assert calculs.zones_de_depassement([c], set(), [])["liste"] == [] and calculs.mes_erreurs([c], set(), [])["list"] == []
+
+
+def test_bilan_1_x_recalcule(sem):
+    """Un semaine.json 1.x n'est plus lu (2.0 : dépassements et fautes d'events.json) : l'appli le recalcule."""
+    from iretro.formats import SEMAINE, write_json
     racine, doc = sem
     vieux = json.loads(json.dumps(doc))
-    vieux["version"] = "1.0"
-    del vieux["mistakes"]
-    for d in vieux["depassements"]["liste"]:
-        del d["tags"], d["avoided_incident"]
-    relu = SEMAINE.check(vieux)
-    assert relu["mistakes"] is None and all(d["tags"] is None for d in relu["depassements"]["liste"])
-    from iretro.formats import write_json
-    write_json(semaine.chemin(racine, CLE), vieux)   # tel qu'un outil 1.0 l'aurait écrit
+    vieux["version"] = "1.1"
+    assert not SEMAINE.accepts(vieux)
+    write_json(semaine.chemin(racine, CLE), vieux)   # tel qu'un outil 1.1 l'aurait écrit
     assert not semaine.a_jour(racine, CLE)
     semaine.calculer(racine, CLE)
     assert semaine.a_jour(racine, CLE)

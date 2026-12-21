@@ -39,3 +39,66 @@ def _upgrade(doc: dict) -> dict:
 
 EVENTS = Format(name="iretro.events", version="1.5", filename="events.json", page="format-events.md",
                 upgrade=_upgrade)
+
+
+# Ce que les pages ne montrent pas seul : l'attaque et la défense probables (graphique des tours), le
+# côte à côte (pas encore de place dans l'appli), l'incident d'une voiture proche sans réaction de ma
+# part (pas un incident pour moi).
+HIDDEN_KINDS = ("attack", "defense", "side_by_side", "nearby_incident")
+
+
+def _instant(e: dict) -> float:
+    return e.get("peak_s") if e.get("peak_s") is not None else e.get("start_s") or 0.0
+
+
+def _end(e: dict) -> float:
+    return e.get("end_s") if e.get("end_s") is not None else _instant(e)
+
+
+FAULT_KINDS = ("mistake", "off_track", "incident")
+
+
+def shown_events(doc: dict | None) -> list[dict]:
+    """Les événements qu'une page peut montrer (tous sauf HIDDEN_KINDS), dans l'ordre du fichier,
+    chacun complété de ce que la lecture de `caused_by` en tire, pour toutes les pages :
+
+    - `part_of` : l'événement montré, au bout de la chaîne des causes (une place perdue pendant
+      l'incident qui suit mon choc appartient au choc), dont il est la conséquence ; None pour un
+      événement montré seul. Une page le montre dans sa cause, jamais seul ;
+    - pour une cause, `position_before` (la sienne, sinon celle de sa première conséquence) et
+      `position_after` (la dernière connue, elle et ses conséquences comprises) : un incident évité
+      me fait gagner la place de la voiture que je passe, l'incident qui suit mon choc me coûte des
+      places ;
+    - `time_lost_s` : temps perdu dans une faute et les fautes qui en découlent, sinon None.
+
+    Rien n'est jugé ici : la règle est celle de la brique des événements. Copies : le document lu
+    n'est pas modifié."""
+    listed = [dict(e) for e in compat.as_list((doc or {}).get("events"))
+              if isinstance(e, dict) and e.get("id") and e.get("kind") not in HIDDEN_KINDS]
+    by_id = {e["id"]: e for e in listed}
+
+    def root(e: dict) -> str | None:
+        seen, cause = {e["id"]}, e.get("caused_by")
+        top = None
+        while cause in by_id and cause not in seen:
+            top = cause
+            seen.add(cause)
+            cause = by_id[cause].get("caused_by")
+        return top
+
+    roots = {e["id"]: root(e) for e in listed}
+    for e in listed:
+        chain = sorted((c for c in listed if roots[c["id"]] == e["id"]), key=_instant)
+        own_lost = (e.get("details") or {}).get("time_lost_s")
+        if e.get("position_before") is None:
+            e["position_before"] = next((c["position_before"] for c in chain if c.get("position_before") is not None), None)
+        known = [(_end(e), e["position_after"])] if e.get("position_after") is not None else []
+        known += [(_instant(c), c["position_after"]) for c in chain if c.get("position_after") is not None]
+        if known:
+            e["position_after"] = max(known, key=lambda k: k[0])[1]
+        lost = [x for x in [own_lost] + [(c.get("details") or {}).get("time_lost_s") for c in chain
+                                          if c.get("kind") in FAULT_KINDS] if x is not None]
+        e["time_lost_s"] = round(sum(lost), 2) if lost and e.get("kind") in FAULT_KINDS else own_lost
+    for e in listed:
+        e["part_of"] = roots[e["id"]]
+    return listed

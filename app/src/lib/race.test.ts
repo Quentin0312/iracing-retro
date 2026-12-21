@@ -26,8 +26,8 @@ import {
 } from './race';
 
 const moment = (over: Partial<RaceMoment>): RaceMoment => ({
-  id: 'm01',
-  type: 'depassement_gagne',
+  id: 'e01',
+  kind: 'overtake',
   tags: [],
   start_s: 100,
   end_s: 112,
@@ -37,6 +37,10 @@ const moment = (over: Partial<RaceMoment>): RaceMoment => ({
   opponent_car_idx: 0,
   position_before: 3,
   position_after: 2,
+  part_of: null,
+  counted: true,
+  my_reaction: null,
+  time_lost_s: null,
   clip: 'c01',
   ...over,
 });
@@ -64,22 +68,33 @@ const lap = (n: number, start: number, end: number, over: Partial<RaceLap> = {})
 
 describe('moments', () => {
   it('range chaque type de la détection dans une catégorie de la frise', () => {
-    expect(momentKind({ type: 'depassement_gagne' })).toBe('overtake');
-    expect(momentKind({ type: 'depassement_perdu' })).toBe('overtaken');
-    expect(momentKind({ type: 'incident' })).toBe('mistake');
-    expect(momentKind({ type: 'bataille' })).toBe('battle');
-    expect(momentKind({ type: 'depart' })).toBe('start');
-    expect(momentKind({ type: 'incident_evite' })).toBe('other');
+    expect(momentKind({ kind: 'overtake' })).toBe('overtake');
+    expect(momentKind({ kind: 'overtaken' })).toBe('overtaken');
+    expect(momentKind({ kind: 'incident' })).toBe('mistake');
+    expect(momentKind({ kind: 'off_track' })).toBe('mistake');
+    expect(momentKind({ kind: 'battle' })).toBe('battle');
+    expect(momentKind({ kind: 'start' })).toBe('start');
+    expect(momentKind({ kind: 'avoidance' })).toBe('other');
+    // Une esquive qui me fait gagner une place : un triangle vert, comme sur la carte de La semaine.
+    expect(momentKind({ kind: 'avoidance', position_before: 3, position_after: 2 })).toBe('overtake');
+    // Une voiture en perdition passée sans réaction : pas un dépassement comme les autres (gris).
+    expect(momentKind({ kind: 'overtake', counted: false, my_reaction: 'none' })).toBe('passed');
+    expect(momentKind({ kind: 'overtake', counted: false, my_reaction: 'reaction' })).toBe('overtake');
+    // Avec un contact, ce n'est pas une esquive (l'incident est le mien) : rien de vert.
+    expect(momentKind({ kind: 'overtake', counted: false, my_reaction: 'contact' })).toBe('passed');
   });
 
-  it('écrit un libellé court, sans flèche', () => {
+  it('nomme chaque moment', () => {
     expect(momentLabel(moment({}))).toBe('Je dépasse Søren Holm, P3 à P2');
-    expect(momentLabel(moment({ type: 'depassement_perdu', position_before: 2, position_after: 4 }))).toBe(
+    expect(momentLabel(moment({ kind: 'overtaken', position_before: 2, position_after: 4 }))).toBe(
       'Søren Holm me dépasse, P2 à P4',
     );
-    expect(momentLabel(moment({ type: 'bataille' }))).toBe('Bataille avec Søren Holm');
-    expect(momentLabel(moment({ type: 'incident', tags: ['choc_avec_degats'], opponent: null }))).toBe('Incident avec dégâts');
-    expect(momentLabel(moment({ type: 'depart', position_before: 3 }))).toBe('Départ en P3');
+    expect(momentLabel(moment({ kind: 'battle' }))).toBe('Bataille avec Søren Holm');
+    expect(momentLabel(moment({ kind: 'incident', tags: ['damage'], opponent: null }))).toBe('Incident avec dégâts');
+    expect(momentLabel(moment({ kind: 'start', position_before: 3 }))).toBe('Départ en P3');
+    expect(momentLabel(moment({ kind: 'incident', tags: ['lost_control'], opponent: null }))).toBe('Incident');
+    expect(momentLabel(moment({ kind: 'avoidance', opponent: 'João' }))).toBe('J’évite l’incident de João, P3 à P2');
+    expect(momentLabel(moment({ counted: false, my_reaction: 'none' }))).toBe('Je passe Søren Holm, en difficulté, P3 à P2');
   });
 
   it('dit sur quels tours se passe un moment', () => {
@@ -202,27 +217,31 @@ describe('tableau des tours', () => {
   });
 
   it('choisit le fait marquant de chaque tour', () => {
-    const moments = [moment({ start_s: 160, peak_s: 168 }), moment({ id: 'm02', type: 'depassement_perdu', start_s: 300, peak_s: 308, opponent: 'Hans' }),
-      moment({ id: 'm03', type: 'depassement_perdu', start_s: 301, peak_s: 309, opponent: 'Paul' })];
+    const moments = [moment({ start_s: 160, peak_s: 168 }), moment({ id: 'e02', kind: 'overtaken', start_s: 300, peak_s: 308, opponent: 'Hans' }),
+      moment({ id: 'e03', kind: 'overtaken', start_s: 301, peak_s: 309, opponent: 'Paul' })];
     expect(lapNote(lap(2, 150, 255), moments)).toBe('Je dépasse Søren Holm');
     expect(lapNote(lap(3, 255, 360), moments)).toBe('2 pilotes me dépassent');
-    // Les pilotes qui me passent pendant mon erreur sont sa conséquence, pas des dépassements subis.
-    const spin = moment({ id: 'm04', type: 'sortie_piste', start_s: 299, end_s: 320, peak_s: 300, opponent: null });
-    expect(lapNote(lap(3, 255, 360), [...moments, spin])).toBe('Sortie de piste, je perds 2 places');
-    // Un dépassement manqué par la détection : la place avant et après l'erreur fait foi.
-    const heavy = { ...spin, position_before: 2, position_after: 5 };
-    expect(lapNote(lap(3, 255, 360), [...moments, heavy])).toBe('Sortie de piste, je perds 3 places');
-    expect(lapNote(lap(3, 255, 360), [...moments, spin, moment({ start_s: 330, peak_s: 338 })])).toBe(
+    // Les pilotes qui me passent pendant mon erreur en sont la conséquence (part_of, d'events.json) :
+    // comptés dans ses places perdues, de la place avant à la place après.
+    const spin = moment({ id: 'e04', kind: 'off_track', start_s: 299, end_s: 320, peak_s: 300, opponent: null, position_before: 2, position_after: 4 });
+    const during = moments.map((m) => (m.id === 'e01' ? m : { ...m, part_of: 'e04' }));
+    expect(lapNote(lap(3, 255, 360), [...during, spin])).toBe('Sortie de piste, je perds 2 places');
+    expect(lapNote(lap(3, 255, 360), [...during, spin, moment({ id: 'e05', start_s: 330, peak_s: 338 })])).toBe(
       'Sortie de piste, je perds 2 places, je dépasse 1 pilote',
     );
-    const slow = moment({ id: 'm07', type: 'incident', start_s: 299, end_s: 302, peak_s: 300, opponent: null });
-    expect(lapNote(lap(3, 255, 360), [...moments, slow])).toBe('Erreur, 2 pilotes me dépassent');
+    const slow = moment({ id: 'e07', kind: 'incident', start_s: 299, end_s: 302, peak_s: 300, opponent: null, position_before: 2, position_after: 2 });
+    expect(lapNote(lap(3, 255, 360), [...moments, slow])).toBe('Incident, 2 pilotes me dépassent');
     const pass = moment({ start_s: 300, peak_s: 308 });
-    const both = [pass, moment({ id: 'm05', type: 'depassement_perdu', start_s: 310, peak_s: 318, opponent: 'Paul' })];
+    const both = [pass, moment({ id: 'e05', kind: 'overtaken', start_s: 310, peak_s: 318, opponent: 'Paul' })];
     expect(lapNote(lap(3, 255, 360), both)).toBe('Je dépasse 1 pilote, 1 me dépasse');
-    const contact = moment({ id: 'm06', type: 'incident', start_s: 299, end_s: 304, peak_s: 300, opponent: 'Gianluca Tinti', tags: ['contact_probable'] });
+    const contact = moment({ id: 'e06', kind: 'incident', start_s: 299, end_s: 304, peak_s: 300, opponent: 'Gianluca Tinti', tags: ['probable_contact'], position_before: 3, position_after: 3 });
     expect(lapNote(lap(3, 255, 360), [contact])).toBe('Contact avec Gianluca Tinti');
     expect(lapNote(lap(3, 255, 360), [contact, pass])).toBe('Contact, je dépasse 1 pilote');
+    // L'incident évité dit la place qu'il me fait gagner ; une voiture en perdition passée sans réaction est nommée.
+    const avoid = moment({ id: 'e08', kind: 'avoidance', start_s: 300, peak_s: 304, opponent: 'João' });
+    expect(lapNote(lap(3, 255, 360), [avoid, { ...pass, part_of: 'e08', counted: false, my_reaction: 'reaction' }])).toBe('J’évite l’incident de João');
+    expect(lapNote(lap(3, 255, 360), [{ ...avoid, position_before: null, position_after: null }])).toBe('J’évite l’incident de João');
+    expect(lapNote(lap(3, 255, 360), [moment({ start_s: 300, counted: false, my_reaction: 'none' })])).toBe('Je passe Søren Holm, en difficulté');
     expect(lapNote(lap(4, 360, 465, { best: true }), moments)).toBe('Meilleur tour');
     expect(lapNote(lap(1, 40, 150), [])).toBe('Départ');
     expect(lapNote(lap(1, 40, 150), [moment({ start_s: 60 })])).toBe('Départ, je dépasse Søren Holm');

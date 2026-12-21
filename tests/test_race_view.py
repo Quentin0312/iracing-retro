@@ -69,9 +69,28 @@ def test_en_tete_et_tours(view):
         assert len(best) == 1 and best[0]["clean"]
 
 
-def test_moments_retenus_seulement(view):
-    assert len(view["moments"]) == 15   # batailles avec ma voisine directe seulement (#31)
-    assert {m["type"] for m in view["moments"]} >= {"depart", "bataille", "depassement_gagne", "depassement_perdu", "incident"}
+def test_moments_lus_dans_events_json(view):
+    """Tous les événements de la course (pas seulement ceux du résumé), au vocabulaire d'events.json."""
+    moments = {m["id"]: m for m in view["moments"]}
+    assert len(moments) == 15 and not {"attack", "defense", "side_by_side"} & {m["kind"] for m in moments.values()}
+    assert {m["kind"] for m in moments.values()} >= {"start", "battle", "overtake", "overtaken", "incident", "avoidance"}
+    # tour 4 : la voiture passée pendant l'incident que j'évite se montre dans l'incident évité,
+    # qui me fait gagner sa place
+    assert moments["e07"]["part_of"] == "e08" and moments["e07"]["counted"] is False
+    assert (moments["e08"]["position_before"], moments["e08"]["position_after"]) == (3, 2)
+    # tour 5 : les pilotes qui me passent pendant mon incident en sont la conséquence
+    assert [i for i, m in moments.items() if m["part_of"] == "e10"] == ["e09", "e11", "e12", "e13"]
+    assert (moments["e10"]["position_before"], moments["e10"]["position_after"]) == (2, 7)
+    assert moments["e10"]["time_lost_s"] > 5
+    # le clip du résumé : l'événement e07 est le moment m07 de course.json
+    assert moments["e01"]["clip"] == "c01"
+
+
+def test_sans_events_json_pas_de_moments(tmp_path, root):
+    d = tmp_path / "courses" / RACE
+    shutil.copytree(root / "courses" / RACE, d)
+    (d / "events.json").unlink()
+    assert race_view.build(d, tmp_path)["moments"] == []
 
 
 def test_timeline_ma_position_et_mes_ecarts(view):
@@ -234,3 +253,19 @@ def test_serveur_vue_refaite_apres_extraction(root, base):
     finally:
         course["plateau"]["partants"] = before
         write_json(d / "course.json", course)
+
+
+def test_consequences_suivies_jusqu_a_la_cause():
+    """Une place perdue pendant l'incident qui suit mon choc appartient au choc : places et temps perdus
+    comptés dans la cause montrée (formats.events.shown_events, commun aux pages)."""
+    from iretro.formats.events import shown_events
+    ev = lambda i, kind, t, before, after, cause=None, lost=None: {  # noqa: E731
+        "id": i, "kind": kind, "start_s": t - 2, "peak_s": t, "end_s": t + 5, "position_before": before,
+        "position_after": after, "caused_by": cause, "details": {"time_lost_s": lost} if lost else {}}
+    doc = {"events": [ev("e1", "incident", 100, 6, 6, lost=0.8), ev("e2", "incident", 120, 6, None, "e1", 12.4),
+                      ev("e3", "overtaken", 122, 6, 7, "e2"), ev("e4", "overtaken", 123, 7, 8, "e2"),
+                      ev("e5", "side_by_side", 50, 6, 6)]}
+    shown = {e["id"]: e for e in shown_events(doc)}
+    assert "e5" not in shown and doc["events"][0]["position_after"] == 6   # le document lu n'est pas modifié
+    assert [shown[i]["part_of"] for i in ("e1", "e2", "e3", "e4")] == [None, "e1", "e1", "e1"]
+    assert (shown["e1"]["position_before"], shown["e1"]["position_after"], shown["e1"]["time_lost_s"]) == (6, 8, 13.2)

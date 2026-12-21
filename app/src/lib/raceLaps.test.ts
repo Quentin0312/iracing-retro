@@ -14,7 +14,7 @@ describe('mes tours sur cette course', () => {
     // ne retire plus le « propre ».
     expect(steadyLaps(race.laps).map((lap) => lap.n)).toEqual([2, 3, 6]);
     const why = race.laps.map((lap) => exclusionReason(lap, race.moments));
-    expect(why).toEqual(['départ', null, null, 'sortie de piste', 'sortie de piste', null]);
+    expect(why).toEqual(['départ', null, null, 'sortie de piste', 'incident', null]);   // tour 5 : la perte de contrôle l'emporte, comme sur la frise
   });
 
   it('colore un virage selon son écart, gris en dessous de 0,05 s', () => {
@@ -40,11 +40,11 @@ describe('mes tours sur cette course', () => {
     const next = race.laps[4];
     const first = race.moments[0];
     if (!lap || !next || !first || lap.end_s == null) throw new Error('fixture');
-    const moment = { ...first, type: 'sortie_piste', start_s: lap.end_s - 5, peak_s: lap.end_s + 3, end_s: lap.end_s + 8 };
+    const moment = { ...first, kind: 'off_track', start_s: lap.end_s - 5, peak_s: lap.end_s + 3, end_s: lap.end_s + 8 };
     expect(happensInLap(lap, moment)).toBe(false);
     expect(happensInLap(next, moment)).toBe(true);
     // Un incident commence à la perte de contrôle : son début compte.
-    expect(happensInLap(lap, { ...moment, type: 'incident' })).toBe(true);
+    expect(happensInLap(lap, { ...moment, kind: 'incident' })).toBe(true);
   });
 });
 
@@ -70,7 +70,7 @@ describe('mon chrono face au vainqueur', () => {
     const byLap = (n: number) => comparison.marks.filter((m) => m.x === n);
     expect(byLap(2)[0]).toMatchObject({ shape: 'square' });
     expect(byLap(2)[0]?.description).toBe('Attaque probable au V1, +0,17\u00a0s sur mon temps médian dans ce virage');
-    expect(byLap(5)[0]).toMatchObject({ shape: 'diamond', tone: 'incident', label: 'sortie de piste' });
+    expect(byLap(5)[0]).toMatchObject({ shape: 'diamond', tone: 'incident', label: 'incident' });   // perte de contrôle notée par iRacing
     expect(byLap(5)[0]?.description).toContain('je perds 5 places');
     expect(byLap(4).map((m) => m.shape)).toEqual(['up']);
     // Les pilotes qui me passent pendant ma sortie en sont la conséquence : pas de triangle rouge.

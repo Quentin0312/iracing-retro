@@ -87,19 +87,20 @@ test('le bas de page : régularité, virages face aux pilotes de mon niveau, chr
   const chart = page.getByRole('group', { name: /Mon chrono face au vainqueur/ });
   // L'attaque probable n'est plus écrite sur le graphe : elle est au survol et dans la liste lue par les lecteurs d'écran.
   await expect(page.getByRole('listitem').filter({ hasText: 'Tour 2 : Attaque probable au V1' })).toHaveCount(1);
-  await expect(chart).toContainText('sortie de piste');
+  await expect(chart).toContainText('incident');   // tour 5 : perte de contrôle notée par iRacing
 });
 
 test('un clic sur un moment lance sa vidéo, et la page suit la vidéo', async ({ page }) => {
   await openRace(page, { video: true });
-  await frise(page).getByRole('button', { name: /^Je dépasse Gonçalo Ferreira Costa/ }).click();
+  await frise(page).getByRole('button', { name: /^J’évite l’incident de Gonçalo Ferreira Costa/ }).click();
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
   // L'habillage dit le moment en cours et ma place ; la vidéo montre le bon instant de la course.
-  await expect(page.getByText('Je dépasse Gonçalo Ferreira Costa, P3 à P2', { exact: true })).toBeVisible();
+  // L'incident évité commence à 377,1 s : le clip de test (lu depuis 372 s) y arrive en 5 s.
+  await expect(page.getByText('J’évite l’incident de Gonçalo Ferreira Costa, P3 à P2', { exact: true })).toBeVisible({ timeout: 10_000 });
   await expect(page.locator('[class*="overlay"]')).toContainText('Tour 4');
   const shown = await page.locator('video').evaluate((video: HTMLVideoElement) => 370 + video.currentTime);
-  expect(shown).toBeGreaterThan(372);
-  expect(shown).toBeLessThan(378);
+  expect(shown).toBeGreaterThan(377);
+  expect(shown).toBeLessThan(389);
 });
 
 test('seule la vidéo qui existe est proposée', async ({ page }) => {
@@ -123,16 +124,16 @@ test('on change de course depuis l’en-tête', async ({ page }) => {
 
 test('un clic dans le vide de la frise amène la vidéo à cet instant', async ({ page }) => {
   await openRace(page, { video: true });
-  // Clic sur la courbe de ma position, à l'aplomb de « Je dépasse Gonçalo Ferreira Costa » (374 s,
-  // dans le clip de test de 370 à 394 s) : la vidéo va à cet instant, pas au début du moment.
+  // Clic sur la courbe de ma position, à l'aplomb de « J'évite l'incident de Gonçalo Ferreira Costa »
+  // (381 s, dans le clip de test de 370 à 394 s) : la vidéo va dans ce clip.
   await page.getByRole('img', { name: 'Ma position au fil de la course' }).scrollIntoViewIfNeeded();
-  const mark = await frise(page).getByRole('button', { name: /^Je dépasse Gonçalo Ferreira Costa/ }).boundingBox();
+  const mark = await frise(page).getByRole('button', { name: /^J’évite l’incident de Gonçalo Ferreira Costa/ }).boundingBox();
   const curve = await page.getByRole('img', { name: 'Ma position au fil de la course' }).boundingBox();
   if (!mark || !curve) throw new Error('frise absente');
   await page.mouse.click(mark.x + mark.width / 2, curve.y + curve.height - 4);
   const shown = () => page.locator('video').evaluate((video: HTMLVideoElement) => 370 + video.currentTime);
   await expect.poll(shown).toBeGreaterThan(372);
-  expect(await shown()).toBeLessThan(379);
+  expect(await shown()).toBeLessThan(384);
 });
 
 test('un clic là où le résumé n’a pas de clip passe en course entière', async ({ page }) => {
@@ -140,10 +141,10 @@ test('un clic là où le résumé n’a pas de clip passe en course entière', a
   await page.getByRole('img', { name: 'Ma position au fil de la course' }).scrollIntoViewIfNeeded();
   // On vise 310 s, avant le clip du résumé (370 à 394 s) et dans la course entière de test (300 à 324 s).
   const curve = await page.getByRole('img', { name: 'Ma position au fil de la course' }).boundingBox();
-  const mark = await frise(page).getByRole('button', { name: /^Je dépasse Gonçalo Ferreira Costa/ }).boundingBox();
+  const mark = await frise(page).getByRole('button', { name: /^J’évite l’incident de Gonçalo Ferreira Costa/ }).boundingBox();
   if (!curve || !mark) throw new Error('frise absente');
-  // La frise compte 1 px par seconde : 374,2 s est au centre de la marque, 310 s est 64 px plus à gauche.
-  await page.mouse.click(mark.x + mark.width / 2 - 64, curve.y + curve.height - 4);
+  // La frise compte 1 px par seconde : 381,1 s est au centre de la marque, 310 s est 71 px plus à gauche.
+  await page.mouse.click(mark.x + mark.width / 2 - 71, curve.y + curve.height - 4);
   await expect(page.getByRole('button', { name: 'Course entière', pressed: true })).toBeVisible();
   // Le saut lui-même est vérifié par le test du clic dans le vide : ici le serveur de test ne
   // permet pas de se déplacer dans ce second fichier (pas de lecture par morceaux).
@@ -153,15 +154,16 @@ test('un clic là où le résumé n’a pas de clip passe en course entière', a
 test('le bandeau Mes moments du lecteur : un clic sur un moment y amène la vidéo', async ({ page }) => {
   await openRace(page, { video: true });
   // Le résumé de test n'a qu'un clip (370 à 394 s) : seuls ses moments sont sur le bandeau.
-  const mark = strip(page).getByRole('button', { name: /^Je dépasse Gonçalo Ferreira Costa/ });
+  const mark = strip(page).getByRole('button', { name: /^J’évite l’incident de Gonçalo Ferreira Costa/ });
   await expect(mark).toBeVisible();
   expect(await strip(page).getByRole('button').count()).toBeLessThan(await frise(page).getByRole('button').count());
   await mark.click();
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
-  await expect(page.getByText('Je dépasse Gonçalo Ferreira Costa, P3 à P2', { exact: true })).toBeVisible();
+  // L'incident évité commence à 377,1 s : le clip de test (lu depuis 372 s) y arrive en 5 s.
+  await expect(page.getByText('J’évite l’incident de Gonçalo Ferreira Costa, P3 à P2', { exact: true })).toBeVisible({ timeout: 10_000 });
   const shown = await page.locator('video').evaluate((video: HTMLVideoElement) => 370 + video.currentTime);
-  expect(shown).toBeGreaterThan(372);
-  expect(shown).toBeLessThan(378);
+  expect(shown).toBeGreaterThan(377);
+  expect(shown).toBeLessThan(389);
 });
 
 test('le bandeau Mes moments se cache, et le choix est retenu', async ({ page }) => {

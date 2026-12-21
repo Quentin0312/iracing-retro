@@ -5,7 +5,7 @@
 import type { MarkTone, Tone } from '@/design/tones';
 import type { RaceViewDoc } from '@/formats/generated';
 import { formatGap, formatPercent, gapTone } from './format';
-import { absorbIntoMistakes, momentKind, momentLabel, type RaceLap, type RaceMoment } from './race';
+import { momentKind, momentLabel, placesLost, standaloneMoments, type RaceLap, type RaceMoment } from './race';
 
 export type RaceCorner = RaceViewDoc['corners'][number];
 
@@ -33,7 +33,7 @@ export function steadyLaps(laps: readonly RaceLap[]): (RaceLap & { time_s: numbe
  * contrôle). Sa fenêtre s'ouvre plusieurs secondes avant, parfois dans le tour précédent.
  */
 export function momentInstant(m: RaceMoment): number | null {
-  return m.type === 'incident' ? m.start_s : (m.peak_s ?? m.start_s);
+  return m.kind === 'incident' ? m.start_s : (m.peak_s ?? m.start_s);
 }
 
 /** Le moment a lieu pendant ce tour : à son pic, ou à son début pour un incident. */
@@ -47,10 +47,11 @@ export function exclusionReason(lap: RaceLap, moments: readonly RaceMoment[]): s
   if (isCleanLap(lap)) return null;
   if (lap.n === 1) return 'départ';
   if (lap.pit) return 'arrêt au stand';
-  // Le jugement est celui d'iRacing : sortie de piste, sinon un incident (contact, perte de contrôle).
-  if (lap.off_track) return 'sortie de piste';
-  const inLap = moments.find((m) => (m.type === 'incident' || m.type === 'erreur') && happensInLap(lap, m));
+  // Le jugement est celui d'iRacing, tel qu'events.json le donne : ma faute du tour, nommée comme sur la
+  // frise (un incident l'emporte sur la sortie de piste notée dans le même tour), sinon la sortie de piste.
+  const inLap = moments.find((m) => momentKind(m) === 'mistake' && m.part_of == null && happensInLap(lap, m));
   if (inLap) return momentLabel({ ...inLap, opponent: null }).toLowerCase();
+  if (lap.off_track) return 'sortie de piste';
   return lap.time_s == null ? 'tour non chronométré' : 'incident noté par iRacing';
 }
 
@@ -125,7 +126,7 @@ export interface WinnerComparison {
 export function winnerComparison(race: Pick<RaceViewDoc, 'laps' | 'moments' | 'winner'>): WinnerComparison {
   const shown = race.laps.filter((lap): lap is RaceLap & { time_s: number } => lap.n > 1 && lap.time_s != null);
   const steady = mean(steadyLaps(race.laps).map((lap) => lap.time_s));
-  const { moments, placesLost } = absorbIntoMistakes(race.moments);
+  const moments = standaloneMoments(race.moments);
   const inLap = happensInLap;
   const marks: LapMark[] = [];
   for (const lap of shown) {
@@ -133,7 +134,7 @@ export function winnerComparison(race: Pick<RaceViewDoc, 'laps' | 'moments' | 'w
     const cost = steady != null ? lap.time_s - steady : null;
     if (mistake) {
       const what = momentLabel({ ...mistake, opponent: null });
-      const lost = placesLost.get(mistake.id) ?? 0;
+      const lost = placesLost(mistake);
       marks.push({
         x: lap.n,
         y: lap.time_s,
@@ -161,17 +162,15 @@ export function winnerComparison(race: Pick<RaceViewDoc, 'laps' | 'moments' | 'w
       }
     }
     // Un seul triangle par sens et par tour, même pour plusieurs dépassements : le détail au survol.
-    for (const kind of ['overtake', 'overtaken'] as const) {
+    // Une place gagnée sur une voiture en difficulté, sans réaction : le même triangle, en gris.
+    for (const [kind, shape, tone] of [
+      ['overtake', 'up', 'gain'],
+      ['passed', 'up', 'muted'],
+      ['overtaken', 'down', 'loss'],
+    ] as const) {
       const these = moments.filter((x) => inLap(lap, x) && momentKind(x) === kind);
       if (these.length === 0) continue;
-      marks.push({
-        x: lap.n,
-        y: lap.time_s,
-        shape: kind === 'overtake' ? 'up' : 'down',
-        tone: kind === 'overtake' ? 'gain' : 'loss',
-        place: 'above',
-        description: these.map((m) => momentLabel(m)).join(' ; '),
-      });
+      marks.push({ x: lap.n, y: lap.time_s, shape, tone, place: 'above', description: these.map((m) => momentLabel(m)).join(' ; ') });
     }
   }
   const bandsOf = (laps: readonly LapContext[], who: 'me' | 'winner') =>

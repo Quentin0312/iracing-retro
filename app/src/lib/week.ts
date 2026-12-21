@@ -2,8 +2,8 @@
 // que la page montre. Aucune mise en forme de composant ici : des valeurs, des libellés et des listes.
 import type { SemaineDoc } from '@/formats/generated';
 import type { Tone } from '@/design/tones';
-import { formatDateTime, formatPosition } from '@/lib/format';
-import { absorbIntoMistakes, mistakeLabel, momentLabel, type AbsorbableMoment, type VideoSegment } from '@/lib/race';
+import { formatDateTime } from '@/lib/format';
+import { mistakeLabel, momentLabel, placesLost, type VideoSegment } from '@/lib/race';
 
 export type WeekCorner = NonNullable<NonNullable<SemaineDoc['carte']>['virages']>[number];
 export type WeekPassage = NonNullable<NonNullable<SemaineDoc['passages']>[string]>[number];
@@ -84,49 +84,27 @@ export interface WeekMapEvents {
 }
 
 /**
- * Les repères de la carte, avec le vocabulaire de Une course (même règle, `absorbIntoMistakes`) : un pilote
- * qui me passe pendant mon erreur, ma sortie ou mon incident n'est pas un dépassement subi, c'est une place
- * que l'erreur m'a coûtée. Je double une voiture en difficulté (« erreur_adverse ») : pas montré, on analyse
- * mon pilotage, sauf si j'ai évité son incident (esquive). Une sortie de piste sans place perdue et à moins de
- * MINOR_OFF_TRACK_S n'est pas montrée (revue UX : elle chargeait la carte sans rien dire). Seuls les
- * événements placés sur le circuit restent.
+ * Les repères de la carte, avec le vocabulaire de Une course, tel que les événements de chaque course le
+ * jugent (events.json) : un pilote qui me passe pendant mon erreur, ma sortie ou mon incident n'est pas un
+ * dépassement subi, c'est une place que l'erreur m'a coûtée (`part_of`). Je double une voiture en difficulté
+ * sans réaction (`counted: false`) : pas montré, on analyse mon pilotage ; si j'ai évité son incident, c'est une
+ * esquive, montrée. Une faute qui découle d'une autre (`part_of`) se montre dans sa cause. Une sortie de piste
+ * sans place perdue et à moins de MINOR_OFF_TRACK_S n'est pas montrée (revue UX : elle chargeait la carte sans
+ * rien dire). Seuls les événements placés sur le circuit restent.
  */
 export function mapEvents(doc: SemaineDoc): WeekMapEvents {
-  const overtakes = (doc.depassements?.liste ?? []).filter(
-    (o) => !(o.gagne && (o.tags ?? []).includes('erreur_adverse') && !o.avoided_incident),
-  );
-  const mistakes = doc.mistakes?.list ?? [];
-  const kept = new Set<string>();
-  const placesLost = new Map<string, number>();
-  // La règle se juge course par course : une erreur n'explique que les dépassements de sa course.
-  for (const race of new Set([...overtakes.map((o) => o.course), ...mistakes.map((m) => m.race)])) {
-    const moments: AbsorbableMoment[] = [
-      ...overtakes
-        .filter((o) => o.course === race)
-        .map((o) => ({
-          id: o.id,
-          type: o.gagne ? 'depassement_gagne' : 'depassement_perdu',
-          peak_s: o.t_s ?? null,
-          position_before: o.position_avant ?? null,
-          position_after: o.position_apres ?? null,
-        })),
-      ...mistakes.filter((m) => m.race === race),
-    ];
-    const out = absorbIntoMistakes(moments);
-    out.moments.forEach((m) => kept.add(m.id));
-    out.placesLost.forEach((n, id) => placesLost.set(id, n));
-  }
+  const overtakes = (doc.depassements?.liste ?? []).filter((o) => o.avoided_incident || (o.part_of == null && o.counted !== false));
   return {
-    overtakes: overtakes.flatMap((o) => (o.carte && kept.has(o.id) ? [{ ...o, carte: o.carte }] : [])),
-    mistakes: mistakes.flatMap((m) => {
-      const lost = placesLost.get(m.id) ?? 0;
-      const minor = m.type === 'sortie_piste' && lost === 0 && (m.time_lost_s ?? 0) < MINOR_OFF_TRACK_S;
-      return m.map && !minor ? [{ mistake: { ...m, map: m.map }, placesLost: lost }] : [];
+    overtakes: overtakes.flatMap((o) => (o.carte ? [{ ...o, carte: o.carte }] : [])),
+    mistakes: (doc.mistakes?.list ?? []).flatMap((m) => {
+      const lost = placesLost(m);
+      const minor = m.kind === 'off_track' && lost === 0 && (m.time_lost_s ?? 0) < MINOR_OFF_TRACK_S;
+      return m.map && m.part_of == null && !minor ? [{ mistake: { ...m, map: m.map }, placesLost: lost }] : [];
     }),
   };
 }
 
-/** Ce que dit une erreur de la carte (« Sortie de piste, +5,9 s, je perds 4 places, tour 5 »). */
+/** Ce que dit une erreur de la carte (« Incident, +5,9 s, je perds 4 places, tour 5 »). */
 export function mistakeTitle(mistake: WeekMistake, placesLost: number): string {
   return withLap(mistakeLabel(mistake, placesLost, false, mistake.time_lost_s), mistake.lap);
 }
@@ -155,9 +133,11 @@ export function volumeOf(doc: SemaineDoc): { laps: number; km: number } | null {
 const withLap = (text: string, lap: number | null | undefined) => (lap != null ? `${text}, tour ${lap}` : text);
 
 /** Ce que dit un moment du montage, comme le dirait le pilote (« Bataille avec Paul Stirrat, tour 6 »). */
-export function momentTitle(moment: Pick<WeekMoment, 'type' | 'adversaire' | 'tags' | 'tour'>): string {
+export function momentTitle(moment: Pick<WeekMoment, 'kind' | 'adversaire' | 'tags' | 'tour' | 'label'>): string {
+  // Sans événement d'events.json au même instant, le nom que la détection donnait au moment.
+  if (!moment.kind) return withLap(moment.label ?? 'Moment', moment.tour);
   return withLap(
-    momentLabel({ type: moment.type, opponent: moment.adversaire ?? null, position_before: null, position_after: null, tags: moment.tags ?? [] }),
+    momentLabel({ kind: moment.kind, opponent: moment.adversaire ?? null, position_before: null, position_after: null, tags: moment.tags ?? [] }),
     moment.tour,
   );
 }
@@ -169,23 +149,7 @@ export function momentTitle(moment: Pick<WeekMoment, 'type' | 'adversaire' | 'ta
 export function overtakeTitle(
   o: Pick<WeekOvertake, 'gagne' | 'adversaire' | 'position_avant' | 'position_apres' | 'tour' | 'avoided_incident'>,
 ): string {
-  // « P6 à P6 » ne dit rien : les places ne sont écrites que si elles changent.
-  const moved = o.position_avant !== o.position_apres;
-  const before = moved ? (o.position_avant ?? null) : null;
-  const after = moved ? (o.position_apres ?? null) : null;
-  if (o.gagne && o.avoided_incident) {
-    const where = before != null && after != null ? `, ${formatPosition(before)} à ${formatPosition(after)}` : '';
-    const label = momentLabel({ type: 'incident_evite', opponent: o.adversaire ?? null, position_before: null, position_after: null, tags: [] });
-    return withLap(`${label}${where}`, o.tour);
-  }
-  return withLap(
-    momentLabel({
-      type: o.gagne ? 'depassement_gagne' : 'depassement_perdu',
-      opponent: o.adversaire ?? null,
-      position_before: before,
-      position_after: after,
-      tags: [],
-    }),
-    o.tour,
-  );
+  const facts = { opponent: o.adversaire ?? null, position_before: o.position_avant ?? null, position_after: o.position_apres ?? null, tags: [] };
+  const kind = o.gagne && o.avoided_incident ? 'avoidance' : o.gagne ? 'overtake' : 'overtaken';
+  return withLap(momentLabel({ ...facts, kind }), o.tour);
 }
