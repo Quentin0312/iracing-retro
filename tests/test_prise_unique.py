@@ -78,8 +78,7 @@ def test_fenetre_glissante_des_cameras_identique_au_calcul_d_avant(oulton):
     """Le plan de toute la course se calcule en un passage : même résultat qu'avant sur un clip."""
     trace, _ = oulton
     s = highlights.Settings()
-    found = highlights.detect_events(trace, s)
-    cams = highlights.GapCameras(trace, found.race, s)
+    cams = highlights.GapCameras(trace, highlights.find_race(trace), s)
     start, end = 30.0, 260.0
     tr_, ks = trace, list(range(trace.index_at(start), trace.index_at(end + s.cam_lead_s) + 1))
     raw = []

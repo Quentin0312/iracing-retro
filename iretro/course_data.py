@@ -29,17 +29,17 @@ from __future__ import annotations
 import argparse
 import math
 import statistics
-import subprocess
 import sys
 import time
 from pathlib import Path
 
 from . import circuit as circuit_mod
 from . import compat, iracing_laps
-from .common import DATA_DIR, REPO_DIR
+from .common import DATA_DIR
 from .formats import (ANALYSE, CIRCUIT, COURSE, EVENTS, FULL_RACE, INDEX, IRACING_LAPS, MOMENTS, MY_FAULTS, POSITIONS,
                       REPLAY_ARCHIVE, TELEMETRY, TRACE, clip_captures, passage, read_json)
 from .trace import OFF_TRACK, Trace, from_rows, race_rows, read_raw, session_drivers
+from .version import code_version
 
 # Noms de fichiers et versions : iretro.formats (le contrat entre les briques).
 # Gardés ici sous leurs anciens noms pour le code qui les importe encore.
@@ -82,15 +82,6 @@ def _rel(path: Path | str | None, root: Path) -> str | None:
         return p.resolve().relative_to(root).as_posix()
     except ValueError:
         return p.as_posix()
-
-
-def _git_version() -> str | None:
-    try:
-        r = subprocess.run(["git", "-C", str(REPO_DIR), "rev-parse", "--short", "HEAD"],
-                           capture_output=True, text=True, timeout=5)
-        return r.stdout.strip() or None
-    except (OSError, subprocess.SubprocessError):
-        return None
 
 
 def _version_tuple(v) -> tuple[int, ...]:
@@ -378,11 +369,15 @@ def merge_moments(retained: dict | None, full: dict) -> tuple[list[dict], list[d
     La détection actuelle fait foi pour les moments : une règle corrigée depuis
     la capture (ex. bataille limitée à ma voisine directe) s'applique aussi aux
     courses déjà capturées. moments.json (écrit à la capture) dit seulement ce
-    qui est dans la vidéo : un moment actuel qui y correspond (même type, même
-    adversaire, périodes qui se chevauchent ; erreur, sortie de piste et incident
-    comptent pour un même type, quel que soit l'adversaire, car la détection a pu
-    requalifier le contact) est « retenu » et garde son
-    identifiant et son clip. Un moment de moments.json que la détection ne
+    qui est dans la vidéo : un moment actuel qui y correspond est « retenu » et garde
+    son identifiant et son clip. Correspondent d'abord les moments du même événement
+    d'events.json (`event_id`, depuis moments.json 1.3 : les id des événements filmés
+    ne dépendent que du replay, ils restent quand le verdict d'iRacing ou la télémétrie
+    requalifient l'événement) ; à défaut, même type, même adversaire, périodes qui se
+    chevauchent (erreur, sortie de piste et incident comptent pour un même type, quel
+    que soit l'adversaire, car la détection a pu requalifier le contact ; un incident
+    évité et un incident face au même adversaire aussi : ma réaction a pu devenir un
+    contact). Un moment de moments.json que la détection ne
     trouve plus sort des données ; son clip et moments.json restent intacts."""
     def usable(ms):  # un moment sans type ni instant lisibles est ignoré
         return [m for m in compat.as_list(ms) if isinstance(m, dict) and m.get("type")
@@ -401,10 +396,14 @@ def merge_moments(retained: dict | None, full: dict) -> tuple[list[dict], list[d
 
     def overlap(r, m):
         """Recouvrement (s) de deux moments comparables, None s'ils ne le sont pas."""
-        if kind(r) != kind(m) or (kind(m) != "faute" and opponent(r) is not None and opponent(m) is not None
-                                  and opponent(r) != opponent(m)):
-            return None
         (a1, b1), (a2, b2) = span(r), span(m)
+        if r.get("event_id") is not None and r.get("event_id") == m.get("event_id") \
+                and min(b1, b2) - max(a1, a2) > -1:   # même événement, au même moment (règles inchangées)
+            return float("inf")
+        same_scene = {r["type"], m["type"]} == {"incident_evite", "incident"} and opponent(r) == opponent(m)
+        if not same_scene and (kind(r) != kind(m) or (kind(m) != "faute" and opponent(r) is not None
+                                                      and opponent(m) is not None and opponent(r) != opponent(m))):
+            return None
         if kind(m) == "faute" and abs(a1 - a2) > 5:  # même faute : début décalé au plus de la recherche de la perte de contrôle
             return None
         if abs(a1 - a2) <= 1:  # même instant, à l'arrondi près (moments brefs)
@@ -507,9 +506,12 @@ def positions_doc(trace: Trace, rows: list[dict], header: dict) -> dict:
 
 # ---------------------------------------------------------------- extraction
 
-def build(folder: Path) -> tuple[dict, dict, dict | None]:
-    """Construit course.json, positions et circuit à partir du dossier de la course."""
-    from .highlights import detect, find_race
+def build(folder: Path) -> tuple[dict, dict, dict | None, dict]:
+    """Construit course.json, positions, circuit et events.json à partir du dossier de la course.
+    Les événements sont détectés une fois (brique `iretro.events`) ; les moments en viennent."""
+    from . import events
+    from .events import find_race
+    from .highlights import detect
 
     folder = Path(folder)
     root = _root_of(folder)
@@ -580,7 +582,8 @@ def build(folder: Path) -> tuple[dict, dict, dict | None]:
     arrivee = mine["arrivee_officielle"] or mine["arrivee"]
 
     retained = MOMENTS.read(folder)
-    moments, clips = merge_moments(retained, detect(trace))
+    found = events.compute(folder, trace)
+    moments, clips = merge_moments(retained, detect(trace, events=found))
     captures = clip_captures(folder / "clips")
     full_race = FULL_RACE.read(folder)
     replay = REPLAY_ARCHIVE.read(folder)
@@ -615,7 +618,7 @@ def build(folder: Path) -> tuple[dict, dict, dict | None]:
         # version du simulateur qui a produit les données (compat.iracing_info)
         "iracing": trace.iracing,
         "extraction": {
-            "le": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "outil": _git_version(),
+            "le": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "outil": code_version(),
             # version de moments.json telle qu'écrite ("1" pour les premiers fichiers), None sans moments.json
             "detection_version": str(retained["version"]) if retained and retained.get("version") is not None else None,
             # lignes de la trace sautées à la lecture (illisibles, trace coupée)
@@ -659,19 +662,17 @@ def build(folder: Path) -> tuple[dict, dict, dict | None]:
         },
         "incidents_replay": [{"t": _r(t), "car_idx": c} for t, c in trace.markers],
     }
-    return course, pos, circ
+    return course, pos, circ, found
 
 
 def extraire(folder: Path, say=print) -> dict:
     """Écrit course.json, positions.json.gz, circuit.json, events.json et met l'index à jour."""
-    from . import events
-
     folder = Path(folder)
-    course, pos, circ = build(folder)
+    course, pos, circ, found = build(folder)
     POSITIONS.write(folder, pos)
     if circ:
         CIRCUIT.write(folder, circ)
-    events.build(folder, say=lambda *_: None)   # avant course.json, que is_up_to_date date
+    EVENTS.write(folder, found)   # avant course.json, que is_up_to_date date
     COURSE.write(folder, course)
     try:
         update_index(folder.parent)

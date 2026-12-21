@@ -505,3 +505,30 @@ def test_tour_propre_une_seule_definition():
     assert not is_clean_lap(True, 3, pit=True, untimed=False, sectors=[30.1])                 # stand
     assert not is_clean_lap(True, 3, pit=False, untimed=True, sectors=[30.1])                 # non chronométré
     assert not is_clean_lap(True, 3, pit=False, untimed=False, sectors=[30.1, None])          # secteur manquant
+
+
+def test_incident_evite_devenu_contact_reste_dans_la_video():
+    """Filmé comme incident évité (replay seul), requalifié en incident par le verdict d'iRacing
+    (contact avec la même voiture) : le même moment, toujours dans son clip. Avec event_id
+    (moments.json 1.3), le même événement suffit ; sans, la même scène face au même adversaire."""
+    def evite(**kw):
+        return {"id": "m06", "type": "incident_evite", "start_s": 377.0, "end_s": 389.0, "score": 70,
+                "opponent": {"car_idx": 5}, **kw}
+    full = {"moments": [{"id": "m06", "event_id": "e09", "type": "incident", "start_s": 377.0, "end_s": 389.0,
+                         "score": 70, "opponent": {"car_idx": 5}}]}
+    for retained_moment in (evite(event_id="e09"), evite()):
+        retained = {"moments": [retained_moment], "clips": [{"id": "c04", "moments": ["m06"]}]}
+        moments, _ = course_data.merge_moments(retained, full)
+        assert [(m["id"], m["type"], m["retenu"], m["clip"]) for m in moments] == [("m06", "incident", True, "c04")]
+
+
+def test_meme_event_id_a_un_autre_moment_ne_prend_pas_le_clip():
+    """Des règles changées entre la capture et l'extraction décalent les id : un même event_id
+    loin dans la course n'est pas le même moment."""
+    retained = {"moments": [{"id": "m03", "event_id": "e03", "type": "depassement_gagne", "start_s": 200.0,
+                             "end_s": 204.0, "score": 80, "opponent": {"car_idx": 2}}],
+                "clips": [{"id": "c02", "moments": ["m03"]}]}
+    full = {"moments": [{"id": "m03", "event_id": "e03", "type": "bataille", "start_s": 500.0, "end_s": 540.0,
+                         "score": 70, "opponent": {"car_idx": 4}}]}
+    moments, _ = course_data.merge_moments(retained, full)
+    assert [(m["retenu"], m["clip"]) for m in moments] == [(False, None)]
