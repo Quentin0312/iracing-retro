@@ -14,11 +14,13 @@ export interface AppShellProps<Id extends string> {
   items: readonly NavItem<Id>[];
   current: Id;
   onNavigate: (id: Id) => void;
+  /** À droite de la barre, après les onglets (la version de l'appli : AppVersion). */
+  aside?: ReactNode;
   children: ReactNode;
 }
 
 /** Cadre de l'appli : barre de navigation en haut (titre puis onglets en texte) et zone de page dessous. */
-export function AppShell<Id extends string>({ name, items, current, onNavigate, children }: AppShellProps<Id>) {
+export function AppShell<Id extends string>({ name, items, current, onNavigate, aside, children }: AppShellProps<Id>) {
   return (
     <div className={styles.shell}>
       <nav className={styles.nav} aria-label="Navigation">
@@ -37,6 +39,7 @@ export function AppShell<Id extends string>({ name, items, current, onNavigate, 
             </button>
           ))}
         </div>
+        {aside}
       </nav>
       <main className={styles.main}>
         <div className={styles.page}>{children}</div>

@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import {
   AppShell,
+  AppVersion,
   LapSpread,
   PassageList,
   VideoDialog,
@@ -507,6 +508,20 @@ export function Catalogue() {
         <EmptyState title="Aucune course analysée pour l’instant.">
           Tes courses apparaîtront ici après la prochaine analyse.
         </EmptyState>
+      </Section>
+
+      <Section title="Version de l’appli" subtitle="AppVersion, à droite de la barre du haut (aside d’AppShell)">
+        <Grid columns={3}>
+          <Card title="À jour" level={3}>
+            <AppVersion version="0.1.57" onUpdate={() => undefined} />
+          </Card>
+          <Card title="Mise à jour prête" level={3}>
+            <AppVersion version="0.1.57" next="0.1.58" onUpdate={() => undefined} />
+          </Card>
+          <Card title="Pendant une analyse" level={3}>
+            <AppVersion version="0.1.57" next="0.1.58" blocked onUpdate={() => undefined} />
+          </Card>
+        </Grid>
       </Section>
     </AppShell>
   );

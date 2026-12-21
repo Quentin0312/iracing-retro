@@ -291,6 +291,13 @@ class LocalServer(ThreadingHTTPServer):
     # se le partagent sans erreur) : on ne le pose pas, pour qu'un port pris soit refusé.
     allow_reuse_address = sys.platform != "win32"
 
+    def handle_error(self, request, client_address) -> None:
+        # La fenêtre coupe une lecture de vidéo dès qu'on saute ailleurs ou qu'on change de page : la
+        # connexion abandonnée n'est pas une erreur du serveur et n'a rien à faire dans son journal.
+        if isinstance(sys.exc_info()[1], (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)):
+            return
+        super().handle_error(request, client_address)
+
 
 def make_server(root: Path, port: int, dist: Path = APP_DIST, **actions) -> ThreadingHTTPServer:
     """Serveur prêt à tourner (port 0 : un port libre, pour les tests).
