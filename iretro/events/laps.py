@@ -105,10 +105,12 @@ def disturbed(trace: Trace, proximity: Proximity, start_s: float, end_s: float, 
     return sum(1 for k in ks if proximity.near(k, gap_s, ref_lap_s)), len(ks)
 
 
-def laps_context(trace: Trace, race, gaps: NeighbourGaps, clear_gap_s: float) -> list[dict]:
-    """Chaque tour avec sa pression, sa part gênée et s'il s'est fait à l'air libre."""
+def laps_context(trace: Trace, race, gaps: NeighbourGaps, s) -> list[dict]:
+    """Chaque tour avec sa pression, sa part gênée et s'il s'est fait à l'air libre ; `s` : les
+    réglages de la détection (`detection.Settings`)."""
     laps = my_laps(trace, race)
-    lap_context(laps, gaps)
+    lap_context(laps, gaps, s.pressure_gap_s, s.pressure_share)
+    clear_gap_s = s.clear_air_gap_s
     proximity = Proximity(trace)
     for lap in laps:
         near, total = disturbed(trace, proximity, lap["start_s"], lap["end_s"], clear_gap_s, race.ref_lap_s)

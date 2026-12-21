@@ -62,6 +62,10 @@ class Settings:
     side_by_side_s: float = 0.1      # côte à côte : ma voisine directe à moins de 0,1 s (moins d'une longueur)…
     side_by_side_min_s: float = 0.5  # … pendant au moins 0,5 s
     clear_air_gap_s: float = 1.0     # tour à l'air libre : aucune voiture à moins de 1 s (décision du 20/12)
+    pressure_gap_s: float = 1.0      # je mets la pression / je suis sous pression : voisine directe à moins de 1 s…
+    pressure_share: float = 0.5      # … pendant au moins la moitié du tour (le tour porte la bande)
+    contested_gap_s: float = 0.5     # attaque ou défense probable : voisine directe à moins de 0,5 s dans le virage…
+    contested_loss_s: float = 0.1    # … et au moins 0,1 s perdue face à mon temps médian dans ce virage
     stands: StandSettings = field(default_factory=StandSettings)  # arrêts et action en sortie (iretro/stands.py)
 
 
@@ -807,11 +811,11 @@ def racing_gaps(trace: Trace, race: Race) -> NeighbourGaps:
     return NeighbourGaps({"t": t, "voitures": {c: {"distance": racing[c]} for c in trace.cars}}, me, race.ref_lap_s)
 
 
-def detect_contested(trace: Trace, race: Race, events: list[Event], analyse: dict | None,
+def detect_contested(trace: Trace, race: Race, s: Settings, events: list[Event], analyse: dict | None,
                      gaps: NeighbourGaps | None = None) -> list[Event]:
     """Attaque et défense probables, virage par virage (règle 4 : par moment, pas par bataille).
-    Règle de `gaps.contested_moments` (virage perdu d'au moins 0,1 s face à mon temps médian, voiture
-    à moins de 0,5 s devant ou derrière), sur les virages de l'analyse de performance : sans
+    Règle de `gaps.contested_moments` (virage perdu d'au moins contested_loss_s face à mon temps
+    médian, voiture à moins de contested_gap_s devant ou derrière), sur les virages de l'analyse de performance : sans
     analyse.json, aucune. Les virages expliqués par une de mes fautes ou un incident évité n'en sont pas."""
     if not analyse:
         return []
@@ -822,7 +826,7 @@ def detect_contested(trace: Trace, race: Race, events: list[Event], analyse: dic
     explained = [(e.start_s, e.end_s) for e in events if e.type in MY_FAULTS or (
         e.type == "avoidance" and e.my_reaction != reaction.NONE)]
     out = []
-    for m in contested_moments(analyse, gaps, explained):
+    for m in contested_moments(analyse, gaps, s.contested_gap_s, s.contested_loss_s, explained):
         attack = m["close_car"] == "ahead"
         a, b = m["start_s"], m["end_s"]
         out.append(Event("attack" if attack else "defense", a, b, (a + b) / 2, int(min(70, 40 + m["cost_s"] * 100)),
@@ -933,9 +937,9 @@ def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dic
     used_verdict = verdict.qualify_faults(trace, events, iracing_laps) or used_verdict
     events.sort(key=lambda e: (e.start_s, -e.score))
     gaps = racing_gaps(trace, race)
-    moments = detect_contested(trace, race, events, analyse, gaps) + detect_side_by_side(trace, race, s, near)
+    moments = detect_contested(trace, race, s, events, analyse, gaps) + detect_side_by_side(trace, race, s, near)
     moments.sort(key=lambda e: (e.start_s, -e.score))
     group_battles(events, moments)
-    laps = lap_view.laps_context(trace, race, gaps, s.clear_air_gap_s)
+    laps = lap_view.laps_context(trace, race, gaps, s)
     return Detection(race=race, events=events, pit_stops=stops, used_verdict=used_verdict, moments=moments,
                      laps=laps)
