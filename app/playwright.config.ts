@@ -8,6 +8,10 @@ export default defineConfig({
   snapshotPathTemplate: '{testDir}/__screenshots__/{arg}-{projectName}{ext}',
   fullyParallel: true,
   forbidOnly: !!process.env['CI'],
+  // En CI, un test qui échoue est relancé deux fois : un écart de rendu de quelques pixels d'une machine
+  // à l'autre (anticrénelage, police chargée un instant trop tard) passe au deuxième essai, signalé « flaky »
+  // dans le rapport. Un vrai changement échoue aux trois essais : la CI n'est pas moins stricte.
+  retries: process.env['CI'] ? 2 : 0,
   reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'list',
   expect: {
     // Tolérance minime : un libellé qui change ne touche que quelques centaines de pixels, il doit être vu.

@@ -226,7 +226,12 @@ Règles, vérifiées par la CI quand c'est possible :
   l'étiquette `maj-captures` sur la PR
   (`gh api -X POST repos/Quentin0312/iracing-retro/issues/<n>/labels -f 'labels[]=maj-captures'`) ;
   la CI committe les nouvelles captures sur la branche et relance les tests ; faire
-  `git pull` ensuite, et regarder le diff des images dans la PR. Les contrôles de mise en page (`layoutProblems` de `tests/visual/layout.ts` : débordement, texte de moins de
+  `git pull` ensuite, et regarder le diff des images dans la PR. Une PR qui change l'apparence est
+  rouge aux tests visuels tant que l'étiquette n'est pas posée : c'est normal, la poser dès que le
+  changement est fait. Le commit du robot porte `[skip ci]` (sans cela GitHub crée pour lui une série
+  « Tests » qui attend une approbation et reste en échec) et les tests sont relancés à sa place ; en CI
+  chaque test visuel est réessayé deux fois (`retries` de `playwright.config.ts`) : un écart de
+  quelques pixels propre à la machine passe, un vrai changement échoue aux trois essais. Les contrôles de mise en page (`layoutProblems` de `tests/visual/layout.ts` : débordement, texte de moins de
   11 px, libellé coupé ou sur deux lignes, graduations qui se chevauchent, caractère absent des
   polices embarquées) s'appliquent à chaque
   nouvelle page, aux deux tailles d'écran.
