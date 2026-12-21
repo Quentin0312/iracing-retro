@@ -8,7 +8,7 @@
 export interface PilotageDoc {
   format: 'iretro.pilotage';
   /**
-   * « majeur.mineur » ; version courante 1.0, toute 1.x se lit
+   * « majeur.mineur » ; version courante 1.1, toute 1.x se lit
    */
   version: string | number;
   race: string;
@@ -122,5 +122,117 @@ export interface PilotageDoc {
     }[];
     [k: string]: unknown | undefined;
   }[];
+  /**
+   * Mes techniques détectées, dans l'ordre du temps (depuis 1.1). null : fichier plus ancien, pas encore détectées
+   */
+  techniques?:
+    | {
+        /**
+         * Type de moment ; noms affichés : docs/format-telemetrie.md
+         */
+        kind:
+          | 'straight_braking'
+          | 'trail_braking'
+          | 'corner_braking'
+          | 'light_braking'
+          | 'clean_throttle'
+          | 'hesitant_throttle'
+          | 'lift'
+          | 'coasting'
+          | 'understeer'
+          | 'oversteer'
+          | 'spin'
+          | 'wheel_lock';
+        /**
+         * Famille : frein, accélérateur, équilibre
+         */
+        track: 'brake' | 'throttle' | 'balance';
+        lap: number;
+        /**
+         * Tronçon de l'analyse où il commence
+         */
+        corner: string | null;
+        /**
+         * Temps de session
+         */
+        start_s: number;
+        end_s: number;
+        /**
+         * Mètres depuis la ligne
+         */
+        start_m: number;
+        /**
+         * Mesures propres au type ; une mesure absente ne concerne pas ce type
+         */
+        measures: {
+          /**
+           * Pression de frein maximale du freinage
+           */
+          peak_pct?: number | null;
+          /**
+           * Temps pour y arriver
+           */
+          time_to_peak_s?: number | null;
+          /**
+           * Fois où le frein remonte pendant son relâchement
+           */
+          reapplied?: number;
+          /**
+           * Décélération tenue
+           */
+          decel_g?: number | null;
+          /**
+           * Au moins 90 % de ma décélération maximale de la course
+           */
+          at_limit?: boolean | null;
+          /**
+           * Pression au moment où la voiture commence à tourner
+           */
+          brake_at_turn_in_pct?: number | null;
+          /**
+           * Fin du frein par rapport au moment le plus chargé du virage ; négatif : avant
+           */
+          release_vs_max_load_s?: number | null;
+          /**
+           * Fois où l'accélérateur redescend pendant la reprise
+           */
+          drops?: number;
+          /**
+           * La reprise va jusqu'à la pleine charge
+           */
+          full?: boolean;
+          /**
+           * Accélérateur au plus bas
+           */
+          min_throttle_pct?: number | null;
+          /**
+           * Roues bloquées : avant gauche, avant droite, arrière gauche, arrière droite
+           */
+          wheels?: ('lf' | 'rf' | 'lr' | 'rr')[];
+          /**
+           * Écart de vitesse de la roue avec la voiture, au plus fort
+           */
+          max_slip_pct?: number | null;
+          /**
+           * Glisse de l'arrière au plus fort
+           */
+          max_rear_slip_deg?: number | null;
+          /**
+           * Ma glisse habituelle en virage sur cette course
+           */
+          usual_rear_slip_deg?: number | null;
+          /**
+           * Volant à l'opposé du virage
+           */
+          counter_steer?: boolean;
+          /**
+           * Volant en plus de mon habitude pour la même courbe
+           */
+          max_extra_steering_deg?: number | null;
+          [k: string]: unknown | undefined;
+        };
+        [k: string]: unknown | undefined;
+      }[]
+    | null;
   [k: string]: unknown | undefined;
 }

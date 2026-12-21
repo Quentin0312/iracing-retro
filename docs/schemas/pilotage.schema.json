@@ -23,7 +23,7 @@
         "string",
         "integer"
       ],
-      "description": "« majeur.mineur » ; version courante 1.0, toute 1.x se lit"
+      "description": "« majeur.mineur » ; version courante 1.1, toute 1.x se lit"
     },
     "race": {
       "type": "string"
@@ -519,6 +519,188 @@
                 "video_end_s": {
                   "type": "number"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "techniques": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "Mes techniques détectées, dans l'ordre du temps (depuis 1.1). null : fichier plus ancien, pas encore détectées",
+      "items": {
+        "type": "object",
+        "required": [
+          "kind",
+          "track",
+          "lap",
+          "corner",
+          "start_s",
+          "end_s",
+          "start_m",
+          "measures"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "straight_braking",
+              "trail_braking",
+              "corner_braking",
+              "light_braking",
+              "clean_throttle",
+              "hesitant_throttle",
+              "lift",
+              "coasting",
+              "understeer",
+              "oversteer",
+              "spin",
+              "wheel_lock"
+            ],
+            "description": "Type de moment ; noms affichés : docs/format-telemetrie.md"
+          },
+          "track": {
+            "type": "string",
+            "enum": [
+              "brake",
+              "throttle",
+              "balance"
+            ],
+            "description": "Famille : frein, accélérateur, équilibre"
+          },
+          "lap": {
+            "type": "integer"
+          },
+          "corner": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Tronçon de l'analyse où il commence"
+          },
+          "start_s": {
+            "type": "number",
+            "description": "Temps de session"
+          },
+          "end_s": {
+            "type": "number"
+          },
+          "start_m": {
+            "type": "number",
+            "description": "Mètres depuis la ligne"
+          },
+          "measures": {
+            "type": "object",
+            "description": "Mesures propres au type ; une mesure absente ne concerne pas ce type",
+            "properties": {
+              "peak_pct": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Pression de frein maximale du freinage"
+              },
+              "time_to_peak_s": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Temps pour y arriver"
+              },
+              "reapplied": {
+                "type": "integer",
+                "description": "Fois où le frein remonte pendant son relâchement"
+              },
+              "decel_g": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Décélération tenue"
+              },
+              "at_limit": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "Au moins 90 % de ma décélération maximale de la course"
+              },
+              "brake_at_turn_in_pct": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Pression au moment où la voiture commence à tourner"
+              },
+              "release_vs_max_load_s": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Fin du frein par rapport au moment le plus chargé du virage ; négatif : avant"
+              },
+              "drops": {
+                "type": "integer",
+                "description": "Fois où l'accélérateur redescend pendant la reprise"
+              },
+              "full": {
+                "type": "boolean",
+                "description": "La reprise va jusqu'à la pleine charge"
+              },
+              "min_throttle_pct": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Accélérateur au plus bas"
+              },
+              "wheels": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "lf",
+                    "rf",
+                    "lr",
+                    "rr"
+                  ]
+                },
+                "description": "Roues bloquées : avant gauche, avant droite, arrière gauche, arrière droite"
+              },
+              "max_slip_pct": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Écart de vitesse de la roue avec la voiture, au plus fort"
+              },
+              "max_rear_slip_deg": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Glisse de l'arrière au plus fort"
+              },
+              "usual_rear_slip_deg": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Ma glisse habituelle en virage sur cette course"
+              },
+              "counter_steer": {
+                "type": "boolean",
+                "description": "Volant à l'opposé du virage"
+              },
+              "max_extra_steering_deg": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Volant en plus de mon habitude pour la même courbe"
               }
             }
           }
