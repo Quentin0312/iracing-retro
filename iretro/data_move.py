@@ -24,6 +24,7 @@ import hashlib
 import json
 import os
 import shutil
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -35,6 +36,7 @@ from .config import SETTINGS_DIR_NAME, ErreurConfig, config, write_setting
 
 FOLDER_NAME = SETTINGS_DIR_NAME          # le dossier des données s'appelle toujours iRacingRetro
 NOTE_NAME = "deplacement.json"
+BUSY_NAME = "deplacement.verrou"         # tenu par le processus qui déplace (ou reprend), voir _Busy
 MARKER = ".copie-en-cours"               # dans le nouveau dossier tant que la copie n'est pas la bonne
 CHUNK = 8 << 20
 MARGIN_BYTES = 1 << 30                   # place gardée libre sur le nouveau disque
@@ -150,12 +152,48 @@ def note_path() -> Path:
     return fichier.parent / NOTE_NAME
 
 
+class _Busy:
+    """Un seul processus à la fois déplace ou reprend : un second serveur lancé pendant une copie ne doit
+    pas la prendre pour un déplacement coupé. Verrou du système sur un fichier, rendu par Windows ou Linux
+    dès que le processus disparaît, même tué ; un numéro de processus, lui, peut être redonné à un autre."""
+
+    def __init__(self):
+        self.path = note_path().with_name(BUSY_NAME)
+        self.file = open(self.path, "a+b")
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+                self.file.seek(0)
+                msvcrt.locking(self.file.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self.file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            self.file.close()
+            raise MoveError("Un déplacement est déjà en cours.") from None
+
+    def release(self) -> None:
+        self.file.close()
+        try:
+            self.path.unlink(missing_ok=True)
+        except OSError:
+            pass                             # repris à l'instant par un autre processus
+
+
+def _folder_id(folder: Path) -> int | None:
+    """Le numéro du dossier sur son disque : il le garde quand on le renomme."""
+    try:
+        return folder.stat().st_ino or None
+    except OSError:
+        return None
+
+
 def _write_note(plan: Plan, phase: str) -> None:
     path = note_path()
     tmp = path.with_suffix(".tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({"phase": phase, "source": str(plan.source), "target": str(plan.target), "at_ns": time.time_ns(),
-                   "pid": os.getpid()}, f)
+                   "pid": os.getpid(), "folder_id": _folder_id(plan.source)}, f)
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp, path)
@@ -175,16 +213,16 @@ def _in_use(folder: Path) -> bool:
     return config().sorties.resolve() == folder.resolve()
 
 
-def _empty_old(source: Path, copied: Callable[[str, tuple[int, int]], bool]) -> list[str]:
+def _empty_old(source: Path, target: Path, copied: Callable[[str, tuple[int, int]], bool]) -> list[str]:
     """Vide l'ancien dossier après le changement de réglage. Un fichier que `copied(chemin, (taille, date))`
-    ne reconnaît pas (modifié ou ajouté depuis) reste. Rend ce qui n'a pas été supprimé."""
+    ne reconnaît pas (modifié ou ajouté depuis), ou absent du nouveau dossier, reste. Rend ce qui n'a pas été supprimé."""
     left = []
     for rel, stat in inventory(source).items():
-        if not copied(rel, stat):
-            left.append(rel)
-            continue
         try:
-            (source / rel).unlink()
+            if not copied(rel, stat) or (target / rel).stat().st_size != stat[0]:
+                left.append(rel)
+            else:
+                (source / rel).unlink()
         except OSError:
             left.append(rel)
     return left
@@ -212,15 +250,22 @@ def _drop_dead_lock(source: Path, pid: int) -> None:
 
 def recover(say: Callable[[str], None] = print) -> None:
     """Termine ou annule un déplacement coupé. Appelé au démarrage du serveur, avant de lire les données."""
+    busy = None
     try:
         note = note_path()
         if not note.is_file():
             return
+        try:
+            busy = _Busy()
+        except MoveError:
+            return say("Déplacement en cours dans une autre fenêtre de l'appli : laissé tranquille.")
         doc = json.loads(note.read_text(encoding="utf-8"))
         source, target, at_ns = Path(doc["source"]), Path(doc["target"]), int(doc["at_ns"])
         if doc["phase"] == "rename":
-            # Le nouveau dossier n'existait pas, ou vide : s'il est rempli, le renommage a eu lieu.
-            if target.is_dir() and any(target.iterdir()):
+            # Le renommage a eu lieu si le nouveau dossier est l'ancien (même numéro), ou si l'ancien n'existe
+            # plus. Un dossier rempli ne prouve rien : un autre programme a pu y écrire.
+            same = doc.get("folder_id") is not None and _folder_id(target) == doc["folder_id"]
+            if target.is_dir() and (same or not source.exists()):
                 if not _in_use(target):
                     _switch(target)
                 _drop_dead_lock(target, doc["pid"])
@@ -230,7 +275,7 @@ def recover(say: Callable[[str], None] = print) -> None:
         elif _in_use(target):
             (target / MARKER).unlink(missing_ok=True)
             if source.is_dir():
-                _empty_old(source, lambda rel, stat: stat[1] <= at_ns and (target / rel).exists())
+                _empty_old(source, target, lambda rel, stat: stat[1] <= at_ns)
                 _drop_dead_lock(source, doc["pid"])
                 _prune(source)
             say(f"Déplacement terminé : {target}")
@@ -241,6 +286,9 @@ def recover(say: Callable[[str], None] = print) -> None:
         note.unlink()
     except (OSError, ValueError, KeyError, TypeError, MoveError, ErreurConfig) as e:
         say(f"Reprise du déplacement impossible, nouvel essai au prochain démarrage : {e}")
+    finally:
+        if busy is not None:
+            busy.release()
 
 
 # ---------------------------------------------------------------- le déplacement
@@ -256,6 +304,7 @@ class Mover:
         self._cancel = threading.Event()
         self._thread: threading.Thread | None = None
         self._plan: Plan | None = None
+        self._busy: _Busy | None = None
         self._phase = "copy"
         self._done = self._total = 0
         self.error: str | None = None      # pourquoi le dernier déplacement n'a pas abouti
@@ -279,6 +328,13 @@ class Mover:
         folder = Path(chosen.strip())
         if not chosen.strip() or not folder.is_absolute():
             raise MoveError("Choisis un dossier avec son chemin complet.")
+        try:
+            return self._plan_for(source, folder)
+        except OSError as e:
+            raise MoveError(f"Le dossier ne se lit pas : {e}") from e
+
+    @staticmethod
+    def _plan_for(source: Path, folder: Path) -> Plan:
         if not folder.is_dir():
             raise MoveError(f"Ce dossier n'existe pas : {folder}")
         target = target_for(folder.resolve())
@@ -288,12 +344,9 @@ class Mover:
             raise MoveError("Choisis un dossier en dehors du dossier actuel.")
         if target.exists() and (not target.is_dir() or any(target.iterdir())):
             raise MoveError(f"Il y a déjà des fichiers dans {target}.")
-        try:
-            size = sum(s for s, _ in inventory(source).values()) if source.is_dir() else 0
-            same = _same_disk(source, target)
-            free = shutil.disk_usage(_existing(target)).free
-        except OSError as e:
-            raise MoveError(f"Le dossier ne se lit pas : {e}") from e
+        size = sum(s for s, _ in inventory(source).values()) if source.is_dir() else 0
+        same = _same_disk(source, target)
+        free = shutil.disk_usage(_existing(target)).free
         if not same and free < size + MARGIN_BYTES:
             raise MoveError(f"Pas assez de place : il faut {_gb(size + MARGIN_BYTES)} Go, il en reste {_gb(free)}.")
         return Plan(source, target, size, same)
@@ -312,6 +365,11 @@ class Mover:
                 raise MoveError("Une analyse est en cours : attends la fin, puis recommence.") from None
             except OSError as e:
                 raise MoveError(f"Le dossier actuel ne s'écrit pas : {e}") from e
+            try:
+                self._busy = _Busy()
+            except (MoveError, OSError):
+                lock.__exit__(None, None, None)
+                raise MoveError("Un déplacement est déjà en cours.") from None
             self._cancel.clear()
             self.error, self._plan, self._phase = None, plan, "copy"
             self._done, self._total = 0, 2 * plan.size_bytes
@@ -349,18 +407,20 @@ class Mover:
                     _prune(plan.source)
             except (OSError, ErreurConfig):
                 pass
+            if self._busy is not None:
+                self._busy.release()
             with self._lock:
                 self.error = error
-                self._thread = None
+                self._thread, self._busy = None, None
 
     def _rename(self, plan: Plan, lock: batch_state.Lock) -> None:
         self._set("finish")
         self.release()
         try:
             _write_note(plan, "rename")
-            if plan.target.exists():
-                plan.target.rmdir()          # vide, vérifié ; sous Windows il ne doit pas exister
             try:
+                if plan.target.exists():
+                    plan.target.rmdir()      # vide, vérifié ; sous Windows il ne doit pas exister
                 _rename_folder(plan.source, plan.target)
             except BaseException:
                 note_path().unlink(missing_ok=True)
@@ -432,7 +492,7 @@ class Mover:
             raise
         self.attach(target)
         (target / MARKER).unlink(missing_ok=True)
-        left = _empty_old(source, lambda rel, stat: copied.get(rel) == stat)
+        left = _empty_old(source, target, lambda rel, stat: copied.get(rel) == stat)
         note_path().unlink(missing_ok=True)
         if not left:
             return None

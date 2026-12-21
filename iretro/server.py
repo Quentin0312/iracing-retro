@@ -45,7 +45,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from . import analyses_actions, analyses_view, data_move, race_view, settings_view, week_view
-from .config import REPO_DIR, config
+from .config import REPO_DIR, ErreurConfig, config
 from .formats import INDEX, FormatError, dumps
 from .version import app_version, code_version
 
@@ -146,7 +146,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self._error(503, f"État des analyses illisible : {e}")
                 return self._json(view)
             if path == "/api/settings":
-                return self._settings()
+                try:
+                    view = self._settings_view()
+                except (OSError, ErreurConfig) as e:   # config.toml mal écrit à la main, disque absent
+                    return self._error(503, f"Réglages illisibles : {e}")
+                return self._json(view)
             if path == "/api/weeks":
                 return self._json(week_view.listing(self.root))
             if path.startswith("/api/weeks/"):
@@ -194,7 +198,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._error(400, "demande illisible")
             if path == "/api/settings/move/cancel":
                 self.mover.cancel()
-                return self._settings()
+                return self._json(self._settings_view())
             if self.mover.active:
                 return self._error(409, "Tes données sont en cours de déplacement.")
             try:
@@ -210,7 +214,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(self._analyses())
                 if path == "/api/settings":
                     settings_view.save(self.root, body)
-                    return self._settings()
+                    return self._json(self._settings_view())
                 if path == "/api/settings/move/check":
                     plan = self.mover.plan(self.root, str(body.get("folder") or ""))
                     return self._json({"target": str(plan.target), "size_gb": round(plan.size_bytes / 1e9, 1), "same_disk": plan.same_disk})
@@ -218,12 +222,14 @@ class Handler(BaseHTTPRequestHandler):
                     if settings_view.data_locked(config(), self.root):
                         raise data_move.MoveError("Ce dossier est imposé au lancement de l'appli.")
                     self.mover.start(self.root, str(body.get("folder") or ""))
-                    return self._settings()
+                    return self._json(self._settings_view())
             except analyses_actions.ActionError as e:
                 return self._error(e.status, str(e))
             except (settings_view.SettingError, data_move.MoveError) as e:
                 return self._error(422, str(e))
             return self._error(404, "adresse inconnue")
+        except ErreurConfig as e:
+            return self._error(422, f"Réglages illisibles : {e}")
         except (BrokenPipeError, ConnectionResetError):
             pass
 
@@ -231,8 +237,8 @@ class Handler(BaseHTTPRequestHandler):
         return analyses_view.build(self.root, replays=self.list_replays(), moving=self.mover.active,
                                    can_run=analyses_actions.can_run() if self.runnable is None else self.runnable)
 
-    def _settings(self):
-        self._json(settings_view.build(self.root, self.mover.state(), self.mover.error))
+    def _settings_view(self) -> dict:
+        return settings_view.build(self.root, self.mover.state(), self.mover.error)
 
     def _race(self, race_id: str):
         folder = self.root / "courses" / race_id

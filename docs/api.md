@@ -94,7 +94,8 @@ de l'ancien dossier. Le verrou du lot est tenu pendant ce temps : aucune analyse
 
 Coupé en route (appli fermée, courant), le serveur termine ou annule au démarrage suivant, d'après la
 note `deplacement.json` posée à côté de `config.toml` ; `tests/test_data_move.py` coupe le processus à
-chaque opération sur les fichiers. Seul instant où le réglage peut désigner un dossier absent : sur le
+chaque opération sur les fichiers. Un second serveur lancé pendant une copie n'y touche pas : le
+processus qui déplace tient un verrou du système (`deplacement.verrou`). Seul instant où le réglage peut désigner un dossier absent : sur le
 même disque, entre le renommage et l'écriture du réglage ; les données sont alors entières dans le
 nouveau dossier et le serveur corrige le réglage à son démarrage.
 

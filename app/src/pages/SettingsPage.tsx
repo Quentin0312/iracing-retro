@@ -46,7 +46,7 @@ export function SettingsPage() {
         ) : resource.kind === 'offline' ? (
           <EmptyState title="L’appli ne trouve pas ses données.">Ferme l’appli et relance-la.</EmptyState>
         ) : (
-          <EmptyState title="Les réglages ne se lisent pas." />
+          <EmptyState title="Les réglages ne se lisent pas.">{resource.message}</EmptyState>
         )}
       </>
     );

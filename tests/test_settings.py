@@ -213,3 +213,11 @@ def test_pendant_un_deplacement_rien_d_autre_ne_se_lance(api, tmp_path, monkeypa
     finish.set()
     mover.wait(20)
     assert api("/api/settings")[1]["move"] is None
+
+
+def test_config_mal_ecrit_a_la_main_se_dit_en_clair(api):
+    cf.config().fichier.write_text("[capture\n", encoding="utf-8")
+    cf._cache.clear()
+    status, body = api("/api/settings")
+    assert status == 503 and "Réglages illisibles" in body["error"]
+    assert api("/api/settings", {"id": "frame_rate", "value": 30})[0] == 422

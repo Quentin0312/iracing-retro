@@ -279,3 +279,59 @@ def test_reprise_garde_ce_qui_a_ete_ecrit_apres_dans_l_ancien_dossier(place):
     (source / "nouveau.txt").write_text("écrit après")
     recover(lambda m: None)
     assert content(source) == {"nouveau.txt": "écrit après".encode()} and content(target) == FILES
+
+
+def test_un_second_serveur_ne_touche_pas_a_un_deplacement_en_cours(place, monkeypatch):
+    source, chosen = place
+    other_disk(monkeypatch)
+    said, real = [], data_move._hash
+
+    def spy(path, tick):
+        if not said:
+            recover(said.append)             # un autre serveur démarre pendant le contrôle de la copie
+        return real(path, tick)
+    monkeypatch.setattr(data_move, "_hash", spy)
+    mover = Mover()
+    mover.start(source, str(chosen))
+    mover.wait(30)
+    assert mover.error is None and "en cours" in said[0]
+    moved(source, chosen)
+    assert not data_move.note_path().with_name(data_move.BUSY_NAME).exists()
+
+
+def test_un_dossier_rempli_par_un_autre_n_est_pas_pris_pour_le_renommage(place):
+    source, chosen = place
+    target = chosen / "iRacingRetro"
+    data_move._write_note(data_move.Plan(source, target, 0, True), "rename")
+    target.mkdir()
+    (target / "autre.txt").write_text("pas à nous")
+    recover(lambda m: None)
+    assert cf.config().sorties == source and content(source) == FILES
+    assert content(target) == {"autre.txt": "pas à nous".encode()} and not data_move.note_path().exists()
+
+
+def test_dossier_choisi_pris_au_dernier_moment(place, monkeypatch):
+    """Le dossier vide ne se retire pas : refusé, sans laisser de note."""
+    source, chosen = place
+    target = chosen / "iRacingRetro"
+    target.mkdir()
+    real = data_move._write_note
+
+    def filled(plan, phase):
+        real(plan, phase)
+        (target / "autre.txt").write_text("x")
+    monkeypatch.setattr(data_move, "_write_note", filled)
+    mover = Mover()
+    mover.start(source, str(chosen))
+    mover.wait(30)
+    assert mover.error and cf.config().sorties == source and content(source) == FILES
+    assert not data_move.note_path().exists()
+
+
+def test_un_fichier_absent_du_nouveau_dossier_n_est_jamais_supprime(tmp_path):
+    source, target = tmp_path / "a", tmp_path / "b"
+    source.mkdir()
+    target.mkdir()
+    (source / "video.mp4").write_bytes(b"x")
+    assert data_move._empty_old(source, target, lambda rel, stat: True) == ["video.mp4"]
+    assert (source / "video.mp4").exists()

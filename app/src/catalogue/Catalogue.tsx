@@ -519,7 +519,7 @@ export function Catalogue() {
             <AppVersion version="0.1.57" next="0.1.58" onUpdate={() => undefined} />
           </Card>
           <Card title="Pendant une analyse" level={3}>
-            <AppVersion version="0.1.57" next="0.1.58" blocked onUpdate={() => undefined} />
+            <AppVersion version="0.1.57" next="0.1.58" blocked="analysis" onUpdate={() => undefined} />
           </Card>
         </Grid>
       </Section>
