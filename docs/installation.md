@@ -112,16 +112,36 @@ installation seulement (« Informations complémentaires » puis « Exécuter qu
 un certificat) attend un éventuel partage. La désinstallation laisse réglages, données et vidéos
 (`deleteAppDataOnUninstall: false`, et rien de tout cela n'est dans le dossier d'installation).
 
-## 4. Mises à jour et versions (à venir)
+## 4. Mises à jour et versions
 
-- **Une version par fusion dans main** (choix de Quentin du 21/12) : la CI construit l'installateur
-  et le publie dans une release GitHub, numérotée `<majeur>.<mineur>.<nombre de commits de main>`
-  (toujours croissant, retrouvable depuis le commit).
-- L'appli (electron-updater, releases lues sans jeton) cherche une nouvelle version au démarrage
-  puis régulièrement, la télécharge en arrière-plan (seulement les morceaux changés), et **ne
-  l'installe que sur un clic de Quentin** : pour rester sur une version stable, il suffit de ne pas
-  cliquer. Jamais pendant une analyse (les fichiers du Python embarqué seraient en cours d'usage).
-- La version installée s'affiche dans l'appli. Les anciennes versions restent téléchargeables sur
-  la page des releases, pour revenir en arrière.
-- Les réglages et données étant hors du dossier d'installation, une mise à jour ne les touche pas ;
-  la tâche de nuit pointe vers `…\resources\runtime\python\python.exe`, chemin qui ne change pas.
+**Publication** (`.github/workflows/publication.yml`) : chaque fusion dans main publie une version
+(choix de Quentin du 21/12 : avec un seul utilisateur, pas de canal « stable » à part ; pour rester
+sur une version, il suffit de ne pas mettre à jour).
+
+- Numéro : `<majeur>.<mineur>` de `app/package.json`, puis le nombre de commits de main
+  (`0.1.57`) : toujours croissant, retrouvable depuis le commit. Il est écrit dans `package.json`
+  (donc dans l'appli et `latest.yml`) et dans `build.json` (donc pour `iretro.version`).
+- La CI construit le runtime et l'installateur sous Windows et crée la release `v<version>` sur
+  le commit fusionné, avec l'installateur, son `.blockmap` et `latest.yml`, et des notes de
+  version tirées des titres des PR fusionnées depuis la précédente.
+- Rien n'est publié si seuls des `.md` ont changé depuis la dernière version.
+- Les anciennes versions restent sur la page des releases : pour revenir en arrière, réinstaller
+  l'une d'elles (les réglages et données ne bougent pas).
+
+**Dans l'appli** (`app/electron/updates.ts`, electron-updater, releases lues sans jeton) :
+
+- elle cherche une nouvelle version au démarrage puis toutes les 4 h, et la télécharge en
+  arrière-plan (seulement les morceaux changés, grâce au `.blockmap`) ;
+- elle **ne l'installe que sur demande** (`autoInstallOnAppQuit: false`) : l'interface lit l'état
+  (`window.iretro.updates.state()` et `onChange`, `electron/preload.cts`) et demande l'installation
+  (`install()`) ; l'appli s'arrête, l'installateur passe en silence et la relance ;
+- l'installation est **refusée pendant une analyse** (`running` de `GET /api/analyses`, qui voit
+  aussi l'analyse de nuit) : l'installateur remplacerait le Python embarqué qu'elle utilise ;
+- depuis le dépôt (appli non installée), rien n'est cherché.
+
+Une mise à jour remplace seulement le dossier d'installation : réglages, données, vidéos et cache de
+la fenêtre sont ailleurs. La tâche de nuit pointe vers `…\resources\runtime\python\python.exe`,
+chemin qui ne change pas d'une version à l'autre.
+
+L'endroit de l'interface où apparaissent la version et le bouton de mise à jour se valide avec
+Quentin avant d'être construit (expérience visible).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { locateServer, parseReadyLine, serverArgs } from './server';
+import { analysisRunning, locateServer, parseReadyLine, serverArgs } from './server';
 
 describe('locateServer', () => {
   const base = { resourcesPath: 'R', repoDir: 'D', env: {}, exists: () => false };
@@ -40,5 +40,14 @@ describe('parseReadyLine', () => {
     expect(parseReadyLine('{"ready": false, "port": 1, "url": "x"}')).toBeNull();
     expect(parseReadyLine('[1, 2]')).toBeNull();
     expect(parseReadyLine('null')).toBeNull();
+  });
+});
+
+describe('analysisRunning', () => {
+  it("lit la vue Analyses du serveur : une analyse en cours bloque l'installation d'une mise à jour", () => {
+    expect(analysisRunning({ running: { id: 'course' }, queue: [] })).toBe(true);
+    expect(analysisRunning({ running: null, queue: [] })).toBe(false);
+    expect(analysisRunning({})).toBe(false);
+    expect(analysisRunning(null)).toBe(false);
   });
 });

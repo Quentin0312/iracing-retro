@@ -113,3 +113,8 @@ export function startServer(location: ServerLocation, parentPid: number, timeout
 export function stopServer(server: RunningServer | null): void {
   if (server && server.process.exitCode === null && !server.process.killed) server.process.kill();
 }
+
+/** Vrai si la vue « Analyses » du serveur (GET /api/analyses) montre une analyse en cours. */
+export function analysisRunning(view: unknown): boolean {
+  return typeof view === 'object' && view !== null && (view as { running?: unknown }).running != null;
+}
