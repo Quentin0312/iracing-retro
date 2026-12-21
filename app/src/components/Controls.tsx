@@ -112,3 +112,27 @@ export function Checkbox({ label, checked, onChange, disabled = false }: Checkbo
     </label>
   );
 }
+
+export interface TextFieldProps {
+  /** Ce qu'il faut écrire, en une ligne (la question de la confirmation). */
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}
+
+/** Champ de texte d'une ligne avec son libellé au-dessus, comme `Select`. */
+export function TextField({ label, value, onChange }: TextFieldProps) {
+  return (
+    <label className={styles.selectLabel}>
+      {label}
+      <input
+        type="text"
+        className={styles.input}
+        value={value}
+        autoComplete="off"
+        spellCheck={false}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </label>
+  );
+}

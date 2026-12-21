@@ -367,3 +367,57 @@ def test_arreter_pose_la_demande_et_la_vue_le_dit(root):
 def test_serveur_arrete(live):
     base, _, _ = live
     assert call(f"{base}/api/analyses/stop", {}, JSON)[0] == 409
+
+
+# ---------------------------------------------------------------- tout supprimer
+def test_reponse_hamilton_sans_casse_ni_espaces():
+    for answer in ("Hamilton", " hamilton ", "HAMILTON", "Ham ilton", "Lewis Hamilton"):
+        assert analyses_actions.answer_ok(answer), answer
+    for answer in ("Verstappen", "", None, 44, "hamiltonn"):
+        assert not analyses_actions.answer_ok(answer), answer
+
+
+def filled(root: Path) -> None:
+    """iRacingRetro/ après quelques analyses."""
+    for rel in ("courses/rf_1600_oulton_park7/clips/clip_01.mp4", "videos/rf_1600_oulton_park7.mp4", "semaines/s/semaine.json",
+                "circuits/123/decoupage.json", "logs/lot.log", "diagnostics/d.txt", "replays/rf_1600_oulton_park7.rpy",
+                "etat/son.json", "lot/journal.log", "autre/a-moi.txt"):
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text("x", encoding="utf-8")
+    write_json(root / "lot" / "analysis_settings.json", {"format": ANALYSIS_SETTINGS.name, "version": ANALYSIS_SETTINGS.version,
+                                                          "nightly": True, "time": "01:00", "shutdown": False})
+    etat(root, **{"rf_1600_oulton_park7.rpy": {"statut": "fait", "essais": 1, "dernier_essai": "2026-12-18T23:00:00"},
+                  "rf_1600_oulton_park8.rpy": {"statut": "abandonne", "essais": 3, "dernier_essai": "2026-12-20T00:10:00"}})
+
+
+def test_tout_supprimer_vide_les_donnees_et_garde_reglages_et_replays(root):
+    filled(root)
+    with pytest.raises(analyses_actions.ActionError, match="bonne réponse") as e:
+        analyses_actions.reset(root, {"answer": "Verstappen"})
+    assert e.value.status == 422 and (root / "courses").exists()
+
+    assert analyses_actions.reset(root, {"answer": "hamilton"}) == {"reset": True}
+    for name in ("courses", "videos", "semaines", "circuits", "logs", "diagnostics"):
+        assert not (root / name).exists(), name
+    assert not (root / "lot" / "journal.log").exists() and not (root / "lot" / "lot.verrou").exists()
+    assert (root / "replays" / "rf_1600_oulton_park7.rpy").exists()
+    assert (root / "etat" / "son.json").exists() and (root / "autre" / "a-moi.txt").exists()   # pas à l'outil, ou son fonctionnement
+    assert ANALYSIS_SETTINGS.read(root / "lot")["nightly"] is True
+    view = valid(analyses_view.build(root, NOW, replays=[("rf_1600_oulton_park7.rpy", stamp(18, 19)), *REPLAYS], free_bytes=10**12))
+    assert view["history"] == []
+    assert [q["id"] for q in view["queue"]] == ["rf_1600_oulton_park7", "rf_1600_oulton_park8", "rf_1600_oulton_park9"]
+
+
+def test_tout_supprimer_refuse_pendant_une_analyse(root):
+    filled(root)
+    (root / "lot" / "lot.verrou").write_text(str(os.getpid()))
+    with pytest.raises(analyses_actions.ActionError, match="en cours") as e:
+        analyses_actions.reset(root, {"answer": "Hamilton"})
+    assert e.value.status == 409 and (root / "courses").exists() and (root / "lot" / "lot.verrou").exists()
+
+
+def test_serveur_tout_supprimer(live):
+    base, _, _ = live
+    assert call(f"{base}/api/analyses/reset", {"answer": "Verstappen"}, JSON)[0] == 422
+    assert call(f"{base}/api/analyses/reset", {"answer": "Hamilton"}, {"Content-Type": "text/plain"})[0] == 403
+    assert call(f"{base}/api/analyses/reset", {"answer": "Hamilton"}, JSON) == (200, {"reset": True})
