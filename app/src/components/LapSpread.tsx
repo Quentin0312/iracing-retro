@@ -39,8 +39,6 @@ const MARGIN = { left: 28, right: 28, top: 22, bottom: 24 }; // en haut : la pla
 const RADIUS = 5;
 const ROW = 12; // décalage vertical entre deux points empilés
 const PLOT = 54; // hauteur de la zone des points
-const OFF_SCALE = 156; // largeur de la zone « hors échelle », à droite de la coupure
-const OFF_ROW = 16; // hauteur d'un tour hors échelle : son point, et son temps à côté
 const VALUE_CHAR = 7.2; // largeur d'un caractère d'une valeur (police à chasse fixe, petite taille)
 
 /** Les valeurs tiennent côte à côte sous leurs points, sans se toucher. */
@@ -76,17 +74,15 @@ export function LapSpread({ laps, theoretical = null, band = 0.3, format, label,
   // Peu de graduations, toujours le même nombre : les temps sont écrits sur les points.
   const axis = linearAxis(values, (v) => format(v, 1), { tickCount: 3 });
   const x0 = MARGIN.left;
-  const x1 = Math.max(x0 + 1, width - MARGIN.right - (slow.length > 0 ? OFF_SCALE : 0));
-  const offX = x1 + 30; // les points hors échelle, après la coupure de l'axe
+  const x1 = Math.max(x0 + 1, width - MARGIN.right - 0);
   const px = (v: number) => position(v, axis.domain, [x0, x1]);
   const rows = stackDots(kept.map((lap) => px(lap.time)), 2 * RADIUS + 2);
   const depth = Math.max(0, ...rows);
-  const plot = Math.max(PLOT + depth * ROW, slow.length * OFF_ROW + 12);
+  const plot = PLOT + depth * ROW;
   const base = MARGIN.top + plot / 2 + (depth * ROW) / 2;
   const height = MARGIN.top + plot + MARGIN.bottom;
   const onScale = kept.map((lap, i) => ({ ...lap, x: px(lap.time), y: base - (rows[i] ?? 0) * ROW }));
-  const offScale = slow.map((lap, i) => ({ ...lap, x: offX, y: (slow.length === 1 ? base : MARGIN.top + plot / 2) + (i - (slow.length - 1) / 2) * OFF_ROW }));
-  const dots = [...onScale, ...offScale];
+  const dots = [...onScale];
   const current = dots.find((dot) => dot.n === active) ?? null;
   // Chaque point de l'échelle porte son temps, le tour théorique compris, de gauche à droite.
   const written = [
@@ -170,28 +166,11 @@ export function LapSpread({ laps, theoretical = null, band = 0.3, format, label,
                 {w.text}
               </text>
             ))}
-          {slow.length > 0 && (
-            <g>
-              <path
-                className={styles.break}
-                d={`M${x1 + 8} ${height - MARGIN.bottom + 4}l6 -${plot + 8}M${x1 + 13} ${height - MARGIN.bottom + 4}l6 -${plot + 8}`}
-              />
-              <text className={styles.offName} x={offX + 12} y={height - 6}>
-                plus lent, hors échelle
-              </text>
-              {offScale.map((dot) => (
-                <text key={dot.n} className={styles.value} x={dot.x + 12} y={dot.y + 4}>
-                  <tspan className={styles.offName}>tour {dot.n}</tspan>
-                  <tspan x={dot.x + 62}>{format(dot.time, 3)}</tspan>
-                </text>
-              ))}
-            </g>
-          )}
           <rect
             className={styles.hit}
             x={x0}
             y={0}
-            width={Math.max(1, (slow.length > 0 ? width : x1) - x0)}
+            width={Math.max(1, x1 - x0)}
             height={height}
             onPointerMove={onPointerMove}
             onPointerLeave={() => setActive(null)}
@@ -218,6 +197,18 @@ export function LapSpread({ laps, theoretical = null, band = 0.3, format, label,
         {mean !== null && <li>Moyenne : {format(mean, 3)}</li>}
       </ul>
     </div>
+      {slow.length > 0 && (
+        <div className={styles.axisTitle} style={{ display: 'flex', gap: '4px 16px', flexWrap: 'wrap' }}>
+          <span>{slow.length > 1 ? 'Plus lents, hors échelle :' : 'Plus lent, hors échelle :'}</span>
+          {[...slow].sort((a, b) => a.n - b.n).map((lap) => (
+            <span key={lap.n} style={{ display: 'inline-flex', gap: 6, alignItems: 'center', whiteSpace: 'nowrap' }}>
+              <svg width={12} height={12}><circle className={lap.clean === false ? styles.disturbed : styles.dot} cx={6} cy={6} r={5} /></svg>
+              tour {lap.n}
+              <svg width={62} height={14}><text className={styles.value} x={0} y={11}>{format(lap.time, 3)}</text></svg>
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
