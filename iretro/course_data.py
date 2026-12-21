@@ -38,7 +38,7 @@ from . import circuit as circuit_mod
 from . import compat, iracing_laps
 from .common import DATA_DIR, REPO_DIR
 from .formats import (ANALYSE, CIRCUIT, COURSE, EVENTS, FULL_RACE, INDEX, IRACING_LAPS, MOMENTS, MY_FAULTS, POSITIONS,
-                      TELEMETRY, TRACE, passage, read_json)
+                      REPLAY_ARCHIVE, TELEMETRY, TRACE, passage, read_json)
 from .trace import OFF_TRACK, Trace, from_rows, race_rows, read_raw, session_drivers
 
 # Noms de fichiers et versions : iretro.formats (le contrat entre les briques).
@@ -584,7 +584,7 @@ def build(folder: Path) -> tuple[dict, dict, dict | None]:
     # captures.json : fichier de la chaîne de capture, pas encore versionné (voir docs/formats.md)
     captures = read_json(folder / "clips" / "captures.json") or {}
     full_race = FULL_RACE.read(folder)
-    replay = read_json(folder / "replay.json")
+    replay = REPLAY_ARCHIVE.read(folder)
 
     # carte du circuit
     circ = None

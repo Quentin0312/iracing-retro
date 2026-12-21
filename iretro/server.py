@@ -88,10 +88,10 @@ class Handler(BaseHTTPRequestHandler):
     cache = _Cache()
     # Ce que la page Analyses utilise ; remplacés par les tests pour ne rien lancer.
     list_replays = staticmethod(lambda: _replay_files())
-    spawn = staticmethod(analyses_actions._spawn)
+    spawn = staticmethod(analyses_actions.spawn)
     apply_schedule = None
     runnable = None   # None : seul Windows lance une analyse
-    sim_open = None   # None : iRacing est-il ouvert ? (lot.sim_ouvert)
+    sim_open = None   # None : iRacing est-il ouvert ? (analyses_actions.iracing_open)
 
     def log_message(self, format, *args):  # noqa: A002 - signature imposée
         pass  # pas de bruit dans la console à chaque vidéo demandée

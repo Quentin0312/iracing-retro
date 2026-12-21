@@ -19,8 +19,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+from .formats import COMPRESSED_SUFFIX, segment_compressed
 
-SUFFIXE = "-hevc"
+SUFFIXE = COMPRESSED_SUFFIX
 TOLERANCE_DUREE_S = 1.0
 CQ_NVENC = "24"          # qualité constante : plus petit = meilleur et plus lourd
 CRF_X265 = "23"
@@ -39,7 +40,7 @@ def nom_compresse(p: Path) -> Path:
 
 
 def deja_compresse(seg: dict) -> bool:
-    return Path(seg["fichier"]).stem.endswith(SUFFIXE) or seg.get("compresse") is True
+    return segment_compressed(seg)
 
 
 def duree_ok(a: float, b: float) -> bool:

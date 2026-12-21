@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from iretro import analyses_actions, analyses_view, lot, planification, server
+from iretro import analyses_actions, analyses_view, batch_state, planification, server
 from iretro.formats import ANALYSIS_SETTINGS, INDEX, write_json
 
 NOW = datetime(2026, 12, 20, 21, 0, 0)
@@ -42,7 +42,7 @@ def root(tmp_path) -> Path:
 
 
 def etat(root: Path, **replays) -> None:
-    lot.sauver_etat(root / "lot" / "etat.json", {"version": 1, "dernier_lot": "2026-12-19T00:30:00", "replays": replays})
+    batch_state.save_state(root / "lot" / "etat.json", {"version": 1, "dernier_lot": "2026-12-19T00:30:00", "replays": replays})
 
 
 REPLAYS = [("rf_1600_oulton_park8.rpy", stamp(20, 19, 20)), ("rf_1600_oulton_park9.rpy", stamp(20, 20, 5))]
@@ -313,8 +313,8 @@ def test_course_deja_filmee_ne_demande_que_quelques_minutes(root, monkeypatch):
     folder = root / "courses" / "rf_1600_oulton_park8"
     folder.mkdir()
     (folder / "moments.json").write_text("{}")
-    monkeypatch.setattr(lot, "course_filmee", lambda d: True)
-    monkeypatch.setattr(lot, "a_compresser", lambda d: False)
+    monkeypatch.setattr(analyses_view, "is_filmed", lambda d: True)
+    monkeypatch.setattr(analyses_view, "needs_compression", lambda d: False)
     view = valid(analyses_view.build(root, NOW, replays=REPLAYS, free_bytes=10**12))
     assert view["running"]["ready_at"] == "2026-12-20T21:01:00"      # 3 min, pas les 35 d'une analyse complète
     assert 0.5 < view["running"]["progress"] < 0.95
