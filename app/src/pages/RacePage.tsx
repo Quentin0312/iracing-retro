@@ -403,7 +403,7 @@ function RaceView({
   const knownSectors = bestSectors.filter((v): v is number => v != null);
   const theoretical = knownSectors.length > 0 && knownSectors.length === bestSectors.length ? knownSectors.reduce((a, v) => a + v, 0) : null;
   const steadyInfo =
-    'Chaque point est un tour, placé selon son temps (sans le départ ni un arrêt au stand). En rouge : pas propre selon iRacing (sortie de piste ou incident, même à 0x) ; le détail au survol. La moyenne et sa zone ne comptent que les tours propres. Le losange : mon tour théorique (mes meilleurs secteurs réunis).';
+    'Chaque point est un tour, placé selon son temps (sans le départ ni un arrêt au stand). En rouge : pas propre selon iRacing (sortie de piste ou incident, même à 0x) ; le détail au survol. La moyenne et sa zone ne comptent que les tours propres. Un tour bien plus lent que les autres est écrit sous le graphique, pour garder l’échelle lisible. Le losange : mon tour théorique (mes meilleurs secteurs réunis).';
   const worst = worstCorner(race.corners);
   const levelInfo = `Pilotes de mon niveau : les ${race.level.drivers.length} pilotes de cette course dont le tour moyen est à moins de ${formatSeconds(race.level.max_gap_s, 1)} du mien. Dans chaque virage, mon temps médian comparé au leur, passages propres seulement. Gris : moins de ${formatSeconds(SAME_GAP_S)} d’écart.`;
   const comparison = winnerComparison(race);

@@ -20,7 +20,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from . import analyses_view, batch_state, planification
-from .formats import ANALYSIS_SETTINGS, FormatError
+from .formats import ANALYSIS_SETTINGS, IRACING_LAPS, FormatError
 
 
 class ActionError(Exception):
@@ -136,7 +136,8 @@ def save_settings(root: Path, body: dict, *, apply_schedule: Callable[[dict], No
 # Remise à zéro des données de l'appli : tout ce que l'outil a produit dans iRacingRetro/ disparaît
 # (courses, vidéos, analyses, semaines, découpage des circuits, historique des analyses, journaux).
 # Les courses déjà analysées reviennent dans « À analyser ».
-# Restent les copies des replays (`replays/`) et ce qui fait fonctionner l'appli, pas ses données : les réglages de l'analyse de chaque nuit,
+# Restent les copies des replays (`replays/`), le verdict d'iRacing de chaque course
+# (`courses/<course>/iracing_laps.json`, que l'appli ne sait pas retélécharger) et ce qui fait fonctionner l'appli, pas ses données : les réglages de l'analyse de chaque nuit,
 # et `etat/` (réglages d'origine d'iRacing et du son, sauvegardés pour être remis). On ne supprime que
 # des dossiers connus de l'outil, jamais tout le dossier racine : un réglage de dossier erroné ne peut
 # pas effacer autre chose.
@@ -154,7 +155,8 @@ def answer_ok(answer: object) -> bool:
 
 def reset(root: Path, body: dict) -> dict:
     """Supprime toutes les données de l'appli (voir DATA_DIRS). Les copies des replays sont gardées
-    (choix de Quentin du 21/12 : une copie ne se recrée pas si iRacing a effacé l'original). Refusé pendant une analyse ; le verrou du lot est pris le temps de la
+    (choix de Quentin du 21/12 : une copie ne se recrée pas si iRacing a effacé l'original), et le verdict
+    d'iRacing aussi, à sa place : la nouvelle analyse de la course le retrouve. Refusé pendant une analyse ; le verrou du lot est pris le temps de la
     suppression, pour qu'aucune ne démarre entre-temps."""
     if not answer_ok(body.get("answer")):
         raise ActionError(422, "Ce n'est pas la bonne réponse : rien n'a été supprimé.")
@@ -175,6 +177,21 @@ def reset(root: Path, body: dict) -> dict:
         except OSError:
             failed.append(path.name)
 
+    def clear_courses(courses: Path) -> None:
+        """Vide courses/ en gardant le verdict d'iRacing de chaque course."""
+        if not courses.is_dir() or courses.is_symlink():
+            remove(courses)
+            return
+        for folder in courses.iterdir():
+            if folder.is_symlink() or not (folder / IRACING_LAPS.filename).is_file():
+                remove(folder)
+                continue
+            for path in folder.iterdir():
+                if path.name != IRACING_LAPS.filename:
+                    remove(path)
+        if not any(courses.iterdir()):
+            remove(courses)
+
     try:
         # Les courses déjà passées par l'analyse repartent dans « À analyser » (celles dont iRacing a
         # encore le replay) : une entrée neuve chacune, comme un replay jamais vu, sans historique.
@@ -184,7 +201,7 @@ def reset(root: Path, body: dict) -> dict:
             raise ActionError(500, f"État des analyses illisible, rien n'a été supprimé : {e}") from e
         for name in DATA_DIRS:
             if (root / name).exists():
-                remove(root / name)
+                (clear_courses if name == "courses" else remove)(root / name)
         kept = {ANALYSIS_SETTINGS.filename, batch_state.LOCK_NAME}
         for path in lot_dir.iterdir():
             if path.name not in kept:
