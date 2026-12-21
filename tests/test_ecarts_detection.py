@@ -129,6 +129,20 @@ def test_contact_contredit_par_le_verdict_la_place_reste_une_esquive():
     assert passe.caused_by is contact and passe.my_reaction == reaction.CONTACT
 
 
+def test_verdict_pose_sur_mon_contact_probable_avant_link_causes(monkeypatch):
+    # verdict.qualify_contacts note le verdict du tour sur mon contact probable, que link_causes lit
+    from iretro.events import verdict
+    t = course([(S, 1.2), (1000, 1.2)], [])
+    for noted, expected in ((["off_track"], reaction.REACTION), (["car_contact"], reaction.CONTACT)):
+        monkeypatch.setattr(verdict, "laps_of_car", lambda trace, doc, car, n=noted: [(0.0, 1e9, {"events": n})])
+        contact = ev("incident", 100, opponent=2, window=(99.0, 104.0), tags=["probable_contact"])
+        passe = ev("overtake", 103.0, opponent=2, window=(98.0, 103.0), reaction_=reaction.REACTION)
+        assert verdict.qualify_contacts(t, [contact, passe], {"any": "doc"})
+        assert contact.evidence["iracing_events"] == noted
+        link_causes([contact, passe])
+        assert passe.my_reaction == expected
+
+
 def test_place_gagnee_sur_la_voiture_touchee_sans_qu_elle_soit_en_perdition():
     contact = ev("incident", 100, opponent=2, window=(99.0, 104.0), tags=["probable_contact"])
     passe = ev("overtake", 102.0, opponent=2)
