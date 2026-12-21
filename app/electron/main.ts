@@ -2,8 +2,8 @@
 // et l'arrête à la fermeture. Aucune logique métier ici : les données viennent du serveur (iretro),
 // par HTTP. Conception : docs/installation.md, section 2.
 import path from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
-import { locateServer, startServer, stopServer, type RunningServer } from './server.js';
+import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
+import { locateServer, startServer, stopServer, stopServerAndWait, type RunningServer } from './server.js';
 import { Updates } from './updates.js';
 
 // En développement avec Vite (npm run dev), le serveur est lancé à part et Vite lui relaie les données.
@@ -84,15 +84,32 @@ async function launch(): Promise<void> {
 }
 
 // Mises à jour (docs/installation.md, section 4) : l'interface lit l'état et demande l'installation.
-ipcMain.handle('updates:state', () => updates.current);
-ipcMain.handle('updates:install', () =>
-  server
-    ? updates.install(server.ready.url, () => {
-        quitting = true;
-        stopServer(server);
-      })
-    : 'server-unreachable',
-);
+// Seule la page de l'appli (servie par son serveur, ou Vite en développement) peut les demander.
+function fromApp(event: IpcMainInvokeEvent): boolean {
+  const origin = server?.ready.url ?? devUrl;
+  return origin !== undefined && (event.senderFrame?.url ?? '').startsWith(origin);
+}
+
+ipcMain.handle('updates:state', (event) => {
+  if (!fromApp(event)) throw new Error('refusé');
+  return updates.current;
+});
+ipcMain.handle('updates:install', (event) => {
+  if (!fromApp(event)) throw new Error('refusé');
+  if (!server) return 'server-unreachable';
+  const running = server;
+  return updates.install(running.ready.url, {
+    beforeInstall: async () => {
+      quitting = true;
+      await stopServerAndWait(running);
+    },
+    onFailed: (message) => {
+      dialog.showErrorBox("La mise à jour n'a pas pu s'installer", `${message}\n\nL'appli redémarre sur la version actuelle.`);
+      app.relaunch();
+      app.exit(0);
+    },
+  });
+});
 updates.onChange((state) => {
   for (const window of BrowserWindow.getAllWindows()) window.webContents.send('updates:changed', state);
 });
