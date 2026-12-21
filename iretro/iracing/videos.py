@@ -27,17 +27,19 @@ def created(p: Path) -> float:
     return getattr(st, "st_birthtime", st.st_ctime if sys.platform == "win32" else st.st_mtime)
 
 
-def snapshot_at(folder: Path, since: float) -> dict[Path, float]:
-    """Le `snapshot` qu'on aurait pris à l'instant `since` (time.time) : les vidéos créées avant.
-    Sert à retrouver après coup celles d'une capture tuée en route (lot arrêté net), qui n'a pas
-    pu prendre son `snapshot` ni ranger sa vidéo."""
+def snapshot_at(folder: Path, since: float, until: float | None = None) -> dict[Path, float]:
+    """Le `snapshot` qu'on aurait pris à l'instant `since` (time.time) : toutes les vidéos sauf
+    celles créées entre `since` et `until` (sans fin si None). Sert à retrouver après coup celles
+    d'une capture tuée en route (lot arrêté net), qui n'a pas pu prendre son `snapshot` ni ranger
+    sa vidéo ; une vidéo créée après `until` (filmée plus tard par Quentin) n'en fait pas partie."""
     out = {}
     for p, m in snapshot(folder).items():
         try:
-            if created(p) < since:
-                out[p] = m
+            c = created(p)
         except OSError:
-            pass
+            continue
+        if not (since <= c and (until is None or c <= until)):
+            out[p] = m
     return out
 
 

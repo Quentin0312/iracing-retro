@@ -290,25 +290,32 @@ CODE_FIGEE = -3                   # code d'une étape arrêtée net parce qu'ell
 VERIF_SILENCE_S = 30.0            # le chien de garde regarde les fichiers surveillés à ce rythme
 
 
-def derniere_modif(chemins: Collection[Path]) -> float | None:
-    """Heure (time.time) de la dernière modification d'un fichier sous ces dossiers (sous-dossiers
-    compris) ; None s'il n'y a rien. Un fichier qui disparaît pendant la lecture est ignoré."""
-    plus_recent = None
+IGNORES_PAR_LE_CHIEN = (".wav",)  # le son s'enregistre tout seul, même si la capture est bloquée
+
+
+def signe_de_vie(chemins: Collection[Path]) -> tuple[int, int, float]:
+    """(nombre, taille totale, dernière modification) des fichiers sous ces dossiers (sous-dossiers
+    compris), hors .wav : elle change dès qu'un fichier apparaît, grossit ou est réécrit. La taille
+    compte aussi : sous Windows, la date d'un fichier encore ouvert en écriture peut tarder."""
+    n, taille, modif = 0, 0, 0.0
     for racine in chemins:
         for dossier, _, fichiers in os.walk(racine):
             for f in fichiers:
+                if f.lower().endswith(IGNORES_PAR_LE_CHIEN):
+                    continue
                 try:
-                    m = os.stat(os.path.join(dossier, f)).st_mtime
+                    st = os.stat(os.path.join(dossier, f))
                 except OSError:
                     continue
-                plus_recent = m if plus_recent is None else max(plus_recent, m)
-    return plus_recent
+                n, taille, modif = n + 1, taille + st.st_size, max(modif, st.st_mtime)
+    return n, taille, modif
 
 
-def silence_s(maintenant: float, derniere_ligne: float, modif: float | None) -> float:
+def silence_s(maintenant: float, derniere_ligne: float, dernier_changement: float) -> float:
     """Depuis combien de secondes l'étape ne donne plus signe de vie : ni ligne écrite au journal,
-    ni fichier surveillé modifié (la capture fait grossir son .wav, la compression sa vidéo)."""
-    return maintenant - max(derniere_ligne, modif or 0.0)
+    ni changement des fichiers surveillés (`signe_de_vie` : la compression fait grossir sa vidéo,
+    iRacing la sienne)."""
+    return maintenant - max(derniere_ligne, dernier_changement)
 
 
 def lancer(cmd: list[str], delai_s: float, surveiller: Collection[Path] = (), silence_max_s: float | None = None) -> int:
@@ -326,7 +333,7 @@ def lancer(cmd: list[str], delai_s: float, surveiller: Collection[Path] = (), si
         silence_max_s = config().lot.silence_max_min * 60
     p = subprocess.Popen(cmd, cwd=REPO_DIR, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          text=True, encoding="utf-8", errors="replace", creationflags=flags)
-    vie = {"t": time.time(), "ligne": ""}
+    vie = {"t": time.time(), "ligne": "", "fichiers": signe_de_vie(surveiller), "t_fichiers": time.time()}
 
     def recopier():
         for ligne in p.stdout:
@@ -353,10 +360,14 @@ def lancer(cmd: list[str], delai_s: float, surveiller: Collection[Path] = (), si
             tuer(p)
             code = -1
             break
-        if silence_max_s and time.monotonic() >= prochaine_verif:
+        if time.monotonic() >= prochaine_verif:
             prochaine_verif = time.monotonic() + VERIF_SILENCE_S
-            muet = silence_s(time.time(), vie["t"], derniere_modif(surveiller))
-            if muet >= silence_max_s:
+            batch_state.touch_lock(dossier_lot())     # le lot vit (verrou jamais pris pour abandonné)
+            signe = signe_de_vie(surveiller)
+            if signe != vie["fichiers"]:
+                vie["fichiers"], vie["t_fichiers"] = signe, time.time()
+            muet = silence_s(time.time(), vie["t"], vie["t_fichiers"])
+            if silence_max_s and muet >= silence_max_s:
                 log(f"Étape figée : rien écrit au journal ni aucun fichier modifié depuis {muet / 60:.0f} min "
                     f"(dernière ligne : « {vie['ligne'][:160]} »). Arrêt net.")
                 tuer(p)
@@ -408,6 +419,7 @@ def attendre_sim_ferme(max_s: float) -> bool:
             if arret_demande():
                 return False
             time.sleep(5)
+        batch_state.touch_lock(dossier_lot())
         if not sim_ouvert():
             log("Simulateur fermé, on commence dans 1 minute.")
             time.sleep(60)
@@ -483,17 +495,32 @@ def lots_morts(etat: dict) -> list[tuple[str, str | None, float | None]]:
 
 
 def jeter_capture_partielle(nom: str, depuis: float | None, raison: str) -> None:
-    """La vidéo qu'iRacing a commencé à écrire depuis `depuis` (la capture tuée n'a pu ni l'arrêter
-    ni la ranger) et le son partiel de la course entière sont supprimés : la reprise refilme."""
+    """Ce que la capture tuée a laissé, créé entre `depuis` et la fin au plus tard de son étape
+    (temps limite d'une course) : la vidéo qu'iRacing a commencé à écrire (elle n'a pu ni l'arrêter
+    ni la ranger), une vidéo de la course entière déjà rangée mais sans manifeste, le son partiel.
+    Supprimés comme pour l'arrêt à la demande : la reprise refilme. Rien de ce qui est daté
+    avant ou après (vidéo filmée plus tard par Quentin) n'est touché."""
     from .common import IRACING_VIDEOS
-    from .iracing.videos import discard_interrupted_capture, new_files, snapshot_at
-    if depuis is None:
+    from .formats import FULL_RACE
+    from .iracing.videos import created, discard_interrupted_capture, new_files, snapshot, snapshot_at
+    d = dossier_course(nom)
+    if depuis is None or course_filmee(d):
         return
-    avant = snapshot_at(IRACING_VIDEOS, depuis)
-    son = [f for f in [dossier_course(nom) / "course_entiere.wav"] if f.exists()
-           and not course_filmee(dossier_course(nom))]
-    if new_files(IRACING_VIDEOS, avant) or son:
-        discard_interrupted_capture(IRACING_VIDEOS, avant, son, say=log, reason=raison)
+    jusqu_a = depuis + config().lot.duree_max_course_h * 3600 * 2 + 3600   # deux essais, et la marge
+    avant = snapshot_at(IRACING_VIDEOS, depuis, jusqu_a)
+    try:
+        listees = {Path(sg.get("fichier", "")).name for sg in (FULL_RACE.read(d) or {}).get("segments", [])}
+    except Exception:  # noqa: BLE001  (manifeste illisible : rien n'y est listé)
+        listees = set()
+    partiels = [f for f in [d / "course_entiere.wav"] if f.exists()]
+    for f in snapshot(d):                     # rangée dans le dossier de la course, jamais datée
+        try:
+            if f.name.startswith("course_entiere") and f.name not in listees and depuis <= created(f) <= jusqu_a:
+                partiels.append(f)
+        except OSError:
+            pass
+    if new_files(IRACING_VIDEOS, avant) or partiels:
+        discard_interrupted_capture(IRACING_VIDEOS, avant, partiels, say=log, reason=raison)
 
 
 def lacher_son() -> None:
@@ -526,24 +553,31 @@ def remettre_apres_capture_tuee(nom: str, depuis: float) -> None:
     jeter_capture_partielle(nom, depuis, "Capture arrêtée net")
 
 
+def replay_hors_ligne(ir) -> bool:
+    """Le simulateur lit un replay enregistré (ouvert hors ligne, comme le fait la chaîne), pas une
+    session en direct, même regardée en replay."""
+    try:
+        mode = str(((ir["WeekendInfo"] or {}).get("SimMode")) or "").lower()
+        return bool(ir["IsReplayPlaying"]) and mode == "replay" and not ir["IsOnTrack"]
+    except Exception:  # noqa: BLE001  (connexion perdue : on ne sait pas)
+        return False
+
+
 def fermer_sim_orphelin() -> None:
-    """Simulateur resté ouvert par un lot mort : refermé seulement s'il lit un replay (jamais
-    une session en direct). Sans réponse du SDK, on ne sait pas : il reste ouvert (le lot attend
-    alors qu'il soit fermé, comme pour une course)."""
-    from .fermeture import fermer_iracing, sim_ouvert
+    """Simulateur resté ouvert par un lot mort : refermé seulement s'il lit un replay hors ligne
+    (jamais une session en direct) ; l'appli iRacing, qui a pu être ouverte par Quentin, reste
+    ouverte. Sans réponse du SDK, on ne sait pas : il reste ouvert (le lot attend alors qu'il soit
+    fermé, comme pour une course)."""
+    from .fermeture import UI_EXE, fermer_iracing, sim_ouvert
     if not sim_ouvert():
         return
     from .common import connect
     ir = connect(timeout_s=10)
-    try:
-        en_replay = ir is not None and bool(ir["IsReplayPlaying"])
-    except Exception:  # noqa: BLE001  (connexion perdue)
-        en_replay = False
-    if not en_replay:
-        log("iRacing est ouvert sans lire de replay : laissé ouvert.")
+    if ir is None or not replay_hors_ligne(ir):
+        log("iRacing est ouvert sans lire de replay hors ligne : laissé ouvert.")
         return
     lacher_son()
-    fermer_iracing(set(), ir, say=log)
+    fermer_iracing({UI_EXE}, ir, say=log)
 
 
 def reprendre_apres_lot_mort(etat: dict, morts: list[tuple[str, str | None, float | None]], sauver=None) -> None:
@@ -733,6 +767,12 @@ def afficher_etat(etat: dict) -> None:
               + (f"  -> {e['erreur']}" if e.get("erreur") else ""))
 
 
+def sans_detache(argv: list[str]) -> list[str]:
+    """Les options du lot détaché : `--detache` retiré, même abrégé (`--det`, accepté par argparse),
+    sinon le lot lancé se relancerait sans fin."""
+    return [x for x in argv if not (len(x) > 3 and "--detache".startswith(x))]
+
+
 def lancer_detache(options: list[str]) -> int:
     """`--detache` : le lot démarre à part (WMI, console cachée) et survit à ce qui l'a lancé.
     Une session de Claude sur le PC le lance toujours ainsi, jamais comme son propre sous-processus :
@@ -769,7 +809,7 @@ def main(argv=None):
                         "qui le lance se ferme")
     a = p.parse_args(argv)
     if a.detache:
-        return lancer_detache([x for x in (sys.argv[1:] if argv is None else argv) if x != "--detache"])
+        return lancer_detache(sans_detache(sys.argv[1:] if argv is None else argv))
     a.course_max_min = None
     if a.essai:
         if not a.replay:

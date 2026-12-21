@@ -14,6 +14,7 @@ le fait naître hors de son arbre de processus (WMI), car un outil qui range ses
 """
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -78,14 +79,25 @@ def runonce(nom: str, module: str, args: list[str], actif: bool) -> None:
 
 # PowerShell crée le processus par WMI (Win32_Process.Create) : son parent est le service WMI, il
 # n'appartient ni au job ni à l'arbre de l'appelant. Fenêtre cachée (ShowWindow = 0) : une
-# console, s'il en faut une, existe mais ne s'affiche pas. Commande et dossier passés par
-# l'environnement : aucun guillemet à échapper.
+# console, s'il en faut une, existe mais ne s'affiche pas. WMI ne transmet pas l'environnement de
+# l'appelant : il est redonné en entier (EnvironmentVariables), pour que les réglages IRETRO_*
+# d'un essai valent aussi pour le processus lancé. Commande, dossier et environnement passés par
+# l'environnement de PowerShell : aucun guillemet à échapper.
 SCRIPT_WMI = (
-    "$si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ShowWindow=[uint16]0}; "
+    "$e = [string[]](ConvertFrom-Json -InputObject $env:IRETRO_DETACHE_ENV); "
+    "$si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly "
+    "-Property @{ShowWindow=[uint16]0; EnvironmentVariables=$e}; "
     "$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments "
     "@{CommandLine=$env:IRETRO_DETACHE_CMD; CurrentDirectory=$env:IRETRO_DETACHE_DIR; "
     "ProcessStartupInformation=$si}; "
     "Write-Output \"$($r.ReturnValue) $($r.ProcessId)\"")
+VARIABLES_WMI = ("IRETRO_DETACHE_CMD", "IRETRO_DETACHE_DIR", "IRETRO_DETACHE_ENV")
+
+
+def environnement_wmi(env: dict[str, str]) -> list[str]:
+    """L'environnement à redonner au processus lancé par WMI : « NOM=valeur », sans les variables
+    qui ne servent qu'à PowerShell."""
+    return [f"{k}={v}" for k, v in env.items() if k.upper() not in VARIABLES_WMI and "=" not in k and k]
 
 
 def commande_wmi() -> list[str]:
@@ -113,7 +125,8 @@ def demarrer_detache(cmd: list[str], cwd: Path | None = None, console: bool = Fa
         p = popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                   stderr=subprocess.DEVNULL, start_new_session=True)
         return p.pid
-    env = {**os.environ, "IRETRO_DETACHE_CMD": subprocess.list2cmdline(cmd), "IRETRO_DETACHE_DIR": str(cwd)}
+    env = {**os.environ, "IRETRO_DETACHE_CMD": subprocess.list2cmdline(cmd), "IRETRO_DETACHE_DIR": str(cwd),
+           "IRETRO_DETACHE_ENV": json.dumps(environnement_wmi(dict(os.environ)))}
     try:
         r = run(commande_wmi(), env=env, capture_output=True, text=True, timeout=DELAI_WMI_S,
                 stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)

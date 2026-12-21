@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 from iretro.filet import commande_python, texte_lanceur
@@ -30,11 +31,14 @@ def test_demarrage_detache_wmi_puis_hors_du_job(monkeypatch):
 
     from iretro import filet
     monkeypatch.setattr(filet.sys, "platform", "win32")
+    monkeypatch.setenv("IRETRO_ESSAI", "1")
     reponses, essais = iter(["0 4321", "9 0", "9 0"]), []
 
     def run(args, **k):
         assert k["timeout"] and "Win32_Process" in args[-1]
         assert k["env"]["IRETRO_DETACHE_CMD"] == subprocess.list2cmdline(["py", "-m", "iretro.lot"])
+        env = json.loads(k["env"]["IRETRO_DETACHE_ENV"])        # l'environnement est redonné (IRETRO_*)
+        assert "IRETRO_ESSAI=1" in env and not any(v.startswith("IRETRO_DETACHE") for v in env)
         return types.SimpleNamespace(stdout=next(reponses), stderr="")
 
     def popen(cmd, **k):
@@ -59,10 +63,13 @@ def test_un_processus_detache_survit_a_celui_qui_l_a_lance(tmp_path):
     import time
     racine = Path(__file__).resolve().parent.parent
     fini = tmp_path / "fini.txt"
-    enfant = f"import time, pathlib; time.sleep(2); pathlib.Path({str(fini)!r}).write_text('ok')"
+    enfant = (f"import os, time, pathlib; time.sleep(2); "
+              f"pathlib.Path({str(fini)!r}).write_text(os.environ.get('IRETRO_ESSAI_DETACHE', 'absent'))")
     lanceur = (f"import sys; sys.path.insert(0, {str(racine)!r}); from iretro.filet import demarrer_detache; "
                f"print(demarrer_detache([sys.executable, '-c', {enfant!r}]))")
-    r = subprocess.run([sys.executable, "-c", lanceur], capture_output=True, text=True, timeout=120)
+    import os
+    r = subprocess.run([sys.executable, "-c", lanceur], capture_output=True, text=True, timeout=120,
+                       env={**os.environ, "IRETRO_ESSAI_DETACHE": "ok"})   # réglage d'essai transmis
     assert r.returncode == 0 and r.stdout.strip().isdigit(), r.stdout + r.stderr
     fin = time.monotonic() + 60
     while not fini.exists() and time.monotonic() < fin:

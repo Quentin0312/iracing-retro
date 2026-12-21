@@ -40,7 +40,8 @@ def test_coupe_cherchee_dans_la_fenetre():
 
 def test_outils_jamais_attendus_sans_fin(tmp_path, monkeypatch):
     # ffprobe ou ffmpeg qui ne répond plus : l'étape continue (durée inconnue, coupe introuvable,
-    # son non remis) au lieu d'attendre jusqu'à l'arrêt net du lot.
+    # son non remis) au lieu d'attendre jusqu'à l'arrêt net du lot. Une durée inconnue n'est pas
+    # « illisible » : la vidéo n'est jamais supprimée pour ça.
     import subprocess
 
     from iretro import enregistreur_son as es
@@ -54,7 +55,8 @@ def test_outils_jamais_attendus_sans_fin(tmp_path, monkeypatch):
     monkeypatch.setattr(subprocess, "run", bloque)
     video = tmp_path / "v.mp4"
     video.write_bytes(b"v")
-    assert es.duree_video(video) is None
+    with pytest.raises(es.DureeInconnue):
+        es.duree_video(video)
     assert synchro.scores_de_coupe(video) == []
     prise = es.Prise(tmp_path / "s.wav", 0.0, 1.0)
     with pytest.raises(RuntimeError, match="n'a pas remis le son"):

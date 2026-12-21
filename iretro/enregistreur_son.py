@@ -126,20 +126,26 @@ def _ffmpeg() -> str:
 
 # Délais maximum des outils lancés après la capture : jamais d'attente sans fin (un ffmpeg bloqué
 # ferait tourner l'étape à vide jusqu'à l'arrêt net du lot). ffprobe lit l'en-tête : quelques
-# secondes ; remettre le son recopie toute la vidéo (17 Go pour une course) : bien moins d'une heure.
-DELAI_FFPROBE_S = 120.0
+# secondes, même sur un disque chargé ; remettre le son recopie toute la vidéo (17 Go pour une
+# course) : bien moins d'une heure.
+DELAI_FFPROBE_S = 900.0
 DELAI_REMISE_SON_S = 3600.0
 
 
+class DureeInconnue(RuntimeError):
+    """ffprobe n'a pas répondu à temps : la vidéo n'est pas pour autant illisible (jamais supprimée)."""
+
+
 def duree_video(video: Path) -> float | None:
-    """Durée de la vidéo en secondes ; None si elle est illisible (ou ffprobe sans réponse)."""
+    """Durée de la vidéo en secondes ; None si elle est illisible. DureeInconnue si ffprobe ne
+    répond pas dans le délai : on ne sait pas, ce n'est pas « illisible »."""
     probe = Path(_ffmpeg()).with_name(Path(_ffmpeg()).name.replace("ffmpeg", "ffprobe"))
     try:
         r = subprocess.run([str(probe) if probe.exists() else "ffprobe", "-v", "error", "-show_entries",
                             "format=duration", "-of", "csv=p=0", str(video)], capture_output=True, text=True,
                            stdin=subprocess.DEVNULL, timeout=DELAI_FFPROBE_S)
     except subprocess.TimeoutExpired:
-        return None
+        raise DureeInconnue(f"ffprobe sans réponse en {DELAI_FFPROBE_S / 60:.0f} min sur {video.name}") from None
     try:
         return float(r.stdout.strip())
     except ValueError:
@@ -171,7 +177,11 @@ def remettre_son(video: Path, prise: Prise, t_ordre: float, retard_s: float | No
         if tmp.exists():
             tmp.unlink()
         raise RuntimeError(f"ffmpeg n'a pas pu remettre le son : {(r.stderr or '')[-500:]}")
-    avant, apres = duree_video(video), duree_video(tmp)
+    try:
+        avant, apres = duree_video(video), duree_video(tmp)
+    except DureeInconnue:
+        tmp.unlink(missing_ok=True)                 # sans contrôle de la durée, l'originale reste
+        raise
     if avant is not None and (apres is None or apres < avant - 0.1):
         tmp.unlink(missing_ok=True)                 # jamais une vidéo raccourcie à la place de l'originale
         raise RuntimeError(f"son non remis : la vidéo aurait perdu {avant - (apres or 0):.2f} s")

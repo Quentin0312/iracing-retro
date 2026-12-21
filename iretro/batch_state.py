@@ -157,6 +157,15 @@ class Lock:
         self.f.unlink(missing_ok=True)
 
 
+def touch_lock(where: str | Path) -> None:
+    """Le lot vit : la date de son verrou est rafraîchie (sinon, au-delà de 12 h, un lot encore en
+    route serait pris pour un lot mort et le suivant fermerait son simulateur en pleine capture)."""
+    try:
+        os.utime(_lock_path(where))
+    except OSError:
+        pass
+
+
 def stop_file(lot_dir: str | Path) -> Path:
     """La demande d'arrêt : posée par la page Analyses, lue par le lot chaque seconde."""
     return Path(lot_dir) / STOP_NAME
@@ -169,4 +178,4 @@ def _lock_path(where: str | Path) -> Path:
 
 __all__ = ["OK", "FAILED", "SKIPPED", "MISSING", "RUNNING", "DONE", "RETRY", "ABANDONED", "PROGRESS_STEPS",
            "LOCK_NAME", "STOP_NAME", "LOCK_STALE_S", "max_tries", "empty_state", "load_state", "save_state",
-           "reset_entries", "start_of_day", "since", "select", "will_retry", "read_lock", "Lock", "stop_file"]
+           "reset_entries", "start_of_day", "since", "select", "will_retry", "read_lock", "Lock", "touch_lock", "stop_file"]

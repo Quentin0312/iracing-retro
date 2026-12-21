@@ -242,7 +242,7 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
     remise dans la vidéo. Renvoie le manifeste, ou None."""
     import irsdk
     from contextlib import nullcontext
-    from .enregistreur_son import Enregistreur, duree_video, remettre_son
+    from .enregistreur_son import DureeInconnue, Enregistreur, duree_video, remettre_son
     from .synchro import LATENCE_CAMERA_S, camera_repere, trouver_coupe, trouver_coupe_vers
     from .iracing.videos import discard_interrupted_capture, new_files, snapshot, wait_new_file
     from .scan_replay import race_session_num, seek
@@ -376,7 +376,17 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
         segments.append({"fichier": relatif(cible), "debut_s": None, "fin_s": None})
     chemins = [dossier / Path(sg["fichier"]).name for sg in segments]
     say(f"Course entière : vidéo rangée ({len(chemins)} fichier(s)), synchronisation avec les données…")
-    durees = [duree_video(f) for f in chemins]
+    inconnues = set()
+
+    def duree(f: Path) -> float | None:
+        try:
+            return duree_video(f)
+        except DureeInconnue as err:     # pas illisible pour autant : la vidéo est gardée
+            say(f"Course entière : {err}, vidéo gardée.")
+            inconnues.add(f)
+            return None
+
+    durees = [duree(f) for f in chemins]
     # La capture native ne dit pas où chaque morceau commence : le premier est daté par la coupe
     # de repère si on la retrouve ; les suivants le suivent sans trou (dater_segments).
     v_coupe = trouver_coupe(chemins[0], t_coupe - t_ordre, 1.6) if t_coupe is not None else None
@@ -437,7 +447,9 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
                 break
             t += d
         enreg.prise.wav.unlink(missing_ok=True)
-    illisibles = [sg["fichier"] for sg, d in zip(segments, durees) if d is None]
+    illisibles = [sg["fichier"] for sg, d, f in zip(segments, durees, chemins) if d is None and f not in inconnues]
+    if inconnues:
+        coupe = True                      # durée inconnue : pas datée, la course est à refaire
     if illisibles:
         # Capture interrompue (simulateur fermé ou planté) : vidéo sans index, illisible.
         # Un fichier corrompu ne se garde pas (décision de Quentin du 20/12 : la règle « ne

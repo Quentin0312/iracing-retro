@@ -772,9 +772,9 @@ def test_etape_figee_arretee_net_avec_sa_cause(tmp_path, monkeypatch, capsys):
 ETAPE_QUI_ECRIT = """
 import sys, time
 from pathlib import Path
-son = Path(sys.argv[1]) / "course_entiere.wav"
-son.parent.mkdir(parents=True, exist_ok=True)
-with son.open("wb") as f:                  # le son de la capture grossit, rien n'est écrit au journal
+video = Path(sys.argv[1]) / "course_entiere.part.mp4"
+video.parent.mkdir(parents=True, exist_ok=True)
+with video.open("wb") as f:                # la vidéo compressée grossit, rien n'est écrit au journal
     for _ in range(25):
         f.write(b"x" * 1000)
         f.flush()
@@ -792,15 +792,46 @@ def test_etape_qui_fait_grossir_ses_fichiers_n_est_pas_figee(tmp_path, monkeypat
     assert code == 0
 
 
-def test_silence_et_derniere_modification(tmp_path):
-    assert lot.derniere_modif([tmp_path / "absent"]) is None
+def test_signe_de_vie_et_silence(tmp_path):
+    assert lot.signe_de_vie([tmp_path / "absent"]) == (0, 0, 0.0)
     (tmp_path / "clips").mkdir()
     f = tmp_path / "clips" / "c01.mp4"
     f.write_bytes(b"x")
     os.utime(f, (5_000, 5_000))
-    assert lot.derniere_modif([tmp_path]) == 5_000
-    assert lot.silence_s(6_000, derniere_ligne=4_000, modif=5_000) == 1_000
-    assert lot.silence_s(6_000, derniere_ligne=5_500, modif=None) == 500
+    avant = lot.signe_de_vie([tmp_path])
+    assert avant == (1, 1, 5_000)
+    f.write_bytes(b"xx")
+    os.utime(f, (5_000, 5_000))                 # date en retard (fichier ouvert sous Windows) :
+    assert lot.signe_de_vie([tmp_path]) != avant  # la taille suffit à voir qu'il grossit
+    (tmp_path / "course_entiere.wav").write_bytes(b"son")   # le son s'enregistre tout seul : pas un signe
+    assert lot.signe_de_vie([tmp_path]) == (1, 2, 5_000)
+    assert lot.silence_s(6_000, derniere_ligne=4_000, dernier_changement=5_000) == 1_000
+
+
+def test_detache_jamais_relance_sans_fin():
+    # argparse accepte --det pour --detache : le lot lancé ne doit pas le recevoir.
+    assert lot.sans_detache(["--det", "--replay", "r.rpy"]) == ["--replay", "r.rpy"]
+    assert lot.sans_detache(["--detache", "--depuis", "2026-12-18"]) == ["--depuis", "2026-12-18"]
+
+
+def test_verrou_rafraichi_par_le_lot_vivant(tmp_path):
+    # Un lot qui dure plus de 12 h n'est jamais pris pour mort : il rafraîchit son verrou.
+    with batch_state.Lock(tmp_path):
+        f = tmp_path / batch_state.LOCK_NAME
+        os.utime(f, (1_000, 1_000))
+        assert batch_state.read_lock(tmp_path) is None          # vu comme abandonné…
+        batch_state.touch_lock(tmp_path)
+        assert batch_state.read_lock(tmp_path) is not None      # …jusqu'au signe de vie suivant
+    batch_state.touch_lock(tmp_path)                            # plus de verrou : rien à faire
+
+
+def test_simulateur_ferme_seulement_sur_un_replay_hors_ligne():
+    class Ir(dict):
+        pass
+    assert lot.replay_hors_ligne(Ir(IsReplayPlaying=True, IsOnTrack=False, WeekendInfo={"SimMode": "replay"}))
+    assert not lot.replay_hors_ligne(Ir(IsReplayPlaying=True, IsOnTrack=False, WeekendInfo={"SimMode": "full"}))
+    assert not lot.replay_hors_ligne(Ir(IsReplayPlaying=False, IsOnTrack=True, WeekendInfo={"SimMode": "full"}))
+    assert not lot.replay_hors_ligne(Ir())                      # connexion muette : on ne sait pas
 
 
 def test_capture_figee_retentee_une_fois(tmp_path, monkeypatch):
@@ -840,9 +871,15 @@ def test_lot_mort_en_pleine_capture_remis_en_ordre(tmp_path, monkeypatch, capsys
     partielle.write_bytes(b"")
     os.utime(vieille, (debut.timestamp() - 3600,) * 2)
     os.utime(partielle, (debut.timestamp() + 120,) * 2)
+    plus_tard = videos / "filmee-par-quentin.mp4"          # le lendemain, par Quentin : gardée
+    plus_tard.write_bytes(b"q")
+    os.utime(plus_tard, (debut.timestamp() + 2 * 86400,) * 2)
     son = lot.dossier_course("rf_1600_oulton_park9.rpy") / "course_entiere.wav"
     son.parent.mkdir(parents=True)
     son.write_bytes(b"w")
+    rangee = son.with_name("course_entiere.mp4")            # déjà rangée, jamais datée (pas de manifeste)
+    rangee.write_bytes(b"v")
+    os.utime(rangee, (debut.timestamp() + 1500,) * 2)
     faits = []
     monkeypatch.setattr(lot, "fermer_sim_orphelin", lambda: faits.append("simulateur"))
     monkeypatch.setattr(lot, "remettre_son_et_appli", lambda: faits.append("son"))
@@ -860,7 +897,8 @@ def test_lot_mort_en_pleine_capture_remis_en_ordre(tmp_path, monkeypatch, capsys
     assert faits == ["simulateur", "écran", "son"] and sauvees == [1]
     assert r["statut"] == "echec" and "capture" in r["erreur"] and r["progress"]["current"] is None
     if os.name != "nt":                   # l'heure de création ne se règle pas sous Windows
-        assert vieille.exists() and not partielle.exists() and not son.exists()
+        assert vieille.exists() and plus_tard.exists()
+        assert not partielle.exists() and not son.exists() and not rangee.exists()
     assert "s'est arrêté net pendant « capture »" in capsys.readouterr().out
     assert batch_state.select([("rf_1600_oulton_park9.rpy", 0)], e, time.time()) == ["rf_1600_oulton_park9.rpy"]
 
