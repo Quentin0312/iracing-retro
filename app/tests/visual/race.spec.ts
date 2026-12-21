@@ -90,6 +90,28 @@ test('le bas de page : régularité, virages face aux pilotes de mon niveau, chr
   await expect(chart).toContainText('incident');   // tour 5 : perte de contrôle notée par iRacing
 });
 
+test('un tour très lent est écrit sous la régularité, et se lit au survol et au clavier', async ({ page }) => {
+  await openRace(page);
+  const card = page.locator('section').filter({ has: page.getByRole('heading', { name: /^Régularité/ }) }).last();
+  const slow = card.locator('[data-lap="5"]');
+  await expect(card.getByText('Plus lent, hors échelle :')).toBeVisible();
+  await expect(slow).toContainText('1:54.098');
+  await expect(card.locator('svg circle')).not.toHaveCount(0);
+  // L'échelle ne va plus jusqu'au tour lent.
+  await expect(card.getByRole('img', { name: /^Mes 5 tours/ })).not.toContainText('1:54');
+  await slow.hover();
+  await expect(card.getByRole('status')).toContainText('Tour 5 : 1:54.098 (pas propre');
+  // Sa bulle est juste au-dessus de lui, pas sur le tracé où elle désignerait un autre point.
+  const bubble = await card.getByRole('status').boundingBox();
+  const item = await slow.boundingBox();
+  expect(Math.abs((bubble?.y ?? 0) + (bubble?.height ?? 0) - (item?.y ?? 0))).toBeLessThan(10);
+  await page.mouse.move(0, 0);
+  // Au clavier, il vient après les points de l'échelle.
+  await card.getByRole('group', { name: /^Mes 5 tours/ }).focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(card.getByRole('status')).toContainText('Tour 5');
+});
+
 test('un clic sur un moment lance sa vidéo, et la page suit la vidéo', async ({ page }) => {
   await openRace(page, { video: true });
   await frise(page).getByRole('button', { name: /^J’évite l’incident de Gonçalo Ferreira Costa/ }).click();

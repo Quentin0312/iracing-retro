@@ -329,13 +329,16 @@ export function Catalogue() {
 
       <Section title="Mes tours sur une course" subtitle="LapSpread, TrackMap avec virages, Chart avec bandes et repères">
         <Grid columns={2} align="start">
-          <Card title="Régularité : mes 9 tours propres" level={3}>
+          <Card title="Régularité : mes 10 tours, dont 9 propres" level={3}>
             <LapSpread
-              laps={cleanLaps.map((lap) => ({ n: lap.x, time: lap.y, best: lap.x === 9 }))}
+              laps={[
+                ...cleanLaps.map((lap) => ({ n: lap.x, time: lap.y, best: lap.x === 9 })),
+                { n: 16, time: 113.42, clean: false, note: 'tête-à-queue' },
+              ]}
               theoretical={91.24}
               format={(v, digits) => formatLapTime(v, digits)}
               axisLabel="Temps au tour (min:s)"
-              label="Mes 9 tours propres"
+              label="Mes 10 tours, dont 9 propres"
             />
           </Card>
           <Card title="Mes virages face aux pilotes de mon niveau" level={3}>
