@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from iretro import cameras
 from iretro import course_entiere as ce
 from iretro import highlights
 from iretro import trace as tr
@@ -42,7 +43,7 @@ def test_plan_de_toute_la_course_sur_oulton_park(oulton):
     assert plan[0]["from_s"] == round(trace.t[0], 2) and plan[-1]["to_s"] == round(trace.t[-1], 2)
     assert all(a["to_s"] == b["from_s"] and a["role"] != b["role"] for a, b in zip(plan, plan[1:]))
     assert {p["role"] for p in plan} <= {"chase", "chase_back"}
-    assert all(not highlights.is_forbidden(p["group"]) for p in plan)
+    assert all(not cameras.is_forbidden(p["group"]) for p in plan)
     # dans chaque clip, exactement le plan du clip : un moment découpé est filmé comme son clip
     for c in d["clips"]:
         t = c["start_s"]
@@ -90,7 +91,7 @@ def test_fenetre_glissante_des_cameras_identique_au_calcul_d_avant(oulton):
         if x > end:
             break
         window = [raw[j] for j in range(i, len(ks)) if tr_.t[ks[j]] <= x + s.cam_lead_s]
-        role = max(window, key=highlights.CAMERA_PRIORITY.__getitem__)
+        role = max(window, key=cameras.CAMERA_PRIORITY.__getitem__)
         a = max(start, x)
         if old and old[-1]["role"] == role:
             continue

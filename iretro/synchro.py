@@ -112,7 +112,7 @@ def camera_repere(plan_camera: str, groupes: list[str]) -> str | None:
     franche, prise parmi les seules caméras autorisées (qui suivent la voiture : ces
     images restent dans la vidéo brute). Vue arrière si on commence par une vue avant,
     sinon une vue avant. None s'il n'y en a pas : pas de repère, synchro estimée."""
-    from .highlights import is_forbidden
+    from .cameras import is_forbidden
     noms = {g.lower(): g for g in groupes if not is_forbidden(g)}
     p = (plan_camera or "").lower()
     ordre = ("chase", "far chase", "gyro") if "rear" in p else ("rear chase", "gyro", "far chase", "chase")

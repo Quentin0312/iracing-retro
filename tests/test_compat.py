@@ -140,11 +140,13 @@ def test_sdk_absent_ou_bizarre():
                  "SessionInfo": {"Sessions": "cassé"}})
     assert common.player_car(ir)["name"] == "Moi"
     assert common.camera_groups(ir) == [{"num": 1, "name": "Chase"}]
+    assert common.camera_group_nums(ir) == {"chase": 1}
     assert scan_replay._read(ir, "Casse") is None
     assert scan_replay.race_session_num(ir) == 0
     assert compat.sdk_version(ir) == 2 and compat.sdk_version(object()) is None
     vide = FauxIR({})
     assert common.player_car(vide) == {"car_idx": None} and common.camera_groups(vide) == []
+    assert common.camera_group_nums(vide) == {}
 
 
 # ---------------------------------------------------------------- traces de formes variées

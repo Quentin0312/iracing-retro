@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from iretro import events, highlights, simulate, trace as tr
+from iretro import cameras, events, highlights, simulate, trace as tr
 from iretro.simulate import Car
 
 
@@ -208,7 +208,7 @@ def test_clips_couvrent_les_moments(demo):
         assert plan[0]["from_s"] == c["start_s"] and plan[-1]["to_s"] == c["end_s"]
         assert all(a["to_s"] == b["from_s"] for a, b in zip(plan, plan[1:]))
         assert all(p["group"] for p in plan)
-        assert not any(highlights.is_forbidden(p["group"]) for p in plan), "caméra TV ou lointaine"
+        assert not any(cameras.is_forbidden(p["group"]) for p in plan), "caméra TV ou lointaine"
         seen.update(c["moments"])
     assert seen == set(ids)
     # clips dans l'ordre et sans chevauchement
@@ -283,25 +283,12 @@ def test_fichier_et_ligne_de_commande(tmp_path, capsys):
     assert "Arrivée serrée" in capsys.readouterr().out
 
 
-def test_camera_absente_remplacee():
-    groups = [{"num": 1, "name": "TV2"}, {"num": 2, "name": "Cockpit"}, {"num": 3, "name": "Chase"}]
-    assert highlights.camera_group("chase_back", groups) == "Chase"
-    assert highlights.camera_group("inconnu", groups) == "Chase"
-    assert highlights.camera_group("chase", []) == "Chase"
-
-
-def test_chase_reculee_est_la_far_chase():
-    groups = [{"num": 1, "name": "Chase"}, {"num": 2, "name": "Far Chase"}, {"num": 3, "name": "Rear Chase"}]
-    assert highlights.camera_group("chase_back", groups) == "Far Chase"
-    assert highlights.camera_group("chase", groups) == "Chase"
-
-
 def test_deux_cameras_stables():
     """Décision du 20/12/2026 : Chase et Chase reculée (Far Chase). Pas de caméra lointaine."""
-    groupes = {g for gs in highlights.CAMERA_GROUPS.values() for g in gs}
+    groupes = {g for gs in cameras.CAMERA_GROUPS.values() for g in gs}
     assert groupes == {"Chase", "Far Chase"}
     roles = set(highlights.CAMERA_BY_SITUATION.values())
-    assert roles <= set(highlights.CAMERA_GROUPS) | {highlights.AUTO_ROLE}
+    assert roles <= set(cameras.CAMERA_GROUPS) | {highlights.AUTO_ROLE}
     assert highlights.CAMERA_BY_SITUATION["incident"] == "chase"
 
 
@@ -375,18 +362,6 @@ def test_pas_de_plan_trop_court():
     assert all(p["to_s"] - p["from_s"] >= 3.0 for p in highlights.smooth_plan([
         {"from_s": 0, "to_s": 1, "role": "chase"}, {"from_s": 1, "to_s": 2, "role": "chase_back"},
         {"from_s": 2, "to_s": 20, "role": "chase"}], 3.0))
-
-
-def test_jamais_de_camera_tv_ni_lointaine():
-    assert "tv" not in highlights.CAMERA_GROUPS
-    groups = [{"num": i, "name": n} for i, n in enumerate(
-        ["TV1", "TV2", "TV Static", "Blimp", "Chopper", "Scenic", "Pit Lane", "Cockpit"], 1)]
-    for role in ["tv", "blimp", "chase", "chase_back"]:
-        assert highlights.camera_group(role, groups) == "Cockpit"
-    for n in ["TV1", "TV Mixed", "Blimp", "Chopper", "Scenic"]:
-        assert highlights.is_forbidden(n)
-    for n in ["Chase", "Far Chase", "Rear Chase", "Gyro", "Cockpit", "LF Susp"]:
-        assert not highlights.is_forbidden(n)
 
 
 def test_overlay_des_clips(demo):
