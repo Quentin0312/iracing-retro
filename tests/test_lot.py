@@ -459,6 +459,7 @@ ETAPE_LONGUE = """
 import signal, sys, time
 from pathlib import Path
 signal.signal(signal.SIGBREAK, signal.default_int_handler)   # comme common.arret_propre
+Path(sys.argv[1]).with_name("prete.txt").write_text("")      # prête à recevoir l'arrêt
 try:
     for _ in range(600):     # pas de long sleep : sous Windows, CTRL+BREAK ne l'interrompt pas
         time.sleep(0.1)
@@ -467,14 +468,20 @@ except KeyboardInterrupt:
 """
 
 LOT_SANS_CONSOLE = """
-import sys, threading
+import sys, threading, time
 from pathlib import Path
 from iretro import lot
 racine = Path(sys.argv[1])
 lot.DATA_DIR = racine
 lot.DELAI_ARRET_PROPRE_S = 15
 assert not lot.a_une_console()
-threading.Timer(2.0, lambda: lot.fichier_arret().write_text("")).start()
+def arreter_quand_prete():
+    # L'arrêt est demandé une fois l'étape prête, pas après un délai fixe : sur une machine
+    # lente, un CTRL+BREAK arrivé avant son gestionnaire la tuerait (faux échec).
+    while not (racine / "prete.txt").exists():
+        time.sleep(0.05)
+    lot.fichier_arret().write_text("")
+threading.Thread(target=arreter_quand_prete, daemon=True).start()
 code = lot.lancer([sys.executable, "-c", sys.argv[2], str(racine / "etape.txt")], 120)
 (racine / "lot.txt").write_text(str(code))
 """
