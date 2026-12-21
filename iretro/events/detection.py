@@ -18,7 +18,7 @@ from ..trace import OFF_TRACK, STATE_CHECKERED, STATE_RACING, Trace
 from . import laps as lap_view
 from . import reaction, verdict
 from .verdict import MY_FAULTS
-from .gaps import NeighbourGaps, contested_moments
+from .gaps import NeighbourGaps, chrono_gap, contested_moments
 
 # ---------------------------------------------------------------- réglages
 
@@ -216,22 +216,12 @@ def runs(flags: list[bool], t: list[float], min_s: float = 0.0, tolerance_s: flo
 
 
 def gap_s(trace: Trace, race: Race, car: int, k: int) -> float | None:
-    """Écart en secondes, positif si car est devant moi (même tour de course).
-
-    Écart « au chrono » : temps écoulé depuis que la voiture de devant est
-    passée là où se trouve celle de derrière, comme un chronométrage. Une
-    simple différence de distance fausserait l'écart selon que l'on est dans
-    une ligne droite ou dans un virage lent."""
+    """Écart au chrono en secondes (`gaps.chrono_gap`), positif si car est devant moi (même tour de course)."""
     a, b = trace.dist[car][k], trace.dist[trace.player][k]
     if a is None or b is None:
         return None
-    if abs(a - b) > 0.5:
-        return (a - b) * race.ref_lap_s
-    lead, follow_d = (car, b) if a >= b else (trace.player, a)
-    tl = trace.time_at_dist(lead, follow_d)
-    if tl is None:
-        return (a - b) * race.ref_lap_s
-    g = trace.t[k] - tl
+    lead, d_lead, d_follow = (car, a, b) if a >= b else (trace.player, b, a)
+    g = chrono_gap(trace.t[k], d_lead, d_follow, race.ref_lap_s, trace.reach(lead).time_at)
     return g if a >= b else -g
 
 

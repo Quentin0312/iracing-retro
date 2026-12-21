@@ -18,7 +18,7 @@ Bibliothèque standard seulement : tourne sous Windows et Linux, sans iRacing.
 from __future__ import annotations
 
 from ..trace import Trace
-from .gaps import NeighbourGaps, Reach, lap_context
+from .gaps import NeighbourGaps, chrono_gap, lap_context
 
 
 MAX_HOLE_S = 5.0   # trou de données toléré dans un tour (quelques échantillons manquants)
@@ -68,12 +68,11 @@ def my_laps(trace: Trace, race) -> list[dict]:
 
 
 class Proximity:
-    """Écart au chrono avec chaque autre voiture en piste, tours d'avance ignorés : un attardé ou un
+    """Écart au chrono (`gaps.chrono_gap`) avec chaque autre voiture en piste, tours d'avance ignorés : un attardé ou un
     leader qui a déjà fini et fait son tour de décélération gênent autant qu'un rival."""
 
     def __init__(self, trace: Trace):
         self.trace = trace
-        self.reach = {c: Reach(trace.t, trace.dist[c]) for c in trace.cars}
 
     def near(self, k: int, gap_s: float, ref_lap_s: float) -> bool:
         """Une autre voiture en piste à moins de gap_s de moi à l'échantillon k."""
@@ -89,11 +88,10 @@ class Proximity:
             behind = 1.0 - ahead             # … ou derrière de « behind »
             if min(ahead, behind) * ref_lap_s > 2 * gap_s:
                 continue                     # loin même au rythme moyen : pas la peine de chronométrer
-            if ahead <= behind:              # temps depuis qu'elle est passée là où je suis
-                passed = self.reach[c].time_at(dc - ahead)
-            else:                            # temps depuis que je suis passé là où elle est
-                passed = self.reach[me].time_at(dm - behind)
-            gap = tk - passed if passed is not None else min(ahead, behind) * ref_lap_s
+            if ahead <= behind:              # elle mène : temps depuis qu'elle est passée là où je suis
+                gap = chrono_gap(tk, dc, dc - ahead, ref_lap_s, tr.reach(c).time_at)
+            else:                            # je mène : temps depuis que je suis passé là où elle est
+                gap = chrono_gap(tk, dm, dm - behind, ref_lap_s, tr.reach(me).time_at)
             if gap < gap_s:
                 return True
         return False
