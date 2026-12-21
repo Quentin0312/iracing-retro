@@ -368,11 +368,15 @@ def merge_moments(retained: dict | None, full: dict) -> tuple[list[dict], list[d
     La détection actuelle fait foi pour les moments : une règle corrigée depuis
     la capture (ex. bataille limitée à ma voisine directe) s'applique aussi aux
     courses déjà capturées. moments.json (écrit à la capture) dit seulement ce
-    qui est dans la vidéo : un moment actuel qui y correspond (même type, même
-    adversaire, périodes qui se chevauchent ; erreur, sortie de piste et incident
-    comptent pour un même type, quel que soit l'adversaire, car la détection a pu
-    requalifier le contact) est « retenu » et garde son
-    identifiant et son clip. Un moment de moments.json que la détection ne
+    qui est dans la vidéo : un moment actuel qui y correspond est « retenu » et garde
+    son identifiant et son clip. Correspondent d'abord les moments du même événement
+    d'events.json (`event_id`, depuis moments.json 1.3 : les id des événements filmés
+    ne dépendent que du replay, ils restent quand le verdict d'iRacing ou la télémétrie
+    requalifient l'événement) ; à défaut, même type, même adversaire, périodes qui se
+    chevauchent (erreur, sortie de piste et incident comptent pour un même type, quel
+    que soit l'adversaire, car la détection a pu requalifier le contact ; un incident
+    évité et un incident face au même adversaire aussi : ma réaction a pu devenir un
+    contact). Un moment de moments.json que la détection ne
     trouve plus sort des données ; son clip et moments.json restent intacts."""
     def usable(ms):  # un moment sans type ni instant lisibles est ignoré
         return [m for m in compat.as_list(ms) if isinstance(m, dict) and m.get("type")
@@ -391,10 +395,14 @@ def merge_moments(retained: dict | None, full: dict) -> tuple[list[dict], list[d
 
     def overlap(r, m):
         """Recouvrement (s) de deux moments comparables, None s'ils ne le sont pas."""
-        if kind(r) != kind(m) or (kind(m) != "faute" and opponent(r) is not None and opponent(m) is not None
-                                  and opponent(r) != opponent(m)):
-            return None
         (a1, b1), (a2, b2) = span(r), span(m)
+        if r.get("event_id") is not None and r.get("event_id") == m.get("event_id") \
+                and min(b1, b2) - max(a1, a2) > -1:   # même événement, au même moment (règles inchangées)
+            return float("inf")
+        same_scene = {r["type"], m["type"]} == {"incident_evite", "incident"} and opponent(r) == opponent(m)
+        if not same_scene and (kind(r) != kind(m) or (kind(m) != "faute" and opponent(r) is not None
+                                                      and opponent(m) is not None and opponent(r) != opponent(m))):
+            return None
         if kind(m) == "faute" and abs(a1 - a2) > 5:  # même faute : début décalé au plus de la recherche de la perte de contrôle
             return None
         if abs(a1 - a2) <= 1:  # même instant, à l'arrondi près (moments brefs)

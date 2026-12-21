@@ -329,6 +329,17 @@ def oulton_analysee(tmp_path_factory):
     return EVENTS.load(d)
 
 
+def test_id_des_evenements_filmes_ne_dependent_que_du_replay(oulton, oulton_analysee):
+    """Le verdict d'iRacing, l'analyse et la télémétrie requalifient les événements filmés sans les
+    renuméroter : l'event_id d'un moment (moments.json, course.json) reste celui de son événement
+    quand events.json est recalculé avec eux."""
+    seul = events.document(oulton)
+    filmed = {e["id"]: e for e in seul["events"] if e["kind"] in highlights.FILMED_KINDS | {"nearby_incident"}}
+    after = {e["id"]: e for e in oulton_analysee["events"]}
+    for i, e in filmed.items():
+        assert (after[i]["start_s"], after[i]["peak_s"], after[i]["score"]) == (e["start_s"], e["peak_s"], e["score"])
+
+
 def test_attaque_probable_dans_un_virage_regroupee_dans_sa_bataille(oulton_analysee):
     doc = oulton_analysee
     assert doc["sources"] == ["replay", "iracing", "analyse"]
