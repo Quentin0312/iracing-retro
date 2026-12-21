@@ -110,6 +110,8 @@ class Capture:
                                          # non écoutée, enregistrée ; « enceintes » : son habituel
     sortie_son: str | None = None        # morceau du nom de la sortie virtuelle ; défaut : VB-CABLE
     marge_apres_damier_s: float = 15.0   # course entière : arrêt ce nombre de secondes après ma ligne d'arrivée
+    prise_unique: bool = True            # course filmée une seule fois, moments découpés dedans (20/12) ;
+                                         # false : clips filmés à part, puis course entière (avant le 20/12)
 
 
 @dataclass(frozen=True)
@@ -227,6 +229,10 @@ def _verifier_type(section: str, cle: str, valeur, defaut_type: str):
     if defaut_type == "int":
         if isinstance(valeur, bool) or not isinstance(valeur, int):
             raise ErreurConfig(f"{nom} : un nombre entier est attendu, pas {valeur!r}")
+        return valeur
+    if defaut_type == "bool":
+        if not isinstance(valeur, bool):
+            raise ErreurConfig(f"{nom} : true ou false est attendu, pas {valeur!r}")
         return valeur
     if defaut_type == "float":
         if isinstance(valeur, bool) or not isinstance(valeur, (int, float)) or valeur < 0:

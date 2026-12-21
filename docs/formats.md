@@ -19,7 +19,8 @@ ANALYSE.write(dossier, doc)       # écriture atomique, JSON standard (NaN → n
 | Format | Fichier (dans `iRacingRetro/`) | Version | Écrit par | Lu par | Page | Schéma |
 |---|---|---|---|---|---|---|
 | `iretro.trace` | `courses/<course>/trace.jsonl.gz` | 1.1 | parcours du replay | détection, extraction | [format-trace.md](format-trace.md) | [trace.schema.json](schemas/trace.schema.json) |
-| `iretro.moments` | `courses/<course>/moments.json` | 1.1 | détection | capture, plan de montage, extraction | [format-moments.md](format-moments.md) | [moments.schema.json](schemas/moments.schema.json) |
+| `iretro.moments` | `courses/<course>/moments.json` | 1.2 | détection | capture, plan de montage, extraction | [format-moments.md](format-moments.md) | [moments.schema.json](schemas/moments.schema.json) |
+| `iretro.full-race` | `courses/<course>/course_entiere.json` | 1.1 | capture de la course entière, compression | reprise du lot, plan de montage, extraction | [format-course-entiere.md](format-course-entiere.md) | [full-race.schema.json](schemas/full-race.schema.json) |
 | `iretro.iracing-laps` | `courses/<course>/iracing_laps.json` | 1.0 | `iretro.iracing_laps` (résultats officiels d'iRacing) | extraction, `iretro.events` | [format-iracing-laps.md](format-iracing-laps.md) | [iracing-laps.schema.json](schemas/iracing-laps.schema.json) |
 | `iretro.events` | `courses/<course>/events.json` | 1.5 | `iretro.events` (appelée par l'extraction, l'analyse de performance et la télémétrie) | appli et montage (étapes suivantes de la centralisation) | [format-events.md](format-events.md) | [events.schema.json](schemas/events.schema.json) |
 | `iretro.course` | `courses/<course>/course.json` | 1.3 | extraction | analyse, semaine, télémétrie, appli | [format-course.md](format-course.md) | [course.schema.json](schemas/course.schema.json) |
@@ -35,7 +36,7 @@ ANALYSE.write(dossier, doc)       # écriture atomique, JSON standard (NaN → n
 
 Les schémas (JSON Schema 2020-12) décrivent la structure et les types : champs obligatoires, valeurs `null` permises, et ils acceptent les champs en plus (une version mineure plus récente reste valide). Les tests vérifient que chaque fichier réellement écrit par la chaîne y est conforme ; les types TypeScript de l'appli en sont générés (`app/src/formats/generated/`, commande `npm run gen:types` dans `app/`).
 
-Pas encore versionnés, parce qu'ils appartiennent à la chaîne de capture, rangée à part (étapes 5 à 7 de l'audit) : `clips/captures.json`, `course_entiere.json`, `replay.json`, `lot/etat.json` ([format-lot-etat.md](format-lot-etat.md) pour l'avancement `progress`), et le plan de montage `plan.json` ([format-montage.md](format-montage.md), version propre au montage).
+Pas encore versionnés, parce qu'ils appartiennent à la chaîne de capture, rangée à part (étapes 5 à 7 de l'audit) : `clips/captures.json` (clips filmés à part, courses d'avant la prise unique), `replay.json`, `lot/etat.json` ([format-lot-etat.md](format-lot-etat.md) pour l'avancement `progress`), et le plan de montage `plan.json` ([format-montage.md](format-montage.md), version propre au montage).
 
 ## Versions
 

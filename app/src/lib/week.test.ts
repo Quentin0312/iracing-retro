@@ -66,7 +66,7 @@ describe('résumé de la semaine', () => {
 
 describe('libellés', () => {
   it('dit le moment comme le pilote', () => {
-    expect(momentTitle({ type: 'bataille', adversaire: 'Paul Stirrat', tags: [], tour: 6 })).toBe('Bataille avec Paul Stirrat, tour 6');
+    expect(momentTitle({ kind: 'battle', adversaire: 'Paul Stirrat', tags: [], tour: 6 })).toBe('Bataille avec Paul Stirrat, tour 6');
     expect(overtakeTitle({ gagne: true, adversaire: 'David Pagan', position_avant: 6, position_apres: 5, tour: 1 })).toBe('Je dépasse David Pagan, P6 à P5, tour 1');
     expect(overtakeTitle({ gagne: true, adversaire: 'David Pagan', position_avant: 6, position_apres: 6, tour: 1 })).toBe('Je dépasse David Pagan, tour 1');
     expect(overtakeTitle({ gagne: false, adversaire: 'Keller', position_avant: null, position_apres: null, tour: null })).toBe('Keller me dépasse');
@@ -94,21 +94,22 @@ describe('meilleur tour de la semaine', () => {
 describe('repères de la carte : dépassements et erreurs', () => {
   const at = { x: 1, y: 2 };
   const overtake = (id: string, course: string, gagne: boolean, t: number, extra: object = {}) => ({
-    id, course, gagne, t_s: t, carte: at, position_avant: 2, position_apres: gagne ? 1 : 3, tour: 5, adversaire: 'Søren Holm', ...extra,
+    id, course, gagne, t_s: t, carte: at, position_avant: 2, position_apres: gagne ? 1 : 3, tour: 5, adversaire: 'Søren Holm',
+    part_of: null, counted: true, my_reaction: null, avoided_incident: false, ...extra,
   });
   const spin = {
-    id: 'a/m4', race: 'a', date: null, type: 'sortie_piste' as const, lap: 5, start_s: 485, end_s: 510, peak_s: 491,
-    corner: 'V3', progress: 0.3, map: at, opponent: null, tags: ['perte_de_controle'], position_before: 2, position_after: 7,
-    time_lost_s: 9, videos: [],
+    id: 'a/e4', race: 'a', date: null, kind: 'off_track' as const, lap: 5, start_s: 485, end_s: 510, peak_s: 491,
+    corner: 'V3', progress: 0.3, map: at, opponent: null, tags: ['lost_control'], position_before: 2, position_after: 7,
+    part_of: null, time_lost_s: 9, videos: [],
   };
   const doc = {
     depassements: {
       liste: [
-        overtake('a/m5', 'a', false, 493, { tags: ['pendant_mon_incident'] }),   // pendant ma sortie : la sortie le compte
-        overtake('b/m5', 'b', false, 493),                                      // même instant, autre course : vrai dépassement subi
-        overtake('a/m2', 'a', true, 382, { tags: ['erreur_adverse'], avoided_incident: true }),   // esquive : montré
-        overtake('a/m3', 'a', true, 404, { tags: ['erreur_adverse'], avoided_incident: false }),  // il était en difficulté : caché
-        overtake('a/m9', 'a', true, 600, { carte: null }),                      // pas placé sur le circuit
+        overtake('a/e5', 'a', false, 493, { part_of: 'e4', counted: false }),   // pendant ma sortie : la sortie le compte
+        overtake('b/e5', 'b', false, 493),                                    // même instant, autre course : vrai dépassement subi
+        overtake('a/e2', 'a', true, 382, { part_of: 'e1', counted: false, my_reaction: 'reaction', avoided_incident: true }),   // esquive : montré
+        overtake('a/e3', 'a', true, 404, { counted: false, my_reaction: 'none' }),   // il était en difficulté, sans réaction : caché
+        overtake('a/e9', 'a', true, 600, { carte: null }),                    // pas placé sur le circuit
       ],
     },
     mistakes: { list: [spin] },
@@ -116,17 +117,23 @@ describe('repères de la carte : dépassements et erreurs', () => {
 
   it('un dépassement subi pendant mon erreur compte dans l’erreur, la place avant et après fait foi', () => {
     const events = mapEvents(doc);
-    expect(events.overtakes.map((o) => o.id)).toEqual(['b/m5', 'a/m2']);
+    expect(events.overtakes.map((o) => o.id)).toEqual(['b/e5', 'a/e2']);
     expect(events.mistakes).toHaveLength(1);
     expect(events.mistakes[0]?.placesLost).toBe(5);
     expect(mistakeTitle(spin, 5)).toBe('Sortie de piste, +9,0\u00a0s, je perds 5 places, tour 5');
   });
 
+  it('une faute qui découle d’une autre se montre dans sa cause', () => {
+    const after = { ...spin, id: 'a/e6', kind: 'incident' as const, start_s: 520, part_of: 'a/e4' };
+    const d = { depassements: { liste: [] }, mistakes: { list: [spin, after] } } as unknown as SemaineDoc;
+    expect(mapEvents(d).mistakes.map((m) => m.mistake.id)).toEqual(['a/e4']);
+  });
+
   it('une sortie de piste sans place perdue et à moins de 1 s n’est pas montrée', () => {
-    const small = { ...spin, id: 'c/m1', race: 'c', time_lost_s: 0.4, position_after: 2 };
-    const costly = { ...small, id: 'c/m2', start_s: 700, end_s: 720, position_after: 3 };   // une place : montrée
+    const small = { ...spin, id: 'c/e1', race: 'c', time_lost_s: 0.4, position_after: 2 };
+    const costly = { ...small, id: 'c/e2', start_s: 700, end_s: 720, position_after: 3 };   // une place : montrée
     const d = { depassements: { liste: [] }, mistakes: { list: [small, costly] } } as unknown as SemaineDoc;
-    expect(mapEvents(d).mistakes.map((m) => m.mistake.id)).toEqual(['c/m2']);
+    expect(mapEvents(d).mistakes.map((m) => m.mistake.id)).toEqual(['c/e2']);
   });
 
   it('une esquive se dit comme sur Une course', () => {
@@ -135,8 +142,8 @@ describe('repères de la carte : dépassements et erreurs', () => {
     );
   });
 
-  it('un bilan sans erreurs relevées (version 1.0) garde tous les dépassements placés', () => {
-    const old = { depassements: { liste: [overtake('a/m5', 'a', false, 493)] }, mistakes: null } as unknown as SemaineDoc;
-    expect(mapEvents(old)).toEqual({ overtakes: [expect.objectContaining({ id: 'a/m5' })], mistakes: [] });
+  it('un bilan sans erreurs relevées garde tous les dépassements placés', () => {
+    const old = { depassements: { liste: [overtake('a/e5', 'a', false, 493)] }, mistakes: null } as unknown as SemaineDoc;
+    expect(mapEvents(old)).toEqual({ overtakes: [expect.objectContaining({ id: 'a/e5' })], mistakes: [] });
   });
 });

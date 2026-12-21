@@ -17,8 +17,8 @@ Dans `iRacingRetro/courses/<course>/` (`<course>` = nom du replay sans extension
 |---|---|---|
 | `trace.jsonl.gz` | parcours du replay | Données brutes lues dans le replay (voir `docs/moments-forts.md`). Gardée : c'est la source de tout le reste. |
 | `moments.json` | détection | Moments forts et clips retenus pour la vidéo. |
-| `clips/` , `clips/captures.json` | capture | Clips bruts (sans overlay) et temps de session de leur première image. |
-| `course_entiere.json` , `course_entiere.mp4` | capture de la course entière (lot du soir) | Vidéo brute de toute la course et temps de session de sa première image. |
+| `clips/` , `clips/captures.json` | capture des clips (courses filmées avant la prise unique) | Clips bruts (sans overlay) et temps de session de leur première image. |
+| `course_entiere.json` , `course_entiere.mp4` | capture de la course entière (lot du soir) | Vidéo brute de toute la course et temps de session de sa première image ([format-course-entiere.md](format-course-entiere.md)). Prise unique : les clips y sont découpés. |
 | `replay.json` | archivage (lot du soir) | Nom, empreinte et emplacement du replay archivé (`iRacingRetro/replays/`). |
 | `iracing_laps.json` | `iretro.iracing_laps` (résultats officiels d'iRacing, s'ils ont été récupérés) | Verdict d'iRacing tour par tour pour tous les pilotes : [format-iracing-laps.md](format-iracing-laps.md). |
 | **`course.json`** | **extraction** | Le manifeste, décrit ci-dessous. |
@@ -177,7 +177,7 @@ Tous les moments détectés, au format de `docs/moments-forts.md`, avec deux cha
  "fichier": "courses/spa_course/clips/c02.mp4", "video_debut_s": 93.85}
 ```
 
-`fichier` est `null` si le clip n'a pas été capturé.
+`fichier` est `null` si le clip n'a pas été capturé. Prise unique (décision du 20/12/2026) : un clip qui n'a pas été filmé à part pointe vers le morceau de la course entière qui le contient, et `video_debut_s` est le temps de session de la première image de ce morceau ; le clip se lit de `debut_s` à `fin_s` dans cette vidéo, comme un clip filmé à part (bornes coupées là où iRacing a coupé la capture, comme dans le montage). Aucune version ne change : la règle « l'instant `t` est à `t - video_debut_s` dans la vidéo » vaut pour les deux.
 
 ### `videos`
 

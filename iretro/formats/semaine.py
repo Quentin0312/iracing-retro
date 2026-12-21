@@ -3,18 +3,13 @@
 Écrit et relu par `iretro.semaine`.
 
 Versions : 1.1 = mes erreurs, sorties de piste et incidents placés sur la carte (`mistakes`), étiquettes
-de la détection et esquive sur chaque dépassement (`tags`, `avoided_incident`)."""
+de la détection et esquive sur chaque dépassement (`tags`, `avoided_incident`). 2.0 = dépassements et
+fautes lus dans events.json : types et étiquettes d'events.json (`kind` à la place de `type` dans
+`mistakes`), `part_of`, `counted`, `my_reaction` ; `kind` sur les moments du montage. Le fichier n'est
+qu'un cache : une 1.x n'est plus lue, elle se recalcule (`semaine.a_jour`)."""
 from __future__ import annotations
 
 from .core import Format
 
-
-def _upgrade(doc: dict) -> dict:
-    doc.setdefault("mistakes", None)       # 1.0 : fautes non relevées
-    for d in (doc.get("depassements") or {}).get("liste") or []:
-        d.setdefault("tags", None)
-        d.setdefault("avoided_incident", None)
-    return doc
-
-SEMAINE = Format(name="iretro.semaine", version="1.1", filename="semaine.json", page="format-semaine.md",
-                 compact=True, upgrade=_upgrade)
+SEMAINE = Format(name="iretro.semaine", version="2.0", filename="semaine.json", page="format-semaine.md",
+                 compact=True, oldest_major=2)

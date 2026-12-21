@@ -174,19 +174,32 @@ def test_moments_retenus_et_clips_videos(tmp_path):
     assert all(m["clip"] for m in retenus) and all(m["id"].startswith("x") for m in ecartes)
     clip = c["clips"][0]
     assert clip["fichier"] == f"courses/spa_course/clips/{first}.mp4" and clip["video_debut_s"] == 25.3
-    assert all(cl["fichier"] is None for cl in c["clips"][1:])
+    # Prise unique : les clips non filmés à part sont découpés dans la course entière
+    assert len(c["clips"]) > 1
+    for cl in c["clips"][1:]:
+        assert cl["fichier"] == "courses/spa_course/course_entiere.mp4" and cl["video_debut_s"] == 12.5
     v = c["videos"]["course_entiere"]
     assert v["fichier"] == "courses/spa_course/course_entiere.mp4" and v["video_debut_s"] == 12.5
     assert c["replay"]["archive"] == "replays/spa.rpy"
-    # Vignette de l'appli : le seul clip filmé, au plus fort de son meilleur moment hors départ
+    # Vignette de l'appli : au plus fort du meilleur moment hors départ, dans la vidéo qui le montre
     entry = course_data.index_entry(c)
-    shown = [m for m in retenus if m["clip"] == first and m["type"] not in ("depart", "arrivee")]
+    by_clip = {cl["id"]: cl for cl in c["clips"]}
+    shown = [m for m in retenus if m["type"] not in ("depart", "arrivee")]
     if shown:
         best = max(shown, key=lambda m: m.get("score") or 0)
-        assert entry["vignette"] == {"fichier": clip["fichier"], "instant_s": round(max(1.0, best["peak_s"] - 25.3), 2)}
+        cl = by_clip[best["clip"]]
+        assert entry["vignette"] == {"fichier": cl["fichier"],
+                                     "instant_s": round(max(1.0, best["peak_s"] - cl["video_debut_s"]), 2)}
     else:
         assert entry["vignette"] == {"fichier": clip["fichier"], "instant_s": 5.0}
     assert entry["categorie"] == c["serie"]["categorie"]
+
+
+def test_clips_sans_course_entiere(tmp_path):
+    """Course filmée clip par clip sans course entière : un clip non capturé n'a pas de vidéo."""
+    folder, kept = make_course(tmp_path, score_min=80)
+    c = course_data.extraire(folder, say=lambda *_: None)
+    assert c["clips"] and all(cl["fichier"] is None and cl["video_debut_s"] is None for cl in c["clips"])
 
 
 def test_resultats_officiels_en_fin_de_trace(tmp_path):

@@ -20,7 +20,8 @@ import time
 from ..circuit import position_on_map
 from ..perf.progression import progression as progression_courses
 from ..perf.analyse import SEUIL_POINT_PCT, SEUIL_POINT_S, sources_video, version_outil, videos_du_passage
-from ..formats import MY_FAULTS, SEMAINE
+from ..formats import SEMAINE
+from ..formats.events import shown_events
 from .donnees import CourseSemaine
 
 FORMAT, VERSION = SEMAINE.name, SEMAINE.version   # format décrit dans iretro.formats
@@ -28,8 +29,8 @@ FORMAT, VERSION = SEMAINE.name, SEMAINE.version   # format décrit dans iretro.f
 SEUIL_COULEUR_S = 0.1        # en dessous de 0,1 s perdue par tour, un virage est vert quoi qu'il arrive
 ORANGE, ROUGE = 0.3, 0.6     # part de la perte du pire virage à partir de laquelle on passe à l'orange, au rouge
 TYPES_ACTION = ("depassement_gagne", "bataille", "arrivee", "incident_evite")
-TYPES_DEPASSEMENT = {"depassement_gagne": True, "depassement_perdu": False}
-ESQUIVE_S = 5.0              # un dépassement pendant un « incident évité » avec la même voiture, à 5 s près, est une esquive
+TYPES_DEPASSEMENT = {"overtake": True, "overtaken": False}   # types d'events.json
+FAUTES = ("mistake", "off_track", "incident")                # mes fautes (events.json)
 MONTAGE_MAX_MOMENTS = 10
 MONTAGE_MAX_S = 180.0
 MONTAGE_MAX_PAR_COURSE = 3
@@ -366,73 +367,87 @@ def _pic(mo: dict) -> float | None:
     return mo.get("peak_s") if mo.get("peak_s") is not None else mo.get("start_s")
 
 
-def _evite(moments: list[dict], mo: dict) -> bool:
-    """J'ai évité l'incident de la voiture que je dépasse : le dépassement tombe pendant un moment
-    « incident évité » avec elle (à ESQUIVE_S près), même si je la passe quelques secondes après son début."""
-    adv, pic = (mo.get("opponent") or {}).get("car_idx"), _pic(mo)
-    if adv is None or pic is None:
+def _esquive(e: dict, par_id: dict[str, dict]) -> bool:
+    """Je passe une voiture dont j'ai évité l'incident : mon dépassement est la conséquence d'un
+    incident évité, ou j'ai réagi à sa perte de contrôle sans la toucher (events.json, règles 1
+    et 2 ; avec un contact, c'est mon incident)."""
+    if e.get("kind") != "overtake":
         return False
-    for m in moments:
-        if m.get("type") != "incident_evite" or (m.get("opponent") or {}).get("car_idx") != adv:
-            continue
-        a = m.get("start_s") if m.get("start_s") is not None else _pic(m)
-        b = m.get("end_s") if m.get("end_s") is not None else _pic(m)
-        if a is not None and b is not None and a - ESQUIVE_S <= pic <= b + ESQUIVE_S:
-            return True
-    return False
+    cause = par_id.get(e.get("part_of") or "")
+    return (cause is not None and cause.get("kind") == "avoidance") \
+        or (e.get("counted") is False and e.get("my_reaction") == "reaction")
+
+
+def _evenement_du_moment(mo: dict, evenements: list[dict]) -> dict:
+    """L'événement d'events.json d'un moment de course.json : même adversaire, instant fort à moins
+    d'une seconde (les numéros des moments du résumé, fixés à la capture, ne suivent pas forcément
+    ceux d'events.json). {} s'il n'y en a pas."""
+    pic, adv = _pic(mo), (mo.get("opponent") or {}).get("car_idx")
+    if pic is None:
+        return {}
+    proches = [e for e in evenements if _pic(e) is not None and abs(_pic(e) - pic) <= 1.0
+               and (e.get("opponent") or {}).get("car_idx") == adv]
+    return min(proches, key=lambda e: abs(_pic(e) - pic), default={})
 
 
 def zones_de_depassement(courses: list[CourseSemaine], ok: set[str], virages: list[dict]) -> dict:
-    """Là où j'ai dépassé et été dépassé, placé sur la carte (virage et point du tour).
+    """Là où j'ai dépassé et été dépassé, placé sur la carte (virage et point du tour), d'après les
+    événements de chaque course (`events.json`), seule source : rien n'est détecté ici.
 
-    Chaque dépassement garde les étiquettes de la détection (`tags` : « pendant_mon_incident »,
-    « erreur_adverse ») et `avoided_incident` : je double une voiture dont j'ai évité l'incident.
-    L'appli en tire ce qu'elle montre (dépassé pendant mon incident : conséquence de l'incident)."""
+    Chaque dépassement garde ce qu'en dit la brique des événements : `part_of` (l'événement dont il
+    est la conséquence : mon incident, l'incident que j'évite), `counted` (compte-t-il comme un
+    dépassement), `my_reaction`, `tags`, et `avoided_incident` : je double une voiture dont j'ai
+    évité l'incident. Les totaux ne comptent que les dépassements qui comptent (`counted`)."""
     liste = []
     for c in courses:
-        moments = c.manifeste.get("moments") or []
-        for mo in moments:
-            if mo.get("type") not in TYPES_DEPASSEMENT:
+        evenements = shown_events(c.evenements)
+        par_id = {e["id"]: e for e in evenements}
+        clips = [k for k in c.manifeste.get("clips") or [] if k.get("debut_s") is not None and k.get("fin_s") is not None]
+        for e in evenements:
+            if e.get("kind") not in TYPES_DEPASSEMENT:
                 continue
-            pic = _pic(mo)
+            pic = _pic(e)
             virage, pct, carte = _placer(c, ok, pic, virages)
-            adv = mo.get("opponent") or {}
             liste.append({
-                "id": f"{c.id}/{mo['id']}", "course": c.id, "date": c.date, "gagne": TYPES_DEPASSEMENT[mo["type"]],
-                "tour": mo.get("lap"), "t_s": pic, "virage": virage, "pct": pct, "carte": carte,
-                "adversaire": adv.get("name"), "position_avant": mo.get("position_before"),
-                "position_apres": mo.get("position_after"), "score": mo.get("score"), "retenu": mo.get("retenu"),
-                "description": mo.get("description"), "tags": list(mo.get("tags") or []),
-                "avoided_incident": _evite(moments, mo),
-                "videos": videos_moment(c.manifeste, mo.get("start_s", pic), mo.get("end_s", pic), pic)})
+                "id": f"{c.id}/{e['id']}", "course": c.id, "date": c.date, "gagne": TYPES_DEPASSEMENT[e["kind"]],
+                "tour": e.get("lap"), "t_s": pic, "virage": virage, "pct": pct, "carte": carte,
+                "adversaire": (e.get("opponent") or {}).get("name"), "position_avant": e.get("position_before"),
+                "position_apres": e.get("position_after"), "score": e.get("score"),
+                "retenu": any(k["debut_s"] <= pic <= k["fin_s"] for k in clips) if pic is not None else False,
+                "tags": list(e.get("tags") or []), "part_of": e["part_of"], "counted": e.get("counted"),
+                "my_reaction": e.get("my_reaction"), "avoided_incident": _esquive(e, par_id),
+                "videos": videos_moment(c.manifeste, e.get("start_s", pic), e.get("end_s", pic), pic)})
+    compte = [d for d in liste if d["counted"] is not False]
     par_virage = []
     for v in virages:
-        g = sum(1 for d in liste if d["virage"] == v["id"] and d["gagne"])
-        p = sum(1 for d in liste if d["virage"] == v["id"] and not d["gagne"])
+        g = sum(1 for d in compte if d["virage"] == v["id"] and d["gagne"])
+        p = sum(1 for d in compte if d["virage"] == v["id"] and not d["gagne"])
         par_virage.append({"virage": v["id"], "gagnes": g, "perdus": p})
-    return {"gagnes": sum(d["gagne"] for d in liste), "perdus": sum(not d["gagne"] for d in liste),
+    return {"gagnes": sum(d["gagne"] for d in compte), "perdus": sum(not d["gagne"] for d in compte),
             "non_places": sum(d["virage"] is None for d in liste), "virages": par_virage, "liste": liste}
 
 
 def mes_erreurs(courses: list[CourseSemaine], ok: set[str], virages: list[dict]) -> dict:
-    """Mes erreurs, sorties de piste et incidents de la semaine (moments de `course.json`, vocabulaire
-    du 20/12), placés sur la carte là où ma voiture était quand j'ai perdu le contrôle. Les champs
-    reprennent ceux des moments de la course, pour que l'appli les traite comme sur Une course."""
+    """Mes erreurs, sorties de piste et incidents de la semaine (`events.json`, vocabulaire du 20/12),
+    placés sur la carte là où ma voiture était quand j'ai perdu le contrôle. Les champs reprennent
+    ceux des moments de Une course (`kind`, `part_of`, places avant et après conséquences comprises),
+    pour que l'appli les dise de la même façon."""
     out = []
     for c in courses:
-        for mo in c.manifeste.get("moments") or []:
-            if mo.get("type") not in MY_FAULTS or mo.get("start_s") is None:
+        for e in shown_events(c.evenements):
+            if e.get("kind") not in FAUTES or e.get("start_s") is None:
                 continue
-            pic = _pic(mo)
+            pic = _pic(e)
             corner, progress, xy = _placer(c, ok, pic, virages)
             out.append({
-                "id": f"{c.id}/{mo['id']}", "race": c.id, "date": c.date, "type": mo["type"], "lap": mo.get("lap"),
-                "start_s": mo.get("start_s"), "end_s": mo.get("end_s"), "peak_s": pic,
+                "id": f"{c.id}/{e['id']}", "race": c.id, "date": c.date, "kind": e["kind"], "lap": e.get("lap"),
+                "start_s": e.get("start_s"), "end_s": e.get("end_s"), "peak_s": pic,
                 "corner": corner, "progress": progress, "map": xy,
-                "opponent": (mo.get("opponent") or {}).get("name"), "tags": list(mo.get("tags") or []),
-                "position_before": mo.get("position_before"), "position_after": mo.get("position_after"),
-                "time_lost_s": (mo.get("details") or {}).get("temps_perdu_s"),
-                "videos": videos_moment(c.manifeste, mo["start_s"], mo.get("end_s", pic), pic)})
+                "opponent": (e.get("opponent") or {}).get("name"), "tags": list(e.get("tags") or []),
+                "position_before": e.get("position_before"), "position_after": e.get("position_after"),
+                "part_of": f"{c.id}/{e['part_of']}" if e["part_of"] else None,
+                "time_lost_s": e.get("time_lost_s"),
+                "videos": videos_moment(c.manifeste, e["start_s"], e.get("end_s", pic), pic)})
     return {"list": out}
 
 
@@ -447,17 +462,22 @@ def _segment(mo: dict) -> tuple[float, float]:
 
 
 def tous_les_moments(courses: list[CourseSemaine]) -> list[dict]:
-    """Tous les moments détectés de la semaine (retenus dans une vidéo ou non)."""
+    """Tous les moments détectés de la semaine (retenus dans une vidéo ou non). Le montage les
+    choisit d'après course.json (ses noms en français, `type`) ; `kind` et `tags` sont ceux de
+    l'événement d'events.json au même instant, pour que l'appli le dise comme ailleurs (sans
+    événement : `kind` null, l'appli garde le `label` du moment)."""
     out = []
     for c in courses:
+        evenements = [e for e in (c.evenements or {}).get("events") or [] if isinstance(e, dict)]
         for mo in c.manifeste.get("moments") or []:
             if mo.get("start_s") is None or mo.get("end_s") is None:
                 continue
             vids, a, b = fenetre_video(c.manifeste, *_segment(mo), mo.get("peak_s"))
+            e = _evenement_du_moment(mo, evenements)
             out.append({
                 "id": f"{c.id}/{mo['id']}", "course": c.id, "date": c.date, "moment": mo["id"],
-                "type": mo.get("type"), "label": mo.get("label"), "score": mo.get("score") or 0,
-                "tour": mo.get("lap"), "tags": mo.get("tags") or [], "description": mo.get("description"),
+                "type": mo.get("type"), "kind": e.get("kind"), "label": mo.get("label"), "score": mo.get("score") or 0,
+                "tour": mo.get("lap"), "tags": e.get("tags") if e else mo.get("tags") or [], "description": mo.get("description"),
                 "adversaire": (mo.get("opponent") or {}).get("name"),
                 "debut_s": _r(a), "fin_s": _r(b), "duree_s": _r(b - a), "pic_s": mo.get("peak_s"),
                 "video": vids[0] if vids else None})
@@ -468,7 +488,8 @@ def action_de_la_semaine(moments: list[dict]) -> dict | None:
     """La plus belle bataille ou le plus beau dépassement de la semaine (plutôt qu'un « rival ») :
     le moment d'action le mieux noté par la détection ; à égalité, celui du dernier tour, puis le plus long."""
     cands = [m for m in moments if m["type"] in TYPES_ACTION]
-    return max(cands, key=lambda m: (m["score"], "dernier_tour" in m["tags"], m["duree_s"] or 0), default=None)
+    dernier = lambda m: bool({"last_lap", "dernier_tour"} & set(m["tags"]))  # noqa: E731 - tags de l'événement, sinon du moment
+    return max(cands, key=lambda m: (m["score"], dernier(m), m["duree_s"] or 0), default=None)
 
 
 def montage_semaine(moments: list[dict], action: dict | None) -> dict:

@@ -11,66 +11,105 @@ export type RaceTimeline = RaceViewDoc['timeline'];
 /**
  * Catégories de la frise « Mes moments », validées avec Quentin le 20/12 : mes actions en marques
  * (je dépasse, je suis dépassé, erreur, départ, arrivée) et chaque bataille en barre.
+ * `passed` : une place gagnée sans réaction sur une voiture en perdition (décision de Quentin du 20/12) :
+ * pas un dépassement comme les autres, le même triangle en gris.
  * `other` regroupe ce qui reste rare (incident évité devant moi, sortie des stands).
  */
-export type MomentKind = 'overtake' | 'overtaken' | 'mistake' | 'start' | 'finish' | 'battle' | 'other';
+export type MomentKind = 'overtake' | 'passed' | 'overtaken' | 'mistake' | 'start' | 'finish' | 'battle' | 'other';
 
-const KIND_BY_TYPE: Record<string, MomentKind> = {
-  depart: 'start',
-  arrivee: 'finish',
-  depassement_gagne: 'overtake',
-  depassement_perdu: 'overtaken',
+/** Ce qu'il faut d'un moment pour le ranger et le nommer (types d'events.json, docs/format-events.md). */
+export type MomentFacts = Pick<RaceMoment, 'kind'> & Partial<Pick<RaceMoment, 'counted' | 'my_reaction'>>;
+
+const KIND_BY_EVENT: Record<string, MomentKind> = {
+  start: 'start',
+  close_finish: 'finish',
+  overtake: 'overtake',
+  overtaken: 'overtaken',
   incident: 'mistake',
-  sortie_piste: 'mistake',
-  erreur: 'mistake',
-  bataille: 'battle',
+  off_track: 'mistake',
+  mistake: 'mistake',
+  battle: 'battle',
 };
 
-export function momentKind(moment: Pick<RaceMoment, 'type'>): MomentKind {
-  return KIND_BY_TYPE[moment.type] ?? 'other';
+/** Une voiture en perdition passée, avec ou sans réaction de ma part (`counted: false`). */
+function passedInTrouble(moment: MomentFacts): boolean {
+  return moment.kind === 'overtake' && moment.counted === false;
+}
+
+/** J'ai réagi à l'incident de la voiture passée, sans la toucher : c'est une esquive, dite comme l'incident évité. */
+function avoided(moment: MomentFacts): boolean {
+  return passedInTrouble(moment) && moment.my_reaction === 'reaction';
+}
+
+/**
+ * Catégorie d'un moment. Une esquive qui me fait gagner une place (l'incident évité, avec la voiture
+ * passée pendant son incident) est un triangle vert, comme sur la carte de La semaine : la place est
+ * gagnée par ma réaction. Sans place gagnée, l'incident évité reste un moment rare (`other`).
+ */
+export function momentKind(moment: MomentFacts & Partial<Pick<RaceMoment, 'position_before' | 'position_after'>>): MomentKind {
+  if (avoided(moment)) return 'overtake';
+  if (passedInTrouble(moment)) return 'passed';
+  const { position_before: before, position_after: after } = moment;
+  if (moment.kind === 'avoidance') return before != null && after != null && after < before ? 'overtake' : 'other';
+  return KIND_BY_EVENT[moment.kind] ?? 'other';
 }
 
 /** Libellé de légende du losange : mes erreurs, sorties de piste et incidents (Une course, La semaine). */
 export const MISTAKE_LEGEND_LABEL = 'erreur, sortie de piste, incident';
 
-/** Ce qu'il faut d'un moment pour savoir si un dépassement subi découle de mon erreur. */
-export type AbsorbableMoment = Pick<RaceMoment, 'id' | 'type' | 'position_before' | 'position_after'> & {
-  start_s?: number | null;
-  end_s?: number | null;
-  peak_s?: number | null;
-};
+/** Libellé de légende du triangle gris : une place gagnée sur une voiture en perdition, sans réaction. */
+export const PASSED_LEGEND_LABEL = 'place gagnée sur une voiture en difficulté';
+
+/**
+ * Les moments que la page montre seuls : une conséquence (`part_of` : une place perdue pendant mon
+ * incident, une voiture passée pendant l'incident que j'évite) se montre dans sa cause, jamais seule.
+ * La règle est celle d'events.json (`caused_by`) : la page ne juge rien.
+ */
+export function standaloneMoments<M extends Pick<RaceMoment, 'part_of'>>(moments: readonly M[]): M[] {
+  return moments.filter((m) => m.part_of == null);
+}
+
+/** Places qu'un moment m'a coûtées, conséquences comprises (de la place avant à la place après). */
+export function placesLost(moment: Pick<RaceMoment, 'position_before' | 'position_after'>): number {
+  const { position_before: before, position_after: after } = moment;
+  return before != null && after != null ? Math.max(0, after - before) : 0;
+}
+
+type LabelFacts = MomentFacts & Pick<RaceMoment, 'opponent' | 'position_before' | 'position_after' | 'tags'>;
 
 /** Libellé court d'un moment, comme le dirait le pilote (« Je dépasse Søren Holm, P3 à P2 »). */
-export function momentLabel(moment: Pick<RaceMoment, 'type' | 'opponent' | 'position_before' | 'position_after' | 'tags'>): string {
+export function momentLabel(moment: LabelFacts): string {
   const who = moment.opponent ?? 'un pilote';
   const positions =
-    moment.position_before != null && moment.position_after != null
+    moment.position_before != null && moment.position_after != null && moment.position_before !== moment.position_after
       ? `, ${formatPosition(moment.position_before)} à ${formatPosition(moment.position_after)}`
       : '';
   const tags = new Set(moment.tags);
-  switch (moment.type) {
-    case 'depart':
+  if (avoided(moment)) return `${moment.opponent ? `J’évite l’incident de ${moment.opponent}` : 'Incident évité'}${positions}`;
+  if (passedInTrouble(moment)) return `Je passe ${who}, en difficulté${positions}`;
+  switch (moment.kind) {
+    case 'start':
       return moment.position_before != null ? `Départ en ${formatPosition(moment.position_before)}` : 'Départ';
-    case 'arrivee':
+    case 'close_finish':
       return moment.position_after != null ? `Arrivée en ${formatPosition(moment.position_after)}` : 'Arrivée';
-    case 'depassement_gagne':
+    case 'overtake':
       return `Je dépasse ${who}${positions}`;
-    case 'depassement_perdu':
+    case 'overtaken':
       return `${who} me dépasse${positions}`;
-    case 'bataille':
+    case 'battle':
       return `Bataille avec ${who}`;
     case 'incident':
-      // Vocabulaire validé le 20/12 : incident = contact ou dégâts ; perdre du temps seul = erreur.
-      if (tags.has('choc_avec_degats')) return 'Incident avec dégâts';
-      if (tags.has('contact_probable')) return moment.opponent ? `Contact avec ${moment.opponent}` : 'Contact';
-      return 'Erreur';
-    case 'sortie_piste':
+      // Vocabulaire validé le 20/12 : incident = ce qu'iRacing note (contact, mur, perte de contrôle).
+      if (tags.has('damage')) return 'Incident avec dégâts';
+      if (tags.has('probable_contact')) return moment.opponent ? `Contact avec ${moment.opponent}` : 'Contact';
+      return 'Incident';
+    case 'off_track':
       return 'Sortie de piste';
-    case 'erreur':
+    case 'mistake':
       return 'Erreur de pilotage';
-    case 'incident_evite':
-      return moment.opponent ? `J’évite l’incident de ${moment.opponent}` : 'Incident évité';
-    case 'sortie_stand':
+    case 'avoidance':
+      return `${moment.opponent ? `J’évite l’incident de ${moment.opponent}` : 'Incident évité'}${positions}`;
+    case 'pit_exit':
       return 'Sortie des stands';
     default:
       return 'Moment';
@@ -326,36 +365,11 @@ export function formatPlaces(places: number | null | undefined): string {
 }
 
 /**
- * Les pilotes qui me passent pendant mon erreur, ma sortie ou mon incident ne sont pas des
- * dépassements subis mais sa conséquence (vocabulaire validé le 20/12). Rend les moments sans ces
- * dépassements, et pour chaque erreur le nombre de places qu'elle m'a coûtées. Les moments d'une
- * même course : la page Une course comme la carte de La semaine (course par course).
- */
-export function absorbIntoMistakes<M extends AbsorbableMoment>(moments: readonly M[]): { moments: M[]; placesLost: Map<string, number> } {
-  const mistakes = moments.filter((m) => momentKind(m) === 'mistake' && m.start_s != null && m.end_s != null);
-  const placesLost = new Map<string, number>();
-  const kept = moments.filter((m) => {
-    if (momentKind(m) !== 'overtaken') return true;
-    const t = m.peak_s ?? m.start_s;
-    const cause = t == null ? undefined : mistakes.find((x) => t >= (x.start_s ?? 0) && t <= (x.end_s ?? 0));
-    if (!cause) return true;
-    placesLost.set(cause.id, (placesLost.get(cause.id) ?? 0) + 1);
-    return false;
-  });
-  // La détection peut manquer un dépassement dans la mêlée : la place avant et après l'erreur fait foi.
-  for (const m of mistakes) {
-    const drop = m.position_before != null && m.position_after != null ? m.position_after - m.position_before : 0;
-    if (drop > (placesLost.get(m.id) ?? 0)) placesLost.set(m.id, drop);
-  }
-  return { moments: kept, placesLost };
-}
-
-/**
  * Libellé d'une erreur avec ce qu'elle m'a coûté : « Sortie de piste, je perds 4 places » ; avec le temps
  * perdu quand on le donne : « Sortie de piste, +5,9 s, je perds 4 places ».
  */
 export function mistakeLabel(
-  moment: Pick<RaceMoment, 'type' | 'opponent' | 'position_before' | 'position_after' | 'tags'>,
+  moment: LabelFacts,
   placesLost: number,
   short = false,
   timeLost: number | null = null,
@@ -369,24 +383,26 @@ export function mistakeLabel(
 
 /**
  * Le fait marquant d'un tour pour la colonne Note. Une erreur d'abord (elle explique souvent le
- * reste), puis mes dépassements ou ceux que je subis : « Incident, 4 pilotes me dépassent ».
+ * reste), puis mes dépassements ou ceux que je subis : « Incident, je perds 4 places ». Une place
+ * perdue pendant mon erreur en est la conséquence (`part_of`) : comptée dans l'erreur.
  * Sans moment : l'état du tour (arrêt au stand, meilleur tour, sortie de piste, départ).
  */
 export function lapNote(lap: RaceLap, allMoments: readonly RaceMoment[]): string {
-  const { moments, placesLost } = absorbIntoMistakes(allMoments);
-  const inLap = moments.filter(
+  const inLap = standaloneMoments(allMoments).filter(
     (m) => m.start_s != null && lap.start_s != null && lap.end_s != null && m.start_s >= lap.start_s && m.start_s < lap.end_s,
   );
   const of = (kind: MomentKind) => inLap.filter((m) => momentKind(m) === kind);
   const mistake = of('mistake')[0];
   const gained = of('overtake');
   const lost = of('overtaken');
+  // Une voiture en difficulté passée, un incident évité sans place gagnée : nommés, rares.
+  const passed = [...of('passed'), ...inLap.filter((m) => momentKind(m) === 'other' && m.kind === 'avoidance')];
   // Un seul fait dans le tour : on nomme l'adversaire. Plusieurs : on compte, pour rester court.
-  const several = [mistake ? 1 : 0, gained.length, lost.length].filter((n) => n > 0).length > 1;
+  const several = [mistake ? 1 : 0, gained.length, lost.length, passed.length].filter((n) => n > 0).length > 1;
   const parts: string[] = [];
   // Au premier tour, la place change aussi au départ : le dire explique l'écart avec la colonne Places.
-  if (lap.n === 1 && (mistake || gained.length > 0 || lost.length > 0)) parts.push('Départ');
-  if (mistake) parts.push(mistakeLabel(mistake, placesLost.get(mistake.id) ?? 0, several));
+  if (lap.n === 1 && (mistake || gained.length > 0 || lost.length > 0 || passed.length > 0)) parts.push('Départ');
+  if (mistake) parts.push(mistakeLabel(mistake, placesLost(mistake), several));
   const short = (m: RaceMoment) => momentLabel({ ...m, position_before: null, position_after: null });
   const pilots = (n: number) => (n > 1 ? `${n} pilotes` : '1 pilote');
   if (gained.length > 1 || (several && gained[0])) parts.push(`je dépasse ${pilots(gained.length)}`);
@@ -394,6 +410,7 @@ export function lapNote(lap: RaceLap, allMoments: readonly RaceMoment[]): string
   const verb = lost.length > 1 ? 'me dépassent' : 'me dépasse';
   if (lost.length > 1 || (several && lost[0])) parts.push(gained.length > 0 ? `${lost.length} ${verb}` : `${pilots(lost.length)} ${verb}`);
   else if (lost[0]) parts.push(short(lost[0]));
+  parts.push(...passed.map(short));
   if (parts.length > 0) {
     // Dans la phrase, « Je dépasse », « Contact »… perdent leur majuscule ; un nom de pilote la garde.
     const lower = (part: string) => (/^(Je|J’|Contact|Sortie|Incident|Erreur)/.test(part) ? part.charAt(0).toLowerCase() + part.slice(1) : part);
@@ -421,10 +438,10 @@ export function groupLabel(kind: MomentKind, count: number): string {
   }
 }
 
-/** Ce que dit la légende pour un moment rare, rangé à part (`other`). */
-export function otherLabel(type: string): string {
-  if (type === 'incident_evite') return 'incident évité';
-  if (type === 'sortie_stand') return 'sortie des stands';
+/** Ce que dit la légende pour un moment rare, rangé à part (`other`) : type d'events.json. */
+export function otherLabel(kind: string): string {
+  if (kind === 'avoidance' || kind === 'overtake') return 'incident évité';
+  if (kind === 'pit_exit') return 'sortie des stands';
   return 'autre moment';
 }
 

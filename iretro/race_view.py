@@ -21,8 +21,9 @@ import statistics
 
 from .events.gaps import NeighbourGaps, Reach, chrono_gap_s, lap_context
 from .formats import ANALYSE, CIRCUIT, COURSE, EVENTS, POSITIONS
+from .formats.events import shown_events
 
-VERSION = "1.1"
+VERSION = "2.0"
 TIMELINE_STEP_S = 1.0   # un échantillon par seconde ; l'appli interpole entre deux
 VIDEO_SUFFIXES = (".mp4", ".mkv", ".webm", ".mov")
 LEVEL_GAP_S = 0.5        # pilotes de mon niveau : tour moyen à moins de 0,5 s du mien
@@ -105,16 +106,35 @@ def my_laps(car: dict, grid: int | None) -> list[dict]:
     return out
 
 
-def _moment(m: dict) -> dict:
-    opponent = m.get("opponent") or {}
-    return {
-        "id": m.get("id"), "type": m.get("type"), "tags": list(m.get("tags") or []),
-        "start_s": _round(m.get("start_s"), 2), "end_s": _round(m.get("end_s"), 2),
-        "peak_s": _round(m.get("peak_s"), 2), "lap": m.get("lap"),
-        "opponent": opponent.get("name"), "opponent_car_idx": opponent.get("car_idx"),
-        "position_before": m.get("position_before"), "position_after": m.get("position_after"),
-        "clip": m.get("clip"),
-    }
+def clip_of(e: dict, course: dict) -> str | None:
+    """Le clip du résumé qui montre l'instant fort d'un événement, d'après le temps (les numéros des
+    moments du résumé, fixés à la capture, ne suivent pas forcément ceux d'events.json)."""
+    t = e.get("peak_s") if e.get("peak_s") is not None else e.get("start_s")
+    if t is None:
+        return None
+    return next((c.get("id") for c in course.get("clips") or []
+                 if c.get("debut_s") is not None and c.get("fin_s") is not None and c["debut_s"] <= t <= c["fin_s"]), None)
+
+
+def moments(events: dict | None, course: dict) -> list[dict]:
+    """Les moments de la frise : tous les événements de ma course (`events.json`), pas seulement ceux
+    du résumé (règle 6 de la conception), tels que `formats.events.shown_events` les donne (`part_of`,
+    places d'une cause avec ses conséquences). `clip` : le clip du résumé qui montre son instant
+    fort, sinon null."""
+    out = []
+    for e in shown_events(events):
+        opponent = e.get("opponent") or {}
+        out.append({
+            "id": e["id"], "kind": e.get("kind"), "tags": list(e.get("tags") or []),
+            "start_s": _round(e.get("start_s"), 2), "end_s": _round(e.get("end_s"), 2),
+            "peak_s": _round(e.get("peak_s"), 2), "lap": e.get("lap"),
+            "opponent": opponent.get("name"), "opponent_car_idx": opponent.get("car_idx"),
+            "position_before": e.get("position_before"), "position_after": e.get("position_after"),
+            "part_of": e["part_of"], "counted": e.get("counted"), "my_reaction": e.get("my_reaction"),
+            "time_lost_s": _round(e.get("time_lost_s"), 2),
+            "clip": clip_of(e, course),
+        })
+    return out
 
 
 def _media(rel: str | None, root: Path) -> str | None:
@@ -285,11 +305,12 @@ def build(folder: Path, root: Path) -> dict:
     chrono = course.get("chrono") or {}
     mine = next((v for v in course.get("voitures") or [] if v.get("car_idx") == me), {})
     laps = my_laps(mine, result.get("grille"))
-    moments = [_moment(m) for m in course.get("moments") or [] if m.get("retenu")]
+    events = EVENTS.read(folder)
+    shown = moments(events, course)
     start = chrono.get("depart_s") or 0.0
     last_lap_end = max((lap["end_s"] for lap in laps if lap["end_s"] is not None), default=start)
     end = max([x for x in (chrono.get("damier_s"), last_lap_end) if x is not None]
-              + [m["end_s"] for m in moments if m["end_s"] is not None])
+              + [m["end_s"] for m in shown if m["end_s"] is not None])
     end = min(end + 5.0, chrono.get("fin_trace_s") or end + 5.0)
     circ = course.get("circuit") or {}
     plateau = course.get("plateau") or {}
@@ -299,7 +320,7 @@ def build(folder: Path, root: Path) -> dict:
     analyse = ANALYSE.read(folder)
     peers = level_drivers(course.get("voitures") or [], me)
     cut = corners(analyse, peers)
-    events_context(laps, EVENTS.read(folder), {c["id"] for c in cut})
+    events_context(laps, events, {c["id"] for c in cut})
     return {
         "format": "iretro.race-view", "version": VERSION,
         "id": course.get("id") or folder.name,
@@ -318,7 +339,7 @@ def build(folder: Path, root: Path) -> dict:
         "me": me,
         "drivers": {str(v["car_idx"]): v.get("nom") for v in course.get("voitures") or [] if v.get("car_idx") is not None},
         "laps": laps,
-        "moments": moments,
+        "moments": shown,
         "map": {"points": circuit["points"], "sectors": (course.get("secteurs") or {}).get("debuts_pct") or []}
         if circuit and circuit.get("points") else None,
         "timeline": timeline(positions, me, start - 10.0, end, result.get("tours_course"), ref_lap_s),

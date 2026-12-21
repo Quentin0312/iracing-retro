@@ -227,7 +227,7 @@ def test_fichier_et_ligne_de_commande(tmp_path, capsys):
     out = tmp_path / "moments.json"
     highlights.main([str(path), "-o", str(out)])
     data = json.loads(out.read_text(encoding="utf-8"))
-    assert data["format"] == "iretro.moments" and data["version"] == "1.1" and data["moments"] and data["clips"]
+    assert data["format"] == "iretro.moments" and data["version"] == "1.2" and data["moments"] and data["clips"]
     spin = near(of_type(data, "sortie_piste"), 330, tol=5)
     assert spin and "marqueur_replay" in spin[0]["tags"]
     assert "Arrivée serrée" in capsys.readouterr().out

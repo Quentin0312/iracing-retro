@@ -40,7 +40,7 @@ Une erreur répond `{"error": "…"}` avec son code HTTP.
 Calculée par `iretro/race_view.py` à partir de `course.json`, `positions.json.gz`,
 `circuit.json` et `analyse.json` (s'il existe), et gardée en mémoire tant qu'aucun fichier de la course ne change. Schéma :
 [race-view.schema.json](schemas/race-view.schema.json) ; l'appli en a les types
-(`RaceViewDoc`, généré par `npm run gen:types`). Version **1.1** (1.1 : bas de la page, `level`, `corners`, `field`, `winner`, contexte des tours et virage des erreurs) ; même règle que les formats :
+(`RaceViewDoc`, généré par `npm run gen:types`). Version **2.0** (1.1 : bas de la page, `level`, `corners`, `field`, `winner`, contexte des tours et virage des erreurs ; 2.0 : `moments` lus dans `events.json`, tous les événements, `kind` en anglais à la place de `type`, `part_of`, `counted`, `my_reaction`, `time_lost_s`) ; même règle que les formats :
 mineure = champ ajouté, majeure = changement incompatible.
 
 Rien n'y est mis en forme : pas de texte, pas de couleur. L'appli écrit les libellés en français.
@@ -52,7 +52,7 @@ Tous les temps sont en secondes de session, l'horloge de `course.json` et des vi
 | `race` | `start_s` (départ), `checkered_s` (damier), `end_s` (fin de ce qui est montré : damier, dernier tour ou dernier moment, plus 5 s) |
 | `me`, `drivers` | Ma voiture (`car_idx`) et le nom de chaque pilote |
 | `laps` | Mes tours : temps (chrono officiel s'il existe), secteurs, position au passage de la ligne, `places` gagnées (positif) ou perdues sur le tour (tour 1 : par rapport à la grille), `best` et `best_sectors` (sur les tours propres, comme le tour théorique) |
-| `moments` | Les moments retenus pour le résumé : type de la détection, instants, tour, adversaire, positions avant et après |
+| `moments` | Tous les événements de ma course (`events.json`, pas seulement ceux du résumé), sauf l'attaque et la défense probables (dans `laps[].contested`), le côte à côte et l'incident d'une voiture proche sans réaction de ma part. `kind` : le type d'`events.json` ; instants, tour, adversaire. `part_of` : le moment dont celui-ci est la conséquence (une place perdue pendant mon incident, une voiture passée pendant l'incident que j'évite) : la page le montre dans sa cause, jamais seul. `position_before` / `position_after` d'une cause couvrent ses conséquences. `counted`, `my_reaction` : comme dans `events.json` (une place gagnée sans réaction sur une voiture en perdition a `counted: false` et `my_reaction: none`). `time_lost_s` : temps perdu dans une de mes fautes. `clip` : le clip du résumé qui le montre, ou `null` |
 | `map` | `{"points": [[avancement, x, y], …], "sectors": [début de chaque secteur, en avancement]}` de `circuit.json` et `course.json`, ou `null` si le tracé n'a pas pu être reconstitué |
 | `timeline` | Une fois par seconde depuis 10 s avant le départ : ma position, mon tour, la voiture juste devant et juste derrière avec l'écart au chrono (même calcul que l'overlay de la détection), et l'avancement de chaque voiture sur le tour pour la carte |
 | `videos.summary` | Le Résumé : les clips bruts de la course, dans l'ordre, chacun avec le temps de session de sa première image (`video_start_s`) et la partie à montrer (`start_s` à `end_s`). L'appli les enchaîne et dessine l'overlay par-dessus : les vidéos restent sans overlay incrusté |

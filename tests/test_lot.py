@@ -9,7 +9,7 @@ import pytest
 from iretro import lot
 from iretro import course_entiere as ce
 from iretro import planification as pl
-from iretro.formats import COURSE, EVENTS
+from iretro.formats import COURSE, EVENTS, FULL_RACE
 
 
 def etat(**replays):
@@ -47,7 +47,7 @@ def test_statut_final():
 
 def test_commande_retro():
     cmd = lot.commande_retro("x.rpy", True, "Chase", None)
-    assert cmd[1:] == ["-m", "iretro.retro", "x.rpy", "--reprendre", "--course-entiere", "--camera-course", "Chase"]
+    assert cmd[1:] == ["-m", "iretro.retro", "x.rpy", "--reprendre", "--sans-montage", "--course-entiere", "--camera-course", "Chase"]
     assert "--course-entiere" not in lot.commande_retro("x.rpy", False, "Chase", 40)
     assert lot.commande_retro("x.rpy", False, "Chase", 40)[-2:] == ["--score-min", "40"]
 
@@ -179,9 +179,12 @@ def test_manifeste_et_deja_faite(tmp_path):
     seg = [{"fichier": ce.relatif(v, racine), "debut_s": 491.2, "fin_s": 2100.5}]
     m = ce.manifeste(seg, "Chase", "12", 2)
     assert m["fichier"] == "courses/c/course_entiere.mp4"
-    assert m["debut_s"] == 491.2 and m["fin_s"] == 2100.5 and m["version"] == 1
+    assert m["debut_s"] == 491.2 and m["fin_s"] == 2100.5 and m["camera_changes"] is None
     assert not ce.deja_faite(d)
-    (d / ce.FICHIER_JSON).write_text(json.dumps(m), encoding="utf-8")
+    FULL_RACE.write(d, m)
+    assert json.loads((d / ce.FICHIER_JSON).read_text(encoding="utf-8"))["format"] == "iretro.full-race"
+    assert ce.deja_faite(d)
+    (d / ce.FICHIER_JSON).write_text(json.dumps({**m, "version": 1}), encoding="utf-8")   # fichier 1.0
     assert ce.deja_faite(d)
     v.rename(d / "autre.mp4")
     assert not ce.deja_faite(d)

@@ -13,7 +13,7 @@
         "string",
         "integer"
       ],
-      "description": "« majeur.mineur » ; version courante 1.1, toute 1.x se lit"
+      "description": "« majeur.mineur » ; version courante 1.2, toute 1.x se lit"
     },
     "iracing": {
       "$ref": "#/$defs/iracing"
@@ -105,6 +105,16 @@
       "type": "array",
       "items": {
         "$ref": "#/$defs/clip"
+      }
+    },
+    "race_camera_plan": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "Plan de caméras de toute la course, filmé par la prise unique (1.2) ; null dans un fichier plus ancien.",
+      "items": {
+        "$ref": "#/$defs/camera_shot"
       }
     },
     "pit_stops": {
@@ -364,29 +374,7 @@
         "camera_plan": {
           "type": "array",
           "items": {
-            "type": "object",
-            "properties": {
-              "from_s": {
-                "type": "number"
-              },
-              "to_s": {
-                "type": "number"
-              },
-              "role": {
-                "type": "string"
-              },
-              "group": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "from_s",
-              "to_s",
-              "role"
-            ]
+            "$ref": "#/$defs/camera_shot"
           }
         },
         "slow_motion": {
@@ -463,6 +451,32 @@
         "start_s",
         "end_s",
         "moments"
+      ]
+    },
+    "camera_shot": {
+      "description": "Un plan de caméra : de from_s à to_s (temps de session), rôle (chase, chase_back) et groupe iRacing filmé.",
+      "type": "object",
+      "properties": {
+        "from_s": {
+          "type": "number"
+        },
+        "to_s": {
+          "type": "number"
+        },
+        "role": {
+          "type": "string"
+        },
+        "group": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "from_s",
+        "to_s",
+        "role"
       ]
     }
   }

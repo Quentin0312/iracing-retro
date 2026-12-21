@@ -72,6 +72,7 @@ export const timelineItems: TimelineItem[] = [
   { id: 'm1', kind: 'start', at: 2, start: 2, end: 20, label: 'Départ en P8, tour 1' },
   { id: 'm2', kind: 'overtake', at: 72, start: 66, end: 78, label: 'Je dépasse Brandt, P8 à P7, tour 1' },
   { id: 'm3', kind: 'overtaken', at: 185, start: 180, end: 192, label: 'Ono me dépasse, P7 à P8, tour 2' },
+  { id: 'm8', kind: 'passed', at: 330, start: 326, end: 336, label: 'Je passe Ito, en difficulté, P8 à P7, tour 4' },
   { id: 'm4', kind: 'mistake', at: 400, start: 396, end: 410, label: 'Sortie de piste, tour 5' },
   { id: 'm5', kind: 'overtake', at: 535, start: 530, end: 540, label: 'Je dépasse Rossi, P7 à P6, tour 6' },
   { id: 'm6', kind: 'overtake', at: 580, start: 575, end: 585, label: 'Je dépasse Keller, P6 à P5, tour 7' },

@@ -94,14 +94,14 @@ export interface RaceViewDoc {
     [k: string]: unknown | undefined;
   }[];
   /**
-   * moments retenus pour le résumé
+   * tous les événements de ma course (events.json), sauf attaque, défense, côte à côte et incident d'une voiture proche sans réaction
    */
   moments: {
     id: string;
     /**
-     * type de moment de la détection (docs/moments-forts.md)
+     * type de l'événement dans events.json (docs/format-events.md) : start, overtake, overtaken, battle, mistake, off_track, incident, avoidance, close_finish, pit_exit…
      */
-    type: string;
+    kind: string;
     tags: string[];
     start_s: number | null;
     end_s: number | null;
@@ -111,6 +111,22 @@ export interface RaceViewDoc {
     opponent_car_idx: number | null;
     position_before: number | null;
     position_after: number | null;
+    /**
+     * id du moment dont celui-ci est la conséquence (caused_by d'events.json, quand la frise montre la cause) : la page le montre dans sa cause, jamais seul
+     */
+    part_of: string | null;
+    /**
+     * dépassement fait ou subi : compte-t-il comme tel (counted d'events.json) ; null pour les autres types
+     */
+    counted: boolean | null;
+    /**
+     * ma réaction à l'incident d'une autre voiture (my_reaction d'events.json)
+     */
+    my_reaction: 'none' | 'reaction' | 'contact' | null;
+    /**
+     * temps perdu dans une de mes fautes (details.time_lost_s d'events.json)
+     */
+    time_lost_s: number | null;
     clip: string | null;
     [k: string]: unknown | undefined;
   }[];

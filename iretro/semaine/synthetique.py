@@ -6,7 +6,8 @@ même semaine, où je progresse d'une course à l'autre (rythme 1,000 → 0,995 
 0,990) en gardant mon point faible au V3 et mon point fort au V5. Chaque
 course a ses moments : départ, une bataille, un dépassement réussi au V5, un
 dépassement subi au V3 (2e course), et l'arrivée. La deuxième course est la
-plus propre (0 incident).
+plus propre (0 incident). Les mêmes moments sont écrits comme événements (`events.json`, d'où le
+bilan tire dépassements et fautes) et comme moments du montage (`course.json`).
 
   python -m iretro.semaine.synthetique [RACINE]
       défaut : iRacingRetro/demo ; puis python -m iretro.semaine --racine RACINE --tout
@@ -18,6 +19,7 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
+from ..formats import EVENTS
 from ..perf import synthetique as ps
 
 SAISON, SEMAINE = 7777, 4
@@ -32,6 +34,34 @@ def _moment(mid, type_, label, a, b, pic, lap, score, adv=None, avant=None, apre
             "peak_s": round(pic, 3), "lap": lap, "score": score, "opponent": adv,
             "position_before": avant, "position_after": apres, "slow_motion": [], "tags": list(tags),
             "details": {}, "description": desc, "retenu": score >= 25, "clip": None}
+
+
+# Type et étiquettes d'events.json d'un moment synthétique (noms de course.json).
+KINDS = {"depart": "start", "bataille": "battle", "depassement_gagne": "overtake", "depassement_perdu": "overtaken",
+         "arrivee": "close_finish", "incident_evite": "avoidance", "sortie_piste": "off_track", "erreur": "mistake",
+         "incident": "incident"}
+TAGS = {"dernier_tour": "last_lap", "erreur_adverse": "opponent_in_trouble", "pendant_mon_incident": "during_my_incident",
+        "perte_de_controle": "lost_control"}
+
+
+def evenement(mo: dict, **champs) -> dict:
+    """L'événement d'events.json d'un moment synthétique (`m03` → `e03`) ; `champs` le précise
+    (`caused_by`, `counted`, `my_reaction`…)."""
+    kind = KINDS[mo["type"]]
+    return {"id": f"e{mo['id'][1:]}", "kind": kind, "start_s": mo["start_s"], "end_s": mo["end_s"],
+            "peak_s": mo["peak_s"], "lap": mo["lap"], "score": mo["score"], "opponent": mo["opponent"],
+            "position_before": mo["position_before"], "position_after": mo["position_after"],
+            "tags": [TAGS[t] for t in mo["tags"] if t in TAGS], "details": {}, "key_windows": [],
+            "my_reaction": None, "cost_s": None, "caused_by": None, "sources": ["replay"], "corner": None,
+            "confidence": "measured", "children": [], "counted": True if kind in ("overtake", "overtaken") else None,
+            **champs}
+
+
+def evenements(moments: list[dict]) -> dict:
+    """Le document events.json des moments synthétiques d'une course."""
+    return {"sources": ["replay"], "settings": {}, "player": {"car_idx": ps.JOUEUR, "name": "Moi", "car_number": "1"},
+            "race": {"start_s": ps.DEPART_S, "checkered_s": None, "finish_s": None, "laps": ps.TOURS, "ref_lap_s": None},
+            "events": [evenement(mo) for mo in moments], "pit_stops": [], "laps": None}
 
 
 def course(k: int) -> ps.Synthese:
@@ -102,7 +132,9 @@ def ecrire(racine: Path, analyser: bool = True) -> list[Path]:
     dossiers = []
     for k in range(len(RYTHMES)):
         d = Path(racine) / "courses" / f"semaine_synth_{k + 1}"
-        ps.ecrire(d, course(k))
+        s = course(k)
+        ps.ecrire(d, s)
+        EVENTS.write(d, evenements(s.manifeste["moments"]))
         if analyser:
             perf.analyser_dossier(d, racine)
         dossiers.append(d)

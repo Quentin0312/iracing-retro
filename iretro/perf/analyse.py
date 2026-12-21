@@ -102,25 +102,31 @@ def theorique(stats: list[dict]) -> float | None:
 # ---------------------------------------------------------------- vidéos
 
 def sources_video(manifeste: dict) -> list[dict]:
-    """Vidéos brutes et la plage de temps de session qu'elles couvrent."""
+    """Vidéos brutes, la plage de temps de session qu'elles montrent (`debut`, `fin`) et le temps de
+    session de leur première image (`origine`, d'où se compte l'instant dans le fichier)."""
     out = []
     ce = (manifeste.get("videos") or {}).get("course_entiere") or {}
     for seg in ce.get("segments") or ([ce] if ce.get("fichier") else []):
         if seg.get("fichier") and seg.get("video_debut_s") is not None:
             out.append({"source": "course_entiere", "id": None, "fichier": seg["fichier"],
-                        "debut": seg["video_debut_s"], "fin": seg.get("video_fin_s") or float("inf")})
+                        "debut": seg["video_debut_s"], "fin": seg.get("video_fin_s") or float("inf"),
+                        "origine": seg["video_debut_s"]})
     for c in manifeste.get("clips") or []:
         if c.get("fichier") and c.get("video_debut_s") is not None and c.get("debut_s") is not None \
                 and c.get("fin_s") is not None:
-            out.append({"source": "clip", "id": c["id"], "fichier": c["fichier"], "debut": c["video_debut_s"],
-                        "fin": c["video_debut_s"] + (c["fin_s"] - c["debut_s"])})
+            # Un clip montre son passage, de sa première image (ou de son début) à sa fin : la capture
+            # d'un clip s'arrête à sa fin. Découpé dans la course entière (prise unique), son fichier
+            # commence bien avant lui : seul le clip compte, l'instant se compte depuis la 1re image.
+            out.append({"source": "clip", "id": c["id"], "fichier": c["fichier"],
+                        "debut": max(c["video_debut_s"], c["debut_s"]), "fin": c["fin_s"],
+                        "origine": c["video_debut_s"]})
     return out
 
 
 def videos_du_passage(sources: list[dict], debut: float, fin: float) -> list[dict]:
     """Où voir le passage : chaque vidéo qui le contient en entier, et l'instant dans la vidéo."""
     return [{"source": s["source"], "id": s["id"], "fichier": s["fichier"],
-             "debut_video_s": _r(debut - s["debut"]), "fin_video_s": _r(fin - s["debut"])}
+             "debut_video_s": _r(debut - s.get("origine", s["debut"])), "fin_video_s": _r(fin - s.get("origine", s["debut"]))}
             for s in sources if s["debut"] <= debut and fin <= s["fin"]]
 
 

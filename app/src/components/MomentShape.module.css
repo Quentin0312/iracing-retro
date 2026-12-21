@@ -8,7 +8,8 @@
 .shape[data-kind='overtake'] { --tone: var(--color-gain); }
 .shape[data-kind='overtaken'],
 .shape[data-kind='mistake'] { --tone: var(--color-incident); }
-.shape[data-kind='other'] { --tone: var(--color-text-muted); }
+.shape[data-kind='other'],
+.shape[data-kind='passed'] { --tone: var(--color-text-muted); }
 
 .shape[data-shape='up'] { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .shape[data-shape='down'] { clip-path: polygon(0 0, 100% 0, 50% 100%); }

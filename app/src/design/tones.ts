@@ -4,9 +4,10 @@ export type Tone = 'gain' | 'loss' | 'neutral';
 /**
  * Couleur d'un repère d'événement (carte, frise, graphique) : celle d'un écart, ou `incident` pour mes
  * erreurs, sorties de piste et incidents, en jaune comme le drapeau, pour ne pas les confondre avec un
- * dépassement subi (rouge).
+ * dépassement subi (rouge). `muted` : ce qui ne compte pas comme une de mes actions, en gris (une place
+ * gagnée sur une voiture en difficulté, sans réaction de ma part : décision de Quentin du 20/12).
  */
-export type MarkTone = Tone | 'incident';
+export type MarkTone = Tone | 'incident' | 'muted';
 
 /**
  * Couleur d'une série de graphique (jetons --color-series-*). `reference` : la série à laquelle je

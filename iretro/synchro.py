@@ -28,12 +28,21 @@ def _ffmpeg() -> str:
     return config().outils.ffmpeg or "ffmpeg"
 
 
-def scores_de_coupe(video: Path, jusqu_a_s: float = 5.0) -> list[tuple[float, float]]:
-    """[(instant dans la vidéo, score de changement de plan 0..1)] image par image."""
-    r = subprocess.run([_ffmpeg(), "-hide_banner", "-t", f"{jusqu_a_s:.2f}", "-i", str(video), "-an",
+def scores_de_coupe(video: Path, jusqu_a_s: float = 5.0, depuis_s: float = 0.0) -> list[tuple[float, float]]:
+    """[(instant dans la vidéo, score de changement de plan 0..1)] image par image, de depuis_s
+    à jusqu_a_s (en secondes depuis le début de la vidéo)."""
+    debut = ["-ss", f"{depuis_s:.3f}"] if depuis_s > 0 else []
+    r = subprocess.run([_ffmpeg(), "-hide_banner", *debut, "-t", f"{max(jusqu_a_s - depuis_s, 0.1):.2f}",
+                        "-i", str(video), "-an",
                         "-vf", "select='gte(scene,0)',metadata=print", "-f", "null", "-"],
                        capture_output=True, text=True)
-    return parse_scores(r.stderr)
+    # avec -ss avant -i, les instants repartent de 0 : on les remet dans le temps de la vidéo.
+    # La 1re image décodée après -ss a toujours un faux score (0,05 à 0,11, essai du 20/12) :
+    # elle n'a pas d'image d'avant à qui se comparer, on l'écarte.
+    scores = parse_scores(r.stderr)
+    if depuis_s > 0:
+        scores = scores[1:]
+    return [(round(t + depuis_s, 3), v) for t, v in scores]
 
 
 def parse_scores(texte: str) -> list[tuple[float, float]]:
@@ -75,6 +84,27 @@ def trouver_coupe(video: Path, apres_ordre_s: float, retard_max_s: float = 1.6) 
     elle tombe entre apres_ordre_s - retard_max_s et apres_ordre_s."""
     fen = (max(0.0, apres_ordre_s - retard_max_s), apres_ordre_s)
     return choisir_coupe(scores_de_coupe(video, apres_ordre_s + 1.0), fenetre=fen)
+
+
+# Coupe Chase / Chase reculée (changement de caméra de la course entière) : même axe, même
+# décor, seule la taille de la voiture change ; le score de scène, global à l'image, reste
+# faible. Mesuré le 20/12 sur 17 coupes : 0,06 à 0,15 (médiane 0,10), bruit autour de 0,014 à
+# 0,042 ; toutes à moins de 0,06 s de l'instant attendu.
+SEUIL_CHANGEMENT = 0.05
+CONTRASTE_CHANGEMENT = 1.8
+
+
+def trouver_coupe_vers(video: Path, attendu_s: float, marge_s: float = 0.25,
+                       seuil: float = SEUIL_CHANGEMENT, contraste: float = CONTRASTE_CHANGEMENT) -> float | None:
+    """Un changement de caméra fait en cours de vidéo (course entière), attendu vers `attendu_s`
+    dans la vidéo d'après sa date : la coupe la plus franche à ± marge_s, ou None. Sert à contrôler
+    la synchro sur toute la course, et à dater la vidéo si la coupe de repère du début manque.
+    Une marge étroite garde le contraste : le bruit d'une fenêtre large finit par égaler une coupe
+    Chase / Chase reculée."""
+    depuis = max(0.0, attendu_s - marge_s - 0.5)
+    fen = (max(0.0, attendu_s - marge_s), attendu_s + marge_s)
+    return choisir_coupe(scores_de_coupe(video, attendu_s + marge_s + 0.5, depuis), seuil=seuil,
+                         contraste=contraste, fenetre=fen)
 
 
 def camera_repere(plan_camera: str, groupes: list[str]) -> str | None:

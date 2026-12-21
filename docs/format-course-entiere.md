@@ -1,0 +1,38 @@
+# Vidéo de la course entière (`course_entiere.json`)
+
+`"format": "iretro.full-race"`, version courante **1.1**. Schéma : [schemas/full-race.schema.json](schemas/full-race.schema.json). Contrat : `iretro/formats/full_race.py`.
+
+Écrit par la capture de la course entière (`iretro.course_entiere`, appelée par `retro`) dans `iRacingRetro/courses/<course>/`, et mis à jour par la compression (`iretro.compression`, qui fait pointer chaque morceau vers sa version HEVC). Lu par la reprise du lot (`lot`, `retro --reprendre`), le plan de montage (`plan_montage`) et l'extraction (`course_data`, qui le recopie dans `videos.course_entiere` de `course.json`).
+
+**Prise unique** (décision du 20/12/2026) : la course est filmée une seule fois, avec le plan de caméras de toute la course (`race_camera_plan` de [moments.json](format-moments.md)), et les moments sont des passages de cette vidéo. Le montage et l'appli y découpent chaque clip qui n'a pas été filmé à part : `iretro.formats.passage(doc, début, fin)` donne le morceau qui contient le passage et le temps de session de sa première image (un passage à cheval sur deux morceaux est coupé à la fin du premier, ou pris dans le suivant s'il ne reste presque rien dans le premier) ; `segment_at(doc, instant)` donne le morceau d'un instant.
+
+## Contenu
+
+```json
+{
+  "format": "iretro.full-race", "version": "1.1",
+  "fichier": "courses/rf_1600_oulton_park8/course_entiere-hevc.mp4",
+  "debut_s": 2.871, "fin_s": 806.4,
+  "camera": "Far Chase", "car_number": "10", "session_num": 2, "complete": true,
+  "segments": [
+    {"fichier": "courses/rf_1600_oulton_park8/course_entiere-hevc.mp4", "debut_s": 2.871, "fin_s": 806.4,
+     "synchro": "coupe", "compresse": true}
+  ],
+  "camera_changes": [{"t": 4.49, "group": "Far Chase"}, {"t": 101.35, "group": "Chase"}],
+  "sync_check": {"checked": 8, "found": 6, "median_offset_s": 0.004, "max_offset_s": -0.021}
+}
+```
+
+- Chemins relatifs à la racine `iRacingRetro/`, avec des `/`.
+- `debut_s` / `fin_s` : temps de session (horloge des données) de la première image et de l'arrêt de la capture. La capture s'arrête 15 s après mon passage sous le damier (`[capture] marge_apres_damier_s`).
+- `segments` : iRacing coupe parfois la capture en plusieurs fichiers (`course_entiere-02.mp4`…), qui se suivent sans trou. Le premier est daté par la synchro, les suivants par la durée de ceux d'avant (`null` si une durée est inconnue). `synchro` (premier morceau) : `coupe` (coupe de repère du début retrouvée), `changements` (repère introuvable, daté par les changements de caméra retrouvés dans la vidéo), `estimee` (± 0,3 s).
+- `complete` : `false` si la capture a été coupée (essai court, simulateur perdu) : la course est à refilmer, et en prise unique aucun moment n'est monté.
+- `camera_changes` : caméras réellement filmées, avec le temps de session de chaque changement (le premier : la caméra du début). `null` quand une seule caméra a filmé toute la course (`camera`).
+- `sync_check` : chaque changement de caméra est une coupe franche à un instant connu ; jusqu'à 8, répartis sur la course, sont cherchés dans la vidéo. `median_offset_s` et `max_offset_s` : écart entre l'instant où la coupe est vue et celui où on l'attendait (positif : l'image est en retard sur les données). Au-delà de 0,1 s, la capture le signale dans son journal.
+
+## Versions
+
+- **1.0** : `"version": 1`, sans champ `format`. Une seule caméra du début à la fin, seul le premier morceau daté. Se lit comme une 1.1 (`camera_changes` et `sync_check` à `null`).
+- **1.1** : champ `format`, `camera_changes`, `sync_check`, début et fin de chaque morceau, `synchro` peut valoir `changements`.
+
+Les clés d'origine restent en français jusqu'à la version 2.0 ; les nouvelles sont en anglais. Règles communes à tous les formats : [formats.md](formats.md).
