@@ -460,7 +460,8 @@ import signal, sys, time
 from pathlib import Path
 signal.signal(signal.SIGBREAK, signal.default_int_handler)   # comme common.arret_propre
 try:
-    time.sleep(60)
+    for _ in range(600):     # pas de long sleep : sous Windows, CTRL+BREAK ne l'interrompt pas
+        time.sleep(0.1)
 except KeyboardInterrupt:
     Path(sys.argv[1]).write_text("propre")
 """
@@ -490,8 +491,8 @@ def test_lot_sans_console_arrete_l_etape_proprement_sans_fenetre(tmp_path):
                        cwd=Path(__file__).parent.parent, creationflags=detache, timeout=60,
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
-    assert (tmp_path / "lot.txt").read_text() == str(lot.CODE_ARRETE)
-    assert (tmp_path / "etape.txt").read_text() == "propre"
+    assert (tmp_path / "lot.txt").read_text() == str(lot.CODE_ARRETE), r.stdout
+    assert (tmp_path / "etape.txt").is_file(), r.stdout       # arrêt propre, pas arrêt net
 
 
 def test_traiter_s_arrete_avant_l_etape_suivante(tmp_path, monkeypatch):
