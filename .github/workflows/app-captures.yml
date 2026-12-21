@@ -45,6 +45,12 @@ jobs:
 
       - run: npm ci
 
+      - name: Cache de Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('app/package-lock.json') }}
+
       - run: npx playwright install --with-deps chromium
 
       - name: Régénérer les captures
@@ -58,7 +64,9 @@ jobs:
           if git diff --cached --quiet; then
             echo "Captures déjà à jour."
           else
-            git commit -m "Appli : captures de référence régénérées par la CI"
+            # [skip ci] : sans cela GitHub crée, pour ce commit du robot, une série « Tests » qui attend
+            # une approbation et reste en échec ou en attente sur la PR ; les tests sont lancés ci-dessous.
+            git commit -m "Appli : captures de référence régénérées par la CI [skip ci]"
             git push origin "HEAD:$BRANCH"
             # Un push fait par la CI ne relance pas les tests tout seul : on les lance sur ce commit.
             gh workflow run tests.yml --ref "$BRANCH"
