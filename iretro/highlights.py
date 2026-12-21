@@ -28,9 +28,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .cameras import CAMERA_PRIORITY, DEFAULT_ROLE, camera_group
-from .events import Event, Race, find_race, gap_s, lap_of, neighbour_gaps
+from .events import Event, Race, find_race, lap_of, neighbour_gaps
 from .events import Settings as DetectionSettings
 from .events import document as events_document
+from .events.gaps import standing_gap_s
 from .formats import MOMENTS, write_json
 from .trace import Trace, load
 
@@ -467,31 +468,22 @@ def overlay(trace: Trace, race: Race, start: float, end: float, step_s: float = 
     for k in range(trace.index_at(start), trace.index_at(end) + 1):
         if not (start - 0.5 <= t[k] <= end + 0.5):
             continue
-        dp = trace.dist[me][k]
-        if dp is None:
+        if trace.dist[me][k] is None:
             continue
-        pos = trace.position(me, k)
+        pos = race.standing.position(me, k)
         lap = lap_of(trace, k)
         if race.laps and lap and lap > race.laps:
             lap = race.laps  # après le damier : on reste sur le dernier tour
         if last_t is not None and t[k] - last_t < step_s and out and out[-1]["position"] == pos:
             continue
-        ahead = behind = None
-        for c in trace.cars:
-            dc = trace.dist[c][k]
-            if c == me or dc is None:
-                continue
-            if dc > dp and (ahead is None or dc < trace.dist[ahead][k]):
-                ahead = c
-            if dc < dp and (behind is None or dc > trace.dist[behind][k]):
-                behind = c
-        ga = gap_s(trace, race, ahead, k) if ahead is not None else None
-        gb = gap_s(trace, race, behind, k) if behind is not None else None
+        ahead, behind = race.standing.neighbours(me, k)
+        ga = standing_gap_s(race.standing, trace.reach(ahead), ahead, me, k, race.ref_lap_s) if ahead is not None else None
+        gb = standing_gap_s(race.standing, trace.reach(me), me, behind, k, race.ref_lap_s) if behind is not None else None
         out.append({
             "t": round(t[k], 2), "position": pos, "lap": lap,
             "gap_ahead_s": round(ga, 2) if ga is not None else None,
             "ahead": trace.name(ahead) if ahead is not None else None,
-            "gap_behind_s": round(-gb, 2) if gb is not None else None,
+            "gap_behind_s": round(gb, 2) if gb is not None else None,
             "behind": trace.name(behind) if behind is not None else None,
         })
         last_t = t[k]
@@ -620,10 +612,10 @@ def detect(trace: Trace, settings: Settings | None = None, events: dict | None =
             "checkered_s": round(race.checkered_s, 2) if race.checkered_s else None,
             "finish_s": round(race.finish_s[me], 2) if me in race.finish_s else None,
             "laps": race.laps, "ref_lap_s": round(race.ref_lap_s, 3),
-            "grid_position": trace.position(me, trace.index_at(race.start_s)),
+            "grid_position": race.standing.position(me, trace.index_at(race.start_s)),
             # résultat officiel d'iRacing s'il est dans le replay : juste même si le
             # replay s'arrête avant que tout le monde ait passé la ligne
-            "finish_position": (trace.results.get(me) or {}).get("Position") or trace.position(me, k_end),
+            "finish_position": (trace.results.get(me) or {}).get("Position") or race.standing.position(me, k_end),
         },
         "moments": out_moments,
         "clips": clips,

@@ -51,6 +51,71 @@ class Reach:
         return self.t[i - 1] + (self.t[i] - self.t[i - 1]) * (target - d0) / (d1 - d0)
 
 
+class Standing:
+    """Classement en course à chaque échantillon : seule définition de la place du projet, pour la
+    trace comme pour positions.json.
+
+    Une voiture qui a pris le damier (`finish_s`) garde sa distance à la ligne et son heure de
+    passage : ni son tour de rentrée ni sa sortie de la session ne changent plus la place de
+    personne. À distance égale à la ligne, la première passée est devant ; une voiture à un tour
+    reste derrière même si elle est passée avant. Une voiture qui disparaît sans avoir fini
+    (abandon, déconnexion) garde la dernière distance relevée : on ne gagne sa place qu'en la
+    dépassant, comme au classement d'iRacing."""
+
+    def __init__(self, t: list[float], dist: dict[int, list[float | None]], finish_s: dict[int, float]):
+        self.t, self.dist = t, dist
+        self.finish_s: dict[int, float] = {}
+        self._line: dict[int, float] = {}                  # distance (tours entiers) à l'arrivée
+        self._held: dict[int, list[float | None]] = {}     # dernière distance relevée
+        for c, d in dist.items():
+            last, held = None, []
+            for x in d:
+                last = x if x is not None else last
+                held.append(last)
+            self._held[c] = held
+            end = finish_s.get(c)
+            near = min((k for k in range(len(d)) if d[k] is not None), key=lambda k: abs(t[k] - end), default=None) \
+                if end is not None else None
+            if near is not None:
+                self.finish_s[c], self._line[c] = end, float(round(d[near]))
+
+    def finished(self, car: int, k: int) -> bool:
+        return car in self.finish_s and self.t[k] >= self.finish_s[car]
+
+    def distance(self, car: int, k: int) -> float | None:
+        """Distance qui compte pour le classement ; None si la voiture n'a pas encore été vue."""
+        if self.finished(car, k):
+            return self._line[car]
+        return self._held[car][k] if k < len(self._held[car]) else None
+
+    def clock(self, car: int, k: int) -> float:
+        """Instant auquel la voiture était à `distance` : son arrivée une fois le damier pris."""
+        return self.finish_s[car] if self.finished(car, k) else self.t[k]
+
+    def _key(self, car: int, k: int) -> tuple[float, float] | None:
+        d = self.distance(car, k)
+        return None if d is None else (d, -self.finish_s[car] if self.finished(car, k) else float("-inf"))
+
+    def _present(self, car: int, k: int) -> bool:
+        return self.finished(car, k) or (k < len(self.dist[car]) and self.dist[car][k] is not None)
+
+    def position(self, car: int, k: int) -> int | None:
+        """Place de la voiture ; None si elle est absente sans avoir fini."""
+        mine = self._key(car, k)
+        if mine is None or not self._present(car, k):
+            return None
+        return 1 + sum(1 for c in self.dist if c != car and (self._key(c, k) or mine) > mine)
+
+    def neighbours(self, car: int, k: int) -> tuple[int | None, int | None]:
+        """Voitures juste devant et juste derrière au classement, sans celles qui ont quitté la course."""
+        mine = self._key(car, k)
+        if mine is None:
+            return None, None
+        keys = {c: self._key(c, k) for c in self.dist if c != car and self._present(c, k)}
+        return (min((c for c, x in keys.items() if x > mine), key=keys.get, default=None),
+                max((c for c, x in keys.items() if x < mine), key=keys.get, default=None))
+
+
 @dataclass
 class Trace:
     t: list[float]
@@ -204,13 +269,6 @@ class Trace:
                     continue
                 laps.append((n + 1, t0, t1, t1 - t0))
         return laps
-
-    def position(self, car: int, k: int) -> int | None:
-        """Position en course : 1 + nombre de voitures ayant parcouru plus de distance."""
-        dk = self.dist[car][k]
-        if dk is None:
-            return None
-        return 1 + sum(1 for c in self.cars if c != car and self.dist[c][k] is not None and self.dist[c][k] > dk)
 
 
 # ---------- chargement ----------

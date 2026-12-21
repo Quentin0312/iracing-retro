@@ -12,7 +12,7 @@ from __future__ import annotations
 import bisect
 from collections.abc import Callable
 
-from ..trace import Reach
+from ..trace import Reach, Standing
 
 # Les seuils (pression, attaque ou défense) sont dans `detection.Settings`, seule source, écrits dans
 # l'objet `settings` d'events.json : les fonctions ci-dessous les reçoivent.
@@ -44,6 +44,13 @@ def chrono_gap(t: float, d_lead: float, d_follow: float, ref_lap_s: float,
 def chrono_gap_s(reach: dict[int, Reach], t: float, lead: int, d_lead: float, d_follow: float, ref_lap_s: float) -> float:
     """`chrono_gap` d'une voiture de tête désignée par son numéro dans `reach` (positions.json)."""
     return chrono_gap(t, d_lead, d_follow, ref_lap_s, reach[lead].time_at)
+
+
+def standing_gap_s(standing: Standing, reach: Reach, lead: int, follow: int, k: int, ref_lap_s: float) -> float:
+    """`chrono_gap` entre deux voitures du classement (`reach` : celle de tête) ; une fois les deux
+    arrivées, l'écart sur la ligne, qui ne bouge plus."""
+    return chrono_gap(standing.clock(follow, k), standing.distance(lead, k), standing.distance(follow, k),
+                      ref_lap_s, reach.time_at)
 
 
 class NeighbourGaps:
