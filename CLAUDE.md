@@ -108,7 +108,10 @@ En attendant, chaque besoin a un seul endroit :
 
 - **Briques indépendantes reliées par des fichiers.** Une brique lit les fichiers d'une autre,
   elle n'importe pas sa logique interne. Pas d'import de fonction privée (`_nom`) d'un autre
-  module : la rendre publique ou la déplacer au bon endroit.
+  module : la rendre publique ou la déplacer au bon endroit. `tests/test_architecture.py` le
+  vérifie, ainsi que : la capture ne charge pas la détection (`highlights`, `events`), le serveur
+  ne connaît le lot que par `batch_state`. Une règle encore enfreinte y est marquée attendue
+  (xfail strict) : la retirer dès qu'elle passe, jamais en ajouter une pour faire passer une PR.
 - **Plateformes (décision du 20/12).** La V1 est une appli **Windows seule**, installée sur le PC
   de Quentin. Les tests Linux restent dans la CI : l'analyse, la détection, le montage et les
   données restent portables (aucun import Windows, `ctypes.windll`, `winreg`, `comtypes`, en tête
