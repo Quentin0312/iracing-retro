@@ -27,9 +27,9 @@ jobs:
       IRETRO_CI: "1"            # tests/conftest.py : ffmpeg obligatoire, pas de skip silencieux
       PYTHONIOENCODING: utf-8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
           cache: pip
@@ -68,9 +68,9 @@ jobs:
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: "1"   # la CI teste l'interface dans Chromium, pas la fenêtre Electron
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -89,7 +89,7 @@ jobs:
       # Chromium de Playwright (~150 Mo) : téléchargé une fois par version de Playwright, pas à chaque passage.
       - name: Cache de Chromium
         if: runner.os == 'Linux'
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('app/package-lock.json') }}
@@ -104,7 +104,7 @@ jobs:
 
       - name: Rapport des tests visuels
         if: failure() && runner.os == 'Linux'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: tests-visuels
           path: |
@@ -122,14 +122,14 @@ jobs:
     env:
       PYTHONIOENCODING: utf-8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.14"   # même version mineure que le Python embarqué (PYTHON_VERSION)
 
       - name: Téléchargements déjà vérifiés (Python embarqué, ffmpeg)
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: app/build/cache
           key: runtime-${{ hashFiles('installer/build_runtime.py') }}
@@ -137,7 +137,7 @@ jobs:
       - name: Construire et essayer le runtime
         run: python installer/build_runtime.py
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -176,7 +176,7 @@ jobs:
           kill $pid
 
       - name: Installateur à télécharger (7 jours)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: installateur-windows
           path: app/release/*.exe
