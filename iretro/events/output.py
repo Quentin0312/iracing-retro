@@ -112,16 +112,22 @@ def build(folder: Path, say=print, trace: Trace | None = None, settings: Setting
     return doc
 
 
-def refresh(folder: Path, say=print) -> bool:
-    """Recalcule events.json quand une donnée qui le précise arrive après l'extraction (l'analyse de
-    performance, la télémétrie). Sans trace, rien à faire ; un échec est dit sans être levé : il ne
-    doit pas gêner l'étape qui appelle, l'extraction suivante recalculera. Vrai si recalculé."""
+def is_up_to_date(folder: Path) -> bool:
+    """events.json existe, est à la version courante du format et plus récent que tout ce dont il
+    est tiré : la trace, le verdict d'iRacing, la télémétrie de ma voiture et l'analyse de
+    performance. Sinon l'étape des événements du lot le recalcule (et elle seule : un échec ne
+    fait refaire ni l'extraction, ni l'analyse, ni la télémétrie)."""
     folder = Path(folder)
-    if not TRACE.path(folder).exists():
+    doc = EVENTS.read(folder)   # garde la version écrite dans le fichier
+    if doc is None or _version_tuple(doc.get("version")) < _version_tuple(EVENTS.version):
         return False
+    t = EVENTS.path(folder).stat().st_mtime
+    return all(not p.exists() or p.stat().st_mtime <= t
+               for p in (TRACE.path(folder), IRACING_LAPS.path(folder), TELEMETRY.path(folder), ANALYSE.path(folder)))
+
+
+def _version_tuple(v) -> tuple[int, ...]:
     try:
-        build(folder, say=lambda *_: None)
-        return True
-    except Exception as e:  # noqa: BLE001
-        say(f"Événements non recalculés : {e}")
-        return False
+        return tuple(int(x) for x in str(v).split("."))
+    except ValueError:
+        return (0,)

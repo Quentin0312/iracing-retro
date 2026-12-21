@@ -210,13 +210,15 @@ def main(argv=None):
             scan(ir, trace_path, say=log)
             log(f"Trace : {trace_path}")
 
-        # Les événements de la course (events.json) d'abord : les moments filmés en sont choisis.
+        # Les événements de la course d'abord : les moments filmés en sont choisis. Calculés ici sans
+        # être écrits : events.json est écrit par l'étape des événements du lot, après l'analyse et la
+        # télémétrie qui le précisent (les événements filmés, eux, ne dépendent que du replay).
         from . import events
         from .formats import MOMENTS
         from .highlights import detect, filter_score, summary
         from .trace import load
         trace = load(trace_path)
-        evenements = events.build(folder, say=log, trace=trace)
+        evenements = events.compute(folder, trace)
         result = filter_score(detect(trace, events=evenements), a.score_min)
         MOMENTS.write(moments_path, result)
         log("Moments forts :\n" + summary(result))

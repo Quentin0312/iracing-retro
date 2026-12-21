@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from iretro import course_data, highlights, perf, race_view, server, trace as tr
+from iretro import course_data, events, highlights, perf, race_view, server, trace as tr
 from iretro.formats import COURSE, MOMENTS, SCHEMAS_DIR, write_json
 
 DONNEES = Path(__file__).resolve().parent / "donnees" / "oulton_park"
@@ -31,6 +31,7 @@ def root(tmp_path_factory) -> Path:
     MOMENTS.write(d, highlights.filter_score(highlights.detect(tr.load(d / "trace.jsonl.gz")), 25))
     course_data.extraire(d, say=lambda *_: None)
     perf.analyser_dossier(d, root)
+    events.build(d, say=lambda *_: None)   # étape des événements du lot, après l'analyse
     # Des vidéos factices : deux clips (dont un absent du disque) et la course entière.
     (d / "clips").mkdir()
     (d / "clips" / "c01.mp4").write_bytes(bytes(range(256)) * 40)
