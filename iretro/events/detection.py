@@ -599,6 +599,13 @@ def contact_car(trace: Trace, race: Race, s: Settings, onset: int, slowdown: int
     return best_car
 
 
+def follows_damage(prev: Event, m: Event, ref_lap_s: float) -> bool:
+    """Ma faute `m` est la suite des dégâts de ma faute précédente `prev` : à au plus 1,5 tour de
+    référence, et sans contact à elle (un nouveau contact avec une voiture a sa propre cause)."""
+    return ("damage" in prev.tags and "probable_contact" not in m.tags
+            and m.peak_s - prev.peak_s <= ref_lap_s * 1.5)
+
+
 def detect_my_incidents(trace: Trace, race: Race, s: Settings, incidents: dict[int, list[dict]]) -> list[Event]:
     """Mes erreurs, sorties de piste et incidents (vocabulaire validé le 20/12).
 
@@ -647,7 +654,7 @@ def detect_my_incidents(trace: Trace, race: Race, s: Settings, incidents: dict[i
                           position_after=trace.position(me, trace.index_at(t[b] + 4))))
     # Un incident qui survient alors que la voiture est déjà abîmée en est la suite
     for prev, m in zip(out, out[1:]):
-        if "damage" in prev.tags and m.peak_s - prev.peak_s <= race.ref_lap_s * 1.5:
+        if follows_damage(prev, m, race.ref_lap_s):
             m.tags.append("after_damage")
             if m.type in ("mistake", "off_track") and m.score >= 75:  # la roue abîmée lâche : dégâts, donc incident
                 m.type = "incident"

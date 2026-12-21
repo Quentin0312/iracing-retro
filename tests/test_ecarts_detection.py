@@ -13,7 +13,7 @@ Lancer : python -m pytest tests/test_ecarts_detection.py
 """
 from iretro import events, simulate, trace as tr
 from iretro.events import reaction
-from iretro.events.detection import Event, Settings, link_causes
+from iretro.events.detection import Event, Settings, follows_damage, link_causes
 
 S = 30.0
 
@@ -139,6 +139,16 @@ def test_degats_notes_apres_un_contact():
     (inc,) = [e for e in doc["events"] if e["kind"] == "incident" and abs(e["peak_s"] - 400) < 3]
     assert {"probable_contact", "damage"} <= set(inc["tags"])
     assert inc["details"]["pace_after_pct"] < 93
+
+
+def test_nouveau_contact_apres_des_degats_reste_a_part():
+    # avant-après du 21/12, course 4 : un contact avec une autre voiture, après mes dégâts, a sa propre cause
+    choc = Event("incident", 100, 115, 105, 80, tags=["probable_contact", "damage"])
+    faute = Event("mistake", 180, 186, 183, 80, tags=[])
+    contact = Event("off_track", 180, 186, 183, 80, tags=["probable_contact"])
+    assert follows_damage(choc, faute, ref_lap_s=95.0)
+    assert not follows_damage(choc, contact, ref_lap_s=95.0)
+    assert not follows_damage(choc, Event("mistake", 300, 306, 303, 80, tags=[]), ref_lap_s=95.0)
 
 
 def test_events_json_1_5_lu_tel_quel_et_a_refaire():
