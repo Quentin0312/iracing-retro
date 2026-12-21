@@ -307,6 +307,19 @@ def test_serveur_refuse_les_actions_d_un_autre_site(live):
     assert call(f"{base}/api/analyses/inconnue", {}, JSON)[0] == 404
 
 
+def test_etat_d_un_outil_plus_recent_repond_clairement(live, root):
+    """Un état du lot illisible pour cet outil : un message clair, jamais une connexion coupée, et
+    rien n'est supprimé par la remise à zéro."""
+    base, _, _ = live
+    f = root / "lot" / "etat.json"
+    f.write_text(json.dumps({"format": "iretro.batch-state", "version": "2.0", "dernier_lot": None, "replays": {}}),
+                 encoding="utf-8")
+    status, out = call(f"{base}/api/analyses")
+    assert status == 503 and "illisible" in out["error"]
+    status, out = call(f"{base}/api/analyses/reset", {"answer": "hamilton"}, JSON)
+    assert status == 500 and f.exists() and not (root / "lot" / "lot.verrou").exists()
+
+
 def test_course_deja_filmee_ne_demande_que_quelques_minutes(root, monkeypatch):
     etat(root, **{"rf_1600_oulton_park8.rpy": {"statut": "en_cours", "essais": 1, "dernier_essai": "2026-12-20T20:58:00"}})
     (root / "lot" / "lot.verrou").write_text(str(os.getpid()))

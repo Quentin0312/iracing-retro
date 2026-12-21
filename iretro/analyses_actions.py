@@ -20,7 +20,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from . import analyses_view, batch_state, planification
-from .formats import ANALYSIS_SETTINGS
+from .formats import ANALYSIS_SETTINGS, FormatError
 
 
 class ActionError(Exception):
@@ -178,7 +178,10 @@ def reset(root: Path, body: dict) -> dict:
     try:
         # Les courses déjà passées par l'analyse repartent dans « À analyser » (celles dont iRacing a
         # encore le replay) : une entrée neuve chacune, comme un replay jamais vu, sans historique.
-        known = list(batch_state.load_state(lot_dir)["replays"])
+        try:
+            known = list(batch_state.load_state(lot_dir)["replays"])
+        except (OSError, FormatError) as e:
+            raise ActionError(500, f"État des analyses illisible, rien n'a été supprimé : {e}") from e
         for name in DATA_DIRS:
             if (root / name).exists():
                 remove(root / name)

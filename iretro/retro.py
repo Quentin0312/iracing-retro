@@ -161,7 +161,7 @@ def main(argv=None):
             log("Course entière déjà filmée.")
         prevus = set()
         if a.sans_scan and moments_path.exists():
-            prevus = {c["id"] for c in (formats.MOMENTS.read(moments_path) or {}).get("clips", [])}
+            prevus = {c["id"] for c in formats.MOMENTS.load(moments_path).get("clips", [])}
         if out.exists() and prevus <= deja_captures and not mal_filmes:
             a.sans_montage = a.sans_capture = True
             log(f"Vidéo déjà montée : {out}")

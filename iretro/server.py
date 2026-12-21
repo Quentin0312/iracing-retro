@@ -128,8 +128,12 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/api/races/"):
                 return self._race(path.removeprefix("/api/races/"))
             if path == "/api/analyses":
-                return self._json(analyses_view.build(self.root, replays=self.list_replays(),
-                                                      can_run=analyses_actions.can_run() if self.runnable is None else self.runnable))
+                try:
+                    view = analyses_view.build(self.root, replays=self.list_replays(),
+                                               can_run=analyses_actions.can_run() if self.runnable is None else self.runnable)
+                except (OSError, FormatError) as e:   # état du lot inaccessible un instant, ou d'un outil plus récent
+                    return self._error(503, f"État des analyses illisible : {e}")
+                return self._json(view)
             if path == "/api/weeks":
                 return self._json(week_view.listing(self.root))
             if path.startswith("/api/weeks/"):

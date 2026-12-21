@@ -603,3 +603,21 @@ def test_essais_relus_a_l_usage(monkeypatch, tmp_path):
     monkeypatch.setenv("IRETRO_CONFIG", str(cfg))
     assert batch_state.max_tries() == 5
     assert batch_state.will_retry({"statut": "echec", "essais": 4})
+
+
+def test_etat_inaccessible_un_instant_n_est_pas_mis_de_cote(tmp_path, monkeypatch):
+    """Antivirus ou fichier ouvert ailleurs : l'erreur remonte, le bon fichier n'est jamais écarté."""
+    f = tmp_path / "etat.json"
+    batch_state.save_state(f, batch_state.reset_entries(["a.rpy"]))
+    lire = Path.read_text
+
+    def verrouille(self, *a, **k):
+        if self.name == "etat.json":
+            raise PermissionError("fichier ouvert ailleurs")
+        return lire(self, *a, **k)
+    monkeypatch.setattr(Path, "read_text", verrouille)
+    with pytest.raises(OSError):
+        batch_state.load_state(tmp_path)
+    monkeypatch.undo()
+    assert sorted(x.name for x in tmp_path.iterdir()) == ["etat.json"]
+    assert batch_state.load_state(tmp_path)["replays"] == {"a.rpy": {"essais": 0, "etapes": {}}}
