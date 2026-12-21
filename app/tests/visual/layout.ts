@@ -15,6 +15,15 @@ export async function expectCapture(target: Page | Locator, name: string, info: 
   await page.evaluate(async () => {
     await Promise.all([...document.fonts].map((face) => face.load().catch(() => face)));
     await document.fonts.ready;
+    // Mise en page refaite de zéro une fois les polices là : le texte des listes déroulantes
+    // (<select>) gardait parfois sa place calculée avec la police de secours, 1 px plus haut ou plus
+    // bas selon la vitesse de la machine (« Mes courses » : 393 pixels de différence d'un passage à l'autre).
+    const root = document.documentElement;
+    root.style.display = 'none';
+    void root.offsetHeight;
+    root.style.removeProperty('display');
+    void root.offsetHeight;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   });
   if (process.env['CI']) {
     await expect(target).toHaveScreenshot(name, options);
