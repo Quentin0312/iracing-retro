@@ -30,7 +30,7 @@ from pathlib import Path
 
 from .config import config
 from .filet import pid_vivant
-from .formats import BATCH_STATE, REPLAY_ARCHIVE, FormatError
+from .formats import BATCH_STATE, REPLAY_ARCHIVE, FormatError, read_file
 
 # Résultat d'une étape (`etapes` de chaque replay)
 OK, FAILED, SKIPPED, MISSING = "ok", "echec", "ignoree", "module absent"
@@ -58,16 +58,16 @@ def empty_state() -> dict:
 def load_state(where: str | Path) -> dict:
     """L'état du lot (`where` : le dossier `lot/` ou le fichier lui-même, `essai.json` pour un essai).
     Vide s'il n'existe pas ; un fichier abîmé (JSON invalide) est mis de côté (gardé pour diagnostic)
-    et l'état repart de zéro. OSError si le fichier est momentanément inaccessible (antivirus, fichier
+    et l'état repart de zéro. OSError si le fichier reste inaccessible (antivirus, fichier
     ouvert ailleurs) : il n'est surtout pas mis de côté. FormatError s'il vient d'un outil plus récent
     ou n'est pas un état du lot : il n'est jamais écrasé."""
     path = BATCH_STATE.path(where)
     try:
-        text = path.read_text(encoding="utf-8-sig")
+        data = read_file(path)
     except FileNotFoundError:
         return empty_state()
     try:
-        doc = json.loads(text)
+        doc = json.loads(data.decode("utf-8-sig"))
     except ValueError:
         path.replace(path.with_suffix(f".illisible-{int(time.time())}.json"))
         return empty_state()

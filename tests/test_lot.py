@@ -832,13 +832,14 @@ def test_etat_inaccessible_un_instant_n_est_pas_mis_de_cote(tmp_path, monkeypatc
     """Antivirus ou fichier ouvert ailleurs : l'erreur remonte, le bon fichier n'est jamais écarté."""
     f = tmp_path / "etat.json"
     batch_state.save_state(f, batch_state.reset_entries(["a.rpy"]))
-    lire = Path.read_text
+    lire = Path.read_bytes
 
-    def verrouille(self, *a, **k):
+    def verrouille(self):
         if self.name == "etat.json":
             raise PermissionError("fichier ouvert ailleurs")
-        return lire(self, *a, **k)
-    monkeypatch.setattr(Path, "read_text", verrouille)
+        return lire(self)
+    monkeypatch.setattr(Path, "read_bytes", verrouille)
+    monkeypatch.setattr("iretro.formats.core.READ_FOR_S", 0.05)
     with pytest.raises(OSError):
         batch_state.load_state(tmp_path)
     monkeypatch.undo()

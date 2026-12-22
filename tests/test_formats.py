@@ -11,6 +11,7 @@ import json
 import math
 import os
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -19,7 +20,7 @@ from jsonschema import Draft202012Validator
 
 from iretro import course_data, events, formats, highlights, perf, semaine, simulate, trace as tr
 from iretro.formats import (ALL, ANALYSE, CIRCUIT, COURSE, DECOUPAGE, EVENTS, INDEX, MOMENTS, POSITIONS, SEMAINE, TRACE, FormatError, core,
-                            write_json)
+                            read_json, write_json)
 from iretro.perf import synthetique as perf_synth
 
 from .test_course_data import make_course
@@ -170,7 +171,7 @@ def test_ecritures_simultanees_du_meme_fichier(tmp_path):
 
 def test_ecriture_reessaie_tant_que_le_fichier_est_tenu_ouvert(tmp_path, monkeypatch):
     """Sous Windows, le remplacement est refusé pendant qu'un autre programme lit le fichier."""
-    vrai, refus = os.replace, [3]
+    vrai, refus = os.replace, [20]
 
     def replace(src, dst):
         if refus[0]:
@@ -179,15 +180,68 @@ def test_ecriture_reessaie_tant_que_le_fichier_est_tenu_ouvert(tmp_path, monkeyp
         vrai(src, dst)
 
     monkeypatch.setattr(core.os, "replace", replace)
-    monkeypatch.setattr(core, "REPLACE_DELAYS_S", (0, 0, 0))
+    monkeypatch.setattr(core, "RETRY_PAUSE_S", 0.001)
     cible = tmp_path / "state.json"
     write_json(cible, {"a": 1})
     assert json.loads(cible.read_text(encoding="utf-8")) == {"a": 1}
-    refus[0] = 99                                    # toujours refusé : l'erreur remonte
+    refus[0] = 10**9                                 # toujours refusé : l'erreur remonte
+    monkeypatch.setattr(core, "REPLACE_FOR_S", 0.05)
     with pytest.raises(PermissionError):
         write_json(cible, {"a": 2})
     assert json.loads(cible.read_text(encoding="utf-8")) == {"a": 1}
     assert [p.name for p in tmp_path.iterdir()] == ["state.json"]
+
+
+def test_fichier_en_cours_de_remplacement_n_est_pas_pris_pour_absent(tmp_path, monkeypatch):
+    """Sous Windows, une lecture sur cent environ était refusée pendant les écritures : read_json
+    rendait None, comme pour un fichier absent."""
+    vrai, refus = Path.read_bytes, [20]
+
+    def read_bytes(p):
+        if refus[0]:
+            refus[0] -= 1
+            raise PermissionError("en cours de remplacement")
+        return vrai(p)
+
+    monkeypatch.setattr(core, "RETRY_PAUSE_S", 0.001)
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
+    for nom in ("a.json", "a.json.gz"):
+        refus[0] = 0
+        write_json(tmp_path / nom, {"a": 1})
+        refus[0] = 20
+        assert read_json(tmp_path / nom) == {"a": 1}
+    refus[0] = 10**9
+    monkeypatch.setattr(core, "READ_FOR_S", 0.05)
+    assert read_json(tmp_path / "a.json") is None
+
+
+def test_fichier_absent_un_instant_pendant_son_remplacement(tmp_path, monkeypatch):
+    """Sous Windows, le fichier remplacé peut paraître absent un instant : son provisoire le trahit."""
+    cible, provisoire = tmp_path / "a.json", tmp_path / "a.json.0123456789ab.part"
+    provisoire.write_bytes(b'{"a": 1}')
+    monkeypatch.setattr(core.time, "sleep", lambda s: provisoire.exists() and provisoire.replace(cible))
+    assert read_json(cible) == {"a": 1}
+
+
+def test_fichier_vraiment_absent_rendu_sans_attendre(tmp_path, monkeypatch):
+    (tmp_path / "autre.json.0123456789ab.part").write_bytes(b"{}")
+    mort = tmp_path / "a.json.0123456789ab.part"          # PC éteint pendant la première écriture
+    mort.write_bytes(b"{}")
+    os.utime(mort, (0, 0))
+    monkeypatch.setattr(core.time, "sleep", lambda s: pytest.fail("attente inutile"))
+    assert read_json(tmp_path / "a.json") is None
+    assert read_json(tmp_path / "dossier" / "a.json") is None
+
+
+def test_lectures_pendant_des_ecritures(tmp_path):
+    cible = tmp_path / "state.json"
+    write_json(cible, {"i": -1})
+    with ThreadPoolExecutor(4) as pool:
+        ecritures = [pool.submit(write_json, cible, {"i": i, "x": "y" * 20000}) for i in range(200)]
+        while not all(e.done() for e in ecritures):
+            assert read_json(cible) is not None
+            time.sleep(0.001)
+    [e.result() for e in ecritures]
 
 
 def test_provisoire_d_une_ecriture_morte_efface_au_passage_suivant(tmp_path):
