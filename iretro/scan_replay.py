@@ -243,7 +243,7 @@ def follow_player(ir, player: dict, say=print) -> None:
         say(f"  caméra non calée sur ma voiture : {e}")
 
 
-MARKER_LEAD_S = 5.0            # iRacing pose le replay environ 5 s avant l'incident (3 courses, 22/12)
+MARKER_LEAD_S = 5.0            # iRacing pose le replay environ 5 s avant l'incident (10 courses, 22/12)
 MARKER_WAIT_S = 4.0            # au-delà, le saut n'a mené nulle part : plus d'incident
 
 
@@ -279,10 +279,10 @@ def incident_markers(ir, sn: int, say=print, limit: int = 400) -> list[tuple[flo
     L'avancée se juge à l'image et à la voiture, jamais au temps : en pause sur la première image, le temps
     affiché est faux (`recording_start`), et deux voitures qui se touchent peuvent avoir le même.
 
-    Vu sur 3 vraies courses (22/12) : la caméra passe bien sur la voiture concernée ; une même perte de
-    contrôle peut donner deux ou trois marqueurs, à 5 s d'écart ; ce sont des contacts et des pertes de
-    contrôle, jamais une simple roue dehors, et il en manque un tiers. Aucun des miens n'y figure : ils ne
-    disent rien de mes contacts."""
+    Vu sur 10 vraies courses (22/12) : la caméra passe bien sur la voiture concernée ; une même perte de
+    contrôle peut donner plusieurs marqueurs, à 5 s d'écart ; ce sont surtout des contacts et des pertes de
+    contrôle, et il en manque plus d'un tiers. Un seul de mes 11 tours avec contact ou perte de contrôle en
+    a : on ne peut pas s'y fier pour mes contacts."""
     recording_start(ir, sn)
     here = _place(ir)
     found = []
