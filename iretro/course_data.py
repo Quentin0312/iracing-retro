@@ -38,6 +38,7 @@ from . import compat, iracing_laps
 from .common import DATA_DIR
 from .formats import (CIRCUIT, CLIP_CAPTURES, COURSE, FULL_RACE, INDEX, IRACING_LAPS, MOMENTS, MY_FAULTS, POSITIONS,
                       REPLAY_ARCHIVE, TRACE, clip_captures, passage, read_json)
+from .season import season_week
 from .trace import OFF_TRACK, Standing, Trace, from_rows, race_rows, read_raw, session_drivers
 from .version import code_version
 
@@ -728,6 +729,7 @@ def index_entry(c: dict) -> dict:
         "circuit": (c.get("circuit") or {}).get("nom_affiche"), "configuration": (c.get("circuit") or {}).get("configuration"),
         "voiture": (c.get("voiture") or {}).get("nom"), "serie_id": (c.get("serie") or {}).get("id"),
         "categorie": (c.get("serie") or {}).get("categorie"),
+        "season_week": season_week(c.get("date"), compat.get(c, "cles", "week_end")),
         "cles": c.get("cles"), "grille": r.get("grille"), "arrivee": r.get("arrivee"),
         "meilleur_tour_s": r.get("meilleur_tour_s"), "ecart_meilleur_tour_s": r.get("ecart_meilleur_tour_s"),
         "ecart_meilleur_tour_pct": r.get("ecart_meilleur_tour_pct"),

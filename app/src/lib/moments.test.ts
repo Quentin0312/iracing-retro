@@ -4,7 +4,7 @@ import { ALL } from './races';
 
 const NOW = new Date('2026-12-20T10:00:00').getTime();
 const moment = (id: string, more: Partial<FineMoment> = {}): FineMoment => ({
-  id, race: 'course', event: id, date: '2026-12-19T17:12:04', track: 'Oulton Park', car: 'Ray', type: 'overtake', kind: 'overtake', tags: [],
+  id, race: 'course', event: id, date: '2026-12-19T17:12:04', season_week: null, track: 'Oulton Park', car: 'Ray', type: 'overtake', kind: 'overtake', tags: [],
   counted: true, my_reaction: null, lap: 4, corner: null, opponent: 'Keller', opponent_car_idx: 3, position_before: 6, position_after: 5,
   highlight: null, start_s: 374, end_s: 386, peak_s: 382, video: { path: 'courses/a b/c.mp4', start_s: 74, end_s: 86 }, favorite: false, ...more,
 });
