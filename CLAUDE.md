@@ -119,6 +119,7 @@ En attendant, chaque besoin a un seul endroit :
 | Déplacer le dossier des données (copie contrôlée, reprise après coupure) | `data_move.py` ; principe : `docs/api.md` |
 | Serveur local de l'appli (données par `iretro.formats`, vidéos par morceaux) ; vue « Une course » | `server.py` (`python -m iretro.server`), `race_view.py` ; contrat `docs/api.md` |
 | Page « Mes moments » : choix de mes belles actions dans `events.json`, petit plus, étoiles (`favorites.json`, seul fichier que l'utilisateur écrit et que rien ne recalcule) | `moments_view.py`, `formats/favorites.py` |
+| Saison et semaine de course d'iRacing d'une date (servies dans `season_week` ; écriture et regroupement côté appli : `app/src/lib/seasonWeek.ts`) | `season.py` ; une saison à rallonge s'y ajoute dans `LONG_SEASONS` |
 | Appli graphique : composants, design tokens, mise en forme des valeurs, types des formats | `app/` (voir « Appli graphique » plus bas) |
 | Appli installée : Python embarqué, ffmpeg, installateur, mises à jour ; version du code qui tourne | `installer/` (`build_runtime.py`), `iretro/version.py` ; conception et raisons : `docs/installation.md` |
 

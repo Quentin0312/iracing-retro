@@ -1,12 +1,19 @@
 {
   "format": "iretro.moments-view",
-  "version": "1.0",
+  "version": "1.1",
   "moments": [
     {
       "id": "rf_1600_oulton_park8/e09",
       "race": "rf_1600_oulton_park8",
       "event": "e09",
       "date": "2026-12-19T17:40:18",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "avoidance",
@@ -39,6 +46,13 @@
       "race": "rf_1600_oulton_park8",
       "event": "e93",
       "date": "2026-12-19T17:40:18",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "battle",
@@ -74,6 +88,13 @@
       "race": "rf_1600_oulton_park7",
       "event": "e01",
       "date": "2026-12-19T17:12:04",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "overtake",
@@ -103,6 +124,13 @@
       "race": "rf_1600_oulton_park7",
       "event": "e03",
       "date": "2026-12-19T17:12:04",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "overtake",
@@ -135,6 +163,13 @@
       "race": "rf_1600_oulton_park7",
       "event": "e10",
       "date": "2026-12-19T17:12:04",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "overtake",
@@ -167,6 +202,13 @@
       "race": "rf_1600_oulton_park7",
       "event": "e11",
       "date": "2026-12-19T17:12:04",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "overtake",
@@ -202,6 +244,13 @@
       "race": "rf_1600_oulton_park7",
       "event": "e16",
       "date": "2026-12-19T17:12:04",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "avoidance",
@@ -234,6 +283,13 @@
       "race": "rf_1600_oulton_park7",
       "event": "e90",
       "date": "2026-12-19T17:12:04",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "battle",
@@ -271,6 +327,13 @@
       "race": "rf_1600_oulton_park7",
       "event": "e91",
       "date": "2026-12-19T17:12:04",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "finish",
@@ -303,6 +366,13 @@
       "race": "rf_1600_oulton_park6",
       "event": "e10",
       "date": "2026-12-19T16:42:23",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "overtake",
@@ -335,6 +405,13 @@
       "race": "rf_1600_oulton_park5",
       "event": "e02",
       "date": "2026-12-19T16:14:05",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "overtake",
@@ -367,6 +444,13 @@
       "race": "rf_1600_oulton_park5",
       "event": "e03",
       "date": "2026-12-19T16:14:05",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "overtake",
@@ -402,6 +486,13 @@
       "race": "rf_1600_oulton_park5",
       "event": "e06",
       "date": "2026-12-19T16:14:05",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "overtake",
@@ -434,6 +525,13 @@
       "race": "rf_1600_oulton_park5",
       "event": "e16",
       "date": "2026-12-19T16:14:05",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "overtake",
@@ -466,6 +564,13 @@
       "race": "rf_1600_oulton_park5",
       "event": "e25",
       "date": "2026-12-19T16:14:05",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "overtake",
@@ -501,6 +606,13 @@
       "race": "rf_1600_oulton_park5",
       "event": "e28",
       "date": "2026-12-19T16:14:05",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "avoidance",
@@ -533,6 +645,13 @@
       "race": "rf_1600_oulton_park4",
       "event": "e02",
       "date": "2026-12-19T15:43:04",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "overtake",
@@ -565,6 +684,13 @@
       "race": "rf_1600_oulton_park4",
       "event": "e03",
       "date": "2026-12-19T15:43:04",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "overtake",
@@ -600,6 +726,13 @@
       "race": "rf_1600_oulton_park4",
       "event": "e13",
       "date": "2026-12-19T15:43:04",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "overtake",
@@ -632,6 +765,13 @@
       "race": "rf_1600_oulton_park4",
       "event": "e92",
       "date": "2026-12-19T15:43:04",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "start",
@@ -661,6 +801,13 @@
       "race": "rf_1600_oulton_park3",
       "event": "e08",
       "date": "2026-12-19T14:48:27",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "avoidance",
@@ -693,6 +840,13 @@
       "race": "rf_1600_oulton_park3",
       "event": "e22",
       "date": "2026-12-19T14:48:27",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "overtake",
@@ -728,6 +882,13 @@
       "race": "rf_1600_oulton_park3",
       "event": "e32",
       "date": "2026-12-19T14:48:27",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "avoidance",
@@ -760,6 +921,13 @@
       "race": "rf_1600_oulton_park3",
       "event": "e39",
       "date": "2026-12-19T14:48:27",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "overtake",
@@ -792,6 +960,13 @@
       "race": "rf_1600_oulton_park",
       "event": "e02",
       "date": "2026-12-16T22:25:16",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "overtake",
@@ -824,6 +999,13 @@
       "race": "rf_1600_oulton_park",
       "event": "e16",
       "date": "2026-12-16T22:25:16",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "overtake",
@@ -856,6 +1038,13 @@
       "race": "rf_1600_oulton_park",
       "event": "e24",
       "date": "2026-12-16T22:25:16",
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      },
       "track": "Oulton Park Circuit",
       "car": "Ray Formula 1600",
       "type": "overtake",
