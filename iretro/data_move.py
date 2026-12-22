@@ -369,6 +369,11 @@ class Mover:
             except (MoveError, OSError):
                 lock.__exit__(None, None, None)
                 raise MoveError("Un déplacement est déjà en cours.") from None
+            if note_path().exists():         # l'écraser ferait oublier où sont les données
+                self._busy.release()
+                self._busy = None
+                lock.__exit__(None, None, None)
+                raise MoveError("Le déplacement précédent n'est pas terminé : redémarre l'appli, puis recommence.")
             self._cancel.clear()
             self.error, self._plan, self._phase = None, plan, "copy"
             self._done, self._total = 0, 2 * plan.size_bytes
@@ -415,12 +420,14 @@ class Mover:
     def _rename(self, plan: Plan, lock: batch_state.Lock) -> None:
         self._set("finish")
         self.release()
+        folder = plan.source                 # là où sont les données
         try:
             _write_note(plan, "rename")
             try:
                 if plan.target.exists():
                     plan.target.rmdir()      # vide, vérifié ; sous Windows il ne doit pas exister
                 _rename_folder(plan.source, plan.target)
+                folder = plan.target
             except BaseException:
                 remove_file(note_path())
                 raise
@@ -430,11 +437,11 @@ class Mover:
                 # Si le réglage ne se lit plus ou si le dossier ne revient pas, la note reste : recover() finira.
                 if not _in_use(plan.target):
                     _rename_folder(plan.target, plan.source)
+                    folder = plan.source
                     remove_file(note_path())
                     raise
             remove_file(note_path())
         finally:
-            folder = plan.source if plan.source.exists() else plan.target      # là où sont les données
             lock.f = folder / "lot" / batch_state.LOCK_NAME
             self.attach(folder)
 

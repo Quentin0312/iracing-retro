@@ -271,6 +271,38 @@ def test_reglage_ecrit_mais_illisible_la_reprise_finit(place, monkeypatch, same_
     moved(source, chosen)
 
 
+def test_ancien_dossier_recree_pendant_le_renommage(place, monkeypatch):
+    """Une analyse lancée à cet instant recrée l'ancien dossier, vide : l'appli sert quand même le nouveau."""
+    source, chosen = place
+    switch, served = data_move._switch, []
+
+    def recreate(target):
+        (source / "lot").mkdir(parents=True)
+        switch(target)
+    monkeypatch.setattr(data_move, "_switch", recreate)
+    mover = Mover(attach=served.append)
+    mover.start(source, str(chosen))
+    mover.wait(30)
+    assert mover.error is None and served == [chosen / "iRacingRetro"]
+    moved(source, chosen)
+
+
+def test_pas_de_nouveau_deplacement_avant_la_fin_du_precedent(place, tmp_path):
+    """Sa note dit où sont les données : un autre déplacement l'écraserait."""
+    source, chosen = place
+    data_move._write_note(data_move.Plan(source, tmp_path / "ailleurs", 0, True), "rename")
+    note = data_move.note_path().read_bytes()
+    mover = Mover()
+    with pytest.raises(MoveError, match="redémarre"):
+        mover.start(source, str(chosen))
+    assert not mover.active and data_move.note_path().read_bytes() == note
+    recover(lambda m: None)
+    untouched(source, chosen)
+    mover.start(source, str(chosen))
+    mover.wait(30)
+    moved(source, chosen)
+
+
 def test_un_fichier_change_pendant_la_copie_est_recopie(place, monkeypatch):
     source, chosen = place
     other_disk(monkeypatch)
