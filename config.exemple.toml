@@ -65,7 +65,7 @@
 
 # Course entière : la capture s'arrête ce nombre de secondes après mon passage sous le damier
 # (le temps de voir arriver les voitures proches), au lieu de filmer jusqu'à la fin du replay.
-# marge_apres_damier_s = 15
+# marge_apres_damier_s = 5
 
 # Prise unique : la course est filmée une seule fois, avec la caméra choisie selon l'écart, et les
 # moments sont découpés dedans (environ 7 min de moins par course). false : les moments sont

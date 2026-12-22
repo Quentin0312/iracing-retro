@@ -14,8 +14,9 @@ Sorties, dans le dossier de la course (iRacingRetro/courses/<replay>/) :
                         morceau, caméras réellement filmées, contrôle de la synchro en cours de vidéo.
   Les chemins sont relatifs à la racine iRacingRetro/.
 
-La capture s'arrête `marge_apres_damier_s` (config, 15 s) après mon passage sous le damier
-(`fin_de_capture`), pas à la fin du replay ; `fin_s` du manifeste est alors cet instant.
+La capture s'arrête `marge_apres_damier_s` (config, 5 s) après mon passage sous le damier
+(`fin_de_course`), pas à la fin du replay, et plus tôt si ma voiture quitte la piste entre-temps :
+iRacing ne montre alors qu'un écran noir (à partir de 11 s après l'arrivée sur les courses du 21/12).
 
 Synchro : la 1re image est datée par une coupe de repère au début (iretro.synchro). Chaque
 changement de caméra du plan est une autre coupe, à un instant de session connu : on les retrouve
@@ -43,6 +44,7 @@ NOM_VIDEO = "course_entiere"
 CAMERA_PAR_DEFAUT = config().capture.camera_course   # réglable : [capture] camera_course
 ARRET_SI_FIGE_S = 5.0        # le temps n'avance plus : fin du replay
 VERIF_CAMERA_S = 2.0         # remet la caméra sur ma voiture si elle a bougé
+ABSENTE = -1                 # CarIdxTrackSurface d'une voiture hors du décor (garage, pas encore arrivée)
 PAS_BOUCLE_S = 0.02          # changements de caméra à 20 ms près, comme les clips
 CONTROLES_SYNCHRO = 8        # changements de caméra cherchés dans la vidéo pour contrôler la synchro
 ECART_SYNCHRO_S = 0.1        # au-delà, la synchro est signalée (décalage entre image et données)
@@ -188,13 +190,17 @@ def bilan_synchro(mesures: list[float], cherches: int) -> dict:
             "max_offset_s": round(max(mesures, key=abs), 3) if mesures else None}
 
 
-def fin_de_capture(race: dict | None, marge_s: float) -> float | None:
-    """SessionTime où arrêter la capture : mon passage sous le damier (ou le damier s'il n'est
-    pas connu pour moi) plus une marge. None si les données ne disent rien : on filme alors
-    jusqu'à la fin du replay, comme avant."""
+def fin_de_course(race: dict | None) -> float | None:
+    """SessionTime où ma course est finie : mon passage sous le damier (ou le damier s'il n'est pas
+    connu pour moi). None si les données ne disent rien : on filme alors jusqu'à la fin du replay."""
     race = race or {}
-    reperes = [x for x in (race.get("finish_s"), race.get("checkered_s")) if x is not None]
-    return max(reperes) + marge_s if reperes else None
+    return max((x for x in (race.get("finish_s"), race.get("checkered_s")) if x is not None), default=None)
+
+
+def rien_a_filmer(t: float, fin_course_s: float | None, marge_s: float, presente: bool) -> bool:
+    """La capture peut s'arrêter : course finie depuis `marge_s`, ou finie et ma voiture n'est plus
+    en piste (iRacing montre alors un écran noir)."""
+    return fin_course_s is not None and t >= fin_course_s and (t >= fin_course_s + marge_s or not presente)
 
 
 def choisir_camera(voulue: str, groupes: dict[str, int]) -> str | None:
@@ -231,11 +237,19 @@ def capture_ratee(m: dict | None, essai: bool = False) -> bool:
     return m is None or (not m.get("complete", True) and not essai)
 
 
+def voiture_presente(ir, car_idx: int | None) -> bool:
+    """Ma voiture est dans le décor. Avant son arrivée sur la grille (7 à 52 s après l'ouverture de la
+    session de course) et après son retour au garage, iRacing n'a rien à suivre. Inconnu : présente."""
+    surfaces = ir["CarIdxTrackSurface"]
+    return car_idx is None or not surfaces or surfaces[car_idx] != ABSENTE
+
+
 def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str = None,
            session_num: int = None, say=print, max_s: float = None, son: str | None = None,
-           arret_s: float | None = None, plan: list[dict] | None = None) -> dict | None:
+           fin_course_s: float | None = None, marge_s: float | None = None, plan: list[dict] | None = None) -> dict | None:
     """Capture la session de course du début à la fin (ou max_s secondes, pour un essai).
-    arret_s : SessionTime où s'arrêter (peu après le damier, voir fin_de_capture) ; sans, fin du replay.
+    fin_course_s : fin de ma course (voir fin_de_course), la capture s'arrête `marge_s` après
+    (défaut : [capture] marge_apres_damier_s) ; sans, fin du replay.
     plan : plan de caméras de toute la course (`race_camera_plan` de moments.json) ; sans, la
     caméra `camera` du début à la fin.
     son : sortie audio virtuelle où joue iRacing (iretro.son_capture), enregistrée et
@@ -248,6 +262,7 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
     from .scan_replay import race_session_num, seek
     from .common import player_car
 
+    marge_s = config().capture.marge_apres_damier_s if marge_s is None else marge_s
     dossier.mkdir(parents=True, exist_ok=True)
     sn = race_session_num(ir) if session_num is None else session_num
     car_number = str(car_number or player_car(ir).get("car_number") or "")
@@ -324,7 +339,7 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
                     say(f"Course entière : le temps du replay n'avance plus depuis {ARRET_SI_FIGE_S:.0f} s "
                         f"(fin du replay ?), arrêt à {int(t // 60)} min {int(t % 60):02d} s de session.")
                 break                                  # fin du replay (ou simulateur perdu)
-            if arret_s is not None and t is not None and t >= arret_s:
+            if t is not None and rien_a_filmer(t, fin_course_s, marge_s, voiture_presente(ir, car_idx)):
                 say(f"Course entière : arrivée passée, arrêt à {int(t // 60)} min {int(t % 60):02d} s de session.")
                 break                                  # course finie : le reste du replay n'est pas filmé
             if max_s and time.time() - t0 > max_s:

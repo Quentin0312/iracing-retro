@@ -37,9 +37,14 @@ def test_clips_mal_filmes():
     assert clips_mal_filmes(Path("clips"), fichiers, sonder=sonder) == {"c02", "c03"}
 
 
-def test_fin_de_capture():
-    from iretro.course_entiere import fin_de_capture
-    assert fin_de_capture({"finish_s": 700.0, "checkered_s": 690.0}, 15) == 715.0
-    assert fin_de_capture({"finish_s": None, "checkered_s": 690.0}, 15) == 705.0   # je n'ai pas fini
-    assert fin_de_capture({"finish_s": None, "checkered_s": None}, 15) is None     # inconnu : fin du replay
-    assert fin_de_capture(None, 15) is None
+def test_fin_de_course():
+    from iretro.course_entiere import fin_de_course, rien_a_filmer
+    assert fin_de_course({"finish_s": 700.0, "checkered_s": 690.0}) == 700.0
+    assert fin_de_course({"finish_s": None, "checkered_s": 690.0}) == 690.0   # je n'ai pas fini
+    assert fin_de_course({"finish_s": None, "checkered_s": None}) is None     # inconnu : fin du replay
+    assert fin_de_course(None) is None
+    assert not rien_a_filmer(704.9, 700.0, 5, True) and rien_a_filmer(705.0, 700.0, 5, True)
+    # course 8 du 21/12 : abandon, voiture au garage 1,6 s après le damier, le reste était noir
+    assert rien_a_filmer(701.6, 700.0, 5, False)
+    assert not rien_a_filmer(650.0, 700.0, 5, False)                           # course pas finie : on continue
+    assert not rien_a_filmer(9999.0, None, 5, False)

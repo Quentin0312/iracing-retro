@@ -116,7 +116,7 @@ class Capture:
     son: str = "virtuel"                 # « virtuel » : iRacing joue sur une sortie virtuelle (VB-CABLE)
                                          # non écoutée, enregistrée ; « enceintes » : son habituel
     sortie_son: str | None = None        # morceau du nom de la sortie virtuelle ; défaut : VB-CABLE
-    marge_apres_damier_s: float = 15.0   # course entière : arrêt ce nombre de secondes après ma ligne d'arrivée
+    marge_apres_damier_s: float = 5.0    # course entière : arrêt ce nombre de secondes après ma ligne d'arrivée
     prise_unique: bool = True            # course filmée une seule fois, moments découpés dedans (20/12) ;
                                          # false : clips filmés à part, puis course entière (avant le 20/12)
 

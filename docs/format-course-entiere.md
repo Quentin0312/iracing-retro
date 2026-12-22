@@ -24,7 +24,7 @@
 ```
 
 - Chemins relatifs à la racine `iRacingRetro/`, avec des `/`.
-- `debut_s` / `fin_s` : temps de session (horloge des données) de la première image et de l'arrêt de la capture. La capture s'arrête 15 s après mon passage sous le damier (`[capture] marge_apres_damier_s`).
+- `debut_s` / `fin_s` : temps de session (horloge des données) de la première image et de l'arrêt de la capture. La capture s'arrête 5 s après mon passage sous le damier (`[capture] marge_apres_damier_s`), plus tôt si ma voiture quitte la piste entre-temps.
 - `segments` : iRacing coupe parfois la capture en plusieurs fichiers (`course_entiere-02.mp4`…), qui se suivent sans trou. Le premier est daté par la synchro, les suivants par la durée de ceux d'avant (`null` si une durée est inconnue). `synchro` (premier morceau) : `coupe` (coupe de repère du début retrouvée), `changements` (repère introuvable, daté par les changements de caméra retrouvés dans la vidéo), `estimee` (± 0,3 s).
 - `complete` : `false` si la capture a été coupée (essai court, simulateur perdu) : la course est à refilmer, et en prise unique aucun moment n'est monté.
 - `camera_changes` : caméras réellement filmées, avec le temps de session de chaque changement (le premier : la caméra du début). `null` quand une seule caméra a filmé toute la course (`camera`).

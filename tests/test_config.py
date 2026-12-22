@@ -137,7 +137,7 @@ def test_dossier_documents_linux():
 
 
 def test_marge_apres_damier_defaut():
-    assert cf.charger(env={}).capture.marge_apres_damier_s == 15.0
+    assert cf.charger(env={}).capture.marge_apres_damier_s == 5.0
 
 
 # ---------- réglages de l'utilisateur, hors du dossier du code ----------

@@ -233,11 +233,11 @@ def main(argv=None):
                 capture_all(ir, result, clips_dir, only=a_faire, say=log, son=nom_son)
 
         if a.course_entiere:
-            from .course_entiere import capture_ratee, filmer, fin_de_capture
+            from .course_entiere import capture_ratee, filmer, fin_de_course
             m = filmer(ir, folder, a.camera_course, result["player"].get("car_number"),
                        result.get("race", {}).get("session_num"), say=log, son=nom_son,
                        max_s=a.course_max_min * 60 if a.course_max_min else None,
-                       arret_s=fin_de_capture(result.get("race"), config().capture.marge_apres_damier_s),
+                       fin_course_s=fin_de_course(result.get("race")),
                        plan=result.get("race_camera_plan") if unique else None)
             if capture_ratee(m, essai=bool(a.course_max_min)):
                 log("Attention : la course entière n'a pas été filmée en entier.")
