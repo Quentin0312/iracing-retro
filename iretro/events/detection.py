@@ -606,7 +606,12 @@ def contact_car(trace: Trace, race: Race, s: Settings, onset: int) -> int | None
     après : une voiture qui me rattrape ensuite en est la conséquence, pas la cause. Et une voiture
     que je croise sans que l'écart ralentisse (elle est arrêtée ou presque, le chevauchement dure
     moins de contact_pass_s) n'a pas été touchée : un choc à cette vitesse relative nous freinerait
-    l'un par l'autre. À n'appeler que pour une faute où je perds vraiment de la vitesse."""
+    l'un par l'autre. À n'appeler que pour une faute où je perds vraiment de la vitesse.
+
+    Limites : un choc léger, sans vrai ralentissement, ou un choc qui suit un long freinage n'est pas
+    vu comme un contact : les chercher ramènerait les faux contacts mesurés (courses 1, 3, 4 et 7). Et
+    des roues dehors à côté d'une voiture, suivies à moins de 3 s d'une faute seul, passent pour un
+    contact : chercher seulement autour du ralentissement manquerait un vrai (course 3, tour 4)."""
     me, t = trace.player, trace.t
     t0 = t[onset]
     best_car, best = None, s.contact_length_m
@@ -620,7 +625,8 @@ def contact_car(trace: Trace, race: Race, s: Settings, onset: int) -> int | None
             continue
         i = min(inside, key=lambda i: abs(seen[i][1]))
         near = abs(seen[i][1])
-        a, b = seen[max(0, i - 1)], seen[min(len(seen) - 1, i + 1)]
+        # l'écart juste après : s'il ne défile plus, nous nous sommes arrêtés l'un contre l'autre
+        a, b = seen[i], seen[min(len(seen) - 1, i + 1)]
         closing = abs(b[1] - a[1]) / (b[0] - a[0]) if b[0] > a[0] else 0.0
         if closing * s.contact_pass_s > 2 * s.contact_length_m:
             continue   # croisée trop vite pour s'être touchés (au-dessous, un relevé tombe toujours dans le chevauchement)

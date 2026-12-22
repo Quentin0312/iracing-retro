@@ -271,6 +271,15 @@ def test_voiture_presque_arretee_que_je_croise_pas_un_contact():
     assert "probable_contact" not in e["tags"] and e["opponent"] is None
 
 
+def test_voiture_arretee_que_je_percute_est_un_contact():
+    # j'arrive à pleine vitesse sur une voiture presque arrêtée et je m'arrête contre elle
+    me = [(S, 2.0), (401, 2.0), (407, 7.9), (1000, 7.9)]
+    remi = [(S, 1.0), (400, 1.0), (407, 7.9), (1000, 7.9)]
+    faults = my_faults(course(me, [("Rémi Gros", remi, [])]))
+    (e,) = [e for e in faults if "probable_contact" in e["tags"]]
+    assert e["opponent"]["car_idx"] == 2
+
+
 def test_contact_juge_en_metres_avec_la_longueur_du_circuit():
     from iretro.events.detection import apart_m
     t = course([(S, 2.0), (1000, 2.0)], [("Rémi Gros", [(S, 1.9), (1000, 1.9)], [])])
