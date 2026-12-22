@@ -21,13 +21,19 @@ interface Passage {
 interface TestRace {
   id: string;
   videos: { summary: object[]; full: object[] };
+  map: { sectors: number[] };
+  weather: { wind_from_deg: number };
+  winner: { laps: { n: number; time_s: number | null; pressed: boolean }[] };
 }
 
-async function openRace(page: Page, options: { video?: boolean; full?: boolean; passages?: Passage[]; fullTake?: string } = {}): Promise<void> {
+async function openRace(page: Page, options: { video?: boolean; full?: boolean; passages?: Passage[]; fullTake?: string; windFromDeg?: number; sectors?: number[]; winnerPressed?: boolean } = {}): Promise<void> {
   await page.route('**/api/races', (route) => route.fulfill({ contentType: 'application/json', body: read('races.json') }));
   await page.route('**/api/races/*', (route) => {
     const race = JSON.parse(read('race.json').toString()) as TestRace;
     race.id = decodeURIComponent(route.request().url().split('/').pop() ?? race.id);
+    if (options.windFromDeg !== undefined) race.weather.wind_from_deg = options.windFromDeg;
+    if (options.sectors) race.map.sectors = options.sectors;
+    if (options.winnerPressed) race.winner.laps = race.winner.laps.map((lap) => ({ ...lap, time_s: lap.n === 3 ? 100 : lap.time_s, pressed: true })); // le tour 3 au ras de l'axe
     if (!options.video) race.videos.summary = [];
     // Passages du résumé choisis par le test ; chaque fichier est le clip de test, posé à 370 s de session.
     if (options.passages) {
@@ -59,6 +65,51 @@ const strip = (page: Page) => page.getByRole('group', { name: 'Mes moments sur l
 test('une course correspond à sa capture de référence', async ({ page }) => {
   await openRace(page);
   await expectCapture(page, 'une-course.png', test.info());
+});
+
+// Les sept secteurs d'iRacing à Oulton Park, et des vents de tous les côtés.
+for (const windFromDeg of [0, 45, 90, 135, 180, 225, 270, 315]) {
+  test(`un vent de ${windFromDeg} degrés ne met sa pointe ni sur un nom de secteur ni sur la flèche du sens de la course`, async ({ page }) => {
+    await openRace(page, { windFromDeg, sectors: [0, 0.1373, 0.279, 0.4502, 0.5615, 0.7378, 0.8794] });
+    const map = page.getByRole('img', { name: /^Carte du circuit/ });
+    const gaps = await map.evaluate((svg) => {
+      const onScreen = (el: SVGGraphicsElement, x: number, y: number) => new DOMPoint(x, y).matrixTransform(el.getScreenCTM() ?? undefined);
+      const winds = [...svg.querySelectorAll<SVGPathElement>('linearGradient + path')].map((path) => {
+        const box = path.getBBox();
+        const line = Array.from({ length: 401 }, (_, k) => onScreen(path, box.x + (box.width * k) / 400, 0));
+        const end = line.at(-1) ?? new DOMPoint();
+        // La partie bien visible, et la pointe (le corps s'arrête 8 px avant elle).
+        return { bright: line.slice(160), tip: line.filter((p) => Math.hypot(p.x - end.x, p.y - end.y) < 30) };
+      });
+      const arrow = [...svg.querySelectorAll<SVGPathElement>('path')].find((path) => path.querySelector('title')?.textContent === 'Sens de la course');
+      if (!arrow) throw new Error('flèche du sens de la course absente');
+      const length = arrow.getTotalLength();
+      const parts = Array.from({ length: 41 }, (_, k) => arrow.getPointAtLength((length * k) / 40)).map((p) => {
+        const at = onScreen(arrow, p.x, p.y);
+        return { left: at.x, right: at.x, top: at.y, bottom: at.y };
+      });
+      const names = [...svg.querySelectorAll('text')].map((text) => text.getBoundingClientRect());
+      const nearest = (points: DOMPoint[], boxes: { left: number; right: number; top: number; bottom: number }[]) =>
+        Math.min(
+          ...points.flatMap((p) => boxes.map((b) => Math.hypot(Math.max(b.left - p.x, p.x - b.right, 0), Math.max(b.top - p.y, p.y - b.bottom, 0)))),
+        );
+      return { winds: winds.length, names: names.length, toName: nearest(winds.flatMap((w) => w.tip), names), toDirection: nearest(winds.flatMap((w) => w.bright), parts) };
+    });
+    expect(gaps).toMatchObject({ winds: 5, names: 7 });
+    expect(gaps.toName, 'écart avec le nom de secteur le plus proche, en pixels').toBeGreaterThan(2);
+    expect(gaps.toDirection, 'écart avec la flèche du sens de la course, en pixels').toBeGreaterThan(4);
+  });
+}
+
+test('une bande de pression au bas du graphique ne touche pas les numéros de tour', async ({ page }) => {
+  await openRace(page, { winnerPressed: true });
+  const chart = page.getByRole('figure').filter({ hasText: 'Vainqueur' });
+  const { bands, ticks } = await chart.evaluate((figure) => ({
+    bands: [...figure.querySelectorAll('[class*="bandBelow"]')].map((el) => el.getBoundingClientRect().bottom),
+    ticks: [...figure.querySelectorAll('[class*="xTick"]')].map((el) => el.getBoundingClientRect().top),
+  }));
+  expect(bands.length).toBeGreaterThan(3);
+  expect(Math.max(...bands), 'la bande la plus basse reste au-dessus des graduations').toBeLessThan(Math.min(...ticks));
 });
 
 test('sur la carte, mon point est orange et au-dessus des autres voitures', async ({ page }) => {

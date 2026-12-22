@@ -6,7 +6,7 @@ import type { MarkTone, Tone } from '@/design/tones';
 import type { RaceViewDoc } from '@/formats/generated';
 import { atCorner } from './corners';
 import { formatGap, formatPercent, gapTone } from './format';
-import { momentKind, momentLabel, placesLost, standaloneMoments, type RaceLap, type RaceMoment } from './race';
+import { happensInLap, mainMistake, momentKind, momentLabel, placesLost, standaloneMoments, type RaceLap, type RaceMoment } from './race';
 
 export type RaceCorner = RaceViewDoc['corners'][number];
 
@@ -28,20 +28,6 @@ export function steadyLaps(laps: readonly RaceLap[]): (RaceLap & { time_s: numbe
   return laps.filter((lap): lap is RaceLap & { time_s: number } => lap.clean && lap.time_s != null);
 }
 
-/**
- * L'instant où un moment a lieu : son pic, ou son début pour un incident (qui commence à la perte de
- * contrôle). Sa fenêtre s'ouvre plusieurs secondes avant, parfois dans le tour précédent.
- */
-export function momentInstant(m: RaceMoment): number | null {
-  return m.kind === 'incident' ? m.start_s : (m.peak_s ?? m.start_s);
-}
-
-/** Le moment a lieu pendant ce tour : à son pic, ou à son début pour un incident. */
-export function happensInLap(lap: RaceLap, m: RaceMoment): boolean {
-  const t = momentInstant(m);
-  return t != null && lap.start_s != null && lap.end_s != null && t >= lap.start_s && t < lap.end_s;
-}
-
 /** Ce qui écarte un tour de la régularité, en mots courts (« tour 5 : sortie de piste »). */
 export function exclusionReason(lap: RaceLap, moments: readonly RaceMoment[]): string | null {
   if (lap.clean) return null;
@@ -49,7 +35,7 @@ export function exclusionReason(lap: RaceLap, moments: readonly RaceMoment[]): s
   if (lap.pit) return 'arrêt au stand';
   // Le jugement est celui d'iRacing, tel qu'events.json le donne : ma faute du tour, nommée comme sur la
   // frise (un incident l'emporte sur la sortie de piste notée dans le même tour), sinon la sortie de piste.
-  const inLap = moments.find((m) => momentKind(m) === 'mistake' && m.part_of == null && happensInLap(lap, m));
+  const inLap = mainMistake(lap, moments);
   if (inLap) return momentLabel({ ...inLap, opponent: null }).toLowerCase();
   if (lap.off_track) return 'sortie de piste';
   return lap.time_s == null ? 'tour non chronométré' : 'incident noté par iRacing';
@@ -127,11 +113,12 @@ export function winnerComparison(race: Pick<RaceViewDoc, 'laps' | 'moments' | 'w
   const shown = race.laps.filter((lap): lap is RaceLap & { time_s: number } => lap.n > 1 && lap.time_s != null);
   const steady = mean(steadyLaps(race.laps).map((lap) => lap.time_s));
   const moments = standaloneMoments(race.moments);
-  const inLap = happensInLap;
   const marks: LapMark[] = [];
   for (const lap of shown) {
-    const mistake = moments.find((m) => momentKind(m) === 'mistake' && inLap(lap, m));
-    const cost = steady != null ? lap.time_s - steady : null;
+    const mistake = mainMistake(lap, moments);
+    // Un tour aussi rapide que ma moyenne malgré la faute : elle n'a rien coûté de mesurable, pas de chiffre.
+    const over = steady != null ? lap.time_s - steady : 0;
+    const cost = over >= 0.005 ? over : null;
     if (mistake) {
       const what = momentLabel({ ...mistake, opponent: null });
       const lost = placesLost(mistake);
@@ -168,7 +155,7 @@ export function winnerComparison(race: Pick<RaceViewDoc, 'laps' | 'moments' | 'w
       ['passed', 'up', 'muted'],
       ['overtaken', 'down', 'loss'],
     ] as const) {
-      const these = moments.filter((x) => inLap(lap, x) && momentKind(x) === kind);
+      const these = moments.filter((x) => happensInLap(lap, x) && momentKind(x) === kind);
       if (these.length === 0) continue;
       marks.push({ x: lap.n, y: lap.time_s, shape, tone, place: 'above', description: these.map((m) => momentLabel(m)).join(' ; ') });
     }

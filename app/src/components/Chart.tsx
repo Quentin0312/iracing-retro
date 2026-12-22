@@ -153,6 +153,7 @@ const SHAPES: Record<SeriesTone, Shape> = { main: 'circle', blue: 'diamond', amb
 
 const MARGIN = { top: 10, right: 14, bottom: 26 };
 const BAND_OFFSET = 9; // écart entre le point et sa bande de contexte, en pixels
+const BAND_CLEARANCE = 5; // entre une bande et l'axe du bas
 const BAND_HALF = 8; // demi-longueur du trait d'une bande, en pixels
 const MARK_STEP = 15; // écart entre deux repères empilés au-dessus ou au-dessous d'un point
 const LABEL_LINE = 14; // hauteur d'une ligne de texte d'un repère
@@ -184,6 +185,8 @@ function MarkShape({ mark, cx, cy }: { mark: ChartMark; cx: number; cy: number }
   }
 }
 const POINT_RADIUS = 4;
+/** La série de comparaison écarte un peu plus ses bandes : deux courbes proches ne les confondent pas. */
+const bandOffset = (tone: SeriesTone) => (tone === 'reference' ? BAND_OFFSET + 5 : BAND_OFFSET);
 const Y_TICK_CHAR_WIDTH = 7.4; // chasse fixe en --font-size-sm
 
 function Marker({ shape, cx, cy, r, className }: { shape: Shape; cx: number; cy: number; r: number; className?: string | undefined }) {
@@ -270,9 +273,22 @@ export function Chart({
     (marks.some((m) => m.label || m.detail) ? 2 * LABEL_LINE : 0);
   const marginLeft = Math.ceil(Math.max(...yAxis.ticks.map((tick) => tick.label.length), 2) * Y_TICK_CHAR_WIDTH) + 12;
   const plotWidth = Math.max(0, width - marginLeft - MARGIN.right);
-  const bottom = top + height + (marks.some((m) => m.place === 'below') ? MARK_STEP : 0) + (showValues ? VALUE_ROOM : 0);
-  const xRange = [marginLeft, marginLeft + plotWidth] as const;
   const plotBottom = top + height;
+  // Une bande sous un point du bas du tracé descend sous lui : l'axe s'écarte, elle ne touche pas les graduations.
+  const lowestBand = Math.max(
+    0,
+    ...visible.flatMap((item) =>
+      item.bands.flatMap((band) => {
+        const point = band.below ? item.points.find((p) => p.x === band.x) : undefined;
+        return point ? [position(point.y, yAxis.domain, [plotBottom, top]) + bandOffset(item.tone) + BAND_CLEARANCE] : [];
+      }),
+    ),
+  );
+  const bottom = Math.max(
+    plotBottom + (marks.some((m) => m.place === 'below') ? MARK_STEP : 0) + (showValues ? VALUE_ROOM : 0),
+    lowestBand,
+  );
+  const xRange = [marginLeft, marginLeft + plotWidth] as const;
   const yRange = [plotBottom, top] as const; // le plus petit en bas, toujours
 
   const xAxis: Axis = useMemo(() => {
@@ -359,8 +375,6 @@ export function Chart({
     const x = px(x0) + shift;
     return `${(x - BAND_HALF).toFixed(1)},${y.toFixed(1)} ${(x + BAND_HALF).toFixed(1)},${y.toFixed(1)}`;
   };
-  // La série de comparaison écarte un peu plus ses bandes : deux courbes proches ne les confondent pas.
-  const bandOffset = (tone: SeriesTone) => (tone === 'reference' ? BAND_OFFSET + 5 : BAND_OFFSET);
   const isOn = (p: ChartPoint) => marks.some((m) => (m.place ?? 'on') === 'on' && m.x === p.x && m.y === p.y);
 
   const drawn: ReactElement[] = [];

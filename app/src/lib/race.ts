@@ -79,6 +79,31 @@ export function placesLost(moment: Pick<RaceMoment, 'position_before' | 'positio
   return before != null && after != null ? Math.max(0, after - before) : 0;
 }
 
+/**
+ * Le moment a lieu pendant ce tour. Le tour est celui d'events.json, jugé à l'instant du moment : sa fenêtre
+ * s'ouvre plusieurs secondes avant, parfois dans le tour précédent. Sans tour : son pic.
+ */
+export function happensInLap(lap: RaceLap, m: Pick<RaceMoment, 'lap' | 'peak_s' | 'start_s'>): boolean {
+  if (m.lap != null) return m.lap === lap.n;
+  const t = m.peak_s ?? m.start_s;
+  return t != null && lap.start_s != null && lap.end_s != null && t >= lap.start_s && t < lap.end_s;
+}
+
+/**
+ * Ma faute à nommer quand un tour en compte plusieurs : l'incident (contact, mur, perte de contrôle) avant la
+ * sortie de piste ou l'erreur, puis celle qui coûte le plus de places, puis le plus de temps.
+ */
+export function mainMistake(lap: RaceLap, moments: readonly RaceMoment[]): RaceMoment | null {
+  const weight = (m: RaceMoment) => [m.kind === 'incident' ? 1 : 0, placesLost(m), m.time_lost_s ?? 0];
+  const heavier = (a: RaceMoment, b: RaceMoment) => {
+    const other = weight(b);
+    return weight(a).map((w, i) => w - (other[i] ?? 0)).find((d) => d !== 0) ?? 0;
+  };
+  return standaloneMoments(moments)
+    .filter((m) => momentKind(m) === 'mistake' && happensInLap(lap, m))
+    .reduce<RaceMoment | null>((worst, m) => (worst === null || heavier(m, worst) > 0 ? m : worst), null);
+}
+
 type LabelFacts = MomentFacts & Pick<RaceMoment, 'opponent' | 'position_before' | 'position_after' | 'tags'>;
 
 /** Libellé court d'un moment, comme le dirait le pilote (« Je dépasse Søren Holm, P3 à P2 »). */
@@ -428,11 +453,9 @@ export function mistakeLabel(
  * Sans moment : l'état du tour (arrêt au stand, meilleur tour, sortie de piste, départ).
  */
 export function lapNote(lap: RaceLap, allMoments: readonly RaceMoment[]): string {
-  const inLap = standaloneMoments(allMoments).filter(
-    (m) => m.start_s != null && lap.start_s != null && lap.end_s != null && m.start_s >= lap.start_s && m.start_s < lap.end_s,
-  );
+  const inLap = standaloneMoments(allMoments).filter((m) => happensInLap(lap, m));
   const of = (kind: MomentKind) => inLap.filter((m) => momentKind(m) === kind);
-  const mistake = of('mistake')[0];
+  const mistake = mainMistake(lap, allMoments);
   const gained = of('overtake');
   const lost = of('overtaken');
   // Une voiture en difficulté passée, un incident évité sans place gagnée : nommés, rares.

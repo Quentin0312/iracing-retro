@@ -22,6 +22,13 @@ describe('windField', () => {
     }
   });
 
+  it('décale une flèche qui toucherait un obstacle, sans bouger les autres', () => {
+    const free = windField(square, 270, 1).streams;
+    const { streams } = windField(square, 270, 1, [{ x: 225, y: -100, r: 10 }]); // sur la flèche du milieu
+    expect(Math.abs((streams[2]?.across ?? 0) + 100)).toBeGreaterThanOrEqual(15.5);
+    expect([0, 1, 3, 4].map((i) => streams[i]?.across)).toEqual([0, 1, 3, 4].map((i) => free[i]?.across));
+  });
+
   it('ne dessine rien sans tracé', () => {
     expect(windField([], 90, 1).streams).toEqual([]);
   });

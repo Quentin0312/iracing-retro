@@ -3,7 +3,7 @@ import type { RaceViewDoc } from '@/formats/generated';
 // eslint-disable-next-line no-restricted-imports -- la fixture vit hors de src/, avec les tests visuels qui la partagent
 import raceJson from '../../tests/visual/fixtures/race.json?raw';
 import { stackDots, valuesFit } from '@/components/LapSpread';
-import { contextBand, cornerTone, exclusionReason, happensInLap, steadyLaps, winnerComparison, worstCorner } from './raceLaps';
+import { contextBand, cornerTone, exclusionReason, steadyLaps, winnerComparison, worstCorner } from './raceLaps';
 
 // La vraie course d'Oulton Park, telle que le serveur la sert (fixture des tests visuels).
 const race = JSON.parse(raceJson) as RaceViewDoc;
@@ -34,18 +34,6 @@ describe('mes tours sur cette course', () => {
     expect(valuesFit([40, 200, 320], ['1:44.926', '1:45.203', '1:45.300'])).toBe(true);
     expect(valuesFit([40, 60], ['1:44.926', '1:44.990'])).toBe(false);
   });
-
-  it('rattache un moment au tour de son pic, pas au début de sa fenêtre', () => {
-    const lap = race.laps[3];
-    const next = race.laps[4];
-    const first = race.moments[0];
-    if (!lap || !next || !first || lap.end_s == null) throw new Error('fixture');
-    const moment = { ...first, kind: 'off_track', start_s: lap.end_s - 5, peak_s: lap.end_s + 3, end_s: lap.end_s + 8 };
-    expect(happensInLap(lap, moment)).toBe(false);
-    expect(happensInLap(next, moment)).toBe(true);
-    // Un incident commence à la perte de contrôle : son début compte.
-    expect(happensInLap(lap, { ...moment, kind: 'incident' })).toBe(true);
-  });
 });
 
 describe('mon chrono face au vainqueur', () => {
@@ -75,5 +63,13 @@ describe('mon chrono face au vainqueur', () => {
     expect(byLap(4).map((m) => m.shape)).toEqual(['up']);
     // Les pilotes qui me passent pendant ma sortie en sont la conséquence : pas de triangle rouge.
     expect(comparison.marks.filter((m) => m.shape === 'down')).toEqual([]);
+  });
+
+  it('n’écrit pas de coût quand le tour vaut ma moyenne ou mieux', () => {
+    const fast = { ...race, laps: race.laps.map((lap) => (lap.n === 5 ? { ...lap, time_s: 100 } : lap)) };
+    const mark = winnerComparison(fast).marks.find((m) => m.x === 5 && m.shape === 'diamond');
+    expect(mark?.label).toBe('incident');
+    expect(mark?.detail).toBeUndefined();
+    expect(mark?.description).not.toContain('moyenne');
   });
 });
