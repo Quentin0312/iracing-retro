@@ -173,26 +173,10 @@ Mon meilleur tour
 2:18.951
 Écart au meilleur tour
 –
-Un moment
-·
-MomentCard : la marque de la frise, la place gagnée, le petit plus sur l'image
-Pas encore de vidéo
-3 tours
-Keller
-P6
-P5
-Druids
-7
-19 déc.
-Pas encore de vidéo
-6 s
-Lindqvist
-4
-3
-12 déc.
 Mes moments, en grand
 ·
-MomentsFeed : une action à la fois, en boucle ; seul sur sa page, il en prend toute la hauteur
+MomentsFeed : une action à la fois, en boucle, filtres au-dessus (FilterMenu) ; seul sur sa page, il en prend toute la hauteur
+Saison
 Keller
 P6
 P5
