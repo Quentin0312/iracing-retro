@@ -82,7 +82,10 @@ export interface WeekPageProps {
 export function WeekPage({ weekKey, onOpenWeek }: WeekPageProps) {
   const weeks = useWeeks();
   const latest = weeks.status === 'ready' ? (weeks.data.weeks[0]?.key ?? null) : null;
-  const key = weekKey ?? latest;
+  // La semaine ouverte d'office le reste : une semaine plus récente qui arrive s'ajoute au choix, sans changer la page.
+  const [opened, setOpened] = useState<string | null>(null);
+  if (opened === null && latest !== null) setOpened(latest);
+  const key = weekKey ?? opened;
   const week = useWeek(key);
 
   if (weeks.status === 'error' || week.status === 'error') {
@@ -146,10 +149,13 @@ function WeekContent({
   const videoLead = useVideoLead();
   const corners = useMemo(() => doc.carte?.virages ?? [], [doc]);
   // Le virage le plus lent face aux pilotes de mon niveau est montré d'emblée : c'est celui à revoir.
-  const [corner, setCorner] = useState<string | null>(() => {
+  // Calculé à chaque bilan : les virages peuvent arriver après, quand l'analyse se termine.
+  const [chosen, setCorner] = useState<string | null>(null);
+  const corner = useMemo(() => {
+    if (corners.some((c) => c.id === chosen)) return chosen;
     const slowest = [...corners].sort((a, b) => (b.ecart_a_rythme_egal_s ?? -Infinity) - (a.ecart_a_rythme_egal_s ?? -Infinity))[0];
-    return slowest?.id ?? corners[0]?.id ?? null;
-  });
+    return slowest?.id ?? null;
+  }, [corners, chosen]);
 
   const races = useMemo(() => racesInOrder(doc), [doc]);
   const best = bestLapOfWeek(races);
