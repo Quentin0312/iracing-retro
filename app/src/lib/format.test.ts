@@ -81,7 +81,7 @@ describe('formatDateTime', () => {
 
 describe('météo', () => {
   it('écrit la température, le vent et sa provenance', () => {
-    expect(formatTemperature(20.6)).toBe('21\u00a0°C');
+    expect(formatTemperature(20.6)).toBe('21°');
     expect(formatWindSpeed(18.4)).toBe('18\u00a0km/h');
     expect(formatWindTo(303.7)).toBe('vers le sud-est');
     expect(formatWindTo(350)).toBe('vers le sud');

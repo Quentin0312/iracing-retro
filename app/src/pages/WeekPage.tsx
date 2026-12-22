@@ -316,18 +316,17 @@ function WeekContent({
       </Grid>
       <Card
         title="Mes chronos, course par course"
-        info="Un point par course. Tour moyen : la moyenne de mes tours propres (le verdict d’iRacing : pas d’incident ni de sortie de piste). Sous chaque course : le vent (la flèche montre où il va, le nord en haut) et les températures de la piste et de l’air."
+        info="Un point par course. Tour moyen : la moyenne de mes tours propres (le verdict d’iRacing : pas d’incident ni de sortie de piste). Sous chaque course : vent, piste, air ; la flèche montre où va le vent, le nord en haut."
       >
         <Chart
           title="Mes chronos, course par course"
           hideTitle
-          x={{ kind: 'number', label: 'Course', integer: true }}
+          x={{ kind: 'number', label: 'Course', integer: true, hideLabel: true }}
           y={{ unit: 'min:s', format: (v) => formatLapTime(v, 1), formatPoint: (v) => formatLapTime(v, 2), tickCount: 3 }}
           series={[
             { id: 'best', name: 'Meilleur tour', tone: 'main', points: races.flatMap((r) => (r.meilleur_tour_s != null ? [{ x: races.indexOf(r) + 1, y: r.meilleur_tour_s }] : [])) },
             { id: 'mean', name: 'Tour moyen', tone: 'blue', points: races.flatMap((r) => (r.tour_moyen_s != null ? [{ x: races.indexOf(r) + 1, y: r.tour_moyen_s }] : [])) },
           ]}
-          pointMeaning="1 point = 1 course"
           showValues
           describeX={(x) => {
             const date = races[x - 1]?.date;

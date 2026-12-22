@@ -182,9 +182,9 @@ export function Catalogue() {
                   x: 2,
                   items: [
                     { icon: 'wind', tone: 'wind', text: '18 km/h', arrowDeg: 124 },
-                    { icon: 'track', tone: 'track', text: '20 °C' },
+                    { icon: 'track', tone: 'track', text: '20°' },
                   ],
-                  description: 'vent 18 km/h vers le sud-est, piste 20 °C',
+                  description: 'vent 18 km/h vers le sud-est, piste 20°',
                 },
               ]}
               references={[{ y: cleanAverage, label: 'Ma moyenne sur les tours propres' }]}

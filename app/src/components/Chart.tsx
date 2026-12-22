@@ -70,7 +70,8 @@ export type ChartX =
   /** Axe du temps : `period` vient du PeriodSelect de la page, `end` est la date de fin (souvent aujourd'hui). */
   | { kind: 'time'; period: Period; end: number }
   /** Axe numérique : `label` nomme l'unité (« Tour »), affichée sous l'axe et dans l'infobulle. */
-  | { kind: 'number'; label: string; integer?: boolean };
+  /** `hideLabel` : le titre du graphique dit déjà ce que sont ces numéros ; le libellé reste lu par les lecteurs d'écran. */
+  | { kind: 'number'; label: string; integer?: boolean; hideLabel?: boolean };
 
 export interface ChartY {
   /** Unité de l'axe (« s », « min:s », « points ») : toujours affichée au-dessus de l'axe. */
@@ -325,7 +326,7 @@ export function Chart({
   // L'infobulle se range du côté opposé au point survolé, pour ne pas cacher ses voisins.
   const tooltipOnLeft = active !== null && px(active.x) > marginLeft + plotWidth / 2;
   const noteRoom = xNotes.length > 0 ? Math.max(...xNotes.map((note) => note.items.length)) * NOTE_LINE + 6 : 0;
-  const svgHeight = bottom + MARGIN.bottom + noteRoom + (x.kind === 'number' ? 18 : 0);
+  const svgHeight = bottom + MARGIN.bottom + noteRoom + (x.kind === 'number' && !x.hideLabel ? 18 : 0);
 
   // Une bande est un trait court collé à son point, au-dessus ou au-dessous : elle appartient à son
   // point seul et ne croise jamais la courbe, même quand deux courbes se croisent.
@@ -485,7 +486,7 @@ export function Chart({
             ))}
             <line className={styles.axis} x1={marginLeft} x2={marginLeft} y1={top} y2={bottom} />
             <line className={styles.axis} x1={marginLeft} x2={marginLeft + plotWidth} y1={bottom} y2={bottom} />
-            {x.kind === 'number' && (
+            {x.kind === 'number' && !x.hideLabel && (
               <text className={styles.xTitle} x={marginLeft + plotWidth / 2} y={bottom + 36 + noteRoom} textAnchor="middle">
                 {x.label}
               </text>

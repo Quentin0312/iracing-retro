@@ -33,10 +33,10 @@ export function formatSectorTime(seconds: number | null | undefined, digits: 1 |
   return lap.startsWith('0:') ? lap.slice(2).replace(/^0(?=\d\.)/, '') : lap;
 }
 
-/** Température : 20.1 → « 20 °C ». */
+/** Température : 20.1 → « 20° ». Le C ne dit rien de plus que le thermomètre ou la piste à côté. */
 export function formatTemperature(celsius: number | null | undefined): string {
   if (celsius == null || !Number.isFinite(celsius)) return MISSING;
-  return `${Math.round(celsius)}${NBSP}°C`;
+  return `${Math.round(celsius)}°`;
 }
 
 /** Vitesse du vent : 18.4 → « 18 km/h ». */
