@@ -31,10 +31,11 @@ from pathlib import Path
 from .corner_names import corner_name
 from .formats import ANALYSE, COURSE, EVENTS, FAVORITES, FormatError
 from .formats.events import FAULT_KINDS, shown_events
+from .season import season_week
 from .semaine.calculs import APRES_PIC_S, AVANT_PIC_S, MOMENT_LONG_S, fenetre_video
 
 FORMAT = "iretro.moments-view"
-VERSION = "1.0"
+VERSION = "1.1"
 
 BATTLE_JOIN_S = 10.0         # deux batailles face au même pilote à moins de 10 s n'en font qu'une (comme la frise)
 SIDE_MARGIN_S = 5.0          # une bataille se montre à son plus long côte à côte, 5 s avant et après
@@ -255,6 +256,7 @@ def race_moments(folder: Path) -> list[dict]:
         mine, theirs = irating.get(me.get("car_idx")) or me.get("irating"), irating.get(rival)
         out.append({
             "id": f"{race}/{m['id']}", "race": race, "event": m["id"], "date": course.get("date"),
+            "season_week": season_week(course.get("date")),
             "track": track.get("nom_affiche") or track.get("nom"), "car": (course.get("voiture") or {}).get("nom"),
             "type": m["type"], "kind": m["kind"], "tags": list(m.get("tags") or []),
             "counted": m.get("counted"), "my_reaction": m.get("my_reaction"),

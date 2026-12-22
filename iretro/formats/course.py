@@ -19,11 +19,13 @@ moments.json 1.3) ; null dans un fichier plus ancien.
 course.json 1.5 : mêmes champs, valeurs corrigées (place à l'arrivée, points d'incident null quand
 le replay ne les donne pas) ; un fichier plus ancien se réécrit depuis la trace.
 Index 1.2 : écart au meilleur tour en secondes, catégorie et vignette (page
-« Mes courses »), null dans un index plus ancien.
+« Mes courses »), null dans un index plus ancien. Index 1.3 : saison et semaine de course
+(`season_week`), recalculées à chaque lecture depuis la date.
 """
 from __future__ import annotations
 
 from .. import compat
+from ..season import season_week
 from .core import Format
 
 # Types des moments de course.json qui sont mes fautes (vocabulaire du 20/12, spec de l'appli) :
@@ -73,6 +75,8 @@ def _upgrade_index(doc: dict) -> dict:
             e.setdefault("ecart_meilleur_tour_s", None)
             e.setdefault("categorie", None)
             e.setdefault("vignette", None)
+            # 1.3 : calculée ici même pour un index à jour, le calendrier d'iRacing peut avoir été corrigé
+            e["season_week"] = season_week(e.get("date"))
     return doc
 
 
@@ -82,7 +86,7 @@ POSITIONS = Format(name="iretro.positions", version="1.1", filename="positions.j
                    page="format-course.md#positionsjsongz", compact=True, upgrade=_upgrade_iracing_block)
 CIRCUIT = Format(name="iretro.circuit", version="1.1", filename="circuit.json", page="format-course.md#circuitjson",
                  upgrade=_upgrade_iracing_block)
-INDEX = Format(name="iretro.index", version="1.2", filename="index.json", page="format-course.md#indexjson",
+INDEX = Format(name="iretro.index", version="1.3", filename="index.json", page="format-course.md#indexjson",
                upgrade=_upgrade_index)
 
 
