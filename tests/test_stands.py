@@ -46,7 +46,7 @@ def test_je_ressors_au_contact_et_je_repasse():
     assert 394 <= st["entry_s"] <= 397 and 424 <= st["exit_s"] <= 427
     assert st["position_before"] == 2 and st["position_after"] == 3 and st["places"] == -1  # Rémi devant à la sortie
     assert not [x for x in r["moments"] if x["type"] == "incident"], "le passage au stand n'est pas un incident"
-    assert "je ressors 0.6 s derrière Rémi Gros" in m["description"] and "je passe devant" in m["description"]
+    assert "je ressors 0,6 s derrière Rémi Gros" in m["description"] and "je passe devant" in m["description"]
     assert not [x for x in r["moments"] if x["type"] == "depassement_gagne"], "dépassement déjà raconté par la sortie"
 
 
@@ -87,7 +87,7 @@ def test_adversaire_ressort_juste_derriere_moi():
     assert "sortie_adversaire" in m["tags"]
     assert m["opponent"]["car_idx"] == 3
     assert m["details"]["echange"] == "perdu"
-    assert "ressort des stands 0.5 s derrière moi" in m["description"]
+    assert "ressort des stands 0,5 s derrière moi" in m["description"]
     # le dépassement à la sortie n'est pas compté comme un dépassement ordinaire en piste juste au croisement
     assert m["position_before"] == 2 and m["position_after"] == 3
 
