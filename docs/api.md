@@ -125,10 +125,10 @@ détecté : elle choisit parmi les événements d'`events.json` ([format-events.
 
 | `type` | Gardé |
 |---|---|
-| `overtake` | Un dépassement qui compte (`counted`) |
-| `avoidance` | Un incident évité, ou une voiture en perdition passée en évitant son incident |
-| `battle` | Une bataille avec un côte à côte, une place échangée ou dans le dernier tour, sans faute de ma part dans l'extrait ; pas celle qui finit par mon dépassement (ou dont l'extrait le montre), dite avec lui. Deux batailles face au même pilote à moins de 10 s n'en font qu'une. L'extrait : le plus long côte à côte, 5 s avant et après, sinon autour de l'instant fort |
-| `start` | Un départ qui me fait gagner des places (25 premières secondes) |
+| `overtake` | Un dépassement qui compte (`counted`), sauf si le même pilote me repasse avant la fin de l'extrait (c'est alors leur bataille) ou s'il a lieu pendant l'extrait d'un départ montré |
+| `avoidance` | Un incident évité, ou une voiture en perdition passée en évitant son incident ; `peak_s` : l'instant où je la passe, sinon le début de son ennui |
+| `battle` | Une bataille avec un côte à côte, une place échangée ou mon attaque dans le dernier tour (un pilote resté derrière moi n'est jamais à l'image), sans faute de ma part dans l'extrait ; pas celle qui finit par mon dépassement (ou dont l'extrait le montre), dite avec lui. Deux batailles face au même pilote à moins de 10 s n'en font qu'une. L'extrait : le plus long côte à côte, 5 s avant et après, sinon autour de l'instant fort |
+| `start` | Un départ qui me fait gagner des places (25 s à partir des feux) |
 | `finish` | Une arrivée serrée |
 
 Jamais mes erreurs, sorties de piste ni incidents. Un moment qu'aucune vidéo du disque ne montre n'est pas listé.

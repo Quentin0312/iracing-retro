@@ -6,10 +6,12 @@ de piste ni incidents, qui restent dans les pages d'analyse. Rien n'est détect�
 d'`events.json` (`formats.events.shown_events`) ; la vue choisit et situe, l'appli écrit les textes.
 
 Ce qui est gardé (`actions`) :
-  - un dépassement qui compte (`counted`), ou une voiture en perdition passée en évitant son incident ;
+  - un dépassement qui compte (`counted`), ou une voiture en perdition passée en évitant son incident.
+    Repris par le même pilote avant la fin de l'extrait, il finirait sur la place perdue : c'est leur
+    bataille qui est montrée. Pendant l'extrait d'un départ montré, c'est le départ qui le montre ;
   - un incident évité ;
-  - une bataille où il se passe quelque chose (côte à côte, place échangée ou dernier tour), sans faute
-    de ma part dans l'extrait. Rouler derrière quelqu'un, c'est de la pression, pas une action. Quand
+  - une bataille où il se passe quelque chose (côte à côte, place échangée, ou attaque dans le dernier
+    tour : un pilote resté derrière moi n'est jamais à l'image), sans faute de ma part dans l'extrait. Rouler derrière quelqu'un, c'est de la pression, pas une action. Quand
     elle finit par mon dépassement, c'est le dépassement qui est montré, avec la bataille en petit plus ;
   - un départ qui me fait gagner des places ;
   - une arrivée serrée.
@@ -99,8 +101,11 @@ def actions(events_doc: dict | None) -> list[dict]:
     montrer (`from_s`, `to_s`), la bataille qui a mené à un dépassement (`battle`) et le plus long côte
     à côte (`side`)."""
     every = [e for e in (events_doc or {}).get("events") or [] if e.get("start_s") is not None and e.get("end_s") is not None]
-    shown = [e for e in shown_events(dict(events_doc or {}, events=every)) if e["part_of"] is None]
+    listed = shown_events(dict(events_doc or {}, events=every))
+    shown = [e for e in listed if e["part_of"] is None]
     sides = {e["id"]: e for e in every if e.get("kind") == "side_by_side"}
+    attacks = {e["id"]: e for e in every if e.get("kind") == "attack"}
+    lost = [(_rival(e), _peak(e)) for e in every if e.get("kind") == "overtaken"]
     faults = [(e["start_s"], e["end_s"]) for e in every if e.get("kind") in FAULT_KINDS]
     battles = join_battles(shown)
     out = []
@@ -111,6 +116,8 @@ def actions(events_doc: dict | None) -> list[dict]:
             avoided = e.get("counted") is False and e.get("my_reaction") in ("reaction", None)
             if e.get("counted") is False and not avoided:
                 continue
+            if not avoided and any(car == _rival(e) and peak < t <= e["end_s"] for car, t in lost):
+                continue   # il me repasse avant la fin de l'extrait
             extra["type"] = "avoidance" if avoided else "overtake"
             extra["battle"] = next((b for b in battles if _rival(b) == _rival(e)
                                     and b["start_s"] <= peak <= b["end_s"] + BATTLE_JOIN_S), None)
@@ -118,10 +125,15 @@ def actions(events_doc: dict | None) -> list[dict]:
                                            and s["end_s"] >= peak - SIDE_BEFORE_PASS_S and s["start_s"] <= peak])
         elif kind == "avoidance":
             extra["type"] = "avoidance"
+            # l'instant fort est celui où je passe la voiture en perdition, pas le début de son ennui
+            passed = next((c for c in listed if c["part_of"] == e["id"] and c["kind"] == "overtake" and _rival(c) == _rival(e)), None)
+            if passed:
+                extra.update(peak_s=_peak(passed), to_s=max(e["end_s"], passed["end_s"]))
         elif kind == "start":
             if ((e.get("details") or {}).get("places_first_lap") or 0) <= 0:
                 continue
-            extra.update(type="start", to_s=min(e["end_s"], e["start_s"] + MOMENT_LONG_S))
+            # l'extrait part des feux (`peak_s`) : la grille immobile d'avant n'a rien à montrer
+            extra.update(type="start", from_s=peak, to_s=min(e["end_s"], peak + MOMENT_LONG_S))
         elif kind == "close_finish":
             extra["type"] = "finish"
         else:
@@ -131,18 +143,23 @@ def actions(events_doc: dict | None) -> list[dict]:
     for m in out:
         if m["type"] == "overtake" and m["battle"]:
             passes.setdefault(m["battle"]["id"], []).append(_peak(m))
+    starts = [(m["from_s"], m["to_s"]) for m in out if m["type"] == "start"]
+    out = [m for m in out if m["type"] != "overtake" or not any(a <= _peak(m) <= z for a, z in starts)]
     last_lap_s = _last_lap_start(events_doc or {})
     for b in battles:
         side, peak = _longest_side([sides[c] for c in b["children"] if c in sides]), _peak(b)
         last_lap = last_lap_s is not None and b["end_s"] > last_lap_s and "last_lap" in (b.get("tags") or [])
-        if not (side or b["changes"] or last_lap):
+        # sans côte à côte ni place échangée, il faut que je l'attaque : derrière moi, il n'est jamais à l'image
+        attack = max((attacks[c] for c in b["children"] if c in attacks and last_lap and _peak(attacks[c]) >= last_lap_s),
+                     key=lambda e: e.get("score") or 0, default=None)
+        if not (side or b["changes"] or attack):
             continue
         if side:
             peak = _peak(side)
             a, z = side["start_s"] - SIDE_MARGIN_S, side["end_s"] + SIDE_MARGIN_S
         else:
-            if last_lap and not b["changes"]:
-                peak = max(peak, last_lap_s)
+            if attack and not b["changes"]:
+                peak = _peak(attack)
             a, z = max(b["start_s"], peak - AVANT_PIC_S), min(b["end_s"], peak + APRES_PIC_S)
         if any(start <= z and end >= a for start, end in faults):
             continue
