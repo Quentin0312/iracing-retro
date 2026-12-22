@@ -142,6 +142,7 @@ export interface PilotageDoc {
           | 'understeer'
           | 'oversteer'
           | 'four_wheel_drift'
+          | 'brake_release_rotation'
           | 'spin'
           | 'wheel_lock'
           | 'partial_wheel_lock';
@@ -195,6 +196,14 @@ export interface PilotageDoc {
            * Fin du frein par rapport au moment le plus chargé du virage ; négatif : avant
            */
           release_vs_max_load_s?: number | null;
+          /**
+           * Rotation au lâcher de frein : volant en moins que d'habitude pour la même courbe, au plus fort
+           */
+          max_missing_steering_deg?: number;
+          /**
+           * Vitesse à laquelle la voiture pivote, au plus fort (degrés par seconde)
+           */
+          max_yaw_rate_deg_s?: number;
           /**
            * Fois où l'accélérateur redescend pendant la reprise
            */

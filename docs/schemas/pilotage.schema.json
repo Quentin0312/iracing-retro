@@ -558,6 +558,7 @@
               "understeer",
               "oversteer",
               "four_wheel_drift",
+              "brake_release_rotation",
               "spin",
               "wheel_lock",
               "partial_wheel_lock"
@@ -643,6 +644,14 @@
                   "null"
                 ],
                 "description": "Fin du frein par rapport au moment le plus chargé du virage ; négatif : avant"
+              },
+              "max_missing_steering_deg": {
+                "type": "number",
+                "description": "Rotation au lâcher de frein : volant en moins que d'habitude pour la même courbe, au plus fort"
+              },
+              "max_yaw_rate_deg_s": {
+                "type": "number",
+                "description": "Vitesse à laquelle la voiture pivote, au plus fort (degrés par seconde)"
               },
               "drops": {
                 "type": "integer",

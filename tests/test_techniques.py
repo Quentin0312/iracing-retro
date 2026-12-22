@@ -178,6 +178,25 @@ def test_equilibre(change, attendu):
             assert m["measures"] == {"wheels": ["lf"], "max_slip_pct": -40.0}
 
 
+@pytest.mark.parametrize("change, attendu", [
+    # l'arrière aide (2,5 à 3,5° de plus) et le volant reste presque droit pendant que le frein se relâche
+    ({"slip": [(6.7, 0), (7.0, 3), (7.6, 3), (7.8, 0)], "steer": [(6.8, 0), (7.0, -6), (7.3, -12), (7.6, -23), (7.8, 0)]},
+     ["brake_release_rotation"]),
+    # même geste, puis rattrapé au contre-braquage
+    ({"slip": [(6.7, 0), (7.0, 3), (7.6, 3), (7.8, 0)],
+      "steer": [(6.8, 0), (7.0, -6), (7.3, -12), (7.6, -23), (7.65, -110), (8.0, -110), (8.05, 0)]}, ["oversteer"]),
+    # peu de volant, mais l'arrière ne glisse pas plus
+    ({"slip": [(6.7, 0), (7.0, -3), (7.6, -3), (7.8, 0)], "steer": [(6.8, 0), (7.0, -6), (7.3, -12), (7.6, -23), (7.8, 0)]}, []),
+    # le même mouvement bien après le frein
+    ({"slip": [(8.3, 0), (8.4, 1), (9.0, 1), (9.1, 0)], "steer": [(8.3, 0), (8.4, -40), (9.0, -40), (9.1, 0)]}, []),
+])
+def test_rotation_au_lacher_de_frein(change, attendu):
+    moments = _detecter(_voies(**change))
+    assert _types(moments, track="balance") == attendu
+    assert "trail_braking" in _types(moments, track="brake")
+    assert not _types(moments, 3, "balance"), "les autres tours n'ont rien"
+
+
 def test_voiture_arretee_apres_un_survirage_sans_tete_a_queue():
     ch = _voies(slip=[(8, 0), (8.2, 5), (8.6, 5), (8.8, 0)])
     for i, t in enumerate(ch["t"]):

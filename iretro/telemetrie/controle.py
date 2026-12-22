@@ -44,16 +44,18 @@ BARRES = (("brake", "Frein", 330), ("throttle", "Accélérateur", 470))
 # couleurs de l'appli (app/src/design/tokens.css), en RVB
 TEXTE, DISCRET, FOND, RAIL = "e8ecf1", "aab4c0", "0a0c10", "354150"
 AMBRE, BLEU, VIOLET, JAUNE = "c48a1a", "3aa0f5", "b57af0", "f7d046"
-SARCELLE = "5cc8c8"                     # propre à cette vidéo : une glisse n'est ni un sous-virage ni un survirage
-SOMBRE = {AMBRE: "7a5a1c", BLEU: "28608f", JAUNE: "7d6b2a"}
+SARCELLE, ROSE = "5cc8c8", "f08bb4"     # propres à cette vidéo : ni un sous-virage, ni un survirage
+SOMBRE = {AMBRE: "7a5a1c", BLEU: "28608f"}
 COULEURS = {
     "straight_braking": SOMBRE[AMBRE], "light_braking": SOMBRE[AMBRE], "trail_braking": AMBRE, "corner_braking": AMBRE,
     "clean_throttle": BLEU, "hesitant_throttle": BLEU, "lift": SOMBRE[BLEU], "coasting": RAIL,
-    "understeer": VIOLET, "oversteer": "dde5ee", "four_wheel_drift": SARCELLE, "partial_wheel_lock": SOMBRE[JAUNE], "wheel_lock": JAUNE, "spin": JAUNE,
+    "understeer": VIOLET, "oversteer": "dde5ee", "four_wheel_drift": SARCELLE, "brake_release_rotation": ROSE,
+    "wheel_lock": JAUNE, "spin": JAUNE,
 }
-# une ligne par famille ; le blocage a la sienne, car il arrive souvent en même temps qu'un survirage
+# une ligne par famille ; le blocage a la sienne, car il arrive souvent en même temps qu'un survirage.
+# Un début de blocage isolé n'apprend rien (retour de Quentin) : il reste dans les données, sans être dessiné
 LIGNES = (("Frein", BRAKE, None), ("Accélérateur", THROTTLE, None),
-          ("Adhérence", BALANCE, ("understeer", "oversteer", "four_wheel_drift", "spin")), ("Roues", BALANCE, ("wheel_lock", "partial_wheel_lock")))
+          ("Adhérence", BALANCE, ("understeer", "oversteer", "four_wheel_drift", "brake_release_rotation", "spin")), ("Roues", BALANCE, ("wheel_lock",)))
 # certains moments ne se reconnaissent qu'en cours de route : leur nom d'ici là
 EN_COURS = {"clean_throttle": "Reprise", "hesitant_throttle": "Reprise", "spin": "Survirage"}
 
@@ -231,7 +233,7 @@ def _reconnu(m: dict) -> float:
 
 def _clair(couleur: str) -> str:
     """Un nom écrit dans la couleur sombre de sa barre serait illisible sur le bandeau."""
-    return {SOMBRE[AMBRE]: AMBRE, SOMBRE[BLEU]: BLEU, SOMBRE[JAUNE]: JAUNE, RAIL: DISCRET}.get(couleur, couleur)
+    return {SOMBRE[AMBRE]: AMBRE, SOMBRE[BLEU]: BLEU, RAIL: DISCRET}.get(couleur, couleur)
 
 
 def _sur(couleur: str) -> str:
