@@ -4,6 +4,8 @@ Lire cette page pour estimer le pilotage d'une voiture dont on n'a **pas les pé
 
 Presque tout ici est **[déduit]** : des calculs d'ordre de grandeur pour une FF1600, avec leurs hypothèses, destinés à orienter la recherche. **Ils sont à vérifier sur une course dont on a la télémétrie.** Échelle de certitude : [README](README.md#degrés-de-certitude).
 
+**Données nécessaires** : cette page suppose une relecture du replay en vitesse normale (x1) qui enregistre position, volant et rapport à chaque image. **Les fichiers gardés aujourd'hui ne suffisent pas** : la trace est lue en x16 (une valeur toutes les 0,27 s environ), sans volant ni rapport des autres, et le `lap_pct` de `telemetrie.json.gz` est arrondi à 5 décimales, soit 4 cm : trop grossier pour en tirer une accélération fine. Le régime d'un autre pilote (`CarIdxRPM`) est figé : il ne vient que du son.
+
 Hypothèses des calculs : 82 kW au moteur, 88 % à la roue, 490 kg avec pilote et essence, surface de traînée 0,55 m², adhérence 1,3 g, roulement 1,8 %. Une erreur de 20 % sur l'une d'elles ne change pas les conclusions.
 
 ## Ce que chaque donnée peut prouver
@@ -44,29 +46,30 @@ La position est mesurée **le long du circuit**, sur sa ligne de référence (hy
 
 | Virage | La voiture traverse | En | Fausse variation de vitesse | Fausse accélération |
 |---|---|---|---|---|
-| Rayon 25 m | 6 m | 1,5 s | environ 24 % | environ 0,4 g |
-| Rayon 50 m | 8 m | 1,5 s | environ 16 % | environ 0,27 g |
-| Rayon 100 m | 8 m | 2 s | environ 8 % | environ 0,1 g |
+| Rayon 25 m, 64 km/h | 6 m | 1,5 s | environ 24 % | environ 0,3 g |
+| Rayon 50 m, 91 km/h | 8 m | 1,5 s | environ 16 % | environ 0,3 g |
+| Rayon 100 m, 129 km/h | 8 m | 2 s | environ 8 % | environ 0,15 g |
 
-(calcul à 25 m/s). C'est du même ordre que l'effet de l'accélérateur : **première suspecte des fausses reprises hésitantes et du flou autour de la corde**.
+(chaque rayon à sa vitesse limite, 1,3 g). Même sans traverser la piste, un décalage constant crée un saut de vitesse apparente à l'entrée et à la sortie du virage, là où la courbure change. C'est du même ordre que l'effet de l'accélérateur : **première suspecte des fausses reprises hésitantes et du flou autour de la corde**.
 
 Parades :
 - Comparer au même endroit entre pilotes ou entre tours : la trajectoire étant presque la même, l'erreur s'annule en grande partie. Les trajectoires de pilotes varient le moins au plus fort de la courbure ([Kegelman](https://ddl.stanford.edu/publications/journal/insights-vehicle-trajectories-handling-limits-analysing-open-data-race-car)).
-- Séparer par la durée : l'effet de trajectoire est lent (1 à 2 s), un geste d'accélérateur est rapide (0,1 à 0,5 s).
+- Séparer par la durée : l'effet de trajectoire est lent (1 à 2 s), un geste d'accélérateur plus rapide (0,1 à 0,5 s, visible à partir de 0,2 à 0,3 s).
 - Corriger avec la ligne de ma voiture (latitude et longitude du `.ibt`) prise comme ligne type du virage.
 
 ## Finesse de la position
 
-Avec un bruit de 1 à 2 mm par image, l'accélération calculée sur une fenêtre de durée h a un bruit d'environ √6 × bruit / h² (calcul majorant : une régression sur toutes les images de la fenêtre fait mieux) :
+Bruit d'accélération d'une régression du second degré sur toutes les images (60 par seconde) d'une fenêtre : **[déduit]**
 
-| Fenêtre h | Bruit d'accélération (2 mm) |
-|---|---|
-| 0,05 s | 0,2 g |
-| 0,1 s | 0,05 g |
-| 0,15 s | 0,02 g |
-| 0,2 s | 0,01 g |
+| Durée totale de la fenêtre | Position à 2 mm près | Position à 12 mm près (arrondi de `lap_pct`) |
+|---|---|---|
+| 0,1 s | 0,16 g | 1 g |
+| 0,15 s | 0,06 g | 0,4 g |
+| 0,2 s | 0,03 g | 0,2 g |
+| 0,3 s | 0,013 g | 0,08 g |
+| 0,4 s | 0,006 g | 0,04 g |
 
-Une fenêtre de 0,15 à 0,2 s suffit donc à voir une variation de 0,05 g. Le bruit de mesure **n'est pas** le facteur limitant : la trajectoire et la pente le sont.
+Il faut donc environ 0,3 s de données fines pour voir sûrement une variation de 0,05 g. **Un geste plus court que 0,2 s n'est pas résolu par la position seule** ; au-delà de 0,3 s, c'est la trajectoire et la pente qui limitent, plus le bruit.
 
 ## L'accélérateur
 
@@ -79,7 +82,7 @@ Une fenêtre de 0,15 à 0,2 s suffit donc à voir une variation de 0,05 g. Le br
 | 160 km/h | +0,18 g | −0,15 g | 0,33 g | 0,05 g |
 | 180 km/h | +0,11 g | −0,19 g | 0,30 g | 0,04 g |
 
-- **Lever complet** : franc, visible à toutes les vitesses s'il dure plus de 0,2 s.
+- **Lever complet** : franc, visible à toutes les vitesses s'il dure 0,2 s ou plus.
 - **Lever partiel ou hésitation de 15 points** : à la limite sur la position seule, d'où l'intérêt du son.
 - **Le couple n'est pas proportionnel à la pédale** : sur un moteur atmosphérique, l'essentiel du couple est souvent déjà là à mi-ouverture, surtout à bas régime. Passer de 100 à 85 % peut ne presque rien changer à l'accélération : ce geste serait alors **invisible par la physique**, seulement lisible dans le son, et sans coût en temps. À vérifier sur `rpm`, `throttle` et l'accélération du `.ibt`.
 - **Distinguer franche et hésitante** : ne pas chercher la forme de la pédale, mais un **creux d'accélération suivi d'une remontée**, après avoir retiré l'accélération habituelle au même endroit. Une montée lente sans creux est une reprise franche ou progressive.
@@ -106,9 +109,9 @@ Une fenêtre de 0,15 à 0,2 s suffit donc à voir une variation de 0,05 g. Le br
 La dérive de la voiture est l'angle entre son axe et sa trajectoire : c'est ce que la position et le volant ne donnent pas.
 
 - **Principe** : avec une caméra **fixée rigidement** à la voiture, tout le décor semble fuir d'un point (foyer d'expansion) qui marque la direction du mouvement. Son écart horizontal au point visé quand la voiture roule droit est la dérive.
-- **Sensibilité** : avec un champ de 60° sur 1 280 pixels, 1° vaut environ 21 pixels. La glisse recherchée, 2 à 4° de plus que d'habitude, en fait 40 à 80.
+- **Sensibilité** : avec un champ de 60° sur 1 280 pixels, 1° vaut environ 19 pixels au centre de l'image. La glisse recherchée, 2 à 4° de plus que d'habitude, en fait 40 à 75.
 - **Retirer la rotation d'abord** : à 35°/s, la voiture tourne de 0,6° par image à 60 i/s, soit une douzaine de pixels, identiques pour tout ce qui est loin comme près. Seul le mouvement dû au déplacement dépend de la distance. Le décor lointain donne la rotation, le sol proche donne la translation.
-- **Position de la caméra** : la dérive mesurée varie d'un point à l'autre de la voiture, d'environ 0,7 à 2° par mètre vers l'arrière ou l'avant selon la vitesse et le rayon. Ramener à l'essieu arrière avec la vitesse de lacet.
+- **Position de la caméra** : la dérive mesurée varie d'un point à l'autre de la voiture, d'environ 0,7 à 2° par mètre vers l'arrière ou l'avant selon le rayon (57 / rayon en mètres). Ramener à l'essieu arrière avec la vitesse de lacet.
 - **Caméra vers le sol** : méthode éprouvée en recherche. Le défilement du sol donne directement vitesse avant et latérale ; l'angle ne dépend pas de la hauteur de la caméra, contrairement aux vitesses ([Padoue 2024](https://research.unipd.it/retrieve/066d407a-d5c8-4a24-94ca-4e52956113c2/Serena2024real.pdf), proche d'un capteur optique du commerce d'après ses auteurs, sans chiffre d'erreur). Leur caméra filmait à 200 images par seconde ; à 60, le sol avance de 0,7 m par image à 150 km/h, donc flou et répétitions : chercher un champ large ou un décor plus lointain. **[établi]** pour la méthode, **[déduit]** pour la limite.
 - **Caméras de poursuite** (Chase) : elles suivent avec un retard et un lissage propres au jeu. L'angle apparent de la voiture à l'écran mélange dérive et retard de caméra. À étalonner ou à éviter.
 - **Caméra sur la roue avant** : angle réel des roues par rapport à la caisse, fumée, déformation du flanc. Utile pour confirmer, difficile à chiffrer.
@@ -136,6 +139,6 @@ Conseils de méthode :
 
 ## Autres signes d'une technique
 
-- Le volant d'un autre pilote est grossier (pas de 0,5 à 2,5° environ, voir [format-trace.md](../format-trace.md)) : les petites corrections disparaissent, le contre-braquage franc reste.
+- Le volant d'un autre pilote est grossier (pas de 0,47° au centre, plus gros quand le volant tourne, environ 28 changements par seconde, voir [format-trace.md](../format-trace.md)) : les petites corrections disparaissent, le contre-braquage franc reste.
 - Volant habituel par virage : à construire avec **les autres tours de ce pilote**, pas avec les miens ; deux pilotes ont des lignes différentes.
 - Un écart de vitesse mini de 1 km/h à 80 km/h demande environ 2,5 % d'adhérence ou de rayon en plus : souvent une trajectoire différente, pas un geste différent.

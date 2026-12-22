@@ -37,11 +37,11 @@ Lire cette page avant d'appliquer une règle ou un seuil à une autre voiture qu
 
 1. Mesurer les maxima de la voiture (freinage, latéral, à plusieurs vitesses).
 2. Vérifier si l'adhérence monte avec la vitesse : si oui, seuils par tranche de vitesse.
-3. Étalonner la dérive habituelle et le lien volant-rotation.
+3. Étalonner la dérive habituelle, le rapport de direction, la distance à l'essieu arrière et les écarts en degrés de `techniques.py`.
 4. Revoir les règles qui supposent « sans ABS » (blocage) et « embrayage inutile » (changements de rapport).
 5. Revoir air libre et pression : l'air sale compte avec de l'appui.
 6. Rejouer une course connue avant de faire confiance aux étiquettes.
 
 ## Dans l'appli
 
-Les seuils de `iretro/telemetrie/techniques.py` se calent sur la voiture elle-même quand c'est possible, mais ils n'ont été vérifiés que sur une FF1600. Pour toute autre voiture, les techniques affichées sont à considérer comme non validées.
+Les seuils de `iretro/telemetrie/techniques.py` se calent en partie sur la voiture elle-même ; le reste sont des constantes réglées et vérifiées sur la seule FF1600. Pour toute autre voiture, les techniques affichées sont à considérer comme non validées.

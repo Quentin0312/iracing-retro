@@ -4,8 +4,7 @@ Lire cette page pour décider **quoi montrer et conseiller** à un pilote qui ve
 
 ## Ce qui sépare les pilotes
 
-- Pilotes de course et conducteurs ordinaires ne diffèrent pas par leurs réflexes généraux, mais par des compétences propres à la tâche : meilleure ligne, volant plus actif, regard plus mobile dans les virages ([étude sur simulateur, 7 pilotes et 10 non-pilotes](https://pubmed.ncbi.nlm.nih.gov/29121090/)). **[établi]** pour ce petit groupe. Message utile : cela s'apprend.
-- Ils atteignent aussi leur pression de frein maximale bien plus vite ([TU Delft](https://pmc.ncbi.nlm.nih.gov/articles/PMC5679571)). **[établi]** pour ce groupe.
+- Dans une étude sur simulateur (7 pilotes, 10 non-pilotes), les pilotes ont une meilleure ligne, un volant plus actif, un regard plus mobile en virage et atteignent bien plus vite leur pression de frein maximale. Aucune différence détectée sur des tests généraux de réaction et de poursuite, mais un groupe aussi petit ne verrait qu'un gros écart ([TU Delft](https://pmc.ncbi.nlm.nih.gov/articles/PMC5679571)). **[établi]** pour ce groupe. Cela suggère des compétences propres à la conduite, donc à travailler en conduisant. **[déduit]**
 
 ## S'entraîner
 
@@ -22,7 +21,7 @@ Lire cette page pour décider **quoi montrer et conseiller** à un pilote qui ve
 - **D'abord ce qui rapporte** : le virage qui coûte le plus, de façon répétée, avec un geste changeable.
 - **Montrer plutôt que dire** : le bon passage à côté du mauvais, si possible le **sien** : il prouve que c'est faisable.
 - **Fait, puis hypothèse** : « frein relâché 0,2 s plus tôt » (fait), « ce qui a pu décharger l'avant » (hypothèse, dite comme telle).
-- **Attention interne ou externe** : on lit partout qu'il vaut mieux penser à l'effet (« amène la voiture à la corde ») qu'au geste (« tourne les mains »). Une grande analyse corrigée du biais de publication ne trouve plus qu'un effet négligeable ([McKay et al. 2024](https://experts.mcmaster.ca/scholarly-works/3486012)), et une analyse favorable a été [retirée](https://oasis.library.unlv.edu/kns_fac_articles/428/). **[débattu]** Ne pas bâtir une règle dessus.
+- **Attention interne ou externe** : on lit partout qu'il vaut mieux penser à l'effet (« amène la voiture à la corde ») qu'au geste (« tourne les mains »). Une grande analyse corrigée du biais de publication ne trouve plus qu'un effet négligeable ([McKay et al. 2024](https://experts.mcmaster.ca/scholarly-works/3486012)). **[débattu]** Ne pas bâtir une règle dessus.
 
 ## Regard
 
@@ -39,7 +38,7 @@ Lire cette page pour décider **quoi montrer et conseiller** à un pilote qui ve
 ## Plateau et tendance
 
 - Les gros gains viennent au début, puis de plus en plus petits. Une stagnation de quelques courses est normale, et le bruit d'une course à l'autre cache un petit progrès ([analyse-de-donnees.md](analyse-de-donnees.md#7-progresser-dune-course-à-lautre)). **[établi]** pour la forme générale de l'apprentissage.
-- Changer de circuit chaque semaine, comme le font les séries iRacing, mélange l'apprentissage du circuit et celui du pilotage. Deux semaines ne se comparent donc pas au chrono ; l'écart au plateau, la part de tours propres et la dispersion se comparent mieux.
+- Changer de circuit chaque semaine, comme le font les séries iRacing, mélange l'apprentissage du circuit et celui du pilotage. Deux semaines ne se comparent donc pas au chrono ; l'écart au plateau et la dispersion en % du tour se comparent mieux, sans être indépendants du circuit.
 
 ## Dans l'appli
 

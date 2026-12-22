@@ -18,14 +18,14 @@ Lire cette page pour ne pas prendre un effet du matériel, du réseau ou d'iRaci
 
 ## Volant et retour de force
 
-- **Saturation** (clipping) : iRacing demande plus de force que la base ne peut en donner ; au-delà, tout se ressemble et l'on perd l'information près de la limite ([Driver61](https://driver61.com/sim-racing/iracing-force-feedback-setup/)). Peut expliquer des corrections tardives. **[admis]** Le couple volant du `.ibt` peut l'indiquer s'il plafonne à une valeur fixe. **[déduit]**
+- **Saturation** (clipping) : iRacing demande plus de force que la base ne peut en donner ; au-delà, tout se ressemble et l'on perd l'information près de la limite ([Driver61](https://driver61.com/sim-racing/iracing-force-feedback-setup/)). Peut expliquer des corrections tardives. **[admis]** Le couple volant du `.ibt` d'origine pourrait l'indiquer s'il plafonne ; il n'est pas extrait aujourd'hui. **[déduit]**
 - **Angle de volant** : dépend du rapport de direction de la voiture. Comparer entre pilotes n'a de sens que dans la même voiture.
 
 ## Écran, VR, fluidité
 
-- **Fréquence d'image** : en VR, 120 images par seconde est un palier utile, avec moins de mal des simulateurs et de meilleures performances qu'à 60 ou 90 ([étude 2023](https://pubmed.ncbi.nlm.nih.gov/37027727/)). **[établi]** pour les scènes testées, pas pour iRacing.
-- **VR ou écran** : une étude de conduite trouve des panneaux vus bien plus tard en casque, à cause de sa résolution, et des résultats partagés sur la tenue de voie ([2024](https://www.frontiersin.org/articles/10.3389/frvir.2024.1484739/full)). Rien de net sur le chrono en course. **[débattu]** Ne pas conseiller l'un ou l'autre.
-- **Pertes d'images** : une saccade peut causer une faute. Le `.ibt` contient la fréquence d'image si elle est enregistrée : une chute juste avant une erreur est une explication à montrer, pas à supposer. **[déduit]**
+- **Fréquence d'image** : en VR, 120 images par seconde est un palier utile, avec moins de mal des simulateurs et de meilleures performances qu'à 60 ou 90 ([étude 2023](https://pubmed.ncbi.nlm.nih.gov/37027727/)). **[admis]** : une seule étude, sur d'autres scènes qu'iRacing.
+- **VR ou écran** : une étude de conduite trouve des panneaux vus bien plus tard en casque, à cause de sa résolution, mais un écart à la voie plutôt plus petit qu'avec un écran ([2024](https://www.frontiersin.org/articles/10.3389/frvir.2024.1484739/full)). Rien de net sur le chrono en course. **[débattu]** Ne pas conseiller l'un ou l'autre.
+- **Pertes d'images** : une saccade peut causer une faute. La fréquence d'image n'est pas extraite aujourd'hui (à chercher dans le `.ibt` d'origine) : une chute juste avant une erreur est une explication à montrer, pas à supposer. **[déduit]**
 - **Pourquoi rien ne tourne pendant la course** : tout programme en plus menace cette fluidité. C'est une règle du projet. **[projet]**
 
 ## Réseau
@@ -40,4 +40,4 @@ Lire cette page pour ne pas prendre un effet du matériel, du réseau ou d'iRaci
 
 ## Dans l'appli
 
-Aucun écran ne parle du matériel, et c'est normal. Deux contrôles utiles en coulisses : l'étalonnage des pédales sur la course entière, et les chutes de fluidité autour d'une erreur.
+Aucun écran ne parle du matériel, et c'est normal. Deux contrôles seraient utiles en coulisses : l'étalonnage des pédales sur la course entière, et les chutes de fluidité autour d'une erreur.

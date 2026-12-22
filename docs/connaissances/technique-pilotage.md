@@ -48,7 +48,7 @@ Sommaire : [1. L'idée centrale](#1-lidée-centrale) · [2. La trajectoire](#2-l
 
 - **Définition** : accepter une entrée un peu plus lente pour placer la voiture et accélérer plus tôt. Une vitesse de sortie plus haute se garde sur toute la ligne droite ; un gain d'entrée ne dure que quelques mètres.
 - **Bien fait** : la vitesse mini est peut-être plus basse, mais la pleine charge arrive plus tôt et la vitesse reste supérieure jusqu'au freinage suivant.
-- **Piège** : trop ralentir (over-slowing). La voiture n'a plus assez de vitesse pour pivoter, et le pilote remet les gaz avant la corde en poussant l'avant dehors ([Bentley](https://rossbentley.substack.com/p/speed-secrets-how-to-rotate-your), [Blayze](https://blayze.io/blog/car-racing/coasting-on-the-track)). **[admis]**
+- **Piège** : trop ralentir (over-slowing). La voiture n'a plus assez de vitesse pour pivoter, et le pilote remet les gaz avant la corde en poussant l'avant dehors ([Bentley](https://rossbentley.substack.com/p/speed-secrets-how-to-rotate-your)). **[admis]**
 - **Selon la voiture** : une FF1600 ne rattrape pas en ligne droite une vitesse perdue en virage ([Coach Dave](https://coachdaveacademy.com/tutorials/iracing-guide-ray-ff1600)). « Slow in » y coûte donc plus cher que dans une voiture puissante. **[admis]**
 - **Dans les données** : comparer à la fois la vitesse mini, l'instant de pleine charge et la vitesse au bout de la ligne droite suivante. Juger sur la seule vitesse mini ou la seule vitesse de sortie trompe. Le juge est le temps, du freinage au freinage suivant.
 
@@ -70,9 +70,9 @@ Sommaire : [1. L'idée centrale](#1-lidée-centrale) · [2. La trajectoire](#2-l
 - **But** : la plus forte décélération possible, pour freiner le plus tard possible.
 - **Comment** : montée rapide de la pression, plateau juste avant le blocage, puis relâchement. Sans appui, la pression optimale change peu avec la vitesse, donc un plateau assez long ; avec de l'appui, elle doit baisser à mesure que la voiture ralentit ([VRS](https://virtualracingschool.com/academy/iracing-career-guide/second-season/braking-technique/), [HP Academy](https://www.hpacademy.com/courses/professional-motorsport-data-analysis/braking-performance-braking-technique)). **[admis]**
 - **Ordres de grandeur** :
-  - Du premier contact à la pression maximale : 0,38 s en moyenne pour des pilotes de course contre 1,12 s pour des conducteurs ordinaires, dans une monoplace de 115 ch sans aide sur simulateur ([TU Delft, PLoS ONE 2017](https://pmc.ncbi.nlm.nih.gov/articles/PMC5679571)) ; environ 0,28 s pour un professionnel en vraie voiture ([TUM](https://arxiv.org/pdf/2005.10044)). **[établi]** pour ces groupes.
+  - Du premier contact à la pression maximale : 0,38 s en moyenne pour des pilotes de course contre 1,12 s pour des conducteurs ordinaires, dans une monoplace de 115 ch sans aide sur simulateur ([TU Delft, PLoS ONE 2017](https://pmc.ncbi.nlm.nih.gov/articles/PMC5679571)). **[établi]** pour ces groupes. Un professionnel en vraie voiture monte à une vitesse comparable ou plus vite (courbe de l'[essai TUM](https://arxiv.org/pdf/2005.10044), un seul pilote).
   - Règle de Bentley : environ deux tiers du freinage dans le premier tiers de la zone. **[admis]**
-  - Décélération : environ 1 à 1,4 g sans appui, bien plus avec appui (17 m/s², soit 1,8 g, dans l'essai TUM). Les valeurs sans appui sont **[déduit]** ; mesurer la voiture sur elle-même vaut mieux.
+  - Décélération : environ 1 à 1,4 g sans appui, bien plus avec appui (17,4 m/s², soit 1,8 g, dans l'essai TUM). Les valeurs sans appui sont **[déduit]** ; mesurer la voiture sur elle-même vaut mieux.
 - **Erreurs** : frein mou au début puis panique en fin de zone ; pression maximale tardive ; pression relâchée parce qu'on a freiné trop tôt, puis remise au braquage (HP Academy la cite comme faute type).
 - **Reconnaître** : décélération proche du maximum de la voiture, atteinte en moins de 0,5 s environ, tenue. **Confusions** : une pente change la décélération de 0,01 g par pour-cent de pente ; une bosse fait un pic bref.
 
@@ -99,7 +99,7 @@ Sommaire : [1. L'idée centrale](#1-lidée-centrale) · [2. La trajectoire](#2-l
 - **Définition** : garder du frein en commençant à tourner et le relâcher à mesure que le volant se braque.
 - **But**, dans l'ordre de Bentley : garder les pneus à leur limite pendant la transition ; garder de la charge à l'avant pour tourner ; accessoirement freiner un peu plus tard.
 - **Comment** : commencer à relâcher juste avant de braquer ; pression à peu près inversement liée à l'angle de volant ; derniers 10 à 15 % de pression pour contrôler l'assiette ; frein fini juste avant la corde ([Driver61](https://driver61.com/uni/trail-braking/)). Un geste continu, sans marche. **[admis]**
-- **Preuves** : interrogés, des pilotes experts jugent que freiner jusqu'à la corde est le plus efficace dans la phase de freinage ([arXiv 2405.02620](https://arxiv.org/pdf/2405.02620.pdf)). Il apparaît aussi dans les passages optimaux calculés pour certains virages serrés ([SAE 2008](https://saemobilus.sae.org/papers/trail-braking-driver-input-parameterization-general-corner-geometry-2008-01-2986), résumé seulement). **[établi]** qu'il est utile dans les virages lents ; sa longueur idéale est **[débattu]**.
+- **Preuves** : interrogés, des pilotes experts jugent que freiner jusqu'à la corde est le plus efficace dans la phase de freinage ([arXiv 2405.02620](https://arxiv.org/pdf/2405.02620.pdf)). Il apparaît aussi dans les passages optimaux calculés pour certains virages serrés ([SAE 2008](https://saemobilus.sae.org/papers/trail-braking-driver-input-parameterization-general-corner-geometry-2008-01-2986), résumé seulement). **[admis]** qu'il est utile dans les virages lents ; sa longueur idéale est **[débattu]**.
 - **Quand** : plus il faut faire pivoter la voiture, plus il en faut. Long dans un virage lent et serré ; court ou nul dans une courbe rapide.
 - **FF1600** : garder le frein plus longtemps que dans une voiture à appui, « diriger avec les freins » ([Esterson](https://www.iracing.com/?p=265113)). **[admis]**
 
@@ -110,7 +110,7 @@ Sommaire : [1. L'idée centrale](#1-lidée-centrale) · [2. La trajectoire](#2-l
 | Trop de frein au volant braqué | Au choix : l'avant saturé (sous-virage) **ou** l'arrière qui part (survirage) | Point au-dessus de la droite frein-volant |
 | Trop long | Voiture trop ralentie, ne pivote plus | Vitesse mini basse, atteinte tôt |
 
-La troisième ligne est un vrai double effet : Driver61 cite le survirage, Bentley le sous-virage. Le sens dépend de la répartition de freinage, de la charge et de l'angle de volant. **Ne jamais déduire l'équilibre de la voiture du seul frein : le lire dans la rotation.** **[admis]**
+La troisième ligne est un double effet : Driver61 cite le survirage ; le sous-virage suit du cercle d'adhérence quand c'est l'avant qui sature. Le sens dépend de la répartition de freinage, de la charge et de l'angle de volant. **Ne jamais déduire l'équilibre de la voiture du seul frein : le lire dans la rotation.** **[admis]**
 
 - **Reconnaître** : frein au-dessus d'un seuil **et** voiture qui tourne (force latérale ou volant), pression en baisse pendant ce temps. Sur un nuage frein-volant, les points suivent une droite descendante (HP Academy).
 - **Ce qui le distingue** :
@@ -135,7 +135,7 @@ La troisième ligne est un vrai double effet : Driver61 cite le survirage, Bentl
 ### Reprise franche
 
 - **Définition** : une seule montée jusqu'à la pleine charge, sans redescendre.
-- **Bien fait** : l'accélérateur s'ouvre à mesure que le volant se redresse. Une fois engagés, les experts ne relâchent pas : ils corrigent au volant et à la trajectoire ([arXiv 2405.02620](https://arxiv.org/pdf/2405.02620.pdf)). Les meilleurs tours montrent un accélérateur presque tout ou rien ([étude F3 sur simulateur](https://pmc.ncbi.nlm.nih.gov/articles/PMC7857611)). **[établi]** pour ces voitures.
+- **Bien fait** : l'accélérateur s'ouvre à mesure que le volant se redresse. Une fois engagés, les experts ne relâchent pas : ils corrigent au volant et à la trajectoire ([arXiv 2405.02620](https://arxiv.org/pdf/2405.02620.pdf)). Les meilleurs tours montrent un accélérateur presque tout ou rien ([étude F3 sur simulateur](https://pmc.ncbi.nlm.nih.gov/articles/PMC7857611)). **[admis]** : 13 participants dont 2 professionnels, sur une F3 à appui.
 - **FF1600** : peu de puissance et différentiel ouvert, donc l'avant glisse à l'accélération ; y aller franchement plutôt que très progressivement (Esterson). **[admis]**
 
 ### Reprise hésitante
@@ -175,8 +175,8 @@ La troisième ligne est un vrai double effet : Driver61 cite le survirage, Bentl
 ### Angle de dérive
 
 - **Dérive d'un pneu** (slip angle) : angle entre la direction de la roue et celle où elle avance. Un pneu ne crée de force latérale qu'avec de la dérive : « glisser » un peu est normal. **[établi]**
-- La force monte avec l'angle, passe par un maximum, puis baisse. Angle du maximum : environ 3 à 7° pour des pneus de course, 10 à 15° pour des pneus de route ou de trackday ; les chiffres viennent de modèles et de propos d'ingénieurs, pas d'une mesure du pneu de la FF1600 ([Beckman](https://miata.net/sport/Physics/Part25.html) : 3,3° ; [discussion f1technical](https://www.f1technical.net/forum/viewtopic.php?p=83722) : 6° sur une courbe Goodyear, 10 à 15° en pneus de piste). Un pneu à carcasse diagonale travaille à des angles plus grands qu'un radial ([f1technical](https://f1technical.net/forum/viewtopic.php?p=67293)). **[admis]** pour l'ordre, incertain pour la valeur.
-- **Dérive de la voiture** (body slip) : angle entre l'axe de la voiture et sa trajectoire. Ce n'est pas la dérive des pneus. Même sans aucune glisse, l'axe s'écarte de la trajectoire de la géométrie du virage : environ (distance à l'essieu arrière) / rayon, soit 1 à 2° dans un virage serré. **[déduit]**
+- La force monte avec l'angle, passe par un maximum, puis baisse. Angle du maximum : environ 3 à 7° pour des pneus de course, 10 à 15° pour des pneus de route ou de trackday ; les chiffres viennent de modèles et de propos d'ingénieurs, pas d'une mesure du pneu de la FF1600 ([Beckman](https://miata.net/sport/Physics/Part25.html) : 3,3° ; [discussion f1technical](https://www.f1technical.net/forum/viewtopic.php?p=83722) : 6° sur une courbe Goodyear, 10 à 15° en pneus de piste). Un pneu à carcasse diagonale travaille à des angles plus grands qu'un radial ([f1technical](https://f1technical.net/forum/viewtopic.php?p=67293)). **[déduit]** : aucune valeur en degrés n'est assez sûre pour un seuil.
+- **Dérive de la voiture** (body slip) : angle entre l'axe de la voiture et sa trajectoire. Ce n'est pas la dérive des pneus. Même sans aucune glisse, l'axe s'écarte de la trajectoire de la géométrie du virage : environ (distance à l'essieu arrière) / rayon, soit 1 à 2° dans un virage serré, **de sens opposé** à la glisse de l'arrière. Un angle nul au centre peut donc cacher une vraie glisse : comparer la dérive ramenée à l'essieu arrière (vitesse latérale − distance × lacet, comme `techniques.py`), jamais l'angle brut au centre. **[déduit]**
 - Équilibre : dérive avant plus grande que l'arrière = sous-virage ; arrière plus grande = survirage ; égales = neutre. **[établi]**
 
 ### Sous-virage
@@ -205,12 +205,12 @@ La troisième ligne est un vrai double effet : Driver61 cite le survirage, Bentl
 - Moss (1955) : provoquer le départ de l'arrière par un léger freinage au braquage, remettre les roues avant droites, puis ne plus bouger le volant et doser à l'accélérateur. Paul Frère : pas de frontière nette entre dérive et dérapage ; on parle de drift quand les roues avant pointent encore à peu près vers l'intérieur, ou sont droites à la limite (cités par le [forum Autosport](https://forums.autosport.com/topic/139579-four-wheel-drift/)). **[admis]**
 - Époque et pneus : très visible avec les pneus étroits d'alors, à grands angles de dérive ; discrète avec des pneus modernes.
 - **Ce qu'on en attend dans les données** :
-  - volant **réduit** par rapport à l'habitude pour cette courbe (l'arrière fait une partie du travail), stable, du côté du virage ou proche de zéro ;
+  - volant **proche de l'habitude** pour cette courbe, stable. À courbure égale, l'angle des roues vaut empattement / rayon + dérive avant − dérive arrière : si les deux augmentent autant, il ne change pas ;
   - rotation régulière, sans pic ;
   - dérive de la voiture élevée et **stable**, au moins une seconde ;
   - accélérateur ouvert ou modulé ;
   - vitesse qui baisse un peu plus que d'habitude : les pneus en forte dérive freinent la voiture. **[déduit]**
-- **Volant** : si l'avant glisse autant que l'arrière en plus, le volant peut aussi rester **proche de l'habitude**. Seule la combinaison avec la dérive de l'arrière tranche. **[déduit]**
+- **Volant nettement réduit** : l'arrière glisse plus que l'avant, donc rotation ou survirage. Les roues presque droites de Moss décrivent une technique d'époque, à grands angles. Comme le volant seul ne montre rien, il faut la dérive de l'arrière. **[déduit]**
 
 | À ne pas confondre | Différence |
 |---|---|
@@ -223,7 +223,7 @@ La troisième ligne est un vrai double effet : Driver61 cite le survirage, Bentl
 
 ### Tête-à-queue, blocage
 
-- **Tête-à-queue** : la voiture dépasse l'angle récupérable. La vitesse de lacet lors des sorties était de 272°/s en moyenne chez les conducteurs ordinaires contre 124°/s chez les pilotes (TU Delft) : la perte de contrôle se lit dans la rotation.
+- **Tête-à-queue** : la voiture dépasse l'angle récupérable. La vitesse de lacet lors des sorties était de 272°/s en moyenne chez les conducteurs ordinaires contre 124°/s chez les pilotes (TU Delft), avec une très grande dispersion : la perte de contrôle se lit dans la rotation, mais ces chiffres ne sont pas des seuils.
 - **Blocage** : la roue tourne nettement moins vite que la voiture. Le maximum d'adhérence au freinage est vers 8 % de glissement dans le modèle de Beckman, plus souvent cité vers 10 à 15 % : un glissement de quelques pour-cent est donc **normal** au freinage. **[admis]**
 - Roue avant intérieure qui se bloque au braquage : fréquente en trail braking (elle est la moins chargée). Roues arrière qui se bloquent au rétrogradage : coup de gaz manqué.
 
@@ -232,7 +232,7 @@ La troisième ligne est un vrai double effet : Driver61 cite le survirage, Bentl
 ### Volant
 
 - **Ouverture en sortie** : le volant se redresse en proportion de l'accélérateur (experts, arXiv 2405.02620). Ne pas redresser alors que la piste le permet garde de la force latérale et freine la voiture ([Data for Drivers](https://speedsecrets.com/wp-content/uploads/2018/01/Data-for-Drivers-PRINT-Full.pdf)). **[admis]**
-- **Douceur** : un volant calme n'est pas une preuve de qualité. Les pilotes bougeaient le volant **plus vite** en virage que les autres (16 à 21°/s contre 12 à 18, TU Delft) et un professionnel fait plus de corrections qu'un logiciel de conduite autonome (TUM). **[établi]** Ne jamais noter la douceur seule.
+- **Douceur** : un volant calme n'est pas une preuve de qualité. Les pilotes bougeaient le volant **plus vite** en virage que les autres (16 à 21°/s contre 12 à 18, TU Delft) et un professionnel fait plus de corrections qu'un logiciel de conduite autonome (TUM). À l'inverse, dans l'[étude F3](https://pmc.ncbi.nlm.nih.gov/articles/PMC7857611), les tours rapides vont plutôt avec un volant moins dispersé, sans tendance nette entre groupes. **[débattu]** Ne jamais noter la douceur seule.
 - **Deux temps au braquage** (doux puis brusque près de la corde) : braquage trop tôt, corde mal visée (HP Academy). **[admis]**
 
 ### Rétrogradage et coup de gaz
@@ -286,11 +286,11 @@ La troisième ligne est un vrai double effet : Driver61 cite le survirage, Bentl
 | Glisse tolérée | Un peu, visible | Peu | Très peu |
 | Reprise | Franche, l'avant glisse | L'antipatinage masque les excès | Dosée en virage lent, franche avec la vitesse |
 | Blocage | Fréquent, coûteux | Rare grâce à l'ABS | Fréquent en fin de freinage |
-| Vitesse en courbe rapide | Limitée par le pneu seul | Augmente un peu avec la vitesse | Augmente beaucoup avec la vitesse |
+| Vitesse en courbe rapide | Limitée par le pneu seul | Augmente avec la vitesse | Augmente beaucoup avec la vitesse |
 
 Une traction (roues avant motrices) suit les mêmes règles de trajectoire qu'une propulsion (Paradigm Shift), mais son survirage vient du lever ou du frein, pas de l'accélérateur. Détail : [voitures.md](voitures.md).
 
-**Conséquence pour les seuils** : tout seuil de détection se mesure sur la voiture elle-même (maximum de décélération, dérive habituelle, volant habituel), comme le fait `iretro/telemetrie/techniques.py`. Un seuil en g ou en degrés repris d'une autre voiture est faux.
+**Conséquence pour les seuils** : tout seuil de détection devrait se mesurer sur la voiture elle-même. `iretro/telemetrie/techniques.py` le fait pour les références (maximum de décélération, dérive et volant habituels), mais ses **écarts** à ces références (degrés de glisse, de contre-braquage, rapport de direction) sont des constantes réglées sur la FF1600 : à refaire pour une autre voiture.
 
 ## 11. Désaccords entre sources
 
@@ -300,7 +300,6 @@ Une traction (roues avant motrices) suit les mêmes règles de trajectoire qu'un
 | Où finit le frein ? | Juste avant la corde (Driver61) ; 5 à 10 % tenus jusqu'à l'accélérateur (VRS) ; cela dépend du virage (Bentley) | Comparer aux meilleurs passages du pilote |
 | Reprendre l'accélérateur tôt est-il bon ? | Souvent non (Blayze) ; franchement, en FF1600 (Esterson) | Ce n'est pas contradictoire : franchement **quand** la voiture est prête |
 | Roue libre | Alarme (HP Academy) ; normale si courte (von Moltke) | Regarder la durée et la position |
-| Trop de frein en virage | Survirage (Driver61) ; sous-virage (Bentley) | Lire la rotation |
 
 ## 12. Dans l'appli
 

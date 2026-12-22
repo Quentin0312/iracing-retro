@@ -14,7 +14,8 @@ Les calculs notés **[déduit]** supposent des temps répartis normalement, avec
 
 - Les deux premières sont séparées dans l'appli, et c'est juste : un tour propre peut être ralenti par le trafic, un tour à l'air libre peut être sale. **[projet]**
 - **Le rythme** se juge au mieux sur l'intersection : propre **et** à l'air libre. S'il en reste trop peu, garder les tours propres et le dire.
-- Un tour sans verdict n'est pas un tour propre : inconnu et sale sont deux états différents.
+- **Sans verdict d'iRacing**, l'appli juge avec le meilleur tour d'iRacing, puis avec la surface relevée dans le replay ; `clean_source` dit laquelle a servi ([format-course.md](../format-course.md)).
+- **Passage propre n'est pas tour propre** : dans l'analyse par virage (`perf/analyse.py`), un passage est propre s'il est hors premier tour, sans sortie relevée ni stand. Un tête-à-queue ou un contact resté sur la piste y entre encore. **[projet]**
 
 ## 2. Résumer des tours
 
@@ -26,7 +27,7 @@ Les calculs notés **[déduit]** supposent des temps répartis normalement, avec
 | Meilleure moitié des tours | Bon reflet du rythme possible | Moins connu, à expliquer |
 
 - **Le meilleur tour s'améliore tout seul avec le nombre de tours** : à niveau égal, il est sous la moyenne de 1,2 écart-type avec 5 tours, 1,5 avec 10, 1,9 avec 20. **[déduit]** Comparer le meilleur tour d'une course de 8 tours à celui d'une course de 20 favorise la seconde.
-- **Combien de tours pour y croire** : l'incertitude d'une moyenne est l'écart-type divisé par √n. Avec 0,4 s et 9 tours, elle est de 0,13 s ; l'écart entre deux moyennes de ce genre est incertain à 0,19 s près. Un « progrès » de 0,1 s entre deux courses n'est pas un progrès prouvé. **[déduit]**
+- **Combien de tours pour y croire** : l'incertitude d'une moyenne est l'écart-type divisé par √n. Avec 0,4 s et 9 tours, elle est de 0,13 s ; l'écart entre deux moyennes de ce genre est connu à ± 0,19 s (un écart-type), soit ± 0,37 s à 95 % : il faut environ 0,4 s pour conclure sur deux courses. **[déduit]**
 
 ## 3. Régularité
 
@@ -47,9 +48,9 @@ Les calculs notés **[déduit]** supposent des temps répartis normalement, avec
 - **Repère** : être à moins de 0,5 s de son théorique est un bon but, 1 s ou plus trahit trop d'inconstance ; cela dépend du nombre de tours et du trafic ([Bentley](https://speedsecrets.com/q-how-close-should-my-lap-time-be-to-the-data-systems-theoretical-best/)). **[admis]**
 - **Il est toujours trop optimiste**, pour deux raisons :
   1. *Les morceaux dépendent les uns des autres.* Freiner très tard donne un excellent temps d'entrée et une mauvaise ligne droite ; le théorique prend la bonne moitié de chaque tour. Dans un enchaînement, il additionne le sacrifice et son contraire.
-  2. *Il ramasse la chance.* Plus il y a de morceaux et de tours, plus il baisse sans aucun progrès.
+  2. *Il ramasse la chance.* Plus il y a de morceaux et de tours, plus il baisse sans aucun progrès. Bentley écrit l'inverse pour les tours : plus on roule, plus le meilleur tour s'en approche. Les deux jouent : le pilote apprend, le hasard s'accumule. **[débattu]**
 
-Gain théorique produit **par le seul hasard**, sans rien à améliorer (écart-type 0,4 s) : **[déduit]**
+Gain théorique produit **par le seul hasard**, sans rien à améliorer (écart-type 0,4 s, morceaux supposés indépendants) : **[déduit]**
 
 | Morceaux | 5 tours | 10 tours | 20 tours |
 |---|---|---|---|
@@ -57,17 +58,20 @@ Gain théorique produit **par le seul hasard**, sans rien à améliorer (écart-
 | 6 | 0,7 s | 0,9 s | 1,1 s |
 | 12 virages | 1,1 s | 1,5 s | 1,8 s |
 
-- **Conséquences** : ne comparer deux gains théoriques que s'ils ont le même découpage et à peu près le même nombre de tours. Le repère de Bentley vaut pour quelques grands segments, pas pour douze virages. Ne jamais le présenter comme « le temps que tu peux faire ».
+- **Conséquences** : ne comparer deux gains théoriques que s'ils ont le même découpage et à peu près le même nombre de tours. Le repère de Bentley ne précise pas le découpage ; il ne tient sans doute pas avec douze virages. **[déduit]** Ne jamais le présenter comme « le temps que tu peux faire ».
 - **Plus honnête** : le meilleur **enchaînement continu** (suite de 2 ou 3 virages réellement faite d'un seul tenant), ou la médiane des trois meilleurs passages par virage au lieu du meilleur.
 
 ## 5. Écart par virage
 
 - **Où couper** : du freinage à la fin de la ligne droite qui suit. Une coupe à la corde donne raison à celui qui entre trop vite. Le temps d'un virage inclut la qualité de la sortie du précédent. **[admis]**
 - **Temps ou vitesse** : le temps est le juge ; la vitesse mini et la vitesse de sortie expliquent.
-- **Somme** : les écarts de tous les virages et des lignes droites doivent redonner l'écart au tour. Sinon il manque un morceau, et il faut le dire.
+- **Somme** : pour un tour, ou pour des moyennes sur les mêmes tours, les écarts de tous les morceaux redonnent l'écart au tour. **Pas pour des médianes** : la somme des médianes n'est pas la médiane des sommes. Ne pas additionner les écarts affichés par virage.
 - **Le pire virage existe toujours.** Avec 12 virages et du bruit, l'un sera en tête même entre deux pilotes identiques. Un point faible demande un écart net **et** répété d'une course à l'autre. **[déduit]**
-- **Incertitude** : avec un écart-type de 0,15 s dans un virage et 8 passages, une médiane est incertaine à 0,07 s près environ ; avec 2 passages, à 0,1 s ou plus. Un seuil de 0,1 s est donc correct avec une dizaine de passages, fragile avec deux. **[déduit]**
-- **À rythme égal** : comparer des pilotes de tour moyen voisin annule presque l'écart total. Les virages se répartissent alors forcément en gains et pertes. Cela montre **la forme** de mon pilotage (où je suis relativement fort), jamais mon niveau. **[déduit]**
+- **Incertitude** : avec un écart-type de 0,15 s dans un virage et 8 passages, une médiane est connue à ± 0,07 s (un écart-type) ; avec 2 passages, à ± 0,1 s. Entre deux pilotes identiques, un seuil de 0,1 s donne alors au moins un faux virage sur douze dans près de trois courses sur quatre avec 8 passages, et encore une sur deux avec 10. **Une seule course ne prouve pas un point faible : exiger la répétition.** **[déduit]**
+- **Deux façons de neutraliser le rythme**, à ne pas confondre : **[projet]**
+  - *À rythme égal* (`ecart_a_rythme_egal_s`) : toute la classe, ramenée à mon rythme par un rapport médian. Les virages se répartissent alors en gains et pertes autour de zéro.
+  - *Pilotes de mon niveau* (`race_view.level_drivers`) : ceux dont le tour moyen est à moins de 0,5 s du mien, sans correction. S'ils sont tous un peu plus rapides, tous mes virages peuvent être en perte.
+  - Les deux montrent surtout **la forme** de mon pilotage (où je suis relativement fort), pas mon niveau. **[déduit]**
 
 ## 6. Choisir une référence
 
@@ -104,12 +108,14 @@ Gain théorique produit **par le seul hasard**, sans rien à améliorer (écart-
 
 ## 9. Ce qui prédit un bon chrono
 
-Sur 174 joueurs et 1 327 tours d'un même circuit (Assetto Corsa Competizione), les données les plus liées au chrono étaient la vitesse moyenne, l'accélération latérale, l'angle de volant et l'écart à la ligne ([université de Limerick](https://pure.ul.ie/en/publications/ai-enabled-prediction-of-sim-racing-performance-using-telemetry-d/), résumé seulement). **[établi]** pour ce jeu et ce groupe. La vitesse moyenne ne fait que répéter le chrono ; l'intérêt est le reste : **utiliser toute l'adhérence en virage et suivre la bonne ligne** séparent les pilotes plus que n'importe quel geste isolé.
+Sur 174 joueurs et 1 327 tours d'un même circuit (Assetto Corsa Competizione), les données les plus liées au chrono étaient la vitesse moyenne, l'accélération latérale, l'angle de volant et l'écart à la ligne ([université de Limerick](https://pure.ul.ie/en/publications/ai-enabled-prediction-of-sim-racing-performance-using-telemetry-d/), résumé seulement). **[établi]** pour ce jeu et ce groupe. La vitesse moyenne ne fait que répéter le chrono. Hypothèse pour le reste : l'adhérence utilisée en virage et la ligne comptent beaucoup. C'est une corrélation, pas une cause. **[déduit]**
 
 ## 10. Dans l'appli
 
-- **Tour théorique** : deux calculs portent ce nom, la somme des meilleurs **secteurs** (page Une course) et la somme des meilleurs **virages** (`analyse.json`, `semaine.json`). Le second est bien plus optimiste (tableau du § 4). Ne pas mettre l'un et l'autre dans une même série.
+- **Tour théorique** : deux calculs portent ce nom, la somme des meilleurs **secteurs** (page Une course) et la somme des meilleurs **virages** (`analyse.json`, `semaine.json`). Le second est bien plus optimiste (tableau du § 4). `semaine/calculs.py` prend le premier quand le second manque : dans une même série, un saut peut ne venir que de là.
 - **Régularité** : écart-type dans les fichiers, points et zone à l'écran. Montrer les points est le bon choix : on voit la tendance et le tour raté.
 - **Mon tour moyen face au vainqueur** : moyennes sur des tours propres, mais pas à l'air libre. Écart réel sur la course, pas mesure pure du niveau.
-- **Mes virages face aux pilotes de mon niveau** : à lire comme une forme (§ 5). Deux passages propres suffisent aujourd'hui pour compter un pilote, c'est peu ; la médiane sur plusieurs pilotes compense en partie.
-- **Points forts et faibles** : 0,1 s et 2 % du virage. Solide s'il se répète sur plusieurs courses.
+- **Mes virages face aux pilotes de mon niveau** : la page Une course compare aux pilotes à moins de 0,5 s ; la page La semaine montre sous les mêmes mots l'écart *à rythme égal* face à toute la classe. Deux calculs, un seul nom.
+- **Couleur d'un virage** : dès 0,05 s, et « Pire virage » s'affiche dès ce seuil. Avec 8 passages, le hasard seul colore environ 4 virages sur 10. À lire comme une piste, pas comme un constat. **[déduit]**
+- **Points forts et faibles** (fichiers d'analyse) : 0,1 s et 2 % du virage. Solide seulement si cela se répète sur plusieurs courses.
+- **Progression** (`perf/progression.py`) : conclut « progrès » ou « recul » dès 0,05 s, bien sous le bruit du § 2. À revoir avant de l'afficher.

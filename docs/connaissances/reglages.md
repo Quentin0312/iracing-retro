@@ -16,7 +16,7 @@ Effets habituels, toutes choses égales par ailleurs. Ils peuvent s'inverser sel
 | Réglage | Dans ce sens | Effet le plus courant | Certitude |
 |---|---|---|---|
 | Barre antiroulis arrière | Plus dure | Plus de survirage | [établi] |
-| Barre antiroulis avant | Plus dure | Plus de sous-virage | [admis], voir plus bas |
+| Barre antiroulis avant | Plus dure | Plus de sous-virage | [établi], avec une réserve plus bas |
 | Répartition de freinage | Vers l'avant | Plus stable au freinage, moins de rotation, avant bloqué plus tôt | [établi] |
 | Répartition de freinage | Vers l'arrière | Plus de rotation, risque de tête-à-queue au freinage | [établi] |
 | Pression d'un essieu | Un peu plus basse, dans la plage utile | Plus d'adhérence de cet essieu, réponse plus molle | [admis] |
@@ -29,7 +29,7 @@ Effets habituels, toutes choses égales par ailleurs. Ils peuvent s'inverser sel
 | Rapports | Plus longs | Pointe plus haute, reprises plus molles | [établi] |
 | Essence | Plus | Voiture plus lourde, plus lente, équilibre décalé | [établi] |
 
-**Désaccord** : pour la barre avant, [HP Academy](https://www.hpacademy.com/courses/suspension-tuning-and-optimization/lateral-load-transfer-basics-total-lateral-load-transfer-distribution-and-tuning) et [VRS](https://virtualracingschool.com/academy/iracing-career-guide/setups/arb-basics/) vont dans le même sens (plus dure = plus de transfert à l'avant = plus de sous-virage), alors qu'un [article d'Autosport](https://www.autosport.com/f1/news/149806/how-do-you-set-up-a-racing-car) laisse lire l'inverse. La physique du transfert de charge donne raison aux deux premiers, avec une réserve qu'ils font eux-mêmes : assouplir l'avant laisse la voiture rouler davantage et peut dégrader l'angle des pneus.
+**Barres** : [VRS](https://virtualracingschool.com/academy/iracing-career-guide/setups/arb-basics/), [Autosport](https://www.autosport.com/f1/news/149806/how-do-you-set-up-a-racing-car) et [HP Academy](https://www.hpacademy.com/courses/suspension-tuning-and-optimization/lateral-load-transfer-basics-total-lateral-load-transfer-distribution-and-tuning) vont dans le même sens : assouplir l'essieu qui manque d'adhérence. Réserve de HP Academy : assouplir l'avant laisse la voiture rouler davantage et peut dégrader l'angle des pneus, donc parfois ne rien gagner.
 
 Sur une monoplace école d'iRacing, le [guide officiel de la Skip Barber](https://ir-core-sites.iracing.com/members/pdfs/Skippy_Tuning_Guide_2011_S3_080311.pdf) (2011) donne les mêmes sens : barre arrière plus dure, survirage ; il traite d'abord les corrections de **pilotage** avant celles de réglage, et rappelle qu'il n'existe pas de réglage magique.
 

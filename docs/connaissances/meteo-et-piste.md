@@ -10,7 +10,7 @@ Lire cette page pour afficher ou interpréter la météo, comparer deux courses,
 | **Air** | Moins dense : moins de traînée et d'appui, moteur atmosphérique moins puissant | [établi] |
 
 - De 10 à 35 °C, la densité de l'air baisse de 8 % ([université de Leicester](https://journals.le.ac.uk/index.php/pst/article/download/5152/5034/20334)). **[établi]**
-- **Pour une FF1600** : moins de puissance et moins de traînée se compensent presque. Calcul sur 600 m, entre 10 et 35 °C d'air : environ 0,2 s et 3 km/h de moins par temps chaud si la puissance suit la densité. L'essentiel de l'effet d'une journée chaude passe donc par la **piste**, pas par l'air. **[déduit]**
+- **Pour une FF1600** : moins de puissance, en partie compensée par moins de traînée. Calcul entre 10 et 35 °C d'air : environ 0,2 s perdue et 3 km/h de moins **par ligne droite de 600 m**, si la puissance suit la densité ; donc quelques dixièmes au tour. La part de la piste n'est pas chiffrée. **[déduit]**
 - iRacing calcule la température de la piste en couches, avec soleil, ombre et passage des voitures ([iRacing](https://www.iracing.com/?p=244840)). Elle change pendant la course et d'un virage à l'autre : une moyenne cache une part de l'effet. **[établi]**
 - Aucun barème fiable « tant de secondes par degré » : il dépend du circuit, de la voiture et du pneu. Le mesurer sur beaucoup de courses, ou s'abstenir.
 
@@ -55,4 +55,4 @@ Lire cette page pour afficher ou interpréter la météo, comparer deux courses,
 
 ## Dans l'appli
 
-La météo est affichée comme contexte (vent et températures), sans conclusion : c'est la bonne règle. Le vent n'a d'intérêt que rapporté à l'orientation du circuit, ce que montre un repère sur la carte.
+La météo est affichée comme contexte (vent, températures, pluie), sans conclusion : c'est la bonne règle. Le vent est celui **annoncé** pour la session, pas une mesure. Il n'a d'intérêt que rapporté à l'orientation du circuit, d'où la boussole près de la carte.

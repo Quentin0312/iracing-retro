@@ -23,7 +23,7 @@ Référence pour les agents du projet : ce que dit la théorie, avec ses sources
 | Axe | Contenu | Sert à |
 |---|---|---|
 | 1. Technique de pilotage | Trajectoires, cordes, freinage, trail braking, rotation, accélérateur, équilibre, types de virage | Techniques détectées, comparaison à un pilote plus rapide |
-| 2. Lecture sans télémétrie | Ce que position, son et image prouvent | Lire le pilotage des meilleurs |
+| 2. Lecture sans télémétrie | Ce que position, volant, son et image prouvent | Lire le pilotage des meilleurs |
 | 3. Course et stratégie | Dépassement, défense, aspiration, air libre, pression, départ, arrêts, trafic | Événements, moments forts, contexte des tours |
 | 4. Analyse de données | Tour propre, tour théorique, régularité, écarts, choix de la référence, pièges statistiques | Tous les chiffres affichés |
 | 5. Règles et sécurité iRacing | Incidents, Safety Rating, iRating, splits, SOF, drapeaux, contact en réseau | Verdict d'iRacing, incidents, niveau du plateau |
@@ -44,7 +44,7 @@ Les mêmes étiquettes sur toutes les pages. Une affirmation sans étiquette est
 | **[admis]** | Les formateurs sont d'accord, pas de mesure publiée | Oui, à valider sur de vraies courses |
 | **[débattu]** | Des sources sérieuses se contredisent | Non : montrer les faits, ne pas juger |
 | **[déduit]** | Notre calcul ou notre raisonnement | Seulement après vérification sur la télémétrie |
-| **[projet]** | Choix de ce dépôt | Le changer se décide ici, pas dans un livre |
+| **[projet]** | Choix de ce dépôt | Se change dans le projet (tableau des événements, spec), pas dans ces pages ni dans un livre |
 
 ## Règles de la base
 
