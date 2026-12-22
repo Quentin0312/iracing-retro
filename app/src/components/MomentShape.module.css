@@ -2,6 +2,7 @@
   --tone: var(--color-text);
   width: 14px;
   height: 13px;
+  flex: none;
   background: var(--tone);
 }
 
@@ -11,8 +12,10 @@
 .shape[data-kind='other'],
 .shape[data-kind='passed'] { --tone: var(--color-text-muted); }
 
+.shape[data-kind='battle'] { --tone: var(--color-text-muted); }
+
 .shape[data-shape='up'] { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .shape[data-shape='down'] { clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .shape[data-shape='diamond'] { width: 14px; height: 14px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 .shape[data-shape='square'] { width: 11px; height: 11px; }
-
+.shape[data-shape='bar'] { height: 6px; border-radius: 3px; }

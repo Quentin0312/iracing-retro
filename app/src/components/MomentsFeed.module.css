@@ -1,0 +1,225 @@
+/* La vidéo garde son format 16:9 entier : toute la largeur, sauf s'il ne reste plus de quoi voir dépasser
+   la précédente et la suivante (--peek). */
+.stage {
+  --peek: 90px;
+  --gap: var(--space-3);
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  container-type: size;
+  background: var(--color-bg);
+}
+
+.stage[data-framed='true'] {
+  height: 640px;
+}
+
+.stage:fullscreen {
+  --peek: 0px;
+}
+
+.slide,
+.controls {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(100cqw, (100cqh - 2 * var(--peek)) * 16 / 9);
+  aspect-ratio: 16 / 9;
+  transform: translate(-50%, -50%);
+}
+
+/* La vidéo dessous reçoit les clics, sauf sur les boutons. */
+.controls {
+  pointer-events: none;
+}
+
+.controls button {
+  pointer-events: auto;
+}
+
+.slide {
+  overflow: hidden;
+  transition:
+    transform 260ms ease-out,
+    filter 260ms ease-out;
+}
+
+.slide[data-offset='-1'] {
+  transform: translate(-50%, calc(-150% - var(--gap)));
+}
+
+.slide[data-offset='1'] {
+  transform: translate(-50%, calc(50% + var(--gap)));
+}
+
+.slide[data-offset='-1'],
+.slide[data-offset='1'] {
+  filter: brightness(0.35);
+  cursor: pointer;
+}
+
+.slide[data-offset='-1']:hover,
+.slide[data-offset='1']:hover {
+  filter: brightness(0.55);
+}
+
+.stage:fullscreen .slide:not([data-offset='0']) {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide {
+    transition: none;
+  }
+}
+
+.video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--color-overlay);
+}
+
+/* Le texte reste lisible sur une piste claire. */
+.shade {
+  position: absolute;
+  inset: 55% 0 0;
+  background: linear-gradient(transparent, var(--color-video-panel));
+  pointer-events: none;
+}
+
+.paused {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: var(--color-video-panel);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.caption {
+  position: absolute;
+  bottom: var(--space-8);
+  left: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.title > :first-child {
+  scale: 1.6;
+  margin: 0 var(--space-1);
+}
+
+/* P6 → P5 respire autant que le nom, avec une flèche à sa taille. */
+.places > span {
+  gap: var(--space-3);
+}
+
+.places svg {
+  width: 18px;
+  height: 18px;
+}
+
+.places {
+  margin-left: var(--space-2);
+  font-size: var(--font-size-value-lg);
+}
+
+.title,
+.where,
+.corner {
+  display: flex;
+  align-items: center;
+}
+
+.title {
+  gap: var(--space-3);
+  font-size: var(--font-size-page);
+  font-weight: 700;
+}
+
+.where {
+  gap: var(--space-5);
+  font-size: var(--font-size-xl);
+}
+
+.corner {
+  gap: var(--space-1);
+}
+
+.where svg {
+  margin-right: var(--space-1);
+}
+
+.grid,
+.rail {
+  position: absolute;
+  right: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.grid {
+  top: var(--space-5);
+}
+
+.rail {
+  bottom: var(--space-8);
+}
+
+.round {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-video-panel);
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+.round[data-large='true'] {
+  width: 64px;
+  height: 64px;
+}
+
+.round:hover {
+  background: var(--color-surface-hover);
+}
+
+.progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: var(--color-axis);
+  pointer-events: none;
+}
+
+.done {
+  display: block;
+  height: 100%;
+  background: var(--color-accent);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.alert {
+  position: absolute;
+  bottom: var(--space-3);
+  left: 50%;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  transform: translateX(-50%);
+}

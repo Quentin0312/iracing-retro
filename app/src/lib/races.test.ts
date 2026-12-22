@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL, filterOptions, filterRaces, groupByWeek, type RaceEntry } from './races';
+import { ALL, filterOptions, filterRaces, groupByWeek, raceTime, type RaceEntry } from './races';
 
 const race = (id: string, date: string | null, circuit = 'Oulton Park', voiture = 'Ray Formula 1600', categorie = 'FormulaCar', serie_id: number | null = 520): RaceEntry => ({
   id,
@@ -24,14 +24,14 @@ const RACES = [
 
 describe('groupByWeek', () => {
   it('groupe du lundi au dimanche, la semaine en cours en premier', () => {
-    const groups = groupByWeek(RACES, NOW);
+    const groups = groupByWeek(RACES, raceTime, NOW);
     expect(groups.map((g) => g.label)).toEqual([
       'Cette semaine',
       'Semaine du 7 décembre',
       'Semaine du 29 décembre 2025',
       'Date inconnue',
     ]);
-    expect(groups.map((g) => g.races.map((r) => r.id))).toEqual([['a', 'b'], ['c', 'd'], ['e'], ['f']]);
+    expect(groups.map((g) => g.items.map((r) => r.id))).toEqual([['a', 'b'], ['c', 'd'], ['e'], ['f']]);
   });
 });
 
