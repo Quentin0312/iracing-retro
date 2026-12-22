@@ -1,0 +1,58 @@
+{
+ "rf_1600_oulton_park": {
+  "air_c": 18.5,
+  "track_c": 19.3,
+  "wind_kmh": 7.0,
+  "wind_from_deg": 200.0,
+  "rain_pct": 0.0
+ },
+ "rf_1600_oulton_park2": {
+  "air_c": 18.4,
+  "track_c": 19.8,
+  "wind_kmh": 12.0,
+  "wind_from_deg": 248.0,
+  "rain_pct": 0.0
+ },
+ "rf_1600_oulton_park3": {
+  "air_c": 18.6,
+  "track_c": 20.4,
+  "wind_kmh": 29.0,
+  "wind_from_deg": 291.0,
+  "rain_pct": 0.0
+ },
+ "rf_1600_oulton_park4": {
+  "air_c": 18.9,
+  "track_c": 21.2,
+  "wind_kmh": 22.0,
+  "wind_from_deg": 304.0,
+  "rain_pct": 0.0
+ },
+ "rf_1600_oulton_park5": {
+  "air_c": 18.8,
+  "track_c": 20.9,
+  "wind_kmh": 16.0,
+  "wind_from_deg": 330.0,
+  "rain_pct": 0.0
+ },
+ "rf_1600_oulton_park6": {
+  "air_c": 18.6,
+  "track_c": 20.1,
+  "wind_kmh": 9.0,
+  "wind_from_deg": 15.0,
+  "rain_pct": 0.0
+ },
+ "rf_1600_oulton_park7": {
+  "air_c": 18.5,
+  "track_c": 19.6,
+  "wind_kmh": 25.0,
+  "wind_from_deg": 62.0,
+  "rain_pct": 0.0
+ },
+ "rf_1600_oulton_park8": {
+  "air_c": 18.4,
+  "track_c": 19.4,
+  "wind_kmh": 14.0,
+  "wind_from_deg": 271.0,
+  "rain_pct": 0.0
+ }
+}
