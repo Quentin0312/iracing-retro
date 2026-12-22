@@ -41,9 +41,9 @@ describe('libellés des virages', () => {
       { x: 300, y: 300 },
     ]).map((m) => ({ ...m, r: 8 })),
     labels: [
-      { id: 'V1', anchor: { x: 500, y: 200 }, outside: { x: 1, y: 0 }, width: labelWidth('V1 +0,07 s') },
-      { id: 'V2', anchor: { x: 497, y: 220 }, outside: { x: 1, y: 0 }, width: labelWidth('V2 0,00 s') },
-      { id: 'V3', anchor: { x: 300, y: 300 }, outside: { x: 0, y: 1 }, width: labelWidth('V3 −0,31 s') },
+      { id: 'V1', anchor: { x: 500, y: 200 }, outside: { x: 1, y: 0 }, width: labelWidth('+0,07 s') },
+      { id: 'V2', anchor: { x: 497, y: 220 }, outside: { x: 1, y: 0 }, width: labelWidth('0,00 s') },
+      { id: 'V3', anchor: { x: 300, y: 300 }, outside: { x: 0, y: 1 }, width: labelWidth('−0,31 s') },
     ],
     bounds: { minX: 0, minY: 0, maxX: 700, maxY: 420 },
   };
@@ -58,5 +58,20 @@ describe('libellés des virages', () => {
     const v3 = placeLabels(input).find((p) => p.id === 'V3');
     expect(v3?.y).toBeGreaterThan(300);
     expect(Math.hypot((v3?.x ?? 0) - 300, (v3?.y ?? 0) - 300)).toBeLessThan(60);
+  });
+});
+
+describe('trait d’un libellé', () => {
+  it('ne passe pas par-dessus un autre bout de piste, même si l’extérieur du virage est de ce côté', () => {
+    // Deux bouts de piste parallèles, en x = 200 et x = 230 : le virage est sur le second, son extérieur vers le premier.
+    const [label] = placeLabels({
+      track: [{ x: 200, y: 0 }, { x: 200, y: 400 }, { x: 230, y: 400 }, { x: 230, y: 0 }],
+      trackHalfWidth: 6,
+      // À droite, un repère près du trait : c'est encore mieux que d'enjamber l'autre bout de piste.
+      obstacles: Array.from({ length: 21 }, (_, i) => ({ x: 245, y: 100 + 10 * i, r: 5 })),
+      bounds: { minX: 0, minY: -50, maxX: 500, maxY: 450 },
+      labels: [{ id: 'V2', anchor: { x: 230, y: 200 }, outside: { x: -1, y: 0 }, width: labelWidth('0,00 s') }],
+    });
+    expect(label?.x).toBeGreaterThan(230);
   });
 });

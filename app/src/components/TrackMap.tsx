@@ -3,7 +3,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { MarkTone, Tone } from '@/design/tones';
 import { cornerNumber } from '@/lib/corners';
-import { labelWidth, MARK_HIT_RADIUS, placeLabels, spreadMarks } from '@/lib/labelLayout';
+import { BADGE_GAP, CORNER_BADGE_RADIUS, LABEL_PAD, labelWidth, MARK_HIT_RADIUS, placeLabels, spreadMarks } from '@/lib/labelLayout';
 import { mapPointAt } from '@/lib/race';
 import styles from './TrackMap.module.css';
 
@@ -178,7 +178,7 @@ export function TrackMap({ points, cars = [], corners = [], marks = [], sectors 
           const len = Math.hypot(ix, iy);
           if (len > Math.hypot(after.x - before.x, after.y - before.y) * 0.04) outside = { x: -ix / len, y: -iy / len };
         }
-        return [{ id: corner.id, anchor: { x: toPx(apex.x), y: toPx(-apex.y) }, outside, width: labelWidth(`${cornerNumber(corner.id)} ${corner.value}`) }];
+        return [{ id: corner.id, anchor: { x: toPx(apex.x), y: toPx(-apex.y) }, outside, width: labelWidth(corner.value) }];
       }),
     });
     const byId = new Map(corners.map((c) => [c.id, c]));
@@ -264,7 +264,8 @@ export function TrackMap({ points, cars = [], corners = [], marks = [], sectors 
       {/* Libellés et repères en pixels de l'appli : mêmes tailles quelle que soit la taille du circuit. */}
       <g transform={`scale(${frame.textScale.toFixed(4)})`}>
         {frame.cornerLabels.map(({ corner, x, y, width, height, leader }) => (
-          // Le libellé du virage : du texte sans cadre, à côté de la piste, relié au virage par un trait.
+          // Le libellé du virage, à côté de la piste, relié au virage par un trait : le numéro dans un cercle
+          // (demande de Quentin du 22/12 : il ne se confond pas avec l'écart), puis l'écart.
           <g
             key={corner.id}
             className={styles.corner}
@@ -291,11 +292,14 @@ export function TrackMap({ points, cars = [], corners = [], marks = [], sectors 
             {leader && <line className={styles.cornerLink} {...leader} />}
             {/* Cible du clic, invisible, juste la taille du texte. */}
             <rect className={styles.cornerHit} x={x - width / 2} y={y - height / 2} width={width} height={height} />
-            <text className={styles.cornerLabel} x={x} y={y}>
-              <tspan className={styles.cornerId}>{cornerNumber(corner.id)}</tspan>
-              <tspan className={styles.cornerValue}>{` ${corner.value}`}</tspan>
+            <circle className={styles.cornerBadge} cx={x - width / 2 + LABEL_PAD + CORNER_BADGE_RADIUS} cy={y} r={CORNER_BADGE_RADIUS - 1} />
+            <text className={styles.cornerId} x={x - width / 2 + LABEL_PAD + CORNER_BADGE_RADIUS} y={y}>
+              {cornerNumber(corner.id)}
             </text>
-            {corner.selected && <line className={styles.cornerUnderline} x1={x - width / 2 + 3} x2={x + width / 2 - 3} y1={y + height / 2} y2={y + height / 2} />}
+            <text className={styles.cornerValue} x={x - width / 2 + LABEL_PAD + 2 * CORNER_BADGE_RADIUS + BADGE_GAP} y={y}>
+              {corner.value}
+            </text>
+            {corner.selected && <line className={styles.cornerUnderline} x1={x - width / 2 + LABEL_PAD} x2={x + width / 2 - LABEL_PAD} y1={y + height / 2 + 2} y2={y + height / 2 + 2} />}
           </g>
         ))}
         {/* Les repères en dernier : rien ne passe jamais devant eux. */}
