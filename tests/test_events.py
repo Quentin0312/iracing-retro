@@ -383,6 +383,21 @@ def test_cote_a_cote():
     assert sbs["details"]["min_gap_s"] <= 0.1
 
 
+def test_cote_a_cote_en_metres(monkeypatch):
+    # une longueur (4 m) : le même écart de 0,15 s en est un dans un virage lent, pas en ligne droite
+    def sides(gap, lap_m):
+        cars = [simulate.Car("Léo Leader", "1", [(S, 0.0), (1000, 0.0)]),
+                simulate.Car("Moi", "42", [(S, 2.0), (1000, 2.0)]),
+                simulate.Car("Rémi Gros", "3", [(S, 3.0), (300, 3.0), (310, 2 + gap), (320, 2 + gap), (330, 3.0), (1000, 3.0)])]
+        t = tr.from_rows(*simulate.generate(simulate.Scenario(cars=cars, player=1, start_s=S, lap_s=90.0, wobble=0.0)))
+        t.lap_length_m = lap_m
+        return [e for e in events.document(t)["events"] if e["kind"] == "side_by_side"]
+    lap_s = 90.0
+    assert sides(0.15, 60 / 3.6 * lap_s) and not sides(0.15, 180 / 3.6 * lap_s)
+    assert not sides(0.05, 20 / 3.6 * lap_s)      # au pas, après un accrochage
+    assert not sides(lap_s, 180 / 3.6 * lap_s)    # voisine au classement, mais à un tour
+
+
 def test_events_json_1_2_complete_a_la_lecture():
     doc = EVENTS.check({"format": "iretro.events", "version": "1.2", "sources": ["replay"],
                         "events": [{"id": "e01", "kind": "battle", "my_reaction": None, "cost_s": None,

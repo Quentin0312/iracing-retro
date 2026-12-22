@@ -65,8 +65,9 @@ class Settings:
     recovery_max_s: float = 10.0     # retour à un rythme normal (fin d'un incident) cherché au plus 10 s après
     pace_s: float = 1.0              # rythme pris ou retrouvé : au moins onset_ratio de la vitesse habituelle pendant 1 s
     pace_max_s: float = 20.0         # au départ : fautes cherchées dès le rythme pris, au plus tard 20 s après le départ
-    side_by_side_s: float = 0.1      # côte à côte : ma voisine directe à moins de 0,1 s (moins d'une longueur)…
-    side_by_side_min_s: float = 0.5  # … pendant au moins 0,5 s
+    side_by_side_m: float = 4.0      # côte à côte : ma voisine directe à moins d'une longueur (4 m en piste)…
+    side_by_side_min_s: float = 0.5  # … pendant au moins 0,5 s…
+    side_by_side_min_kmh: float = 40.0  # … quand je roule (pas deux voitures arrêtées ou au pas après un accrochage)
     clear_air_gap_s: float = 1.0     # tour à l'air libre : aucune voiture à moins de 1 s (décision du 20/12)
     pressure_gap_s: float = 1.0      # je mets la pression / je suis sous pression : voisine directe à moins de 1 s…
     pressure_share: float = 0.5      # … pendant au moins la moitié du tour (le tour porte la bande)
@@ -940,13 +941,18 @@ def detect_contested(trace: Trace, race: Race, s: Settings, events: list[Event],
 
 
 def detect_side_by_side(trace: Trace, race: Race, s: Settings, near: dict[int, list[float | None]]) -> list[Event]:
-    """Côte à côte : ma voisine directe à moins de side_by_side_s (moins d'une longueur) pendant au
-    moins side_by_side_min_s. Le même écart que la caméra « Chase reculée » (`highlights.GapCameras`),
-    mais avec son propre seuil (règle 5 : la caméra garde ses marges, qui servent l'image)."""
+    """Côte à côte : ma voisine directe à moins de side_by_side_m (une longueur : les voitures se
+    chevauchent) pendant au moins side_by_side_min_s, à plus de side_by_side_min_kmh. En mètres et pas en
+    secondes : 4 m font 0,1 s à 150 km/h, mais 0,24 s à 60 km/h (mesuré le 22/12). La caméra « Chase
+    reculée » (`highlights.GapCameras`) garde son propre seuil au chrono (règle 5)."""
     me, t = trace.player, trace.t
+    lap_m = trace.lap_length_m or race.ref_lap_s * FALLBACK_SPEED_MS
+    rolling = [v is not None and v * lap_m * 3.6 >= s.side_by_side_min_kmh for v in trace.speed(me)]
     out = []
     for c, gaps in near.items():
-        flags = [g is not None and abs(g) <= s.side_by_side_s for g in gaps]
+        # au même tour de course : une voiture à un tour n'est pas côte à côte (comme l'écart au chrono)
+        flags = [g is not None and rolling[k] and abs(trace.dist[c][k] - trace.dist[me][k]) * lap_m <= s.side_by_side_m
+                 for k, g in enumerate(gaps)]
         for a, b in runs(flags, t, s.side_by_side_min_s, 0.3):
             seg = [abs(gaps[k]) for k in range(a, b + 1) if gaps[k] is not None]
             kmin = min((k for k in range(a, b + 1) if gaps[k] is not None), key=lambda k: abs(gaps[k]))
