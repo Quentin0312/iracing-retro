@@ -103,7 +103,7 @@ export interface ChartXNoteItem {
   icon: IconName;
   tone: 'wind' | 'track' | 'air' | 'rain';
   text: string;
-  /** Direction d'une flèche après la valeur, en degrés depuis le haut, sens horaire (le vent sur une carte). */
+  /** Direction d'une flèche avant la valeur, en degrés depuis le haut, sens horaire (le vent sur une carte). */
   arrowDeg?: number;
 }
 
@@ -156,6 +156,7 @@ const LABEL_LINE = 14; // hauteur d'une ligne de texte d'un repère
 const VALUE_ROOM = 18; // place gardée au-dessus et au-dessous du tracé pour les valeurs écrites sur les points
 const NOTE_LINE = 20; // hauteur d'une donnée écrite sous les graduations
 const NOTE_ICON = 16;
+const NOTE_ARROW = 18; // place de la flèche entre l'icône et la valeur
 const NOTE_CHAR_WIDTH = 6.4; // chasse moyenne en --font-size-sm
 
 function MarkShape({ mark, cx, cy }: { mark: ChartMark; cx: number; cy: number }) {
@@ -497,7 +498,7 @@ export function Chart({
                   <title>{note.description}</title>
                   {note.items.map((item, line) => {
                     const textWidth = item.text.length * NOTE_CHAR_WIDTH;
-                    const width = NOTE_ICON + 4 + textWidth + (item.arrowDeg === undefined ? 0 : 16);
+                    const width = NOTE_ICON + 4 + textWidth + (item.arrowDeg === undefined ? 0 : NOTE_ARROW);
                     const left = px(note.x) - width / 2;
                     const middle = bottom + MARGIN.bottom + 6 + line * NOTE_LINE;
                     return (
@@ -505,16 +506,17 @@ export function Chart({
                         <svg className={styles.xNoteIcon} x={left} y={middle - NOTE_ICON / 2} width={NOTE_ICON} height={NOTE_ICON} viewBox="0 0 24 24">
                           {iconShape(item.icon)}
                         </svg>
-                        <text x={left + NOTE_ICON + 4} y={middle + 4}>
-                          {item.text}
-                        </text>
+                        {/* La flèche avant la valeur : ses deux écarts ne dépendent pas de la largeur du texte. */}
                         {item.arrowDeg !== undefined && (
                           <path
                             className={styles.xNoteArrow}
-                            transform={`translate(${left + width - 6} ${middle}) rotate(${item.arrowDeg})`}
+                            transform={`translate(${left + NOTE_ICON + 11} ${middle}) rotate(${item.arrowDeg})`}
                             d="M0 -7L6 1H2V7H-2V1H-6Z"
                           />
                         )}
+                        <text x={left + NOTE_ICON + 4 + (item.arrowDeg === undefined ? 0 : NOTE_ARROW)} y={middle + 4}>
+                          {item.text}
+                        </text>
                       </g>
                     );
                   })}
