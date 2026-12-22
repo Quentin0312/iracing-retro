@@ -56,6 +56,7 @@ export interface Playback {
     onSeeked: () => void;
     onTimeUpdate: () => void;
     onEnded: () => void;
+    onError: () => void;
   };
   playing: boolean;
   /** Temps de session montré ; `null` sans rien à lire. */
@@ -335,6 +336,8 @@ export function usePlayback({
       onEnded: () => {
         if (videoRef.current?.ended && pending.current === null) finishSegment();
       },
+      // Fichier absent ou illisible : rien ne se lira, la commande redevient « Lecture ».
+      onError: () => setPlaying(false),
     },
     playing,
     now,
