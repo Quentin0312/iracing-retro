@@ -303,3 +303,20 @@
 .pointValue[data-tone='blue'] { fill: var(--color-series-blue); }
 .pointValue[data-tone='amber'] { fill: var(--color-series-amber); }
 .pointValue[data-tone='purple'] { fill: var(--color-series-purple); }
+
+.xNote {
+  fill: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.xNoteDetail {
+  fill: var(--color-text-muted);
+}
+
+.xNoteArrow {
+  fill: none;
+  stroke: var(--color-text-secondary);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

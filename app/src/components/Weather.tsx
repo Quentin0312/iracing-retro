@@ -11,22 +11,6 @@ export interface WeatherValues {
   rain_pct: number | null;
 }
 
-/** Le vent sur une ligne : la flèche, la vitesse et d'où il vient (« 18 km/h du nord-ouest »). */
-export function Wind({ kmh, fromDeg }: { kmh: number | null; fromDeg: number | null }) {
-  return (
-    <span className={styles.wind}>
-      {fromDeg !== null && (
-        <svg className={styles.arrow} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          {/* Dessinée vers le nord, tournée vers là où va le vent. */}
-          <path transform={`rotate(${(fromDeg + 180) % 360} 12 12)`} d="M12 21V4M6 10l6-6 6 6" />
-        </svg>
-      )}
-      {formatWindSpeed(kmh)}
-      {fromDeg !== null && ` ${formatWindFrom(fromDeg)}`}
-    </span>
-  );
-}
-
 /** La météo sous les yeux, près de la carte : le vent sur une boussole (nord en haut), puis les températures. */
 export function Weather({ weather }: { weather: WeatherValues }) {
   const temperatures = [
@@ -48,7 +32,7 @@ export function Weather({ weather }: { weather: WeatherValues }) {
       <div className={styles.values}>
         {weather.wind_kmh !== null && (
           <span>
-            Vent {formatWindSpeed(weather.wind_kmh)}
+            Vent annoncé {formatWindSpeed(weather.wind_kmh)}
             {weather.wind_from_deg !== null && ` ${formatWindFrom(weather.wind_from_deg)}`}
           </span>
         )}

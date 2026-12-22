@@ -29,22 +29,5 @@
 }
 
 .compass path {
-  fill: var(--color-series-blue);
-}
-
-.wind {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  white-space: nowrap;
-}
-
-.arrow {
-  width: 1em;
-  height: 1em;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  fill: var(--color-text-secondary);
 }

@@ -1,5 +1,8 @@
 // Page « La semaine » : de ce que dit le bilan de la semaine (semaine.json, servi par /api/weeks) à ce
 // que la page montre. Aucune mise en forme de composant ici : des valeurs, des libellés et des listes.
+import type { ChartXNote } from '@/components/Chart';
+import { formatTemperature, formatWindFrom, formatWindSpeed } from '@/lib/format';
+import type { WeekViewDoc } from '@/formats/generated';
 import type { SemaineDoc } from '@/formats/generated';
 import type { Tone } from '@/design/tones';
 import { formatDateTime } from '@/lib/format';
@@ -152,4 +155,24 @@ export function overtakeTitle(
   const facts = { opponent: o.adversaire ?? null, position_before: o.position_avant ?? null, position_after: o.position_apres ?? null, tags: [] };
   const kind = o.gagne && o.avoided_incident ? 'avoidance' : o.gagne ? 'overtake' : 'overtaken';
   return withLap(momentLabel({ ...facts, kind }), o.tour);
+}
+
+/** La météo d'une course sous sa graduation : le vent, la température de piste, et le tout en une phrase. */
+export function weatherNote(x: number, weather: NonNullable<WeekViewDoc['weather'][string]>): ChartXNote {
+  const { wind_kmh: wind, wind_from_deg: from, track_c: track, air_c: air, rain_pct: rain } = weather;
+  const rained = rain !== null && rain > 0;
+  const detail = [track !== null ? `piste ${formatTemperature(track)}` : null, rained ? 'pluie' : null].filter(Boolean).join(', ');
+  const description = [
+    wind !== null ? `vent ${formatWindSpeed(wind)}${from !== null ? ` ${formatWindFrom(from)}` : ''}` : null,
+    track !== null ? `piste ${formatTemperature(track)}` : null,
+    air !== null ? `air ${formatTemperature(air)}` : null,
+    rained ? `pluie ${Math.round(rain)}\u00a0%` : null,
+  ].filter(Boolean);
+  return {
+    x,
+    text: wind !== null ? formatWindSpeed(wind) : '',
+    ...(wind !== null && from !== null ? { arrowDeg: (from + 180) % 360 } : {}),
+    ...(detail ? { detail } : {}),
+    description: description.join(', '),
+  };
 }

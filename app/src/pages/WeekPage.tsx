@@ -8,7 +8,6 @@ import {
   Button,
   Card,
   Chart,
-  DataTable,
   EmptyState,
   Grid,
   Legend,
@@ -20,7 +19,6 @@ import {
   StatRow,
   TrackMap,
   VideoDialog,
-  Wind,
   type LegendItem,
   type PassageRow,
   type TrackMapCorner,
@@ -34,8 +32,6 @@ import {
   formatGap,
   formatLapTime,
   formatNumber,
-  formatTemperature,
-  MISSING,
   gapTone,
 } from '@/lib/format';
 import { MISTAKE_LEGEND_LABEL, type VideoSegment } from '@/lib/race';
@@ -53,6 +49,7 @@ import {
   racesInOrder,
   summarySegments,
   volumeOf,
+  weatherNote,
   type WeekVideo,
 } from '@/lib/week';
 
@@ -153,12 +150,11 @@ function WeekContent({
 
   const races = useMemo(() => racesInOrder(doc), [doc]);
   const best = bestLapOfWeek(races);
-  // La météo de chaque course, numérotée comme les points du graphique des chronos.
-  const weatherRows = races.flatMap((race, i) => {
+  // La météo de chaque course, écrite sous son numéro dans le graphique des chronos.
+  const weatherNotes = races.flatMap((race, i) => {
     const weather = view.weather[race.course];
-    return weather ? [{ id: race.course, number: i + 1, date: race.date, weather }] : [];
+    return weather ? [weatherNote(i + 1, weather)] : [];
   });
-  const rained = weatherRows.some((row) => (row.weather.rain_pct ?? 0) > 0);
   const volume = volumeOf(doc);
   const info = doc.semaine;
   const track = info.circuit?.nom_affiche ?? 'Circuit';
@@ -320,7 +316,7 @@ function WeekContent({
       </Grid>
       <Card
         title="Mes chronos, course par course"
-        info="Un point par course. Tour moyen : la moyenne de mes tours propres (le verdict d’iRacing : pas d’incident ni de sortie de piste)."
+        info="Un point par course. Tour moyen : la moyenne de mes tours propres (le verdict d’iRacing : pas d’incident ni de sortie de piste). Sous chaque course : le vent annoncé (la flèche montre où il va, le nord en haut comme sur la carte) et la température moyenne de la piste."
       >
         <Chart
           title="Mes chronos, course par course"
@@ -331,37 +327,16 @@ function WeekContent({
             { id: 'best', name: 'Meilleur tour', tone: 'main', points: races.flatMap((r) => (r.meilleur_tour_s != null ? [{ x: races.indexOf(r) + 1, y: r.meilleur_tour_s }] : [])) },
             { id: 'mean', name: 'Tour moyen', tone: 'blue', points: races.flatMap((r) => (r.tour_moyen_s != null ? [{ x: races.indexOf(r) + 1, y: r.tour_moyen_s }] : [])) },
           ]}
-          pointMeaning="1 point = 1 course"
+          pointMeaning={weatherNotes.length > 0 ? '1 point = 1 course. La flèche montre où va le vent, le nord en haut.' : '1 point = 1 course'}
           showValues
           describeX={(x) => {
             const date = races[x - 1]?.date;
             return date ? formatDateTime(date) : undefined;
           }}
           height={220}
+          xNotes={weatherNotes}
         />
       </Card>
-      {weatherRows.length > 0 && (
-        <Card title="La météo de chaque course">
-          <DataTable
-            caption="La météo de chaque course"
-            rows={weatherRows}
-            rowKey={(row) => row.id}
-            columns={[
-              { id: 'race', header: 'Course', numeric: true, cell: (row) => row.number },
-              { id: 'date', header: 'Date', cell: (row) => formatDateTime(row.date) },
-              {
-                id: 'wind',
-                header: 'Vent',
-                info: 'Le vent qu’iRacing annonce pour la course, qui peut varier en roulant. La flèche montre où il va, le nord en haut comme sur la carte.',
-                cell: (row) => <Wind kmh={row.weather.wind_kmh} fromDeg={row.weather.wind_from_deg} />,
-              },
-              { id: 'track', header: 'Piste', info: 'Moyenne pendant la course.', numeric: true, cell: (row) => formatTemperature(row.weather.track_c) },
-              { id: 'air', header: 'Air', info: 'Moyenne pendant la course, à défaut la valeur annoncée.', numeric: true, cell: (row) => formatTemperature(row.weather.air_c) },
-              ...(rained ? [{ id: 'rain', header: 'Pluie', numeric: true, cell: (row: (typeof weatherRows)[number]) => row.weather.rain_pct === null ? MISSING : `${Math.round(row.weather.rain_pct)}\u00a0%` }] : []),
-            ]}
-          />
-        </Card>
-      )}
       {playing && <VideoDialog title={playing.title} {...(playing.subtitle ? { subtitle: playing.subtitle } : {})} segments={playing.segments} onClose={() => setPlaying(null)} />}
     </Stack>
   );

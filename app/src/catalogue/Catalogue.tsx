@@ -177,6 +177,7 @@ export function Catalogue() {
               x={{ kind: 'number', label: 'Tour' }}
               y={{ unit: 'min:s', format: (v) => formatLapTime(v, 1), formatValue: (v) => formatLapTime(v) }}
               series={[{ id: 'me', name: 'Moi', points: lapTimes }]}
+              xNotes={[{ x: 2, text: '18 km/h', arrowDeg: 124, detail: 'piste 20 °C', description: 'vent 18 km/h du nord-ouest, piste 20 °C' }]}
               references={[{ y: cleanAverage, label: 'Ma moyenne sur les tours propres' }]}
             />
           </Card>

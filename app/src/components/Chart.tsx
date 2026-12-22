@@ -96,6 +96,18 @@ export interface ChartReference {
   label: string;
 }
 
+/** Contexte d'une abscisse entière (la météo d'une course), écrit sous sa graduation sur deux lignes courtes. */
+export interface ChartXNote {
+  x: number;
+  text: string;
+  /** Direction d'une flèche devant `text`, en degrés depuis le haut, sens horaire (le vent sur une carte). */
+  arrowDeg?: number;
+  /** Seconde ligne, plus discrète. */
+  detail?: string;
+  /** Phrase complète, dans l'infobulle et pour les lecteurs d'écran. */
+  description: string;
+}
+
 export interface ChartProps {
   /** Titre court qui dit ce que le graphique montre. */
   title: string;
@@ -121,6 +133,7 @@ export interface ChartProps {
   showValues?: boolean;
   /** Avec `showValues`, l'infobulle ne répète pas les valeurs : elle dit seulement ce que le graphique ne montre pas (quelle course, quand). */
   describeX?: (x: number) => string | undefined;
+  xNotes?: readonly ChartXNote[];
 }
 
 type Shape = 'circle' | 'diamond' | 'square' | 'triangle';
@@ -134,6 +147,8 @@ const BAND_HALF = 8; // demi-longueur du trait d'une bande, en pixels
 const MARK_STEP = 15; // écart entre deux repères empilés au-dessus ou au-dessous d'un point
 const LABEL_LINE = 14; // hauteur d'une ligne de texte d'un repère
 const VALUE_ROOM = 18; // place gardée au-dessus et au-dessous du tracé pour les valeurs écrites sur les points
+const NOTE_ROOM = 2 * LABEL_LINE + 4; // les deux lignes écrites sous les graduations
+const NOTE_CHAR_WIDTH = 6.4; // chasse moyenne en --font-size-sm
 
 function MarkShape({ mark, cx, cy }: { mark: ChartMark; cx: number; cy: number }) {
   const r = 6;
@@ -191,6 +206,7 @@ export function Chart({
   marks = [],
   showValues = false,
   describeX,
+  xNotes = [],
 }: ChartProps) {
   const titleId = useId();
   const [plotRef, width] = useElementWidth<HTMLDivElement>();
@@ -301,7 +317,8 @@ export function Chart({
         };
   // L'infobulle se range du côté opposé au point survolé, pour ne pas cacher ses voisins.
   const tooltipOnLeft = active !== null && px(active.x) > marginLeft + plotWidth / 2;
-  const svgHeight = bottom + MARGIN.bottom + (x.kind === 'number' ? 18 : 0);
+  const noteRoom = xNotes.length > 0 ? NOTE_ROOM : 0;
+  const svgHeight = bottom + MARGIN.bottom + noteRoom + (x.kind === 'number' ? 18 : 0);
 
   // Une bande est un trait court collé à son point, au-dessus ou au-dessous : elle appartient à son
   // point seul et ne croise jamais la courbe, même quand deux courbes se croisent.
@@ -462,10 +479,33 @@ export function Chart({
             <line className={styles.axis} x1={marginLeft} x2={marginLeft} y1={top} y2={bottom} />
             <line className={styles.axis} x1={marginLeft} x2={marginLeft + plotWidth} y1={bottom} y2={bottom} />
             {x.kind === 'number' && (
-              <text className={styles.xTitle} x={marginLeft + plotWidth / 2} y={bottom + 36} textAnchor="middle">
+              <text className={styles.xTitle} x={marginLeft + plotWidth / 2} y={bottom + 36 + noteRoom} textAnchor="middle">
                 {x.label}
               </text>
             )}
+            {hasData &&
+              xNotes.map((note) => {
+                const cx = px(note.x);
+                const arrowRoom = note.arrowDeg === undefined ? 0 : 14;
+                const textX = cx + arrowRoom / 2;
+                const arrowX = textX - (note.text.length * NOTE_CHAR_WIDTH) / 2 - 8;
+                return (
+                  <g key={note.x} className={styles.xNote}>
+                    <title>{note.description}</title>
+                    {note.arrowDeg !== undefined && (
+                      <path className={styles.xNoteArrow} transform={`translate(${arrowX} ${bottom + 27}) rotate(${note.arrowDeg})`} d="M0 6V-6M-4 -2L0 -6L4 -2" />
+                    )}
+                    <text x={textX} y={bottom + 31} textAnchor="middle">
+                      {note.text}
+                    </text>
+                    {note.detail && (
+                      <text className={styles.xNoteDetail} x={cx} y={bottom + 31 + LABEL_LINE} textAnchor="middle">
+                        {note.detail}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
             {hasData &&
               references.map((reference) => (
                 <line
@@ -507,6 +547,13 @@ export function Chart({
           >
             <div className={styles.tooltipTitle}>{formatX(active.x)}</div>
             {showValues && describeX && <div className={styles.tooltipRow}>{describeX(active.x)}</div>}
+            {xNotes
+              .filter((note) => note.x === active.x)
+              .map((note) => (
+                <div key={note.x} className={styles.tooltipRow}>
+                  {note.description}
+                </div>
+              ))}
             {!showValues && active.rows.map((row) => (
               <div key={row.id} className={styles.tooltipRow}>
                 <Key tone={row.tone} />
@@ -550,6 +597,15 @@ export function Chart({
             ))}
           </tbody>
         </table>
+      )}
+      {hasData && xNotes.length > 0 && (
+        <ul className={styles.srOnly}>
+          {xNotes.map((note) => (
+            <li key={note.x}>
+              {formatX(note.x)} : {note.description}
+            </li>
+          ))}
+        </ul>
       )}
       {hasData && marks.length > 0 && (
         <ul className={styles.srOnly}>

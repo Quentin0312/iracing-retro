@@ -7,7 +7,7 @@ import { fulfillVideo, playedFrames, recordPlayback } from './media';
 
 // Page « Une course » sur la vraie course d'Oulton Park des tests Python (tests/donnees/oulton_park),
 // telle que le serveur local la sert (fixtures/race.json, produit par iretro.race_view). Le tracé du
-// circuit y est inventé (cette trace ne donne pas le cap) et la vidéo est un clip de test qui écrit
+// circuit est celui d'Oulton Park, comme dans week.json (cette trace ne donne pas le cap) et la vidéo est un clip de test qui écrit
 // le temps de session sur l'image (fixtures/clip.webm, de 370 à 394 s).
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const read = (name: string) => readFileSync(path.join(fixtures, name));
