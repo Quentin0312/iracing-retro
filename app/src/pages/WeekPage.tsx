@@ -8,6 +8,7 @@ import {
   Button,
   Card,
   Chart,
+  DataTable,
   EmptyState,
   Grid,
   Legend,
@@ -19,6 +20,7 @@ import {
   StatRow,
   TrackMap,
   VideoDialog,
+  Wind,
   type LegendItem,
   type PassageRow,
   type TrackMapCorner,
@@ -32,6 +34,7 @@ import {
   formatGap,
   formatLapTime,
   formatNumber,
+  formatTemperature,
   gapTone,
 } from '@/lib/format';
 import { MISTAKE_LEGEND_LABEL, type VideoSegment } from '@/lib/race';
@@ -148,6 +151,12 @@ function WeekContent({
 
   const races = useMemo(() => racesInOrder(doc), [doc]);
   const best = bestLapOfWeek(races);
+  // La météo de chaque course, numérotée comme les points du graphique des chronos.
+  const weatherRows = races.flatMap((race, i) => {
+    const weather = view.weather[race.course];
+    return weather ? [{ id: race.course, number: i + 1, date: race.date, weather }] : [];
+  });
+  const rained = weatherRows.some((row) => (row.weather.rain_pct ?? 0) > 0);
   const volume = volumeOf(doc);
   const info = doc.semaine;
   const track = info.circuit?.nom_affiche ?? 'Circuit';
@@ -329,6 +338,28 @@ function WeekContent({
           height={220}
         />
       </Card>
+      {weatherRows.length > 0 && (
+        <Card title="La météo de chaque course">
+          <DataTable
+            caption="La météo de chaque course"
+            rows={weatherRows}
+            rowKey={(row) => row.id}
+            columns={[
+              { id: 'race', header: 'Course', numeric: true, cell: (row) => row.number },
+              { id: 'date', header: 'Date', cell: (row) => formatDateTime(row.date) },
+              {
+                id: 'wind',
+                header: 'Vent',
+                info: 'Le vent qu’iRacing annonce pour la course, qui peut varier en roulant. La flèche montre où il va, le nord en haut comme sur la carte.',
+                cell: (row) => <Wind kmh={row.weather.wind_kmh} fromDeg={row.weather.wind_from_deg} />,
+              },
+              { id: 'track', header: 'Piste', info: 'Moyenne pendant la course.', numeric: true, cell: (row) => formatTemperature(row.weather.track_c) },
+              { id: 'air', header: 'Air', info: 'Moyenne pendant la course.', numeric: true, cell: (row) => formatTemperature(row.weather.air_c) },
+              ...(rained ? [{ id: 'rain', header: 'Pluie', numeric: true, cell: (row: (typeof weatherRows)[number]) => `${Math.round(row.weather.rain_pct ?? 0)}\u00a0%` }] : []),
+            ]}
+          />
+        </Card>
+      )}
       {playing && <VideoDialog title={playing.title} {...(playing.subtitle ? { subtitle: playing.subtitle } : {})} segments={playing.segments} onClose={() => setPlaying(null)} />}
     </Stack>
   );

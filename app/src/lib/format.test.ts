@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatWindFrom,
+  formatTemperature,
+  formatWindSpeed,
   formatDate,
   formatDateTime,
   formatGap,
@@ -73,5 +76,15 @@ describe('formatSectorTime', () => {
 describe('formatDateTime', () => {
   it('écrit le jour et l’heure d’une course', () => {
     expect(formatDateTime('2026-12-19T20:41:07')).toBe('sam. 19 déc., 20\u00a0h\u00a041');
+  });
+});
+
+describe('météo', () => {
+  it('écrit la température, le vent et sa provenance', () => {
+    expect(formatTemperature(20.6)).toBe('21\u00a0°C');
+    expect(formatWindSpeed(18.4)).toBe('18\u00a0km/h');
+    expect(formatWindFrom(303.7)).toBe('du nord-ouest');
+    expect(formatWindFrom(350)).toBe('du nord');
+    expect(formatWindFrom(null)).toBe('–');
   });
 });

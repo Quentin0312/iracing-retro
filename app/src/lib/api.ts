@@ -100,6 +100,7 @@ export async function postAction(path: '/api/analyses/run' | '/api/analyses/stop
 export interface WeekView {
   format: WeekViewDoc['format'];
   version: string;
+  weather: WeekViewDoc['weather'];
   key: string;
   week: SemaineDoc;
   /** Le tracé du circuit, ou `null` s'il n'a pas pu être reconstitué. */

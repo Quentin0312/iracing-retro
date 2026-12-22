@@ -1,0 +1,50 @@
+.weather {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.values {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.compass {
+  flex: none;
+  width: calc(var(--size-control) * 1.5);
+  height: calc(var(--size-control) * 1.5);
+}
+
+.compass circle {
+  fill: none;
+  stroke: var(--color-border-strong);
+  stroke-width: 1.5;
+}
+
+.compass text {
+  fill: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  text-anchor: middle;
+}
+
+.compass path {
+  fill: var(--color-series-blue);
+}
+
+.wind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.arrow {
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

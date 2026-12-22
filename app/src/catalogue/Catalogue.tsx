@@ -37,6 +37,7 @@ import {
   TrackMap,
   VideoOverlay,
   VideoPlayer,
+  Weather,
   type Column,
 } from '@/components';
 import { formatDate, formatDateTime, formatGap, formatLapTime, formatNumber, formatSeconds, gapTone } from '@/lib/format';
@@ -232,7 +233,8 @@ export function Catalogue() {
         </RaceCardGrid>
       </Section>
 
-      <Section title="Une course" subtitle="VideoPlayer, MomentsTimeline, TrackMap, PositionChart, Legend">
+      <Section title="Une course" subtitle="VideoPlayer, MomentsTimeline, TrackMap, Weather, PositionChart, Legend">
+        <Weather weather={{ air_c: 18.6, track_c: 20.1, wind_kmh: 18, wind_from_deg: 303.7, rain_pct: 12 }} />
         <VideoPlayer
           label="Résumé de la course"
           // Une vidéo d'exemple sans fichier : l'image reste noire, le bandeau Mes moments se voit.
