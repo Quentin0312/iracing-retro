@@ -7,7 +7,9 @@
 - N°17 : la place gagnée sur la voiture que j'ai touchée fait partie de mon contact ;
 - N°18 : « en difficulté » avec le seuil de l'incident évité (2 s perdues ou moins de 30 %) ;
 - N°19 : les dégâts sont notés aussi après un contact, la faute suivante en est la suite ;
-- N°20 : réaction inconnue traitée comme une réaction, partout.
+- N°20 : réaction inconnue traitée comme une réaction, partout ;
+- N°12 : ma réaction se mesure jusqu'à ce que je passe la voiture, pas seulement là où elle a perdu le
+  contrôle (course 9 du 21/12, tour 7 : gros freinage en ligne droite, jugé « sans réaction »).
 
 Lancer : python -m pytest tests/test_ecarts_detection.py
 """
@@ -214,4 +216,27 @@ def test_events_json_1_5_lu_tel_quel_et_a_refaire():
     doc = EVENTS.check({"format": "iretro.events", "version": "1.5", "sources": ["replay"], "laps": [],
                         "settings": {"start_grace_s": 20.0},
                         "events": [{"id": "e01", "kind": "overtake", "counted": False, "my_reaction": None}]})
-    assert doc["events"][0]["counted"] is False and EVENTS.version == "1.6"
+    assert doc["events"][0]["counted"] is False and EVENTS.version == "1.7"
+
+
+# ---------------------------------------------------------------- N°12 : ma réaction, jusqu'au passage
+
+# Rémi perd le contrôle à 400 s, roule encore 4 s presque normalement, puis s'arrête presque plus loin
+REMI_ROULE_ENCORE = [(S, 1.2), (400, 1.2), (404, 2.0), (409, 5.0), (412, 7.0), (1000, 7.0)]
+
+
+def test_je_leve_seulement_en_le_rejoignant_plus_loin_c_est_une_reaction():
+    # je lève à 407,5 s, plus de 4 s après être arrivé là où il a perdu le contrôle, juste avant de le passer
+    me = [(S, 4.6), (407.5, 4.6), (408.5, 5.3), (1000, 5.3)]
+    doc = events.document(course(me, [("Rémi Gros", REMI_ROULE_ENCORE, [])]))
+    (av,) = of(doc, "avoidance", 2)
+    assert av["my_reaction"] == "reaction" and av["cost_s"] >= 0.4
+    (over,) = of(doc, "overtake", 2)
+    assert over["my_reaction"] == "reaction" and over["caused_by"] == av["id"]
+
+
+def test_je_le_rejoins_plus_loin_sans_lever_reste_sans_reaction():
+    doc = events.document(course([(S, 4.6), (1000, 4.6)], [("Rémi Gros", REMI_ROULE_ENCORE, [])]))
+    assert not of(doc, "avoidance", 2)
+    (near,) = of(doc, "nearby_incident", 2)
+    assert near["my_reaction"] == "none"

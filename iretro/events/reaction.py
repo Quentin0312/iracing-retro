@@ -139,7 +139,9 @@ def telemetry_reaction(channels: dict | None, onset_s: float, until_s: float,
     l'écart compte seulement au-delà du plus petit et du plus grand de ces tours, pour ne pas
     prendre un point de freinage décalé de quelques mètres pour une réaction. Réaction si l'écart
     dépasse `steer_deg` degrés ou `brake` (0 à 1) sur au moins `min_bins` positions (~30 m). Seuils
-    à régler sur les premières vraies courses avec .ibt (télémétrie enregistrée depuis le 20/12/2026)."""
+    vérifiés sur les deux premières courses avec .ibt (Oulton Park, 20/12/2026) : 2 à 3 % des passages
+    normaux les dépassent, le seul vrai freinage d'évitement aussi. Aucun coup de volant d'évitement
+    dans ces courses : le seuil du volant reste à confirmer."""
     if not channels or not channels.get("t") or not channels.get("lap_pct") or len(usual_spans) < 2:
         return {}
     if not channels.get("steering_deg") and not channels.get("brake"):

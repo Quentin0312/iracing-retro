@@ -56,7 +56,7 @@ class Settings:
     damage_ratio: float = 0.93       # … sous 93 % de la normale = voiture abîmée (choc avec dégâts)
     pace_before_s: float = 10.0      # rythme mesuré pendant les 10 s avant une faute : la référence des dégâts
     # Ma réaction à l'incident d'une autre voiture (règle 1, conception du 20/12) : à régler sur de vraies courses
-    reaction_window_s: float = 4.0   # mesurée jusqu'à 4 s après être arrivé là où l'autre a perdu le contrôle
+    reaction_window_s: float = 4.0   # mesurée jusqu'à 4 s après être arrivé là où l'autre a perdu le contrôle, et jusqu'à le passer
     reaction_cost_s: float = 0.2     # réaction si j'y perds au moins 0,2 s face à mes autres tours…
     reaction_speed_drop: float = 0.1  # … ou si ma vitesse mini y tombe 10 points sous mon habitude
     reaction_steer_deg: float = 15.0  # télémétrie : coup de volant de plus de 15° hors de mon habitude…
@@ -454,7 +454,7 @@ def _overtake(trace: Trace, race: Race, s: Settings, c: int, kc: int, gained: bo
         g = physical_gap_s(trace, race, c, trace.index_at(window[0]))
         if window[0] < tc and g is not None and g > 0:
             e.incident_window = window
-            _react(e, my_reaction(trace, race, s, incidents, window[0], g, channels))
+            _react(e, my_reaction(trace, race, s, incidents, c, window, g, channels))
     return e
 
 
@@ -724,14 +724,33 @@ def detect_my_incidents(trace: Trace, race: Race, s: Settings, incidents: dict[i
     return out
 
 
-def my_reaction(trace: Trace, race: Race, s: Settings, incidents: dict[int, list[dict]], onset_s: float,
-                gap: float, channels: dict | None) -> reaction.Reaction:
-    """Ce que j'ai fait en passant l'endroit où une voiture a perdu le contrôle à onset_s, `gap`
-    secondes devant moi : mesuré jusqu'à reaction_window_s après y être arrivé."""
+def my_reaction(trace: Trace, race: Race, s: Settings, incidents: dict[int, list[dict]], car: int,
+                window: tuple[float, float], gap: float, channels: dict | None) -> reaction.Reaction:
+    """Ce que j'ai fait face à l'incident de `car` (`window` : de sa perte de contrôle à son retour au
+    rythme), `gap` secondes devant moi : mesuré jusqu'à reaction_window_s après être arrivé là où elle a
+    perdu le contrôle, et au moins jusqu'à ce que je la passe. Elle roule encore après l'avoir perdu :
+    je peux ne la rejoindre, et ne freiner, que plus loin."""
     me = trace.player
     excluded = [(x["start"] - 2.0, x["end"] + 2.0) for x in incidents.get(me, [])]
-    until = onset_s + max(0.0, gap) + s.reaction_window_s
-    return reaction.measure(trace, me, onset_s, until, excluded, race.player_end(trace), s, channels)
+    until = window[0] + max(0.0, gap) + s.reaction_window_s
+    passed = passing_s(trace, race, car, window)
+    if passed is not None:
+        until = max(until, passed)
+    return reaction.measure(trace, me, window[0], until, excluded, race.player_end(trace), s, channels)
+
+
+def passing_s(trace: Trace, race: Race, car: int, window: tuple[float, float]) -> float | None:
+    """Instant où je passe une voiture pendant son incident (`window`), tours d'avance ignorés ; None
+    si elle repart devant moi."""
+    ahead = False
+    for k in range(trace.index_at(window[0]), trace.index_at(window[1]) + 1):
+        g = physical_gap_s(trace, race, car, k)
+        if g is None:
+            continue
+        if ahead and -race.ref_lap_s / 4 < g <= 0:   # pas le demi-tour d'écart, où le signe s'inverse aussi
+            return trace.t[k]
+        ahead = g > 0
+    return None
 
 
 def _react(e: Event, r: reaction.Reaction) -> None:
@@ -762,7 +781,7 @@ def detect_avoided(trace: Trace, race: Race, s: Settings, incidents: dict[int, l
             e = Event("avoidance", t[k] - 4, t[k] + 8, t[k], score, lap=lap_of(trace, k), opponent=c,
                       details={"gap_s": round(g, 2), "opponent_time_lost_s": inc["time_lost_s"]},
                       incident_window=window)
-            _react(e, my_reaction(trace, race, s, incidents, window[0], g, channels))
+            _react(e, my_reaction(trace, race, s, incidents, c, window, g, channels))
             out.append(e)
     for mt, car in trace.markers:  # marqueur replay sur une voiture proche
         if car is None or car == me or any(abs(m.peak_s - mt) < 5 and m.opponent == car for m in out):
@@ -773,7 +792,7 @@ def detect_avoided(trace: Trace, race: Race, s: Settings, incidents: dict[int, l
                 and not any(m["start"] - 2 <= mt <= m["end"] + 2 for m in mine):
             e = Event("avoidance", mt - 4, mt + 8, mt, 55, lap=lap_of(trace, k), opponent=car,
                       details={"gap_s": round(g, 2), "replay_marker": True}, incident_window=(mt - 1.0, mt + 4.0))
-            _react(e, my_reaction(trace, race, s, incidents, mt, g, channels))
+            _react(e, my_reaction(trace, race, s, incidents, car, (mt, mt + 4.0), g, channels))
             out.append(e)
     return out
 
