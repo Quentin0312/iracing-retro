@@ -9,7 +9,11 @@ invisible : la capture native sort en 16/9 et le PC reste utilisable pendant ce 
 (le pilotage passe par le SDK, iRacing n'a pas besoin du focus ; essai du 19/12 :
 1080p60 sans saccade, replay au rythme réel).
 
-Sans écran virtuel, rien n'est touché : iRacing garde les réglages de Quentin.
+Sans écran virtuel, l'affichage n'est pas touché : iRacing garde les réglages de Quentin.
+
+Dans tous les cas, la capture vidéo d'iRacing est activée le temps du traitement
+(app.ini, vidCaptureEnable) : désactivée, le simulateur ne charge pas son module de
+capture et aucune vidéo ne sort. Le réglage d'origine est remis avec les autres.
 
 Les ini sont lus par le simulateur à son lancement et réécrits à sa fermeture :
 il faut donc appliquer avant `open_replay` et restaurer après `fermer_iracing`.
@@ -42,6 +46,8 @@ VIDEO_IMG_SIZE = {(1920, 1080): "1", (1280, 720): "2"}
 # Quentin le 19/12 (vibreurs, rebonds) ; le poids est réglé par une
 # recompression après coup, pas ici.
 VIDEO_FRAMERATE = {60: "0", 30: "1"}
+# app.ini [Video] vidCaptureEnable : 0 = iRacing ne charge pas son module de capture vidéo.
+CAPTURE_ACTIVE = {"vidCaptureEnable": "1"}
 IMAGES_PAR_S = config().capture.images_par_s   # réglable : [capture] images_par_s
 
 
@@ -67,9 +73,12 @@ def choisir_ecran(ecrans: list[Ecran]) -> Ecran | None:
     return max(candidats, key=lambda e: e.largeur * e.hauteur, default=None)
 
 
-def reglages(ecran: Ecran, images_par_s: int = IMAGES_PAR_S) -> dict[str, tuple[str, dict[str, str]]]:
-    """Les valeurs à écrire, par fichier : (section, {clé: valeur})."""
-    video = {"videoFramerate": VIDEO_FRAMERATE[images_par_s]}
+def reglages(ecran: Ecran | None, images_par_s: int = IMAGES_PAR_S) -> dict[str, tuple[str, dict[str, str]]]:
+    """Les valeurs à écrire, par fichier : (section, {clé: valeur}). Sans écran virtuel, seulement
+    la capture vidéo activée."""
+    if ecran is None:
+        return {APP_INI: ("Video", dict(CAPTURE_ACTIVE))}
+    video = {**CAPTURE_ACTIVE, "videoFramerate": VIDEO_FRAMERATE[images_par_s]}
     taille = VIDEO_IMG_SIZE.get((ecran.largeur, ecran.hauteur))
     if taille:
         video["videoImgSize"] = taille
@@ -132,25 +141,36 @@ def restaurer(dossier_iracing: Path = IRACING_DOCS, say=print) -> bool:
         shutil.copy2(c, dossier_iracing / c.name)
     for c in copies:
         c.unlink()
-    say("Réglages d'affichage d'iRacing remis comme avant.")
+    say("Réglages d'affichage et de capture d'iRacing remis comme avant.")
     return True
 
 
-def appliquer(ecran: Ecran, dossier_iracing: Path = IRACING_DOCS, say=print) -> bool:
-    """Sauvegarde les ini puis y écrit le placement sur `ecran`. À appeler simulateur fermé."""
+def appliquer(ecran: Ecran | None, dossier_iracing: Path = IRACING_DOCS, say=print) -> bool:
+    """Sauvegarde les ini puis y écrit le placement sur `ecran` (None : l'affichage reste celui de
+    Quentin) et la capture vidéo activée. À appeler simulateur fermé. False si rien n'a changé."""
     restaurer(dossier_iracing, say)  # traitement précédent interrompu : repartir de l'origine
-    fichiers = {n: dossier_iracing / n for n in INI_FILES}
+    voulus = reglages(ecran)
+    fichiers = {n: dossier_iracing / n for n in voulus}
     if not all(p.exists() for p in fichiers.values()):
         say("Fichiers de réglages d'iRacing introuvables : affichage inchangé.")
         return False
+    nouveaux = {}
+    for nom, (section, valeurs) in voulus.items():
+        texte = fichiers[nom].read_bytes().decode("utf-8", errors="surrogateescape")
+        nouveau = modifier_ini(texte, section, valeurs)
+        if nouveau != texte:
+            nouveaux[nom] = nouveau
+    if ecran is None and not nouveaux:
+        return False                 # capture déjà activée : rien à changer ni à remettre
     sauv = _sauvegarde_dir()
     sauv.mkdir(parents=True, exist_ok=True)
     for p in fichiers.values():
         shutil.copy2(p, sauv / p.name)
-    for nom, (section, valeurs) in reglages(ecran).items():
-        p = fichiers[nom]
-        texte = p.read_bytes().decode("utf-8", errors="surrogateescape")
-        p.write_bytes(modifier_ini(texte, section, valeurs).encode("utf-8", errors="surrogateescape"))
+    for nom, nouveau in nouveaux.items():
+        fichiers[nom].write_bytes(nouveau.encode("utf-8", errors="surrogateescape"))
+    if ecran is None:
+        say("Capture vidéo d'iRacing activée le temps du traitement.")
+        return True
     say(f"iRacing s'ouvrira en fond sur l'écran virtuel {ecran.largeur}x{ecran.hauteur} "
         f"(position {ecran.x},{ecran.y}), capture en {IMAGES_PAR_S} i/s.")
     return True
@@ -158,19 +178,14 @@ def appliquer(ecran: Ecran, dossier_iracing: Path = IRACING_DOCS, say=print) -> 
 
 def preparer(mode: str = "auto", sim_deja_ouvert: bool = False, say=print) -> bool:
     """Point d'entrée de la chaîne. mode : « auto » (écran virtuel s'il y en a un) ou
-    « principal » (ne rien changer). True si les ini ont été modifiés : il faudra
-    appeler `restaurer` une fois iRacing fermé."""
-    if mode == "principal":
-        restaurer(say=say)
-        return False
+    « principal » (affichage inchangé). La capture vidéo est activée dans les deux cas.
+    True si les ini ont été modifiés : il faudra appeler `restaurer` une fois iRacing fermé."""
     if sim_deja_ouvert:
         say("Simulateur déjà ouvert : il garde son affichage actuel.")
         return False
-    ecran = choisir_ecran(lister_ecrans())
-    if ecran is None:
-        restaurer(say=say)
-        say("Pas d'écran virtuel 16/9 : capture sur l'écran principal, sans rien changer.")
-        return False
+    ecran = choisir_ecran(lister_ecrans()) if mode != "principal" else None
+    if ecran is None and mode != "principal":
+        say("Pas d'écran virtuel 16/9 : capture sur l'écran principal, affichage inchangé.")
     return appliquer(ecran, say=say)
 
 

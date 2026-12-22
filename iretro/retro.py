@@ -200,7 +200,7 @@ def main(argv=None):
             if ir is None:
                 # Écran virtuel en service : l'application iRacing y est tenue aussi.
                 from .ecran_capture import choisir_ecran, lister_ecrans
-                ecran_ui = choisir_ecran(lister_ecrans()) if ini_modifies else None
+                ecran_ui = choisir_ecran(lister_ecrans()) if ini_modifies and a.ecran != "principal" else None
                 ir = open_replay(a.replay, say=log, ecran=ecran_ui)
             if ir is None:
                 raise SystemExit("Impossible d'ouvrir le replay.")

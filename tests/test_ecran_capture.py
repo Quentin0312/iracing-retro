@@ -1,3 +1,5 @@
+import pytest
+
 from iretro import ecran_capture as ec
 from iretro.ecran_capture import Ecran
 
@@ -49,7 +51,7 @@ def test_section_absente_creee():
 
 def test_reglages_capture():
     _, video = ec.reglages(VIRTUEL)[ec.APP_INI]
-    assert video == {"videoFramerate": "0", "videoImgSize": "1"}           # 60 i/s par défaut
+    assert video == {"vidCaptureEnable": "1", "videoFramerate": "0", "videoImgSize": "1"}           # 60 i/s par défaut
     _, video = ec.reglages(VIRTUEL, images_par_s=30)[ec.APP_INI]
     assert video["videoFramerate"] == "1"
     _, video = ec.reglages(Ecran(1280, 0, 2560, 1440, False))[ec.APP_INI]
@@ -86,9 +88,39 @@ def test_traitement_interrompu_repart_de_l_origine(tmp_path, monkeypatch):
     assert (ir / ec.RENDERER_INI).read_bytes() == RENDERER.encode()  # la copie n'est pas écrasée
 
 
-def test_mode_principal_ne_change_rien(monkeypatch):
-    monkeypatch.setattr(ec, "lister_ecrans", lambda: [PRINCIPAL, VIRTUEL])
-    monkeypatch.setattr(ec, "restaurer", lambda say=print: False)
+def iracing(tmp_path, monkeypatch, app, ecrans):
+    monkeypatch.setattr(ec, "DATA_DIR", tmp_path / "retro")
+    monkeypatch.setattr(ec, "lister_ecrans", lambda: ecrans)
+    ir = tmp_path / "iRacing"
+    ir.mkdir()
+    (ir / ec.RENDERER_INI).write_bytes(RENDERER.encode())
+    (ir / ec.APP_INI).write_bytes(app)
+    origine = ec.appliquer
+    monkeypatch.setattr(ec, "appliquer", lambda ecran, say=print: origine(ecran, ir, say))
+    return ir
+
+
+COUPEE = b"[Video]\r\nvidCaptureEnable=0   \t; Set to 0 to disable\r\nvideoFramerate=1\r\n"
+
+
+@pytest.mark.parametrize("mode, ecrans", [("auto", [PRINCIPAL, VIRTUEL]), ("auto", [PRINCIPAL]), ("principal", [PRINCIPAL, VIRTUEL])])
+def test_capture_video_activee_puis_remise(tmp_path, monkeypatch, mode, ecrans):
+    ir = iracing(tmp_path, monkeypatch, COUPEE, ecrans)
+    assert ec.preparer(mode, say=lambda m: None)
+    assert b"vidCaptureEnable=1   \t; Set to 0 to disable\r\n" in (ir / ec.APP_INI).read_bytes()
+    virtuel = mode == "auto" and VIRTUEL in ecrans
+    assert ((ir / ec.RENDERER_INI).read_bytes() != RENDERER.encode()) == virtuel     # affichage : seulement en écran virtuel
+    assert ec.restaurer(ir, say=lambda m: None)
+    assert (ir / ec.APP_INI).read_bytes() == COUPEE and (ir / ec.RENDERER_INI).read_bytes() == RENDERER.encode()
+
+
+def test_rien_a_changer_sans_ecran_virtuel_si_la_capture_est_deja_active(tmp_path, monkeypatch):
+    active = COUPEE.replace(b"Enable=0", b"Enable=1")
+    ir = iracing(tmp_path, monkeypatch, active, [PRINCIPAL])
+    assert not ec.preparer("auto", say=lambda m: None)
+    assert (ir / ec.APP_INI).read_bytes() == active and not ec.restaurer(ir, say=lambda m: None)
+
+
+def test_simulateur_deja_ouvert_rien_ne_change(monkeypatch):
     monkeypatch.setattr(ec, "appliquer", lambda *a, **k: (_ for _ in ()).throw(AssertionError))
-    assert not ec.preparer("principal", say=lambda m: None)
     assert not ec.preparer("auto", sim_deja_ouvert=True, say=lambda m: None)
