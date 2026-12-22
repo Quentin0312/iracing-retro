@@ -23,7 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable
 
-from .trace import Trace
+from .trace import Standing, Trace
 
 Gap = Callable[[int, int], "float | None"]  # (voiture, indice d'échantillon) -> écart en s
 
@@ -115,16 +115,17 @@ def exit_action(trace: Trace, gap: Gap, car: int, k_exit: int, end_s: float, s: 
     }
 
 
-def pit_stops(trace: Trace, gap: Gap, start_s: float, finish_s: dict[int, float],
+def pit_stops(trace: Trace, gap: Gap, start_s: float, standing: Standing,
               settings: StandSettings | None = None) -> list[dict]:
     """Tous les arrêts de la course, dans l'ordre chronologique.
 
-    ``finish_s`` : passage sous le damier par voiture (les rentrées au stand
+    ``standing`` : le classement, avec le passage sous le damier par voiture (les rentrées au stand
     après l'arrivée ne comptent pas). Chaque arrêt a ``exit_action`` (None si
     rien) : pour mes arrêts, toute voiture proche ; pour ceux des autres,
     seulement s'ils ressortent près de moi alors que je suis en piste."""
     s = settings or StandSettings()
     me, t = trace.player, trace.t
+    finish_s = standing.finish_s
     out = []
     for c in trace.cars:
         end = finish_s.get(c, t[-1])
@@ -137,12 +138,12 @@ def pit_stops(trace: Trace, gap: Gap, start_s: float, finish_s: dict[int, float]
                 "entry_s": round(t[a], 2), "exit_s": round(t[k_exit], 2),
                 "duration_s": round(t[k_exit] - t[a], 1),
                 "lap": int(d) + 1 if d is not None else None,
-                "position_before": trace.position(c, trace.index_at(t[a] - s.before_s)),
+                "position_before": standing.position(c, trace.index_at(t[a] - s.before_s)),
                 "position_after": None, "places": None, "exit_action": None,
                 "retired": not back_on_track,  # n'est pas ressortie (abandon, fin des données)
             }
             if back_on_track:
-                after = trace.position(c, trace.index_at(min(t[k_exit] + 5.0, end)))
+                after = standing.position(c, trace.index_at(min(t[k_exit] + 5.0, end)))
                 stop["position_after"] = after
                 if after is not None and stop["position_before"] is not None:
                     stop["places"] = stop["position_before"] - after
