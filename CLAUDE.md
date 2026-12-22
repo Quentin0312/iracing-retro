@@ -11,6 +11,7 @@ incomplet, le corriger dans la même PR.
   jamais ici une branche ou un commit qui en vient (son historique contient des données personnelles).
   Tout ce qui est poussé ici est public : jamais de vrai nom ni d'identifiant iRacing d'un autre pilote
   (données de test anonymisées), de jeton, de mot de passe ni de chemin personnel.
+  `tests/test_noms_inventes.py` le vérifie : tout nom de pilote doit être dans sa liste de noms inventés.
 - Tableau de suivi des fonctionnalités (référence de chaque tâche) : https://claude.ai/artifact/KqRnm4tqXqQeswWAM3vQKd
 - Spécification, dont la section « Décisions » qui fait foi : https://claude.ai/artifact/2N9QAW8sqa2CSzrYkWzfxP
 - Audit du 19/12/2026 (priorités d'architecture) : https://claude.ai/artifact/57Guv4oALeSxrxq74QkekV
@@ -212,6 +213,9 @@ Règles, vérifiées par la CI quand c'est possible :
   couleur portent le sens (« +0,37 s » en rouge = plus lent, « −0,21 s » en vert = plus rapide),
   sans les mots « perdues » / « gagnées », jamais en %. L'information passe par le visuel
   (couleur, signe, position) avant le texte.
+- **Pas de phrase pour une information.** Une information ne s'affiche pas en phrase. Icône + valeur +
+  unité, couleur quand elle a un sens, texte complet au survol seulement. Une ligne de texte est déjà
+  trop si une icône suffit. Une flèche et un libellé ne doivent jamais sembler se contredire.
 - **Graphiques** : toujours `Chart`. Il impose le titre, l'axe gradué avec son unité, le
   quadrillage sur les deux axes, les graduations rondes, les repères de temps selon la période,
   un point par donnée, la valeur au survol et au clavier, la légende dès deux tracés. L'axe n'est
