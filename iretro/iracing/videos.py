@@ -1,6 +1,6 @@
 """Fichiers vidéo que la capture native d'iRacing dépose dans son dossier (`common.IRACING_VIDEOS`) :
 les lister, repérer les nouveaux, attendre qu'iRacing ait fini d'en écrire un, jeter ceux d'une
-capture interrompue. Seul endroit de ces règles, partagé par la capture des clips, la course entière
+capture interrompue. Seul endroit de ces règles, partagé par la course entière
 et le calibrage du son. Portable (fichiers seulement) : rien n'y pilote iRacing.
 
 Usage type : `avant = snapshot(dossier)`, lancer puis arrêter la capture, `wait_new_file(dossier, avant)`.

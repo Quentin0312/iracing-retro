@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from . import analyses_actions, analyses_view, data_move, moments_view, race_view, settings_view, week_view
+from . import analyses_actions, analyses_view, batch_state, data_move, moments_view, race_view, settings_view, week_view
 from .config import REPO_DIR, ErreurConfig, config
 from .formats import INDEX, FormatError, dumps
 from .version import app_version, code_version
@@ -69,10 +69,11 @@ LOOPBACK = re.compile(r"^https?://(127\.0\.0\.1|localhost)(:\d+)?$")
 MAX_BODY = 4096
 
 
-def _replay_files() -> list[tuple[str, float]]:
-    """Les replays d'iRacing : (nom, date de modification) ; vide si le dossier n'existe pas (Linux)."""
+def _replay_files(root: Path) -> list[tuple[str, float]]:
+    """Les replays d'iRacing : (nom de course, date de modification) ; vide si le dossier n'existe pas (Linux)."""
     from .launch_replay import list_replays
-    return [(p.name, p.stat().st_mtime) for p in list_replays()]
+    named = batch_state.identify(list_replays(), batch_state.load_state(root / "lot"), root)
+    return [(name, f.stat().st_mtime) for name, f in named.items()]
 
 
 class _Cache:
@@ -103,11 +104,14 @@ class Handler(BaseHTTPRequestHandler):
     cache = _Cache()
     _answered = False   # la réponse à la demande en cours a commencé
     # Ce que la page Analyses utilise ; remplacés par les tests pour ne rien lancer.
-    list_replays = staticmethod(lambda: _replay_files())
+    list_replays = None   # None : ceux du dossier d'iRacing (_replay_files)
     spawn = staticmethod(analyses_actions.spawn)
     apply_schedule = None
     runnable = None   # None : seul Windows lance une analyse
     sim_open = None   # None : iRacing est-il ouvert ? (analyses_actions.iracing_open)
+
+    def _replays(self) -> list[tuple[str, float]]:
+        return self.list_replays() if self.list_replays else _replay_files(self.root)
 
     def log_message(self, format, *args):  # noqa: A002 - signature imposée
         pass  # pas de bruit dans la console à chaque vidéo demandée
@@ -238,7 +242,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._error(409, "Tes données sont en cours de déplacement.")
             try:
                 if path == "/api/analyses/run":
-                    return self._json(analyses_actions.run(self.root, body, replays=self.list_replays(), spawn=self.spawn,
+                    return self._json(analyses_actions.run(self.root, body, replays=self._replays(), spawn=self.spawn,
                                                            runnable=self.runnable, sim_open=self.sim_open))
                 if path == "/api/analyses/stop":
                     return self._json(analyses_actions.stop(self.root))
@@ -282,7 +286,7 @@ class Handler(BaseHTTPRequestHandler):
             self._unexpected()
 
     def _analyses(self) -> dict:
-        return analyses_view.build(self.root, replays=self.list_replays(), moving=self.mover.active,
+        return analyses_view.build(self.root, replays=self._replays(), moving=self.mover.active,
                                    can_run=analyses_actions.can_run() if self.runnable is None else self.runnable)
 
     def _settings_view(self) -> dict:

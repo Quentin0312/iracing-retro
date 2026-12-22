@@ -116,9 +116,7 @@ class Capture:
     son: str = "virtuel"                 # « virtuel » : iRacing joue sur une sortie virtuelle (VB-CABLE)
                                          # non écoutée, enregistrée ; « enceintes » : son habituel
     sortie_son: str | None = None        # morceau du nom de la sortie virtuelle ; défaut : VB-CABLE
-    marge_apres_damier_s: float = 15.0   # course entière : arrêt ce nombre de secondes après ma ligne d'arrivée
-    prise_unique: bool = True            # course filmée une seule fois, moments découpés dedans (20/12) ;
-                                         # false : clips filmés à part, puis course entière (avant le 20/12)
+    marge_apres_damier_s: float = 5.0    # course entière : arrêt ce nombre de secondes après ma ligne d'arrivée
 
 
 @dataclass(frozen=True)
@@ -157,6 +155,8 @@ class Config:
 
 
 SECTIONS = {"dossiers": Dossiers, "outils": Outils, "capture": Capture, "lot": Lot, "appli": Appli}
+# Réglages retirés : encore acceptés, sans effet, dans le config.toml d'un utilisateur.
+RETIRED = {("capture", "prise_unique")}   # 22/12 : une seule façon de filmer
 VALEURS_CAPTURE = {"images_par_s": (30, 60)}
 
 
@@ -271,6 +271,8 @@ def lire_fichier(chemin: Path) -> dict:
             raise ErreurConfig(f"{chemin} : {section} doit être une section [{section}]")
         types = {f.name: str(f.type) for f in fields(SECTIONS[section])}
         for cle, valeur in contenu.items():
+            if (section, cle) in RETIRED:
+                continue
             if cle not in types:
                 raise ErreurConfig(f"{chemin} : réglage [{section}] {cle} inconnu "
                                    f"(connus : {', '.join(types)})")

@@ -4,7 +4,7 @@ Entrées :
 - moments.json, écrit par la détection (iretro.highlights, voir docs/moments-forts.md) ;
 - le dossier des clips capturés : un fichier par clip, nommé d'après son id
   (c01.mp4, c02.mp4...) ;
-- facultatif : captures.json dans ce dossier, écrit par la capture des clips, qui
+- facultatif : captures.json dans ce dossier, des courses filmées clip par clip avant le 20/12, qui
   donne pour chaque clip le fichier et le temps de session réel de sa première image
   (la capture peut démarrer un peu avant ou après le temps demandé) :
   {"c01": {"fichier": "c01.mp4", "debut_s": 93.85}, ...}
@@ -163,9 +163,13 @@ def construire(detection: dict, dossier_clips: Path, course_entiere: dict | None
 
     for clip in sorted(detection.get("clips", []), key=lambda c: c["start_s"]):
         debut, fin = clip["start_s"], clip["end_s"]
-        fichier, debut_capture = _trouver_clip(dossier_clips, clip["id"], captures)
-        if fichier is None:
-            fichier, debut_capture, debut, fin = _dans_la_course(course_entiere, racine, debut, fin)
+        # La course entière d'abord : un clip filmé à part (avant la prise unique) peut dater d'un essai
+        # en petite fenêtre. Il ne sert que si la course entière n'a pas tout le passage.
+        fichier, debut_capture, debut, fin = _dans_la_course(course_entiere, racine, debut, fin)
+        if fichier is None or (debut, fin) != (clip["start_s"], clip["end_s"]):
+            a_part, debut_a_part = _trouver_clip(dossier_clips, clip["id"], captures)
+            if a_part is not None:
+                fichier, debut_capture, debut, fin = a_part, debut_a_part, clip["start_s"], clip["end_s"]
         if fichier is None:
             avertissements.append(f"clip {clip['id']} introuvable (ni filmé à part dans {dossier_clips}, "
                                   "ni dans la course entière), sauté")

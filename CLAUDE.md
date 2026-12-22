@@ -54,7 +54,7 @@ Une PR ne se fusionne qu'avec une CI verte.
 2. **Regarder les PR ouvertes avant de commencer** (`gh api "repos/Quentin0312/iracing-retro/pulls?state=open"`).
    Si l'une touche la même brique (la détection, une page, un format), le dire au coordinateur : attendre sa
    fusion, ou confier le travail à son fil. Jamais de PR bâtie sur la branche d'une autre PR. La chaîne de
-   capture n'a qu'un chantier à la fois : `retro.py`, `capture_clips.py`, `scan_replay.py`, `course_entiere.py`,
+   capture n'a qu'un chantier à la fois : `retro.py`, `scan_replay.py`, `course_entiere.py`,
    `ecran_capture.py`, `launch_replay.py`, `lot.py`, `fermeture.py`.
 3. **Reprendre ce qui existe déjà, toujours** : chercher (`grep -rn`, maquette, spec, tableau) avant d'écrire ou
    de dessiner. Un utilitaire s'améliore à sa place ; un graphe déjà validé se réutilise tel quel sur une autre
@@ -102,7 +102,7 @@ En attendant, chaque besoin a un seul endroit :
 | Moments forts (ce qu'on filme), à partir des événements ; caméra selon l'écart (`GapCameras`) | `highlights.py` |
 | Règle des caméras (jamais de TV), rôles de caméra et leurs groupes iRacing | `cameras.py` (`is_forbidden`, `CAMERA_GROUPS`, `camera_group`) ; liste des groupes d'un replay : `common.camera_groups` |
 | Arrêts au stand de toutes les voitures | `stands.py` |
-| Filmage : course entière filmée une fois avec le plan de caméras de toute la course (prise unique, moments découpés dedans) ; clips filmés à part en secours | `course_entiere.py` (manifeste `course_entiere.json`, format `iretro.full-race`), `capture_clips.py` ; plan : `race_camera_plan` de `highlights.py` |
+| Filmage : course entière filmée une fois avec le plan de caméras de toute la course (prise unique, moments découpés dedans) | `course_entiere.py` (manifeste `course_entiere.json`, format `iretro.full-race`) ; plan : `race_camera_plan` de `highlights.py` |
 | Plan de montage, montage ffmpeg, compression HEVC | `plan_montage.py`, `montage.py`, `compression.py` |
 | Formats de données : noms de fichiers, versions, lecture, écriture, montée de version | `formats/` (`COURSE.load`, `ANALYSE.read`, `MOMENTS.write`…) ; vue d'ensemble `docs/formats.md` |
 | Extraction des données durables d'une course (`course.json`, positions, circuit) | `course_data.py` (`extraire`) ; relecture par `formats/` |
@@ -112,7 +112,7 @@ En attendant, chaque besoin a un seul endroit :
 | Temps perdu par virage face à un pilote de ma course environ 1 s plus rapide (choix de la référence) | `reference.py` → `reference_gap.json` |
 | Télémétrie de ma voiture (.ibt) : lecture, rattachement à la course, pilotage par virage | `telemetrie/` (`ibt.py` seul lecteur du format .ibt) |
 | Chaîne complète, lot du soir, tâche planifiée | `retro.py`, `lot.py`, `planification.py` |
-| État du lot, verrou, demande d'arrêt, choix des courses à analyser (interface publique du lot : le serveur n'importe jamais `lot`) | `batch_state.py` (`load_state`, `read_lock`, `select`), formats `BATCH_STATE`, `REPLAY_ARCHIVE` |
+| État du lot, verrou, demande d'arrêt, choix des courses à analyser (interface publique du lot : le serveur n'importe jamais `lot`) | `batch_state.py` (`load_state`, `read_lock`, `select` ; `identify` : quel replay est quelle course, iRacing réutilise ses noms), formats `BATCH_STATE`, `REPLAY_ARCHIVE` |
 | Page Réglages : réglages montrés, valeurs permises, enregistrement (`config.write_setting`) | `settings_view.py` ; un réglage n'y entre que s'il est à l'utilisateur (jamais un seuil de détection, une caméra ni un choix technique) |
 | Déplacer le dossier des données (copie contrôlée, reprise après coupure) | `data_move.py` ; principe : `docs/api.md` |
 | Serveur local de l'appli (données par `iretro.formats`, vidéos par morceaux) ; vue « Une course » | `server.py` (`python -m iretro.server`), `race_view.py` ; contrat `docs/api.md` |

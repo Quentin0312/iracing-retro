@@ -3,7 +3,7 @@
 /**
  * Clips filmés à part (courses/<course>/clips/captures.json)
  *
- * Écrit par la capture des clips (iretro.capture_clips), lu par la reprise (retro), le plan de montage et l'extraction. Version 2.0 ; un fichier 1.0 (les clips à la racine, sans champ format) est converti en mémoire à la lecture. Voir docs/format-montage.md.
+ * Écrit par l'ancien filmage clip par clip (retiré le 22/12/2026), lu par le plan de montage et l'extraction. Version 2.0 ; un fichier 1.0 (les clips à la racine, sans champ format) est converti en mémoire à la lecture. Voir docs/format-montage.md.
  */
 export interface ClipCapturesDoc {
   format: 'iretro.clip-captures';
