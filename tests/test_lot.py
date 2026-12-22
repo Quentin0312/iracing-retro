@@ -491,6 +491,30 @@ def test_originale_impossible_a_supprimer_reste_a_faire(tmp_path, monkeypatch):
     assert (d / "course_entiere.mp4").exists()
 
 
+def test_compression_garde_une_nouvelle_capture_du_meme_nom(tmp_path, monkeypatch):
+    """Course refilmée avec une suppression encore notée : la nouvelle vidéo n'est pas supprimée."""
+    co, d = _course_a_compresser(tmp_path, monkeypatch)
+    hevc, neuve = d / "course_entiere-hevc.mp4", d / "course_entiere.mp4"
+    hevc.write_bytes(b"ancienne")
+    os.utime(hevc, (1000, 1000))
+    seg = [{"fichier": "courses/c/course_entiere-hevc.mp4", "debut_s": 0.0, "fin_s": 10.0,
+            "original_to_delete": "courses/c/course_entiere.mp4"}]
+    (d / "course_entiere.json").write_text(json.dumps(ce.manifeste(seg, "Chase", "10", 2)), encoding="utf-8")
+    assert co.compresser_course(d, outils=OutilsFactices(), say=lambda m: None)
+    assert neuve.exists() and "original_to_delete" not in _segment(d)
+
+
+def test_course_refilmee_ne_reprend_pas_l_ancienne_compressee(tmp_path, monkeypatch):
+    """Même durée qu'avant : l'ancienne version compressée n'est pas celle de la nouvelle capture."""
+    co, d = _course_a_compresser(tmp_path, monkeypatch)
+    ancienne = d / "course_entiere-hevc.mp4"
+    ancienne.write_bytes(b"ancienne")
+    os.utime(ancienne, (1000, 1000))
+    assert co.compresser_course(d, outils=OutilsFactices(), say=lambda m: None)
+    assert _segment(d)["fichier"] == "courses/c/course_entiere-hevc-2.mp4"
+    assert ancienne.read_bytes() == b"ancienne"
+
+
 def test_noter_avancement():
     from datetime import datetime
     from iretro.lot import noter_avancement

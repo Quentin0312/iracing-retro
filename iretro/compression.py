@@ -17,6 +17,7 @@ Usage : python -m iretro.compression DOSSIER_DE_LA_COURSE [--garder-original]
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -58,6 +59,17 @@ def nom_libre(p: Path) -> Path:
     return candidat
 
 
+def plus_recente(a: Path, b: Path) -> bool:
+    """a a été écrite après b : sous le même nom, c'est une autre capture (course refilmée)."""
+    return a.stat().st_mtime > b.stat().st_mtime
+
+
+def sur_le_disque(p: Path) -> None:
+    """Force l'écriture du fichier sur le disque (Windows exige un accès en écriture)."""
+    with open(p, "r+b") as f:
+        os.fsync(f.fileno())
+
+
 # ---------- ffmpeg ----------
 def _nvenc_hevc(ffmpeg: str) -> bool:
     r = subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
@@ -73,14 +85,16 @@ def compresser_fichier(src: Path, outils, nvenc: bool, say=print) -> Path:
     if dest.exists():
         duree_src = outils.sonder(src)["duree"]          # source illisible : erreur, à juste titre
         try:
-            meme = duree_ok(duree_src, outils.sonder(dest)["duree"])
+            # Une course refilmée dure presque autant : la compressée d'avant n'est pas la sienne.
+            meme = not plus_recente(src, dest) and duree_ok(duree_src, outils.sonder(dest)["duree"])
         except (RuntimeError, KeyError, ValueError, TypeError):
             meme = False                                 # compressée corrompue : on n'y touche pas
         if meme:
             say(f"  {dest.name} existe déjà.")
+            sur_le_disque(dest)
             return dest
-        # Autre vidéo sous ce nom (ex. : celle d'un essai court de 2 min, puis la vraie course
-        # filmée) : ni la reprendre ni l'écraser, prendre le premier nom libre.
+        # Autre vidéo sous ce nom (essai court de 2 min, ou capture d'avant une course refilmée,
+        # puis la vraie course filmée) : ni la reprendre ni l'écraser, prendre le premier nom libre.
         dest = nom_libre(dest)
     tmp = dest.with_name(dest.stem + ".part.mp4")
     say(f"  compression de {src.name} ({src.stat().st_size / 1e9:.1f} Go, {'NVENC' if nvenc else 'CPU'})…")
@@ -94,6 +108,7 @@ def compresser_fichier(src: Path, outils, nvenc: bool, say=print) -> Path:
     if not duree_ok(d_src, d_tmp):
         tmp.unlink(missing_ok=True)
         raise RuntimeError(f"durée différente après compression ({d_src:.1f} s -> {d_tmp:.1f} s)")
+    sur_le_disque(tmp)          # avant que l'originale puisse être supprimée
     tmp.replace(dest)
     say(f"  {dest.name} : {dest.stat().st_size / 1e9:.2f} Go "
         f"({src.stat().st_size / max(dest.stat().st_size, 1):.0f} fois plus léger)")
@@ -109,12 +124,15 @@ def finir_remplacement(dossier: Path, manifeste: dict, seg: dict, remplacer: boo
     if nom is None:
         return True
     original = dossier / Path(nom).name
+    compressee = dossier / Path(seg["fichier"]).name
     if not remplacer:
         seg["original"] = nom
+    elif not compressee.exists():                            # seule copie restante : on la garde
+        say(f"  version compressée introuvable, originale {original.name} gardée.")
+        return False
+    elif original.exists() and plus_recente(original, compressee):   # pas celle qui a été compressée
+        say(f"  {original.name} est plus récente que sa version compressée : gardée.")
     else:
-        if not (dossier / Path(seg["fichier"]).name).exists():   # seule copie restante : on la garde
-            say(f"  version compressée introuvable, originale {original.name} gardée.")
-            return False
         try:
             original.unlink(missing_ok=True)
         except OSError as e:                                     # ouverte ailleurs : au prochain passage

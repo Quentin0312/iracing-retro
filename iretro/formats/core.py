@@ -86,7 +86,10 @@ def write_bytes_atomic(path: str | Path, data: bytes) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f"{path.name}.{uuid.uuid4().hex[:12]}.part")   # propre à cette écriture
     try:
-        tmp.write_bytes(data)
+        with open(tmp, "wb") as out:
+            out.write(data)
+            out.flush()
+            os.fsync(out.fileno())     # sur le disque avant de remplacer : PC éteint, pas de fichier vide
         for delay in REPLACE_DELAYS_S:
             try:
                 os.replace(tmp, path)
