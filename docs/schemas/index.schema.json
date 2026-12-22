@@ -13,7 +13,7 @@
         "string",
         "integer"
       ],
-      "description": "« majeur.mineur » ; version courante 1.2, toute 1.x se lit"
+      "description": "« majeur.mineur » ; version courante 1.3, toute 1.x se lit"
     },
     "courses": {
       "type": "array",
@@ -27,6 +27,44 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "season_week": {
+            "description": "Saison et semaine de course d'iRacing, du mardi au lundi (iretro.season) ; null sans date. Depuis 1.3",
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "year": {
+                    "type": "integer"
+                  },
+                  "season": {
+                    "type": "integer"
+                  },
+                  "week": {
+                    "type": "integer",
+                    "description": "À partir de 1 ; 13 : la semaine sans championnat."
+                  },
+                  "start": {
+                    "type": "string",
+                    "description": "Le mardi, AAAA-MM-JJ."
+                  },
+                  "end": {
+                    "type": "string",
+                    "description": "Le lundi, AAAA-MM-JJ."
+                  }
+                },
+                "required": [
+                  "year",
+                  "season",
+                  "week",
+                  "start",
+                  "end"
+                ]
+              }
             ]
           },
           "version": {
