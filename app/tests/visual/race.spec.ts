@@ -33,7 +33,7 @@ async function openRace(page: Page, options: { video?: boolean; full?: boolean; 
     race.id = decodeURIComponent(route.request().url().split('/').pop() ?? race.id);
     if (options.windFromDeg !== undefined) race.weather.wind_from_deg = options.windFromDeg;
     if (options.sectors) race.map.sectors = options.sectors;
-    if (options.winnerPressed) for (const lap of race.winner.laps) lap.pressed = true;
+    if (options.winnerPressed) race.winner.laps = race.winner.laps.map((lap) => ({ ...lap, time_s: lap.n === 3 ? 100 : lap.time_s, pressed: true })); // le tour 3 au ras de l'axe
     if (!options.video) race.videos.summary = [];
     // Passages du résumé choisis par le test ; chaque fichier est le clip de test, posé à 370 s de session.
     if (options.passages) {
