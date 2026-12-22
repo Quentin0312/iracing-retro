@@ -274,10 +274,11 @@ def test_essai_court():
 
 
 def test_temps_frais_ignore_la_valeur_d_avant_le_saut():
+    from iretro.scan_replay import attendre_temps_frais
     # 491 (périmé) puis la lecture repart de 0 s
     lectures = iter([491.0, 491.0, 0.0, 0.0, 0.016, 0.033, 0.05, 0.066])
     horloge = iter(range(1000))
-    t = ce.attendre_temps_frais(lambda: next(lectures), horloge=lambda: next(horloge), dormir=lambda s: None)
+    t = attendre_temps_frais(lambda: next(lectures), horloge=lambda: next(horloge), dormir=lambda s: None)
     assert t == 0.033
 
 

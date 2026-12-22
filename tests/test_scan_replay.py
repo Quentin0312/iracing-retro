@@ -26,16 +26,23 @@ class FauxTemps:
 
 class FauxReplay:
     """Un replay qui n'a que les temps de session de `debut` à `fin` ; le premier saut est ignoré s'il
-    est demandé trop tôt (`sauts_ignores`), comme juste après le chargement."""
+    est demandé trop tôt (`sauts_ignores`), comme juste après le chargement. En pause sur la première
+    image, et un instant après le départ de la lecture, le temps affiché est `faux_temps` (iRacing, vu
+    le 19/12 et le 22/12 : 491,08 s pour une course lue depuis 1,4 s)."""
     var_headers_names = ["SessionTime", "SessionNum"]
 
-    def __init__(self, horloge, debut, fin, avant=0.0, sauts_ignores=0, bloque=False):
+    def __init__(self, horloge, debut, fin, avant=0.0, sauts_ignores=0, bloque=False, faux_temps=None, latence=0.1):
         self.h, self.debut, self.fin = horloge, debut, fin
         self.ignores, self.bloque = sauts_ignores, bloque
+        self.faux_temps, self.latence = faux_temps, latence
         self.base, self.depuis, self.vitesse = avant, horloge.t, 0
 
     def _pos(self):
         return min(self.fin, self.base + (0 if self.bloque else self.vitesse * (self.h.t - self.depuis)))
+
+    def _affiche(self):
+        fige = self.vitesse == 0 or self.h.t - self.depuis < self.latence
+        return self.faux_temps if self.faux_temps and self.base == self.debut and fige else self._pos()
 
     def replay_set_play_speed(self, v):
         self.base, self.depuis, self.vitesse = self._pos(), self.h.t, v
@@ -53,7 +60,7 @@ class FauxReplay:
         pass
 
     def __getitem__(self, nom):
-        return {"SessionTime": self._pos(), "SessionNum": 0, "ReplayFrameNumEnd": 100}.get(nom)
+        return {"SessionTime": self._affiche(), "SessionNum": 0, "ReplayFrameNumEnd": 100}.get(nom)
 
 
 @pytest.fixture()
@@ -74,10 +81,19 @@ def temps_lus(path):
         return [d["SessionTime"] for d in map(json.loads, f) if d["type"] == "s"]
 
 
-@pytest.mark.parametrize("debut", [0.0, 491.0])
+@pytest.mark.parametrize("debut", [0.0, 300.0])      # course entière, ou seulement sa fin enregistrée
 def test_lit_toute_la_course_enregistree(horloge, tmp_path, debut):
     lus = temps_lus(scan_replay.scan(FauxReplay(horloge, debut, 900.0), tmp_path / "t.gz", say=lambda *a: None))
     assert lus[0] == pytest.approx(debut, abs=1) and lus[-1] == 900.0
+
+
+@pytest.mark.parametrize("latence", [0.0, 0.1, 0.5])
+def test_le_faux_temps_affiche_en_pause_n_est_ni_le_debut_ni_une_image(horloge, tmp_path, latence):
+    dit = []
+    ir = FauxReplay(horloge, 1.4, 900.0, faux_temps=491.08, latence=latence)
+    lus = temps_lus(scan_replay.scan(ir, tmp_path / "t.gz", say=dit.append))
+    assert lus[0] < 12 and lus == sorted(lus) and 491.08 not in lus and lus[-1] == 900.0
+    assert not any("ne commence qu'à" in d for d in dit)
 
 
 def test_l_image_d_avant_le_saut_n_est_pas_prise_pour_le_debut(horloge, tmp_path):
@@ -89,7 +105,6 @@ def test_l_image_d_avant_le_saut_n_est_pas_prise_pour_le_debut(horloge, tmp_path
 def test_un_replay_illisible_est_une_erreur_claire_pas_une_trace_vide(horloge, tmp_path, monkeypatch):
     ir = FauxReplay(horloge, 0.0, 900.0, avant=700.0, bloque=True)
     monkeypatch.setattr(scan_replay, "seek", lambda *a, **k: True)      # le saut est cru fait
-    monkeypatch.setattr(scan_replay, "recording_start", lambda *a: 0.0)
     with pytest.raises(RuntimeError, match="aucune image"):
         scan_replay.scan(ir, tmp_path / "t.gz", say=lambda *a: None)
     assert not list(tmp_path.iterdir())

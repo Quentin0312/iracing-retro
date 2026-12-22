@@ -71,7 +71,7 @@ class Simulateur:
 def filmer(tmp_path, monkeypatch):
     temps = Temps()
     monkeypatch.setattr(ce, "time", temps)
-    monkeypatch.setattr(ce, "attendre_temps_frais", lambda lire: lire())      # sinon à l'horloge réelle
+    monkeypatch.setattr("iretro.scan_replay.attendre_temps_frais", lambda lire: lire())      # sinon à l'horloge réelle
     monkeypatch.setattr(ce, "DATA_DIR", tmp_path)
     videos = tmp_path / "videos-iracing"
     videos.mkdir()

@@ -252,23 +252,6 @@ def choisir_camera(voulue: str, groupes: dict[str, int]) -> str | None:
     return next((g for g in groupes if not is_forbidden(g)), None)
 
 
-def attendre_temps_frais(lire, delai_s: float = 15.0, pas_s: float = 0.05, horloge=time.time, dormir=time.sleep) -> float | None:
-    """Attend que le temps de session avance à vitesse normale : trois lectures
-    successives qui changent, chaque écart entre 0 et 1 s. Renvoie la dernière
-    valeur (None si rien de cohérent avant le délai)."""
-    fin = horloge() + delai_s
-    vals = []
-    while horloge() < fin:
-        t = lire()
-        if t is not None and (not vals or t != vals[-1]):
-            vals.append(t)
-            vals = vals[-3:]
-            if len(vals) == 3 and all(0 < b - a < 1.0 for a, b in zip(vals, vals[1:])):
-                return t
-        dormir(pas_s)
-    return vals[-1] if vals else None
-
-
 # ---------- iRacing ----------
 def capture_ratee(m: dict | None, essai: bool = False) -> bool:
     """La course entière est à refilmer : rien de filmé, ou capture coupée (simulateur perdu,
@@ -298,7 +281,7 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
     from .enregistreur_son import DureeInconnue, Enregistreur, duree_video, remettre_son
     from .synchro import trouver_coupe_vers
     from .iracing.videos import discard_interrupted_capture, new_files, snapshot, wait_new_file
-    from .scan_replay import race_session_num, seek
+    from .scan_replay import attendre_temps_frais, race_session_num, seek
     from .common import player_car
 
     marge_s = config().capture.marge_apres_damier_s if marge_s is None else marge_s
