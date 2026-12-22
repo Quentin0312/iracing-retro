@@ -16,6 +16,10 @@ Entrées :
 Sortie : plan.json au format de docs/format-montage.md, une entrée par clip,
 dans l'ordre de la course. Un clip absent est sauté avec un avertissement.
 
+moments.json date de la capture : quand la trace de la course est à côté, les textes, les places et
+les écarts affichés sont recalculés avec la détection actuelle (`actualiser`). Les clips et leurs
+caméras restent ceux qui ont été filmés ; moments.json n'est pas modifié.
+
 Usage : python -m iretro.plan_montage moments.json [CLIPS] [-o plan.json] [--monter]
 (le manifeste de la course entière est cherché dans le dossier de moments.json).
 --monter fait la vidéo des moments à la demande (décision de Quentin du 20/12 : plus
@@ -26,7 +30,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from .formats import MONTAGE_PLAN, clip_captures
+from .formats import MONTAGE_PLAN, TRACE, clip_captures
 
 # Types de la détection vers types du montage (même vocabulaire, sauf ceux-ci).
 TYPES = {"depassement_gagne": "depassement_fait", "depassement_perdu": "depassement_subi", "erreur": "sortie_piste"}
@@ -66,6 +70,33 @@ def _donnees(clip: dict, moments: list[dict]) -> list[dict]:
     return [{k: v for k, v in d.items() if v is not None} for d in res]
 
 
+def _note(m: dict) -> str:
+    """Ce que le titre du bandeau et l'encadré (place, tour, écarts) ne disent pas déjà, en aussi peu
+    de texte que possible (règle n° 1 de l'écran) ; rien si tout y est."""
+    details = m.get("details") or {}
+    opponent = (m.get("opponent") or {}).get("name") or ""
+    kind = m.get("type")
+    if kind == "depart":
+        return ""
+    if kind in ("incident", "sortie_piste", "erreur"):
+        parts = []
+        if details.get("temps_perdu_s", 0) >= 0.05:
+            parts.append(f"+{details['temps_perdu_s']:.1f} s".replace(".", ","))
+        if details.get("points"):
+            parts.append(f"+{details['points']}x")
+        tags = m.get("tags") or []
+        if "choc_avec_degats" in tags:
+            parts.append("Dégâts")
+        if "contact_probable" in tags and opponent:
+            parts.append(f"Contact {opponent}")
+        return " · ".join(parts)
+    if kind == "arrivee" and "ecart_s" in details and opponent:
+        # comme l'encadré des écarts : « Derrière » = la voiture qui est derrière moi
+        side = "Derrière" if details.get("devant") else "Devant"
+        return f"{side} {opponent}  " + f"{details['ecart_s']:.3f} s".replace(".", ",")
+    return opponent
+
+
 def _ralentis(clip: dict, debut: float, fin: float) -> list[dict]:
     res = []
     for r in sorted(clip.get("slow_motion", []) or [], key=lambda r: r["from_s"]):
@@ -93,6 +124,31 @@ def _dans_la_course(course_entiere: dict | None, racine: Path | None, debut: flo
     if not f.exists():
         return None, None, debut, fin
     return f, p["debut_s"], p["start_s"], p["end_s"]
+
+
+def actualiser(detection: dict, dossier_course: Path) -> tuple[dict, list[str]]:
+    """moments.json avec les textes, les places et les écarts de la détection actuelle : mêmes clips,
+    mêmes caméras, mêmes identifiants. Un moment que la détection ne trouve plus perd son bandeau, son
+    clip reste. Sans la trace de la course, moments.json est repris tel quel, avec un avertissement.
+    Rien n'est écrit."""
+    from . import events
+    from .course_data import merge_moments
+    from .events import find_race
+    from .highlights import detect, overlay
+    from .trace import load
+
+    trace_file = TRACE.path(dossier_course)
+    if not trace_file.exists():
+        return detection, [f"trace absente ({trace_file}) : textes et places repris de la capture"]
+    trace = load(trace_file)
+    full = detect(trace, events=events.for_moments(dossier_course, trace))
+    moments, _ = merge_moments(detection, full)
+    moments = [m for m in moments if m["retenu"]]
+    found = {m["id"] for m in moments}
+    race = find_race(trace)
+    clips = [{**c, "moments": [i for i in c.get("moments", []) if i in found],
+              "overlay": overlay(trace, race, c["start_s"], c["end_s"])} for c in detection.get("clips", [])]
+    return {**detection, "race": full["race"], "moments": moments, "clips": clips}, []
 
 
 def construire(detection: dict, dossier_clips: Path, course_entiere: dict | None = None,
@@ -130,14 +186,15 @@ def construire(detection: dict, dossier_clips: Path, course_entiere: dict | None
                 labels.append(m["label"])
         entrees.append({
             "type": TYPES.get(meilleur.get("type", ""), meilleur.get("type", "")),
-            "titre": " · ".join(labels) or clip["id"],
+            "titre": " · ".join(labels) or "Passage",
             "clip": str(fichier.resolve()),
             "clip_debut_session_s": clip_t0,
             "debut_s": max(debut, clip_t0),
             "fin_s": fin,
             "ralentis": _ralentis(clip, max(debut, clip_t0), fin),
+            # sans moment (plus détecté) : un bandeau vide, pour que « Passage » ne s'affiche pas
             "bandeaux": [{"t": max(m["start_s"], debut), "titre": m.get("label") or m.get("type", ""),
-                          "note": m.get("description", "")} for m in moments],
+                          "note": _note(m)} for m in moments] or [{"t": debut, "titre": " "}],
             "donnees": _donnees(clip, moments),
             "source": {"clip": clip["id"], "moments": [m["id"] for m in moments]},
         })
@@ -163,8 +220,9 @@ def main():
     a.clips = a.clips or a.detection.parent / "clips"
     from .common import DATA_DIR
     from .formats import FULL_RACE, MOMENTS
-    plan, avert = construire(MOMENTS.load(a.detection), a.clips, FULL_RACE.read(a.detection.parent), DATA_DIR)
-    for w in avert:
+    detection, stale = actualiser(MOMENTS.load(a.detection), a.detection.parent)
+    plan, avert = construire(detection, a.clips, FULL_RACE.read(a.detection.parent), DATA_DIR)
+    for w in stale + avert:
         print(f"Attention : {w}")
     if not plan["moments"]:
         raise SystemExit("Aucun clip trouvé : rien à monter.")
