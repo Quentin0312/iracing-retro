@@ -302,8 +302,16 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         limite = (bandeaux[i + 1]["t"] - debut) if i + 1 < len(bandeaux) else duree
         ajout("Titre", a, min(a + DUREE_TITRE_S, limite), r"{\fad(250,400)}" + _txt(b["titre"]))
         if b.get("note"):
-            ajout("Note", a + 0.3, min(a + DUREE_TITRE_S + 2.0, limite),
-                  r"{\fad(250,400)}" + _temps_perdu_en_rouge(_txt(b["note"])))
+            debut_note, fin_note = a + 0.3, min(a + DUREE_TITRE_S + 2.0, limite)
+            note = _txt(b["note"])
+            rouge = _temps_perdu_en_rouge(note)
+            if rouge == note:
+                ajout("Note", debut_note, fin_note, r"{\fad(250,400)}" + note)
+            else:
+                # libass dessine un fond par morceau de couleur, et les fonds se chevauchent : le
+                # fond vient de la ligne entière (texte invisible), le texte en couleur par-dessus
+                ajout("Note", debut_note, fin_note, r"{\fad(250,400)\1a&HFF&}" + note)
+                ajout("Note", debut_note, fin_note, r"{\fad(250,400)\3a&HFF&\4a&HFF&}" + rouge, couche=1)
 
     for r in m.ralentis:
         a, b = max(r.debut_s, debut) - debut, min(r.fin_s, fin) - debut

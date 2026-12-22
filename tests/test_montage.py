@@ -79,8 +79,9 @@ class TestFlashPosition(unittest.TestCase):
 class TestTempsPerdu(unittest.TestCase):
     def test_en_rouge_dans_la_note(self):
         m = moment(note="Incident, tour 7 : +12,4 s, +4x.")
-        (note,) = [l for l in montage.generer_ass(m, 102.0, 112.0, 12).splitlines() if ",Note," in l]
-        self.assertIn(r"{\c&H006B6BFF&}+12,4 s{\c}, +4x.", note)
+        fond, texte = [l for l in montage.generer_ass(m, 102.0, 112.0, 12).splitlines() if ",Note," in l]
+        self.assertNotIn(r"\c&H", fond)   # un seul fond, d'un seul tenant
+        self.assertIn(r"{\c&H006B6BFF&}+12,4 s{\c}, +4x.", texte)
 
 
 class TestPlan(unittest.TestCase):
