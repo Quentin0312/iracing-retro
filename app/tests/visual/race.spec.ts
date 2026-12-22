@@ -152,7 +152,7 @@ test('un clic sur un moment lance sa vidéo, et la page suit la vidéo', async (
 test('seule la vidéo qui existe est proposée', async ({ page }) => {
   await openRace(page, { video: true });
   await expect(page.locator('video')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Course entière' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Vidéo :/ })).toHaveCount(0);
 });
 
 test('sans aucune vidéo, la page le dit sans grand cadre vide', async ({ page }) => {
@@ -191,7 +191,7 @@ test('un clic là où le résumé n’a pas de clip passe en course entière', a
   if (!curve || !mark) throw new Error('frise absente');
   // La frise compte 1 px par seconde : 381,1 s est au centre de la marque, 310 s est 71 px plus à gauche.
   await page.mouse.click(mark.x + mark.width / 2 - 71, curve.y + curve.height - 4);
-  await expect(page.getByRole('button', { name: 'Course entière', pressed: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Vidéo : Course entière' })).toBeVisible();
   await expect(page.locator('video')).toHaveAttribute('src', /course_entiere\.webm$/);
   await expect.poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => 300 + video.currentTime)).toBeGreaterThan(308);
 });
@@ -294,7 +294,8 @@ test('résumé et course entière dans le même fichier : changer de vidéo gard
   const video = page.locator('video');
   await frise(page).getByRole('button', { name: /^J’évite l’incident de Gonçalo Ferreira Costa/ }).click();
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(6.5);
-  await page.getByRole('button', { name: 'Course entière' }).click();
+  await page.getByRole('button', { name: 'Vidéo : Résumé' }).click();
+  await page.getByRole('button', { name: 'Course entière', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Lecture', exact: true })).toBeVisible();
   expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
   expect(await video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(6.5);
@@ -333,3 +334,143 @@ test('un clic sur Lecture pendant le chargement de la vidéo est gardé', async 
   const video = page.locator('video');
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => (v.paused ? 0 : v.currentTime))).toBeGreaterThan(2.2);
 });
+
+const videoState = (page: Page) =>
+  page.locator('video').evaluate((v: HTMLVideoElement) => ({ t: v.currentTime, paused: v.paused, rate: v.playbackRate, volume: v.volume, muted: v.muted }));
+
+/** Attend que le clip de test soit chargé, en pause au début du résumé (372 s de session, 2 s du fichier). */
+const loaded = (page: Page) => expect.poll(async () => (await videoState(page)).t).toBeGreaterThan(0.5);
+
+test('clavier : espace pour lecture et pause, flèches de 5 s, depuis la page aussi', async ({ page }) => {
+  await openRace(page, { video: true });
+  await loaded(page);
+  const start = (await videoState(page)).t;
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await videoState(page)).t).toBeCloseTo(start + 5, 1);
+  expect((await videoState(page)).paused).toBe(true);
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(async () => (await videoState(page)).t).toBeCloseTo(start, 1);
+  await page.keyboard.press(' ');
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  // Après un clic sur un moment de la frise, l'espace met en pause au lieu de relancer le moment.
+  await frise(page).getByRole('button', { name: /^J’évite l’incident de Gonçalo Ferreira Costa/ }).click();
+  await expect.poll(async () => (await videoState(page)).paused).toBe(false);
+  await page.keyboard.press(' ');
+  await expect.poll(async () => (await videoState(page)).paused).toBe(true);
+});
+
+test('clavier : un bouton atteint avec Tab garde l’espace, et la liste des courses ses touches', async ({ page }) => {
+  await openRace(page, { video: true });
+  await loaded(page);
+  const toggle = page.getByRole('button', { name: 'Mes moments sur la vidéo' });
+  await page.getByRole('slider', { name: 'Avancer dans la vidéo' }).focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press(' ');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  expect((await videoState(page)).paused).toBe(true);
+  const before = (await videoState(page)).t;
+  await page.getByRole('combobox', { name: 'Course' }).focus();
+  await page.keyboard.press('ArrowRight');
+  expect((await videoState(page)).t).toBeCloseTo(before, 2);
+});
+
+test('clavier : le volume réglé à la souris rend les flèches, et une vidéo hors de l’écran ne répond pas', async ({ page }) => {
+  await openRace(page, { video: true });
+  await loaded(page);
+  const start = (await videoState(page)).t;
+  await page.getByRole('button', { name: 'Couper le son de la vidéo' }).hover();
+  await page.getByRole('slider', { name: 'Volume' }).click();
+  // La souris partie, le curseur se replie, même après un clic.
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole('slider', { name: 'Volume' })).toBeHidden();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await videoState(page)).t).toBeCloseTo(start + 5, 1);
+  await page.getByRole('heading', { name: 'Face aux autres pilotes de la course' }).click();
+  await page.keyboard.press(' ');
+  await page.keyboard.press('ArrowLeft');
+  expect(await videoState(page)).toMatchObject({ paused: true });
+  expect((await videoState(page)).t).toBeCloseTo(start + 5, 1);
+});
+
+test('vitesse et volume : appliqués à la vidéo, le volume retenu', async ({ page }) => {
+  await openRace(page, { video: true });
+  await loaded(page);
+  // La liste des vitesses s'ouvre au clic et se referme après le choix, ou avec Échap.
+  const speeds = page.getByRole('group', { name: 'Vitesse de lecture' });
+  await expect(speeds).toHaveCount(0);
+  await page.getByRole('button', { name: /^Vitesse de lecture/ }).click();
+  await speeds.getByRole('button', { name: 'x0,5' }).click();
+  await expect(speeds).toHaveCount(0);
+  expect((await videoState(page)).rate).toBe(0.5);
+  await page.getByRole('button', { name: /^Vitesse de lecture : x0,5/ }).click();
+  await page.keyboard.press('Escape');
+  await expect(speeds).toHaveCount(0);
+  // Le volume ne s'affiche qu'au survol de son icône.
+  await expect(page.getByRole('slider', { name: 'Volume' })).toBeHidden();
+  await page.getByRole('button', { name: 'Couper le son de la vidéo' }).hover();
+  await page.getByRole('slider', { name: 'Volume' }).fill('40');
+  expect((await videoState(page)).volume).toBeCloseTo(0.4, 2);
+  await page.getByRole('button', { name: 'Couper le son de la vidéo' }).click();
+  expect((await videoState(page)).muted).toBe(true);
+  await page.reload();
+  await loaded(page);
+  expect(await videoState(page)).toMatchObject({ rate: 1, muted: true });
+  await page.getByRole('button', { name: 'Couper le son de la vidéo' }).click();
+  expect((await videoState(page)).volume).toBeCloseTo(0.4, 2);
+});
+
+test('image par image en pause, et d’un passage à l’autre', async ({ page }) => {
+  await openRace(page, { video: true, passages: [{ file: 'prise.webm', from: 371, to: 373 }, { file: 'prise.webm', from: 376, to: 380 }] });
+  await expect.poll(async () => (await videoState(page)).t).toBeCloseTo(1, 1);
+  const next = page.getByRole('button', { name: 'Image suivante' });
+  const previous = page.getByRole('button', { name: 'Image précédente' });
+  const start = (await videoState(page)).t;
+  await next.click();
+  await next.click();
+  await expect.poll(async () => Math.floor((await videoState(page)).t * 60)).toBe(Math.floor(start * 60 + 0.01) + 2);
+  // Avant la première image du second passage, on revient à la fin du premier.
+  await page.getByRole('slider', { name: 'Avancer dans la vidéo' }).fill('2');
+  await expect.poll(async () => (await videoState(page)).t).toBeCloseTo(6, 1);
+  await previous.click();
+  await expect.poll(async () => (await videoState(page)).t).toBeLessThan(3);
+  expect((await videoState(page)).paused).toBe(true);
+  // Pendant la lecture, un pas d'une image met en pause.
+  await page.getByRole('button', { name: 'Lecture', exact: true }).click();
+  await next.click();
+  await expect.poll(async () => (await videoState(page)).paused).toBe(true);
+});
+
+test('une seule rangée ; les moments et les images autour de Lecture', async ({ page }) => {
+  await openRace(page, { video: true });
+  const middles = await page.locator('[data-video-player] > div').last().locator(':scope > *').evaluateAll((nodes) =>
+    nodes.map((n) => Math.round(n.getBoundingClientRect().y + n.getBoundingClientRect().height / 2)),
+  );
+  expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(2);
+  const around = await page.locator('[data-video-player] > div').last().locator(':scope > :first-child button').evaluateAll((nodes) =>
+    nodes.map((n) => n.getAttribute('aria-label')),
+  );
+  expect(around).toEqual(['Moment précédent', 'Image précédente', 'Lecture', 'Image suivante', 'Moment suivant']);
+});
+
+test('moment suivant, parmi ceux de la vidéo', async ({ page }) => {
+  await openRace(page, { video: true });
+  await loaded(page);
+  await expect(page.getByRole('button', { name: 'Moment précédent' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Moment suivant' }).click();
+  await expect.poll(async () => (await videoState(page)).paused).toBe(false);
+  await expect(page.getByText('J’évite l’incident de Gonçalo Ferreira Costa, P3 à P2', { exact: true })).toBeVisible({ timeout: 10_000 });
+});
+
+test('clavier : les touches image par image', async ({ page }) => {
+  await openRace(page, { video: true });
+  await loaded(page);
+  const frame = async () => Math.floor((await videoState(page)).t * 60);
+  const start = await frame();
+  await page.keyboard.press(';');
+  await expect.poll(frame).toBe(start + 1);
+  await page.keyboard.press(',');
+  await expect.poll(frame).toBe(start);
+});
+

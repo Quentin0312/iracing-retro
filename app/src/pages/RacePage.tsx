@@ -22,10 +22,10 @@ import {
   Section,
   Stat,
   StatRow,
-  SegmentedControl,
   Select,
   Stack,
   TrackMap,
+  VideoMenu,
   VideoOverlay,
   VideoPlayer,
   type Column,
@@ -465,7 +465,7 @@ function RaceView({
                 controls={
                   // Le choix n'apparaît que si les deux vidéos existent.
                   summary.length > 0 && full.length > 0 ? (
-                    <SegmentedControl label="Vidéo" options={VIDEO_MODES} value={mode} onChange={setMode} />
+                    <VideoMenu label="Vidéo" options={VIDEO_MODES} value={mode} onChange={setMode} />
                   ) : undefined
                 }
                 overlay={

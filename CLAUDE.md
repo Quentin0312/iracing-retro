@@ -99,7 +99,7 @@ En attendant, chaque besoin a un seul endroit :
 | Processus d'iRacing, fermeture | `fermeture.py` |
 | Fenêtres de l'appli iRacing hors de l'écran de Quentin (garde, position d'origine remise) | `fenetres_ui.py` |
 | Son d'iRacing capturé sans passer par les enceintes (VB-CABLE, sortie par application) | `son_capture.py` ; routage Windows : `routage_audio.py` ; enregistrement et recalage : `enregistreur_son.py`, `synchro.py` |
-| Remise garantie d'un réglage changé le temps d'un traitement (gardien détaché, RunOnce) | `filet.py` |
+| Remise garantie d'un réglage changé le temps d'un traitement (gardien détaché, RunOnce) ; démarrer un programme qui survit à son lanceur | `filet.py` (`demarrer_detache`) |
 | Lecture du replay en accéléré vers la trace | `scan_replay.py` ; lecture de la trace : `trace.py` |
 | Place en course, voisines au classement, arrivée figée (seule définition : trace, vue d'une course, montage) | `trace.py` (`Standing`), par `Race.standing` dans la détection |
 | Événements de ma course (dépassements, batailles, incidents, pression…) : seul endroit qui les détecte | `events/` → `events.json` (`detect_events`, `events.gaps`) ; conception : https://claude.ai/artifact/UbvuokvqX7QCkfACwhi6RM ; règles et seuils : tableau des événements détectés (Références) |
@@ -142,6 +142,10 @@ En attendant, chaque besoin a un seul endroit :
   lancée par le Python de l'appli (`planification.lot_command`). Une session de Claude lancée
   depuis l'appli Claude sur le PC voit ses nouveaux fichiers d'AppData redirigés vers une copie
   privée à l'appli (empaquetage MSIX) : ne rien y créer à la main ; `config.py` le détecte.
+  Une telle session lance le lot avec `python -m iretro.lot --detache …`, jamais comme son
+  sous-processus : à sa fin (ou à une mise à jour de l'appli Claude), elle le tuerait avec tout
+  ce qu'il a lancé, en pleine capture (lot du 21/12). Un lot mort en route est remis en ordre et
+  repris par le lot suivant ; une étape sans signe de vie est arrêtée par le chien de garde du lot.
 - **Données brutes séparées de la présentation.** Les vidéos sont gardées brutes, sans overlay ;
   l'overlay est dessiné par l'appli (ou incrusté seulement dans la rétrospective finale).
   Garder le projet propre, avec du bon sens : ne rien laisser traîner (déchets, essais, doublons,
