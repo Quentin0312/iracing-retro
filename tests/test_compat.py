@@ -272,7 +272,7 @@ def test_version_dans_chaque_fichier(tmp_path):
     folder, moments = make_course(tmp_path, transform=both)
     assert moments["iracing"]["version"] == VERSION_IR                    # moments.json
     c = course_data.extraire(folder, say=quiet)
-    assert c["version"] == "1.4"
+    assert c["version"] == "1.5"
     assert c["iracing"] == {"version": VERSION_IR, "source": "WeekendInfo", "build": "Release", "sdk": 2}
     assert c["session"]["version_simulateur"] == VERSION_IR              # champ 1.0 gardé
     assert course_data.load_positions(folder)["iracing"]["version"] == VERSION_IR
