@@ -243,18 +243,57 @@ def follow_player(ir, player: dict, say=print) -> None:
         say(f"  caméra non calée sur ma voiture : {e}")
 
 
-def incident_markers(ir, sn: int, say=print, limit: int = 200) -> list[tuple[float, int | None]]:
+MARKER_LEAD_S = 5.0            # iRacing pose le replay environ 5 s avant l'incident (3 courses, 22/12)
+MARKER_WAIT_S = 4.0            # au-delà, le saut n'a mené nulle part : plus d'incident
+
+
+def _place(ir) -> tuple[int | None, float | None, int | None, int | None]:
+    """Où le replay est posé : (image, temps de session, session, voiture suivie par la caméra)."""
+    ir.freeze_var_buffer_latest()
+    try:
+        return ir["ReplayFrameNum"], ir["SessionTime"], ir["SessionNum"], ir["CamCarIdx"]
+    finally:
+        ir.unfreeze_var_buffer_latest()
+
+
+def _next_incident(ir, here: tuple) -> tuple | None:
+    """Saute à l'incident suivant et attend d'y être posé : l'image ou la voiture a changé, puis ne bouge
+    plus. None si rien n'a changé : il n'y en a plus."""
     import irsdk
-    seek(ir, sn, 0)
+    ir.replay_search(irsdk.RpySrchMode.next_incident)
+    deadline = time.time() + MARKER_WAIT_S
+    last, same = None, 0
+    while time.time() < deadline:
+        time.sleep(0.25)
+        place = _place(ir)
+        same = same + 1 if place == last else 0
+        last = place
+        if same >= 2 and (place[0], place[3]) != (here[0], here[3]):
+            return place
+    return None
+
+
+def incident_markers(ir, sn: int, say=print, limit: int = 400) -> list[tuple[float, int | None]]:
+    """Les incidents qu'iRacing a inscrits dans le replay de la course : (temps de session, voiture).
+
+    L'avancée se juge à l'image et à la voiture, jamais au temps : en pause sur la première image, le temps
+    affiché est faux (`recording_start`), et deux voitures qui se touchent peuvent avoir le même.
+
+    Vu sur 3 vraies courses (22/12) : la caméra passe bien sur la voiture concernée ; une même perte de
+    contrôle peut donner deux ou trois marqueurs, à 5 s d'écart ; ce sont des contacts et des pertes de
+    contrôle, jamais une simple roue dehors, et il en manque un tiers. Aucun des miens n'y figure : ils ne
+    disent rien de mes contacts."""
+    recording_start(ir, sn)
+    here = _place(ir)
     found = []
-    for _ in range(limit):
-        before = ir["SessionTime"]
-        ir.replay_search(irsdk.RpySrchMode.next_incident)
-        time.sleep(1.5)
-        t, num = ir["SessionTime"], ir["SessionNum"]
-        if t is None or num != sn or (before is not None and t <= before + 0.05):
+    while len(found) < limit:
+        place = _next_incident(ir, here)
+        if place is None or place[2] != sn or place[1] is None:
             break
-        found.append((round(t, 2), ir["CamCarIdx"]))
+        if found and None not in (place[0], here[0]) and place[0] < here[0]:
+            break       # revenu en arrière : le tour des incidents est fait
+        found.append((round(place[1] + MARKER_LEAD_S, 2), place[3]))
+        here = place
     say(f"{len(found)} marqueurs d'incident.")
     return found
 
