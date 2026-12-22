@@ -28,6 +28,7 @@ import {
   VideoMenu,
   VideoOverlay,
   VideoPlayer,
+  Weather,
   type Column,
   type LegendItem,
   type TimelineItem,
@@ -70,6 +71,9 @@ import {
 } from '@/lib/race';
 
 type VideoMode = 'summary' | 'full';
+
+const WEATHER_INFO =
+  'Températures : moyenne pendant la course (pour l’air, à défaut la valeur annoncée). Vent : celui qu’iRacing annonce pour la course ; la flèche montre où il va, le nord en haut comme sur la carte.';
 
 const VIDEO_MODES = [
   { id: 'summary', label: 'Résumé' },
@@ -483,17 +487,24 @@ function RaceView({
         }
         aside={
           <>
-            <Card title="Position sur le circuit" action={race.map ? <Legend items={MAP_LEGEND} label="Légende de la carte" /> : undefined}>
-              {race.map ? (
-                <TrackMap
-                  points={race.map.points}
-                  sectors={race.map.sectors}
-                  cars={cars}
-                  label={`Carte du circuit${state?.position != null ? `, ma voiture en ${formatPosition(state.position)}` : ''}`}
-                />
-              ) : (
-                <EmptyState title="Le tracé de ce circuit n’a pas pu être dessiné pour cette course." />
-              )}
+            <Card
+              title="Position sur le circuit"
+              {...(race.weather ? { info: WEATHER_INFO } : {})}
+              action={race.map ? <Legend items={MAP_LEGEND} label="Légende de la carte" /> : undefined}
+            >
+              <Stack>
+                {race.weather && <Weather weather={race.weather} />}
+                {race.map ? (
+                  <TrackMap
+                    points={race.map.points}
+                    sectors={race.map.sectors}
+                    cars={cars}
+                    label={`Carte du circuit${state?.position != null ? `, ma voiture en ${formatPosition(state.position)}` : ''}`}
+                  />
+                ) : (
+                  <EmptyState title="Le tracé de ce circuit n’a pas pu être dessiné pour cette course." />
+                )}
+              </Stack>
             </Card>
           </>
         }

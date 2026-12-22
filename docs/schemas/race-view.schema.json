@@ -735,6 +735,59 @@
       ],
       "additionalProperties": false
     },
+    "weather": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "air_c": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "moyenne pendant la course, à défaut la valeur annoncée"
+            },
+            "track_c": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "moyenne de la piste pendant la course"
+            },
+            "wind_kmh": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "wind_from_deg": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "d'où vient le vent, degrés depuis le nord, sens horaire"
+            },
+            "rain_pct": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "air_c",
+            "track_c",
+            "wind_kmh",
+            "wind_from_deg",
+            "rain_pct"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
     "winner": {
       "anyOf": [
         {
@@ -847,6 +900,7 @@
     "level",
     "corners",
     "field",
-    "winner"
+    "winner",
+    "weather"
   ]
 }
