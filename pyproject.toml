@@ -23,9 +23,22 @@ line-length = 130
 # Le style (longueur de ligne, ordre des imports) n'est pas imposé pour ne pas créer
 # de conflits avec les branches en cours ; à durcir lors du rangement en briques.
 select = ["F", "E", "W", "B"]
+extend-select = [
+    "PLW1514",   # texte lu ou écrit sans encoding : passe sous Linux, casse sous Windows
+    "TID251",    # appels interdits dans les tests (plus bas)
+]
+preview = true                  # PLW1514 est encore une règle « preview » de ruff
+explicit-preview-rules = true   # et c'est la seule activée
 ignore = [
     "E501",   # longueur de ligne
     "E702",   # plusieurs instructions sur une ligne
     "E741",   # noms d'une lettre (l, I, O)
     "B905",   # zip() sans strict=
 ]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"time.time".msg = "Heure réelle dans un test : il casse à minuit ou d'une machine à l'autre. Prendre une heure fixe ; si seul un âge de fichier compte, # noqa: TID251"
+
+[tool.ruff.lint.per-file-ignores]
+"iretro/**" = ["TID251"]
+"installer/**" = ["TID251"]
