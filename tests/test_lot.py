@@ -412,9 +412,108 @@ def test_compressee_corrompue_n_est_ni_reprise_ni_ecrasee(tmp_path):
     src = tmp_path / "course_entiere.mp4"
     src.write_bytes(b"x")
     (tmp_path / "course_entiere-hevc.mp4").write_bytes(b"corrompu")
-    dest = co.compresser_fichier(src, Outils(), False, False, say=lambda m: None)
+    dest = co.compresser_fichier(src, Outils(), False, say=lambda m: None)
     assert dest.name == "course_entiere-hevc-2.mp4"
     assert (tmp_path / "course_entiere-hevc.mp4").read_bytes() == b"corrompu"
+
+
+class OutilsFactices:
+    """Compression sans ffmpeg : toute vidéo dure 10 s."""
+    ffmpeg = "ffmpeg"
+
+    def sonder(self, p):
+        return {"duree": 10.0}
+
+    def lancer(self, args, **k):
+        Path(args[-1]).write_bytes(b"hevc")
+
+
+def _course_a_compresser(tmp_path, monkeypatch):
+    from iretro import compression as co
+    monkeypatch.setattr(co, "_nvenc_hevc", lambda ffmpeg: False)
+    d = tmp_path / "courses" / "c"
+    d.mkdir(parents=True)
+    (d / "course_entiere.mp4").write_bytes(b"originale")
+    seg = [{"fichier": "courses/c/course_entiere.mp4", "debut_s": 0.0, "fin_s": 10.0}]
+    (d / "course_entiere.json").write_text(json.dumps(ce.manifeste(seg, "Chase", "10", 2)), encoding="utf-8")
+    return co, d
+
+
+def _segment(d):
+    return json.loads((d / "course_entiere.json").read_text(encoding="utf-8"))["segments"][0]
+
+
+class Coupure(BaseException):
+    """Le programme s'arrête net (PC éteint, processus tué)."""
+
+
+@pytest.mark.parametrize("supprimee", [False, True], ids=["avant la suppression", "après"])
+def test_compression_coupee_autour_de_la_suppression_de_l_originale(tmp_path, monkeypatch, supprimee):
+    """Audit, défaut 6 : l'originale était supprimée avant la mise à jour du manifeste (course
+    refilmée pour rien), et une coupure juste avant la laissait pour toujours."""
+    co, d = _course_a_compresser(tmp_path, monkeypatch)
+    vraie = Path.unlink
+
+    def coupe(p, *a, **k):
+        if p.name != "course_entiere.mp4":
+            return vraie(p, *a, **k)
+        if supprimee:
+            vraie(p, *a, **k)
+        raise Coupure
+
+    with monkeypatch.context() as mp:
+        mp.setattr(Path, "unlink", coupe)
+        with pytest.raises(Coupure):
+            co.compresser_course(d, outils=OutilsFactices(), say=lambda m: None)
+    assert is_filmed(d)                      # le manifeste pointe déjà vers la version compressée
+    assert lot.a_compresser(d)               # le lot sait qu'il reste à finir
+    assert co.compresser_course(d, outils=OutilsFactices(), say=lambda m: None)
+    assert sorted(p.name for p in d.iterdir()) == ["course_entiere-hevc.mp4", "course_entiere.json"]
+    assert "original_to_delete" not in _segment(d) and not lot.a_compresser(d)
+
+
+def test_originale_impossible_a_supprimer_reste_a_faire(tmp_path, monkeypatch):
+    """Vidéo ouverte ailleurs (Windows) : la compression est à finir, puis l'est, ou l'originale
+    est gardée si on le demande entre-temps."""
+    co, d = _course_a_compresser(tmp_path, monkeypatch)
+    vraie = Path.unlink
+
+    def ouverte(p, *a, **k):
+        if p.name == "course_entiere.mp4":
+            raise PermissionError("utilisée par un autre programme")
+        return vraie(p, *a, **k)
+
+    with monkeypatch.context() as mp:
+        mp.setattr(Path, "unlink", ouverte)
+        assert not co.compresser_course(d, outils=OutilsFactices(), say=lambda m: None)
+    assert is_filmed(d) and lot.a_compresser(d)
+    assert co.compresser_course(d, remplacer=False, outils=OutilsFactices(), say=lambda m: None)
+    assert _segment(d)["original"] == "courses/c/course_entiere.mp4" and not lot.a_compresser(d)
+    assert (d / "course_entiere.mp4").exists()
+
+
+def test_compression_garde_une_nouvelle_capture_du_meme_nom(tmp_path, monkeypatch):
+    """Course refilmée avec une suppression encore notée : la nouvelle vidéo n'est pas supprimée."""
+    co, d = _course_a_compresser(tmp_path, monkeypatch)
+    hevc, neuve = d / "course_entiere-hevc.mp4", d / "course_entiere.mp4"
+    hevc.write_bytes(b"ancienne")
+    os.utime(hevc, (1000, 1000))
+    seg = [{"fichier": "courses/c/course_entiere-hevc.mp4", "debut_s": 0.0, "fin_s": 10.0,
+            "original_to_delete": "courses/c/course_entiere.mp4"}]
+    (d / "course_entiere.json").write_text(json.dumps(ce.manifeste(seg, "Chase", "10", 2)), encoding="utf-8")
+    assert co.compresser_course(d, outils=OutilsFactices(), say=lambda m: None)
+    assert neuve.exists() and "original_to_delete" not in _segment(d)
+
+
+def test_course_refilmee_ne_reprend_pas_l_ancienne_compressee(tmp_path, monkeypatch):
+    """Même durée qu'avant : l'ancienne version compressée n'est pas celle de la nouvelle capture."""
+    co, d = _course_a_compresser(tmp_path, monkeypatch)
+    ancienne = d / "course_entiere-hevc.mp4"
+    ancienne.write_bytes(b"ancienne")
+    os.utime(ancienne, (1000, 1000))
+    assert co.compresser_course(d, outils=OutilsFactices(), say=lambda m: None)
+    assert _segment(d)["fichier"] == "courses/c/course_entiere-hevc-2.mp4"
+    assert ancienne.read_bytes() == b"ancienne"
 
 
 def test_noter_avancement():

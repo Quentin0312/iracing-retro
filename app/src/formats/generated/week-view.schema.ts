@@ -28,5 +28,29 @@ export interface WeekViewDoc {
     points: number[][];
     [k: string]: unknown | undefined;
   };
+  /**
+   * La météo de chaque course de la semaine, par identifiant de course.
+   */
+  weather: {
+    [k: string]:
+      | null
+      | {
+          /**
+           * moyenne pendant la course, à défaut la valeur annoncée
+           */
+          air_c: number | null;
+          /**
+           * moyenne de la piste pendant la course
+           */
+          track_c: number | null;
+          wind_kmh: number | null;
+          /**
+           * d'où vient le vent, degrés depuis le nord, sens horaire
+           */
+          wind_from_deg: number | null;
+          rain_pct: number | null;
+        }
+      | undefined;
+  };
   [k: string]: unknown | undefined;
 }

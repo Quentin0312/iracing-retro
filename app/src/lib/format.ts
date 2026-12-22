@@ -33,6 +33,26 @@ export function formatSectorTime(seconds: number | null | undefined, digits: 1 |
   return lap.startsWith('0:') ? lap.slice(2).replace(/^0(?=\d\.)/, '') : lap;
 }
 
+/** Température : 20.1 → « 20° ». Le C ne dit rien de plus que le thermomètre ou la piste à côté. */
+export function formatTemperature(celsius: number | null | undefined): string {
+  if (celsius == null || !Number.isFinite(celsius)) return MISSING;
+  return `${Math.round(celsius)}°`;
+}
+
+/** Vitesse du vent : 18.4 → « 18 km/h ». */
+export function formatWindSpeed(kmh: number | null | undefined): string {
+  if (kmh == null || !Number.isFinite(kmh)) return MISSING;
+  return `${Math.round(kmh)}${NBSP}km/h`;
+}
+
+const WIND_TO = ['vers le nord', 'vers le nord-est', 'vers l’est', 'vers le sud-est', 'vers le sud', 'vers le sud-ouest', 'vers l’ouest', 'vers le nord-ouest'];
+
+/** Où va le vent, dans le sens de la flèche : venu de 303.7 degrés depuis le nord → « vers le sud-est ». */
+export function formatWindTo(fromDegrees: number | null | undefined): string {
+  if (fromDegrees == null || !Number.isFinite(fromDegrees)) return MISSING;
+  return WIND_TO[((Math.round((fromDegrees + 180) / 45) % 8) + 8) % 8] ?? MISSING;
+}
+
 /** Part d'un tout : 0.42 → « 42 % » (pour dire une part du tour, jamais un écart de temps). */
 export function formatPercent(share: number | null | undefined): string {
   if (share == null || !Number.isFinite(share)) return MISSING;

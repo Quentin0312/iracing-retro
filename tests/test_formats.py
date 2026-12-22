@@ -9,14 +9,17 @@ Lancer : python -m pytest tests/test_formats.py
 import gzip
 import json
 import math
+import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 from jsonschema import Draft202012Validator
 
 from iretro import course_data, events, formats, highlights, perf, semaine, simulate, trace as tr
-from iretro.formats import ALL, ANALYSE, CIRCUIT, COURSE, DECOUPAGE, EVENTS, INDEX, MOMENTS, POSITIONS, SEMAINE, TRACE, FormatError
+from iretro.formats import (ALL, ANALYSE, CIRCUIT, COURSE, DECOUPAGE, EVENTS, INDEX, MOMENTS, POSITIONS, SEMAINE, TRACE, FormatError, core,
+                            write_json)
 from iretro.perf import synthetique as perf_synth
 
 from .test_course_data import make_course
@@ -154,6 +157,47 @@ def test_aller_retour_json_et_gzip(tmp_path):
     # deux écritures identiques donnent le même fichier (pas de date dans l'en-tête gzip)
     POSITIONS.write(tmp_path / "b", doc)
     assert (tmp_path / "b" / "positions.json.gz").read_bytes() == p.read_bytes()
+
+
+def test_ecritures_simultanees_du_meme_fichier(tmp_path):
+    """Audit, défaut 5 : avec un provisoire au nom fixe, près d'une écriture sur deux échouait."""
+    cible = tmp_path / "state.json"
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda i: write_json(cible, {"i": i, "x": "y" * 20000}), range(400)))
+    assert json.loads(cible.read_text(encoding="utf-8"))["x"] == "y" * 20000
+    assert [p.name for p in tmp_path.iterdir()] == ["state.json"]
+
+
+def test_ecriture_reessaie_tant_que_le_fichier_est_tenu_ouvert(tmp_path, monkeypatch):
+    """Sous Windows, le remplacement est refusé pendant qu'un autre programme lit le fichier."""
+    vrai, refus = os.replace, [3]
+
+    def replace(src, dst):
+        if refus[0]:
+            refus[0] -= 1
+            raise PermissionError("utilisé par un autre programme")
+        vrai(src, dst)
+
+    monkeypatch.setattr(core.os, "replace", replace)
+    monkeypatch.setattr(core, "REPLACE_DELAYS_S", (0, 0, 0))
+    cible = tmp_path / "state.json"
+    write_json(cible, {"a": 1})
+    assert json.loads(cible.read_text(encoding="utf-8")) == {"a": 1}
+    refus[0] = 99                                    # toujours refusé : l'erreur remonte
+    with pytest.raises(PermissionError):
+        write_json(cible, {"a": 2})
+    assert json.loads(cible.read_text(encoding="utf-8")) == {"a": 1}
+    assert [p.name for p in tmp_path.iterdir()] == ["state.json"]
+
+
+def test_provisoire_d_une_ecriture_morte_efface_au_passage_suivant(tmp_path):
+    cible = tmp_path / "course [2].json"             # crochets : le nom n'est pas un motif
+    vieux, recent = tmp_path / "course [2].json.abc.part", tmp_path / "course [2].json.def.part"
+    vieux.write_bytes(b"{")
+    recent.write_bytes(b"{")
+    os.utime(vieux, (0, 0))
+    write_json(cible, {})
+    assert not vieux.exists() and recent.exists()
 
 
 def test_chemin_dossier_ou_fichier(tmp_path):
