@@ -29,6 +29,7 @@ ANALYSE.write(dossier, doc)       # écriture atomique, JSON standard (NaN → n
 | `iretro.index` | `courses/index.json` | 1.2 | extraction | appli | [format-course.md](format-course.md#indexjson) | [index.schema.json](schemas/index.schema.json) |
 | `iretro.analyse` | `courses/<course>/analyse.json` | 1.2 | analyse de performance | semaine, télémétrie, `iretro.events`, appli | [format-analyse.md](format-analyse.md) | [analyse.schema.json](schemas/analyse.schema.json) |
 | `iretro.decoupage` | `circuits/<id>/decoupage.json` | 1.0 | analyse de performance | analyse, semaine | [format-analyse.md](format-analyse.md#découpage-en-virages) | [decoupage.schema.json](schemas/decoupage.schema.json) |
+| `iretro.reference-gap` | `courses/<course>/reference_gap.json` | 1.0 | `iretro.reference` (à la main pour l'instant, pas encore dans le lot) | personne pour l'instant (affichage à discuter) | [format-reference.md](format-reference.md) | [reference-gap.schema.json](schemas/reference-gap.schema.json) |
 | `iretro.semaine` | `semaines/<clé>/semaine.json` | 1.1 | bilan de la semaine | appli | [format-semaine.md](format-semaine.md) | [semaine.schema.json](schemas/semaine.schema.json) |
 | `iretro.telemetrie` | `courses/<course>/telemetrie.json.gz` | 1.0 | télémétrie (.ibt) | télémétrie, `iretro.events`, appli | [format-telemetrie.md](format-telemetrie.md#telemetriejsongz--les-voies-de-la-session-de-course) | [telemetrie.schema.json](schemas/telemetrie.schema.json) |
 | `iretro.pilotage` | `courses/<course>/pilotage.json` | 1.0 | télémétrie (.ibt) | appli | [format-telemetrie.md](format-telemetrie.md#pilotagejson--virage-par-virage) | [pilotage.schema.json](schemas/pilotage.schema.json) |
@@ -52,7 +53,7 @@ Tous les fichiers durables ont un format, et tous s'écrivent et se lisent par `
 
 ## Langue des clés
 
-Décision du 19/12/2026 : **clés en anglais** pour les nouveaux formats et pour la prochaine version **majeure** de chaque format existant ; **textes affichés en français**. On ne renomme pas une clé existante hors montée de version majeure (ce serait casser les anciens fichiers pour rien). Aujourd'hui `trace`, `moments`, `events`, `telemetrie` et `pilotage` sont déjà en anglais ; `course`, `positions`, `circuit`, `index`, `analyse`, `decoupage` et `semaine` passeront en anglais à leur version 2.0, avec la conversion des fichiers 1.x dans `upgrade`.
+Décision du 19/12/2026 : **clés en anglais** pour les nouveaux formats et pour la prochaine version **majeure** de chaque format existant ; **textes affichés en français**. On ne renomme pas une clé existante hors montée de version majeure (ce serait casser les anciens fichiers pour rien). Aujourd'hui `trace`, `moments`, `events`, `telemetrie`, `pilotage` et `reference-gap` sont déjà en anglais ; `course`, `positions`, `circuit`, `index`, `analyse`, `decoupage` et `semaine` passeront en anglais à leur version 2.0, avec la conversion des fichiers 1.x dans `upgrade`.
 
 ## Changer un format
 
