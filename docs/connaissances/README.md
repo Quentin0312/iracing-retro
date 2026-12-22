@@ -7,23 +7,32 @@ Référence pour les agents du projet : ce que dit la théorie, avec ses sources
 | Je travaille sur… | Page |
 |---|---|
 | Une technique de pilotage : la nommer, la détecter, l'expliquer, juger si elle convient au virage | [technique-pilotage.md](technique-pilotage.md) |
-| Le pilotage d'un autre pilote, sans ses pédales : position, son, image | [reconnaitre-sans-telemetrie.md](reconnaitre-sans-telemetrie.md) |
+| Le pilotage d'un autre pilote, sans ses pédales : position, volant, son, image | [reconnaitre-sans-telemetrie.md](reconnaitre-sans-telemetrie.md) |
+| Un événement entre voitures : dépassement, défense, bataille, pression, aspiration, air libre, départ, arrêt, dégâts | [course-et-strategie.md](course-et-strategie.md) |
+| Un chiffre affiché : moyenne, régularité, tour théorique, écart par virage, progression, choix d'une référence | [analyse-de-donnees.md](analyse-de-donnees.md) |
+| Un point d'incident, un verdict de tour, le Safety Rating, l'iRating, la force d'un plateau, un contact bizarre | [regles-iracing.md](regles-iracing.md) |
+| La raison physique d'une réaction : charge, dérive, température, usure, air | [dynamique-et-pneus.md](dynamique-et-pneus.md) |
+| La météo, ou la comparaison de deux courses | [meteo-et-piste.md](meteo-et-piste.md) |
+| Une autre voiture que la FF1600 | [voitures.md](voitures.md) |
+| Une question « pilote ou réglage ? » | [reglages.md](reglages.md) |
+| Un conseil, un objectif, une page de progression | [progression-et-mental.md](progression-et-mental.md) |
+| Un doute sur le matériel, l'image ou le réseau | [materiel-et-simulateur.md](materiel-et-simulateur.md) |
 
 ## Les axes, et à quoi ils servent dans l'appli
 
-| Axe | Contenu | Sert à | État |
-|---|---|---|---|
-| 1. Technique de pilotage | Trajectoires, cordes, freinage, trail braking, rotation, accélérateur, équilibre, types de virage | Techniques détectées, comparaison à un pilote plus rapide | Écrit |
-| 2. Lecture sans télémétrie | Ce que position, son et image prouvent | Lire le pilotage des meilleurs | Écrit |
-| 3. Course et stratégie | Dépassement, défense, aspiration, air libre, pression, départ, arrêts, trafic | Événements, moments forts, contexte des tours | À écrire |
-| 4. Analyse de données | Tour propre, tour théorique, régularité, écarts, choix de la référence, pièges statistiques | Tous les chiffres affichés | À écrire |
-| 5. Règles et sécurité iRacing | Incidents, Safety Rating, iRating, splits, SOF, drapeaux, contact en réseau | Verdict d'iRacing, incidents, niveau du plateau | À écrire |
-| 6. Dynamique et pneus | Charge, dérive, température, usure, aspiration, aérodynamique | Seuils d'équilibre, perte de rythme | À écrire |
-| 7. Météo et piste | Température, vent, gomme, pluie, trajectoire sale | Météo des courses, comparaison d'une course à l'autre | À écrire |
-| 8. Voitures | Ce qui change d'une catégorie à l'autre | Seuils par catégorie | À écrire |
-| 9. Réglages | Effet de chaque réglage, symptôme et remède | Ne pas prendre un réglage pour une faute | À écrire |
-| 10. Progression et mental | Entraînement, plateau, fatigue, regard, constance | Page Progression, conseils | À écrire |
-| 11. Matériel et simulateur | Volant, pédales, VR, images par seconde, réseau | Ne pas prendre le matériel pour une faute | À écrire |
+| Axe | Contenu | Sert à |
+|---|---|---|
+| 1. Technique de pilotage | Trajectoires, cordes, freinage, trail braking, rotation, accélérateur, équilibre, types de virage | Techniques détectées, comparaison à un pilote plus rapide |
+| 2. Lecture sans télémétrie | Ce que position, son et image prouvent | Lire le pilotage des meilleurs |
+| 3. Course et stratégie | Dépassement, défense, aspiration, air libre, pression, départ, arrêts, trafic | Événements, moments forts, contexte des tours |
+| 4. Analyse de données | Tour propre, tour théorique, régularité, écarts, choix de la référence, pièges statistiques | Tous les chiffres affichés |
+| 5. Règles et sécurité iRacing | Incidents, Safety Rating, iRating, splits, SOF, drapeaux, contact en réseau | Verdict d'iRacing, incidents, niveau du plateau |
+| 6. Dynamique et pneus | Charge, dérive, température, usure, aspiration, aérodynamique | Seuils d'équilibre, perte de rythme |
+| 7. Météo et piste | Température, vent, gomme, pluie, trajectoire sale | Météo des courses, comparaison d'une course à l'autre |
+| 8. Voitures | Ce qui change d'une catégorie à l'autre | Seuils par catégorie |
+| 9. Réglages | Effet de chaque réglage, symptôme et remède | Ne pas prendre un réglage pour une faute |
+| 10. Progression et mental | Entraînement, plateau, fatigue, regard, constance | Page Progression, conseils |
+| 11. Matériel et simulateur | Volant, pédales, VR, images par seconde, réseau | Ne pas prendre le matériel pour une faute |
 
 ## Degrés de certitude
 

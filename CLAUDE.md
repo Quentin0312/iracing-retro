@@ -17,6 +17,8 @@ incomplet, le corriger dans la même PR.
 - Audit du 19/12/2026 (priorités d'architecture) : https://claude.ai/artifact/57Guv4oALeSxrxq74QkekV
 - Tableau des événements détectés (source de vérité de la détection : un type d'événement par ligne, seuils exacts,
   données sources, où c'est affiché, validation) : https://claude.ai/artifact/Txea6JJMyAhQ2ECirP4KMo
+- Base de connaissances du sim racing (pilotage, course, règles iRacing, lecture des chiffres, sources à l'appui) :
+  `docs/connaissances/README.md`. À lire avant de définir, détecter ou expliquer une technique, un événement ou un chiffre.
 - Formats de données : vue d'ensemble `docs/formats.md`, une page `docs/format-*.md` et un schéma
   `docs/schemas/*.schema.json` par format. Moments forts : `docs/moments-forts.md`.
 
