@@ -3,7 +3,7 @@
 // Une action à la fois, en grand (MomentsFeed, image choisie par Quentin le 22/12) ; le carré ouvre la grille,
 // qui filtre et retrouve : un clic sur une carte y revient, avec les seules actions filtrées. Le filtre par
 // action sert de légende aux marques, celles de la frise.
-import { useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
   EmptyState,
@@ -73,6 +73,11 @@ export function MomentsPage({ grid, onGrid }: MomentsPageProps) {
   const [failed, setFailed] = useState<string | null>(null);
   // La liste qui défile, figée à l'ouverture : une étoile retirée n'en sort pas l'action qu'on regarde.
   const [feed, setFeed] = useState<{ ids: readonly string[] | null; index: number }>({ ids: null, index: 0 });
+  // La grille se retrouve là où je l'ai quittée.
+  const gridScroll = useRef(0);
+  useLayoutEffect(() => {
+    if (grid) window.scrollTo(0, gridScroll.current);
+  }, [grid]);
   const [now] = useState(() => Date.now());
 
   const all = useMemo(
@@ -88,6 +93,7 @@ export function MomentsPage({ grid, onGrid }: MomentsPageProps) {
   const byId = useMemo(() => new Map(all.map((m) => [m.id, m])), [all]);
   const recent = useMemo(() => momentSections(all, now).flatMap((s) => s.items), [all, now]);
   const watch = (index: number) => {
+    gridScroll.current = window.scrollY;
     setFeed({ ids: ordered.map((m) => m.id), index });
     onGrid(false);
   };
@@ -96,16 +102,20 @@ export function MomentsPage({ grid, onGrid }: MomentsPageProps) {
   // ne défait que le dernier choix, jamais un clic plus récent.
   const pending = useRef<Promise<void>>(Promise.resolve());
   const lastClick = useRef(new Map<string, number>());
+  /** Ce que le serveur a gardé depuis l'ouverture : c'est là qu'on revient après un échec. */
+  const saved = useRef(new Map<string, boolean>());
   const setFavorite = (id: string, favorite: boolean) => {
     const put = (value: boolean) => setStars((previous) => new Map(previous).set(id, value));
+    const stored = view.status === 'ready' && view.data.moments.some((m) => m.id === id && m.favorite);
     const click = (lastClick.current.get(id) ?? 0) + 1;
     lastClick.current.set(id, click);
     put(favorite);
     setFailed(null);
     pending.current = pending.current.then(async () => {
       const result = await postAction('/api/moments/favorite', { id, favorite });
+      if (result.ok) saved.current.set(id, favorite);
       if (result.ok || lastClick.current.get(id) !== click) return;
-      put(!favorite);
+      put(saved.current.get(id) ?? stored);
       setFailed(result.message);
     });
   };

@@ -5,18 +5,17 @@ import styles from './Controls.module.css';
 
 export interface ButtonProps {
   children: ReactNode;
-  /** Icône avant le texte ; `label` dit alors l'action en entier (survol, lecteurs d'écran). */
+  /** Icône avant le texte. */
   icon?: IconName;
-  label?: string;
   onClick: () => void;
   /** `primary` : l'action principale de la page, une seule par écran. */
   variant?: 'primary' | 'secondary';
   disabled?: boolean;
 }
 
-export function Button({ children, icon, label, onClick, variant = 'secondary', disabled = false }: ButtonProps) {
+export function Button({ children, icon, onClick, variant = 'secondary', disabled = false }: ButtonProps) {
   return (
-    <button type="button" className={styles.button} data-variant={variant} onClick={onClick} disabled={disabled} title={label} aria-label={label}>
+    <button type="button" className={styles.button} data-variant={variant} onClick={onClick} disabled={disabled}>
       {icon && <Icon name={icon} size={16} />}
       {children}
     </button>

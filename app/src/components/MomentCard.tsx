@@ -42,7 +42,7 @@ export function Places({ places }: Pick<MomentFacts, 'places'>) {
   return <span className={styles.places}>{typeof places === 'string' ? places : <PositionChange start={places.before} finish={places.after} />}</span>;
 }
 
-export function Fact({ icon, title, children }: { icon: IconName; title: string; children: ReactNode }) {
+function Fact({ icon, title, children }: { icon: IconName; title: string; children: ReactNode }) {
   return (
     <span className={styles.fact} title={title}>
       <Icon name={icon} size={14} />

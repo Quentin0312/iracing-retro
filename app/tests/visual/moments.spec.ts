@@ -75,6 +75,15 @@ test('deux clics rapides sur l’étoile partent l’un après l’autre', async
   expect(crossed).toBe(false);
 });
 
+test('deux clics refusés laissent l’étoile comme elle était', async ({ page }) => {
+  await openMoments(page, { refuse: true });
+  const star = cards(page).filter({ hasText: 'Simon Fowler' }).getByRole('button', { name: /mes préférés$/ });
+  await star.click();
+  await star.click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(star).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('l’étoile garde un moment sans ouvrir sa vidéo', async ({ page }) => {
   const { posted } = await openMoments(page);
   const card = cards(page).filter({ hasText: 'Simon Fowler' });
@@ -123,8 +132,8 @@ test('un geste de molette passe une seule action, dans les deux sens', async ({ 
   const names = page.locator('article[data-offset="0"] video');
   const first = await names.getAttribute('aria-label');
   await page.mouse.move(500, 500);
-  // Une rafale, comme l'élan d'un pavé tactile.
-  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 100 - i * 15);
+  // Une rafale qui démarre doucement, comme sur un pavé tactile.
+  for (const step of [1, 2, 20, 90, 60, 30, 5]) await page.mouse.wheel(0, step);
   await settled(page);
   const second = await names.getAttribute('aria-label');
   expect(second).not.toBe(first);
@@ -163,12 +172,12 @@ test('l’action tourne en boucle', async ({ page }) => {
 
 test('étoile et son se règlent sur la vidéo ; le son vaut pour la suivante', async ({ page }) => {
   const { posted } = await openMoments(page, { grid: false });
-  const star = current(page).getByRole('button', { name: /mes préférés$/ });
+  const star = page.getByRole('button', { name: /mes préférés$/ });
   const before = await star.getAttribute('aria-pressed');
   await star.click();
   await expect(star).toHaveAttribute('aria-pressed', before === 'true' ? 'false' : 'true');
   expect(posted).toHaveLength(1);
-  await current(page).getByRole('button', { name: /le son$/ }).click();
+  await page.getByRole('button', { name: /le son$/ }).click();
   const muted = await current(page).locator('video').evaluate((v: HTMLVideoElement) => v.muted);
   await page.keyboard.press('PageDown');
   await expect(current(page).locator('video')).toHaveJSProperty('muted', muted);
@@ -176,10 +185,13 @@ test('étoile et son se règlent sur la vidéo ; le son vaut pour la suivante', 
 
 test('plein écran : l’action seule, sans ses voisines', async ({ page }) => {
   await openMoments(page, { grid: false });
-  await current(page).getByRole('button', { name: 'Plein écran' }).click();
+  await page.getByRole('button', { name: 'Plein écran' }).click();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+  await expect(page.locator('article[data-offset="1"]')).toBeHidden();
   await page.keyboard.press('ArrowDown');
   await expect(current(page).locator('video')).toHaveJSProperty('paused', false);
+  await expect(page.locator('article[data-offset="-1"]')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Plein écran' })).toBeFocused();
 });
 
 test('le carré ouvre la grille ; une carte revient en grand, dans la liste filtrée', async ({ page }) => {
@@ -189,6 +201,15 @@ test('le carré ouvre la grille ; une carte revient en grand, dans la liste filt
   await cards(page).nth(1).getByRole('button', { name: /^Voir/ }).click();
   await expect(page.locator('article')).toHaveCount(2);
   await expect(current(page).locator('video')).toHaveAttribute('aria-label', /^Bataille/);
+  await page.getByRole('button', { name: 'Toutes les actions' }).click();
+  await action(page, /^Toutes/).click();
+  await cards(page).last().getByRole('button', { name: /^Voir/ }).click();
+  await expect(current(page)).toBeVisible();
+  await page.getByRole('button', { name: 'Toutes les actions' }).click();
+  // La grille revient où je l'ai quittée, et ses filtres aussi.
+  await expect(cards(page).last()).toBeInViewport();
+  await action(page, /^Batailles/).click();
+  await cards(page).first().getByRole('button', { name: /^Voir/ }).click();
   // Le filtre est resté en place, et « Tout lire » part de la première.
   await page.getByRole('button', { name: 'Toutes les actions' }).click();
   await expect(cards(page)).toHaveCount(2);

@@ -1,7 +1,7 @@
 // « Mes moments », une action à la fois (forme choisie par Quentin le 22/12, façon Shorts) : la vidéo démarre
 // seule et tourne en boucle ; molette, flèches haut et bas, ou un clic sur celle qui dépasse, passent à la
 // voisine. La page dit quelles actions et dans quel ordre ; ici, seulement la lecture et le défilement.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { neighbourFrame } from '@/lib/race';
 import { usePlayerKeys } from '@/lib/usePlayerKeys';
 import { isSilent, toggledSound, useVideoSound, type VideoSound } from '@/lib/videoSound';
@@ -60,12 +60,20 @@ export function MomentsFeed({ items, index, onIndex, onFavorite, onGrid, alert, 
     const element = stage.current;
     if (!element) return undefined;
     let last = -Infinity;
+    let total = 0;
+    let gone = false;
     const onWheel = (event: WheelEvent) => {
       if (event.ctrlKey) return;
       event.preventDefault();
-      const quiet = event.timeStamp - last > WHEEL_QUIET_MS;
+      if (event.timeStamp - last > WHEEL_QUIET_MS) {
+        total = 0;
+        gone = false;
+      }
       last = event.timeStamp;
-      if (quiet && Math.abs(event.deltaY) >= WHEEL_MIN) latestGo.current(event.deltaY > 0 ? 1 : -1);
+      total += event.deltaY;
+      if (gone || Math.abs(total) < WHEEL_MIN) return;
+      gone = true;
+      latestGo.current(total > 0 ? 1 : -1);
     };
     const onKey = (event: KeyboardEvent) => {
       if (framed && !element.contains(document.activeElement)) return;
@@ -119,31 +127,35 @@ export function MomentsFeed({ items, index, onIndex, onFavorite, onGrid, alert, 
             }}
             onRefused={() => setRefused(true)}
             onPick={() => go(offset < 0 ? -1 : 1)}
-          >
-            <div className={styles.grid}>
-              <Round icon="grid" label="Toutes les actions" onClick={onGrid} />
-            </div>
-            <div className={styles.rail}>
-              <Round
-                icon={item.favorite ? 'star-filled' : 'star'}
-                label={item.favorite ? 'Retirer de mes préférés' : 'Garder dans mes préférés'}
-                pressed={item.favorite}
-                large
-                onClick={() => onFavorite(item.id, !item.favorite)}
-              />
-              <Round
-                icon={isSilent(heard) ? 'muted' : 'volume'}
-                label={isSilent(heard) ? 'Remettre le son' : 'Couper le son'}
-                onClick={() => {
-                  setRefused(false);
-                  changeSound(refused ? { volume: sound.volume || 1, muted: false } : toggledSound(sound));
-                }}
-              />
-              <Round icon="fullscreen" label="Plein écran" onClick={toggleFullscreen} />
-            </div>
-          </Slide>
+          />
         );
       })}
+      {/* Une seule fois, par-dessus : ils ne bougent pas et gardent le focus d'une action à l'autre. */}
+      {current && (
+        <div className={styles.controls}>
+        <div className={styles.grid}>
+          <Round icon="grid" label="Toutes les actions" onClick={onGrid} />
+        </div>
+        <div className={styles.rail}>
+          <Round
+            icon={current.favorite ? 'star-filled' : 'star'}
+            label={current.favorite ? 'Retirer de mes préférés' : 'Garder dans mes préférés'}
+            pressed={current.favorite}
+            large
+            onClick={() => onFavorite(current.id, !current.favorite)}
+          />
+          <Round
+            icon={isSilent(heard) ? 'muted' : 'volume'}
+            label={isSilent(heard) ? 'Remettre le son' : 'Couper le son'}
+            onClick={() => {
+              setRefused(false);
+              changeSound(refused ? { volume: sound.volume || 1, muted: false } : toggledSound(sound));
+            }}
+          />
+          <Round icon="fullscreen" label="Plein écran" onClick={toggleFullscreen} />
+        </div>
+        </div>
+      )}
       {alert && (
         <span role="alert" className={styles.alert}>
           {alert}
@@ -167,10 +179,9 @@ interface SlideProps {
   onVideo: (video: HTMLVideoElement | null) => void;
   onRefused: () => void;
   onPick: () => void;
-  children: ReactNode;
 }
 
-function Slide({ item, offset, sound, onVideo, onRefused, onPick, children }: SlideProps) {
+function Slide({ item, offset, sound, onVideo, onRefused, onPick }: SlideProps) {
   const ref = useRef<HTMLVideoElement>(null);
   const bar = useRef<HTMLSpanElement>(null);
   const [paused, setPaused] = useState(false);
@@ -202,11 +213,24 @@ function Slide({ item, offset, sound, onVideo, onRefused, onPick, children }: Sl
     callbacks.current.onVideo(video);
     let frame = 0;
     const loop = () => {
-      if (video.currentTime >= to) rewind();
       if (bar.current) bar.current.style.transform = `scaleX(${Math.min(1, Math.max(0, (video.currentTime - from) / (to - from)))})`;
       frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);
+    // Suivi par la vidéo et non par l'affichage, qui s'arrête quand la fenêtre est couverte.
+    const onTime = () => {
+      if (video.currentTime >= to) rewind();
+    };
+    video.addEventListener('timeupdate', onTime);
+    // Appli réduite : silence, et reprise au retour.
+    let resume = false;
+    const onVisibility = () => {
+      if (document.hidden) {
+        resume = !video.paused;
+        video.pause();
+      } else if (resume) void video.play().catch(() => undefined);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     video.play().catch((error: unknown) => {
       if (!(error instanceof DOMException && error.name === 'NotAllowedError')) return;
       callbacks.current.onRefused();
@@ -215,6 +239,8 @@ function Slide({ item, offset, sound, onVideo, onRefused, onPick, children }: Sl
     });
     return () => {
       cancelAnimationFrame(frame);
+      video.removeEventListener('timeupdate', onTime);
+      document.removeEventListener('visibilitychange', onVisibility);
       video.removeEventListener('loadedmetadata', rewind);
       video.pause();
     };
@@ -262,7 +288,6 @@ function Slide({ item, offset, sound, onVideo, onRefused, onPick, children }: Sl
               {item.highlight && <Highlight highlight={item.highlight} iconSize={26} />}
             </span>
           </div>
-          {children}
           <span className={styles.progress}>
             <span ref={bar} className={styles.done} />
           </span>

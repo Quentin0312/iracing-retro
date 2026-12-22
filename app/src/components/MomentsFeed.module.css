@@ -18,15 +18,27 @@
   --peek: 0px;
 }
 
-.slide {
-  --width: min(100cqw, (100cqh - 2 * var(--peek)) * 16 / 9);
+.slide,
+.controls {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: var(--width);
+  width: min(100cqw, (100cqh - 2 * var(--peek)) * 16 / 9);
   aspect-ratio: 16 / 9;
-  overflow: hidden;
   transform: translate(-50%, -50%);
+}
+
+/* La vidéo dessous reçoit les clics, sauf sur les boutons. */
+.controls {
+  pointer-events: none;
+}
+
+.controls button {
+  pointer-events: auto;
+}
+
+.slide {
+  overflow: hidden;
   transition:
     transform 260ms ease-out,
     filter 260ms ease-out;
@@ -49,6 +61,10 @@
 .slide[data-offset='-1']:hover,
 .slide[data-offset='1']:hover {
   filter: brightness(0.55);
+}
+
+.stage:fullscreen .slide:not([data-offset='0']) {
+  visibility: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {
