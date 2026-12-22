@@ -9,7 +9,7 @@ import pytest
 from iretro import batch_state, lot
 from iretro import course_entiere as ce
 from iretro import planification as pl
-from iretro.formats import COURSE, EVENTS, FULL_RACE, is_filmed
+from iretro.formats import COURSE, FULL_RACE, is_filmed
 
 
 def etat(**replays):
@@ -80,8 +80,6 @@ def test_extraction_a_jour(tmp_path):
     (d / "trace.jsonl.gz").write_text("t")
     assert not lot.extraction_a_jour(d)
     (d / "course.json").write_text(json.dumps({"format": COURSE.name, "version": COURSE.version}))
-    assert not lot.extraction_a_jour(d)                      # sans events.json : à refaire
-    (d / "events.json").write_text(json.dumps({"format": EVENTS.name, "version": EVENTS.version}))
     past = time.time() - 100
     os.utime(d / "trace.jsonl.gz", (past, past))
     assert lot.extraction_a_jour(d)
@@ -582,7 +580,9 @@ def test_lot_d_un_seul_replay_date_le_lot_sans_cacher_les_autres(tmp_path, monke
     rdir.mkdir()
     for n in ("a.rpy", "b.rpy"):
         (rdir / n).write_bytes(b"x")
-    os.utime(rdir / "b.rpy", (time.time() - 600, time.time() - 600))
+    # Il y a 10 min, mais jamais hier : sans lot précédent, une course est nouvelle depuis minuit.
+    recente = max(time.time() - 600, batch_state.start_of_day(time.time()))
+    os.utime(rdir / "b.rpy", (recente, recente))
     monkeypatch.setenv("IRETRO_REPLAY_DIR", str(rdir))
     monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
     (tmp_path / "sorties" / "lot").mkdir(parents=True)
@@ -594,7 +594,7 @@ def test_lot_d_un_seul_replay_date_le_lot_sans_cacher_les_autres(tmp_path, monke
     assert lot.main(["--replay", "a"]) == 0
     e = batch_state.load_state(lot.dossier_lot() / "etat.json")
     assert e["dernier_lot"] is not None
-    assert batch_state.select([("b.rpy", time.time() - 600)], e, batch_state.since(e, time.time())) == ["b.rpy"]
+    assert batch_state.select([("b.rpy", recente)], e, batch_state.since(e, time.time())) == ["b.rpy"]
 
 
 def test_rattrapage_saute_les_courses_de_ce_lot(tmp_path, monkeypatch):

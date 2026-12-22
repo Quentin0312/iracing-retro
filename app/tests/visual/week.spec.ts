@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { expectCapture, layoutProblems } from './layout';
+import { fulfillVideo, playedFrames, recordPlayback } from './media';
 
 // Page « La semaine » sur le vrai bilan de la semaine d'Oulton Park (8 courses du 16 au 19 décembre),
 // tel que le serveur local le sert (fixtures/week.json, de iretro.week_view) ; le tracé est le vrai
@@ -10,23 +11,24 @@ import { expectCapture, layoutProblems } from './layout';
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const read = (name: string) => readFileSync(path.join(fixtures, name));
 
-async function openWeek(page: Page): Promise<void> {
+interface WeekMontage {
+  week: { montage: { moments: { ordre: number; video: { fichier: string; debut_video_s: number; fin_video_s: number } }[] } };
+}
+
+async function openWeek(page: Page, { montage, lead = 5 }: { montage?: { file: string; from: number; to: number }[]; lead?: number } = {}): Promise<void> {
+  await page.route('**/api/settings', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ values: { video_lead_s: lead } }) }));
   await page.route('**/api/weeks', (route) => route.fulfill({ contentType: 'application/json', body: read('weeks.json') }));
-  await page.route('**/api/weeks/*', (route) => route.fulfill({ contentType: 'application/json', body: read('week.json') }));
-  // Comme le serveur local : la vidéo se lit par morceaux (Range), ce qui permet d'avancer à un instant.
-  await page.route('**/media/**', (route) => {
-    const clip = read('clip.webm');
-    const range = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers()['range'] ?? '');
-    if (!range) return route.fulfill({ contentType: 'video/webm', headers: { 'accept-ranges': 'bytes' }, body: clip });
-    const start = Number(range[1]);
-    const end = range[2] ? Math.min(Number(range[2]), clip.length - 1) : clip.length - 1;
-    return route.fulfill({
-      status: 206,
-      contentType: 'video/webm',
-      headers: { 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${clip.length}` },
-      body: clip.subarray(start, end + 1),
-    });
+  await page.route('**/api/weeks/*', (route) => {
+    const week = JSON.parse(read('week.json').toString()) as WeekMontage;
+    if (montage) {
+      week.week.montage.moments = montage.flatMap(({ file, from, to }, i) => {
+        const moment = week.week.montage.moments[i];
+        return moment ? [{ ...moment, ordre: i + 1, video: { ...moment.video, fichier: `courses/test/${file}`, debut_video_s: from, fin_video_s: to } }] : [];
+      });
+    }
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify(week) });
   });
+  await page.route('**/media/**', (route) => fulfillVideo(route, read('clip.webm')));
   await page.goto('/#/semaine');
   await page.evaluate(() => document.fonts.ready);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Oulton Park Circuit · Ray Formula 1600');
@@ -58,15 +60,15 @@ test('un clic sur un virage montre mes passages dans ce virage', async ({ page }
 });
 
 test('un clic sur un dépassement ouvre sa vidéo par-dessus la page, qui démarre avant le moment', async ({ page }) => {
-  await openWeek(page);
+  await openWeek(page, { lead: 2 });
   await page.getByRole('button', { name: /^Je dépasse David Pagan.*voir la vidéo$/ }).first().click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
-  // Le premier dépassement de David Pagan dans le bilan : son clip commence à `debut_video_s`, la lecture part trois secondes avant.
+  // Le premier dépassement de David Pagan dans le bilan : son clip commence à `debut_video_s`, la lecture part avant, du délai choisi dans Réglages (ici 2 s, pas les 5 s par défaut).
   const week = JSON.parse(read('week.json').toString()) as { week: { depassements: { liste: { adversaire: string; videos: { source: string; debut_video_s: number }[] }[] } } };
   const video = week.week.depassements.liste.find((o) => o.adversaire === 'David Pagan')?.videos.find((v) => v.source === 'clip');
-  const expected = Math.max(0, (video?.debut_video_s ?? 0) - 3);
+  const expected = Math.max(0, (video?.debut_video_s ?? 0) - 2);
   const shown = await dialog.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime);
   expect(shown).toBeGreaterThanOrEqual(expected - 0.1);
   expect(shown).toBeLessThan(expected + 1.5);
@@ -122,4 +124,24 @@ test('le résumé de la semaine enchaîne les moments du montage', async ({ page
   await openWeek(page);
   await page.getByRole('button', { name: /^Résumé de la semaine/ }).click();
   await expect(page.getByRole('dialog', { name: 'Résumé de la semaine' })).toBeVisible();
+});
+
+test('le résumé de la semaine saute d’un moment au suivant, dans la même vidéo puis dans une autre', async ({ page }) => {
+  await openWeek(page, { montage: [
+    { file: 'a.webm', from: 2, to: 4 },
+    { file: 'a.webm', from: 12, to: 14 },
+    { file: 'b.webm', from: 7, to: 9 },
+  ] });
+  await recordPlayback(page);
+  await page.getByRole('button', { name: /^Résumé de la semaine/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Résumé de la semaine' });
+  await expect(dialog).toContainText('0:06 / 0:06', { timeout: 15_000 });
+  await expect(dialog.getByRole('button', { name: 'Lecture', exact: true })).toBeVisible();
+  const frames = await playedFrames(page);
+  const shown = (file: string, from: number, to: number) => frames.filter((f) => f.file === file && f.t >= from - 0.1 && f.t <= to + 0.3);
+  expect(shown('a.webm', 2, 4).length).toBeGreaterThan(0);
+  expect(shown('a.webm', 12, 14).length).toBeGreaterThan(0);
+  expect(shown('b.webm', 7, 9).length).toBeGreaterThan(0);
+  // Rien d'autre que les trois moments.
+  expect(frames.filter((f) => !shown('a.webm', 2, 4).includes(f) && !shown('a.webm', 12, 14).includes(f) && !shown('b.webm', 7, 9).includes(f))).toEqual([]);
 });

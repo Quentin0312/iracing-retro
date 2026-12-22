@@ -47,6 +47,7 @@
 .table td[data-wrap='true'] {
   min-width: 14em;
   white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .table [data-numeric='true'],

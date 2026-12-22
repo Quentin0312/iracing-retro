@@ -30,6 +30,7 @@ import os
 import re
 import shutil
 import sys
+import threading
 import tomllib
 from dataclasses import dataclass, field, fields
 from datetime import date
@@ -131,6 +132,7 @@ class Lot:
 @dataclass(frozen=True)
 class Appli:
     port: int = 8765                     # port du serveur local de l'appli (python -m iretro.server)
+    avance_video_s: float = 5.0          # La semaine : la vidéo démarre ce temps avant l'événement cliqué
 
 
 @dataclass(frozen=True)
@@ -440,6 +442,67 @@ def ensure_user_file(env: dict | None = None, legacy: Path | None = None,
         _skipped[cible] = "création impossible"
         return None
     return cible
+
+
+# ---------- changer un réglage (page Réglages de l'appli) ----------
+_write_lock = threading.Lock()
+
+
+def set_in_text(texte: str, section: str, cle: str, valeur) -> str:
+    """Le fichier de réglages où ``[section] cle`` vaut ``valeur`` ; ``None`` : retour à la valeur par
+    défaut (la ligne est remise en commentaire). Tout le reste, commentaires compris, est gardé."""
+    lignes = texte.splitlines()
+    debut = next((i for i, x in enumerate(lignes) if re.match(rf"^\s*\[\s*{section}\s*\]\s*(#.*)?$", x)), None)
+    if debut is None:
+        if valeur is None:
+            return texte
+        return "\n".join([*lignes, "", f"[{section}]", f"{cle} = {toml_value(valeur)}"]) + "\n"
+    fin = next((i for i in range(debut + 1, len(lignes)) if re.match(r"^\s*\[", lignes[i])), len(lignes))
+    active = next((i for i in range(debut + 1, fin) if re.match(rf"^\s*{cle}\s*=", lignes[i])), None)
+    if valeur is None:
+        if active is not None:
+            lignes[active] = f"# {lignes[active].strip()}"
+    else:
+        ligne = f"{cle} = {toml_value(valeur)}"
+        modele = next((i for i in range(debut + 1, fin) if re.match(rf"^#\s*{cle} = ", lignes[i])), None)
+        if active is not None:
+            lignes[active] = ligne
+        elif modele is not None:
+            lignes[modele] = ligne
+        else:
+            lignes.insert(debut + 1, ligne)
+    return "\n".join(lignes) + "\n"
+
+
+def write_setting(section: str, cle: str, valeur) -> Config:
+    """Écrit un réglage dans le fichier de l'utilisateur et rend la configuration à jour. Le nouveau
+    contenu est relu et vérifié avant de remplacer l'ancien, d'un coup : le fichier reste toujours lisible.
+    ErreurConfig si la valeur est refusée ou si l'écriture est impossible."""
+    with _write_lock:
+        fichier = config().fichier
+        if fichier is None or fichier == LEGACY_FILE.resolve():
+            raise ErreurConfig(f"Le fichier de réglages {user_file()} n'a pas pu être créé.")
+        avant = lire_fichier(fichier)
+        attendu = {s: dict(d) for s, d in avant.items()}
+        if valeur is None:
+            attendu.get(section, {}).pop(cle, None)
+        else:
+            attendu.setdefault(section, {})[cle] = str(valeur) if isinstance(valeur, Path) else valeur
+        tmp = fichier.with_name(f"{fichier.name}.{os.getpid()}.tmp")
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(set_in_text(fichier.read_text(encoding="utf-8"), section, cle, valeur))
+                f.flush()
+                os.fsync(f.fileno())
+            if {s: d for s, d in lire_fichier(tmp).items() if d} != {s: d for s, d in attendu.items() if d}:
+                raise ErreurConfig(f"[{section}] {cle} : ce fichier de réglages ne se modifie qu'à la main ({fichier}).")
+            os.replace(tmp, fichier)
+        except OSError as e:
+            raise ErreurConfig(f"Réglage pas enregistré : {e}") from e
+        finally:
+            tmp.unlink(missing_ok=True)
+        _cache.clear()
+        return config()
 
 
 def resoudre(brut: dict, base: Path, fichier: Path | None = None, origines: dict | None = None) -> Config:

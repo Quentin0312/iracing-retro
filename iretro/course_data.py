@@ -36,9 +36,9 @@ from pathlib import Path
 from . import circuit as circuit_mod
 from . import compat, iracing_laps
 from .common import DATA_DIR
-from .formats import (ANALYSE, CIRCUIT, CLIP_CAPTURES, COURSE, EVENTS, FULL_RACE, INDEX, IRACING_LAPS, MOMENTS, MY_FAULTS, POSITIONS,
-                      REPLAY_ARCHIVE, TELEMETRY, TRACE, clip_captures, passage, read_json)
-from .trace import OFF_TRACK, Trace, from_rows, race_rows, read_raw, session_drivers
+from .formats import (CIRCUIT, CLIP_CAPTURES, COURSE, FULL_RACE, INDEX, IRACING_LAPS, MOMENTS, MY_FAULTS, POSITIONS,
+                      REPLAY_ARCHIVE, TRACE, clip_captures, passage, read_json)
+from .trace import OFF_TRACK, Standing, Trace, from_rows, race_rows, read_raw, session_drivers
 from .version import code_version
 
 # Noms de fichiers et versions : iretro.formats (le contrat entre les briques).
@@ -95,19 +95,10 @@ def _version_tuple(v) -> tuple[int, ...]:
 def is_up_to_date(folder: Path) -> bool:
     """course.json existe, est à la version courante du format et plus récent que tous les
     fichiers d'entrée. Un fichier d'une version plus ancienne se réécrit depuis la trace,
-    pour gagner les champs ajoutés depuis (ex. 1.2 : tour inachevé). Sans events.json (courses
-    extraites avant la brique des événements), ou avec un events.json d'une version plus ancienne
-    (nouvelles règles de détection), ou plus ancien que la télémétrie ou l'analyse de la course,
-    l'extraction est refaite pour l'écrire."""
+    pour gagner les champs ajoutés depuis (ex. 1.2 : tour inachevé). events.json n'en fait pas
+    partie : c'est une étape à part du lot, après l'analyse et la télémétrie (`events.is_up_to_date`)."""
     out = folder / COURSE_FILE
-    events = read_json(EVENTS.path(folder))
-    if not out.exists() or not isinstance(events, dict) \
-            or _version_tuple(events.get("version")) < _version_tuple(EVENTS.version):
-        return False
-    # télémétrie (ma réaction) ou analyse de performance (attaque et défense) arrivée sans que les
-    # événements aient été recalculés avec elle : un recalcul raté (events.refresh) se rattrape ici
-    t_events = EVENTS.path(folder).stat().st_mtime
-    if any(p.exists() and p.stat().st_mtime > t_events for p in (TELEMETRY.path(folder), ANALYSE.path(folder))):
+    if not out.exists():
         return False
     doc = read_json(out)
     if not isinstance(doc, dict) or _version_tuple(doc.get("version")) < _version_tuple(VERSION):
@@ -250,7 +241,7 @@ def is_clean_lap(counted: bool | None, n: int, pit: bool, untimed: bool, sectors
     return bool(counted) and not (pit or untimed or n == 1 or None in sectors)
 
 
-def laps_of(trace: Trace, rows: list[dict], car: int, start_s: float, end_s: float | None,
+def laps_of(trace: Trace, standing: Standing, rows: list[dict], car: int, start_s: float, end_s: float | None,
             starts: list[float], official_laps: list[dict] | None = None) -> list[dict]:
     """Tours de la voiture, du départ à son passage sous le damier.
 
@@ -297,7 +288,7 @@ def laps_of(trace: Trace, rows: list[dict], car: int, start_s: float, end_s: flo
         out.append({
             "n": n, "debut_s": _r(t_prev), "fin_s": _r(t1), "temps_s": _r(t1 - t_prev),
             "temps_officiel_s": official_time,
-            "secteurs_s": sectors, "position": trace.position(car, k1),
+            "secteurs_s": sectors, "position": standing.position(car, k1),
             "stand": pit, "hors_piste": off, "premier_tour": n == 1,
             "propre": is_clean_lap(counts, n, pit, untimed, sectors),
             "incident_events": [e for e in verdict["events"] if e in iracing_laps.INCIDENT_EVENTS]
@@ -308,7 +299,7 @@ def laps_of(trace: Trace, rows: list[dict], car: int, start_s: float, end_s: flo
     return out
 
 
-def unfinished_lap(trace: Trace, car: int, laps: list[dict], start_s: float,
+def unfinished_lap(trace: Trace, standing: Standing, car: int, laps: list[dict], start_s: float,
                    end_s: float | None) -> dict | None:
     """Tour commencé mais jamais terminé : la voiture s'arrête ou disparaît (sortie de piste,
     abandon, déconnexion) ou le replay finit avant qu'elle repasse la ligne. Gardé à part de
@@ -337,7 +328,7 @@ def unfinished_lap(trace: Trace, car: int, laps: list[dict], start_s: float,
         return None
     return {
         "n": n, "start_s": _r(t0), "end_s": _r(trace.t[k1]), "distance": min(round(done, 3), 0.999),
-        "position": trace.position(car, k1),
+        "position": standing.position(car, k1),
         "pit": any(trace.pit[car][k] for k in range(k0, k1 + 1)),
         "off_track": any(trace.surface[car][k] == OFF_TRACK for k in range(k0, k1 + 1)),
     }
@@ -507,9 +498,13 @@ def positions_doc(trace: Trace, rows: list[dict], header: dict) -> dict:
 
 # ---------------------------------------------------------------- extraction
 
-def build(folder: Path) -> tuple[dict, dict, dict | None, dict]:
-    """Construit course.json, positions, circuit et events.json à partir du dossier de la course.
-    Les événements sont détectés une fois (brique `iretro.events`) ; les moments en viennent."""
+def build(folder: Path) -> tuple[dict, dict, dict | None]:
+    """Construit course.json, positions et circuit à partir du dossier de la course.
+
+    Les moments viennent de la détection actuelle, sur les seules entrées de l'extraction (la trace
+    et le verdict d'iRacing), comme à la capture (`events.for_moments`) : course.json ne dépend ni d'events.json, ni de
+    l'analyse, ni de la télémétrie, qui viennent après lui. events.json, qui les prend en compte,
+    est écrit par l'étape des événements du lot (`python -m iretro.events`)."""
     from . import events
     from .events import find_race
     from .highlights import detect
@@ -525,6 +520,7 @@ def build(folder: Path) -> tuple[dict, dict, dict | None, dict]:
     assert len(rows) == len(trace.t)
     session = compat.as_dict(header.get("session"))
     race = find_race(trace)
+    standing = race.standing
     me = trace.player
 
     starts, sector_source = sector_starts(session)
@@ -534,6 +530,10 @@ def build(folder: Path) -> tuple[dict, dict, dict | None, dict]:
             for r in compat.as_list(s.get("ResultsPositions")):
                 if isinstance(r, dict):
                     results[compat.to_int(r.get("CarIdx"))] = r
+
+    # Un replay enregistré avant que les compteurs arrivent donne 0 incident à tous les pilotes :
+    # l'information manque, ce n'est pas un vrai 0.
+    counted = any(compat.to_int(r.get("Incidents")) for r in results.values())
 
     # verdict d'iRacing tour par tour (iracing_laps.json), s'il a été récupéré pour cette course
     # (vide si le fichier est celui d'une autre course)
@@ -545,7 +545,7 @@ def build(folder: Path) -> tuple[dict, dict, dict | None, dict]:
         d = trace.drivers.get(c, {})
         end = race.finish_s.get(c)
         verdict = official.get(compat.to_int(d.get("UserID")))
-        laps = laps_of(trace, rows, c, race.start_s, end, starts, verdict["laps"] if verdict else None)
+        laps = laps_of(trace, standing, rows, c, race.start_s, end, starts, verdict["laps"] if verdict else None)
         k_end = trace.index_at(end + 0.5) if end is not None else len(trace) - 1
         while k_end > 0 and trace.dist[c][k_end] is None:
             k_end -= 1
@@ -555,18 +555,18 @@ def build(folder: Path) -> tuple[dict, dict, dict | None, dict]:
             "equipe": d.get("TeamName"), "voiture": d.get("CarScreenName"), "voiture_id": d.get("CarID"),
             "classe": d.get("CarClassShortName"), "classe_id": d.get("CarClassID"),
             "irating": d.get("IRating"), "licence": d.get("LicString"),
-            "grille": trace.position(c, k_start), "arrivee": trace.position(c, k_end),
+            "grille": standing.position(c, k_start), "arrivee": standing.position(c, k_end),
             "arrivee_officielle": compat.to_int(res.get("Position")) or None,
             "arrivee_classe_officielle": (compat.to_int(res.get("ClassPosition")) + 1)  # 0 = premier chez iRacing
             if compat.to_int(res.get("ClassPosition")) is not None else None,
-            # incidents : ceux des résultats officiels d'iRacing, sinon ceux que le replay a gardés
-            # (parfois pas à jour : 0 pour tous les pilotes si le replay s'arrête trop tôt)
+            # incidents : ceux des résultats officiels d'iRacing, sinon ceux que le replay a gardés,
+            # sinon inconnus (null, jamais 0)
             "incidents": verdict["incidents"] if verdict and verdict["incidents"] is not None
-            else compat.to_int(res.get("Incidents")),
+            else (compat.to_int(res.get("Incidents")) if counted else None),
             "abandon": res.get("ReasonOutStr") or None,
             "damier_s": _r(end),
             "tours": laps, "resume": lap_summary(laps),
-            "unfinished_lap": unfinished_lap(trace, c, laps, race.start_s, end),
+            "unfinished_lap": unfinished_lap(trace, standing, c, laps, race.start_s, end),
         })
 
     mine = next(x for x in cars if x["car_idx"] == me)
@@ -583,7 +583,7 @@ def build(folder: Path) -> tuple[dict, dict, dict | None, dict]:
     arrivee = mine["arrivee_officielle"] or mine["arrivee"]
 
     retained = MOMENTS.read(folder)
-    found = events.compute(folder, trace)
+    found = events.for_moments(folder, trace)
     moments, clips = merge_moments(retained, detect(trace, events=found))
     captures = clip_captures(folder / "clips")
     full_race = FULL_RACE.read(folder)
@@ -663,17 +663,16 @@ def build(folder: Path) -> tuple[dict, dict, dict | None, dict]:
         },
         "incidents_replay": [{"t": _r(t), "car_idx": c} for t, c in trace.markers],
     }
-    return course, pos, circ, found
+    return course, pos, circ
 
 
 def extraire(folder: Path, say=print) -> dict:
-    """Écrit course.json, positions.json.gz, circuit.json, events.json et met l'index à jour."""
+    """Écrit course.json, positions.json.gz, circuit.json et met l'index à jour."""
     folder = Path(folder)
-    course, pos, circ, found = build(folder)
+    course, pos, circ = build(folder)
     POSITIONS.write(folder, pos)
     if circ:
         CIRCUIT.write(folder, circ)
-    EVENTS.write(folder, found)   # avant course.json, que is_up_to_date date
     COURSE.write(folder, course)
     try:
         update_index(folder.parent)

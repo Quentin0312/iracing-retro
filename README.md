@@ -166,6 +166,14 @@ python -m iretro.perf iRacingRetro\courses\<nom du replay>
 
 Lit les données extraites (sans iRacing) et écrit `analyse.json` : circuit découpé en virages, temps de chaque passage dans chaque virage, tour théorique (somme des meilleurs passages), régularité, et comparaison virage par virage aux autres pilotes de ma classe (points forts, points faibles, rang dans chaque virage). Chaque passage dit où le revoir dans la course entière et les clips. Le lot du soir la lance après l'extraction. Pour essayer sans iRacing : `python -m iretro.perf.synthetique` puis la commande affichée. Format : [docs/format-analyse.md](docs/format-analyse.md).
 
+## Temps perdu face à un pilote plus rapide
+
+```
+python -m iretro.reference iRacingRetro\courses\<nom du replay>
+```
+
+Prend dans la course analysée un pilote environ 1 s plus rapide au tour, sur la même voiture, et écrit dans `reference_gap.json` le temps perdu face à lui dans chaque virage. Format : [docs/format-reference.md](docs/format-reference.md).
+
 ## Lancer l'appli
 
 Double-clic sur `lancer-appli.bat` (Linux : `./lancer-appli.sh`) : démarre le serveur des données (port 8765) et l'interface (port 5173), puis ouvre http://localhost:5173 dans le navigateur. Les deux tournent en arrière-plan, sans fenêtre console ; leurs messages vont dans `iRacingRetro\logs\lanceur-*.log`. `npm ci` ne se lance que si `app\node_modules` manque.

@@ -26,6 +26,7 @@
 .text {
   color: var(--color-text-secondary);
   font-size: var(--font-size-base);
+  overflow-wrap: anywhere; /* un chemin de dossier n'a pas d'espace où passer à la ligne */
 }
 
 .actions {
