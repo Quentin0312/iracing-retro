@@ -600,27 +600,6 @@
         "full"
       ]
     },
-    "level": {
-      "type": "object",
-      "description": "pilotes de mon niveau : ma classe, tour moyen à moins de max_gap_s du mien",
-      "properties": {
-        "drivers": {
-          "type": "array",
-          "items": {
-            "type": "integer"
-          },
-          "description": "car_idx"
-        },
-        "max_gap_s": {
-          "type": "number"
-        }
-      },
-      "required": [
-        "drivers",
-        "max_gap_s"
-      ],
-      "additionalProperties": false
-    },
     "corners": {
       "type": "array",
       "description": "virages de analyse.json (vide sans analyse) et mon écart aux pilotes de mon niveau",
@@ -658,23 +637,12 @@
             ],
             "description": "mon temps médian dans le virage, passages propres"
           },
-          "level_median_s": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "description": "médiane des temps médians des pilotes de mon niveau, passages propres"
-          },
-          "level_drivers": {
-            "type": "integer",
-            "description": "pilotes de mon niveau comptés dans ce virage"
-          },
           "gap_s": {
             "type": [
               "number",
               "null"
             ],
-            "description": "my_median_s - level_median_s ; positif : plus lent"
+            "description": "mon écart aux pilotes de mon niveau, à rythme égal (ma classe ramenée à mon rythme : ecart_a_rythme_egal_s de analyse.json, comme La semaine) ; positif : plus lent"
           }
         },
         "required": [
@@ -684,8 +652,6 @@
           "end_pct",
           "apex_pct",
           "my_median_s",
-          "level_median_s",
-          "level_drivers",
           "gap_s"
         ],
         "additionalProperties": false
@@ -897,7 +863,6 @@
     "map",
     "timeline",
     "videos",
-    "level",
     "corners",
     "field",
     "winner",

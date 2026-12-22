@@ -17,7 +17,7 @@ import type { SemaineDoc } from '@/formats/generated';
 const src = (path: string) => `/media/${path}`;
 
 describe('cornerTone', () => {
-  it('vert plus rapide, rouge plus lent, gris en dessous de 0,05 s', () => {
+  it('vert plus rapide, rouge plus lent, gris en dessous de 0,1 s', () => {
     expect(cornerTone(-0.31)).toBe('gain');
     expect(cornerTone(0.11)).toBe('loss');
     expect(cornerTone(0.09)).toBe('neutral');
