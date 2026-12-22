@@ -1056,6 +1056,7 @@ def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dic
     events += pit_exits
     apply_last_lap(trace, race, s, events)
     used_verdict = verdict.qualify_contacts(trace, events, iracing_laps)
+    events = verdict.without_costless_faults(trace, events, iracing_laps)
     link_causes(events)
     used_verdict = verdict.qualify_faults(trace, events, iracing_laps) or used_verdict
     events.sort(key=lambda e: (e.start_s, -e.score))
