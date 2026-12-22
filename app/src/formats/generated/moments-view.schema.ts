@@ -58,7 +58,7 @@ export interface MomentsViewDoc {
       [k: string]: unknown | undefined;
     };
     /**
-     * Début de la partie à montrer (secondes de session).
+     * Début de l'extrait à montrer (secondes de session) : quelques secondes avant l'action. L'appli le joue tel quel.
      */
     start_s: number;
     end_s: number;
@@ -76,6 +76,14 @@ export interface MomentsViewDoc {
       [k: string]: unknown | undefined;
     };
     favorite: boolean;
+    season_week: {
+      year: number;
+      season: number;
+      week: number;
+      start: string;
+      end: string;
+      [k: string]: unknown | undefined;
+    } | null;
     [k: string]: unknown | undefined;
   }[];
   [k: string]: unknown | undefined;

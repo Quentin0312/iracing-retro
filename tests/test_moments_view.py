@@ -122,6 +122,29 @@ def test_un_extrait_s_arrete_avant_ma_faute_qui_suit():
     assert m["to_s"] == 384                                    # une faute commencée juste avant et qui culmine après
 
 
+def test_l_extrait_montre_l_action_vite():
+    def window(*events):
+        [m] = moments_view.actions({"events": list(events)})
+        return moments_view.clip_window(m)
+
+    def side(start, end):
+        return event(20, "side_by_side", start, end, end, 1)
+    assert window(PASS) == (378, 386)                                      # 4 s avant de passer
+    assert window(PASS, side(379.6, 382.5)) == (376.6, 386)                # 3 s avant le côte à côte qui y mène
+    assert window(PASS, side(370, 383)) == (374, 386)                      # sans jamais dépasser 8 s
+    assert window(PASS, side(368, 372)) == (378, 386)                      # un côte à côte d'avant, sans lien
+    assert window(PASS, event(9, "off_track", 383, 400)) == (378, 386)     # l'action reste montrée jusqu'au bout
+    assert window(PASS, event(9, "off_track", 385, 400)) == (378, 386)
+    battle = event(1, "battle", 100, 200, 150, 1, children=["e20"])
+    assert window(battle, event(20, "side_by_side", 150, 156, 153, 1)) == (147, 159)
+    assert window(event(1, "battle", 100, 200, 150, 1, details={"position_changes": 1})) == (144, 154)
+    avoided, passed = event(1, "avoidance", 200, 212, 204, 5), event(2, "overtake", 202, 214, 210, 5, counted=False, caused_by="e01")
+    assert window(avoided, passed) == (201, 213.5)                         # 3 s avant l'ennui de l'autre
+    assert window(event(2, "overtake", 160, 172, 168, 3, counted=False, my_reaction="reaction")) == (163, 172)
+    assert window(event(1, "start", 95, 190, 100, details={"places_first_lap": 2})) == (98, 125)
+    assert window(event(1, "close_finish", 800, 815, 810, 2)) == (805, 814)
+
+
 def test_batailles_avec_action_seulement():
     side = event(20, "side_by_side", 150, 156, 153, 1)
     follow = event(1, "battle", 100, 200, 150, 1)
@@ -198,7 +221,7 @@ def test_la_vue_toutes_courses_la_plus_recente_d_abord(root):
     assert [m["id"] for m in view["moments"]] == ["recente/e01", "recente/e02", "ancienne/e07"]
     faster, first = view["moments"][:2]
     assert first["corner"] == {"id": "V4", "name": "V4"} and faster["corner"] is None
-    assert first["video"] == {"path": "courses/recente/course_entiere.mp4", "start_s": 374.0, "end_s": 386.0}
+    assert first["video"] == {"path": "courses/recente/course_entiere.mp4", "start_s": 378.0, "end_s": 386.0}
     assert faster["highlight"] == {"kind": "irating", "value": 410}
 
 

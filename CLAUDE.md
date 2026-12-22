@@ -200,11 +200,11 @@ l'exemple à suivre, et le catalogue (`#/catalogue`) montre chaque composant.
 | Chiffre clé, écart de temps | `Stat`, `GapText`, `PositionChange` |
 | Graphique | `Chart`, le seul composant graphique en courbe ; `PositionChart` pour une place en course (P1 en haut) |
 | Vidéo de course calée sur les données, frise des moments, carte du circuit | `VideoPlayer` + `VideoOverlay` (bandeau `MomentsStrip` par `moments`), `MomentsTimeline`, `MomentShape` (forme d’un moment), `TrackMap`, `Legend` |
-| Une belle action : en carte de la grille ; en grand, une à la fois et en boucle (page plein cadre par `data-full-page`) ; étoile d'un préféré, vignette d'une vidéo | `MomentCard`, `MomentsFeed`, `StarToggle`, `VideoThumb` |
+| Une belle action en grand, une à la fois et en boucle, filtres au-dessus (page plein cadre par `data-full-page`) ; filtre des favoris, vignette d'une vidéo | `MomentsFeed`, `StarToggle`, `VideoThumb` |
 | Tableau | `DataTable` |
 | Détail d'un libellé | `InfoTip` (icône i) |
 | Avancement, rien à montrer | `ProgressBar`, `EmptyState` |
-| Bouton, liste, période | `Button`, `Select`, `SegmentedControl`, `PeriodSelect` |
+| Bouton, liste, période ; filtre replié avec un détail en gris par choix | `Button`, `Select`, `SegmentedControl`, `PeriodSelect` ; `FilterMenu` |
 | Écriture d'un chrono, d'un écart, d'une date | `src/lib/format.ts` (`formatLapTime`, `formatGap`, `formatDate`…) |
 | Période d'un graphique, graduations | `src/lib/period.ts`, `src/lib/scales.ts` |
 | Textes, filtres et extraits vidéo de mes belles actions ; son retenu d'une vidéo à l'autre | `src/lib/moments.ts`, `src/lib/videoSound.ts` |

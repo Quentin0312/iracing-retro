@@ -169,7 +169,7 @@
           },
           "start_s": {
             "type": "number",
-            "description": "Début de la partie à montrer (secondes de session)."
+            "description": "Début de l'extrait à montrer (secondes de session) : quelques secondes avant l'action. L'appli le joue tel quel."
           },
           "end_s": {
             "type": "number"
@@ -200,6 +200,36 @@
           },
           "favorite": {
             "type": "boolean"
+          },
+          "season_week": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "year": {
+                "type": "integer"
+              },
+              "season": {
+                "type": "integer"
+              },
+              "week": {
+                "type": "integer"
+              },
+              "start": {
+                "type": "string"
+              },
+              "end": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "year",
+              "season",
+              "week",
+              "start",
+              "end"
+            ]
           }
         },
         "required": [
@@ -225,7 +255,8 @@
           "end_s",
           "peak_s",
           "video",
-          "favorite"
+          "favorite",
+          "season_week"
         ]
       }
     }

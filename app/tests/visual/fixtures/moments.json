@@ -32,7 +32,14 @@
         "start_s": 5.13,
         "end_s": 17.13
       },
-      "favorite": false
+      "favorite": false,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park8/e93",
@@ -67,7 +74,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": false
+      "favorite": false,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park7/e01",
@@ -96,7 +110,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": false
+      "favorite": false,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park7/e03",
@@ -128,7 +149,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": false
+      "favorite": false,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park7/e10",
@@ -160,7 +188,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": false
+      "favorite": false,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park7/e11",
@@ -195,7 +230,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": true
+      "favorite": true,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park7/e16",
@@ -227,7 +269,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": false
+      "favorite": false,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park7/e90",
@@ -264,7 +313,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": true
+      "favorite": true,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park7/e91",
@@ -296,7 +352,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": false
+      "favorite": false,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park6/e10",
@@ -328,7 +391,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": true
+      "favorite": true,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park5/e02",
@@ -360,7 +430,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": false
+      "favorite": false,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park5/e03",
@@ -395,7 +472,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": false
+      "favorite": false,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park5/e06",
@@ -427,7 +511,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": false
+      "favorite": false,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park5/e16",
@@ -459,7 +550,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": false
+      "favorite": false,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park5/e25",
@@ -494,7 +592,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": false
+      "favorite": false,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park5/e28",
@@ -526,7 +631,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": false
+      "favorite": false,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park4/e02",
@@ -558,7 +670,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": false
+      "favorite": false,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park4/e03",
@@ -593,7 +712,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": false
+      "favorite": false,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park4/e13",
@@ -625,7 +751,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": false
+      "favorite": false,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park4/e92",
@@ -654,7 +787,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": false
+      "favorite": false,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park3/e08",
@@ -686,7 +826,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": false
+      "favorite": false,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park3/e22",
@@ -721,7 +868,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": false
+      "favorite": false,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park3/e32",
@@ -753,7 +907,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": false
+      "favorite": false,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park3/e39",
@@ -785,7 +946,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": true
+      "favorite": true,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park/e02",
@@ -817,7 +985,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": false
+      "favorite": false,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park/e16",
@@ -849,7 +1024,14 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": false
+      "favorite": false,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
     },
     {
       "id": "rf_1600_oulton_park/e24",
@@ -884,7 +1066,134 @@
         "start_s": 7.0,
         "end_s": 15.0
       },
-      "favorite": false
+      "favorite": false,
+      "season_week": {
+        "year": 2027,
+        "season": 1,
+        "week": 1,
+        "start": "2026-12-15",
+        "end": "2026-12-21"
+      }
+    },
+    {
+      "id": "gr86_red_bull_ring/e01",
+      "race": "gr86_red_bull_ring",
+      "event": "e01",
+      "date": "2026-12-10T21:12:00",
+      "track": "Red Bull Ring",
+      "car": "Toyota GR86",
+      "type": "battle",
+      "kind": "battle",
+      "tags": [],
+      "counted": null,
+      "my_reaction": null,
+      "lap": 1,
+      "corner": {
+        "id": "V3",
+        "name": "V3"
+      },
+      "opponent": "Karim Nasser",
+      "opponent_car_idx": 2,
+      "position_before": null,
+      "position_after": null,
+      "highlight": {
+        "kind": "side_by_side",
+        "value": 8.5
+      },
+      "start_s": 326.0,
+      "end_s": 334.0,
+      "peak_s": 331.0,
+      "video": {
+        "path": "courses/gr86_red_bull_ring/course_entiere.mp4",
+        "start_s": 7.0,
+        "end_s": 15.0
+      },
+      "favorite": false,
+      "season_week": {
+        "year": 2026,
+        "season": 4,
+        "week": 13,
+        "start": "2026-12-08",
+        "end": "2026-12-14"
+      }
+    },
+    {
+      "id": "gr86_red_bull_ring/e02",
+      "race": "gr86_red_bull_ring",
+      "event": "e02",
+      "date": "2026-12-10T21:12:00",
+      "track": "Red Bull Ring",
+      "car": "Toyota GR86",
+      "type": "overtake",
+      "kind": "overtake",
+      "tags": [],
+      "counted": true,
+      "my_reaction": null,
+      "lap": 1,
+      "corner": {
+        "id": "V3",
+        "name": "V3"
+      },
+      "opponent": "Emil Lindgren",
+      "opponent_car_idx": 5,
+      "position_before": 9,
+      "position_after": 8,
+      "highlight": null,
+      "start_s": 317.0,
+      "end_s": 325.0,
+      "peak_s": 322.0,
+      "video": {
+        "path": "courses/gr86_red_bull_ring/course_entiere.mp4",
+        "start_s": 7.0,
+        "end_s": 15.0
+      },
+      "favorite": true,
+      "season_week": {
+        "year": 2026,
+        "season": 4,
+        "week": 13,
+        "start": "2026-12-08",
+        "end": "2026-12-14"
+      }
+    },
+    {
+      "id": "gr86_red_bull_ring/e03",
+      "race": "gr86_red_bull_ring",
+      "event": "e03",
+      "date": "2026-12-10T21:12:00",
+      "track": "Red Bull Ring",
+      "car": "Toyota GR86",
+      "type": "overtake",
+      "kind": "overtake",
+      "tags": [],
+      "counted": true,
+      "my_reaction": null,
+      "lap": 1,
+      "corner": {
+        "id": "V3",
+        "name": "V3"
+      },
+      "opponent": "Ryan Cole",
+      "opponent_car_idx": 6,
+      "position_before": 8,
+      "position_after": 7,
+      "highlight": null,
+      "start_s": 318.0,
+      "end_s": 326.0,
+      "peak_s": 323.0,
+      "video": {
+        "path": "courses/gr86_red_bull_ring/course_entiere.mp4",
+        "start_s": 7.0,
+        "end_s": 15.0
+      },
+      "favorite": false,
+      "season_week": {
+        "year": 2026,
+        "season": 4,
+        "week": 13,
+        "start": "2026-12-08",
+        "end": "2026-12-14"
+      }
     }
   ]
 }
