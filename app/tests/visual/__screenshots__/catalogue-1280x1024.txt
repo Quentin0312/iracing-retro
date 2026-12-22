@@ -1,0 +1,374 @@
+Rétro iRacing
+Catalogue
+Données inventées
+Catalogue des composants
+Circuit et voiture
+Période
+Semaine
+Mois
+Année
+Tout
+Chiffres clés
+·
+Stat et GapText dans une carte ; StatRow pour l'en-tête d'une course
+Départ
+P3
+Arrivée
+P5
+P2 sur la ligne
+Tours
+7
+Partants
+11
+Écart au meilleur de la course
+Dernière course, Oulton Park
++0,37 s
+−0,84 s
+depuis le 8 novembre
+Mon meilleur tour
+Tour 9 sur 15
+1:31.842
+Tour théorique : 1:31.240
+Virage 4
+Par tour, face à mon meilleur passage
++0,25 s
+15 passages
+Graphiques
+·
+un seul composant, Chart
+Mon écart au meilleur tour, course par course
+s
+0,0
+0,5
+1,0
+23 nov.
+30 nov.
+7 déc.
+14 déc.
+Mon tour moyen face au vainqueur
+Moi
+Vainqueur
+min:s
+1:31.0
+1:32.0
+1:33.0
+1:34.0
+23 nov.
+30 nov.
+7 déc.
+14 déc.
+1 point = 1 course
+Mes temps au tour
+Moi
+Ma moyenne sur les tours propres
+min:s
+1:30.0
+1:32.0
+1:34.0
+1:36.0
+1:38.0
+1
+2
+4
+6
+8
+10
+12
+14
+Tour
+Sans données
+iRating (points)
+23 nov.
+30 nov.
+7 déc.
+14 déc.
+Aucune course sur cette période.
+Tableau
+·
+DataTable
+Mes courses
+Mes dernières courses, la plus récente en haut
+Date
+Circuit
+Voiture
+Départ et arrivée
+Mon meilleur tour
+Écart au meilleur de la course
+Moments forts
+18 déc.
+Oulton Park
+BMW M4 GT3
+P8
+P5
+1:31.842
++0,37 s
+7
+16 déc.
+Oulton Park
+BMW M4 GT3
+P11
+P9
+1:32.010
++0,41 s
+5
+14 déc.
+Oulton Park
+BMW M4 GT3
+P6
+P6
+1:32.117
++0,52 s
+4
+7 déc.
+Spa-Francorchamps
+BMW M4 GT3
+P14
+P10
+2:18.404
+−0,08 s
+9
+6 déc.
+Spa-Francorchamps
+BMW M4 GT3
+P9
+P12
+2:18.951
+–
+6
+Mes courses
+·
+RaceCard dans RaceCardGrid ; arrivée en vert si j’ai gagné des places
+Pas encore de vidéo
+7 moments
+Oulton Park
+BMW M4 GT3
+ven. 18 déc., 22 h 00
+P8
+P5
+Mon meilleur tour
+1:31.842
+Écart au meilleur tour
++0,37 s
+Pas encore de vidéo
+4 moments
+Oulton Park
+BMW M4 GT3
+lun. 14 déc., 22 h 00
+P6
+P6
+Mon meilleur tour
+1:32.117
+Écart au meilleur tour
++0,52 s
+Pas encore de vidéo
+6 moments
+Spa-Francorchamps
+BMW M4 GT3
+dim. 6 déc., 22 h 00
+P9
+P12
+Mon meilleur tour
+2:18.951
+Écart au meilleur tour
+–
+Une course
+·
+VideoPlayer, MomentsTimeline, TrackMap, PositionChart, Legend
+P4
+Lindqvist
+0,42 s
+P5
+Moi
+P6
+Keller
+0,30 s
+Tour 7
+/ 15
+Je dépasse Keller, P6 à P5
+2
+−1
++1
+0:00
+/
+23:45
+Résumé
+x1
+Mes moments
+je dépasse
+place gagnée sur une voiture en difficulté
+je suis dépassé
+erreur
+départ, arrivée
+bataille
+Mes actions
+Ono
+Lindqvist
+Keller
+Départ
+Tour 2
+Tour 3
+Tour 4
+Tour 5
+Tour 6
+Tour 7
+Tour 8
+Tour 9
+Tour 10
+Tour 11
+Tour 12
+Tour 13
+Tour 14
+Tour 15
+Position sur le circuit
+moi
+autres voitures
+Ma position, tour par tour
+Position
+P1
+P2
+P3
+P4
+P5
+P6
+P7
+P8
+Grille
+5
+10
+15
+Tour
+Chronos et places
+meilleur tour
+meilleur secteur
+1:31.842
+33.950
+1:32.115
++1
+−2
+Mes tours sur une course
+·
+LapSpread, TrackMap avec virages, Chart avec bandes et repères
+Régularité : mes 10 tours, dont 9 propres
+Temps au tour (min:s)
+1:31.0
+1:31.5
+1:32.0
+1:32.5
+1:33.0
+Plus lent, hors échelle :
+tour
+16
+1:53.420
+Mes virages face aux pilotes de mon niveau
+V1
+−0,21 s
+V2
++0,02 s
+V3
++0,38 s
+Mon chrono face au vainqueur, tour par tour
+Moi
+Vainqueur
+Temps au tour (min:s)
+1:31.0
+1:32.0
+1:33.0
+1:34.0
+1:35.0
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+Tour
+défense V1
++0,25 s
+La semaine
+·
+TrackMap avec zones de virages et repères, PassageList, VideoDialog, Chart avec valeurs sur les points
+Ma semaine sur le circuit
+je dépasse
+je suis dépassé
+V1
+−0,21 s
+V2
++0,02 s
+V3
++0,38 s
+V4
+−0,05 s
+Mes passages au V3, du meilleur au pire
+ven. 18 déc., 21 h 40, tour 10
+meilleur
+ven. 18 déc., 19 h 00, tour 7
++0,05 s
+mer. 16 déc., 21 h 40, tour 3
++0,11 s
+mar. 15 déc., 21 h 40, tour 9
++0,24 s
+mar. 15 déc., 21 h 40, tour 4
++0,45 s
+Ouvrir le lecteur par-dessus la page
+Mes chronos, course par course
+Meilleur tour
+Tour moyen
+min:s
+1:31.5
+1:32.0
+1:32.5
+1:33.0
+1
+2
+3
+4
+Course
+1:32.25
+1:32.01
+1:32.10
+1:31.84
+1:32.71
+1:32.55
+1:32.62
+1:32.30
+1 point = 1 course
+Avancement et états
+·
+ProgressBar, EmptyState, Button, Checkbox, ConfirmDialog
+Analyse en cours
+Course Oulton Park de 21 h 10
+prête dans 6 min
+Course Spa-Francorchamps de 22 h 05
+durée pas encore connue
+Boutons
+Analyser mes courses
+Voir la course
+Indisponible
+Éteindre le PC à la fin
+Fenêtre de confirmation
+Confirmation sans choix
+Confirmation avec question
+Aucune course analysée pour l’instant.
+Tes courses apparaîtront ici après la prochaine analyse.
+Version de l’appli
+·
+AppVersion, à droite de la barre du haut (aside d’AppShell)
+À jour
+Version
+0.1.57
+Mise à jour prête
+Version
+0.1.57
+Mettre à jour vers 0.1.58
+Pendant une analyse
+Version
+0.1.57
+Après l’analyse
