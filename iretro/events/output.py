@@ -63,8 +63,10 @@ def document(trace: Trace, settings: Settings | None = None, found: Detection | 
     s = settings or Settings()
     found = found or detect_events(trace, s, telemetry, iracing_laps, analyse)
     race, me = found.race, trace.player
-    # e01… : les événements du montage, dans l'ordre de ses moments (e07 = m07) ; puis les autres
-    ids = {id(e): f"e{i + 1:02d}" for i, e in enumerate(found.events + found.moments)}
+    # e01… : les événements du montage, au rang qu'ils ont dans le replay seul ; puis les autres
+    ids = {id(e): f"e{e.number:02d}" for e in found.events}
+    last = max((e.number for e in found.events), default=0)
+    ids |= {id(e): f"e{last + i + 1:02d}" for i, e in enumerate(found.moments)}
     listed = sorted(found.events + found.moments, key=lambda e: (e.start_s, -e.score))
     stops = []
     for st in found.pit_stops:
@@ -84,7 +86,7 @@ def document(trace: Trace, settings: Settings | None = None, found: Detection | 
             "start_s": _r(race.start_s), "checkered_s": _r(race.checkered_s),
             "finish_s": _r(race.finish_s.get(me)), "laps": race.laps, "ref_lap_s": _r(race.ref_lap_s, 3),
         },
-        # même ordre que les moments de moments.json : e01 est l'événement du moment m01
+        # même ordre que les moments de moments.json
         "events": [event_entry(trace, e, ids[id(e)], ids) for e in listed],
         "pit_stops": stops,
         # mes tours : pression, part du tour gênée, air libre (décision du 20/12)

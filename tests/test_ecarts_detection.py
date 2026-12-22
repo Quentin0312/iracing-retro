@@ -333,6 +333,26 @@ def test_faute_qui_coute_reste_une_erreur_meme_non_notee(monkeypatch):
 def test_place_perdue_pendant_une_faute_retiree_est_un_vrai_depassement(monkeypatch):
     remi = [("Rémi Gros", [(S, 2.3), (399, 2.3), (402, 1.8), (1000, 1.8)], [])]
     (over,) = of(wide(monkeypatch, [], others=remi), "overtaken", 2)
-    assert over["counted"] is True and over["caused_by"] is None
+    assert over["counted"] is True and over["caused_by"] is None and "during_my_incident" not in over["tags"]
     (over,) = of(wide(monkeypatch, ["off_track"], others=remi), "overtaken", 2)
     assert over["counted"] is False        # la faute reste : la place en fait partie
+
+
+def test_faute_retiree_ne_renumerote_pas_les_autres(monkeypatch):
+    # un dépassement après la faute : même id avec et sans elle, moments.json y renvoie
+    remi = [("Rémi Gros", [(S, 1.5), (600, 1.5), (604, 2.6), (1000, 2.6)], [])]
+    kept, dropped = (wide(monkeypatch, noted, others=remi) for noted in (["off_track"], []))
+    assert len(dropped["events"]) == len(kept["events"]) - 1
+    (a,), (b,) = of(kept, "overtake", 2), of(dropped, "overtake", 2)
+    assert a["id"] == b["id"] and b["id"] > of(kept, "off_track")[0]["id"]
+
+
+def test_incident_evite_cache_par_une_faute_retiree(monkeypatch):
+    # je mets les roues dehors, sans rien perdre, quand Rémi part en tête-à-queue 2 s devant moi
+    remi = [("Rémi Gros", [(S, 0.5), (398, 0.5), (402, 8.0), (1000, 8.0)], [(398, 402)])]
+    around = ("avoidance", "nearby_incident")
+    kept, dropped = (wide(monkeypatch, noted, others=remi) for noted in (["off_track"], []))
+    assert not [e for e in kept["events"] if e["kind"] in around]
+    (e,) = [e for e in dropped["events"] if e["kind"] in around]
+    assert e["opponent"]["car_idx"] == 2
+    assert e["id"] not in {x["id"] for x in kept["events"] if x["kind"] not in ("attack", "defense", "side_by_side")}
