@@ -27,21 +27,21 @@ pareil
 je dépasse
 je suis dépassé
 erreur, sortie de piste, incident
-V1
+1
 +0,07 s
-V2
+2
 0,00 s
-V3
+3
 +0,10 s
-V4
+4
 −0,31 s
-V5
+5
 +0,11 s
-V6
+6
 −0,06 s
-V7
+7
 0,00 s
-Mes passages au V5, du meilleur au pire
+Mes passages à Hislop's, du meilleur au pire
 Face aux pilotes de mon niveau :
 +0,11 s
 par passage

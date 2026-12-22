@@ -132,22 +132,22 @@ plus rapide
 pareil
 plus lent
 ligne d’arrivée
-Pire virage : V3
+Pire virage : Shell Oils
 +0,26 s
 par tour
-V1
+1
 −0,01 s
-V2
+2
 +0,16 s
-V3
+3
 +0,26 s
-V4
+4
 −0,36 s
-V5
+5
 −0,01 s
-V6
+6
 +0,06 s
-V7
+7
 −0,07 s
 Face aux autres pilotes de la course
 Mon chrono face au vainqueur, tour par tour
