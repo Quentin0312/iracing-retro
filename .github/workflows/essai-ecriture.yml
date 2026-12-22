@@ -4,21 +4,13 @@ on:
     branches: [claude/project-thread-l9cemo]
 jobs:
   repete:
-    name: repete ${{ matrix.code }}
+    name: nature
     runs-on: windows-latest
     timeout-minutes: 15
-    strategy: { fail-fast: false, matrix: { code: [tests-1, tests-2, contention] } }
     env: { PYTHONIOENCODING: utf-8 }
     steps:
       - uses: actions/checkout@v5
         with: { fetch-depth: 0 }
       - uses: actions/setup-python@v6
         with: { python-version: "3.14", cache: pip, cache-dependency-path: requirements*.txt }
-      - run: pip install -r requirements.txt -r requirements-dev.txt pytest-repeat
-      - if: matrix.code != 'contention'
-        run: python .github/essai/repete.py tests
-      - if: matrix.code == 'contention'
-        run: |
-          python .github/essai/repete.py contention nouveau
-          git checkout 602b468 -- iretro
-          python .github/essai/repete.py contention ancien
+      - run: python .github/essai/repete.py
