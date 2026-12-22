@@ -269,6 +269,29 @@ def test_essai_sans_iracing(windows):
     assert not ec.essai(say=lambda m: None) and windows.ecran is None
 
 
+def test_ini_a_moitie_ecrits_tout_est_remis(tmp_path, monkeypatch, windows):
+    def coupe(ecran, say=print):
+        ec._sauvegarde_dir().mkdir(parents=True)
+        (ec._sauvegarde_dir() / ec.APP_INI).write_bytes(COUPEE)
+        raise OSError("disque plein")
+    ir, _, _ = preparer(tmp_path, monkeypatch, windows)
+    ec.restaurer(say=lambda m: None)
+    (ir / ec.APP_INI).write_bytes(b"abime")
+    monkeypatch.setattr(ec, "appliquer", coupe)
+    ec._sauvegarde_dir().rmdir()
+    with pytest.raises(OSError, match="disque plein"):
+        ec.preparer(say=lambda m: None)
+    assert (ir / ec.APP_INI).read_bytes() == COUPEE and windows.ecran is None and windows.filets == set()
+
+
+@pytest.mark.parametrize("option", ["--essai", "--retirer"])
+def test_a_la_main_jamais_pendant_un_filmage(tmp_path, monkeypatch, windows, option):
+    preparer(tmp_path, monkeypatch, windows)
+    monkeypatch.setattr(ec.os, "getpid", lambda: 1)
+    monkeypatch.setattr(ec, "pid_vivant", lambda pid: True)
+    assert ec.main([option]) == 1 and windows.ecran
+
+
 @pytest.mark.windows
 def test_ecrans_lus_sous_windows(monkeypatch):
     monkeypatch.undo()

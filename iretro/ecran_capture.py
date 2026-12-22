@@ -310,6 +310,12 @@ def _finir_ecran(say=print) -> bool:
     return True
 
 
+def filmage_en_cours() -> bool:
+    """Une autre chaîne, vivante, se sert de l'écran : ne pas le lui retirer."""
+    pid = _chaine()
+    return bool(pid) and pid != os.getpid() and pid_vivant(pid)
+
+
 def reparer_filet(say=print) -> None:
     """Entrée RunOnce de l'écran laissée par une chaîne tuée net, dont le script a disparu."""
     fait = reparer_runonce(RUNONCE_ECRAN, "ecran_capture", ["--remettre"], _chaine() is not None)
@@ -387,7 +393,8 @@ def appliquer(ecran: Ecran | None, dossier_iracing: Path = IRACING_DOCS, say=pri
 
 def preparer(mode: str = "auto", sim_deja_ouvert: bool = False, say=print) -> bool:
     """Point d'entrée de la chaîne. mode : « auto » (écran virtuel s'il y en a un) ou « principal »
-    (affichage inchangé). La capture vidéo est activée dans les deux cas. True si quelque chose a changé : appeler `restaurer` une fois iRacing fermé."""
+    (affichage inchangé). La capture vidéo est activée dans les deux cas. True si quelque chose
+    a changé : appeler `restaurer` une fois iRacing fermé."""
     if sim_deja_ouvert:
         say("Simulateur déjà ouvert : il garde son affichage actuel.")
         return False
@@ -403,8 +410,8 @@ def preparer(mode: str = "auto", sim_deja_ouvert: bool = False, say=print) -> bo
                 say("Pas d'écran virtuel 16/9 : capture sur l'écran principal, affichage inchangé.")
         change = appliquer(ecran, say=say)
     finally:
-        if not change:               # rien à remettre plus tard, ou échec : l'écran ne reste pas
-            _finir_ecran(say)
+        if not change:               # rien à remettre plus tard, ou échec : rien ne reste changé
+            restaurer(say=say)
     return change
 
 
@@ -443,6 +450,9 @@ def main(argv=None) -> int:
     if a.gardien or a.remettre:
         _attendre_puis_remettre(a.gardien)
         return 0
+    if (a.essai or a.retirer) and filmage_en_cours():
+        print("Un filmage est en cours : l'écran virtuel lui sert.")
+        return 1
     if a.essai:
         return 0 if essai() else 1
     if a.retirer:
