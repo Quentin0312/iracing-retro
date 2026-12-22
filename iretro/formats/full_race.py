@@ -7,7 +7,8 @@ l'extraction (`course_data`), qui y découpent les moments filmés par la prise 
 Versions : 1.0 = `"version": 1` sans champ « format » (une seule caméra, seul le premier morceau
 daté). 1.1 = champ « format », changements de caméra réellement faits (`camera_changes`), contrôle
 de la synchro en cours de vidéo (`sync_check`), début et fin de chaque morceau ; `null` dans un
-fichier 1.0, dont la caméra est celle de `camera` du début à la fin.
+fichier 1.0, dont la caméra est celle de `camera` du début à la fin. 1.2 = `original_to_delete`
+sur un morceau : originale que la compression doit encore supprimer (absent : rien à supprimer).
 
 Les clés d'origine restent en français (pas de renommage hors version majeure) ; les nouvelles
 sont en anglais.
@@ -27,7 +28,7 @@ def _upgrade(doc: dict) -> dict:
     return doc
 
 
-FULL_RACE = Format(name="iretro.full-race", version="1.1", filename="course_entiere.json",
+FULL_RACE = Format(name="iretro.full-race", version="1.2", filename="course_entiere.json",
                    page="format-course-entiere.md", legacy_unnamed=True, upgrade=_upgrade)
 
 
@@ -106,6 +107,8 @@ def segment_compressed(seg: dict) -> bool:
 
 
 def needs_compression(folder: str | Path) -> bool:
-    """La course entière existe et un de ses morceaux n'est pas encore recompressé."""
+    """La compression a encore à faire : un morceau de la course entière n'est pas recompressé,
+    ou son originale reste à supprimer."""
     m = FULL_RACE.read(folder)
-    return m is not None and any(not segment_compressed(s) for s in m.get("segments") or [])
+    return m is not None and any(not segment_compressed(s) or s.get("original_to_delete")
+                                 for s in m.get("segments") or [])
