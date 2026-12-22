@@ -6,12 +6,13 @@ import { AnalysesPage } from '@/pages/AnalysesPage';
 import { ComingSoon } from '@/pages/ComingSoon';
 import { RacePage } from '@/pages/RacePage';
 import { RacesPage } from '@/pages/RacesPage';
+import { SettingsPage } from '@/pages/SettingsPage';
 import { WeekPage } from '@/pages/WeekPage';
 
 // Les pages de l'appli, dans l'ordre du menu (maquette validée). « catalogue » n'est pas dans le menu :
 // c'est la page des développeurs, à l'adresse #/catalogue, qui sert aussi aux tests visuels.
 // « course/<id> » : la page Une course (sans id : la dernière ouverte, sinon la plus récente).
-const ROUTES = ['accueil', 'courses', 'course', 'semaine', 'progression', 'analyses', 'catalogue'] as const;
+const ROUTES = ['accueil', 'courses', 'course', 'semaine', 'progression', 'analyses', 'reglages', 'catalogue'] as const;
 type Route = (typeof ROUTES)[number];
 type Page = Exclude<Route, 'catalogue'>;
 
@@ -23,6 +24,7 @@ const NAV: readonly NavItem<Page>[] = [
   { id: 'semaine', label: 'La semaine' },
   { id: 'progression', label: 'Progression' },
   { id: 'analyses', label: 'Analyses' },
+  { id: 'reglages', label: 'Réglages', end: true },
 ];
 
 const LAST_RACE_KEY = 'iretro.derniere-course';
@@ -70,6 +72,8 @@ export function App() {
         <RacePage raceId={param} onOpenRace={openRace} onBack={() => navigate('courses')} onShown={rememberRace} />
       ) : route === 'analyses' ? (
         <AnalysesPage />
+      ) : route === 'reglages' ? (
+        <SettingsPage />
       ) : route === 'semaine' ? (
         <WeekPage weekKey={param} onOpenWeek={(key) => navigate('semaine', key)} />
       ) : (

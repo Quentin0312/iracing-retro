@@ -27,19 +27,22 @@ function isUpdateState(value: unknown): value is UpdateState {
 
 const ANALYSIS_POLL_MS = 30_000;
 
+/** Ce qui empêche d'installer la mise à jour maintenant. */
+export type UpdateBlock = 'analysis' | 'move';
+
 export interface AppUpdates {
   version: string;
   /** La version téléchargée, prête à installer. */
   next: string | undefined;
   /** Une analyse tourne : l'installation attend. */
-  blocked: boolean;
+  blocked: UpdateBlock | null;
   install: () => void;
 }
 
 /** La version de l'appli et sa mise à jour ; null hors de l'appli installée. */
 export function useAppUpdates(): AppUpdates | null {
   const [state, setState] = useState<UpdateState | null>(null);
-  const [blocked, setBlocked] = useState(false);
+  const [blocked, setBlocked] = useState<UpdateBlock | null>(null);
 
   useEffect(() => {
     const updates = bridge();
@@ -57,16 +60,16 @@ export function useAppUpdates(): AppUpdates | null {
     };
   }, []);
 
-  // Une version prête : on regarde si une analyse tourne (elle bloque l'installation), puis toutes les 30 s.
+  // Une version prête : on regarde si une analyse ou un déplacement des données est en cours (ils bloquent l'installation), puis toutes les 30 s.
   const ready = state?.status === 'ready';
   useEffect(() => {
     if (!ready) return undefined;
     let live = true;
     const check = (): void => {
       fetch('/api/analyses')
-        .then((response) => response.json() as Promise<{ running?: unknown }>)
+        .then((response) => response.json() as Promise<{ running?: unknown; moving?: unknown }>)
         .then((view) => {
-          if (live) setBlocked(view.running != null);
+          if (live) setBlocked(view.moving === true ? 'move' : view.running != null ? 'analysis' : null);
         })
         .catch(() => undefined);
     };
@@ -87,7 +90,7 @@ export function useAppUpdates(): AppUpdates | null {
       void bridge()
         ?.install()
         .then((refusal) => {
-          if (refusal === 'analysis-running') setBlocked(true);
+          if (refusal === 'analysis-running') setBlocked((now) => now ?? 'analysis');
         });
     },
   };

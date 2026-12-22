@@ -80,6 +80,8 @@ describe('moments', () => {
     // Une voiture en perdition passée sans réaction : pas un dépassement comme les autres (gris).
     expect(momentKind({ kind: 'overtake', counted: false, my_reaction: 'none' })).toBe('passed');
     expect(momentKind({ kind: 'overtake', counted: false, my_reaction: 'reaction' })).toBe('overtake');
+    // Réaction impossible à mesurer : dite comme une esquive, comme l'incident évité (écart N°20).
+    expect(momentKind({ kind: 'overtake', counted: false, my_reaction: null })).toBe('overtake');
     // Avec un contact, ce n'est pas une esquive (l'incident est le mien) : rien de vert.
     expect(momentKind({ kind: 'overtake', counted: false, my_reaction: 'contact' })).toBe('passed');
   });
@@ -91,6 +93,13 @@ describe('moments', () => {
     );
     expect(momentLabel(moment({ kind: 'battle' }))).toBe('Bataille avec Søren Holm');
     expect(momentLabel(moment({ kind: 'incident', tags: ['damage'], opponent: null }))).toBe('Incident avec dégâts');
+    // Un contact qui abîme ma voiture reste un contact (écart N°19 : les dégâts sont notés en plus).
+    expect(momentLabel(moment({ kind: 'incident', tags: ['probable_contact', 'damage'], opponent: 'João' }))).toBe(
+      'Contact avec João',
+    );
+    expect(momentLabel(moment({ counted: false, my_reaction: null, opponent: 'João' }))).toBe(
+      'J’évite l’incident de João, P3 à P2',
+    );
     expect(momentLabel(moment({ kind: 'start', position_before: 3 }))).toBe('Départ en P3');
     expect(momentLabel(moment({ kind: 'incident', tags: ['lost_control'], opponent: null }))).toBe('Incident');
     expect(momentLabel(moment({ kind: 'avoidance', opponent: 'João' }))).toBe('J’évite l’incident de João, P3 à P2');

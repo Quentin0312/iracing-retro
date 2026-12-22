@@ -3,7 +3,6 @@
 // l'heure où chacune sera prête, « Tout analyser maintenant » et « Éteindre le PC à la fin ») ;
 // « Analyse automatique » (réglage appliqué sans bouton Enregistrer) ; « Historique », une ligne par nuit.
 // L'analyse en cours dit son étape réelle (« Filmage dans iRacing ») et s'arrête par « Arrêter l'analyse », demandés par Quentin le 20/12.
-// « Supprimer toutes les données » (remise à zéro demandée le 21/12) se confirme en répondant à une question, comme sur GitHub.
 import { useMemo, useState } from 'react';
 import { Button, Card, Checkbox, ConfirmDialog, DataTable, EmptyState, Grid, Icon, Inline, PageHeader, ProgressBar, Select, Stack, Stat, StatRow } from '@/components';
 import { postAction, useAnalyses } from '@/lib/api';
@@ -16,10 +15,8 @@ import {
   formatNight,
   formatReadyIn,
   formatStep,
-  isResetAnswer,
   nightLines,
   raceLabel,
-  RESET_QUESTION,
   type AnalysesView,
 } from '@/lib/analyses';
 
@@ -33,7 +30,6 @@ export function AnalysesPage() {
   // Ce qu'on s'apprête à lancer : une course (son id) ou tout ce qui attend (null) ; la fenêtre demande alors s'il faut éteindre le PC.
   const [asking, setAsking] = useState<{ id: string | null } | null>(null);
   const [askingStop, setAskingStop] = useState(false);
-  const [askingReset, setAskingReset] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // L'heure de l'ouverture de la page : « aujourd'hui », « hier » partent d'elle.
@@ -66,7 +62,7 @@ export function AnalysesPage() {
     );
   }
 
-  const act = async (path: '/api/analyses/run' | '/api/analyses/stop' | '/api/analyses/settings' | '/api/analyses/reset', body: Record<string, unknown>) => {
+  const act = async (path: '/api/analyses/run' | '/api/analyses/stop' | '/api/analyses/settings', body: Record<string, unknown>) => {
     setBusy(true);
     setProblem(null);
     const result = await postAction(path, body);
@@ -111,7 +107,8 @@ export function AnalysesPage() {
             </Inline>
           }
         >
-          {!view.can_run && <EmptyState title="Les analyses se lancent depuis le PC Windows qui pilote iRacing.">Ici, tu peux regarder tes courses et l’historique.</EmptyState>}
+          {view.moving && <EmptyState title="Tes données sont en cours de déplacement : les analyses reprennent après." />}
+          {!view.can_run && !view.moving && <EmptyState title="Les analyses se lancent depuis le PC Windows qui pilote iRacing.">Ici, tu peux regarder tes courses et l’historique.</EmptyState>}
           {running && (
             <ProgressBar
               label={`Analyse en cours · ${raceLabel(running, now)}`}
@@ -159,14 +156,7 @@ export function AnalysesPage() {
           )}
         </Card>
       </Grid>
-      <Card
-        title="Historique"
-        action={
-          <Button disabled={!canLaunch} onClick={() => setAskingReset(true)}>
-            Supprimer toutes les données
-          </Button>
-        }
-      >
+      <Card title="Historique">
         <DataTable<Night>
           caption="Résultat de chaque nuit d’analyse"
           columns={[
@@ -203,19 +193,6 @@ export function AnalysesPage() {
         >
           L’étape en cours s’arrête proprement et iRacing se referme. La course revient dans « À analyser » et aucune autre ne démarre.
         </ConfirmDialog>
-      )}
-      {askingReset && (
-        <ConfirmDialog
-          title="Supprimer toutes les données"
-          confirmLabel="Tout supprimer"
-          challenge={{ question: RESET_QUESTION, accepts: isResetAnswer }}
-          onCancel={() => setAskingReset(false)}
-          onConfirm={(_, answer) => {
-            setAskingReset(false);
-            void act('/api/analyses/reset', { answer });
-          }}
-        
-/>
       )}
       {asking && (
         <ConfirmDialog

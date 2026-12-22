@@ -83,8 +83,12 @@ export function Stack({ children }: { children: ReactNode }) {
 }
 
 /** Rangée d'éléments côte à côte (boutons, filtres), qui passe à la ligne si la place manque. */
-export function Inline({ children }: { children: ReactNode }) {
-  return <div className={styles.inline}>{children}</div>;
+export function Inline({ end = false, children }: { /** Rangée calée à droite (dernière colonne d'un tableau). */ end?: boolean; children: ReactNode }) {
+  return (
+    <div className={styles.inline} data-end={end}>
+      {children}
+    </div>
+  );
 }
 
 export interface ColumnsProps {

@@ -10,46 +10,40 @@ Bibliothèque standard seulement : tourne sous Windows et Linux.
 from __future__ import annotations
 
 import bisect
+from collections.abc import Callable
 
-# Vocabulaire de la course (spec de l'appli, validé le 20/12). Le seuil de 1 s est celui de la
-# bataille dans la détection (events.Settings.battle_gap_s) ; un réglage par catégorie viendra
-# quand de vraies courses d'autres catégories l'auront montré nécessaire.
-PRESSURE_GAP_S = 1.0     # je mets la pression / je suis sous pression : une voiture à moins de 1 s
-PRESSURE_SHARE = 0.5     # … pendant au moins la moitié du tour, pour que le tour porte la bande
-CONTESTED_GAP_S = 0.5    # attaque ou défense probable : une voiture à moins de 0,5 s dans le virage…
-CONTESTED_LOSS_S = 0.1   # … et au moins 0,1 s de perdu face à mon temps médian dans ce virage
+from ..trace import Reach
+
+# Les seuils (pression, attaque ou défense) sont dans `detection.Settings`, seule source, écrits dans
+# l'objet `settings` d'events.json : les fonctions ci-dessous les reçoivent.
 
 
 def _round(x, nd=3):
     return None if x is None else round(float(x), nd)
 
 
-class Reach:
-    """Instant où chaque voiture a atteint une distance donnée (écart « au chrono »)."""
+def chrono_gap(t: float, d_lead: float, d_follow: float, ref_lap_s: float,
+               lead_time_at: Callable[[float], float | None]) -> float:
+    """Écart « au chrono » (positif) entre la voiture de tête, à la distance d_lead, et celle qui suit,
+    à d_follow, à l'instant t : temps écoulé depuis que la voiture de tête est passée là où se trouve
+    l'autre, comme un chronométrage (une simple différence de distance fausserait l'écart selon que
+    l'on est dans une ligne droite ou dans un virage lent). Plus d'un demi-tour d'écart, ou passage
+    inconnu : la différence de distance au rythme du tour de référence. `lead_time_at` : l'instant où
+    la voiture de tête a atteint une distance (`Reach.time_at`).
 
-    def __init__(self, t: list[float], dist: list[float | None]):
-        self.t, self.d, best = [], [], float("-inf")
-        for tk, dk in zip(t, dist):
-            if dk is not None and dk > best:
-                best = dk
-                self.t.append(tk)
-                self.d.append(dk)
-
-    def time_at(self, target: float) -> float | None:
-        i = bisect.bisect_left(self.d, target)
-        if i == 0 or i >= len(self.d):
-            return None
-        d0, d1 = self.d[i - 1], self.d[i]
-        return self.t[i - 1] + (self.t[i] - self.t[i - 1]) * (target - d0) / (d1 - d0)
+    Seule définition de l'écart au chrono du projet : la détection (`detection.gap_s`, sur la trace),
+    les voisines directes (`NeighbourGaps`, sur positions.json), la part du tour gênée
+    (`laps.Proximity`), la vue d'une course (`race_view`) et la caméra (`highlights.GapCameras`, par
+    `detection.neighbour_gaps`) la reprennent."""
+    if d_lead - d_follow > 0.5 or ref_lap_s <= 0:
+        return (d_lead - d_follow) * ref_lap_s
+    tl = lead_time_at(d_follow)
+    return t - tl if tl is not None else (d_lead - d_follow) * ref_lap_s
 
 
 def chrono_gap_s(reach: dict[int, Reach], t: float, lead: int, d_lead: float, d_follow: float, ref_lap_s: float) -> float:
-    """Écart positif entre la voiture de tête et celle qui suit, au chrono : temps écoulé depuis que
-    la voiture de tête est passée là où se trouve l'autre (comme `highlights.gap_s`)."""
-    if d_lead - d_follow > 0.5 or ref_lap_s <= 0:
-        return (d_lead - d_follow) * ref_lap_s
-    tl = reach[lead].time_at(d_follow)
-    return t - tl if tl is not None else (d_lead - d_follow) * ref_lap_s
+    """`chrono_gap` d'une voiture de tête désignée par son numéro dans `reach` (positions.json)."""
+    return chrono_gap(t, d_lead, d_follow, ref_lap_s, reach[lead].time_at)
 
 
 class NeighbourGaps:
@@ -88,7 +82,7 @@ class NeighbourGaps:
     def _span(self, start: float, end: float) -> range:
         return range(bisect.bisect_left(self.t, start), bisect.bisect_right(self.t, end))
 
-    def shares(self, start: float | None, end: float | None, gap: float = PRESSURE_GAP_S) -> tuple[float | None, float | None]:
+    def shares(self, start: float | None, end: float | None, gap: float) -> tuple[float | None, float | None]:
         """Part du temps entre start et end avec une voiture à moins de `gap` devant, puis derrière."""
         if start is None or end is None:
             return None, None
@@ -112,10 +106,10 @@ class NeighbourGaps:
         return first(a), first(b)
 
 
-def contested_moments(analyse: dict | None, gaps: NeighbourGaps,
+def contested_moments(analyse: dict | None, gaps: NeighbourGaps, gap_s: float, loss_s: float,
                       explained: list[tuple[float, float]] = ()) -> list[dict]:
     """Attaque ou défense probable, virage par virage : un virage où je perds au moins
-    CONTESTED_LOSS_S face à mon temps médian, avec une voiture à moins de CONTESTED_GAP_S devant
+    loss_s face à mon temps médian, avec une voiture à moins de gap_s devant
     (attaque) ou derrière (défense). Approché seulement (spec, « Ce que les données permettent ») :
     une erreur ou l'aspiration laissent la même trace ; la télémétrie le précisera. Un virage qui
     chevauche un moment de `explained` (erreur, incident évité…) n'en est pas : ce moment explique
@@ -130,10 +124,10 @@ def contested_moments(analyse: dict | None, gaps: NeighbourGaps,
         if not p.get("propre") or ref is None or p.get("temps_s") is None or p.get("debut_s") is None:
             continue
         cost = p["temps_s"] - ref
-        if cost < CONTESTED_LOSS_S or any(a <= p["fin_s"] and b >= p["debut_s"] for a, b in explained):
+        if cost < loss_s or any(a <= p["fin_s"] and b >= p["debut_s"] for a, b in explained):
             continue
         (ga, ca), (gb, cb) = gaps.closest_cars(p["debut_s"], p["fin_s"])
-        near = [(g, side, c) for g, side, c in ((ga, "ahead", ca), (gb, "behind", cb)) if g is not None and g < CONTESTED_GAP_S]
+        near = [(g, side, c) for g, side, c in ((ga, "ahead", ca), (gb, "behind", cb)) if g is not None and g < gap_s]
         if near:
             g, side, c = min(near, key=lambda x: x[0])
             out.append({"lap": p["tour"], "corner": p["virage"], "start_s": p["debut_s"], "end_s": p["fin_s"],
@@ -141,11 +135,11 @@ def contested_moments(analyse: dict | None, gaps: NeighbourGaps,
     return out
 
 
-def lap_context(laps: list[dict], gaps: NeighbourGaps) -> None:
-    """Part de chaque tour où je mets la pression (voiture devant à moins de 1 s) et où je suis
-    sous pression (voiture derrière à moins de 1 s), et si le tour porte la bande (au moins la moitié)."""
+def lap_context(laps: list[dict], gaps: NeighbourGaps, gap_s: float, share: float) -> None:
+    """Part de chaque tour où je mets la pression (voiture devant à moins de gap_s) et où je suis
+    sous pression (voiture derrière à moins de gap_s), et si le tour porte la bande (au moins `share`)."""
     for lap in laps:
-        ahead, behind = gaps.shares(lap["start_s"], lap["end_s"])
+        ahead, behind = gaps.shares(lap["start_s"], lap["end_s"], gap_s)
         lap["pressing_share"], lap["pressed_share"] = ahead, behind
-        lap["pressing"] = ahead is not None and ahead >= PRESSURE_SHARE
-        lap["pressed"] = behind is not None and behind >= PRESSURE_SHARE
+        lap["pressing"] = ahead is not None and ahead >= share
+        lap["pressed"] = behind is not None and behind >= share
