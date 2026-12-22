@@ -250,8 +250,9 @@ Règles, vérifiées par la CI quand c'est possible :
   par la CI seulement. En local, `npm run test:visual` lance les contrôles de mise en page et écrit les captures
   dans `app/test-results/captures/`. Changement d'apparence voulu : pousser la branche, puis **avant d'ouvrir la
   PR** lancer `gh api -X POST repos/Quentin0312/iracing-retro/actions/workflows/app-captures.yml/dispatches -f ref=<branche>` ;
-  la CI committe les captures et lance les tests sur ce commit ; `git pull`, regarder les images, ouvrir la PR.
-  Sur une PR déjà ouverte : l'étiquette `maj-captures` fait la même chose. À côté de chaque image, un fichier
+  la CI committe les captures ; `git pull`, regarder les images, ouvrir la PR, qui lance les tests.
+  Sur une PR déjà ouverte : l'étiquette `maj-captures` fait la même chose, mais GitHub ne compte pour la fusion
+  que les tests d'un commit poussé ensuite. À côté de chaque image, un fichier
   `.txt` liste les textes visibles : son diff montre chaque mot ajouté à l'écran, c'est là que s'applique la règle
   n° 1, mot par mot, avant de montrer l'écran. Les contrôles de `layoutProblems`
   (`tests/visual/layout.ts` : débordement, texte de moins de 11 px, libellé coupé ou sur deux lignes, graduations
