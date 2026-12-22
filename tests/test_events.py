@@ -191,7 +191,9 @@ def test_places_perdues_pendant_mon_erreur_causees_par_elle():
     doc = events.document(tr.load(DONNEES / "trace.jsonl.gz"))
     by_id = {e["id"]: e for e in doc["events"]}
     lost = [e for e in doc["events"] if e["kind"] == "overtaken" and e["lap"] == 5]
-    assert len(lost) == 4 and {by_id[e["caused_by"]]["kind"] for e in lost} == {"off_track"}
+    # tour 5 : mon tête-à-queue, incident même sans verdict d'iRacing (écart N°5)
+    assert len(lost) == 4 and {by_id[e["caused_by"]]["kind"] for e in lost} == {"incident"}
+    assert all("lost_control" in by_id[e["caused_by"]]["tags"] for e in lost)
     # tour 4 : je lève le pied en passant la voiture 6 en perdition, la place gagnée vient de là
     (av,) = [e for e in doc["events"] if e["kind"] == "avoidance"]
     assert av["my_reaction"] == "reaction" and av["details"]["my_min_speed_pct"] < 80
@@ -273,9 +275,9 @@ def by_peak(doc, peak):
 def test_verdict_d_iracing_perte_de_controle_est_un_incident(oulton):
     sans = events.document(oulton)
     avec = events.document(oulton, iracing_laps=verdict())
-    assert by_peak(sans, 491.26)["kind"] == "off_track"
+    assert by_peak(sans, 491.26)["kind"] == "incident"   # tête-à-queue : incident même sans verdict (N°5)
     e = by_peak(avec, 491.26)     # tour 5 : iRacing note sortie de piste et perte de contrôle
-    assert e["kind"] == "incident" and e["details"]["replay_kind"] == "off_track"
+    assert e["kind"] == "incident" and "replay_kind" not in e["details"]
     assert e["details"]["iracing_events"] == ["off_track", "lost_control"] and "iracing" in e["sources"]
     assert avec["sources"] == ["replay", "iracing"]
     # tour 7 : pas de verdict pour ce tour (course non finie pour iRacing), le replay reste seul
@@ -289,7 +291,7 @@ def test_verdict_d_iracing_rien_de_note_est_une_erreur(oulton):
 
 def test_verdict_d_iracing_sortie_seule(oulton):
     e = by_peak(events.document(oulton, iracing_laps=verdict(q5=["off_track"])), 491.26)
-    assert e["kind"] == "off_track" and "replay_kind" not in e["details"]
+    assert e["kind"] == "off_track" and e["details"]["replay_kind"] == "incident"   # le verdict prime
 
 
 def test_contact_note_par_iracing_des_deux_cotes(oulton):

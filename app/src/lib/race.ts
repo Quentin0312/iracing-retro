@@ -36,9 +36,13 @@ function passedInTrouble(moment: MomentFacts): boolean {
   return moment.kind === 'overtake' && moment.counted === false;
 }
 
-/** J'ai réagi à l'incident de la voiture passée, sans la toucher : c'est une esquive, dite comme l'incident évité. */
+/**
+ * J'ai réagi à l'incident de la voiture passée, sans la toucher : c'est une esquive, dite comme l'incident évité.
+ * Une réaction qu'on n'a pas pu mesurer (`null`) se dit de la même façon (décision du 21/12, écart N°20) ;
+ * sans réaction (`none`), c'est une voiture en difficulté, et avec un contact, une partie de mon incident.
+ */
 function avoided(moment: MomentFacts): boolean {
-  return passedInTrouble(moment) && moment.my_reaction === 'reaction';
+  return passedInTrouble(moment) && (moment.my_reaction === 'reaction' || moment.my_reaction == null);
 }
 
 /**
@@ -100,8 +104,9 @@ export function momentLabel(moment: LabelFacts): string {
       return `Bataille avec ${who}`;
     case 'incident':
       // Vocabulaire validé le 20/12 : incident = ce qu'iRacing note (contact, mur, perte de contrôle).
-      if (tags.has('damage')) return 'Incident avec dégâts';
+      // Un contact qui abîme ma voiture reste « Contact avec X » ; ses dégâts sont notés dans events.json.
       if (tags.has('probable_contact')) return moment.opponent ? `Contact avec ${moment.opponent}` : 'Contact';
+      if (tags.has('damage')) return 'Incident avec dégâts';
       return 'Incident';
     case 'off_track':
       return 'Sortie de piste';

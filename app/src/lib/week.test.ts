@@ -39,6 +39,7 @@ describe('vidéo d’un moment', () => {
 
   it('démarre quelques secondes avant le moment, sans reculer avant le début du fichier', () => {
     expect(momentSegment(full, src)).toEqual({ src: '/media/courses/a/course.mp4', videoStart: 0, from: 73.3 - LEAD_IN_S, to: 87.3 });
+    expect(momentSegment(full, src, 8).from).toBeCloseTo(65.3);
     expect(momentSegment({ ...clip, debut_video_s: 1.2 }, src).from).toBe(0);
   });
 });

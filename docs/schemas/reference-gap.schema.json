@@ -1,0 +1,225 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retro/docs/schemas/reference-gap.schema.json",
+  "title": "Temps perdu par virage face à la référence (reference_gap.json)",
+  "description": "Écrit par iretro.reference. Voir docs/format-reference.md.",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "race",
+    "target_gap_s",
+    "me",
+    "reference",
+    "corners",
+    "worst_corners"
+  ],
+  "properties": {
+    "format": {
+      "const": "iretro.reference-gap"
+    },
+    "version": {
+      "type": "string",
+      "description": "« majeur.mineur » ; version courante 1.0, toute 1.x se lit"
+    },
+    "race": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "computed": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "tool": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "target_gap_s": {
+      "type": "number",
+      "description": "écart recherché au meilleur tour"
+    },
+    "me": {
+      "type": "object",
+      "required": [
+        "car_idx",
+        "best_lap"
+      ],
+      "properties": {
+        "car_idx": {
+          "type": "integer"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "best_lap": {
+          "anyOf": [
+            {
+              "type": "object",
+              "required": [
+                "n",
+                "time_s"
+              ],
+              "properties": {
+                "n": {
+                  "type": "integer"
+                },
+                "time_s": {
+                  "type": "number"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "reference": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "car_idx",
+            "best_lap",
+            "gap_s"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "driver",
+                "my_best_lap"
+              ]
+            },
+            "car_idx": {
+              "type": "integer"
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "best_lap": {
+              "type": "object",
+              "required": [
+                "n",
+                "time_s"
+              ],
+              "properties": {
+                "n": {
+                  "type": "integer"
+                },
+                "time_s": {
+                  "type": "number"
+                }
+              }
+            },
+            "gap_s": {
+              "type": "number",
+              "description": "mon meilleur tour propre moins le sien"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "null si je n'ai aucun tour propre"
+    },
+    "corners": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "my_clean_passes",
+          "ref_clean_passes",
+          "my_median_s",
+          "ref_s",
+          "loss_s",
+          "my_best_lap_s",
+          "ref_best_lap_s",
+          "best_lap_loss_s"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "my_clean_passes": {
+            "type": "integer"
+          },
+          "ref_clean_passes": {
+            "type": "integer"
+          },
+          "my_median_s": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "mon temps habituel : médiane de mes passages propres (null s'il y en a moins de 2)"
+          },
+          "ref_s": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "temps habituel de la référence ; si la référence est mon meilleur tour, le temps de ce tour"
+          },
+          "loss_s": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "my_median_s - ref_s ; positif : je perds du temps"
+          },
+          "my_best_lap_s": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "temps du virage dans mon meilleur tour propre"
+          },
+          "ref_best_lap_s": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "temps du virage dans le meilleur tour propre de la référence"
+          },
+          "best_lap_loss_s": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "my_best_lap_s - ref_best_lap_s ; la somme des virages est l'écart au tour"
+          }
+        }
+      }
+    },
+    "worst_corners": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 3,
+      "description": "virages où loss_s vaut au moins 0,1 s, du plus coûteux au moins coûteux"
+    }
+  }
+}

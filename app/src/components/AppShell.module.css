@@ -50,6 +50,10 @@
   cursor: pointer;
 }
 
+.tab[data-end='true'] {
+  margin-left: auto;
+}
+
 .tab:hover {
   color: var(--color-text);
 }

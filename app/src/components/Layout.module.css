@@ -117,6 +117,10 @@
   gap: var(--space-3);
 }
 
+.inline[data-end='true'] {
+  justify-content: flex-end;
+}
+
 .titleRow {
   display: flex;
   flex-wrap: wrap;
