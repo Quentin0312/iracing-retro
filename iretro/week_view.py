@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import semaine, weather
+from .corner_names import corner_name
 from .formats import CIRCUIT
 from .semaine.donnees import lire_course
 
@@ -50,6 +51,9 @@ def build(root: Path, key: str) -> dict | None:
     doc = _doc(Path(root), key)
     if doc is None:
         return None
+    circuit_id = ((doc.get("semaine") or {}).get("circuit") or {}).get("id")
+    for corner in (doc.get("carte") or {}).get("virages") or []:
+        corner["nom"] = corner_name(circuit_id, corner)
     return {"format": FORMAT, "version": VERSION, "key": key, "week": doc, "map": _map(Path(root), doc),
             "weather": _weather(Path(root), doc)}
 

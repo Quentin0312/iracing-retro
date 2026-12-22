@@ -69,7 +69,7 @@ describe('mon chrono face au vainqueur', () => {
   it('nomme l’erreur avec son coût, sinon l’attaque ou la défense probable, et place les dépassements', () => {
     const byLap = (n: number) => comparison.marks.filter((m) => m.x === n);
     expect(byLap(2)[0]).toMatchObject({ shape: 'square' });
-    expect(byLap(2)[0]?.description).toBe('Attaque probable au V1, +0,17\u00a0s sur mon temps médian dans ce virage');
+    expect(byLap(2)[0]?.description).toBe('Attaque probable à Old Hall, +0,17\u00a0s sur mon temps médian dans ce virage');
     expect(byLap(5)[0]).toMatchObject({ shape: 'diamond', tone: 'incident', label: 'incident' });   // perte de contrôle notée par iRacing
     expect(byLap(5)[0]?.description).toContain('je perds 5 places');
     expect(byLap(4).map((m) => m.shape)).toEqual(['up']);

@@ -22,6 +22,7 @@ import statistics
 from . import weather
 from .events import Settings
 from .events.gaps import NeighbourGaps, Reach, lap_context, standing_gap_s
+from .corner_names import corner_name
 from .formats import ANALYSE, CIRCUIT, COURSE, EVENTS, POSITIONS
 from .formats.events import shown_events
 from .trace import Standing
@@ -191,7 +192,7 @@ def level_drivers(cars: list[dict], me: int, max_gap_s: float = LEVEL_GAP_S) -> 
             and abs(v["resume"]["tour_moyen_s"] - my_mean) < max_gap_s]
 
 
-def corners(analyse: dict | None, peers: list[int]) -> list[dict]:
+def corners(analyse: dict | None, peers: list[int], circuit_id: int | None = None) -> list[dict]:
     """Les virages de l'analyse, avec mon temps médian et l'écart au temps médian des pilotes de mon
     niveau (médiane de leurs temps médians, passages propres seulement). Positif : plus lent.
     Médiane contre médiane, comme perf/analyse.py : un passage lent isolé ne colore pas le virage."""
@@ -207,7 +208,7 @@ def corners(analyse: dict | None, peers: list[int]) -> list[dict]:
         medians = [x["median_s"] for x in (theirs[p].get(c["id"]) or {} for p in theirs)
                    if x.get("median_s") is not None and (x.get("passages_propres") or 0) >= LEVEL_MIN_PASSES]
         level = statistics.median(medians) if medians else None
-        out.append({"id": c["id"], "name": c.get("nom") or c["id"],
+        out.append({"id": c["id"], "name": corner_name(circuit_id, c),
                     "start_pct": _round(c.get("debut_pct"), 4), "end_pct": _round(c.get("fin_pct"), 4),
                     "apex_pct": _round(c.get("apex_pct"), 4),
                     "my_median_s": _round(my_median), "level_median_s": _round(level), "level_drivers": len(medians),
@@ -324,7 +325,7 @@ def build(folder: Path, root: Path) -> dict:
     # Bas de la page : virages face aux pilotes de mon niveau, contexte de chaque tour (events.json), vainqueur.
     analyse = ANALYSE.read(folder)
     peers = level_drivers(course.get("voitures") or [], me)
-    cut = corners(analyse, peers)
+    cut = corners(analyse, peers, circ.get("id"))
     events_context(laps, events, {c["id"] for c in cut})
     return {
         "format": "iretro.race-view", "version": VERSION,

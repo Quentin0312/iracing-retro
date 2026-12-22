@@ -298,11 +298,11 @@ tour
 16
 1:53.420
 Mes virages face aux pilotes de mon niveau
-V1
+1
 −0,21 s
-V2
+2
 +0,02 s
-V3
+3
 +0,38 s
 Mon chrono face au vainqueur, tour par tour
 Moi
@@ -328,7 +328,7 @@ Temps au tour (min:s)
 14
 15
 Tour
-défense V1
+défense au virage 1
 +0,25 s
 La semaine
 ·
@@ -336,15 +336,19 @@ TrackMap avec zones de virages et repères, PassageList, VideoDialog, Chart avec
 Ma semaine sur le circuit
 je dépasse
 je suis dépassé
-V1
+1
 −0,21 s
-V2
+2
 +0,02 s
-V3
+3
 +0,38 s
-V4
+4
 −0,05 s
-Mes passages au V3, du meilleur au pire
+Mes passages
+à
+3
+Shell Oils
+, du meilleur au pire
 ven. 18 déc., 21 h 40, tour 10
 meilleur
 ven. 18 déc., 19 h 00, tour 7
