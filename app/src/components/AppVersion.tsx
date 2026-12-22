@@ -37,8 +37,7 @@ export function AppVersion({ version, next, downloading, failed = false, blocked
             aria-valuenow={downloading.percent}
           >
             <Icon name="download" size={16} />
-            {downloading.next}
-            <span className={styles.percent}>{formatPercent(downloading.percent / 100)}</span>
+            {formatPercent(downloading.percent / 100)}
           </span>
           <InfoTip text={`La version ${downloading.next} se télécharge. Le bouton pour l’installer apparaîtra ici.`} />
         </>

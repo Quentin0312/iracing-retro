@@ -56,7 +56,7 @@ test('une version prête : le bouton dit vers quelle version et l’installe', a
   expect(await installs()).toBe(1);
 });
 
-test('pendant le téléchargement, la barre dit la version et où elle en est', async ({ page }) => {
+test('pendant le téléchargement, la barre dit où il en est', async ({ page }) => {
   await openWithUpdate(page, { status: 'downloading', current: '0.1.57', next: '0.1.58', percent: 42 });
   await expect(page.getByRole('progressbar', { name: 'Téléchargement de la version 0.1.58' })).toHaveAttribute('aria-valuenow', '42');
   await expect(page.getByRole('button', { name: /^Mettre à jour/ })).toHaveCount(0);
