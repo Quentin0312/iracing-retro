@@ -108,3 +108,46 @@ def test_un_replay_illisible_est_une_erreur_claire_pas_une_trace_vide(horloge, t
     with pytest.raises(RuntimeError, match="aucune image"):
         scan_replay.scan(ir, tmp_path / "t.gz", say=lambda *a: None)
     assert not list(tmp_path.iterdir())
+
+
+class ReplayAvecIncidents(FauxReplay):
+    """`incidents` : (temps où iRacing pose le replay, 5 s avant l'incident ; voiture). Le saut met `retard` à se voir ; la caméra
+    passe sur la voiture concernée. Après le dernier : rien ne bouge, ou retour au premier (`boucle`)."""
+
+    def __init__(self, horloge, incidents, retard=0.6, boucle=False, **k):
+        super().__init__(horloge, 1.4, 900.0, faux_temps=491.08, **k)
+        self.incidents, self.retard, self.boucle, self.n = incidents, retard, boucle, -1
+        self.vu, self.saut = None, None
+
+    def replay_search(self, mode):
+        n = self.n + 1
+        if n >= len(self.incidents):
+            if not self.boucle:
+                return
+            n = 0
+        self.vu, self.n, self.saut = self.n, n, self.h.t
+
+    def __getitem__(self, nom):
+        n = self.vu if self.saut is not None and self.h.t - self.saut < self.retard else self.n
+        t, car = (None, 7) if n is None or n < 0 else self.incidents[n]
+        return {"SessionTime": self._affiche() if t is None else t, "SessionNum": 0, "CamCarIdx": car,
+                "ReplayFrameNum": 100 if t is None else 100 + int(t * 60)}.get(nom)
+
+
+INCIDENTS = [(60.0, 3), (120.5, 7), (120.5, 9), (300.0, 9), (640.2, 7)]     # un contact entre 7 et 9
+
+
+@pytest.mark.parametrize("retard", [0.0, 0.6, 2.0])
+@pytest.mark.parametrize("boucle", [False, True])
+def test_tous_les_incidents_du_replay_sont_lus(monkeypatch, retard, boucle):
+    """Le premier est avant le faux temps de la première image (491 s), et deux ont le même temps."""
+    h = FauxTemps()
+    monkeypatch.setattr(scan_replay, "time", h)
+    ir = ReplayAvecIncidents(h, INCIDENTS, retard=retard, boucle=boucle)
+    assert scan_replay.incident_markers(ir, 0, say=lambda *a: None) == [(t + 5, c) for t, c in INCIDENTS]
+
+
+def test_un_replay_sans_incident_n_en_invente_pas(monkeypatch):
+    h = FauxTemps()
+    monkeypatch.setattr(scan_replay, "time", h)
+    assert scan_replay.incident_markers(ReplayAvecIncidents(h, []), 0, say=lambda *a: None) == []

@@ -769,7 +769,9 @@ def _react(e: Event, r: reaction.Reaction) -> None:
 
 def detect_avoided(trace: Trace, race: Race, s: Settings, incidents: dict[int, list[dict]],
                    channels: dict | None = None) -> list[Event]:
-    """Incident d'une voiture jusqu'à avoided_max_gap_s devant moi, où je ne suis pas pris. Ma
+    """Incident d'une voiture jusqu'à avoided_max_gap_s devant moi, où je ne suis pas pris, vu à sa perte
+    de vitesse. Un marqueur du replay seul n'en crée pas : il double un incident déjà vu, ou ne coûte
+    presque rien à cette voiture (mesuré le 22/12). Ma
     réaction y est mesurée (règle 1) : sans réaction, events.json l'écrit `nearby_incident`."""
     me, t = trace.player, trace.t
     mine = incidents.get(me, [])
@@ -792,17 +794,6 @@ def detect_avoided(trace: Trace, race: Race, s: Settings, incidents: dict[int, l
                       details={"gap_s": round(g, 2), "opponent_time_lost_s": inc["time_lost_s"]},
                       incident_window=window)
             _react(e, my_reaction(trace, race, s, incidents, c, window, g, channels))
-            out.append(e)
-    for mt, car in trace.markers:  # marqueur replay sur une voiture proche
-        if car is None or car == me or any(abs(m.peak_s - mt) < 5 and m.opponent == car for m in out):
-            continue
-        k = trace.index_at(mt)
-        g = physical_gap_s(trace, race, car, k)
-        if g is not None and 0 < g <= s.avoided_max_gap_s and race.racing(me, mt) \
-                and not any(m["start"] - 2 <= mt <= m["end"] + 2 for m in mine):
-            e = Event("avoidance", mt - 4, mt + 8, mt, 55, lap=lap_of(trace, k), opponent=car,
-                      details={"gap_s": round(g, 2), "replay_marker": True}, incident_window=(mt - 1.0, mt + 4.0))
-            _react(e, my_reaction(trace, race, s, incidents, car, (mt, mt + 4.0), g, channels))
             out.append(e)
     return out
 
