@@ -174,6 +174,12 @@ En attendant, chaque besoin a un seul endroit :
 
 ## Appli graphique (`app/`)
 
+**RÈGLE N° 1 DE L'ÉCRAN : LE MOINS DE TEXTE POSSIBLE.** Quentin a refusé plusieurs écrans pour ça. Avant de
+montrer un écran, passer chaque mot, chaque lettre et chaque unité un par un : si l'emplacement, la forme, la
+couleur ou une icône le dit déjà, le supprimer. Une donnée = icône + valeur, jamais une phrase ni un libellé qui
+se répète. Le détail va au survol. Exemples refusés : « Vent annoncé 18 km/h du nord-ouest », « V7 » sur une
+carte où « 7 » suffit.
+
 Electron + React + Vite + TypeScript strict. La fenêtre Electron (`app/electron/main.ts`) démarre
 le serveur Python local, affiche l'interface qu'il sert et l'arrête à la fermeture (`electron/server.ts`,
 `docs/installation.md`) ; les données viennent de ce serveur, qui les lit par `iretro.formats`. Règles de design, vocabulaire et grille de revue : spec de l'appli,
@@ -212,10 +218,7 @@ Règles, vérifiées par la CI quand c'est possible :
   clique, le reste neutre. Un écart s'écrit avec `formatGap` ou `GapText` : le signe et la
   couleur portent le sens (« +0,37 s » en rouge = plus lent, « −0,21 s » en vert = plus rapide),
   sans les mots « perdues » / « gagnées », jamais en %. L'information passe par le visuel
-  (couleur, signe, position) avant le texte.
-- **Pas de phrase pour une information.** Une information ne s'affiche pas en phrase. Icône + valeur +
-  unité, couleur quand elle a un sens, texte complet au survol seulement. Une ligne de texte est déjà
-  trop si une icône suffit. Une flèche et un libellé ne doivent jamais sembler se contredire.
+  (couleur, signe, position) avant le texte. Une flèche et un libellé ne doivent jamais sembler se contredire.
 - **Graphiques** : toujours `Chart`. Il impose le titre, l'axe gradué avec son unité, le
   quadrillage sur les deux axes, les graduations rondes, les repères de temps selon la période,
   un point par donnée, la valeur au survol et au clavier, la légende dès deux tracés. L'axe n'est
