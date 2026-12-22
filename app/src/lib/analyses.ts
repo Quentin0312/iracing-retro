@@ -122,7 +122,6 @@ function joinTimes(times: readonly string[]): string {
 
 export interface NightLine {
   text: string;
-  failed: boolean;
   /** La course abandonnée que le bouton Réessayer relance ; null sinon. */
   retry: string | null;
 }
@@ -134,7 +133,7 @@ export interface NightLine {
  */
 export function nightLines({ races, missed }: Pick<Night, 'races' | 'missed'>): NightLine[] {
   const ready = new Map<string, { head: string; times: string[] }>();
-  const lines: NightLine[] = missed ? [{ text: 'PC éteint ou en veille', failed: true, retry: null }] : [];
+  const lines: NightLine[] = missed ? [{ text: 'PC éteint ou en veille', retry: null }] : [];
   const failures: NightLine[] = [];
   for (const race of races) {
     const date = race.date ? new Date(race.date) : null;
@@ -148,13 +147,14 @@ export function nightLines({ races, missed }: Pick<Night, 'races' | 'missed'>): 
       ready.set(head, group);
     } else {
       const reason = REASONS[race.reason ?? 'unknown'] ?? REASONS['unknown'];
-      const outcome = race.will_retry ? 'reprise la nuit suivante' : 'abandonnée après plusieurs essais';
-      failures.push({ text: `${head}${time ? ` ${time}` : ''} : échec, ${reason} (${outcome})`, failed: true, retry: race.can_retry ? race.id : null });
+      // Avec le bouton Réessayer à côté, rien à ajouter.
+      const outcome = race.will_retry ? ' (reprise la nuit suivante)' : race.can_retry ? '' : ' (abandonnée après plusieurs essais)';
+      failures.push({ text: `${head}${time ? ` ${time}` : ''} : échec, ${reason}${outcome}`, retry: race.can_retry ? race.id : null });
     }
   }
   for (const group of ready.values()) {
     const plural = group.times.length > 1;
-    lines.push({ text: `${group.head}${group.times.length ? ` ${joinTimes(group.times)}` : ''} : ${plural ? 'prêtes' : 'prête'}`, failed: false, retry: null });
+    lines.push({ text: `${group.head}${group.times.length ? ` ${joinTimes(group.times)}` : ''} : ${plural ? 'prêtes' : 'prête'}`, retry: null });
   }
   return [...lines, ...failures];
 }

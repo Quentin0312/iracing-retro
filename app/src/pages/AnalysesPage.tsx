@@ -4,7 +4,7 @@
 // « Analyse automatique » (réglage appliqué sans bouton Enregistrer) ; « Historique », une ligne par nuit.
 // L'analyse en cours dit son étape réelle (« Filmage dans iRacing ») et s'arrête par « Arrêter l'analyse », demandés par Quentin le 20/12.
 import { useMemo, useState } from 'react';
-import { Button, Card, Checkbox, ConfirmDialog, DataTable, EmptyState, Grid, Icon, Inline, OfflineState, PageHeader, ProgressBar, Select, Stack, Stat, StatRow } from '@/components';
+import { Button, Card, Checkbox, ConfirmDialog, DataTable, EmptyState, Grid, Inline, OfflineState, PageHeader, ProgressBar, Select, Stack, Stat, StatRow } from '@/components';
 import { postAction, useAnalyses } from '@/lib/api';
 import {
   formatCapacity,
@@ -171,9 +171,7 @@ export function AnalysesPage() {
                     const { retry } = line;
                     return (
                       <Inline key={line.text}>
-                        <span>
-                          {line.failed && <Icon name="info" size={14} />} {line.text}
-                        </span>
+                        <span>{line.text}</span>
                         {retry !== null && (
                           <Button disabled={!canLaunch} onClick={() => setAsking({ id: retry })}>
                             Réessayer

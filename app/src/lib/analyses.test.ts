@@ -68,7 +68,6 @@ describe('nightLines', () => {
       'Oulton Park · mar. 15 déc. 21 h 05 : prête',
       'Oulton Park · mer. 16 déc. 20 h 15 : échec, iRacing n’a pas pu filmer la course (reprise la nuit suivante)',
     ]);
-    expect(lines.map((l) => l.failed)).toEqual([false, true]);
   });
   it('dit quand une course est abandonnée', () => {
     const [line] = nightLines({ races: [race('2026-12-16T20:15:00', 'abandoned', { reason: 'data', will_retry: false })] });
@@ -78,9 +77,10 @@ describe('nightLines', () => {
   it('propose de réessayer une course abandonnée dont iRacing a encore le fichier', () => {
     const [line] = nightLines({ races: [race('2026-12-16T20:15:00', 'abandoned', { reason: 'data', will_retry: false, can_retry: true })] });
     expect(line?.retry).toBe('2026-12-16T20:15:00');
+    expect(plain(line?.text ?? '')).toBe('Oulton Park · mer. 16 déc. 20 h 15 : échec, les données n’ont pas pu être calculées');
   });
   it('dit d’abord qu’une nuit a été sautée', () => {
-    expect(nightLines({ missed: true, races: [] })).toEqual([{ text: 'PC éteint ou en veille', failed: true, retry: null }]);
+    expect(nightLines({ missed: true, races: [] })).toEqual([{ text: 'PC éteint ou en veille', retry: null }]);
   });
 });
 
