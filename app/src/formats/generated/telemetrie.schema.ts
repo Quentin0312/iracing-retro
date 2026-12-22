@@ -8,7 +8,7 @@
 export interface TelemetrieDoc {
   format: 'iretro.telemetrie';
   /**
-   * « majeur.mineur » ; version courante 1.0, toute 1.x se lit
+   * « majeur.mineur » ; version courante 1.1, toute 1.x se lit
    */
   version: string | number;
   race: string;
@@ -65,6 +65,50 @@ export interface TelemetrieDoc {
     lon?: (number | null)[];
     alt_m?: (number | null)[];
     fuel_l?: (number | null)[];
+    /**
+     * YawRate du .ibt (depuis 1.1)
+     */
+    yaw_rate_deg_s?: (number | null)[];
+    /**
+     * VelocityX du .ibt (depuis 1.1)
+     */
+    velocity_x_ms?: (number | null)[];
+    /**
+     * VelocityY du .ibt (depuis 1.1)
+     */
+    velocity_y_ms?: (number | null)[];
+    /**
+     * LFspeed du .ibt (depuis 1.1)
+     */
+    lf_speed_kmh?: (number | null)[];
+    /**
+     * RFspeed du .ibt (depuis 1.1)
+     */
+    rf_speed_kmh?: (number | null)[];
+    /**
+     * LRspeed du .ibt (depuis 1.1)
+     */
+    lr_speed_kmh?: (number | null)[];
+    /**
+     * RRspeed du .ibt (depuis 1.1)
+     */
+    rr_speed_kmh?: (number | null)[];
+    /**
+     * LFbrakeLinePress du .ibt (depuis 1.1)
+     */
+    lf_brake_bar?: (number | null)[];
+    /**
+     * RFbrakeLinePress du .ibt (depuis 1.1)
+     */
+    rf_brake_bar?: (number | null)[];
+    /**
+     * LRbrakeLinePress du .ibt (depuis 1.1)
+     */
+    lr_brake_bar?: (number | null)[];
+    /**
+     * RRbrakeLinePress du .ibt (depuis 1.1)
+     */
+    rr_brake_bar?: (number | null)[];
     [k: string]: unknown[] | number[] | (number | null)[] | undefined;
   };
   [k: string]: unknown | undefined;

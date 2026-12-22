@@ -28,6 +28,8 @@ export function VideoDialog({ title, subtitle, segments, onClose }: VideoDialogP
     const dialog = dialogRef.current;
     if (!dialog) return undefined;
     if (!dialog.open) dialog.showModal();
+    // Le focus va à la fenêtre, pas à la croix : la barre d'espace met la vidéo en pause au lieu de fermer.
+    dialog.focus();
     return () => {
       if (dialog.open) dialog.close();
     };
