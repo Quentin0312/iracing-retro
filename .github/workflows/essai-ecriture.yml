@@ -1,0 +1,14 @@
+name: Essai écriture (temporaire)
+on:
+  push:
+    branches: [claude/project-thread-l9cemo]
+jobs:
+  mesure:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env: { PYTHONIOENCODING: utf-8 }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.14" }
+      - run: python .github/essai/mesure.py
