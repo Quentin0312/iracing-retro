@@ -97,11 +97,11 @@ def test_analyse_en_cours_exclue_de_la_file(root):
     assert view["queue"][0]["ready_at"] == "2026-12-20T22:00:00"   # après celle qui tourne
 
 
-def test_bouton_analyser_inactif_pendant_une_analyse(root):
-    assert analyses_view.build(root, NOW, replays=REPLAYS, free_bytes=10**12, can_run=True)["can_run"] is True
+def test_une_analyse_en_cours_ne_change_pas_can_run(root):
+    # can_run dit que ce PC pilote iRacing : la page s'en sert pour montrer « Arrêter l'analyse ».
     (root / "lot" / "lot.verrou").write_text(str(os.getpid()))
     view = valid(analyses_view.build(root, NOW, replays=REPLAYS, free_bytes=10**12, can_run=True))
-    assert view["running"] is not None and view["can_run"] is False
+    assert view["running"] is not None and view["can_run"] is True
 
 
 def test_sans_verrou_rien_ne_tourne(root):
@@ -349,7 +349,7 @@ def test_avancement_d_apres_les_etapes_reelles(root):
                                                              "finished": {"archive": "2026-12-20T20:50:00"}}}})
     (root / "lot" / "lot.verrou").write_text(str(os.getpid()))
     view = valid(analyses_view.build(root, NOW, replays=REPLAYS, free_bytes=10**12))
-    assert view["version"] == "1.2"
+    assert view["version"] == "1.3"
     assert view["running"]["step"] == {"id": "capture", "index": 2, "count": 6}
     assert view["running"]["progress"] == round(0.03 + 0.70 * 10 / (35 * 0.70), 2)
 

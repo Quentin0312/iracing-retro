@@ -580,9 +580,9 @@ def test_lot_d_un_seul_replay_date_le_lot_sans_cacher_les_autres(tmp_path, monke
     rdir.mkdir()
     for n in ("a.rpy", "b.rpy"):
         (rdir / n).write_bytes(b"x")
-    # il y a 10 min, mais aujourd'hui : juste après minuit, un replay d'hier n'est plus « nouveau »
-    earlier = max(time.time() - 600, batch_state.start_of_day(time.time()))
-    os.utime(rdir / "b.rpy", (earlier, earlier))
+    # Il y a 10 min, mais jamais hier : sans lot précédent, une course est nouvelle depuis minuit.
+    recente = max(time.time() - 600, batch_state.start_of_day(time.time()))
+    os.utime(rdir / "b.rpy", (recente, recente))
     monkeypatch.setenv("IRETRO_REPLAY_DIR", str(rdir))
     monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
     (tmp_path / "sorties" / "lot").mkdir(parents=True)
@@ -594,7 +594,7 @@ def test_lot_d_un_seul_replay_date_le_lot_sans_cacher_les_autres(tmp_path, monke
     assert lot.main(["--replay", "a"]) == 0
     e = batch_state.load_state(lot.dossier_lot() / "etat.json")
     assert e["dernier_lot"] is not None
-    assert batch_state.select([("b.rpy", earlier)], e, batch_state.since(e, time.time())) == ["b.rpy"]
+    assert batch_state.select([("b.rpy", recente)], e, batch_state.since(e, time.time())) == ["b.rpy"]
 
 
 def test_rattrapage_saute_les_courses_de_ce_lot(tmp_path, monkeypatch):

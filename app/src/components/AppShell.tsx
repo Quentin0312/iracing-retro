@@ -6,6 +6,8 @@ export interface NavItem<Id extends string> {
   label: string;
   /** Petit compteur à droite du libellé (courses à analyser). */
   badge?: string;
+  /** Rangé à droite des onglets, à part des pages de courses (Réglages). */
+  end?: boolean;
 }
 
 export interface AppShellProps<Id extends string> {
@@ -31,6 +33,7 @@ export function AppShell<Id extends string>({ name, items, current, onNavigate, 
               key={item.id}
               type="button"
               className={styles.tab}
+              data-end={item.end === true}
               aria-current={item.id === current ? 'page' : undefined}
               onClick={() => onNavigate(item.id)}
             >
