@@ -52,7 +52,6 @@ import {
   racesInOrder,
   summarySegments,
   volumeOf,
-  weatherNote,
   weatherRows,
   type WeekVideo,
 } from '@/lib/week';
@@ -342,13 +341,8 @@ function WeekContent({
             { id: 'mean', name: 'Tour moyen', tone: 'blue', points: races.flatMap((r) => (r.tour_moyen_s != null ? [{ x: races.indexOf(r) + 1, y: r.tour_moyen_s }] : [])) },
           ]}
           showValues
-          describeX={(x) => {
-            const date = races[x - 1]?.date;
-            return date ? formatDateTime(date) : undefined;
-          }}
           height={220}
           xRows={weatherRows(weathers)}
-          xNotes={weathers.map(({ x, weather }) => weatherNote(x, weather))}
         />
       </Card>
       {playing && <VideoDialog title={playing.title} {...(playing.subtitle ? { subtitle: playing.subtitle } : {})} segments={playing.segments} onClose={() => setPlaying(null)} />}

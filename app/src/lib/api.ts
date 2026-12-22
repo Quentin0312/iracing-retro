@@ -120,14 +120,25 @@ export interface WeekView {
   map: { points: number[][] } | null;
 }
 
+/** Change quand je reviens sur l'appli : une page restée ouverte pendant une analyse se remet à jour. */
+function useFocusToken(): number {
+  const [token, setToken] = useState(0);
+  useEffect(() => {
+    const refresh = () => setToken((value) => value + 1);
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, []);
+  return token;
+}
+
 /** Mes semaines de course (même circuit, même voiture), la plus récente d'abord. */
 export function useWeeks(): Resource<WeekListDoc> {
-  return useResource<WeekListDoc>('/api/weeks');
+  return useResource<WeekListDoc>('/api/weeks', useFocusToken());
 }
 
 /** La vue « La semaine » d'une semaine. */
 export function useWeek(key: string | null): Resource<WeekView> {
-  return useResource<WeekView>(key === null ? null : `/api/weeks/${encodeURIComponent(key)}`);
+  return useResource<WeekView>(key === null ? null : `/api/weeks/${encodeURIComponent(key)}`, useFocusToken());
 }
 
 /** Quand la page Réglages redemande l'état : souvent pendant un déplacement (la barre avance), sinon comme Analyses. */
