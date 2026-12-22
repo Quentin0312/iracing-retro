@@ -3,7 +3,7 @@
 L'interface (Electron ou navigateur) ne lit jamais `iRacingRetro/` elle-même : elle demande ses
 données au serveur local, qui les lit par `iretro.formats`. Il n'écoute que sur `127.0.0.1`,
 n'ouvre aucune fenêtre et ne modifie aucun fichier de lui-même : seules les actions des pages
-Analyses et Réglages (les `POST` ci-dessous) écrivent.
+Analyses et Réglages et l'étoile de Mes moments (les `POST` ci-dessous) écrivent.
 
 ```
 python -m iretro.server              # http://127.0.0.1:8765 (réglage [appli] port de config.toml)
@@ -23,7 +23,7 @@ En développement, `npm run dev` (dans `app/`) relaie `/api` et `/media` vers ce
 | `GET /api/analyses` | La vue « Analyses » (`iretro.analyses-view`, [format-analyses.md](format-analyses.md)) : espace disque, analyse en cours, file d'attente, analyse de chaque nuit, historique |
 | `POST /api/analyses/run` | Lance l'analyse de tout ce qui attend, ou d'une course (`{"id": "<course>", "shutdown": false}`). Windows seulement. Répond une fois le lot démarré (son verrou posé, 10 s d'attente au plus), pour que la vue montre aussitôt la course en cours ; 409 si une analyse tourne déjà, si rien n'attend ou si iRacing est ouvert ; 500 si le lot s'est arrêté sans démarrer |
 | `POST /api/analyses/stop` | Demande l'arrêt de l'analyse en cours (`{}`) : le lot interrompt proprement l'étape en cours (iRacing refermé, son et écran remis), remet la course comme avant (elle repart en attente, sans compter d'essai) et s'arrête sans éteindre le PC. 409 si rien ne tourne |
-| `POST /api/analyses/reset` | Supprime toutes les données de l'appli (`{"answer": "Hamilton"}` : la réponse tapée dans la fenêtre de confirmation, sans tenir compte de la casse ni des espaces ; 422 sinon). Efface `courses/` (sauf le verdict d'iRacing de chaque course, `iracing_laps.json`), `videos/`, `semaines/`, `circuits/` (découpage en virages, recalculé), `diagnostics/`, `logs/`, `traces/`, `demo/` et tout `lot/` sauf `analysis_settings.json` ; les courses déjà analysées reviennent dans « À analyser » (entrée neuve dans `lot/etat.json`, celles dont iRacing a encore le replay). **Gardés** : les réglages, `etat/` (réglages d'origine d'iRacing et du son, à remettre) les copies des replays (`replays/`) et le verdict d'iRacing (`courses/<course>/iracing_laps.json`, que l'appli ne sait pas retélécharger). Ne touche que ces dossiers connus, jamais le reste de la racine. Prend le verrou du lot le temps de la suppression ; ne lance rien. 409 si une analyse tourne ; 500 si un fichier ouvert ailleurs n'a pas pu être supprimé |
+| `POST /api/analyses/reset` | Supprime toutes les données de l'appli (`{"answer": "Hamilton"}` : la réponse tapée dans la fenêtre de confirmation, sans tenir compte de la casse ni des espaces ; 422 sinon). Efface `courses/` (sauf le verdict d'iRacing de chaque course, `iracing_laps.json`), `videos/`, `semaines/`, `circuits/` (découpage en virages, recalculé), `diagnostics/`, `logs/`, `traces/`, `demo/` et tout `lot/` sauf `analysis_settings.json` ; les courses déjà analysées reviennent dans « À analyser » (entrée neuve dans `lot/etat.json`, celles dont iRacing a encore le replay). **Gardés** : les réglages, mes moments préférés (`favorites.json`), `etat/` (réglages d'origine d'iRacing et du son, à remettre) les copies des replays (`replays/`) et le verdict d'iRacing (`courses/<course>/iracing_laps.json`, que l'appli ne sait pas retélécharger). Ne touche que ces dossiers connus, jamais le reste de la racine. Prend le verrou du lot le temps de la suppression ; ne lance rien. 409 si une analyse tourne ; 500 si un fichier ouvert ailleurs n'a pas pu être supprimé |
 | `POST /api/analyses/settings` | Règle l'analyse de chaque nuit (`{"nightly": true, "time": "00:00", "shutdown": false}`), la programme sous Windows, répond la vue à jour |
 | `GET /api/settings` | La vue « Réglages » (ci-dessous) |
 | `POST /api/settings` | Change un réglage dans `config.toml`, tout de suite (`{"id": "frame_rate", "value": 30}`), et répond la vue à jour. `id` : un de `values` ou de `paths` ; pour un chemin, `null` revient à celui trouvé tout seul. 422 avec la raison si la valeur est refusée, ou pendant une analyse (sauf `video_lead_s`) |
@@ -32,6 +32,8 @@ En développement, `npm run dev` (dans `app/`) relaie `/api` et `/media` vers ce
 | `POST /api/settings/move/cancel` | Annule la copie en cours (`{}`) : la copie est effacée, l'ancien dossier sert toujours |
 | `GET /api/weeks` | Mes semaines de course (même circuit, même voiture), la plus récente d'abord : clé, circuit, voiture, catégorie, dates, nombre de courses. Schéma [week-list.schema.json](schemas/week-list.schema.json) |
 | `GET /api/weeks/<clé>` | La vue « La semaine » (ci-dessous) ; 404 si aucune course n'en fait partie, 422 si un fichier est d'une version illisible |
+| `GET /api/moments` | La vue « Mes moments » (ci-dessous) ; 503 si `favorites.json` ne se lit pas |
+| `POST /api/moments/favorite` | Pose ou retire l'étoile d'un moment (`{"id": "<course>/e07", "favorite": true}`), répond `{"id", "favorite"}` ; 404 si le moment n'existe plus, 422 sans `favorite` vrai ou faux. Écrit `favorites.json` ([format-favoris.md](format-favoris.md)) |
 | `GET /media/<chemin>` | Une vidéo (`.mp4`, `.mkv`, `.webm`, `.mov`), chemin relatif à `iRacingRetro/`. Lecture par morceaux (`Range`) : le lecteur avance directement à un instant |
 | `GET /…` | L'interface construite (`app/dist/`) |
 
@@ -111,3 +113,23 @@ d'une course ; `null` sans tracé). Si `semaine.json` manque ou n'est plus à jo
 une nouvelle analyse), le bilan est recalculé en mémoire : le serveur n'écrit rien. Schéma :
 [week-view.schema.json](schemas/week-view.schema.json), version **1.0**. Les vidéos citées par le
 bilan (`videos`, `video`) se lisent par `/media/<fichier>` à partir de `debut_video_s`.
+
+## Vue « Mes moments » (`iretro.moments-view`)
+
+Calculée par `iretro/moments_view.py` : mes plus belles actions de toutes les courses, la course la plus
+récente d'abord, chacune dans l'ordre du temps. Schéma : [moments-view.schema.json](schemas/moments-view.schema.json), version **1.0**. Rien n'y est
+détecté : elle choisit parmi les événements d'`events.json` ([format-events.md](format-events.md)).
+
+| `type` | Gardé |
+|---|---|
+| `overtake` | Un dépassement qui compte (`counted`) |
+| `avoidance` | Un incident évité, ou une voiture en perdition passée en évitant son incident |
+| `battle` | Une bataille avec un côte à côte, une place échangée ou dans le dernier tour, sans faute de ma part dans l'extrait ; pas celle qui finit par mon dépassement (ou dont l'extrait le montre), dite avec lui. Deux batailles face au même pilote à moins de 10 s n'en font qu'une. L'extrait : le plus long côte à côte, 5 s avant et après, sinon autour de l'instant fort |
+| `start` | Un départ qui me fait gagner des places (25 premières secondes) |
+| `finish` | Une arrivée serrée |
+
+Jamais mes erreurs, sorties de piste ni incidents. Un moment qu'aucune vidéo du disque ne montre n'est pas listé.
+
+`highlight` : le petit plus, un seul, dans cet ordre : dernier tour ; au moins 2 places d'un coup ; au moins
+3 s côte à côte ; au moins 2 tours de bataille ; au moins 300 d'iRating de plus que moi. À l'arrivée : l'écart.
+`null` si rien ne sort du lot.

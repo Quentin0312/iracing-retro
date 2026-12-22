@@ -1,6 +1,7 @@
 // Commandes repliées de la barre du lecteur, comme sur les lecteurs courants : le volume s'affiche au
 // survol de son icône, la vitesse et la vidéo se choisissent dans une liste qui s'ouvre au clic.
 import { useEffect, useRef, useState } from 'react';
+import { isSilent, toggledSound, type VideoSound } from '@/lib/videoSound';
 import { Icon } from './Icon';
 import styles from './VideoPlayer.module.css';
 
@@ -13,13 +14,8 @@ const RATES = [
 
 export type VideoRate = (typeof RATES)[number]['id'];
 
-export interface VideoSound {
-  volume: number;
-  muted: boolean;
-}
-
 export function VolumeControl({ sound, onSound }: { sound: VideoSound; onSound: (sound: VideoSound) => void }) {
-  const silent = sound.muted || sound.volume === 0;
+  const silent = isSilent(sound);
   const percent = silent ? 0 : Math.round(sound.volume * 100);
   return (
     <div className={styles.flyout}>
@@ -28,7 +24,7 @@ export function VolumeControl({ sound, onSound }: { sound: VideoSound; onSound: 
         className={styles.icon}
         aria-label="Couper le son de la vidéo"
         aria-pressed={silent}
-        onClick={() => onSound(silent ? { volume: sound.volume || 1, muted: false } : { ...sound, muted: true })}
+        onClick={() => onSound(toggledSound(sound))}
       >
         <Icon name={silent ? 'muted' : 'volume'} size={20} />
       </button>

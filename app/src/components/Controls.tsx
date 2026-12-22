@@ -1,18 +1,23 @@
 import type { ReactNode } from 'react';
 import { PERIODS, type Period } from '@/lib/period';
+import { Icon, type IconName } from './Icon';
 import styles from './Controls.module.css';
 
 export interface ButtonProps {
   children: ReactNode;
+  /** Icône avant le texte ; `label` dit alors l'action en entier (survol, lecteurs d'écran). */
+  icon?: IconName;
+  label?: string;
   onClick: () => void;
   /** `primary` : l'action principale de la page, une seule par écran. */
   variant?: 'primary' | 'secondary';
   disabled?: boolean;
 }
 
-export function Button({ children, onClick, variant = 'secondary', disabled = false }: ButtonProps) {
+export function Button({ children, icon, label, onClick, variant = 'secondary', disabled = false }: ButtonProps) {
   return (
-    <button type="button" className={styles.button} data-variant={variant} onClick={onClick} disabled={disabled}>
+    <button type="button" className={styles.button} data-variant={variant} onClick={onClick} disabled={disabled} title={label} aria-label={label}>
+      {icon && <Icon name={icon} size={16} />}
       {children}
     </button>
   );
@@ -21,7 +26,8 @@ export function Button({ children, onClick, variant = 'secondary', disabled = fa
 export interface SegmentedControlProps<Value extends string> {
   /** Ce que l'on choisit (« Période ») : lu par les lecteurs d'écran. */
   label: string;
-  options: readonly { id: Value; label: string }[];
+  /** `mark` : le symbole de ce choix ailleurs sur la page (le filtre sert alors de légende) ; `count` : combien. */
+  options: readonly { id: Value; label: string; mark?: ReactNode; count?: number }[];
   value: Value;
   onChange: (value: Value) => void;
 }
@@ -38,10 +44,33 @@ export function SegmentedControl<Value extends string>({ label, options, value, 
           aria-pressed={option.id === value}
           onClick={() => onChange(option.id)}
         >
+          {option.mark}
           {option.label}
+          {option.count !== undefined && <span className={styles.count}>{option.count}</span>}
         </button>
       ))}
     </div>
+  );
+}
+
+export interface StarToggleProps {
+  /** Ce que l'étoile garde ou filtre, au survol et pour les lecteurs d'écran (« Mes préférés »). */
+  label: string;
+  on: boolean;
+  onChange: (on: boolean) => void;
+  /** `bare` : sans cadre, posée sur une image. */
+  variant?: 'framed' | 'bare';
+  /** Combien de préférés, quand l'étoile filtre. */
+  count?: number;
+}
+
+/** Étoile : pleine quand elle est posée. Garde un préféré, ou ne montre qu'eux. */
+export function StarToggle({ label, on, onChange, variant = 'framed', count }: StarToggleProps) {
+  return (
+    <button type="button" className={styles.star} data-variant={variant} aria-pressed={on} aria-label={label} title={label} onClick={() => onChange(!on)}>
+      <Icon name={on ? 'star-filled' : 'star'} size={20} />
+      {count !== undefined && <span className={styles.count}>{count}</span>}
+    </button>
   );
 }
 

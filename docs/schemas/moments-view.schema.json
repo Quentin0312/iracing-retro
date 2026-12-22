@@ -1,0 +1,238 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retro/docs/schemas/moments-view.schema.json",
+  "title": "Vue « Mes moments » servie à l'appli (GET /api/moments)",
+  "description": "Réponse du serveur local (iretro.server), calculée par iretro.moments_view : mes plus belles actions de toutes les courses, la plus récente d'abord. Pas un fichier : une réponse d'API, versionnée comme les formats. Voir docs/api.md.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "iretro.moments-view"
+    },
+    "version": {
+      "type": "string"
+    },
+    "moments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "« <course>/<événement> »."
+          },
+          "race": {
+            "type": "string"
+          },
+          "event": {
+            "type": "string",
+            "description": "L'id de l'événement dans events.json."
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "track": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "car": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "enum": [
+              "overtake",
+              "battle",
+              "avoidance",
+              "start",
+              "finish"
+            ],
+            "description": "Le genre d'action, celui du filtre de la page."
+          },
+          "kind": {
+            "type": "string",
+            "description": "Le type d'events.json."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "counted": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "my_reaction": {
+            "enum": [
+              "none",
+              "reaction",
+              "contact",
+              null
+            ],
+            "description": "Comme dans events.json."
+          },
+          "lap": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "corner": {
+            "description": "Le virage où l'action a lieu (même découpage que La semaine), avec son vrai nom s'il est connu, sinon « V4 » ; null sans analyse, au départ et à l'arrivée.",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              }
+            ]
+          },
+          "opponent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "opponent_car_idx": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "position_before": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "position_after": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "highlight": {
+            "description": "Le petit plus, seulement si l'action sort du lot : dans le dernier tour (last_lap, sans valeur), places gagnées d'un coup, secondes côte à côte, tours de bataille, iRating de plus que moi, écart à l'arrivée en secondes (devant ou derrière).",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "last_lap",
+                      "places",
+                      "side_by_side",
+                      "battle_laps",
+                      "irating",
+                      "finish_ahead",
+                      "finish_behind"
+                    ]
+                  },
+                  "value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "value"
+                ]
+              }
+            ]
+          },
+          "start_s": {
+            "type": "number",
+            "description": "Début de la partie à montrer (secondes de session)."
+          },
+          "end_s": {
+            "type": "number"
+          },
+          "peak_s": {
+            "type": "number",
+            "description": "Instant fort."
+          },
+          "video": {
+            "type": "object",
+            "description": "La vidéo qui le montre, clip d'abord : chemin relatif à iRacingRetro/, et la partie à montrer en secondes dans ce fichier.",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "start_s": {
+                "type": "number"
+              },
+              "end_s": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "path",
+              "start_s",
+              "end_s"
+            ]
+          },
+          "favorite": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "race",
+          "event",
+          "date",
+          "track",
+          "car",
+          "type",
+          "kind",
+          "tags",
+          "counted",
+          "my_reaction",
+          "lap",
+          "corner",
+          "opponent",
+          "opponent_car_idx",
+          "position_before",
+          "position_after",
+          "highlight",
+          "start_s",
+          "end_s",
+          "peak_s",
+          "video",
+          "favorite"
+        ]
+      }
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "moments"
+  ]
+}
