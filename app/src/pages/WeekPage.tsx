@@ -37,7 +37,8 @@ import {
   formatNumber,
   gapTone,
 } from '@/lib/format';
-import { MISTAKE_LEGEND_LABEL, type VideoSegment } from '@/lib/race';
+import type { VideoSegment } from '@/lib/player/playlist';
+import { MISTAKE_LEGEND_LABEL } from '@/lib/race';
 import {
   bestLapOfWeek,
   cornerTone,
