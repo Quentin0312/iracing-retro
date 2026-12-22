@@ -1,0 +1,104 @@
+Rétro iRacing
+Accueil
+Mes courses
+Une course
+La semaine
+Progression
+Analyses
+Réglages
+Version
+0.1.57
+Mettre à jour vers 0.1.58
+Mes courses
+Circuit
+Voiture
+Série
+Catégorie
+Période
+Semaine
+Mois
+Année
+Tout
+Cette semaine
+·
+8 courses
+14 moments
+Oulton Park Circuit
+Ray Formula 1600
+sam. 19 déc., 17 h 40
+P3
+P7
+Mon meilleur tour
+1:44.926
+Écart au meilleur tour
++1,08 s
+24 moments
+Oulton Park Circuit
+Ray Formula 1600
+sam. 19 déc., 17 h 12
+P9
+P6
+Mon meilleur tour
+1:44.496
+Écart au meilleur tour
++0,04 s
+14 moments
+Oulton Park Circuit
+Ray Formula 1600
+sam. 19 déc., 16 h 42
+P2
+P4
+Mon meilleur tour
+1:45.074
+Écart au meilleur tour
++0,95 s
+31 moments
+Oulton Park Circuit
+Ray Formula 1600
+sam. 19 déc., 16 h 14
+P11
+P7
+Mon meilleur tour
+1:46.126
+Écart au meilleur tour
++1,33 s
+14 moments
+Oulton Park Circuit
+Ray Formula 1600
+sam. 19 déc., 15 h 43
+P10
+P5
+Mon meilleur tour
+1:45.074
+Écart au meilleur tour
++0,55 s
+41 moments
+Oulton Park Circuit
+Ray Formula 1600
+sam. 19 déc., 14 h 48
+P3
+P5
+Mon meilleur tour
+1:46.089
+Écart au meilleur tour
++1,82 s
+6 moments
+Oulton Park Circuit
+Ray Formula 1600
+sam. 19 déc., 14 h 13
+P3
+P3
+Mon meilleur tour
+1:45.229
+Écart au meilleur tour
++0,82 s
+20 moments
+Oulton Park Circuit
+Ray Formula 1600
+mer. 16 déc., 22 h 25
+P7
+P7
+Mon meilleur tour
+1:47.047
+Écart au meilleur tour
++1,68 s

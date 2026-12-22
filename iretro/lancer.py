@@ -82,7 +82,7 @@ def vivant(pid: int) -> bool:
     except PermissionError:
         return True
     try:  # un processus terminé mais pas encore récupéré par son parent (zombie) n'est plus vivant
-        return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] != "Z"
+        return Path(f"/proc/{pid}/stat").read_text(encoding="utf-8").rsplit(")", 1)[1].split()[0] != "Z"
     except (OSError, IndexError):
         return True
 

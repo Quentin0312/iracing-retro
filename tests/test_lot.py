@@ -2,6 +2,7 @@ import json
 import os
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -80,7 +81,7 @@ def test_extraction_a_jour(tmp_path):
     (d / "trace.jsonl.gz").write_text("t")
     assert not lot.extraction_a_jour(d)
     (d / "course.json").write_text(json.dumps({"format": COURSE.name, "version": COURSE.version}))
-    past = time.time() - 100
+    past = time.time() - 100  # noqa: TID251
     os.utime(d / "trace.jsonl.gz", (past, past))
     assert lot.extraction_a_jour(d)
     (d / "course_entiere.json").write_text("{}")             # vidéo de la course ajoutée après
@@ -123,7 +124,7 @@ def test_lire_verrou_ancien_format_et_perime(tmp_path):
     v = tmp_path / "lot.verrou"
     v.write_text(str(os.getpid()))                    # verrou d'avant : le pid seul
     assert batch_state.read_lock(v) == {"pid": os.getpid(), "started": None, "replays": []}
-    vieux = time.time() - batch_state.LOCK_STALE_S - 10
+    vieux = time.time() - batch_state.LOCK_STALE_S - 10  # noqa: TID251
     os.utime(v, (vieux, vieux))
     assert batch_state.read_lock(v) is None                 # abandonné : un nouveau lot peut partir
     with batch_state.Lock(v):
@@ -250,13 +251,13 @@ def test_reprise_apres_echec_puis_abandon(tmp_path, monkeypatch):
     e = etat()
     codes = iter([3, 0])                       # 1er soir : course entière ratée ; 2e soir : reprise OK
     lances = []
-    monkeypatch.setattr(lot, "lancer", lambda cmd, d: lances.append(cmd) or next(codes))
+    monkeypatch.setattr(lot, "lancer", lambda cmd, d, **k: lances.append(cmd) or next(codes))
     r = lot.traiter("r.rpy", src, e, a)
     assert r["statut"] == "echec" and r["etapes"]["retro"] == "ok" and r["etapes"]["course"] == "echec"
     r = lot.traiter("r.rpy", src, e, a)
     assert r["statut"] == "fait" and r["essais"] == 2 and "--reprendre" in lances[-1]
     # une course qui échoue toujours est abandonnée au 3e essai
-    monkeypatch.setattr(lot, "lancer", lambda cmd, d: 1)
+    monkeypatch.setattr(lot, "lancer", lambda cmd, d, **k: 1)
     for _ in range(3):
         r = lot.traiter("x.rpy", src, e, a)
     assert r["statut"] == "abandonne"
@@ -635,7 +636,7 @@ def test_lot_arrete_remet_la_course_comme_avant_et_n_eteint_pas(tmp_path, monkey
     eteint = []
     monkeypatch.setattr(lot, "eteindre", lambda *a, **k: eteint.append(1))
 
-    def filme_puis_arret(cmd, delai):          # Quentin clique Arrêter pendant le filmage
+    def filme_puis_arret(cmd, delai, **k):          # Quentin clique Arrêter pendant le filmage
         lot.fichier_arret().write_text("")
         return lot.CODE_ARRETE
     monkeypatch.setattr(lot, "lancer", filme_puis_arret)
@@ -663,13 +664,13 @@ def test_course_ancienne_arretee_reste_a_analyser(tmp_path, monkeypatch):
     monkeypatch.setattr(f, "fermer_iracing", lambda *a, **k: [])
     monkeypatch.setattr(ec, "restaurer", lambda *a, **k: None)
 
-    def arret(cmd, delai):
+    def arret(cmd, delai, **k):
         lot.fichier_arret().write_text("")
         return lot.CODE_ARRETE
     monkeypatch.setattr(lot, "lancer", arret)
     assert lot.main(["--replay", "ancien"]) == 3
     e = batch_state.load_state(lot.dossier_lot() / "etat.json")
-    assert batch_state.select([("ancien.rpy", 1_000_000_000)], e, batch_state.since(e, time.time())) == ["ancien.rpy"]
+    assert batch_state.select([("ancien.rpy", 1_000_000_000)], e, batch_state.since(e, time.time())) == ["ancien.rpy"]  # noqa: TID251
 
 
 def test_lot_d_un_seul_replay_date_le_lot_sans_cacher_les_autres(tmp_path, monkeypatch):
@@ -680,7 +681,7 @@ def test_lot_d_un_seul_replay_date_le_lot_sans_cacher_les_autres(tmp_path, monke
     for n in ("a.rpy", "b.rpy"):
         (rdir / n).write_bytes(b"x")
     # Il y a 10 min, mais jamais hier : sans lot précédent, une course est nouvelle depuis minuit.
-    recente = max(time.time() - 600, batch_state.start_of_day(time.time()))
+    recente = max(time.time() - 600, batch_state.start_of_day(time.time()))  # noqa: TID251
     os.utime(rdir / "b.rpy", (recente, recente))
     monkeypatch.setenv("IRETRO_REPLAY_DIR", str(rdir))
     monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
@@ -693,7 +694,7 @@ def test_lot_d_un_seul_replay_date_le_lot_sans_cacher_les_autres(tmp_path, monke
     assert lot.main(["--replay", "a"]) == 0
     e = batch_state.load_state(lot.dossier_lot() / "etat.json")
     assert e["dernier_lot"] is not None
-    assert batch_state.select([("b.rpy", recente)], e, batch_state.since(e, time.time())) == ["b.rpy"]
+    assert batch_state.select([("b.rpy", recente)], e, batch_state.since(e, time.time())) == ["b.rpy"]  # noqa: TID251
 
 
 def test_rattrapage_saute_les_courses_de_ce_lot(tmp_path, monkeypatch):
@@ -709,7 +710,7 @@ def test_duree_cumule_les_essais(tmp_path, monkeypatch):
     monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
     monkeypatch.setattr(f, "fermer_iracing", lambda *a, **k: [])
     (tmp_path / "sorties" / "lot").mkdir(parents=True)
-    monkeypatch.setattr(lot, "lancer", lambda cmd, d: 0)
+    monkeypatch.setattr(lot, "lancer", lambda cmd, d, **k: 0)
     monkeypatch.setattr(lot, "a_compresser", lambda d: False)
     monkeypatch.setattr(lot, "course_filmee", lambda d: True)
     monkeypatch.setattr(lot, "extraire", lambda n: lot.ECHEC)
@@ -726,7 +727,7 @@ def test_arret_pendant_une_etape_de_donnees_ne_compte_pas_d_echec(tmp_path, monk
     monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
     monkeypatch.setattr(f, "fermer_iracing", lambda *a, **k: [])
     (tmp_path / "sorties" / "lot").mkdir(parents=True)
-    monkeypatch.setattr(lot, "lancer", lambda cmd, d: 0)
+    monkeypatch.setattr(lot, "lancer", lambda cmd, d, **k: 0)
     monkeypatch.setattr(lot, "a_compresser", lambda d: False)
     monkeypatch.setattr(lot, "course_filmee", lambda d: True)
 
@@ -848,3 +849,232 @@ def test_etat_inaccessible_un_instant_n_est_pas_mis_de_cote(tmp_path, monkeypatc
     monkeypatch.undo()
     assert sorted(x.name for x in tmp_path.iterdir()) == ["etat.json"]
     assert batch_state.load_state(tmp_path)["replays"] == {"a.rpy": {"essais": 0, "etapes": {}}}
+
+
+# ---------- étape figée, lot mort en route ----------
+ETAPE_MUETTE = "import time; print('course entière : 5 min de course filmées', flush=True); time.sleep(120)"
+
+
+def test_etape_figee_arretee_net_avec_sa_cause(tmp_path, monkeypatch, capsys):
+    # Une étape qui n'écrit plus rien et ne touche plus aucun fichier surveillé est arrêtée net,
+    # bien avant le temps limite, et le journal dit pourquoi et où elle en était.
+    monkeypatch.setattr(lot, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(lot, "VERIF_SILENCE_S", 0.2)
+    (tmp_path / "lot").mkdir()
+    t0 = time.monotonic()
+    code = lot.lancer([sys.executable, "-c", ETAPE_MUETTE], 600, surveiller=[tmp_path / "course"], silence_max_s=2)
+    sortie = capsys.readouterr().out
+    assert code == lot.CODE_FIGEE and time.monotonic() - t0 < 30
+    assert "Étape figée" in sortie and "5 min de course filmées" in sortie.split("Étape figée")[1]
+
+
+ETAPE_QUI_ECRIT = """
+import sys, time
+from pathlib import Path
+video = Path(sys.argv[1]) / "course_entiere.part.mp4"
+video.parent.mkdir(parents=True, exist_ok=True)
+with video.open("wb") as f:                # la vidéo compressée grossit, rien n'est écrit au journal
+    for _ in range(25):
+        f.write(b"x" * 1000)
+        f.flush()
+        time.sleep(0.2)
+"""
+
+
+def test_etape_qui_fait_grossir_ses_fichiers_n_est_pas_figee(tmp_path, monkeypatch):
+    monkeypatch.setattr(lot, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(lot, "VERIF_SILENCE_S", 0.2)
+    (tmp_path / "lot").mkdir()
+    course = tmp_path / "course"
+    code = lot.lancer([sys.executable, "-c", ETAPE_QUI_ECRIT, str(course)], 600, surveiller=[course],
+                      silence_max_s=2)
+    assert code == 0
+
+
+def test_signe_de_vie_et_silence(tmp_path):
+    assert lot.signe_de_vie([tmp_path / "absent"]) == (0, 0, 0.0)
+    (tmp_path / "clips").mkdir()
+    f = tmp_path / "clips" / "c01.mp4"
+    f.write_bytes(b"x")
+    os.utime(f, (5_000, 5_000))
+    avant = lot.signe_de_vie([tmp_path])
+    assert avant == (1, 1, 5_000)
+    f.write_bytes(b"xx")
+    os.utime(f, (5_000, 5_000))                 # date en retard (fichier ouvert sous Windows) :
+    assert lot.signe_de_vie([tmp_path]) != avant  # la taille suffit à voir qu'il grossit
+    (tmp_path / "course_entiere.wav").write_bytes(b"son")   # le son s'enregistre tout seul : pas un signe
+    assert lot.signe_de_vie([tmp_path]) == (1, 2, 5_000)
+    assert lot.silence_s(6_000, derniere_ligne=4_000, dernier_changement=5_000) == 1_000
+
+
+def test_detache_jamais_relance_sans_fin():
+    # argparse accepte --det pour --detache : le lot lancé ne doit pas le recevoir.
+    assert lot.sans_detache(["--det", "--replay", "r.rpy"]) == ["--replay", "r.rpy"]
+    assert lot.sans_detache(["--detache", "--depuis", "2026-12-18"]) == ["--depuis", "2026-12-18"]
+
+
+def test_verrou_rafraichi_par_le_lot_vivant(tmp_path):
+    # Un lot qui dure plus de 12 h n'est jamais pris pour mort : il rafraîchit son verrou.
+    with batch_state.Lock(tmp_path):
+        f = tmp_path / batch_state.LOCK_NAME
+        os.utime(f, (1_000, 1_000))
+        assert batch_state.read_lock(tmp_path) is None          # vu comme abandonné…
+        batch_state.touch_lock(tmp_path)
+        assert batch_state.read_lock(tmp_path) is not None      # …jusqu'au signe de vie suivant
+    batch_state.touch_lock(tmp_path)                            # plus de verrou : rien à faire
+
+
+def test_simulateur_ferme_seulement_sur_un_replay_hors_ligne():
+    class Ir(dict):
+        pass
+    assert lot.replay_hors_ligne(Ir(IsReplayPlaying=True, IsOnTrack=False, WeekendInfo={"SimMode": "replay"}))
+    assert not lot.replay_hors_ligne(Ir(IsReplayPlaying=True, IsOnTrack=False, WeekendInfo={"SimMode": "full"}))
+    assert not lot.replay_hors_ligne(Ir(IsReplayPlaying=False, IsOnTrack=True, WeekendInfo={"SimMode": "full"}))
+    assert not lot.replay_hors_ligne(Ir())                      # connexion muette : on ne sait pas
+
+
+def test_capture_figee_retentee_une_fois(tmp_path, monkeypatch):
+    import types
+    import iretro.fermeture as f
+    monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
+    monkeypatch.setattr(lot, "extraire", lambda nom: lot.OK)
+    monkeypatch.setattr(f, "fermer_iracing", lambda *a, **k: [])
+    remises = []
+    monkeypatch.setattr(lot, "remettre_apres_capture_tuee", lambda nom, depuis: remises.append(nom))
+    monkeypatch.setattr(lot, "lacher_son", lambda: None)
+    src = tmp_path / "r.rpy"
+    src.write_bytes(b"x")
+    a = types.SimpleNamespace(avant_lot=set(), sans_course_entiere=False, camera_course="Chase",
+                              score_min=None, duree_max_h=1)
+    codes, surveilles = iter([lot.CODE_FIGEE, 0]), []
+    monkeypatch.setattr(lot, "lancer", lambda cmd, d, **k: surveilles.append(k.get("surveiller")) or next(codes))
+    r = lot.traiter("r.rpy", src, etat(), a)
+    assert r["etapes"]["retro"] == "ok" and remises == ["r.rpy"] and len(surveilles) == 2
+    assert lot.dossier_course("r.rpy") in surveilles[0]      # dossier de la course surveillé
+    monkeypatch.setattr(lot, "lancer", lambda cmd, d, **k: lot.CODE_FIGEE)
+    r = lot.traiter("r2.rpy", src, etat(), a)                 # figée deux fois : échec, cause notée
+    assert r["etapes"]["retro"] == "echec" and "figée" in r["erreur"]
+
+
+def test_lot_mort_en_pleine_capture_remis_en_ordre(tmp_path, monkeypatch, capsys):
+    # Le lot du 21/12 a disparu en pleine capture de la course 9 : replay resté « en cours »,
+    # iRacing ouvert sur le replay, vidéo commencée dans le dossier d'iRacing, son partiel.
+    import iretro.common as common
+    monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
+    videos = tmp_path / "videos"
+    videos.mkdir()
+    monkeypatch.setattr(common, "IRACING_VIDEOS", videos)
+    debut = datetime(2026, 12, 21, 22, 44, 0)
+    vieille, partielle = videos / "vieille.mp4", videos / "2026-12-21 22-46-37_0_0.mp4"
+    vieille.write_bytes(b"x")
+    partielle.write_bytes(b"")
+    os.utime(vieille, (debut.timestamp() - 3600,) * 2)
+    os.utime(partielle, (debut.timestamp() + 120,) * 2)
+    plus_tard = videos / "filmee-par-quentin.mp4"          # le lendemain, par Quentin : gardée
+    plus_tard.write_bytes(b"q")
+    os.utime(plus_tard, (debut.timestamp() + 2 * 86400,) * 2)
+    son = lot.dossier_course("rf_1600_oulton_park9.rpy") / "course_entiere.wav"
+    son.parent.mkdir(parents=True)
+    son.write_bytes(b"w")
+    rangee = son.with_name("course_entiere.mp4")            # déjà rangée, jamais datée (pas de manifeste)
+    rangee.write_bytes(b"v")
+    os.utime(rangee, (debut.timestamp() + 1500,) * 2)
+    faits = []
+    monkeypatch.setattr(lot, "fermer_sim_orphelin", lambda: faits.append("simulateur"))
+    monkeypatch.setattr(lot, "remettre_son_et_appli", lambda: faits.append("son"))
+    import iretro.ecran_capture as ecran
+    monkeypatch.setattr(ecran, "restaurer", lambda say=print: faits.append("écran"))
+    e = etat(**{"rf_1600_oulton_park9.rpy": {"statut": "en_cours", "essais": 1, "etapes": {"archive": "ok"},
+                                             "progress": {"current": "capture", "current_since": debut.isoformat(),
+                                                          "finished": {}}},
+                "rf_1600_oulton_park8.rpy": {"statut": "fait", "essais": 1, "etapes": {}}})
+    morts = lot.lots_morts(e)
+    assert morts == [("rf_1600_oulton_park9.rpy", "capture", debut.timestamp())]
+    sauvees = []
+    lot.reprendre_apres_lot_mort(e, morts, sauver=lambda: sauvees.append(1))
+    r = e["replays"]["rf_1600_oulton_park9.rpy"]
+    assert faits == ["simulateur", "écran", "son"] and sauvees == [1]
+    assert r["statut"] == "echec" and "capture" in r["erreur"] and r["progress"]["current"] is None
+    if os.name != "nt":                   # l'heure de création ne se règle pas sous Windows
+        assert vieille.exists() and plus_tard.exists()
+        assert not partielle.exists() and not son.exists() and not rangee.exists()
+    assert "s'est arrêté net pendant « capture »" in capsys.readouterr().out
+    assert batch_state.select([("rf_1600_oulton_park9.rpy", 0)], e, 1) == ["rf_1600_oulton_park9.rpy"]
+
+
+def test_lot_mort_detecte_seulement_verrou_pris(tmp_path, monkeypatch):
+    # Un autre lot vivant tient le verrou : son replay « en cours » n'est pas celui d'un lot mort,
+    # rien n'est touché. Le lot mort (pid disparu) ne bloque pas : son verrou est ignoré.
+    monkeypatch.setattr(lot, "DATA_DIR", tmp_path)
+    (tmp_path / "lot").mkdir()
+    batch_state.save_state(tmp_path / "lot", etat(**{"r.rpy": {"statut": "en_cours", "essais": 1, "etapes": {},
+                                                             "progress": {"current": "capture"}}}))
+    monkeypatch.setattr("iretro.launch_replay.list_replays", lambda: [])
+    appels = []
+    monkeypatch.setattr(lot, "reprendre_apres_lot_mort", lambda etat, morts, sauver=None: appels.append(morts))
+    (tmp_path / "lot" / "lot.verrou").write_text(json.dumps({"pid": os.getpid()}))
+    with pytest.raises(SystemExit):
+        lot.main([])
+    assert appels == []
+    (tmp_path / "lot" / "lot.verrou").write_text(json.dumps({"pid": 2 ** 22 + 12345}))   # lot mort
+    lot.main([])
+    assert appels == [[("r.rpy", "capture", None)]]
+
+
+def test_lot_detache(monkeypatch, capsys):
+    vus = {}
+    monkeypatch.setattr("iretro.filet.demarrer_detache",
+                        lambda cmd, cwd=None, console=False, **k: vus.update(cmd=cmd, console=console) or 4321)
+    assert lot.main(["--detache", "--replay", "r.rpy", "--eteindre"]) == 0
+    assert vus["cmd"][-5:] == ["-m", "iretro.lot", "--replay", "r.rpy", "--eteindre"] and vus["console"]
+    assert "4321" in capsys.readouterr().out
+
+
+def test_etape_courte_sans_chien_de_garde(tmp_path, monkeypatch):
+    # Extraction, analyse : rien à surveiller, seul leur temps limite compte (un calcul muet n'est pas figé).
+    monkeypatch.setattr(lot, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(lot, "VERIF_SILENCE_S", 0.2)
+    (tmp_path / "lot").mkdir()
+    assert lot.lancer([sys.executable, "-c", "import time; time.sleep(2)"], 600, silence_max_s=0.5) == 0
+
+
+def test_appli_iracing_d_un_lot_mort_fermee_et_remise_en_place(monkeypatch):
+    # Essai du 21/12 : l'appli iRacing ouverte par le lot mort restait ouverte, sur l'écran virtuel.
+    # Elle est fermée avec le simulateur si la chaîne l'a ouverte et déplacée ; jamais sinon.
+    import iretro.common as common
+    import iretro.fenetres_ui as fui
+    import iretro.fermeture as f
+    fermes = []
+    monkeypatch.setattr(f, "fermer_iracing", lambda avant, ir, **k: fermes.append(set(avant)) or [])
+    monkeypatch.setattr(lot, "lacher_son", lambda: None)
+    monkeypatch.setattr(lot, "replay_hors_ligne", lambda ir: True)
+    monkeypatch.setattr(common, "connect", lambda timeout_s=0: object())
+    ouverts = {f.SIM_EXE.lower(): [1], f.UI_EXE.lower(): [2]}
+    monkeypatch.setattr(f, "processus", lambda: ouverts)
+    monkeypatch.setattr(f, "sim_ouvert", lambda: f.SIM_EXE.lower() in ouverts)
+    for deplacee, attendu in ((True, set()), (False, {f.UI_EXE})):
+        monkeypatch.setattr(fui, "appli_deplacee", lambda d=deplacee: d)
+        fermes.clear()
+        lot.fermer_sim_orphelin()
+        assert fermes == [attendu]          # set() : simulateur et appli ; {appli} : simulateur seul
+    del ouverts[f.SIM_EXE.lower()]          # simulateur déjà fermé, appli du lot mort restée ouverte
+    monkeypatch.setattr(fui, "appli_deplacee", lambda: True)
+    fermes.clear()
+    lot.fermer_sim_orphelin()
+    assert fermes == [{f.SIM_EXE}]          # l'appli seule
+    monkeypatch.setattr(fui, "appli_deplacee", lambda: False)
+    fermes.clear()
+    lot.fermer_sim_orphelin()
+    assert fermes == []                     # appli de Quentin : jamais fermée
+
+
+def test_place_de_l_appli_remise_plus_tard_par_un_gardien(monkeypatch):
+    # « Sa position d'origine sera remise plus tard » : un gardien le fait vraiment à la fermeture.
+    import iretro.fenetres_ui as fui
+    gardiens = []
+    monkeypatch.setattr(fui, "lancer_gardien", lambda module, args, say=print: gardiens.append((module, args)))
+    monkeypatch.setattr(fui, "remettre_appli", lambda say=print: False)
+    assert fui.remettre_appli_plus_tard(say=lambda m: None) is False
+    assert gardiens == [("fenetres_ui", ["--gardien"])]
+    monkeypatch.setattr(fui, "remettre_appli", lambda say=print: True)
+    assert fui.remettre_appli_plus_tard(say=lambda m: None) is True and len(gardiens) == 1

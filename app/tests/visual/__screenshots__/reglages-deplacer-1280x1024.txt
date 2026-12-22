@@ -1,0 +1,59 @@
+Rétro iRacing
+Accueil
+Mes courses
+Une course
+La semaine
+Progression
+Analyses
+Réglages
+Réglages
+Vidéos
+Images par seconde
+Son d’iRacing pendant le filmage
+Vidéo de La semaine : départ avant l’événement
+Limites de l’analyse
+Essais avant d’abandonner une course
+Temps d’analyse maximal par course
+Attente si iRacing est ouvert
+Espace à garder libre sur le disque
+Mes données
+Supprimer toutes les données
+Le dossier de mes vidéos et de mes données
+Emplacement
+Action
+C:\Users\pilote\Documents\iRacingRetro
+Déplacer
+Dossiers et programmes
+Où se trouvent les dossiers et les programmes
+Élément
+Emplacement
+Action
+Documents d’iRacing
+C:\Users\pilote\Documents\iRacing
+Modifier
+Replays d’iRacing
+D:\iRacing\replays
+Remettre par défaut
+Modifier
+Vidéos d’iRacing
+C:\Users\pilote\Documents\iRacing\videos
+Modifier
+Télémétrie d’iRacing
+C:\Users\pilote\Documents\iRacing\telemetry
+Modifier
+Réglages de l’appli iRacing
+C:\Users\pilote\AppData\Roaming\iracing-electron
+Modifier
+Appli iRacing (lancement)
+C:\Program Files (x86)\iRacing\ui\iRacingUI.exe
+Modifier
+Simulateur iRacing (installation)
+C:\Program Files (x86)\iRacing
+Modifier
+ffmpeg (montage des vidéos)
+C:\Users\pilote\AppData\Local\Programs\iRacingRetro\resources\ffmpeg\ffmpeg.exe
+Modifier
+Déplacer mes données
+142 Go à copier vers D:\Courses\iRacingRetro : laisse l’appli ouverte jusqu’à la fin.
+Annuler
+Déplacer

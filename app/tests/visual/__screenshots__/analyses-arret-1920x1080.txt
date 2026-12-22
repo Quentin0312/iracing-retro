@@ -1,0 +1,47 @@
+Rétro iRacing
+Accueil
+Mes courses
+Une course
+La semaine
+Progression
+Analyses
+Réglages
+Analyses
+Espace libre sur le disque
+1,7 To
+place pour environ 800 courses
+À analyser (2)
+Arrêter l’analyse
+Analyse en cours · Oulton Park · aujourd’hui 19 h 20
+Filmage dans iRacing · prête dans 6 min
+Courses en attente d’analyse, dans l’ordre où elles passeront
+Course
+Prête vers
+Action
+Oulton Park · aujourd’hui 20 h 05
+0 h 35
+Analyser
+Oulton Park · aujourd’hui 20 h 50
+1 h 10
+Analyser
+Analyse automatique
+Analyser chaque nuit
+Heure de lancement
+Éteindre le PC à la fin
+Prochaine analyse automatique
+cette nuit à minuit
+3 courses prêtes vers 1 h 45
+Historique
+Résultat de chaque nuit d’analyse
+Nuit
+Résultat
+19 au 20 déc.
+Oulton Park · sam. 19 déc. 14 h 13, 14 h 48, 15 h 43, 16 h 14, 16 h 42, 17 h 12 et 17 h 40 : prêtes
+17 au 18 déc.
+Oulton Park · mer. 16 déc. 22 h 25 : échec, iRacing n’a pas pu filmer la course (reprise la nuit suivante)
+16 au 17 déc.
+Oulton Park · mer. 16 déc. 22 h 25 : prête
+Arrêter l’analyse
+L’étape en cours s’arrête proprement et iRacing se referme. La course revient dans « À analyser » et aucune autre ne démarre.
+Annuler
+Arrêter

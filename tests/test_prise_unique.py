@@ -280,9 +280,9 @@ def test_reprise_prise_unique(tmp_path):
     (d / "course_entiere.mp4").write_bytes(b"v")
     FULL_RACE.write(d, ce.manifeste([{"fichier": "courses/c/course_entiere.mp4", "debut_s": 3.0, "fin_s": 800.0}],
                                     "Chase", "10", 2))
-    os.utime(out, (time.time() - 3600, time.time() - 3600))
+    os.utime(out, (time.time() - 3600, time.time() - 3600))  # noqa: TID251
     assert reprise_prise_unique(d, out) == (True, False)     # vidéo plus ancienne que la course filmée
-    os.utime(out, (time.time() + 10, time.time() + 10))
+    os.utime(out, (time.time() + 10, time.time() + 10))  # noqa: TID251
     assert reprise_prise_unique(d, out) == (True, True)
     FULL_RACE.write(d, ce.manifeste([{"fichier": "courses/c/course_entiere.mp4", "debut_s": 3.0, "fin_s": 300.0}],
                                     "Chase", "10", 2, complete=False))      # iRacing a lâché en plein filmage

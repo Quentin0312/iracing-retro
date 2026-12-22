@@ -1,0 +1,173 @@
+Rétro iRacing
+Accueil
+Mes courses
+Une course
+La semaine
+Progression
+Analyses
+Réglages
+Mes courses
+sam. 19 déc., 20 h 41
+Oulton Park Circuit · Ray Formula 1600
+Course
+Départ
+P3
+Arrivée
+P7
+Tours
+7
+Mon meilleur tour
+1:44.926
+Partants
+12
+Niveau du plateau (SOF)
+1 541
+Points d’incident
+7
+Vidéo
+Pas encore de vidéo pour cette course.
+Position sur le circuit
+moi
+autres voitures
+ligne d’arrivée
+S1
+S2
+S3
+Mes moments
+je dépasse
+erreur, sortie de piste, incident
+départ, arrivée
+bataille
+Mes actions
+Søren Holm
+Luka Novak
+Gonçalo Ferreira Costa
+Ma position
+P1
+P3
+P5
+P7
+P9
+P11
+Départ
+Tour 2
+Tour 3
+Tour 4
+Tour 5
+Tour 6
+Arrivée
+Mes tours sur cette course
+Mes 6 tours
+meilleur tour
+meilleur secteur
+Mes tours : chrono, secteurs, places gagnées ou perdues
+Tour
+Temps
+S1
+S2
+S3
+Places
+Note
+1
+1:52.040
+35.078
+40.237
+33.532
+Départ
+2
+1:45.189
+31.727
+40.115
+33.356
+3
+1:44.926
+31.343
+40.079
+33.500
+Meilleur tour
+4
+1:47.891
+33.594
+40.471
+33.828
++1
+J’évite l’incident de Gonçalo Ferreira Costa
+5
+1:54.098
+40.351
+39.978
+33.766
+−5
+Incident, je perds 5 places
+6
+1:45.640
+31.649
+39.972
+34.019
+Régularité : mes 5 tours, dont 3 propres
+tour propre
+tour pas propre
+meilleur tour
+tour théorique
+moyenne des tours propres 1:45.252
+à moins de 0,3 s de ma moyenne
+Temps au tour (min:s)
+1:44.0
+1:46.0
+1:48.0
+Plus lent, hors échelle :
+tour
+5
+1:54.098
+Mes virages face aux pilotes de mon niveau
+plus rapide
+pareil
+plus lent
+ligne d’arrivée
+Pire virage : V3
++0,26 s
+par tour
+V1
+−0,01 s
+V2
++0,16 s
+V3
++0,26 s
+V4
+−0,36 s
+V5
+−0,01 s
+V6
++0,06 s
+V7
+−0,07 s
+Face aux autres pilotes de la course
+Mon chrono face au vainqueur, tour par tour
+au-dessus : je mets la pression
+au-dessous : je suis sous pression
+vainqueur : mêmes traits, en ambre
+attaque ou défense probable
+je dépasse
+erreur, sortie de piste, incident
+Mon tour moyen face au vainqueur
++0,67 s
+par tour
+Mon meilleur tour face au meilleur de la course
++1,08 s
+6e meilleur tour sur 12
+Moi
+Vainqueur (Luka Novak)
+Temps au tour (min:s)
+1:40.0
+1:45.0
+1:50.0
+1:55.0
+2
+3
+4
+5
+6
+7
+Tour
+incident
++8,85 s
