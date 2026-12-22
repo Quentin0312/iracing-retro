@@ -9,7 +9,7 @@ elle lit la ligne JSON qui donne le port, et il s'arrête de lui-même si la fen
 
 Il n'écoute que sur la machine elle-même (127.0.0.1), n'ouvre aucune fenêtre et ne modifie aucun
 fichier de données : seules les pages Analyses et Réglages lui font lancer l'analyse, écrire les
-réglages, déplacer ou supprimer les données. Il lit les données par `iretro.formats`, sert les vidéos (avec la lecture par morceaux
+réglages, déplacer ou supprimer les données, et la page Mes moments garder mes préférés. Il lit les données par `iretro.formats`, sert les vidéos (avec la lecture par morceaux
 qui permet d'avancer dans une vidéo) et, si l'interface est construite (`app/dist/`), l'interface
 elle-même. Contrat des réponses : docs/api.md.
 
@@ -23,6 +23,8 @@ elle-même. Contrat des réponses : docs/api.md.
                               changer ; /cancel : l'annule
     GET /api/weeks            la liste des semaines (iretro.week_view)
     GET /api/weeks/<clé>      la vue « La semaine » : le bilan de la semaine et le tracé du circuit
+    GET /api/moments          mes plus belles actions de toutes les courses (iretro.moments_view)
+    POST /api/moments/favorite  pose ou retire l'étoile d'un moment
     GET /media/<chemin>       une vidéo, chemin relatif à iRacingRetro/
     GET /…                    l'interface (app/dist/)
 
@@ -44,7 +46,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from . import analyses_actions, analyses_view, data_move, race_view, settings_view, week_view
+from . import analyses_actions, analyses_view, data_move, moments_view, race_view, settings_view, week_view
 from .config import REPO_DIR, ErreurConfig, config
 from .formats import INDEX, FormatError, dumps
 from .version import app_version, code_version
@@ -151,6 +153,12 @@ class Handler(BaseHTTPRequestHandler):
                 except (OSError, ErreurConfig) as e:   # config.toml mal écrit à la main, disque absent
                     return self._error(503, f"Réglages illisibles : {e}")
                 return self._json(view)
+            if path == "/api/moments":
+                try:
+                    view = moments_view.build(self.root)
+                except (OSError, FormatError) as e:   # favorites.json illisible ou d'un outil plus récent
+                    return self._error(503, f"Préférés illisibles : {e}")
+                return self._json(view)
             if path == "/api/weeks":
                 return self._json(week_view.listing(self.root))
             if path.startswith("/api/weeks/"):
@@ -212,6 +220,17 @@ class Handler(BaseHTTPRequestHandler):
                 if path == "/api/analyses/settings":
                     analyses_actions.save_settings(self.root, body, apply_schedule=self.apply_schedule, runnable=self.runnable)
                     return self._json(self._analyses())
+                if path == "/api/moments/favorite":
+                    try:
+                        return self._json(moments_view.set_favorite(self.root, body))
+                    except LookupError:
+                        return self._error(404, "Ce moment n'existe plus : recharge la page.")
+                    except FormatError as e:
+                        return self._error(503, f"Préférés illisibles : {e}")
+                    except ValueError as e:
+                        return self._error(422, str(e))
+                    except OSError as e:
+                        return self._error(503, f"Préférés illisibles : {e}")
                 if path == "/api/settings":
                     settings_view.save(self.root, body)
                     return self._json(self._settings_view())

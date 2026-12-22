@@ -3,6 +3,7 @@ Accueil
 Mes courses
 Une course
 La semaine
+Mes moments
 Progression
 Analyses
 Réglages
