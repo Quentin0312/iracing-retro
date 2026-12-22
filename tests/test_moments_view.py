@@ -143,7 +143,10 @@ def test_l_extrait_montre_l_action_vite():
     avoided, passed = event(1, "avoidance", 200, 212, 204, 5), event(2, "overtake", 202, 214, 210, 5, counted=False, caused_by="e01")
     assert window(avoided, passed) == (201, 213.5)                         # 3 s avant l'ennui de l'autre
     assert window(event(2, "overtake", 160, 172, 168, 3, counted=False, my_reaction="reaction")) == (163, 172)
-    assert window(event(1, "start", 95, 190, 100, details={"places_first_lap": 2})) == (98, 125)
+    start = event(1, "start", 95, 190, 100, details={"places_first_lap": 2})
+    assert window(start) == (98, 125)
+    gained = [event(i, "overtake", t - 8, t + 4, t, i, counted=True) for i, t in ((2, 103), (3, 108))]
+    assert window(start, *gained) == (98, 112)                             # 4 s après la dernière place gagnée
     assert window(event(1, "close_finish", 800, 815, 810, 2)) == (805, 814)
 
 

@@ -163,6 +163,8 @@ def actions(events_doc: dict | None) -> list[dict]:
                 continue
             # l'extrait part des feux (`peak_s`) : la grille immobile d'avant n'a rien à montrer
             extra.update(type="start", from_s=peak, to_s=min(e["end_s"], peak + MOMENT_LONG_S))
+            extra["last_gain_s"] = max((_peak(o) for o in every if o.get("kind") == "overtake" and o.get("counted")
+                                        and peak <= _peak(o) <= extra["to_s"]), default=None)
         elif kind == "close_finish":
             extra["type"] = "finish"
         else:
@@ -222,7 +224,9 @@ def clip_window(m: dict) -> tuple[float, float]:
     kind, peak, side = m["type"], _peak(m), m["side"]
     start, end = peak - PASS_LEAD_S, peak + CLIP_TAIL_S
     if kind == "start":
-        start, end = max(m["start_s"], peak - START_LEAD_S), m["to_s"]
+        # jusqu'à la dernière place gagnée ; si aucun dépassement n'a été relevé, tout l'extrait
+        start = max(m["start_s"], peak - START_LEAD_S)
+        end = m["to_s"] if m.get("last_gain_s") is None else min(m["to_s"], m["last_gain_s"] + CLIP_TAIL_S)
     elif kind == "finish":
         start = peak - FINISH_LEAD_S
     elif kind == "avoidance":

@@ -114,6 +114,19 @@ test('Échap ferme la liste, et ses flèches ne changent pas d’action', async 
   await expect(current(page).locator('video')).toHaveAttribute('aria-label', label ?? '');
 });
 
+test('choisir des filtres ne déplace pas la vidéo, qui garde toute la largeur en 5:4', async ({ page }) => {
+  await openMoments(page);
+  const before = await current(page).boundingBox();
+  if (page.viewportSize()?.width === 1280) expect(before?.width).toBe(1280);
+  await choose(page, 'Semaine', /semaine 13/);
+  expect(await current(page).boundingBox()).toEqual(before);
+  await choose(page, 'Circuit', /Red Bull Ring/);
+  await choose(page, 'Voiture', /Toyota GR86/);
+  await choose(page, 'Course', /10 déc/);
+  expect(await current(page).boundingBox()).toEqual(before);
+  expect(await layoutProblems(page)).toEqual([]);
+});
+
 test('espace choisit dans la liste ouverte, sans mettre la vidéo en pause', async ({ page }) => {
   await openMoments(page);
   await menu(page, 'Circuit').click();
