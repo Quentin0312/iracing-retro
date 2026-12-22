@@ -141,8 +141,10 @@ export interface PilotageDoc {
           | 'coasting'
           | 'understeer'
           | 'oversteer'
+          | 'four_wheel_drift'
           | 'spin'
-          | 'wheel_lock';
+          | 'wheel_lock'
+          | 'partial_wheel_lock';
         /**
          * Famille : frein, accélérateur, équilibre
          */
@@ -233,6 +235,10 @@ export interface PilotageDoc {
            * Volant en plus de mon habitude pour la même courbe
            */
           max_extra_steering_deg?: number | null;
+          /**
+           * Accélérateur moyen pendant la glisse
+           */
+          mean_throttle_pct?: number | null;
           [k: string]: unknown | undefined;
         };
         [k: string]: unknown | undefined;

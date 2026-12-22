@@ -39,8 +39,10 @@ KINDS = {
     "coasting": (THROTTLE, "Roue libre"),
     "understeer": (BALANCE, "Sous-virage"),
     "oversteer": (BALANCE, "Survirage"),
+    "four_wheel_drift": (BALANCE, "Glisse des quatre roues"),
     "spin": (BALANCE, "Tête-à-queue"),
     "wheel_lock": (BALANCE, "Blocage de roue"),
+    "partial_wheel_lock": (BALANCE, "Début de blocage"),
 }
 
 
@@ -79,7 +81,12 @@ class Settings:
     rear_slip_extra_deg: float = 2.5    # glisse de l'arrière au-dessus de mon habitude
     understeer_ratio: float = 1.5       # volant 50 % au-dessus de mon habitude pour la même courbe
     understeer_min_deg: float = 15.0
-    lock_slip: float = 0.18             # roue 18 % plus lente que la voiture
+    drift_extra_deg: float = 1.0        # quatre roues : l'avant et l'arrière glissent 1° de plus que d'habitude...
+    drift_peak_deg: float = 2.5         # ... et 2,5° au plus fort
+    drift_min_s: float = 1.0            # plus bref, c'est un survirage ou un sous-virage de passage
+    steering_ratio: float = 11.0        # degrés de volant pour 1° de roue (ordre de grandeur, effet faible)
+    lock_slip: float = 0.18             # début de blocage : roue 18 % plus lente que la voiture
+    lock_full: float = 0.50             # blocage : 50 % plus lente
     lock_min_s: float = 0.10
     lock_max_drift_deg: float = 15.0    # voiture en travers : une roue ralentie n'est pas un blocage
     spin_deg: float = 45.0              # voiture à plus de 45° de sa trajectoire : tête-à-queue
@@ -362,7 +369,8 @@ def _balance(s: Signals) -> list[dict]:
 
     for a, b in s.spans(lambda i: braking(i) and any(locked(w, i) for w in wheels.values()), c.lock_min_s, 0.05):
         slip = {name: min(col[i] / s.speed[i] - 1 for i in range(a, b + 1)) for name, col in wheels.items()}
-        out.append(_moment("wheel_lock", a, b, {
+        full = min(slip.values()) <= -c.lock_full
+        out.append(_moment("wheel_lock" if full else "partial_wheel_lock", a, b, {
             "wheels": [name for name in wheels if slip[name] <= -c.lock_slip],
             "max_slip_pct": _r(100 * min(slip.values()), 1)}))
     if not (s.lat and s.yaw and s.steer and s.vx and s.vy and s.max_lat):
@@ -384,32 +392,45 @@ def _balance(s: Signals) -> list[dict]:
     steady = [i for i in idx if curve[i] > 0]
     usual = _usual_steering([curve[i] for i in steady], [sign[i] * s.steer[i] for i in steady])
 
-    def oversteer(i):
-        return turning[i] and (sign[i] * s.steer[i] <= -c.counter_steer_deg
-                               or rear[i] >= usual_rear + c.rear_slip_extra_deg)
-
-    over = s.spans(oversteer, c.balance_min_s, c.balance_gap_s)
-    for a, b in over:
-        after = bisect.bisect_right(s.t, s.t[b] + c.spin_after_s)
-        spin = max(drift[a:after]) >= c.spin_deg
-        out.append(_moment("spin" if spin else "oversteer", a, b, {
-            "max_rear_slip_deg": _r(max(rear[a:b + 1]), 1), "usual_rear_slip_deg": _r(usual_rear, 1),
-            "counter_steer": any(turning[i] and sign[i] * s.steer[i] <= -c.counter_steer_deg for i in range(a, b + 1))}))
-
     def extra(i):
-        return sign[i] * s.steer[i] - _interpolate(usual, max(0.0, curve[i]))
+        """Volant en plus de mon habitude pour cette courbe."""
+        return sign[i] * s.steer[i] - _interpolate(usual, max(0.0, curve[i])) if usual else 0.0
+
+    def counter(i):
+        return turning[i] and sign[i] * s.steer[i] <= -c.counter_steer_deg
+
+    def spins(a, b):
+        return max(drift[a:bisect.bisect_right(s.t, s.t[b] + c.spin_after_s)]) >= c.spin_deg
+
+    # les quatre roues : à courbe égale, l'avant glisse de plus autant que l'arrière, plus ce que j'ajoute au volant
+    both = [min(rear[i], rear[i] + extra(i) / c.steering_ratio) - usual_rear if turning[i] else -math.inf
+            for i in range(s.n)]
+    drifting = [False] * s.n
+    for a, b in s.spans(lambda i: usual and both[i] >= c.drift_extra_deg, c.drift_min_s, c.balance_gap_s):
+        if max(both[a:b + 1]) < c.drift_peak_deg or any(counter(i) for i in range(a, b + 1)) or spins(a, b):
+            continue            # rattrapé au contre-braquage ou parti en tête-à-queue : c'est un survirage
+        drifting[a:b + 1] = [True] * (b + 1 - a)
+        out.append(_moment("four_wheel_drift", a, b, {
+            "max_rear_slip_deg": _r(max(rear[a:b + 1]), 1), "usual_rear_slip_deg": _r(usual_rear, 1),
+            "mean_throttle_pct": _r(100 * statistics.fmean(s.throttle[a:b + 1]), 1)}))
+
+    def oversteer(i):
+        return turning[i] and not drifting[i] and (counter(i) or rear[i] >= usual_rear + c.rear_slip_extra_deg)
+
+    for a, b in s.spans(oversteer, c.balance_min_s, c.balance_gap_s):
+        out.append(_moment("spin" if spins(a, b) else "oversteer", a, b, {
+            "max_rear_slip_deg": _r(max(rear[a:b + 1]), 1), "usual_rear_slip_deg": _r(usual_rear, 1),
+            "counter_steer": any(counter(i) for i in range(a, b + 1))}))
 
     def understeer(i):
-        if not turning[i] or oversteer(i):
+        if not usual or not turning[i] or drifting[i] or oversteer(i):
             return False
         ref = _interpolate(usual, max(0.0, curve[i]))
         return extra(i) >= max(c.understeer_min_deg, (c.understeer_ratio - 1) * ref)
 
-    if not usual:               # rotation inexploitable : pas d'habitude à laquelle comparer
-        return out
     for a, b in s.spans(understeer, c.balance_min_s, c.balance_gap_s):
         out.append(_moment("understeer", a, b,
-                               {"max_extra_steering_deg": _r(max(extra(i) for i in range(a, b + 1)), 1)}))
+                           {"max_extra_steering_deg": _r(max(extra(i) for i in range(a, b + 1)), 1)}))
     return out
 
 

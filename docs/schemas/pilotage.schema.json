@@ -557,8 +557,10 @@
               "coasting",
               "understeer",
               "oversteer",
+              "four_wheel_drift",
               "spin",
-              "wheel_lock"
+              "wheel_lock",
+              "partial_wheel_lock"
             ],
             "description": "Type de moment ; noms affichés : docs/format-telemetrie.md"
           },
@@ -708,6 +710,13 @@
                   "null"
                 ],
                 "description": "Volant en plus de mon habitude pour la même courbe"
+              },
+              "mean_throttle_pct": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Accélérateur moyen pendant la glisse"
               }
             }
           }

@@ -156,10 +156,16 @@ def test_frein_effleure_pendant_la_reprise():
 @pytest.mark.parametrize("change, attendu", [
     ({"steer": [(8, 0), (8.2, 40), (9, 40), (9.2, 0)]}, ["understeer"]),
     ({"steer": [(8, 0), (8.2, 5), (9, 5), (9.2, 0)]}, []),
-    ({"slip": [(8, 0), (8.2, 5), (9, 5), (9.2, 0)]}, ["oversteer"]),
+    ({"slip": [(8, 0), (8.2, 5), (8.6, 5), (8.8, 0)]}, ["oversteer"]),
     ({"steer": [(8, 0), (8.2, -90), (9, -90), (9.2, 0)]}, ["oversteer"]),                    # contre-braquage
     ({"slip": [(8, 0), (8.6, 30), (9.4, 80)]}, ["spin"]),
-    ({"lf": [(6, 1), (6.05, .6), (6.3, .6), (6.35, 1)]}, ["wheel_lock"]),
+    ({"slip": [(7.9, 0), (8.2, 5), (9.4, 5), (9.7, 0)]}, ["four_wheel_drift"]),              # tout glisse, volant dans le virage
+    ({"slip": [(7.9, 0), (8.2, 5), (9.4, 5), (9.7, 0)], "steer": [(7.9, 0), (8.2, 30), (9.4, 30), (9.7, 0)]},
+     ["four_wheel_drift"]),                                                                  # pas de sous-virage en plus
+    ({"slip": [(7.9, 0), (8.2, 5), (9.4, 5), (9.7, 0)], "steer": [(7.9, 0), (8.2, -90), (9.4, -90), (9.7, 0)]},
+     ["oversteer"]),                                                                         # contre-braqué
+    ({"lf": [(6, 1), (6.05, .6), (6.3, .6), (6.35, 1)]}, ["partial_wheel_lock"]),
+    ({"lf": [(6, 1), (6.05, .3), (6.3, .3), (6.35, 1)]}, ["wheel_lock"]),
     ({"lf": [(6, 1), (6.05, .9), (6.3, .9), (6.35, 1)]}, []),                                # glisse normale au frein
     ({"lf": [(12, 1), (12.05, .6), (12.3, .6), (12.35, 1)]}, []),                            # sans frein
 ])
@@ -168,7 +174,7 @@ def test_equilibre(change, attendu):
     assert _types(moments, track="balance") == attendu
     assert not _types(moments, 3, "balance"), "les autres tours n'ont rien"
     for m in _tour(moments, track="balance"):
-        if m["kind"] == "wheel_lock":
+        if m["kind"] == "partial_wheel_lock":
             assert m["measures"] == {"wheels": ["lf"], "max_slip_pct": -40.0}
 
 
