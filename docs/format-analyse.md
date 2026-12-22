@@ -17,7 +17,7 @@ Depuis Python (l'appli) : `perf.analyser_dossier(dossier)` calcule et écrit, `p
 |---|---|
 | `donnees.py` | Seule porte d'entrée vers les données de l'extraction, lues par `iretro.formats` (noms, versions, montée de version). Si leur contenu change, c'est le seul fichier de la brique à adapter. |
 | `decoupage.py` | Découpage du circuit en virages (profil de vitesse, référence du circuit). |
-| `analyse.py` | Passages, temps par virage et par tour, tour théorique, régularité, comparaison aux autres, enchaînements de virages, vidéos. |
+| `analyse.py` | Passages, temps par virage et par tour, régularité, comparaison aux autres, enchaînements de virages, vidéos. |
 | `progression.py` | Progression d'une course à l'autre à partir de plusieurs `analyse.json` (tour, virages, enchaînements). Utilisée par le bilan de la semaine ([format-semaine.md](format-semaine.md)). |
 | `__init__.py`, `__main__.py` | Interface Python et ligne de commande. |
 | `synthetique.py` | Course synthétique dont on connaît l'instant exact de chaque passage (tests, démo). |
@@ -40,15 +40,15 @@ Chaque virage est un **tronçon** du tour : du point le plus rapide avant son fr
 
 ## Conventions
 
-Celles de `course.json` : temps en secondes de session (la même horloge que les vidéos), avancement sur le tour de 0 à 1, chemins relatifs à `iRacingRetro/`, `null` pour une valeur inconnue. Versions : `"format": "iretro.analyse"`, `"version": "majeur.mineur"` (mineur = champs ajoutés ; majeur = changement incompatible, `perf.charger` refuse alors l'ancien fichier, qu'on recalcule avec `--tout`). Après une version mineure, `perf.a_jour` dit qu'un ancien fichier est à refaire : le lot suivant le recalcule. 1.1 : `enchainements`. 1.2 : `iracing`, la version du simulateur qui a produit les données (reprise de `course.json`, voir [format-course.md](format-course.md#version-diracing-et-lecture-tolérante)). Toute modification du format met à jour ce document, son schéma ([schemas/analyse.schema.json](schemas/analyse.schema.json)) et la version dans `iretro/formats/analyse.py` (règles communes : [formats.md](formats.md)). `decoupage.json` ([schéma](schemas/decoupage.schema.json)) notait `"version": 1` (nombre) : il passe à `"1.0"`, lu de la même façon.
+Celles de `course.json` : temps en secondes de session (la même horloge que les vidéos), avancement sur le tour de 0 à 1, chemins relatifs à `iRacingRetro/`, `null` pour une valeur inconnue. Versions : `"format": "iretro.analyse"`, `"version": "majeur.mineur"` (mineur = champs ajoutés ; majeur = changement incompatible, `perf.charger` refuse alors l'ancien fichier, qu'on recalcule avec `--tout`). Après une version mineure, `perf.a_jour` dit qu'un ancien fichier est à refaire : le lot suivant le recalcule. 1.1 : `enchainements`. 1.2 : `iracing`, la version du simulateur qui a produit les données (reprise de `course.json`, voir [format-course.md](format-course.md#version-diracing-et-lecture-tolérante)). 1.4 : un seul tour théorique, celui par secteurs ; un fichier plus ancien est converti à la lecture. Toute modification du format met à jour ce document, son schéma ([schemas/analyse.schema.json](schemas/analyse.schema.json)) et la version dans `iretro/formats/analyse.py` (règles communes : [formats.md](formats.md)). `decoupage.json` ([schéma](schemas/decoupage.schema.json)) notait `"version": 1` (nombre) : il passe à `"1.0"`, lu de la même façon.
 
-**Passage propre** : ni premier tour (départ), ni sortie de piste, ni voie des stands, ni perte de contrôle restée sur la piste (vitesse mini sous la moitié de l'habituelle dans ce virage : tête-à-queue, contact ; depuis la 1.3) **dans ce virage**. Une sortie de piste n'écarte que le virage où elle a lieu, pas tout le tour. Seuls les passages propres entrent dans les meilleurs temps, les médianes, la régularité et le tour théorique.
+**Passage propre** : ni premier tour (départ), ni sortie de piste, ni voie des stands, ni perte de contrôle restée sur la piste (vitesse mini sous la moitié de l'habituelle dans ce virage : tête-à-queue, contact ; depuis la 1.3) **dans ce virage**. Une sortie de piste n'écarte que le virage où elle a lieu, pas tout le tour. Seuls les passages propres entrent dans les meilleurs temps, les médianes et la régularité.
 
 ## Contenu
 
 ```json
 {
- "format": "iretro.analyse", "version": "1.3", "course": "spa_course",
+ "format": "iretro.analyse", "version": "1.4", "course": "spa_course",
  "iracing": {"version": "2026.12.16.02", "source": "installation", "build": "Release", "sdk": 2},
  "calcul": {"le": "...", "outil": "69454cb", "course_version": "1.1", "carte": true},
  "decoupage": {"source": "référence du circuit", "reference": "circuits/341/decoupage.json",
@@ -56,8 +56,8 @@ Celles de `course.json` : temps en secondes de session (la même horloge que les
                "virages": [{"id": "V1", "nom": "V1", "debut_pct": 0.0, "fin_pct": 0.1537, "apex_pct": 0.0813,
                             "vitesse_apex_kmh": 117.5, "vitesse_max_avant_kmh": 269.8, "carte": {"x": 63.2, "y": 315.7}}]},
  "pilote": {"car_idx": 3, "nom": "Moi"},
- "resume": {"tours_propres": 6, "meilleur_tour_s": 63.698, "tour_moyen_s": 64.105, "tour_theorique_s": 63.039,
-            "gain_theorique_s": 0.659, "tour_theorique_secteurs_s": 63.2, "regularite_tours_s": 0.289,
+ "resume": {"tours_propres": 6, "meilleur_tour_s": 63.698, "tour_moyen_s": 64.105, "tour_theorique_s": 63.2,
+            "gain_theorique_s": 0.498, "regularite_tours_s": 0.289,
             "regularite_virages_s": 0.126, "perte_moyenne_par_tour_s": 1.138},
  "virages": [{"virage": "V1", "passages_propres": 7, "meilleur_s": 10.094, "meilleur_tour_n": 6,
               "median_s": 10.205, "moyen_s": 10.266, "regularite_s": 0.13, "perte_moyenne_s": 0.172,
@@ -71,7 +71,7 @@ Celles de `course.json` : temps en secondes de session (la même horloge que les
 ```
 
 - `decoupage` : les virages de cette analyse. `carte` place l'apex sur le tracé de `circuit.json` (absent sans tracé). `profil_vitesse_kmh` : le profil de vitesse médian du tour, une valeur par case de ~10 m (pour un graphique de vitesse).
-- `resume` : mes indicateurs. `tour_theorique_s` = somme de mes meilleurs passages dans chaque virage (plus fin que le tour théorique par secteurs de `course.json`, rappelé dans `tour_theorique_secteurs_s`). `gain_theorique_s` = meilleur tour moins théorique. `regularite_tours_s` = écart-type de mes tours propres ; `regularite_virages_s` = écart-type moyen de mes passages dans un virage. `perte_moyenne_par_tour_s` = ce que je perds en moyenne par tour face à mes meilleurs passages.
+- `resume` : mes indicateurs. `tour_theorique_s` = celui de `course.json`, mes meilleurs secteurs réunis (seul calcul du tour théorique depuis la 1.4 ; la somme des meilleurs virages, jamais réalisable dans un enchaînement, est retirée). `gain_theorique_s` = meilleur tour moins théorique. `regularite_tours_s` = écart-type de mes tours propres ; `regularite_virages_s` = écart-type moyen de mes passages dans un virage. `perte_moyenne_par_tour_s` = ce que je perds en moyenne par tour face à mes meilleurs passages.
 - `virages` : mes statistiques par virage. `perte_moyenne_s` = moyen moins meilleur : là où je suis le moins constant.
 - `tours` : chaque tour, avec le temps de chaque virage et `perte_s`, l'écart à mon meilleur passage dans ce virage (de quoi colorer le tracé selon le temps perdu).
 
@@ -120,7 +120,7 @@ C'est ce qui permettra de cliquer sur un virage et de revoir chaque passage : `v
 
 ### `voitures` : de quoi comparer à n'importe quel pilote
 
-Une entrée par voiture (`moi` vaut `true` pour la mienne) : `meilleur_tour_s`, `regularite_s`, `tour_theorique_s`, statistiques par virage (`passages_propres`, `meilleur_s`, `median_s`, `regularite_s`) et `tours` : `{"numéro du tour": [temps de chaque virage]}`.
+Une entrée par voiture (`moi` vaut `true` pour la mienne) : `meilleur_tour_s`, `regularite_s`, statistiques par virage (`passages_propres`, `meilleur_s`, `median_s`, `regularite_s`) et `tours` : `{"numéro du tour": [temps de chaque virage]}`.
 
 ## Limites
 

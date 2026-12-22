@@ -50,9 +50,8 @@ def test_tours_et_tour_theorique(synth):
     for t in doc["tours"]:
         assert abs(sum(t["virages_s"]) - t["temps_s"]) < 0.01, "les virages couvrent le tour"
     r = doc["resume"]
-    meilleurs = [v["meilleur_s"] for v in doc["virages"]]
-    assert r["tour_theorique_s"] == pytest.approx(sum(meilleurs), abs=0.002)
-    assert r["tour_theorique_s"] <= r["meilleur_tour_s"]
+    assert r["tour_theorique_s"] == synthetique.TOUR_THEORIQUE_S, "celui de course.json, pas un second calcul"
+    assert r["gain_theorique_s"] == pytest.approx(r["meilleur_tour_s"] - synthetique.TOUR_THEORIQUE_S, abs=0.001)
     assert r["tours_propres"] == 6                          # ni tour 1, ni tour 4 (sortie de piste)
     assert r["regularite_tours_s"] > 0
     t4 = next(t for t in doc["tours"] if t["n"] == 4)
@@ -110,9 +109,7 @@ def test_rythme_egal_demande_deux_virages_comparables():
 def test_voitures_comparables(synth):
     _, _, _, doc = synth
     assert len(doc["voitures"]) == len(synthetique.PILOTES)
-    leo = next(v for v in doc["voitures"] if v["nom"] == "Léo Leader")
     moi = next(v for v in doc["voitures"] if v["moi"])
-    assert leo["tour_theorique_s"] < moi["tour_theorique_s"]
     felix = next(v for v in doc["voitures"] if v["nom"] == "Félix Roy")
     assert felix["virages"][-1]["passages_propres"] == 6, "passage dans la voie des stands écarté"
     assert moi["virages"][-1]["passages_propres"] == 7

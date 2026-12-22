@@ -34,6 +34,7 @@ DEPART_S = 30.0
 PAS_S = 0.27
 TOURS = 8
 JOUEUR = 3
+TOUR_THEORIQUE_S = 63.2      # le mien, écrit dans course.json : l'analyse le reprend tel quel
 PAS_INTEGRATION = 1 / 4000
 
 
@@ -159,7 +160,7 @@ def _manifeste(s: Synthese, pilotes: list[Pilote]) -> dict:
                           "hors_piste": hors, "premier_tour": n == 1, "propre": not (n == 1 or hors or stand)})
             debut = fin
         voitures.append({"car_idx": c, "nom": pil.nom, "numero": str(10 + c), "classe": "GT3", "classe_id": 1,
-                         "tours": tours, "resume": {}})
+                         "tours": tours, "resume": {"tour_theorique_s": TOUR_THEORIQUE_S} if c == JOUEUR else {}})
     me = voitures[JOUEUR]
     debut_clip = me["tours"][2]["debut_s"]
     return {

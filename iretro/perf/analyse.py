@@ -2,7 +2,7 @@
 
 À partir des données extraites (voir donnees.py) et du découpage en virages
 (decoupage.py) : chaque passage de chaque voiture dans chaque virage, puis
-mes temps par virage et par tour, mon tour théorique, ma régularité, et la
+mes temps par virage et par tour, ma régularité, et la
 comparaison virage par virage aux autres pilotes de ma classe (où je gagne,
 où je perds). Le résultat est un document versionné, `analyse.json`, décrit
 dans docs/format-analyse.md.
@@ -108,11 +108,6 @@ def stats_par_virage(passages: dict[int, list[dict]], virages: list[dict]) -> li
                     "vitesse_min_mediane_kmh": _r(statistics.median(vmin), 1) if vmin else None,
                     "perte_moyenne_s": _r(s["moyen_s"] - s["meilleur_s"]) if propres else None})
     return out
-
-
-def theorique(stats: list[dict]) -> float | None:
-    meilleurs = [s["meilleur_s"] for s in stats]
-    return _r(sum(meilleurs)) if meilleurs and None not in meilleurs else None
 
 
 # ---------------------------------------------------------------- vidéos
@@ -305,7 +300,7 @@ def analyser(course: Course, virages: list[dict], info_decoupage: dict) -> dict:
         })
     propres = [t["temps_s"] for t in tours if t["propre"] and t["temps_s"]]
     meilleur_tour = min(propres, default=None)
-    theo = theorique(mes_stats)
+    theo = moi.tour_theorique_s
 
     sources = sources_video(course.manifeste)
     passages = []
@@ -329,7 +324,6 @@ def analyser(course: Course, virages: list[dict], info_decoupage: dict) -> dict:
             "car_idx": c, "nom": v.nom, "classe_id": v.classe_id, "moi": c == moi.car_idx,
             "meilleur_tour_s": _r(min(tp)) if tp else None,
             "regularite_s": _r(statistics.stdev(tp)) if len(tp) >= 2 else None,
-            "tour_theorique_s": theorique(s),
             "virages": [{k: e[k] for k in ("virage", "passages_propres", "meilleur_s", "median_s", "regularite_s")}
                         for e in s],
             "tours": {str(n): [p["temps_s"] for p in ps] for n, ps in sorted(tous[c].items())},
@@ -351,9 +345,6 @@ def analyser(course: Course, virages: list[dict], info_decoupage: dict) -> dict:
             "tour_moyen_s": _r(statistics.fmean(propres)) if propres else None,
             "tour_theorique_s": theo,
             "gain_theorique_s": _r(max(0.0, meilleur_tour - theo)) if meilleur_tour and theo else None,
-            "tour_theorique_secteurs_s": ((next((v for v in course.manifeste.get("voitures") or []
-                                                 if v["car_idx"] == moi.car_idx), {}).get("resume") or {})
-                                          .get("tour_theorique_s")),
             "regularite_tours_s": _r(statistics.stdev(propres)) if len(propres) >= 2 else None,
             "regularite_virages_s": _r(statistics.fmean(reg_virages)) if reg_virages else None,
             "perte_moyenne_par_tour_s": _r(sum(s["perte_moyenne_s"] for s in mes_stats if s["perte_moyenne_s"] is not None)),

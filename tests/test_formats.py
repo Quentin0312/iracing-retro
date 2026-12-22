@@ -321,6 +321,15 @@ def test_montees_de_version_en_memoire():
     assert h["iracing"]["version"] == "2025.1"
 
 
+def test_ancien_tour_theorique_par_virages_remplace_par_celui_des_secteurs():
+    old = {"format": "iretro.analyse", "version": "1.3", "voitures": [{"car_idx": 3, "tour_theorique_s": 63.039}],
+           "resume": {"meilleur_tour_s": 63.698, "tour_theorique_s": 63.039, "gain_theorique_s": 0.659, "tour_theorique_secteurs_s": 63.2}}
+    for _ in range(2):     # relu deux fois : converti une seule
+        doc = ANALYSE.check(old)
+        assert doc["resume"] == {"meilleur_tour_s": 63.698, "tour_theorique_s": 63.2, "gain_theorique_s": 0.498}
+        assert doc["voitures"] == [{"car_idx": 3}]
+
+
 def test_ancien_moments_json_lu_par_l_extraction(tmp_path):
     """moments.json écrit avant le champ « format » (version 1) : l'extraction le lit pareil."""
     folder, result = make_course(tmp_path)

@@ -282,7 +282,7 @@ def test_version_dans_chaque_fichier(tmp_path):
     assert idx["version"] == "1.2" and idx["courses"][0]["iracing"]["version"] == VERSION_IR
     # analyse.json reprend la version notée dans course.json
     doc = perf.analyser_dossier(folder, racine=folder.parent.parent)
-    assert doc["version"] == perf.VERSION == "1.3" and doc["iracing"]["version"] == VERSION_IR
+    assert doc["version"] == perf.VERSION == "1.4" and doc["iracing"]["version"] == VERSION_IR
     assert perf.charger(folder)["iracing"]["version"] == VERSION_IR
 
 

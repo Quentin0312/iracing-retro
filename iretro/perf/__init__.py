@@ -3,7 +3,7 @@
 Lit les données déjà extraites d'une course (course.json, positions.json.gz,
 circuit.json, écrits par `iretro.course_data`) et écrit `analyse.json` dans le
 même dossier : découpage du circuit en virages, temps par virage et par tour,
-tour théorique (meilleurs passages), régularité, comparaison virage par virage
+régularité, comparaison virage par virage
 aux autres pilotes de ma classe, et chaque passage dans chaque virage avec
 l'instant où le revoir dans les vidéos brutes. Format : docs/format-analyse.md.
 
