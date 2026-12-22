@@ -50,6 +50,18 @@ VOIES = {
     "Lon": ("lon", 1.0, 7),
     "Alt": ("alt_m", 1.0, 2),
     "FuelLevel": ("fuel_l", 1.0, 2),
+    # mouvements de la voiture et roues (1.1) : équilibre et blocages (techniques.py)
+    "YawRate": ("yaw_rate_deg_s", 57.29577951308232, 2),
+    "VelocityX": ("velocity_x_ms", 1.0, 3),
+    "VelocityY": ("velocity_y_ms", 1.0, 3),
+    "LFspeed": ("lf_speed_kmh", 3.6, 1),
+    "RFspeed": ("rf_speed_kmh", 3.6, 1),
+    "LRspeed": ("lr_speed_kmh", 3.6, 1),
+    "RRspeed": ("rr_speed_kmh", 3.6, 1),
+    "LFbrakeLinePress": ("lf_brake_bar", 1.0, 2),
+    "RFbrakeLinePress": ("rf_brake_bar", 1.0, 2),
+    "LRbrakeLinePress": ("lr_brake_bar", 1.0, 2),
+    "RRbrakeLinePress": ("rr_brake_bar", 1.0, 2),
 }
 
 
@@ -214,6 +226,11 @@ def extraire(fichiers: list[Path], num_session: int | None, course_id: str) -> d
 
 def ecrire(dossier: Path, doc: dict) -> Path:
     return TELEMETRY.write(dossier, doc)
+
+
+def complete(telem: dict) -> bool:
+    """Extraite par cette version de l'outil : aucune voie ajoutée depuis ne peut manquer."""
+    return telem.get("version") == VERSION
 
 
 def charger(dossier: Path) -> dict | None:
