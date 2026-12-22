@@ -1,0 +1,23 @@
+{
+  "180": {
+    "circuit": "Oulton Park",
+    "configuration": "International",
+    "sources": [
+      "https://www.yourdatadriven.com/track-maps/oulton-park-international/",
+      "https://apexguide.co.uk/circuits/oulton-park-international"
+    ],
+    "corners": [
+      {"name": "Old Hall", "start_pct": 0.044, "end_pct": 0.078},
+      {"name": "Denton's", "start_pct": 0.120, "end_pct": 0.140},
+      {"name": "Cascades", "start_pct": 0.160, "end_pct": 0.210},
+      {"name": "Island Bend", "start_pct": 0.302, "end_pct": 0.354},
+      {"name": "Shell Oils", "start_pct": 0.368, "end_pct": 0.412},
+      {"name": "Britten's", "start_pct": 0.466, "end_pct": 0.510},
+      {"name": "Hislop's", "start_pct": 0.594, "end_pct": 0.626},
+      {"name": "Knickerbrook", "start_pct": 0.628, "end_pct": 0.658},
+      {"name": "Druids", "start_pct": 0.772, "end_pct": 0.822},
+      {"name": "Lodge", "start_pct": 0.906, "end_pct": 0.944},
+      {"name": "Deer Leap", "start_pct": 0.960, "end_pct": 0.978}
+    ]
+  }
+}

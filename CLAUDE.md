@@ -110,6 +110,7 @@ En attendant, chaque besoin a un seul endroit :
 | Extraction des données durables d'une course (`course.json`, positions, circuit) | `course_data.py` (`extraire`) ; relecture par `formats/` |
 | Verdict d'iRacing tour par tour (incidents, sorties de piste : source de vérité du « tour propre ») | `iracing_laps.py` → `iracing_laps.json` ; à défaut, meilleur tour d'iRacing puis relevé du replay (`course_data.laps_of`) |
 | Analyse de performance, bilan de la semaine | `perf/`, `semaine/` |
+| Vrais noms des virages (par circuit et tracé ; « Vn » quand un nom manque) | `corner_names.py` (`name_at`), données `data/corner_names.json` |
 | Temps perdu par virage face à un pilote de ma course environ 1 s plus rapide (choix de la référence) | `reference.py` → `reference_gap.json` |
 | Télémétrie de ma voiture (.ibt) : lecture, rattachement à la course, pilotage par virage | `telemetrie/` (`ibt.py` seul lecteur du format .ibt) |
 | Chaîne complète, lot du soir, tâche planifiée | `retro.py`, `lot.py`, `planification.py` |
