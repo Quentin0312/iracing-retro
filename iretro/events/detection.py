@@ -340,9 +340,12 @@ def anomalies(trace: Trace, race: Race, car: int, s: Settings) -> list[dict]:
     # qui roulait déjà sous son habitude avant la faute n'est pas abîmée pour autant.
     for i, inc in enumerate(out):
         # avant la perte de contrôle (au plus onset_lookback_s avant le ralentissement), après la faute précédente
+        # (sans référence si la faute précédente coupe la fenêtre : la voiture y remonte en vitesse)
         to = inc["start"] - s.onset_lookback_s
-        since = max(out[i - 1]["end"] if i else float("-inf"), to - s.pace_before_s)
-        before, _ = median_ratio(trace.index_at(since), since, to)
+        since = to - s.pace_before_s
+        before = None
+        if not i or out[i - 1]["end"] <= since:
+            before, _ = median_ratio(trace.index_at(since), since, to)
         inc["pace_before"] = round(before, 2) if before is not None else None
         stop = min(t[inc["b"]] + 1.0 + s.damage_window_s, out[i + 1]["start"] if i + 1 < len(out) else end)
         median, lost_after = median_ratio(inc["b"] + 1, t[inc["b"]] + 1.0, stop)
@@ -680,7 +683,7 @@ def detect_my_incidents(trace: Trace, race: Race, s: Settings, incidents: dict[i
                           details={"time_lost_s": lost, "min_speed_pct": int(inc["min_speed_ratio"] * 100),
                                    "off_track": inc["off_track"],
                                    "pace_after_pct": None if inc.get("pace_after") is None else int(inc["pace_after"] * 100),
-                                   "pace_before_pct": None if inc.get("pace_before") is None else int(inc["pace_before"] * 100),
+                                   "pace_before_pct": None if inc.get("pace_before") is None else round(inc["pace_before"] * 100),
                                    "time_lost_after_s": inc.get("time_lost_after_s", 0.0)},
                           position_before=race.standing.position(me, trace.index_at(t0 - 2)),
                           position_after=race.standing.position(me, trace.index_at(t[b] + 4))))

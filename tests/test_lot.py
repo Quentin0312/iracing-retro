@@ -9,7 +9,7 @@ import pytest
 from iretro import batch_state, lot
 from iretro import course_entiere as ce
 from iretro import planification as pl
-from iretro.formats import COURSE, EVENTS, FULL_RACE, is_filmed
+from iretro.formats import COURSE, FULL_RACE, is_filmed
 
 
 def etat(**replays):
@@ -80,8 +80,6 @@ def test_extraction_a_jour(tmp_path):
     (d / "trace.jsonl.gz").write_text("t")
     assert not lot.extraction_a_jour(d)
     (d / "course.json").write_text(json.dumps({"format": COURSE.name, "version": COURSE.version}))
-    assert not lot.extraction_a_jour(d)                      # sans events.json : à refaire
-    (d / "events.json").write_text(json.dumps({"format": EVENTS.name, "version": EVENTS.version}))
     past = time.time() - 100
     os.utime(d / "trace.jsonl.gz", (past, past))
     assert lot.extraction_a_jour(d)

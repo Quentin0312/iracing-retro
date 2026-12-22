@@ -16,7 +16,7 @@ après chaque étape (`essai.json` à la place pour un essai court, même format
   "rf_1600_oulton_park8.rpy": {
    "statut": "fait", "essais": 1, "dernier_essai": "2026-12-20T21:00:12", "duree_min": 34.6,
    "etapes": {"archive": "ok", "retro": "ok", "course": "ok", "compression": "ok",
-              "extraction": "ok", "analyse": "ok", "telemetrie": "ignoree"},
+              "extraction": "ok", "analyse": "ok", "telemetrie": "ignoree", "evenements": "ok"},
    "progress": {"current": null, "current_since": null, "finished": {"archive": "2026-12-20T21:01:02"}}
   }}}
 ```
@@ -27,7 +27,8 @@ après chaque étape (`essai.json` à la place pour un essai court, même format
 - `statut` : `en_cours`, `fait`, `echec` (retenté au lot suivant tant qu'il reste des essais,
   réglage `[lot] max_essais`), `abandonne`. `erreur` : la cause du dernier échec.
 - `etapes` : `ok`, `echec`, `ignoree` (sans objet) ; `module absent` ne s'écrit plus, mais un état
-  ancien peut le contenir pour l'extraction.
+  ancien peut le contenir pour l'extraction. `evenements` (events.json, dernière étape) n'existe
+  que depuis le 21/12 : un état plus ancien ne l'a pas, l'étape est alors faite au lot suivant.
 - Les clés d'origine restent en français (pas de renommage hors version majeure).
 
 Historique : avant la 1.0 versionnée, le fichier notait `"version": 1` sans champ `format` ; il se
@@ -50,7 +51,8 @@ La page Analyses lit `replays.<nom>.progress` pour montrer le vrai avancement.
 - `finished` : heure de fin de chaque étape terminée (réussie ou non : le résultat est dans `etapes`).
 - Étapes, dans l'ordre : `archive`, `capture` (course entière, d'où sont découpés les moments ; clips à part si la prise unique est désactivée),
   `compression`, `extraction`, `analyse`, `telemetrie`. Une étape sans objet (course entière
-  désactivée, extraction échouée) est absente de `finished` ou notée aussitôt finie.
+  désactivée, extraction échouée) est absente de `finished` ou notée aussitôt finie. L'étape
+  `evenements` (quelques secondes) n'a pas d'entrée à elle : elle est comptée dans `telemetrie`.
 - `progress` est remis à zéro au début de chaque essai. Le statut du replay (`statut` : `en_cours`,
   `fait`, `echec`, `abandonne`) et `etapes` (résultat de chaque étape) restent inchangés.
 

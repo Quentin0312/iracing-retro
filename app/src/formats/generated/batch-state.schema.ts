@@ -27,7 +27,7 @@ export interface BatchStateDoc {
           duree_min?: number | null;
           erreur?: string;
           /**
-           * Résultat de chaque étape : archive, retro, course, compression, extraction, analyse, telemetrie.
+           * Résultat de chaque étape : archive, retro, course, compression, extraction, analyse, telemetrie, evenements.
            */
           etapes: {
             [k: string]: 'ok' | 'echec' | 'ignoree' | 'module absent' | undefined;

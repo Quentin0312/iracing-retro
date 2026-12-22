@@ -561,7 +561,7 @@ def describe(trace: Trace, m: Moment) -> str:
 
 def detect(trace: Trace, settings: Settings | None = None, events: dict | None = None) -> dict:
     """Le document moments.json d'une course, à partir de ses événements : `events`, le document
-    events.json calculé pour cette trace (`iretro.events.build`) ; sans lui, il est calculé ici depuis
+    events.json calculé pour cette trace (`iretro.events.for_moments`) ; sans lui, il est calculé ici depuis
     la trace seule. Aucune détection ici : le montage choisit, filme et découpe."""
     s = settings or Settings()
     doc = events if events is not None else events_document(trace, s)
