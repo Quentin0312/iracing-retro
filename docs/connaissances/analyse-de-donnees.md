@@ -110,7 +110,7 @@ Sur 174 joueurs et 1 327 tours d'un même circuit (Assetto Corsa Competizione), 
 
 ## 10. Dans l'appli
 
-- **Tour théorique** : la somme des meilleurs **secteurs**, calculée une seule fois (`course.json`) et reprise partout. La somme des meilleurs **virages**, bien plus optimiste (tableau du § 4), a été retirée le 22/12.
+- **Tour théorique** : la somme des meilleurs **secteurs**, calculée dans `course.json` et reprise par l'analyse et la semaine ; la page Une course additionne encore elle-même les mêmes secteurs. La somme des meilleurs **virages**, bien plus optimiste (tableau du § 4), a été retirée le 22/12.
 - **Régularité** : écart-type dans les fichiers, points et zone à l'écran. Montrer les points est le bon choix : on voit la tendance et le tour raté.
 - **Mon tour moyen face au vainqueur** : moyennes sur des tours propres, mais pas à l'air libre. Écart réel sur la course, pas mesure pure du niveau.
 - **Mes virages face aux pilotes de mon niveau** : l'écart *à rythme égal* face à toute la classe, le même calcul dans Une course et La semaine.
