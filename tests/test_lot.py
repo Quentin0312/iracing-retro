@@ -80,7 +80,7 @@ def test_extraction_a_jour(tmp_path):
     (d / "trace.jsonl.gz").write_text("t")
     assert not lot.extraction_a_jour(d)
     (d / "course.json").write_text(json.dumps({"format": COURSE.name, "version": COURSE.version}))
-    past = time.time() - 100
+    past = time.time() - 100  # noqa: TID251
     os.utime(d / "trace.jsonl.gz", (past, past))
     assert lot.extraction_a_jour(d)
     (d / "course_entiere.json").write_text("{}")             # vidéo de la course ajoutée après
@@ -123,7 +123,7 @@ def test_lire_verrou_ancien_format_et_perime(tmp_path):
     v = tmp_path / "lot.verrou"
     v.write_text(str(os.getpid()))                    # verrou d'avant : le pid seul
     assert batch_state.read_lock(v) == {"pid": os.getpid(), "started": None, "replays": []}
-    vieux = time.time() - batch_state.LOCK_STALE_S - 10
+    vieux = time.time() - batch_state.LOCK_STALE_S - 10  # noqa: TID251
     os.utime(v, (vieux, vieux))
     assert batch_state.read_lock(v) is None                 # abandonné : un nouveau lot peut partir
     with batch_state.Lock(v):
@@ -570,7 +570,7 @@ def test_course_ancienne_arretee_reste_a_analyser(tmp_path, monkeypatch):
     monkeypatch.setattr(lot, "lancer", arret)
     assert lot.main(["--replay", "ancien"]) == 3
     e = batch_state.load_state(lot.dossier_lot() / "etat.json")
-    assert batch_state.select([("ancien.rpy", 1_000_000_000)], e, batch_state.since(e, time.time())) == ["ancien.rpy"]
+    assert batch_state.select([("ancien.rpy", 1_000_000_000)], e, batch_state.since(e, time.time())) == ["ancien.rpy"]  # noqa: TID251
 
 
 def test_lot_d_un_seul_replay_date_le_lot_sans_cacher_les_autres(tmp_path, monkeypatch):
@@ -581,7 +581,7 @@ def test_lot_d_un_seul_replay_date_le_lot_sans_cacher_les_autres(tmp_path, monke
     for n in ("a.rpy", "b.rpy"):
         (rdir / n).write_bytes(b"x")
     # Il y a 10 min, mais jamais hier : sans lot précédent, une course est nouvelle depuis minuit.
-    recente = max(time.time() - 600, batch_state.start_of_day(time.time()))
+    recente = max(time.time() - 600, batch_state.start_of_day(time.time()))  # noqa: TID251
     os.utime(rdir / "b.rpy", (recente, recente))
     monkeypatch.setenv("IRETRO_REPLAY_DIR", str(rdir))
     monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
@@ -594,7 +594,7 @@ def test_lot_d_un_seul_replay_date_le_lot_sans_cacher_les_autres(tmp_path, monke
     assert lot.main(["--replay", "a"]) == 0
     e = batch_state.load_state(lot.dossier_lot() / "etat.json")
     assert e["dernier_lot"] is not None
-    assert batch_state.select([("b.rpy", recente)], e, batch_state.since(e, time.time())) == ["b.rpy"]
+    assert batch_state.select([("b.rpy", recente)], e, batch_state.since(e, time.time())) == ["b.rpy"]  # noqa: TID251
 
 
 def test_rattrapage_saute_les_courses_de_ce_lot(tmp_path, monkeypatch):
