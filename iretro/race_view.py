@@ -20,6 +20,7 @@ from pathlib import Path
 import statistics
 
 from . import weather
+from .events import Settings
 from .events.gaps import NeighbourGaps, Reach, chrono_gap_s, lap_context
 from .formats import ANALYSE, CIRCUIT, COURSE, EVENTS, POSITIONS
 from .formats.events import shown_events
@@ -270,7 +271,8 @@ def winner(course: dict, positions: dict, ref_lap_s: float) -> dict | None:
         laps.append({"n": lap["n"], "time_s": _round(lap.get("temps_officiel_s") or lap.get("temps_s")),
                      "start_s": _round(lap.get("debut_s"), 2), "end_s": _round(lap.get("fin_s"), 2),
                      "clean": bool(lap.get("propre"))})
-    lap_context(laps, gaps)
+    s = Settings()   # les seuils de la détection (events.json ne parle que de ma voiture)
+    lap_context(laps, gaps, s.pressure_gap_s, s.pressure_share)
     for lap in laps:
         del lap["start_s"], lap["end_s"]
     return {"car_idx": first["car_idx"], "name": first.get("nom"),

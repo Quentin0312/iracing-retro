@@ -369,13 +369,13 @@ def _pic(mo: dict) -> float | None:
 
 def _esquive(e: dict, par_id: dict[str, dict]) -> bool:
     """Je passe une voiture dont j'ai évité l'incident : mon dépassement est la conséquence d'un
-    incident évité, ou j'ai réagi à sa perte de contrôle sans la toucher (events.json, règles 1
-    et 2 ; avec un contact, c'est mon incident)."""
+    incident évité, ou j'ai réagi à sa perte de contrôle sans la toucher, ou ma réaction n'a pas pu
+    être mesurée (events.json, règles 1 et 2, écart N°20 ; avec un contact, c'est mon incident)."""
     if e.get("kind") != "overtake":
         return False
     cause = par_id.get(e.get("part_of") or "")
     return (cause is not None and cause.get("kind") == "avoidance") \
-        or (e.get("counted") is False and e.get("my_reaction") == "reaction")
+        or (e.get("counted") is False and e.get("my_reaction") in ("reaction", None))
 
 
 def _evenement_du_moment(mo: dict, evenements: list[dict]) -> dict:
