@@ -91,8 +91,29 @@ def test_un_depassement_aussitot_repris_est_une_bataille():
 def test_un_incident_evite_culmine_quand_je_passe():
     avoided, passed = event(1, "avoidance", 200, 212, 204, 5), event(2, "overtake", 202, 214, 210, 5, counted=False, caused_by="e01")
     [m] = moments_view.actions({"events": [avoided, passed]})
-    assert (m["id"], m["from_s"], m["peak_s"], m["to_s"]) == ("e01", 200, 210, 214)
+    assert (m["id"], m["from_s"], m["peak_s"], m["to_s"]) == ("e01", 200, 209.5, 214)
     assert moments_view.actions({"events": [avoided]})[0]["peak_s"] == 204
+    assert moments_view.actions({"events": [dict(avoided, details={"gap_s": 2.4})]})[0]["peak_s"] == 206.4
+
+
+def test_un_incident_ou_je_suis_pris_n_est_pas_evite():
+    avoided, dodge = event(1, "avoidance", 200, 212, 204, 5), event(2, "overtake", 200, 212, 208, 5, counted=False, my_reaction="reaction")
+    for fault in ("incident", "off_track", "mistake"):
+        assert types([avoided, event(3, fault, 209, 220)]) == types([dodge, event(3, fault, 209, 220)]) == []
+    assert types([avoided, event(3, "incident", 230, 240)]) == [("avoidance", "e01")]
+
+
+def test_un_accident_a_plusieurs_voitures_est_dit_une_fois():
+    a, b = event(1, "avoidance", 200, 212, 204, 5, score=60), event(2, "avoidance", 201, 213, 204.3, 6, score=70)
+    assert types([a, b]) == [("avoidance", "e02")]
+    assert len(types([a, event(3, "avoidance", 240, 252, 244, 6)])) == 2
+
+
+def test_un_extrait_s_arrete_avant_ma_faute_qui_suit():
+    def end(fault):
+        [m] = moments_view.actions({"events": [PASS, event(9, "off_track", fault, fault + 20)]})
+        return m["to_s"]
+    assert (end(400), end(387), end(383)) == (386, 385, 384)   # l'action reste montrée 2 s après son instant fort
 
 
 def test_batailles_avec_action_seulement():

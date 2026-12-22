@@ -9,7 +9,8 @@ Ce qui est gardé (`actions`) :
   - un dépassement qui compte (`counted`), ou une voiture en perdition passée en évitant son incident.
     Repris par le même pilote avant la fin de l'extrait, il finirait sur la place perdue : c'est leur
     bataille qui est montrée. Pendant l'extrait d'un départ montré, c'est le départ qui le montre ;
-  - un incident évité ;
+  - un incident évité, sans faute de ma part dans l'extrait (sinon j'ai été pris dedans) ; deux voitures
+    du même accident n'en font qu'un ;
   - une bataille où il se passe quelque chose (côte à côte, place échangée, ou attaque dans le dernier
     tour : un pilote resté derrière moi n'est jamais à l'image), sans faute de ma part dans l'extrait. Rouler derrière quelqu'un, c'est de la pression, pas une action. Quand
     elle finit par mon dépassement, c'est le dépassement qui est montré, avec la bataille en petit plus ;
@@ -38,6 +39,8 @@ VERSION = "1.0"
 BATTLE_JOIN_S = 10.0         # deux batailles face au même pilote à moins de 10 s n'en font qu'une (comme la frise)
 SIDE_MARGIN_S = 5.0          # une bataille se montre à son plus long côte à côte, 5 s avant et après
 SIDE_BEFORE_PASS_S = 15.0    # le côte à côte d'un dépassement : dans les 15 s d'avant
+PASS_SEEN_S = 0.5            # la voiture en perdition se voit juste avant que je la passe
+AFTER_PEAK_S, BEFORE_FAULT_S = 2.0, 2.0   # un extrait s'arrête avant ma faute qui suit, mais montre l'action (l'appli ajoute 2 s)
 # « Sort du lot » : à partir de quand le petit plus d'un moment vaut d'être dit.
 MIN_SIDE_S = 3.0
 MIN_BATTLE_LAPS = 2
@@ -125,10 +128,13 @@ def actions(events_doc: dict | None) -> list[dict]:
                                            and s["end_s"] >= peak - SIDE_BEFORE_PASS_S and s["start_s"] <= peak])
         elif kind == "avoidance":
             extra["type"] = "avoidance"
-            # l'instant fort est celui où je passe la voiture en perdition, pas le début de son ennui
+            # l'instant fort est celui où je passe la voiture en perdition, pas le début de son ennui ;
+            # sans place gagnée, celui où j'arrive à sa hauteur (l'écart qui nous séparait)
             passed = next((c for c in listed if c["part_of"] == e["id"] and c["kind"] == "overtake" and _rival(c) == _rival(e)), None)
             if passed:
-                extra.update(peak_s=_peak(passed), to_s=max(e["end_s"], passed["end_s"]))
+                extra.update(peak_s=max(peak, _peak(passed) - PASS_SEEN_S), to_s=max(e["end_s"], passed["end_s"]))
+            else:
+                extra["peak_s"] = min(e["end_s"], peak + ((e.get("details") or {}).get("gap_s") or 0))
         elif kind == "start":
             if ((e.get("details") or {}).get("places_first_lap") or 0) <= 0:
                 continue
@@ -138,11 +144,24 @@ def actions(events_doc: dict | None) -> list[dict]:
             extra["type"] = "finish"
         else:
             continue
-        out.append({**e, **extra})
+        m = {**e, **extra}
+        if m["type"] == "avoidance" and any(a <= m["to_s"] and z >= m["from_s"] for a, z in faults):
+            continue   # pris dedans : cela reste dans les pages d'analyse
+        after = min((a for a, _ in faults if a > _peak(m)), default=None)
+        if after is not None:
+            m["to_s"] = min(m["to_s"], max(_peak(m) + AFTER_PEAK_S, after - BEFORE_FAULT_S))
+        out.append(m)
     passes: dict[str, list[float]] = {}
     for m in out:
         if m["type"] == "overtake" and m["battle"]:
             passes.setdefault(m["battle"]["id"], []).append(_peak(m))
+    # deux voitures du même accident : un seul incident évité, le mieux noté
+    avoidances: list[dict] = []
+    for m in sorted((m for m in out if m["type"] == "avoidance"), key=lambda m: -(m.get("score") or 0)):
+        if any(abs(_peak(k) - _peak(m)) <= SAME_MOMENT_S for k in avoidances):
+            out.remove(m)
+        else:
+            avoidances.append(m)
     starts = [(m["from_s"], m["to_s"]) for m in out if m["type"] == "start"]
     out = [m for m in out if m["type"] != "overtake" or not any(a <= _peak(m) <= z for a, z in starts)]
     last_lap_s = _last_lap_start(events_doc or {})
