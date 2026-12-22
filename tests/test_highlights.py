@@ -254,10 +254,24 @@ def test_voiture_absente_et_decalage_tour():
 
 def test_marqueurs_replay():
     sc = simulate.clean_scenario()
-    markers = [(250.0, 2), (300.0, 1)]  # incident sur ma voiture, puis sur la voiture 6 s devant
-    r = run(sc, markers=markers)
+    r = run(sc, markers=[(250.0, 2), (300.0, 1)])  # incident sur ma voiture, puis sur la voiture 6 s devant
     assert near(of_type(r, "incident"), 250, tol=1)
-    assert not of_type(r, "incident_evite"), "6 s devant : trop loin pour un incident évité"
+    assert not of_type(r, "incident_evite")
+
+
+def test_un_marqueur_du_replay_ne_dit_pas_tout():
+    """iRacing inscrit aussi une roue dehors : seul, le marqueur d'une voiture juste devant moi n'est pas un
+    incident évité, et le mien, roues hors piste, est une sortie de piste."""
+    sc = simulate.clean_scenario()
+    ahead = run(sc, markers=[(300.0, c) for c in (0, 1, 3)])
+    assert {m["type"] for m in ahead["moments"]} == {"depart"}
+
+    def brief_wheels_off(header, rows):
+        row = min(rows, key=lambda r: abs(r["SessionTime"] - 250.0))
+        row["CarIdxTrackSurface"][2] = tr.OFF_TRACK
+        return header, rows
+    r = run(sc, markers=[(250.5, 2)], transform=brief_wheels_off)
+    assert near(of_type(r, "sortie_piste"), 250.5, tol=1) and not of_type(r, "incident")
 
 
 def test_compteur_incidents_en_direct():
