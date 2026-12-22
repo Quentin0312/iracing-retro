@@ -1067,12 +1067,12 @@ def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dic
         e.number = i + 1
     # Une faute sans coût ni note d'iRacing n'est pas un événement (écart N°22) : la scène se lit comme si
     # elle n'avait pas eu lieu. La numérotation reste celle du replay seul, avec un trou à sa place.
+    added = len(events)
     costless = {id(e) for e in verdict.costless_faults(trace, faults, iracing_laps)}
     if costless:
         numbers = {_identity(e): e.number for e in events}
         own = [inc for inc, e in zip(incidents[me], faults) if id(e) not in costless]
         events = scene([e for e in faults if id(e) not in costless], {**incidents, me: own})
-        added = len(numbers)
         for e in events:
             e.number = numbers.get(_identity(e))
             if e.number is None:   # un incident évité que ma faute cachait
@@ -1086,6 +1086,8 @@ def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dic
     gaps = racing_gaps(trace, race)
     moments = detect_contested(trace, race, s, events, analyse, gaps) + detect_side_by_side(trace, race, s, near)
     moments.sort(key=lambda e: (e.start_s, -e.score))
+    for i, e in enumerate(moments):   # après tous les numéros donnés, même celui d'une faute retirée
+        e.number = added + i + 1
     group_battles(events, moments)
     laps = lap_view.laps_context(trace, race, gaps, s)
     return Detection(race=race, events=events, pit_stops=stops, used_verdict=used_verdict, moments=moments,

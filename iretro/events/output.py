@@ -64,9 +64,7 @@ def document(trace: Trace, settings: Settings | None = None, found: Detection | 
     found = found or detect_events(trace, s, telemetry, iracing_laps, analyse)
     race, me = found.race, trace.player
     # e01… : les événements du montage, au rang qu'ils ont dans le replay seul ; puis les autres
-    ids = {id(e): f"e{e.number:02d}" for e in found.events}
-    last = max((e.number for e in found.events), default=0)
-    ids |= {id(e): f"e{last + i + 1:02d}" for i, e in enumerate(found.moments)}
+    ids = {id(e): f"e{e.number:02d}" for e in found.events + found.moments}
     listed = sorted(found.events + found.moments, key=lambda e: (e.start_s, -e.score))
     stops = []
     for st in found.pit_stops:

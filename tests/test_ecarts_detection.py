@@ -356,3 +356,11 @@ def test_incident_evite_cache_par_une_faute_retiree(monkeypatch):
     (e,) = [e for e in dropped["events"] if e["kind"] in around]
     assert e["opponent"]["car_idx"] == 2
     assert e["id"] not in {x["id"] for x in kept["events"] if x["kind"] not in ("attack", "defense", "side_by_side")}
+
+
+def test_numero_d_une_faute_retiree_n_est_pas_repris(monkeypatch):
+    # la faute a le dernier numéro du montage ; le côte à côte qui suit ne le prend pas
+    remi = [("Rémi Gros", [(S, 2.3), (598, 2.3), (600, 2.05), (620, 2.05), (622, 2.3), (1000, 2.3)], [])]
+    kept, dropped = (wide(monkeypatch, noted, others=remi) for noted in (["off_track"], []))
+    gone = of(kept, "off_track")[0]["id"]
+    assert of(dropped, "side_by_side") and gone not in {e["id"] for e in dropped["events"]}
