@@ -2,7 +2,9 @@
 import os
 import re
 import sys
+import time
 import tomllib
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import fields
 from pathlib import Path
 
@@ -305,3 +307,31 @@ def test_creation_qui_echoue_autrement_ne_casse_rien(tmp_path, capsys):
     env = {"IRETRO_CONFIG_DIR": str(tmp_path / "r")}
     assert cf.ensure_user_file(env, legacy=tmp_path / "absent.toml", template=modele) is None
     assert "n'a pas pu être créé" in capsys.readouterr().err
+
+
+def test_reglages_en_cours_de_remplacement_pas_pris_pour_absents(tmp_path, monkeypatch):
+    """Sous Windows, le fichier remplacé peut paraître absent un instant : les valeurs par défaut
+    désigneraient un autre dossier de données, et un fichier neuf écraserait les réglages."""
+    from iretro.formats import core
+    cible, provisoire = tmp_path / "config.toml", tmp_path / "config.toml.0123456789ab.part"
+    env = {"IRETRO_CONFIG_DIR": str(tmp_path)}
+    for lire in (lambda: cf.charger(env=env).capture.images_par_s, lambda: cf.ensure_user_file(env, template=EXEMPLE)):
+        cible.unlink(missing_ok=True)
+        provisoire.write_text("[capture]\nimages_par_s = 30\n", encoding="utf-8")
+        monkeypatch.setattr(core.time, "sleep", lambda s: provisoire.exists() and provisoire.replace(cible))
+        assert lire() in (30, None)
+        assert cible.read_text(encoding="utf-8") == "[capture]\nimages_par_s = 30\n"
+
+
+def test_reglages_lus_pendant_leur_enregistrement(tmp_path, monkeypatch):
+    monkeypatch.setenv("IRETRO_CONFIG_DIR", str(tmp_path))
+    monkeypatch.delenv("IRETRO_CONFIG", raising=False)
+    monkeypatch.delenv("IRETRO_DIR", raising=False)
+    (tmp_path / "config.toml").write_text(f"[dossiers]\nsorties = '{tmp_path / 'donnees'}'\n", encoding="utf-8")
+    with ThreadPoolExecutor(2) as pool:
+        ecritures = [pool.submit(cf.write_setting, "lot", "max_essais", 1 + i % 5) for i in range(200)]
+        while not all(e.done() for e in ecritures):
+            assert cf.charger().sorties == tmp_path / "donnees"
+            time.sleep(0.001)
+    assert [e.result().lot.max_essais for e in ecritures] == [1 + i % 5 for i in range(200)]
+    assert [f.name for f in tmp_path.iterdir()] == ["config.toml"]
