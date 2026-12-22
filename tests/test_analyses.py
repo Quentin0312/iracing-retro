@@ -164,6 +164,14 @@ def test_nuit_sautee_reste_dite_apres_l_analyse_du_lendemain(root):
     assert missed(root) == ["2026-12-19"]
 
 
+def test_course_finie_puis_relancee_ne_fait_pas_dire_ses_nuits_sautees(root):
+    etat(root, **{"rf_1600_oulton_park8.rpy": {"statut": "fait", "essais": 1, "dernier_essai": "2026-12-20T18:00:00"}})
+    nightly(root)
+    ran(root, datetime(2026, 12, 19, 20), datetime(2026, 12, 19, 21))     # le premier essai, avant minuit
+    ran(root, datetime(2026, 12, 20, 18), datetime(2026, 12, 20, 18, 40))
+    assert missed(root) == []
+
+
 def test_nuit_faite_ou_sans_course_n_est_pas_sautee(root):
     etat(root)
     nightly(root)

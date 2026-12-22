@@ -278,13 +278,23 @@ def build(root: Path, now: datetime | None = None, *, replays: list[tuple[str, f
         nights.setdefault(night_of(datetime.fromisoformat(e["dernier_essai"])), []).append(race)
     missed = set()
     since = scheduled_since(root) if settings["nightly"] else None
+    runs = batch_state.runs(root / "lot")
     if since is not None:
         def waiting_at(run: datetime) -> bool:
-            """Une course, déjà courue, attendait à cette heure : elle attend encore, ou n'a été analysée qu'après."""
-            return any(mtime <= run.timestamp() and (name in picked or
-                       str(state["replays"].get(name, {}).get("dernier_essai") or "") > run.isoformat())
-                       for name, mtime in stamps.items())
-        missed = set(missed_nights(now, settings["time"], since, batch_state.runs(root / "lot"), waiting_at))
+            """Une course, déjà courue, attendait à cette heure. Seul son dernier essai est connu : s'il
+            est d'après, elle n'attendait à coup sûr que si aucun lot n'avait tourné depuis la course
+            (sinon elle a pu être finie ou abandonnée avant, puis relancée à la main)."""
+            for name, mtime in stamps.items():
+                if mtime > run.timestamp():
+                    continue
+                last_try = str(state["replays"].get(name, {}).get("dernier_essai") or "")
+                if last_try <= run.isoformat():
+                    if name in picked:
+                        return True
+                elif not any(mtime <= start.timestamp() < run.timestamp() for start, _ in runs):
+                    return True
+            return False
+        missed = set(missed_nights(now, settings["time"], since, runs, waiting_at))
     for night in missed:
         nights.setdefault(night, [])
     history = [{"night": n, "missed": n in missed, "races": sorted(r, key=lambda x: str(x["date"]))} for n, r in sorted(nights.items(), reverse=True)[:MAX_NIGHTS]]
