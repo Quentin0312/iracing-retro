@@ -37,40 +37,45 @@ def pc(tmp_path, monkeypatch):
     return rdir, root, faits
 
 
-def replay(rdir, nom, contenu, age_s=0.0):
+T0 = datetime(2026, 12, 20, 20, 0).timestamp()
+DEPUIS = ["--depuis", "2026-12-20"]
+
+
+def replay(rdir, nom, contenu, apres_s=0.0):
     f = rdir / nom
     f.write_bytes(contenu)
-    t = max(time.time() - age_s, batch_state.start_of_day(time.time()))
-    os.utime(f, (t, t))
+    os.utime(f, (T0 + apres_s, T0 + apres_s))
     return f
 
 
 def test_place_manquante_les_courses_restantes_seront_reprises(pc, monkeypatch):
     rdir, _, faits = pc
     for i, n in enumerate("abc"):
-        replay(rdir, f"{n}.rpy", n.encode(), 30 - i)
+        replay(rdir, f"{n}.rpy", n.encode(), i)
     libre = iter([1000.0, 0.0])
     monkeypatch.setattr(lot, "espace_libre_go", lambda: next(libre))
-    lot.main([])
+    lot.main(DEPUIS)
     assert [n for n, _ in faits] == ["a.rpy"]
     monkeypatch.setattr(lot, "espace_libre_go", lambda: 1000.0)
-    lot.main([])
+    lot.main([])                                                    # reprises sans être « nouvelles »
     assert [n for n, _ in faits] == ["a.rpy", "b.rpy", "c.rpy"]
 
 
 @pytest.mark.parametrize("nouveau", [b"autre course, autre taille", b"BBBB"])      # même taille ou non
 def test_nom_de_replay_reutilise_est_une_nouvelle_course(pc, nouveau):
     rdir, root, faits = pc
-    replay(rdir, "oulton.rpy", b"AAAA", 3600)
-    lot.main([])
-    f = replay(rdir, "oulton.rpy", nouveau)
-    os.utime(f, (time.time() + 5, time.time() + 5))
-    lot.main([])
-    lot.main([])                                                    # reconnue ensuite : pas une troisième fois
+    replay(rdir, "oulton.rpy", b"AAAA")
+    lot.main(DEPUIS)
+    f = replay(rdir, "oulton.rpy", nouveau, 86400)
+    lot.main(DEPUIS)
+    lot.main(DEPUIS)                                                    # reconnue ensuite : pas une troisième fois
     assert [c for _, c in faits] == [b"AAAA", nouveau]
     nom = faits[1][0]
     assert nom == batch_state.dated_name("oulton.rpy", f.stat().st_mtime) != "oulton.rpy"
     assert REPLAY_ARCHIVE.read(lot.dossier_course("oulton.rpy"))["sha256"] != REPLAY_ARCHIVE.read(lot.dossier_course(nom))["sha256"]
+    os.utime(f, (T0 + 90000, T0 + 90000))                           # sa date change : toujours la même course
+    lot.main(DEPUIS)
+    assert len(faits) == 2
     lot.main(["--replay", nom])                                     # la page Analyses la relance par son nom de course
     lot.main(["--replay", "oulton"])                                # ou à la main, par son fichier
     assert [n for n, _ in faits[2:]] == [nom, nom]
@@ -78,23 +83,35 @@ def test_nom_de_replay_reutilise_est_une_nouvelle_course(pc, nouveau):
 
 def test_replay_seulement_retouche_ou_non_archive_reste_la_meme_course(pc):
     rdir, root, faits = pc
-    f = replay(rdir, "oulton.rpy", b"AAAA", 3600)
+    f = replay(rdir, "oulton.rpy", b"AAAA")
     (root / "courses" / "oulton").mkdir(parents=True)               # dossier sans replay.json
     etat = batch_state.empty_state()
     assert list(batch_state.identify([f], etat, root)) == ["oulton.rpy"]
-    lot.main([])
-    os.utime(f, (time.time() + 5, time.time() + 5))                 # même contenu, date changée
-    lot.main([])
+    lot.main(DEPUIS)
+    os.utime(f, (T0 + 60, T0 + 60))                                 # même contenu, date changée
+    lot.main(DEPUIS)
     assert len(faits) == 1
 
 
 def test_serveur_voit_la_course_au_nom_reutilise(pc):
     from iretro import server
     rdir, root, _ = pc
-    replay(rdir, "oulton.rpy", b"AAAA", 3600)
-    lot.main([])
-    f = replay(rdir, "oulton.rpy", b"BBBBB")
+    replay(rdir, "oulton.rpy", b"AAAA")
+    lot.main(DEPUIS)
+    f = replay(rdir, "oulton.rpy", b"BBBBB", 60)
     assert server._replay_files(root) == [(batch_state.dated_name("oulton.rpy", f.stat().st_mtime), f.stat().st_mtime)]
+
+
+def test_retro_a_la_main_travaille_dans_le_bon_dossier(pc, monkeypatch):
+    from iretro import common, retro
+    rdir, root, _ = pc
+    monkeypatch.setattr(common, "DATA_DIR", root)
+    replay(rdir, "oulton.rpy", b"AAAA")
+    lot.main(DEPUIS)
+    assert retro.nom_de_course("oulton.rpy") == "oulton"
+    f = replay(rdir, "oulton.rpy", b"BBBBB", 60)
+    assert retro.nom_de_course("oulton.rpy") + ".rpy" == batch_state.dated_name("oulton.rpy", f.stat().st_mtime)
+    assert retro.nom_de_course("absent.rpy") == "absent"
 
 
 def test_retro_range_la_course_sous_son_nom():
@@ -128,9 +145,14 @@ def test_deux_lots_lances_ensemble_un_seul_passe(tmp_path, monkeypatch):
     assert (len(passes), len(refuses)) == (1, 3)
 
 
+def test_debut_du_verrou_comparable_a_celui_d_une_course(tmp_path):
+    with batch_state.Lock(tmp_path):        # la page Analyses compare les deux textes : même précision
+        assert len(batch_state.read_lock(tmp_path)["started"]) == len("2026-12-20T20:00:00")
+
+
 def test_un_lot_ne_retire_que_son_propre_verrou(tmp_path):
     vieux = batch_state.Lock(tmp_path).__enter__()
-    perime = time.time() - batch_state.LOCK_STALE_S - 10
+    perime = time.time() - batch_state.LOCK_STALE_S - 10  # noqa: TID251
     os.utime(vieux.f, (perime, perime))
     with batch_state.Lock(tmp_path):
         vieux.__exit__(None, None, None)

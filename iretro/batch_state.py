@@ -15,12 +15,14 @@ sans iRacing.
 """
 from __future__ import annotations
 
+import glob
 import hashlib
 import json
 import os
 import sys
 import tempfile
 import time
+import uuid
 from contextlib import contextmanager
 from datetime import datetime
 from functools import lru_cache
@@ -114,19 +116,27 @@ def select(replays: list[tuple[str, float]], state: dict, since_ts: float, tries
 def identify(files: list[Path], state: dict, root: str | Path) -> dict[str, Path]:
     """Le nom de course de chaque replay : {nom de course: fichier}. C'est le nom du fichier, sauf si une
     autre course l'a déjà pris : il reçoit alors la date du fichier (« circuit-20261221-203000.rpy »,
-    comme sa copie dans les archives). Ce nom sert de clé dans l'état du lot et de dossier de course."""
+    comme sa copie dans les archives), et le garde même si cette date change ensuite. Ce nom sert de clé
+    dans l'état du lot et de dossier de course."""
     named = {}
     for f in files:
         try:
-            stat = f.stat()
+            named[_race_name(f, f.stat(), state, Path(root))] = f
         except OSError:           # effacé par iRacing entre-temps
             continue
-        dated = dated_name(f.name, stat.st_mtime)
-        if dated in state["replays"] or _other_race(f, stat, Path(root)):
-            named[dated] = f
-        else:
-            named[f.name] = f
     return named
+
+
+def _race_name(f: Path, stat: os.stat_result, state: dict, root: Path) -> str:
+    dated = dated_name(f.name, stat.st_mtime)
+    if dated in state["replays"]:
+        return dated
+    if _same_replay(root / "courses" / f.stem, f, stat, root) is not False:
+        return f.name
+    for folder in sorted((root / "courses").glob(f"{glob.escape(f.stem)}-{'[0-9]' * 8}-{'[0-9]' * 6}")):
+        if _same_replay(folder, f, stat, root):
+            return folder.name + f.suffix
+    return dated
 
 
 def dated_name(name: str, mtime: float) -> str:
@@ -134,27 +144,27 @@ def dated_name(name: str, mtime: float) -> str:
     return f"{p.stem}-{datetime.fromtimestamp(mtime):%Y%m%d-%H%M%S}{p.suffix}"
 
 
-def _other_race(f: Path, stat: os.stat_result, root: Path) -> bool:
-    """La course déjà analysée sous ce nom vient-elle d'un autre replay ? D'après son replay.json : la
-    taille, puis la date de la copie archivée (elle garde celle de l'original), et l'empreinte du contenu
-    seulement si les deux ne suffisent pas. Sans replay.json (jamais archivée), rien ne dit le contraire."""
+def _same_replay(course: Path, f: Path, stat: os.stat_result, root: Path) -> bool | None:
+    """La course rangée dans ce dossier vient-elle de ce replay ? D'après son replay.json : la taille,
+    puis la date de la copie archivée (elle garde celle de l'original), et l'empreinte du contenu
+    seulement si les deux ne suffisent pas. None si rien ne le dit (course jamais archivée)."""
     try:
-        known = REPLAY_ARCHIVE.read(root / "courses" / f.stem)
+        known = REPLAY_ARCHIVE.read(course)
     except FormatError:
-        return False
+        return None
     if not known or not known.get("taille") or not known.get("sha256"):
-        return False
+        return None
     if known["taille"] != stat.st_size:
-        return True
+        return False
     try:
         if abs((root / known["replay_archive"]).stat().st_mtime - stat.st_mtime) <= 2:
-            return False
+            return True
     except (OSError, KeyError, TypeError):
         pass
     try:
-        return _known_fingerprint(str(f), stat.st_size, stat.st_mtime_ns) != known["sha256"]
+        return _known_fingerprint(str(f), stat.st_size, stat.st_mtime_ns) == known["sha256"]
     except OSError:
-        return False
+        return None
 
 
 def fingerprint(path: str | Path) -> str:
@@ -220,8 +230,8 @@ class Lock:
         with _guard(self.f):      # vérifier et poser d'un seul tenant : deux lots lancés ensemble ne passent pas tous les deux
             if read_lock(self.f) is not None:
                 raise SystemExit(f"Un lot tourne déjà (verrou {self.f}).")
-            self.text = json.dumps({"pid": os.getpid(), "started": datetime.now().isoformat(timespec="microseconds"),
-                                    "replays": self.replays}, ensure_ascii=False)
+            self.text = json.dumps({"pid": os.getpid(), "started": datetime.now().isoformat(timespec="seconds"),
+                                    "replays": self.replays, "id": uuid.uuid4().hex}, ensure_ascii=False)
             self.f.write_text(self.text, encoding="utf-8")
         return self
 

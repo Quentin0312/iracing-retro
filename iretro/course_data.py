@@ -432,19 +432,21 @@ def merge_moments(retained: dict | None, full: dict) -> tuple[list[dict], list[d
 
 
 def clip_entries(clips: list[dict], captures: dict, folder: Path, root: Path, full_race: dict | None = None) -> list[dict]:
-    """Les clips et la vidéo où les voir : le clip filmé à part s'il existe (courses filmées avant la
-    prise unique), sinon le passage dans la course entière (prise unique, décision du 20/12) ;
-    `video_debut_s` est alors le temps de session de la première image de la course entière."""
+    """Les clips et la vidéo où les voir, choisis comme le montage (`plan_montage.construire`) : le passage
+    dans la course entière (prise unique, décision du 20/12) s'il y est en entier, sinon le clip filmé à
+    part (courses d'avant la prise unique), sinon ce qu'il reste du passage. `video_debut_s` : temps de
+    session de la première image du fichier."""
     out = []
     for c in clips:
         cap = compat.as_dict(captures.get(c["id"]))
         f = folder / "clips" / (cap.get("fichier") or f"{c['id']}.mp4")
         video, video_start = (_rel(f, root), cap.get("debut_s")) if f.exists() else (None, None)
         start, end, duration = c.get("start_s"), c.get("end_s"), c.get("duration_s")
-        if video is None and compat.to_float(start) is not None and compat.to_float(end) is not None:
+        if compat.to_float(start) is not None and compat.to_float(end) is not None:
             # même découpe que le montage : coupée là où iRacing a coupé la capture
             p = passage(full_race, float(start), float(end))
-            if p is not None and (root / p["fichier"]).exists():
+            whole = p is not None and (p["start_s"], p["end_s"]) == (start, end)
+            if p is not None and (whole or video is None) and (root / p["fichier"]).exists():
                 video, video_start = _rel(p["fichier"], root), p["debut_s"]
                 if (p["start_s"], p["end_s"]) != (start, end):
                     start, end, duration = p["start_s"], p["end_s"], round(p["end_s"] - p["start_s"], 1)
@@ -602,10 +604,10 @@ def build(folder: Path) -> tuple[dict, dict, dict | None]:
         circ["iracing"] = trace.iracing
     pos = positions_doc(trace, rows, header)
     meta = metadata(session, me, rows)
-    # date de la course : celle du fichier replay (l'original, sinon l'archive,
-    # copiée avec sa date), à défaut celle de la trace
+    # date de la course : celle du fichier replay (l'archive, copiée avec sa date, sinon l'original,
+    # qui peut être une autre course : iRacing réutilise ses noms), à défaut celle de la trace
     date = None
-    for cand in ((replay or {}).get("origine"), (replay or {}).get("replay_archive")):
+    for cand in ((replay or {}).get("replay_archive"), (replay or {}).get("origine")):
         if cand:
             pth = Path(cand) if Path(cand).is_absolute() else root / cand
             if pth.exists():

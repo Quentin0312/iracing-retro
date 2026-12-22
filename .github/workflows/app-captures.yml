@@ -3,22 +3,27 @@ name: Captures de référence de l'appli
 # Les captures de référence des tests visuels (app/tests/visual/__screenshots__/) sont produites ici,
 # sur la machine qui les compare ensuite : le rendu du texte change d'une machine à l'autre.
 # Pour les régénérer après un changement visuel voulu : poser l'étiquette « maj-captures » sur la PR.
-# Le job committe les nouvelles captures sur la branche de la PR (le diff des images se regarde dans
-# la PR), retire l'étiquette et relance les tests sur ce commit.
+# Ou, mieux, avant d'ouvrir la PR : lancer ce workflow sur la branche (workflow_dispatch), la PR est alors
+# verte du premier coup.
+# Le job committe les nouvelles captures sur la branche (le diff des images se regarde dans la PR),
+# retire l'étiquette et relance les tests sur ce commit.
 
 on:
   pull_request:
     types: [labeled]
+  workflow_dispatch:
 
 concurrency:
-  group: captures-${{ github.ref }}
+  group: captures-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
   captures:
     name: Régénérer les captures
     # Seulement pour une branche de ce dépôt : le job écrit dessus.
-    if: github.event.label.name == 'maj-captures' && github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref_name != 'main') ||
+      (github.event.label.name == 'maj-captures' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -30,12 +35,12 @@ jobs:
         working-directory: app
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
-      BRANCH: ${{ github.event.pull_request.head.ref }}
+      BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.head.ref }}
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
 
       - uses: actions/setup-node@v6
         with:
@@ -67,11 +72,13 @@ jobs:
             # [skip ci] : sans cela GitHub crée, pour ce commit du robot, une série « Tests » qui attend
             # une approbation et reste en échec ou en attente sur la PR ; les tests sont lancés ci-dessous.
             git commit -m "Appli : captures de référence régénérées par la CI [skip ci]"
+            # Un fil a pu pousser pendant que les captures se faisaient : reprendre ses commits d'abord.
+            git pull --rebase origin "$BRANCH"
             git push origin "HEAD:$BRANCH"
             # Un push fait par la CI ne relance pas les tests tout seul : on les lance sur ce commit.
             gh workflow run tests.yml --ref "$BRANCH"
           fi
 
       - name: Retirer l'étiquette
-        if: always()
+        if: always() && github.event_name == 'pull_request'
         run: gh api -X DELETE "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/labels/maj-captures" || true

@@ -107,9 +107,13 @@ def construire(detection: dict, dossier_clips: Path, course_entiere: dict | None
 
     for clip in sorted(detection.get("clips", []), key=lambda c: c["start_s"]):
         debut, fin = clip["start_s"], clip["end_s"]
-        fichier, debut_capture = _trouver_clip(dossier_clips, clip["id"], captures)
-        if fichier is None:
-            fichier, debut_capture, debut, fin = _dans_la_course(course_entiere, racine, debut, fin)
+        # La course entière d'abord : un clip filmé à part (avant la prise unique) peut dater d'un essai
+        # en petite fenêtre. Il ne sert que si la course entière n'a pas tout le passage.
+        fichier, debut_capture, debut, fin = _dans_la_course(course_entiere, racine, debut, fin)
+        if fichier is None or (debut, fin) != (clip["start_s"], clip["end_s"]):
+            a_part, debut_a_part = _trouver_clip(dossier_clips, clip["id"], captures)
+            if a_part is not None:
+                fichier, debut_capture, debut, fin = a_part, debut_a_part, clip["start_s"], clip["end_s"]
         if fichier is None:
             avertissements.append(f"clip {clip['id']} introuvable (ni filmé à part dans {dossier_clips}, "
                                   "ni dans la course entière), sauté")

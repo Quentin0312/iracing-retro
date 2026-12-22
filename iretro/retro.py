@@ -48,7 +48,7 @@ from pathlib import Path
 
 from .common import arret_propre, connect, data_dir, lower_priority, videos_dir
 from .config import config
-from .formats import FULL_RACE, MONTAGE_PLAN, clip_captures, is_filmed
+from .formats import FULL_RACE, MOMENTS, MONTAGE_PLAN, clip_captures, is_filmed
 
 
 def log(msg: str) -> None:
@@ -68,6 +68,25 @@ def reprise(folder: Path, out: Path) -> tuple[bool, bool]:
     except OSError:
         montee = False
     return filmee, montee
+
+
+def clips_deja_filmes(folder: Path) -> bool:
+    """Course d'avant la prise unique : jamais filmée en entier, mais tous ses clips l'ont été à part.
+    Elle les garde : la reprendre ne refait que le montage."""
+    if FULL_RACE.read(folder) is not None:
+        return False
+    clips = (MOMENTS.read(folder) or {}).get("clips") or []
+    filmes = clip_captures(folder / "clips")
+    return bool(clips) and all((folder / "clips" / (filmes.get(c["id"]) or {}).get("fichier", "?")).is_file() for c in clips)
+
+
+def nom_de_course(replay: str) -> str:
+    """Le dossier de la course de ce replay : comme le lot, iRacing ayant pu réutiliser le nom du fichier."""
+    from . import batch_state
+    from .common import DATA_DIR
+    from .launch_replay import replay_dir
+    noms = batch_state.identify([replay_dir() / replay], batch_state.load_state(DATA_DIR / "lot"), DATA_DIR)
+    return Path(next(iter(noms), replay)).stem
 
 
 def main(argv=None):
@@ -95,7 +114,7 @@ def main(argv=None):
 
     from .launch_replay import open_replay, resolve_replay
     name = resolve_replay(a.replay) if not a.deja_ouvert else (a.replay or "replay-ouvert")
-    folder = data_dir("courses") / (a.course or Path(name).stem)
+    folder = data_dir("courses") / (a.course or (Path(name).stem if a.deja_ouvert else nom_de_course(name)))
     folder.mkdir(parents=True, exist_ok=True)
     trace_path, moments_path, clips_dir = folder / "trace.jsonl.gz", folder / "moments.json", folder / "clips"
     log(f"Dossier : {folder}")
@@ -107,6 +126,9 @@ def main(argv=None):
         if filmee:
             a.sans_capture = True
             log("Course entière déjà filmée.")
+        elif clips_deja_filmes(folder):
+            a.sans_capture = True
+            log("Clips déjà filmés à part : la course n'est pas refilmée.")
         if montee:
             a.sans_montage = True
             log(f"Vidéo déjà montée : {out}")
@@ -149,7 +171,6 @@ def main(argv=None):
         # verdict d'iRacing seuls, comme à l'extraction. Pas écrits ici : events.json est écrit par
         # l'étape des événements du lot, après l'analyse et la télémétrie qui le précisent.
         from . import events
-        from .formats import MOMENTS
         from .highlights import detect, filter_score, summary
         from .trace import load
         trace = load(trace_path)

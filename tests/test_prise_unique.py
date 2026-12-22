@@ -227,7 +227,8 @@ def test_montage_decoupe_dans_la_course_entiere(tmp_path):
         {"id": "c05", "start_s": 399.8, "end_s": 404.0, "moments": []}]}
     plan, avert = construire(detection, clips, manifeste, racine)
     e = {m["source"]["clip"]: m for m in plan["moments"]}
-    assert Path(e["c01"]["clip"]).name == "c01.mp4" and e["c01"]["clip_debut_session_s"] == 38.1
+    # filmée en entier : c'est elle qu'on monte, un ancien clip a pu être filmé en petite fenêtre
+    assert Path(e["c01"]["clip"]).name == "course_entiere.mp4" and e["c01"]["clip_debut_session_s"] == 3.0
     assert Path(e["c02"]["clip"]).name == "course_entiere.mp4" and e["c02"]["clip_debut_session_s"] == 3.0
     assert (e["c02"]["debut_s"], e["c02"]["fin_s"]) == (200.0, 230.0)
     assert e["c03"]["fin_s"] == 400.0 and any("c03" in w for w in avert)    # coupé à la fin du morceau
@@ -236,6 +237,21 @@ def test_montage_decoupe_dans_la_course_entiere(tmp_path):
     # sans course entière : comme avant, les clips non filmés sont sautés
     plan, avert = construire(detection, clips)
     assert [m["source"]["clip"] for m in plan["moments"]] == ["c01"] and len(avert) == 4
+    assert Path(plan["moments"][0]["clip"]).name == "c01.mp4" and plan["moments"][0]["clip_debut_session_s"] == 38.1
+
+
+def test_course_d_avant_la_prise_unique_pas_refilmee(tmp_path):
+    from iretro.formats import MOMENTS
+    from iretro.retro import clips_deja_filmes
+    clips = tmp_path / "clips"
+    clips.mkdir()
+    assert not clips_deja_filmes(tmp_path)
+    MOMENTS.write(tmp_path, {"moments": [], "clips": [{"id": "c01"}, {"id": "c02"}]})
+    (clips / "captures.json").write_text(json.dumps({"c01": {"fichier": "c01.mp4"}, "c02": {"fichier": "c02.mp4"}}))
+    (clips / "c01.mp4").write_bytes(b"")
+    assert not clips_deja_filmes(tmp_path)       # il en manque un
+    (clips / "c02.mp4").write_bytes(b"")
+    assert clips_deja_filmes(tmp_path)
 
 
 def test_extraction_decoupe_comme_le_montage(tmp_path):
@@ -253,6 +269,11 @@ def test_extraction_decoupe_comme_le_montage(tmp_path):
     e = {c["id"]: c for c in clip_entries(clips, {}, course, racine, manifeste)}
     assert (e["c02"]["fichier"], e["c02"]["video_debut_s"], e["c02"]["fin_s"]) == ("courses/c/course_entiere.mp4", 3.0, 230.0)
     assert (e["c03"]["fin_s"], e["c03"]["duree_s"]) == (400.0, 10.0)      # la vidéo s'arrête là
+    (course / "clips").mkdir()                   # anciens clips à part : seulement où la course entière manque
+    for n in ("c02.mp4", "c03.mp4"):
+        (course / "clips" / n).write_bytes(b"")
+    e = {c["id"]: c["fichier"] for c in clip_entries(clips, {}, course, racine, manifeste)}
+    assert e == {"c02": "courses/c/course_entiere.mp4", "c03": "courses/c/clips/c03.mp4"}
 
 
 def test_passage_vu_dans_son_clip_seulement():
@@ -280,9 +301,9 @@ def test_reprise(tmp_path):
     (d / "course_entiere.mp4").write_bytes(b"v")
     FULL_RACE.write(d, ce.manifeste([{"fichier": "courses/c/course_entiere.mp4", "debut_s": 3.0, "fin_s": 800.0}],
                                     "Chase", "10", 2))
-    os.utime(out, (time.time() - 3600, time.time() - 3600))
+    os.utime(out, (time.time() - 3600, time.time() - 3600))  # noqa: TID251
     assert reprise(d, out) == (True, False)     # vidéo plus ancienne que la course filmée
-    os.utime(out, (time.time() + 10, time.time() + 10))
+    os.utime(out, (time.time() + 10, time.time() + 10))  # noqa: TID251
     assert reprise(d, out) == (True, True)
     FULL_RACE.write(d, ce.manifeste([{"fichier": "courses/c/course_entiere.mp4", "debut_s": 3.0, "fin_s": 300.0}],
                                     "Chase", "10", 2, complete=False))      # iRacing a lâché en plein filmage

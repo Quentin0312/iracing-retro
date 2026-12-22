@@ -4,7 +4,7 @@
 
 Écrit par la capture de la course entière (`iretro.course_entiere`, appelée par `retro`) dans `iRacingRetro/courses/<course>/`, et mis à jour par la compression (`iretro.compression`, qui fait pointer chaque morceau vers sa version HEVC). Lu par la reprise du lot (`lot`, `retro --reprendre`), le plan de montage (`plan_montage`) et l'extraction (`course_data`, qui le recopie dans `videos.course_entiere` de `course.json`).
 
-**Prise unique** (décision du 20/12/2026) : la course est filmée une seule fois, avec le plan de caméras de toute la course (`race_camera_plan` de [moments.json](format-moments.md)), et les moments sont des passages de cette vidéo. Le montage et l'appli y découpent chaque clip qui n'a pas été filmé à part : `iretro.formats.passage(doc, début, fin)` donne le morceau qui contient le passage et le temps de session de sa première image (un passage à cheval sur deux morceaux est coupé à la fin du premier, ou pris dans le suivant s'il ne reste presque rien dans le premier) ; `segment_at(doc, instant)` donne le morceau d'un instant.
+**Prise unique** (décision du 20/12/2026) : la course est filmée une seule fois, avec le plan de caméras de toute la course (`race_camera_plan` de [moments.json](format-moments.md)), et les moments sont des passages de cette vidéo. Le montage et l'appli y découpent chaque clip (un ancien clip filmé à part ne sert que si la course entière n'a pas tout le passage) : `iretro.formats.passage(doc, début, fin)` donne le morceau qui contient le passage et le temps de session de sa première image (un passage à cheval sur deux morceaux est coupé à la fin du premier, ou pris dans le suivant s'il ne reste presque rien dans le premier) ; `segment_at(doc, instant)` donne le morceau d'un instant.
 
 ## Contenu
 

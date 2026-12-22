@@ -46,42 +46,36 @@ Une PR ne se fusionne qu'avec une CI verte.
 
 ## Process : à faire à chaque tâche
 
-1. **Partir de la dernière version.** Avant de coder, avant chaque essai sur le PC de Quentin et
-   avant de demander la fusion : `git fetch origin main && git merge origin/main`. Un essai sur
-   une branche en retard teste du code périmé (exemple réel : des captures faites sans l'écran
-   virtuel, fusionné entre-temps).
-2. **Regarder les PR ouvertes** (`gh api "repos/Quentin0312/iracing-retro/pulls?state=open"`).
-   Si une autre PR touche les mêmes fichiers, le signaler au lieu de foncer.
-3. **Un seul chantier à la fois sur la chaîne de capture** : `retro.py`,
-   `scan_replay.py`, `course_entiere.py`, `ecran_capture.py`, `launch_replay.py`, `lot.py`,
-   `fermeture.py`. Si une PR ouverte les modifie déjà, s'appuyer dessus ou attendre sa fusion.
-4. **Reprendre ce qui existe déjà, toujours.** Tout ce qui a déjà été fait ou décidé (code,
-   graphe ou bloc de la maquette, règle de la spec, ligne du tableau, travail d'un fil précédent)
-   se reprend et s'adapte ; on ne le refait jamais à côté. Avant d'écrire ou de dessiner : chercher
-   (`grep -rn` dans le code, relire la maquette et la spec pour un visuel). Un utilitaire qui existe
-   s'améliore à sa place ; un graphe déjà validé (ex. régularité de l'Accueil, carte des virages de
-   La semaine) se réutilise tel quel sur une autre page, adapté à ses données.
-5. **Tester** : `python -m pytest` et `ruff check iretro tests installer` passent avant la PR. Une nouvelle
-   logique portable vient avec ses tests ; un test qui exige Windows est marqué
-   `@pytest.mark.windows`, un test qui exige iRacing `@pytest.mark.iracing`.
-   La vraie course d'Oulton Park (`tests/test_oulton_park.py`) est le test de non-régression de la
-   détection, de l'extraction et de l'analyse : s'il échoue après un réglage, regarder ce qui a
-   changé ; ne régénérer sa référence (`IRETRO_MAJ_ATTENDU=1`) que si le changement est voulu, et
-   le dire dans la PR (le diff de `attendu.json` montre l'effet du réglage).
-6. **Fusion** : une PR technique testée (tests + essai réel) peut être fusionnée sans attendre
-   Quentin. Ce qui touche l'expérience visible (appli, rendu des vidéos) attend sa revue. Une PR
-   qui change une interface entre briques (un format de données, un module partagé) passe par
-   une relecture indépendante (`/code-review`) avant fusion.
-7. **Tableau de suivi** : mettre à jour la ligne de la fonctionnalité (statut, PR, « Reste à
-   faire » en une ou deux phrases). L'historique détaillé va dans la PR, pas dans le tableau.
-8. **Validation réelle d'abord** : quand 5 lignes ou plus sont « À tester », ne pas ajouter de
-   nouvelle fonction à la chaîne de capture ; aider plutôt à valider ce qui attend.
-9. **Détection d'événements : mettre à jour le tableau.** Toute modification de la détection (`iretro/events/`,
-   `stands.py`, un seuil de `Settings` ou de `StandSettings`, une constante de `events/gaps.py` ou de `events/laps.py`,
-   une règle de `reaction.py` ou de `verdict.py`, un nouveau type d'événement) met à jour le tableau des événements
-   détectés (voir Références) dans la même PR : ligne du type concerné (définition, critère avec les seuils exacts,
-   données sources, fonction, regroupements, affichage, validation, PR), onglet « Écarts à trancher » si le code et la
-   spec divergent. Le dire dans la PR. Une PR qui touche la détection sans cette mise à jour n'est pas prête.
+1. **Partir de main à jour** : `git fetch origin main && git merge origin/main` avant de coder, avant
+   chaque essai sur le PC de Quentin (sinon l'essai porte sur du code périmé) et juste avant la fusion
+   (GitHub refuse une PR en retard sur main).
+2. **Regarder les PR ouvertes avant de commencer** (`gh api "repos/Quentin0312/iracing-retro/pulls?state=open"`).
+   Si l'une touche la même brique (la détection, une page, un format), le dire au coordinateur : attendre sa
+   fusion, ou confier le travail à son fil. Jamais de PR bâtie sur la branche d'une autre PR. La chaîne de
+   capture n'a qu'un chantier à la fois : `retro.py`, `scan_replay.py`, `course_entiere.py`,
+   `ecran_capture.py`, `launch_replay.py`, `lot.py`, `fermeture.py`.
+3. **Reprendre ce qui existe déjà, toujours** : chercher (`grep -rn`, maquette, spec, tableau) avant d'écrire ou
+   de dessiner. Un utilitaire s'améliore à sa place ; un graphe déjà validé se réutilise tel quel sur une autre
+   page, adapté à ses données.
+4. **Tester** : `python -m pytest` et `ruff check iretro tests installer` passent avant la PR. Une nouvelle
+   logique portable vient avec ses tests ; un test qui exige Windows est marqué `@pytest.mark.windows`, un test
+   qui exige iRacing `@pytest.mark.iracing`. La vraie course d'Oulton Park (`tests/test_oulton_park.py`) garde la
+   détection, l'extraction et l'analyse : ne régénérer sa référence (`IRETRO_MAJ_ATTENDU=1`) que si le changement
+   est voulu, et le dire dans la PR.
+   Un test rouge sans rapport avec la PR ne se corrige pas dans la branche : le signaler au coordinateur, qui
+   le confie à un seul fil. Cette petite PR passe avant toutes les autres.
+5. **Fusionner dès que c'est prêt**, sans attendre une autre PR moins avancée. Une PR technique testée (CI verte,
+   essai réel si elle touche la capture) se fusionne sans demander. Ce qui change ce que Quentin voit attend son
+   accord, demandé dès que la CI est verte, captures jointes ; s'il a déjà choisi l'image et que l'écran fini lui
+   est identique, fusionner sans lui redemander (décision du 22/12). Une PR qui change une interface entre briques passe
+   d'abord par `/code-review`. Le numéro de version d'un format se choisit à ce moment-là, main à jour.
+6. **Vérifier sur de vraies données** ce qui touche la capture, l'extraction ou une page : ouvrir l'appli sur une
+   copie des courses de Quentin, pas seulement sur les données de test. Au-delà de 5 lignes « À tester », valider
+   ce qui attend avant d'ajouter une fonction à la capture.
+7. **Tenir les tableaux** : la ligne de la fonctionnalité dans le tableau de suivi (statut, PR, ce qui reste en
+   une phrase ; l'historique va dans la PR). Une règle, un seuil ou un type d'événement change (`iretro/events/`,
+   `stands.py`, `Settings`, `StandSettings`) : mettre à jour sa ligne dans le tableau des événements détectés
+   avant la fusion, et le dire dans la PR.
 
 ## Où vit quoi
 
@@ -230,7 +224,7 @@ Règles, vérifiées par la CI quand c'est possible :
   La période se choisit une fois par page (`PeriodSelect` dans `PageHeader`) et vaut pour tous
   ses graphiques. Une nouvelle forme de graphique s'ajoute dans `src/components/` en réutilisant
   `src/lib/scales.ts`.
-- **Libellés** : sur une ligne, explicites (ce qui est mesuré, par rapport à quoi) ; le détail va
+- **Libellés** : un ou deux mots, sur une ligne ; ce qui est mesuré et par rapport à quoi va
   dans `info`. Vocabulaire du pilote (« analyse », « course », jamais « traitement », « lot »,
   « replay »). Pas d'emoji, de flèche ni de caractère spécial dans un texte : `Icon` (les polices
   embarquées ne couvrent que le latin, le reste changerait d'aspect selon la machine).
@@ -246,23 +240,18 @@ Règles, vérifiées par la CI quand c'est possible :
   par `src/formats/generated/` ; ne jamais réécrire ces types à la main. Après un changement de
   schéma dans `docs/schemas/` : `npm run gen:types` et committer (la CI échoue sinon).
 - **Noms** en anglais dans le code, textes affichés en français.
-- **Tests visuels** : les captures de référence (`app/tests/visual/__screenshots__/`) sont
-  produites et comparées par la CI seulement, car le rendu du texte dépend de la machine. En local,
-  `npm run test:visual` lance les contrôles de mise en page et écrit les captures dans
-  `app/test-results/captures/` pour les regarder. Après un changement visible voulu : poser
-  l'étiquette `maj-captures` sur la PR
-  (`gh api -X POST repos/Quentin0312/iracing-retro/issues/<n>/labels -f 'labels[]=maj-captures'`) ;
-  la CI committe les nouvelles captures sur la branche et relance les tests ; faire
-  `git pull` ensuite, et regarder le diff des images dans la PR. Une PR qui change l'apparence est
-  rouge aux tests visuels tant que l'étiquette n'est pas posée : c'est normal, la poser dès que le
-  changement est fait. Le commit du robot porte `[skip ci]` (sans cela GitHub crée pour lui une série
-  « Tests » qui attend une approbation et reste en échec) et les tests sont relancés à sa place ; en CI
-  chaque test visuel est réessayé deux fois (`retries` de `playwright.config.ts`) : un écart de
-  quelques pixels propre à la machine passe, un vrai changement échoue aux trois essais. Les contrôles de mise en page (`layoutProblems` de `tests/visual/layout.ts` : débordement, texte de moins de
-  11 px, libellé coupé ou sur deux lignes, graduations qui se chevauchent, caractère absent des
-  polices embarquées) s'appliquent à chaque
-  nouvelle page, aux deux tailles d'écran.
-- **Revue UX** : rien de visible n'est montré à Quentin sans la relecture par un sous-agent neuf
-  avec la grille « Revue avant livraison » de la spec de l'appli.
+- **Tests visuels** : les captures de référence (`app/tests/visual/__screenshots__/`) sont faites et comparées
+  par la CI seulement. En local, `npm run test:visual` lance les contrôles de mise en page et écrit les captures
+  dans `app/test-results/captures/`. Changement d'apparence voulu : pousser la branche, puis **avant d'ouvrir la
+  PR** lancer `gh api -X POST repos/Quentin0312/iracing-retro/actions/workflows/app-captures.yml/dispatches -f ref=<branche>` ;
+  la CI committe les captures et lance les tests sur ce commit ; `git pull`, regarder les images, ouvrir la PR.
+  Sur une PR déjà ouverte : l'étiquette `maj-captures` fait la même chose. À côté de chaque image, un fichier
+  `.txt` liste les textes visibles : son diff montre chaque mot ajouté à l'écran, c'est là que s'applique la règle
+  n° 1, mot par mot, avant de montrer l'écran. Les contrôles de `layoutProblems`
+  (`tests/visual/layout.ts` : débordement, texte de moins de 11 px, libellé coupé ou sur deux lignes, graduations
+  qui se chevauchent, caractère absent des polices, valeur écrite dans une phrase) s'appliquent à chaque nouvelle
+  page, aux deux tailles d'écran.
+- **Revue UX** : rien de visible n'est montré à Quentin sans la lecture par un sous-agent neuf, avec la consigne
+  mot pour mot de « Revue avant livraison » (spec de l'appli) et rien d'autre : ni ce qui est nouveau, ni pourquoi.
 - **Montrer une version** : joindre toujours les captures aux deux formats, 1280×1024 (son écran
   5:4) et 1920×1080 (son portable 16:9), pour qu'il juge les deux sans rien installer.
