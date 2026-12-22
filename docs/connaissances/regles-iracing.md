@@ -1,6 +1,6 @@
 # Règles, sécurité et classements iRacing
 
-Lire cette page pour interpréter un point d'incident, un verdict de tour, un Safety Rating, un iRating, la force d'un plateau ou un contact bizarre. Certitude : voir [README](README.md#degrés-de-certitude).
+Ce qui est propre à iRacing : points d'incident, validité d'un tour, drapeaux, Safety Rating, iRating, plateaux, contacts en réseau. Le règlement général du sport automobile : [reglement-et-drapeaux.md](reglement-et-drapeaux.md). Les autres simulateurs : [simulateurs-equipes-esport.md](simulateurs-equipes-esport.md). Certitude : voir [README](README.md#degrés-de-certitude).
 
 **Texte de référence** : [code sportif iRacing](https://ir-core-sites.iracing.com/members/pdfs/iRacing_Sporting_Code.pdf), version du 8 décembre 2026 lue ici. Il change plusieurs fois par an : vérifier la date avant de s'y appuyer. Sauf mention contraire, tout ce qui cite un article est **[établi]**.
 
@@ -26,8 +26,8 @@ Lire cette page pour interpréter un point d'incident, un verdict de tour, un Sa
 ## Limites de piste et tour valable
 
 - Couper le circuit : avertissement avec un temps pour ralentir et rendre le gain ; sinon arrêt au stand égal au temps gagné plus 15 s (8.1.1.5).
-- **Ralentir après un avertissement n'est ni une erreur ni un problème de voiture** : un lever de pied long en ligne droite juste après une sortie de piste peut n'être que ça. **[déduit]** Piège pour la détection des dégâts et des levers.
-- Un tour touché par un incident n'est pas un « tour propre » dans l'appli, même à 0x, **si le verdict d'iRacing tour par tour est disponible** (`clean_source` vaut `iracing`). Sinon l'appli juge avec le meilleur tour d'iRacing, puis avec la surface relevée dans le replay, qui ne voit pas un contact sans sortie ([format-course.md](../format-course.md)). **[projet]**
+- **Ralentir après un avertissement n'est ni une erreur ni un problème de voiture** : un lever de pied long en ligne droite juste après une sortie de piste peut n'être que ça. **[déduit]**
+- Le verdict d'iRacing tour par tour (tour valable ou non, incidents) est la seule source qui connaît les limites de piste réellement appliquées. **[établi]**
 
 ## Drapeaux et pénalités
 
@@ -49,7 +49,7 @@ Départ anticipé : un mouvement avant le vert peut être sanctionné d'un passa
 - **Dépassement** (7.4.2) : le plus rapide est responsable de passer sans danger.
 - **Retour en piste** (8.1.1.13) : sans gêner, après avoir vérifié.
 - **Accrochage volontaire** (6.12.3) : interdit, y compris en réponse à une faute.
-- iRacing ne définit pas le droit à l'espace au point de corde. Une page qui dirait « tu avais la priorité » irait plus loin que le règlement.
+- iRacing ne définit pas le droit à l'espace au point de corde : affirmer qu'un pilote « avait la priorité » va plus loin que son règlement.
 
 ## Safety Rating et licences
 
@@ -63,7 +63,7 @@ Départ anticipé : un mouvement avant le vert peut être sanctionné d'un passa
 
 - **iRating** : classement par comparaison, proche du principe Elo. On prend des points à ceux qu'on bat et on en donne à ceux qui nous battent, selon ce qui était attendu ([BoxThisLap](https://boxthislap.org/how-irating-works/)). Seule la voiture de la même classe compte (13.4.3). La formule exacte n'est pas publiée. **[admis]**
 - **Lecture** : seule la place compte, pas l'écart ni la manière. Finir 8e d'un plateau fort peut rapporter plus que finir 3e d'un faible. Il bouge beaucoup d'une course à l'autre : regarder une tendance sur des dizaines de courses. **[admis]**
-- **SOF (force du plateau)** : iRacing le présente comme la moyenne des iRatings ([assistance](https://support.iracing.com/support/solutions/articles/31000173795-championship-points)). La communauté utilise une moyenne exponentielle (constante 1600 / ln 2), qui donne un résultat plus bas que la moyenne simple (environ 75 points pour un plateau d'écart-type 600) ; elle n'est pas confirmée officiellement à notre connaissance. **[débattu]** `course_data.sof` l'applique : garder le mot « estimé », ou comparer un jour au SOF officiel du résultat.
+- **SOF (force du plateau)** : iRacing le présente comme la moyenne des iRatings ([assistance](https://support.iracing.com/support/solutions/articles/31000173795-championship-points)). La communauté utilise une moyenne exponentielle (constante 1600 / ln 2), qui donne un résultat plus bas que la moyenne simple (environ 75 points pour un plateau d'écart-type 600) ; elle n'est pas confirmée officiellement à notre connaissance. **[débattu]** Un SOF recalculé soi-même est donc une estimation.
 - **Split** : quand il y a trop d'inscrits, iRacing les répartit par iRating. Une même place n'a pas la même valeur d'un split à l'autre.
 - **Comparer deux courses** : place + SOF + nombre de partants. La place seule trompe.
 
@@ -71,13 +71,20 @@ Départ anticipé : un mouvement avant le vert peut être sanctionné d'un passa
 
 - Chaque PC affiche les autres voitures **prédites** à partir de données déjà vieilles. Avec 50 ms de latence chacun, le décalage est d'environ 0,1 s, soit 4 m à 150 km/h ([iRacing, Code of uncertainty](https://www.iracing.com/code-of-uncertainty/), article ancien). **[établi]**
 - Un choc peut donc avoir lieu chez l'un et pas chez l'autre (« netcode »), surtout roue contre roue ou si une voiture change brusquement de ligne : la prédiction se trompe quand le mouvement est imprévu.
-- **Dans un replay**, on voit la version enregistrée sur ce PC. Un écart visible entre deux voitures au moment d'un 4x n'est pas une erreur de l'outil. **[déduit]**
+- **Dans un replay**, on voit la version enregistrée sur ce PC. Un écart peut être visible entre deux voitures au moment même où un 4x est compté. **[déduit]**
 - À 0,1 s près, l'écart entre deux voitures est de l'ordre du décalage réseau : ne pas conclure à un contact sur l'écart seul.
 
-## Dans l'appli
+- **Points d'incident et progrès** : le nombre d'incidents par virages parcourus est plus juste que le total, car une course longue en a mécaniquement plus. **[déduit]**
 
-- Le **verdict d'iRacing** fait foi pour le tour propre quand il est disponible : c'est le bon choix, car c'est la seule source qui connaît les limites de piste réelles. Sinon, `clean_source` dit quelle source de repli a servi.
-- **« Contact avec… »** : la détection accepte une voiture à 0,15 s ou moins au moment où je perds le contrôle, sans autre preuve. Vu le décalage du réseau, c'est « probable », pas certain.
-- « Incident » n'accuse personne. Éviter tout mot qui désigne un coupable, sauf si la chronologie le montre.
-- **Points d'incident** : les montrer comme contexte. Pour progresser, le nombre d'incidents par virages parcourus est plus juste que le total, car une course longue en a mécaniquement plus. **[déduit]**
-- Le Safety Rating et l'iRating ne sont pas des mesures de pilotage ; le projet ne s'appuie pas sur l'iRating pour ses chiffres. **[projet]**
+## Organisation des courses
+
+- **Séries, saisons, semaines** : une saison dure environ trois mois ; la plupart des séries changent de circuit chaque semaine. Les courses partent à heures fixes et l'on s'inscrit avant.
+- **Réglages fixes ou libres** (fixed, open setup) selon la série.
+- **Sessions** : essais, qualification (ouverte ou seul en piste), course, parfois warm-up. Contre-la-montre et sessions de test à part.
+- **Types de licence** : séparés par discipline (route monoplace, route voiture de sport, ovale, terre), chacun avec son Safety Rating et son iRating.
+- **Points de championnat** : dépendent de la force du plateau et de la place ; le classement d'une série retient en général les meilleures semaines ([assistance](https://support.iracing.com/support/solutions/articles/31000173795-championship-points)).
+- **Réclamation** (protest) : déposée après la course avec le replay, pour comportement contraire au code.
+
+## Sources
+
+[Code sportif](https://ir-core-sites.iracing.com/members/pdfs/iRacing_Sporting_Code.pdf) ; assistance iRacing : [incidents](https://support.iracing.com/support/solutions/articles/31000173709-incident-points), [Safety Rating](https://support.iracing.com/support/solutions/articles/31000156960-iracing-how-to-safety-rating), [points de championnat](https://support.iracing.com/support/solutions/articles/31000173795-championship-points) ; [Code of uncertainty](https://www.iracing.com/code-of-uncertainty/) (réseau) ; [BoxThisLap, iRating](https://boxthislap.org/how-irating-works/).

@@ -1,43 +1,131 @@
-# Matériel et simulateur
+# Matériel de simulation
 
-Lire cette page pour ne pas prendre un effet du matériel, du réseau ou d'iRacing pour une faute de pilotage. Certitude : voir [README](README.md#degrés-de-certitude).
+Volant, pédales, image, mouvement, son, ordinateur, réseau : ce que chaque élément change au pilotage, comment le régler, et ce que valent les preuves. Les logiciels de course : [simulateurs-equipes-esport.md](simulateurs-equipes-esport.md). La posture : [corps-et-securite.md](corps-et-securite.md#position-de-conduite). Certitude : voir [README](README.md#degrés-de-certitude).
 
-## Ce qui sépare un simulateur d'une vraie voiture
+Sommaire : [1. Réel et simulé](#1-ce-qui-sépare-un-simulateur-dune-vraie-voiture) · [2. Pédales](#2-pédales) · [3. Volant](#3-volant-et-retour-de-force) · [4. Image](#4-image) · [5. Mouvement, vibrations, son](#5-mouvement-vibrations-son) · [6. Châssis et autres commandes](#6-châssis-et-autres-commandes) · [7. Ordinateur et latence](#7-ordinateur-et-latence) · [8. Réseau](#8-réseau) · [9. Où mettre son argent](#9-où-mettre-son-argent) · [10. Effets pris pour des fautes](#10-effets-du-matériel-pris-pour-des-fautes) · [Sources](#sources)
+
+## 1. Ce qui sépare un simulateur d'une vraie voiture
 
 - Pas de forces ressenties dans le corps : l'arrière qui part se sent par le volant, l'image et le son, donc plus tard. **[admis]**
 - Pas de peur ni de coût : on prend plus de risques. Une technique vue chez les meilleurs du jeu peut exploiter le modèle du jeu et n'être ni sûre ni efficace en vrai. **[admis]**
-- iRacing modifie ses pneus et ses voitures au fil des saisons. Un conseil ou un record d'il y a deux ans peut ne plus valoir : dater les sources. **[établi]**
+- Le modèle change au fil des mises à jour. Un conseil ou un record d'il y a deux ans peut ne plus valoir : dater les sources. **[établi]**
 
-## Pédales
+## 2. Pédales
 
-- **Cellule de charge** (pression) contre **capteur de position** : dans un essai sur 20 pilotes, chrono moyen 89,67 s contre 89,97 s, différence non significative ; freinage dégressif plus long avec la cellule. Les auteurs disent que la courbe de réponse pourrait expliquer l'effet ([étude 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12251626/)). **[débattu]**
-- **Conséquence** : la **forme** de la trace de frein dépend de la pédale. 60 % chez l'un n'est pas 60 % chez l'autre. Comparer l'effet (décélération) plutôt que le pourcentage entre deux pilotes.
-- **Zones mortes et étalonnage** : une pédale qui n'atteint jamais 100 %, ou ne revient jamais à 0, est un étalonnage, pas une technique. Le vérifier sur toute la course avant de conclure à un pied qui traîne ou à une charge partielle. **[déduit]**
-- **Bruit de capteur** : petites variations rapides à pédale tenue. À filtrer avant de compter des hésitations.
-- **Aides** : coup de gaz automatique, embrayage automatique, aide au freinage. Elles créent des gestes que le pilote n'a pas faits.
+| Type | Mesure | Traits |
+|---|---|---|
+| Potentiomètre | Position | Bon marché, s'use, bruit de signal |
+| Capteur à effet Hall ou magnétique | Position | Pas d'usure de contact |
+| Cellule de charge | Pression | Comme un vrai frein : on dose une force |
+| Hydraulique | Pression du circuit | Toucher proche du réel, entretien |
+| Active (moteur dans la pédale) | Les deux | Simule ABS, vibration, dureté réglable ; cher |
 
-## Volant et retour de force
+- **Pression ou position ?** On retrouve mieux une force qu'une distance, dit-on partout. **[admis]** La mesure est moins nette : sur 20 pilotes, chrono moyen de 89,67 s contre 89,97 s, différence non significative, mais un freinage dégressif plus long avec la cellule de charge ; la courbe de réponse pourrait expliquer l'effet ([étude 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12251626/)). **[débattu]**
+- **Régler le frein** : force maximale qu'on peut répéter une heure sans fatigue, et 100 % atteint un peu avant son maximum. Trop dur, on n'atteint jamais 100 % ; trop mou, on perd en finesse. **[admis]**
+- **Zones mortes** : petite au repos (pied qui repose), petite en haut (pleine charge atteinte sûrement). Vérifier souvent l'étalonnage. **[admis]**
+- **Courbe de réponse** : linéaire d'abord ; une courbe qui adoucit le début aide un frein trop sensible.
+- **Accélérateur** : course longue et ressort ferme pour doser ; **embrayage** : point de patinage net pour les départs.
+- **Fixation** : une pédale qui bouge rend tout réglage inutile.
 
-- **Saturation** (clipping) : iRacing demande plus de force que la base ne peut en donner ; au-delà, tout se ressemble et l'on perd l'information près de la limite ([Driver61](https://driver61.com/sim-racing/iracing-force-feedback-setup/)). Peut expliquer des corrections tardives. **[admis]** Le couple volant du `.ibt` d'origine pourrait l'indiquer s'il plafonne ; il n'est pas extrait aujourd'hui. **[déduit]**
-- **Angle de volant** : dépend du rapport de direction de la voiture. Comparer entre pilotes n'a de sens que dans la même voiture.
+## 3. Volant et retour de force
 
-## Écran, VR, fluidité
+### Types de base
 
-- **Fréquence d'image** : en VR, 120 images par seconde est un palier utile, avec moins de mal des simulateurs et de meilleures performances qu'à 60 ou 90 ([étude 2023](https://pubmed.ncbi.nlm.nih.gov/37027727/)). **[admis]** : une seule étude, sur d'autres scènes qu'iRacing.
-- **VR ou écran** : une étude de conduite trouve des panneaux vus bien plus tard en casque, à cause de sa résolution, mais un écart à la voie plutôt plus petit qu'avec un écran ([2024](https://www.frontiersin.org/articles/10.3389/frvir.2024.1484739/full)). Rien de net sur le chrono en course. **[débattu]** Ne pas conseiller l'un ou l'autre.
-- **Pertes d'images** : une saccade peut causer une faute. La fréquence d'image n'est pas extraite aujourd'hui (à chercher dans le `.ibt` d'origine) : une chute juste avant une erreur est une explication à montrer, pas à supposer. **[déduit]**
-- **Pourquoi rien ne tourne pendant la course** : tout programme en plus menace cette fluidité. C'est une règle du projet. **[projet]**
+| Entraînement | Traits |
+|---|---|
+| Engrenages | Bon marché, crans et bruit, peu de détail |
+| Courroie | Plus doux, un peu amorti |
+| Prise directe (direct drive) | Volant sur l'axe du moteur : force et détail ; du modèle d'entrée de gamme au très puissant |
 
-## Réseau
+- Une voiture de route demande environ 7 à 10 Nm au volant ; une base très puissante dépasse 20 Nm, qu'on limite souvent par logiciel ([Wikipédia](https://en.wikipedia.org/wiki/Direct-drive_wheel)). Couple annoncé : souvent le maximum à l'arrêt, plus flatteur que le couple continu (même source). **[admis]**
+- **Plus fort n'est pas plus rapide** : chez 59 pilotes expérimentés sur un même circuit, un retour de force moyen donne de meilleurs chronos que l'absence de retour **et** qu'un retour fort ; les vibrations seules n'apportent rien de mesurable au chrono, mais plaisent ([université de Limerick](https://pure.ul.ie/en/publications/force-feedback-drives-sim-racing-performance-the-influence-of-for/), résumé seulement). **[établi]** pour cette voiture et ce simulateur.
 
-- Les autres voitures sont prédites : positions fausses de quelques mètres quand l'autre change brusquement de trajectoire. Détail et conséquences sur les contacts : [regles-iracing.md](regles-iracing.md#contacts-et-réseau).
-- Une voiture qui saute, clignote ou disparaît est un problème de connexion, ni un dépassement ni un incident. Vérifier la continuité de sa position avant de créer un événement. **[déduit]**
+### Réglages
 
-## Ce que le replay ne redonne pas
+| Réglage | Effet |
+|---|---|
+| Force générale | Niveau moyen ; assez haut pour sentir la perte d'avant, assez bas pour contre-braquer vite |
+| Saturation (clipping) | Le jeu demande plus que la base ne donne ; tout se ressemble près de la limite ([Driver61](https://driver61.com/sim-racing/iracing-force-feedback-setup/)). Baisser la force jusqu'à ce que le signal ne plafonne plus que rarement |
+| Amortissement, frottement, inertie | Stabilisent la base et cachent des détails ; le minimum qui supprime l'oscillation en ligne droite |
+| Filtre, lissage | Moins de grain, un peu de retard |
+| Angle total | Celui de la voiture, pour que la main virtuelle suive la vraie |
+| Butée logicielle | Au même angle que la voiture |
 
-- Les pédales des autres, leurs réglages, leurs aides et leur matériel sont inconnus. Ce que le replay donne exactement : [format-trace.md](../format-trace.md).
-- La lecture accélérée fausse les accélérations et réduit le nombre d'images : se méfier de tout ce qui se joue en moins d'un quart de seconde.
+- **Ce qu'il faut sentir** : volant qui s'allège quand l'avant lâche, contre-braquage qui se fait presque seul quand l'arrière part, texture de la piste.
+- **Jantes** : diamètre petit (monoplace, 27 à 30 cm) vif et lourd ; grand (tourisme, 32 à 36 cm) plus lent et précis. **[admis]**
+- **Sécurité** : [corps-et-securite.md](corps-et-securite.md#blessures-et-gênes-du-joueur).
 
-## Dans l'appli
+## 4. Image
 
-Aucun écran ne parle du matériel, et c'est normal. Deux contrôles seraient utiles en coulisses : l'étalonnage des pédales sur la course entière, et les chutes de fluidité autour d'une erreur.
+### Champ de vision (FOV)
+
+- **Le bon champ** se calcule avec la taille de l'écran et la distance des yeux : l'image a alors les dimensions du réel. Trop large, il exagère la vitesse et rapetisse les objets, donc fausse les distances de freinage ([Fanatec](https://www.fanatec.com/eu/en/explorer/games/gaming-tips/optimizing-fov-for-sim-racing-getting-the-view-right/)). **[établi]** (géométrie)
+- Formule : champ horizontal = 2 × arctan(largeur de l'écran / (2 × distance)). Un écran de 60 cm de large à 60 cm des yeux donne 53°. **[établi]**
+- Sur un seul écran, le champ exact est étroit et cache les voitures à côté : beaucoup le prennent un peu plus large, au prix d'une distance un peu fausse. L'important est de **ne plus en changer**. **[admis]**
+- **Regarder l'apex** en épingle demande un champ latéral large : trois écrans, ultra-large, VR ou boutons de regard.
+
+### Écran, triple écran, VR
+
+| Solution | Pour | Contre |
+|---|---|---|
+| Un écran | Simple, net, facile à lire | Peu de côtés |
+| Ultra-large | Immersion, un seul câble | Bords déformés sans correction |
+| Triple écran | Vision latérale, confort long | Place, puissance de calcul |
+| VR | Profondeur, tête libre | Résolution, chaleur, mal des simulateurs, clavier invisible |
+
+- **VR ou écran** : une étude de conduite trouve des panneaux vus bien plus tard en casque, à cause de sa résolution, mais un écart à la voie plutôt plus petit ([2024](https://www.frontiersin.org/articles/10.3389/frvir.2024.1484739/full)). Rien de net sur le chrono en course. **[débattu]**
+- **Fréquence d'image** : en VR, 120 images par seconde est un palier utile, avec moins de mal des simulateurs et de meilleures performances qu'à 60 ou 90 ([étude 2023](https://pubmed.ncbi.nlm.nih.gov/37027727/)). **[admis]** : une seule étude, sur d'autres scènes. Une fréquence stable vaut mieux qu'une haute irrégulière.
+- **Images inventées** (reprojection, génération d'images) : plus fluide à l'œil, pas plus réactif ; défauts sur les bords. **[admis]**
+- **Lisibilité** : baisser les effets (flou, reflets, herbe) avant la résolution ; afficher peu d'informations, au même endroit.
+
+## 5. Mouvement, vibrations, son
+
+- **Plateformes** : elles suggèrent l'accélération par de petits mouvements et par l'inclinaison ; elles ne la reproduisent pas. Une plateforme étudiée plafonne vers 2,5 m/s², soit un quart de g. **[établi]** pour elle.
+- **Preuves** : sur 23 conducteurs, le niveau de mouvement change peu la vitesse mais améliore la précision du freinage au réglage le plus fort, alors que les participants préféraient le réglage moyen ([étude 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10300727/)) ; conduite ordinaire, sans test statistique. **[débattu]** Rien n'établit un gain au tour en course.
+- **Perte d'arrière** (traction loss) : la seule information que l'image donne trop tard ; c'est l'argument principal du mouvement. **[admis]**
+- **Transducteurs** (vibreurs sous le siège, dans les pédales) : régime, blocage, vibreurs de piste. Peu chers ; un canal par information.
+- **Son** : régime, patinage, crissement, voitures à côté. Casque ou enceintes bien placées ; monter les pneus, baisser l'ambiance. Le son arrive plus vite à la conscience que l'image. **[admis]**
+- **Vent** : ventilateurs asservis à la vitesse ; confort surtout.
+
+## 6. Châssis et autres commandes
+
+- **Rigidité** d'abord : un châssis qui plie mange la finesse des pédales et du volant. **[admis]**
+- **Levier et frein à main** : utiles pour voitures anciennes, rallye, drift ; inutiles pour une monoplace à palettes.
+- **Boîtier de boutons** : répartition, antipatinage, radio, stands, sans quitter la route des yeux. Les gestes de course se mettent sur le volant.
+- **Tableau de bord, écran secondaire** : lire en ligne droite seulement.
+
+## 7. Ordinateur et latence
+
+- **Chaîne de latence** : capteur, USB, jeu, carte graphique, écran. Au total, de quelques dizaines à plus de cent millisecondes. **[admis]** À 200 km/h, 50 ms font 2,8 m.
+- La **réduire** : fréquence d'image haute, synchronisation verticale coupée ou variable, mode jeu de l'écran, peu de programmes en arrière-plan.
+- **Pertes d'images** : une saccade au freinage peut causer une faute. Viser une marge : régler le jeu sur la pire scène (départ, pluie, nuit), pas sur un tour seul.
+- **Processeur ou carte graphique** : beaucoup de voitures, processeur ; résolution et VR, carte graphique.
+
+## 8. Réseau
+
+- Les autres voitures sont **prédites** : positions fausses de quelques mètres quand l'autre change brusquement de trajectoire. Exemple chiffré : [regles-iracing.md](regles-iracing.md#contacts-et-réseau).
+- **Stabilité avant débit** : une course en ligne consomme peu ; ce qui gêne est la variation du délai et les pertes. Câble plutôt que sans-fil. **[admis]**
+- Une voiture qui saute, clignote ou disparaît est un problème de connexion, ni un dépassement ni un incident.
+- **Laisser un peu plus de place** en côte à côte qu'en vrai : l'autre ne vous voit pas exactement où vous êtes.
+
+## 9. Où mettre son argent
+
+Ordre le plus souvent conseillé : un poste rigide et un volant honnête, puis de bonnes pédales (le frein surtout), puis l'image, puis une base plus fine, enfin le mouvement. **[admis]** Aucune étude ne chiffre ce que chaque étape rapporte. Un matériel modeste et bien réglé suffit pour rouler vite : l'essentiel de l'écart entre pilotes vient du pilote. **[admis]** Une manette permet de courir ; elle limite surtout le dosage.
+
+## 10. Effets du matériel pris pour des fautes
+
+| On voit | Cause matérielle possible |
+|---|---|
+| Frein qui n'atteint jamais 100 %, ou jamais 0 | Étalonnage, zone morte |
+| Petites variations rapides, pédale tenue | Bruit de capteur |
+| Coups de gaz ou d'embrayage que le pilote n'a pas faits | Aide automatique |
+| Corrections toujours tardives | Saturation du retour de force, latence |
+| Faute au même endroit et au même moment qu'une saccade | Perte d'images |
+| Freinages trop tôt ou trop tard partout après un changement | Champ de vision modifié |
+| Deux pilotes à 60 % et 80 % de frein pour la même décélération | Étalonnages différents : comparer l'effet, pas la pédale |
+
+**Relecture d'une course** (replay) : les pédales, aides, réglages et matériels des autres sont en général inconnus ; une lecture accélérée perd des images et fausse les accélérations.
+
+## Sources
+
+Études : [pédales 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12251626/), [retour de force, Limerick](https://pure.ul.ie/en/publications/force-feedback-drives-sim-racing-performance-the-influence-of-for/), [fréquence d'image en VR 2023](https://pubmed.ncbi.nlm.nih.gov/37027727/), [VR ou écran 2024](https://www.frontiersin.org/articles/10.3389/frvir.2024.1484739/full), [mouvement 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10300727/). Guides : [Driver61, retour de force](https://driver61.com/sim-racing/iracing-force-feedback-setup/), [Fanatec, champ de vision](https://www.fanatec.com/eu/en/explorer/games/gaming-tips/optimizing-fov-for-sim-racing-getting-the-view-right/), [Wikipédia, prise directe](https://en.wikipedia.org/wiki/Direct-drive_wheel).

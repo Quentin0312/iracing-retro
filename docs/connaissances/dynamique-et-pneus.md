@@ -1,60 +1,143 @@
-# Dynamique de la voiture et pneus
+# Dynamique de la voiture, pneus, freins, air
 
-Lire cette page pour comprendre **pourquoi** la voiture réagit : charge, dérive, température, usure, aérodynamique. Pour nommer le geste ou la glisse : [technique-pilotage.md](technique-pilotage.md). Certitude : voir [README](README.md#degrés-de-certitude).
+**Pourquoi** la voiture réagit : charge, dérive, équilibre, température, usure, freins, aérodynamique, relief. Nommer le geste ou la glisse : [technique-pilotage.md](technique-pilotage.md). Changer ce comportement par les réglages : [reglages.md](reglages.md). Certitude : voir [README](README.md#degrés-de-certitude).
 
-## Charge
+Sommaire : [1. Charge](#1-charge) · [2. Dérive et glissement](#2-dérive-et-glissement) · [3. Équilibre](#3-équilibre) · [4. Mouvements de caisse](#4-mouvements-de-caisse) · [5. Pneus : température](#5-pneus--température) · [6. Pression et carrossage](#6-pression-et-carrossage) · [7. Usure](#7-usure-grainage-cloquage) · [8. Freins](#8-freins) · [9. Transmission](#9-transmission) · [10. Aérodynamique](#10-aérodynamique) · [11. Relief](#11-relief) · [Sources](#sources)
 
-- L'adhérence d'un pneu augmente avec la charge qui pèse dessus, mais **de moins en moins** : doubler la charge ne double pas l'adhérence (sensibilité à la charge). **[établi]** ([VRS](https://virtualracingschool.com/academy/iracing-career-guide/setups/arb-basics/))
+## 1. Charge
+
+- L'adhérence d'un pneu augmente avec la charge qui pèse dessus, mais **de moins en moins** : doubler la charge ne double pas l'adhérence (sensibilité à la charge) ([VRS](https://virtualracingschool.com/academy/iracing-career-guide/setups/arb-basics/)). **[établi]**
 - Conséquence : tout transfert **latéral** fait perdre un peu d'adhérence totale à l'essieu, car le pneu qui gagne de la charge gagne moins que ce que l'autre perd. En long, c'est différent : l'essieu qui reçoit la charge **gagne** de l'adhérence, et l'autre en perd ; c'est la base du trail braking.
-- Freiner transfère vers l'avant, accélérer vers l'arrière, tourner vers l'extérieur. Le total dépend de l'accélération, de la hauteur du centre de gravité, de la masse et de l'empattement ou de la voie, **pas** des ressorts ni des barres ; ceux-ci changent seulement la répartition entre avant et arrière ([HP Academy](https://www.hpacademy.com/courses/suspension-tuning-and-optimization/lateral-load-transfer-basics-total-lateral-load-transfer-distribution-and-tuning)). **[établi]**
-- **Ordre de grandeur FF1600** : à 1 g, environ 13 % du poids passe d'un essieu à l'autre et 20 à 25 % d'un côté à l'autre (centre de gravité à 0,32 m, empattement 2,5 m, voie 1,45 m : valeurs supposées). **[déduit]**
-- **La vitesse du transfert compte** : un geste brusque fait osciller la voiture avant qu'elle se pose. D'où les gestes progressifs et l'importance du relâchement du frein. **[admis]**
+- Freiner transfère vers l'avant, accélérer vers l'arrière, tourner vers l'extérieur. Le total dépend de l'accélération, de la hauteur du centre de gravité, de la masse et de l'empattement ou de la voie, **pas** des ressorts ni des barres ; ceux-ci changent seulement la répartition du transfert latéral entre avant et arrière ([HP Academy](https://www.hpacademy.com/courses/suspension-tuning-and-optimization/lateral-load-transfer-basics-total-lateral-load-transfer-distribution-and-tuning)). **[établi]**
+- **Formule** : transfert en long = masse × accélération × hauteur du centre de gravité / empattement ; en large, remplacer l'empattement par la voie. **[établi]**
 
-## Dérive et glissement
+| À 1 g, part du poids transférée | En long | En large |
+|---|---|---|
+| Monoplace légère (hauteur 0,32 m, empattement 2,5 m, voie 1,45 m) | 13 % | 22 % |
+| GT (0,45 m, 2,6 m, 1,65 m) | 17 % | 27 % |
+| Voiture de route (0,55 m, 2,6 m, 1,55 m) | 21 % | 35 % |
+| Kart avec pilote (0,30 m, 1,05 m, 1,2 m) | 29 % | 25 % |
+
+Dimensions supposées, ordre de grandeur. **[déduit]**
+
+- **La vitesse du transfert compte** : un geste brusque fait osciller la voiture avant qu'elle se pose. D'où les gestes progressifs et l'importance du relâchement du frein. **[admis]**
+- **Plus légère, plus rapide partout** : freinage, virage et accélération s'améliorent, car le pneu travaille à charge plus faible, où il est le plus efficace pour son poids. **[établi]**
+
+## 2. Dérive et glissement
 
 - **Angle de dérive** (slip angle) : angle entre la direction de la roue et celle où elle va vraiment. Il en faut pour créer une force latérale : une voiture en virage à la limite glisse toujours un peu. **[établi]**
-- La force monte presque en ligne droite avec la dérive, plafonne, puis baisse ou reste plate. Le sommet arrive à quelques degrés : un exemple calculé donne 3,3° et 8 % de glissement en long ([Beckman](https://miata.net/sport/Physics/Part25.html)). **[établi]** pour la forme ; toute valeur en degrés est incertaine et se mesure par voiture.
+- La force monte presque en ligne droite avec la dérive, plafonne, puis baisse ou reste plate. Le sommet arrive à quelques degrés : un exemple calculé donne 3,3° et 8 % de glissement en long ([Beckman](https://miata.net/sport/Physics/Part25.html)). **[établi]** pour la forme ; toute valeur en degrés se mesure pneu par pneu.
+- **Trois zones** : linéaire (la voiture répond comme sur route), de transition (elle répond moins, c'est là qu'on roule vite), saturée (tourner plus n'apporte rien).
+- **Un sommet pointu ou rond** : les pneus à faible dérive et sommet pointu (course, radial) préviennent peu ; ceux à sommet large (route, diagonal) préviennent longtemps. **[admis]**
 - **Glissement en long** : écart entre la vitesse de la roue et celle de la voiture. Négatif au freinage (−100 % = roue bloquée), positif au patinage.
 - **Freiner et tourner à la fois** : les deux glissements se partagent la même adhérence. Près du sommet de l'un, il reste peu pour l'autre.
-- **Angle de caisse et dérive d'essieu sont deux choses** : l'angle de caisse mesuré au centre de la voiture dépend aussi de la vitesse et du rayon. Une voiture peut avoir un angle de caisse nul en virage rapide sans être « neutre ». Les seuils se comparent à l'habitude au même endroit, pas à une valeur fixe. **[établi]**
+- **Couple d'autoalignement** : le pneu avant tend à se remettre droit ; c'est ce que la direction fait sentir. Il **baisse avant** que l'adhérence n'atteigne son maximum : un volant qui s'allège en plein virage annonce la limite. **[établi]**
+- **Retard** : la force ne vient pas à l'instant du braquage, mais après une fraction de tour de roue, et la caisse suit plus tard encore. Conduire vite, c'est agir avant. **[établi]**
+- **Angle de caisse et dérive d'essieu sont deux choses** : l'angle de caisse mesuré au centre de la voiture dépend aussi de la vitesse et du rayon. Une voiture peut avoir un angle de caisse nul en virage rapide sans être « neutre ». **[établi]**
 
-## Équilibre
+## 3. Équilibre
 
 - **Sous-virage** : l'avant dérive plus que l'arrière. **Survirage** : l'inverse. **Neutre** : les deux pareils.
-- C'est un état **du moment**, pas de la voiture : la même FF1600 peut sous-virer à l'entrée, survirer au lâcher de frein et sous-virer à l'accélération dans un même virage.
-- **Différentiel ouvert** (FF1600) : la roue intérieure délestée patine, la motricité en sortie est limitée. En FF1600, l'accélération donne en général un peu de sous-virage ([Esterson](https://www.iracing.com/?p=265113)). Un **différentiel autobloquant** transmet plus en sortie et tend à faire sous-virer au lever comme à l'accélération légère ; en forte accélération, il peut faire survirer. **[admis]**
+- C'est un état **du moment**, pas de la voiture : la même voiture peut sous-virer à l'entrée, survirer au lâcher de frein et sous-virer à l'accélération dans un même virage.
+- **Stabilité** : une voiture qui sous-vire un peu se corrige d'elle-même ; une voiture qui survire doit être tenue par le pilote. D'où le choix de l'équilibre : un rien de sous-virage pour la course, moins pour la qualification. **[admis]**
+- **Répartition des masses et moteur** :
 
-## Température
+| Architecture | Tendance |
+|---|---|
+| Moteur avant, traction | Sous-vire à l'accélération, pivote au lever |
+| Moteur avant, propulsion | Équilibrée, transferts lisibles |
+| Moteur central | Pivote vite, tête-à-queue rapide une fois parti |
+| Moteur arrière | Forte motricité, avant léger, arrière qui se balance au lever |
+
+**[admis]** Les masses éloignées du centre (moment d'inertie) rendent la rotation plus lente à lancer **et** à arrêter. **[établi]**
+
+## 4. Mouvements de caisse
+
+- **Roulis** (vers le côté), **tangage** (avant et arrière : plongée, cabrage), **pompage** (vertical), **lacet** (rotation vue de dessus).
+- Le **ressort** fixe de combien la caisse bouge, l'**amortisseur** à quelle vitesse, la **barre antiroulis** ne travaille qu'en roulis.
+- **Fréquence propre** : √(raideur à la roue / masse par roue) / 2π. Repères d'un fabricant : 1 à 1,5 Hz sur route, 1,5 à 2,5 Hz pour une voiture de course sans appui, 2 à 3 Hz en stock-car sur asphalte, 3 Hz et plus avec beaucoup d'appui ([Penske](https://www.penskeshocks.com/blog/natural-frequency-ride-frequency-cpm-in-race-suspension)). **[admis]**
+- Raideur à la roue = raideur du ressort × (rapport de mouvement)². **[établi]** Comparer deux voitures par la raideur de leurs ressorts n'a donc pas de sens.
+- **Trop raide** : la roue quitte le sol sur les bosses. **Trop souple** : la caisse bouge trop, l'appui varie, elle talonne.
+
+## 5. Pneus : température
 
 - Trop froide, la gomme est raide et accroche peu ; trop chaude, elle s'adoucit, cloque ou s'arrache. La bonne plage dépend du mélange et peut être étroite, parfois quelques degrés pour un pneu de course ([Izze Racing](https://cdn.shopify.com/s/files/1/0798/0249/files/Izze_Racing_White_Paper_Tire_Temperature.pdf)). **[établi]**
-- **Surface et cœur** : la surface change en une fraction de tour (une glisse la chauffe d'un coup) ; le cœur change lentement et porte l'essentiel de l'adhérence. Une surface surchauffée par une grosse glisse se remet en quelques virages ; un cœur trop chaud, non.
-- Pneus de compétition : plage souvent située vers 100 à 120 °C ([Formula Student](https://www.formulastudent.de/pr/news/details/article/pats-corner-formula-student-tyres-for-dummies)). Un pneu à sculptures de FF1600 travaille sans doute plus froid ; pas de valeur sourcée. **[déduit]**
-- **Effet dans les données** : premiers tours plus lents, vitesse mini basse partout, puis progrès. **Confusion** : le pilote qui prend confiance fait le même dessin. Les températures de pneus ne sont pas extraites aujourd'hui ; si on les ajoute depuis le `.ibt`, vérifier d'abord qu'iRacing les rafraîchit en piste et pas seulement aux stands. **[déduit]**
+- **D'où vient la chaleur** : la déformation de la carcasse à chaque tour de roue (cœur) et le glissement (surface). Elle repart par l'air, la piste et la jante.
+- **Surface et cœur** : la surface change en une fraction de tour (une glisse la chauffe d'un coup) ; le cœur change lentement. Une surface surchauffée par une grosse glisse se remet en quelques virages ; un cœur trop chaud demande un ou plusieurs tours calmes. **[admis]**
+- **Ordres de grandeur** : pneus de compétition souvent vers 100 à 120 °C ([Formula Student](https://www.formulastudent.de/pr/news/details/article/pats-corner-formula-student-tyres-for-dummies)) ; pneus de route ou à sculptures plus froids ; pluie, bien plus froids. **[admis]** Chaque mélange a sa plage, donnée par le fabricant.
+- **Deux mécanismes d'adhérence** : la gomme épouse le relief du bitume (déformation), et elle y colle (adhésion). Le premier marche encore mouillé, le second presque plus. **[établi]**
+- **Mise en température** : premiers tours plus lents, puis progrès. Le pilote qui prend confiance fait le même dessin.
+- **Chauffer un pneu** : freiner et accélérer fort en ligne chauffe mieux le cœur que zigzaguer. **[admis]**
 
-## Pression
+## 6. Pression et carrossage
 
-- Pas assez gonflé : bords plus chauds, réponse molle. Trop gonflé : centre plus chaud, moins de surface au sol. La pression monte avec la température : partir plus bas à froid ([guide iRacing Skip Barber](https://ir-core-sites.iracing.com/members/pdfs/Skippy_Tuning_Guide_2011_S3_080311.pdf), 2011 : le modèle de pneu a changé depuis, garder le principe, pas les valeurs). **[admis]**
+| Pression | Contact | Température type | Comportement |
+|---|---|---|---|
+| Trop basse | Bords chargés | Bords plus chauds que le milieu | Réponse molle, flanc qui se couche, échauffement |
+| Juste | Régulier | Écart faible et régulier | – |
+| Trop haute | Milieu chargé | Milieu plus chaud | Vif, puis glissant ; rebondit |
 
-## Usure
+- La pression monte avec la température : on règle la pression **à chaud**, donc on part plus bas à froid. Environ 0,1 bar pour 10 °C, un peu moins selon la pression de départ. **[établi]** (loi des gaz)
+- **Carrossage** : en virage, la caisse penche et le pneu extérieur se couche ; un carrossage négatif le remet à plat. Trop : l'intérieur surchauffe et le freinage perd du contact ([VRS](https://virtualracingschool.com/academy/iracing-career-guide/setups/camber-toe/)). **[établi]**
+- **Lire trois températures** : milieu contre moyenne des bords pour la pression ; intérieur contre extérieur pour le carrossage. L'intérieur un peu plus chaud est normal et souvent recherché. **[admis]** Prises aux stands, elles mélangent le dernier virage et le retour ; prises en roulant, elles valent bien mieux.
+
+## 7. Usure, grainage, cloquage
+
+| Phénomène | Ce que c'est | Cause | Que faire |
+|---|---|---|---|
+| Usure | La gomme part peu à peu | Glissement × charge × distance | Moins glisser |
+| Dégradation thermique | La gomme perd son accroche, définitivement ou non | Trop chaud trop longtemps | Refroidir, changer de rythme |
+| Grainage (graining) | Surface qui se déchire en rouleaux | Pneu froid en surface qui glisse, piste froide ([Pirelli](https://www.pirelli.com/global/en-ww/race/racingspot/formula-1/it-s-graining-men--124082/)) | Rouler proprement ; peut disparaître en quelques tours |
+| Cloquage (blistering) | Bulles qui éclatent depuis l'intérieur | Cœur trop chaud | Baisser le rythme ; irréversible |
+| Méplat (flat spot) | Zone plate | Roue bloquée | Vibration à la fréquence de la roue ; irréversible |
+| Billes collées (pick-up) | Débris de gomme ramassés | Rouler hors ligne, au ralenti | Quelques virages appuyés pour nettoyer |
+
+**[admis]**, sauf mention.
 
 - Moins de gomme, donc un pneu qui garde moins la chaleur : un fabricant de capteurs estime la perte autour de 10 % d'adhérence entre un pneu neuf et un pneu au tiers, sur un cas (Izze Racing). Pas un barème.
-- Une course de FF1600 de 12 à 20 minutes use peu. **Avant d'expliquer une perte de rythme par l'usure, éliminer** : trafic, faute, dégâts, soleil sur la piste, vent. **[déduit]**
-- **Reconnaître l'usure** : perte progressive, régulière, dans tous les virages, plus forte dans ceux qui sollicitent le même pneu. Une perte en marche d'escalier n'est pas de l'usure.
-- **Méplat** (flat spot) : blocage de roue qui use un endroit. Se sent par une vibration dont la fréquence suit la vitesse. **[établi]**
+- **Reconnaître l'usure** : perte progressive, dans tous les virages, plus forte dans ceux qui sollicitent le même pneu. Une perte en marche d'escalier n'est pas de l'usure (dégât, crevaison, trafic, vent).
+- **Quel pneu souffre ?** L'extérieur du côté des virages les plus longs et rapides. Avant : freinage et sous-virage ; arrière : motricité et survirage.
+- **Structure** : radial (carcasse souple, réponse vive, dérive faible) ou diagonal (plus de dérive, plus progressif). **Lisse** (slick) : surface maximale, sec seulement. **Sculpté** : évacue l'eau, plus mobile et plus chaud au sec.
 
-## Aérodynamique
+## 8. Freins
 
-- La traînée et l'appui croissent avec le carré de la vitesse. **[établi]** L'air prend environ 40 % de la puissance d'une FF1600 à 160 km/h, et plus de la moitié au-delà de 170 : sa vitesse de pointe dépend de l'aspiration et du vent plus que du pilotage. **[déduit]**
-- **Sans ailerons** : adhérence presque indépendante de la vitesse. La limite en g est à peu près la même dans tous les virages plats ; une grosse différence entre virages rapides et lents vient du dévers, de la piste ou de la confiance. **[déduit]**
-- **Avec appui** : l'adhérence croît avec la vitesse. Un virage peut être « impossible » à 180 et facile à 200 km/h ; la pression de frein doit suivre la vitesse. **[établi]**
+- Un frein transforme la vitesse en chaleur : énergie = masse × (v₁² − v₂²) / 2. Une GT de 1 380 kg de 250 à 80 km/h dégage environ 3 MJ en quelques secondes. **[déduit]**
+- **Température** : une plaquette de course a une plage utile ; en dessous elle mord mal, au-dessus elle s'effondre. Repères d'un atelier : fenêtre visée 400 à 800 °C sur un exemple, beaucoup de plaquettes de course plafonnent vers 800 °C ([HP Academy](https://www.hpacademy.com/previous-webinars/289-optimizing-brake-temperatures/)). Disques carbone d'une F1 : jusqu'à 1 200 °C environ ([Autosport](https://www.autosport.com/f1/news/explaining-the-complicated-art-of-f1-braking/10852436/)). **[admis]**
+- **Deux pertes de frein à ne pas confondre** ([Performance Racing](https://performanceracing.com/magazine/featured/10-01-2024/heat-tamers), [Wikipédia](https://en.wikipedia.org/wiki/Brake_fade)) : **[établi]**
 
-## Relief
+| | Pédale | Cause | Réaction |
+|---|---|---|---|
+| Plaquette surchauffée | Ferme, mais la voiture ne ralentit pas | Frottement qui chute | Freiner plus tôt, laisser refroidir |
+| Liquide bouilli | Molle, course longue | Bulles de vapeur | Pomper, rentrer ; ne revient pas seul |
+
+- **Répartition** : l'avant reçoit la charge, donc plus de pression ; l'idéal bouge avec la décélération, l'appui, l'essence et la surface. Trop à l'avant : roue avant bloquée, voiture qui va droit. Trop à l'arrière : arrière qui passe devant. **[établi]**
+- **Récupération d'énergie** : sur hybride ou électrique, une part du freinage est électrique et varie avec la batterie ; la répartition doit suivre (brake-by-wire, migration). La F1 récupère jusqu'à 350 kW (Autosport). **[établi]**
+- **ABS** : module la pression pour garder la roue près de son meilleur glissement ; il ne remplace pas le relâchement progressif ([voitures.md](voitures.md#4-abs-et-antipatinage)).
+
+## 9. Transmission
+
+- **Différentiel ouvert** : les deux roues reçoivent le même couple ; la roue intérieure délestée patine et limite la motricité de l'autre. **[établi]**
+- **Autobloquant** : lie en partie les deux roues. À l'accélération : meilleure motricité, sous-virage à faible charge, survirage possible à forte charge. Au lever : stabilise et freine le pivot. **Verrouillé ou essieu rigide** (spool) : effet maximal, sous-virage dans les virages serrés. **[admis]**
+- **Frein moteur** : freine l'essieu moteur seul. Sur une propulsion, il aide à pivoter ou fait décrocher l'arrière.
+- **Rapports courts** : plus de force à la roue, donc plus de patinage et plus de frein moteur.
+
+## 10. Aérodynamique
+
+- La traînée et l'appui croissent avec le carré de la vitesse ; la puissance absorbée, avec le cube. **[établi]** Part de la puissance prise par l'air, calculée : 40 % à 160 km/h pour une Formula Ford, 15 % pour une GT3, 20 % pour une F3. **[déduit]**
+- **Sans ailerons** : adhérence presque indépendante de la vitesse. La limite en g est à peu près la même dans tous les virages plats. **[établi]**
+- **Avec appui** : l'adhérence croît avec la vitesse. Certains virages sont plus faciles vite que lentement ; la pression de frein doit suivre la vitesse. **[établi]**
+- **Centre de poussée** : l'endroit où l'appui s'applique. Trop en avant de l'équilibre mécanique : survirage en courbe rapide seulement ; trop en arrière : sous-virage rapide. D'où la règle : problème à haute vitesse seulement, regarder l'air ; à basse vitesse seulement, regarder la mécanique. **[admis]**
+- **Effet de sol** : l'air accéléré sous la voiture crée une dépression. Très efficace et peu coûteux en traînée, mais sensible à la hauteur ; trop bas, le flux décroche et la voiture se met à pomper (marsouinage) ([Racer](https://racer.com/racerpedia/technical-explainers/how-do-diffusers-work)). **[établi]**
+- **Inclinaison** (rake) : arrière plus haut que l'avant ; augmente souvent l'appui avant et celui du diffuseur, jusqu'à un point.
+- **Au freinage, le nez plonge** : l'appui se déplace vers l'avant, ce qui peut déstabiliser l'arrière.
+- **Air sale** : derrière une voiture, moins d'air et plus de turbulences ([course-et-strategie.md](course-et-strategie.md#air-sale)).
+- **Aileron mobile** (DRS) : ouvert, il réduit traînée et appui arrière ; à refermer avant de freiner.
+
+## 11. Relief
 
 - Pente : 0,01 g par pour-cent, en long. Dévers : aide si la piste penche vers l'intérieur. Bosse ou sommet : la voiture s'allège, l'adhérence baisse un instant ; dans un creux, elle augmente. **[établi]**
-- Un point de freinage plus tôt juste avant un sommet, ou une vitesse mini plus haute dans une compression, est normal. Comparer au même endroit suffit à l'annuler.
+- Usage en piste : [circuits.md](circuits.md#relief).
 
-## Dans l'appli
+## Sources
 
-- Les seuils d'équilibre se fondent sur l'habitude du pilote au même endroit : conforme à la physique, puisqu'il n'existe pas de valeur universelle.
-- Ne pas écrire « pneus usés » ou « pneus froids » à partir du chrono seul.
-- Sources complémentaires : [Beckman, Physics of Racing](https://miata.net/sport/Physics/10-GripAngle.html), [Wikipédia, slip angle](https://en.wikipedia.org/wiki/Slip_angle).
+[Beckman, Physics of Racing](https://miata.net/sport/Physics/10-GripAngle.html), [Wikipédia, slip angle](https://en.wikipedia.org/wiki/Slip_angle), [HP Academy, transferts](https://www.hpacademy.com/courses/suspension-tuning-and-optimization/lateral-load-transfer-basics-total-lateral-load-transfer-distribution-and-tuning) et [freins](https://www.hpacademy.com/previous-webinars/289-optimizing-brake-temperatures/), [Izze Racing, températures](https://cdn.shopify.com/s/files/1/0798/0249/files/Izze_Racing_White_Paper_Tire_Temperature.pdf), [Pirelli, grainage](https://www.pirelli.com/global/en-ww/race/racingspot/formula-1/it-s-graining-men--124082/), [Penske, fréquences](https://www.penskeshocks.com/blog/natural-frequency-ride-frequency-cpm-in-race-suspension), [Autosport, freinage en F1](https://www.autosport.com/f1/news/explaining-the-complicated-art-of-f1-braking/10852436/), [Racer, diffuseurs](https://racer.com/racerpedia/technical-explainers/how-do-diffusers-work), [VRS, barres](https://virtualracingschool.com/academy/iracing-career-guide/setups/arb-basics/). Calculs : hypothèses dans [voitures.md](voitures.md#3-ordres-de-grandeur-comparés).

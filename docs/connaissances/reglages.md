@@ -1,53 +1,167 @@
 # Réglages de la voiture
 
-Lire cette page pour savoir si un comportement vient du pilote ou de la voiture, ou pour comprendre un réglage. **Ce n'est pas un guide de réglage** : l'appli analyse le pilote. Certitude : voir [README](README.md#degrés-de-certitude).
+Ce que fait chaque réglage, comment passer d'un symptôme à un essai, et comment savoir si le problème vient du pilote. La physique derrière : [dynamique-et-pneus.md](dynamique-et-pneus.md). Réglages d'ovale : [disciplines.md](disciplines.md#réglages-propres-à-lovale) ; de pluie : [meteo-et-piste.md](meteo-et-piste.md#réglage-pluie). Certitude : voir [README](README.md#degrés-de-certitude).
 
-## Pilote ou voiture ?
+Sommaire : [1. Pilote ou voiture](#1-pilote-ou-voiture-) · [2. Méthode](#2-méthode) · [3. Phase et vitesse](#3-où-agit-un-réglage) · [4. Du symptôme au remède](#4-du-symptôme-au-remède) · [5. Chaque réglage](#5-chaque-réglage) · [6. Ordre de travail](#6-ordre-de-travail-dun-réglage-complet) · [7. Selon le circuit et la course](#7-selon-le-circuit-et-la-course) · [8. Erreurs](#8-erreurs-fréquentes) · [Sources](#sources)
 
-- **Série à réglages fixes** (comme la série Rookie de FF1600, [Coach Dave](https://coachdaveacademy.com/tutorials/iracing-guide-ray-ff1600)) : tout le monde a la même voiture. Un écart vient du pilote, du trafic ou de l'aspiration. **[établi]** Vérifier dans les infos de session si le réglage est fixe avant de conclure.
-- **Série à réglages libres** : un sous-virage constant, dans tous les virages d'un même type et à tous les tours, peut venir du réglage. Présent seulement à certains passages, il vient du geste. **[déduit]**
-- Une voiture mal réglée se conduit quand même ; un geste mal placé se retrouve avec tous les réglages. Chercher d'abord le geste. **[admis]**
-- **Impossible à trancher de l'extérieur** : le réglage d'un autre pilote est inconnu. Ne jamais écrire qu'il a « un meilleur réglage ».
+## 1. Pilote ou voiture ?
 
-## Effet de chaque réglage
+- **Réglages fixes** : tout le monde a la même voiture. Un écart vient du pilote, du trafic, de l'aspiration ou des conditions. **[établi]**
+- **Réglages libres** : un défaut constant, dans tous les virages d'un même type et à tous les tours, peut venir du réglage. Présent seulement à certains passages, il vient du geste. **[déduit]**
+- Beaucoup de sous-virages de réglage sont des sous-virages de pilotage : trop vite à l'entrée, frein lâché d'un coup, trop de volant, gaz trop tôt. Le [guide Skip Barber](https://ir-core-sites.iracing.com/members/pdfs/Skippy_Tuning_Guide_2011_S3_080311.pdf) traite d'abord les corrections de pilotage, et rappelle qu'il n'existe pas de réglage magique. **[admis]**
+- **Contre-épreuve** : si plusieurs pilotes de bon niveau décrivent le même défaut dans la même voiture, c'est la voiture.
+- **Un réglage rapide pour un autre n'est pas forcément rapide pour soi** : une voiture vive demande une main sûre. La confiance vaut souvent plus que le dernier dixième. **[admis]**
 
-Effets habituels, toutes choses égales par ailleurs. Ils peuvent s'inverser selon la voiture.
+## 2. Méthode
 
-| Réglage | Dans ce sens | Effet le plus courant | Certitude |
-|---|---|---|---|
-| Barre antiroulis arrière | Plus dure | Plus de survirage | [établi] |
-| Barre antiroulis avant | Plus dure | Plus de sous-virage | [établi], avec une réserve plus bas |
-| Répartition de freinage | Vers l'avant | Plus stable au freinage, moins de rotation, avant bloqué plus tôt | [établi] |
-| Répartition de freinage | Vers l'arrière | Plus de rotation, risque de tête-à-queue au freinage | [établi] |
-| Pression d'un essieu | Un peu plus basse, dans la plage utile | Plus d'adhérence de cet essieu, réponse plus molle | [admis] |
-| Hauteur avant / arrière | Avant plus bas ou arrière plus haut | Plus de rotation, surtout avec de l'appui | [admis] |
-| Aileron avant | Plus d'appui | Moins de sous-virage en courbe rapide, rien en virage lent | [établi] |
-| Aileron arrière | Plus d'appui | Plus de stabilité et d'appui, moins de pointe | [établi] |
-| Carrossage | Plus négatif | Mieux en virage jusqu'à un point, moins bien au freinage et à l'accélération | [établi] |
-| Pincement avant ouvert | Ouvert | Mise en virage plus vive, moins stable en ligne | [admis] |
-| Différentiel | Plus bloquant | Plus de motricité, plus de sous-virage en entrée et à l'accélération légère | [admis] |
-| Rapports | Plus longs | Pointe plus haute, reprises plus molles | [établi] |
-| Essence | Plus | Voiture plus lourde, plus lente, équilibre décalé | [établi] |
+1. **Régularité d'abord** : sans une dispersion de quelques dixièmes, un petit changement ne se mesure pas ([analyse-de-donnees.md](analyse-de-donnees.md#2-résumer-des-tours)).
+2. **Décrire** : quel virage, quelle phase, quelle vitesse, quel bout glisse.
+3. **Un seul changement à la fois**, assez grand pour se sentir, puis affiner.
+4. **A, B, A** : réglage de départ, changement, retour ([entretiens d'experts](https://arxiv.org/pdf/2405.02620.pdf)). Sans le retour, on mesure aussi la piste, l'essence et le pilote. **[admis]**
+5. **Mêmes conditions** : pneus du même âge, même essence, air libre.
+6. **Juger** sur le temps, la facilité et l'usure en fin de relais, pas sur un seul tour.
+7. **Noter** chaque essai, y compris les échecs.
 
-**Barres** : [VRS](https://virtualracingschool.com/academy/iracing-career-guide/setups/arb-basics/), [Autosport](https://www.autosport.com/f1/news/149806/how-do-you-set-up-a-racing-car) et [HP Academy](https://www.hpacademy.com/courses/suspension-tuning-and-optimization/lateral-load-transfer-basics-total-lateral-load-transfer-distribution-and-tuning) vont dans le même sens : assouplir l'essieu qui manque d'adhérence. Réserve de HP Academy : assouplir l'avant laisse la voiture rouler davantage et peut dégrader l'angle des pneus, donc parfois ne rien gagner.
-
-Sur une monoplace école d'iRacing, le [guide officiel de la Skip Barber](https://ir-core-sites.iracing.com/members/pdfs/Skippy_Tuning_Guide_2011_S3_080311.pdf) (2011) donne les mêmes sens : barre arrière plus dure, survirage ; il traite d'abord les corrections de **pilotage** avant celles de réglage, et rappelle qu'il n'existe pas de réglage magique.
-
-## Où agit un réglage dans le virage
+## 3. Où agit un réglage
 
 | Phase | Réglages qui comptent le plus |
 |---|---|
-| Freinage | Répartition, hauteur, amortisseurs avant |
-| Mise en virage | Pincement, amortisseurs, barres |
-| Milieu, stabilisé | Barres, ressorts, carrossage, pression, ailerons si rapide |
-| Sortie | Différentiel, arrière (ressorts, barre), rapports |
+| Freinage | Répartition, hauteurs, amortisseurs, différentiel au lever |
+| Mise en virage | Pincement, amortisseurs, barres, différentiel au lever |
+| Milieu, stabilisé | Ressorts, barres, carrossage, pression ; ailerons si rapide |
+| Sortie | Différentiel à l'accélération, arrière (ressorts, barre, amortisseurs), rapports, antipatinage |
 
-Les amortisseurs n'agissent que pendant que la voiture bouge ; ils ne changent pas l'équilibre une fois stabilisée. **[établi]**
+- **Lent contre rapide** : un défaut à basse vitesse seulement est mécanique ; à haute vitesse seulement, aérodynamique ; partout, commencer par la mécanique. **[admis]**
+- Les amortisseurs n'agissent que pendant que la voiture bouge ; ils ne changent pas l'équilibre une fois stabilisée. **[établi]**
 
-## Changer un réglage proprement
+## 4. Du symptôme au remède
 
-Un seul changement à la fois, plusieurs tours, puis retour au réglage de départ pour vérifier (A, B, A), méthode citée par des experts ([entretiens](https://arxiv.org/pdf/2405.02620.pdf)). Sans le retour, on mesure aussi l'évolution de la piste et du pilote. **[admis]**
+Dans l'ordre d'essai habituel. Le premier remède est toujours le pilotage. **[admis]**, sens habituels ; certaines voitures inversent.
 
-## Dans l'appli
+| Symptôme | Pilotage d'abord | Puis la voiture |
+|---|---|---|
+| **Sous-virage au braquage** | Garder du frein, tourner plus doucement, entrer moins vite | Répartition vers l'arrière ; barre avant plus souple ; un peu d'ouverture avant ; amortissement avant plus souple, ou arrière plus ferme |
+| **Sous-virage au milieu, lent** | Attendre la rotation avant les gaz | Barre ou ressorts avant plus souples ; barre arrière plus dure ; carrossage avant plus négatif ; différentiel moins bloquant |
+| **Sous-virage au milieu, rapide** | Placer un lever bref | Aileron avant plus fort ou arrière moins ; avant plus bas |
+| **Sous-virage à l'accélération** | Redresser plus tôt, ouvrir plus tard | Différentiel moins bloquant à l'accélération ; arrière plus dur |
+| **Survirage au freinage** | Moins de frein au braquage, coup de gaz mieux fait | Répartition vers l'avant ; plus de blocage au lever ; pincement arrière |
+| **Survirage au lever** | Lever plus lentement | Plus de blocage au lever ou de précharge ; barre arrière plus souple |
+| **Survirage au milieu, lent** | Moins de volant d'un coup | Barre ou ressorts arrière plus souples ; barre avant plus dure |
+| **Survirage au milieu, rapide** | Reprendre un filet de gaz | Aileron arrière plus fort ; arrière plus bas |
+| **Survirage à l'accélération** | Ouvrir plus progressivement, volant plus droit | Arrière plus souple ; pression arrière ; différentiel (voir plus bas) ; antipatinage |
+| **Voiture qui flotte, lente à répondre** | – | Barres et amortisseurs plus fermes, pressions plus hautes |
+| **Voiture qui saute sur les bosses** | Éviter les vibreurs | Amortisseurs plus souples à haute vitesse, ressorts plus souples, plus de hauteur |
+| **Talonne en ligne droite** | – | Plus de hauteur, ressorts plus durs, butées |
+| **Roue avant qui se bloque** | Pic moins fort, relâcher plus tôt | Répartition vers l'arrière |
+| **Pneus avant qui meurent** | Moins de volant, moins d'entrée | Tout ce qui réduit le sous-virage |
+| **Pneus arrière qui meurent** | Gaz plus doux | Arrière plus souple, appui arrière, différentiel |
 
-Aucun réglage n'est lu ni conseillé. Un texte sur l'équilibre décrit la voiture à cet instant (« Sous-virage »), jamais sa cause : c'est la bonne limite. Autre source générale : [Wikipédia, car setup](https://en.wikipedia.org/wiki/Car_setup).
+**Règle de fond** : pour redonner de l'adhérence à un essieu, l'assouplir ou charger moins son pneu extérieur ; pour en retirer, le durcir ([VRS](https://virtualracingschool.com/academy/iracing-career-guide/setups/arb-basics/), [Autosport](https://www.autosport.com/f1/news/149806/how-do-you-set-up-a-racing-car)). Corriger de préférence l'essieu qui manque d'adhérence plutôt que d'en retirer à l'autre. **[admis]**
+
+## 5. Chaque réglage
+
+### Pressions
+
+- Premier réglage à faire : il conditionne tous les autres. Viser la pression **à chaud** recommandée ; ajuster par petits pas, après avoir stabilisé les pneus ([VRS](https://virtualracingschool.com/academy/iracing-career-guide/setups/tyre-pressures-basics/)). **[admis]**
+- Un essieu un peu moins gonflé, dans la plage utile, accroche mieux et répond plus mollement. Un circuit rapide avec de l'appui demande plus de pression qu'un circuit lent.
+- Lecture par les températures : [dynamique-et-pneus.md](dynamique-et-pneus.md#6-pression-et-carrossage).
+
+### Barres antiroulis
+
+- Outil le plus simple pour l'équilibre en virage stabilisé, souvent réglable en roulant. Avant plus dure : sous-virage ; arrière plus dure : survirage. **[établi]**
+- Réserve : assouplir l'avant laisse la voiture rouler davantage et peut dégrader l'angle des pneus, donc parfois ne rien gagner ([HP Academy](https://www.hpacademy.com/courses/suspension-tuning-and-optimization/lateral-load-transfer-basics-total-lateral-load-transfer-distribution-and-tuning)).
+- Une barre très dure lie les deux roues : une bosse d'un côté agit sur l'autre, et la roue intérieure se déleste, donc patine.
+
+### Ressorts
+
+- Souples : adhérence mécanique, vibreurs, motricité. Durs : caisse stable, appui constant, réponses vives. **[admis]**
+- Ils changent aussi le roulis, le tangage, la hauteur et l'appui ([VRS](https://virtualracingschool.com/academy/iracing-career-guide/setups/spring-rates-formula-renault-2-0/)). Sur une voiture à fort appui, on commence par la raideur qui tient la hauteur, puis on équilibre avec les barres.
+- Selon l'architecture, un ressort n'agit pas partout : avec un ressort avant unique et central (monoshock), il règle le tangage et non le roulis (exemple de la Formula Renault, même source). Lire la fiche de la voiture.
+
+### Hauteurs de caisse
+
+- Plus bas : centre de gravité plus bas, moins de transfert, plus d'effet de sol. Trop bas : talonne, décroche. **[établi]**
+- Chaque voiture à appui a une plage idéale, et les pressions, les ressorts et l'essence la déplacent ([VRS](https://virtualracingschool.com/academy/iracing-career-guide/setups/ride-heights/)). Régler la hauteur **en roulant**, pas à l'arrêt.
+- Avant plus bas ou arrière plus haut (rake) : plus de mordant à l'avant, surtout avec appui. **[admis]** Changer une hauteur change aussi carrossage et pincement.
+
+### Amortisseurs
+
+- Repères de vitesse de tige : lente sous 40 mm/s environ (mouvements de caisse dus au pilote), rapide au-dessus de 100 mm/s environ (bosses, vibreurs) ([iRacing](https://www.iracing.com/commodores-garage-22-shocks/)). **[admis]**
+- **Compression** : freine l'écrasement ; ferme, elle charge vite le pneu. **Détente** : freine le retour ; ferme, elle garde la caisse basse, et agit sur les pneus des autres coins (même source).
+- **Effet par phase** : plus d'amortissement avant, ou moins à l'arrière, donne plus de sous-virage au braquage ; en ligne droite, le seul transfert avant-arrière ne change pas l'équilibre latéral ([F1technical](https://f1technical.net/features/10696)). **[débattu]** : le détail dépend de la voiture ; essayer par paires.
+- Trop ferme : la roue ne suit plus la route ; trop souple : la caisse rebondit. Les régler **après** ressorts et barres.
+
+### Carrossage, pincement, chasse
+
+| Réglage | Dans ce sens | Effet |
+|---|---|---|
+| Carrossage | Plus négatif | Mieux en virage jusqu'à un point ; moins bien au freinage et à l'accélération ; intérieur plus chaud |
+| Pincement avant | Ouvert | Mise en virage plus vive, moins stable en ligne ; use et freine un peu |
+| Pincement arrière | Fermé (vers l'intérieur) | Arrière plus stable, surtout à l'accélération |
+| Pincement arrière | Ouvert | Presque toujours à éviter |
+| Chasse | Plus | Volant plus lourd et plus d'autocentrage, carrossage qui aide quand on braque |
+
+([VRS, carrossage et pincement](https://virtualracingschool.com/academy/iracing-career-guide/setups/camber-toe/)) **[admis]**
+
+### Différentiel
+
+- **Blocage au lever** (coast) : plus fort, plus stable, plus de sous-virage à l'entrée. **À l'accélération** (power) : plus fort, meilleure motricité, sous-virage au début puis survirage possible quand les deux roues patinent ensemble ([learnsetup](https://learnsetup.gitbook.io/learn-car-setup-for-iracing/setup-changes/differentials)). **Précharge** : blocage minimal présent partout, surtout sensible dans la transition. **[admis]**
+- **Rampes** : l'angle fixe le blocage pour l'accélération et la décélération séparément ; le nombre de disques multiplie l'ensemble ([VRS](https://virtualracingschool.com/academy/tag/diff/)). Le sens des chiffres (45° ou 85° plus bloquant) change d'une fiche à l'autre : le vérifier.
+- **Survirage à l'accélération** : avec une seule roue qui patine, bloquer plus ; avec les deux ensemble, bloquer moins.
+
+### Freins
+
+- Vers l'avant : plus stable, bloque l'avant, tourne moins. Vers l'arrière : pivote, risque de tête-à-queue. **[établi]** Souvent réglable en roulant, pour suivre l'essence qui baisse et l'usure ; sous la pluie, le transfert est plus faible : reculer un peu. **[admis]**
+- Conduits de refroidissement : juste assez ; trop ouverts, ils coûtent de l'appui ou de la traînée et laissent les freins froids.
+- Dureté de pédale, taille des maîtres-cylindres : dosage, pas efficacité maximale.
+
+### Ailerons et appui
+
+- Arrière plus fort : stable, plus de traînée. Avant plus fort : moins de sous-virage rapide, presque rien en virage lent. **[établi]**
+- **Choisir le niveau** au chrono sur le tour entier, puis vérifier qu'on peut dépasser et se défendre. En course, un peu moins de traînée qu'en qualification se défend mieux.
+- Changer l'arrière oblige à rééquilibrer l'avant. Un réglage qui change la hauteur change aussi l'appui.
+
+### Rapports de boîte
+
+- **Dernier rapport** : atteindre le régime maximal utile au bout de la plus longue ligne droite, avec une marge pour l'aspiration.
+- **Premier utile** : le plus long qui sort bien du virage le plus lent. **Entre les deux** : écarts de régime décroissants vers le haut. **[admis]**
+- Éviter un passage de rapport au milieu d'un virage rapide.
+
+### Aides et électronique
+
+Antipatinage, ABS, cartographies, énergie : [voitures.md](voitures.md#4-abs-et-antipatinage).
+
+## 6. Ordre de travail d'un réglage complet
+
+1. Réglage de base du constructeur ou d'un pilote rapide.
+2. Pressions à chaud.
+3. Niveau d'appui et hauteurs.
+4. Rapports.
+5. Équilibre au milieu : ressorts, barres.
+6. Freinage : répartition ; sortie : différentiel.
+7. Transitions : amortisseurs, pincement.
+8. Vérification sur un relais entier, plein d'essence, puis en trafic.
+
+**[admis]** L'ordre va de ce qui change tout vers ce qui affine.
+
+## 7. Selon le circuit et la course
+
+| Contexte | Tendance |
+|---|---|
+| Longues lignes droites | Moins d'appui, rapports longs |
+| Lent et serré | Appui maximal, souplesse, motricité, rapports courts |
+| Bosselé, vibreurs | Souple, plus haut |
+| Lisse et rapide | Bas et ferme |
+| Qualification | Vif, peu d'essence |
+| Course | Un peu de sous-virage de sécurité, tenue des pneus en fin de relais |
+| Relais long | Prévoir la dérive de l'équilibre : l'essence et l'usure le déplacent ; garder un réglage en roulant de réserve |
+| Équipe | Compromis que tous savent conduire |
+
+## 8. Erreurs fréquentes
+
+- Changer trois choses à la fois ; juger sur un tour ; copier un réglage d'une autre version du jeu ou de la voiture ; corriger un pilotage ; masquer un défaut par un autre ; chercher le réglage avant de connaître le circuit.
+- Croire qu'un tableau comme celui du § 4 est une loi : il donne le **premier essai**, pas la réponse.
+
+## Sources
+
+VRS : [barres](https://virtualracingschool.com/academy/iracing-career-guide/setups/arb-basics/), [hauteurs](https://virtualracingschool.com/academy/iracing-career-guide/setups/ride-heights/), [carrossage et pincement](https://virtualracingschool.com/academy/iracing-career-guide/setups/camber-toe/), [ressorts](https://virtualracingschool.com/academy/iracing-career-guide/setups/spring-rates-formula-renault-2-0/), [pressions](https://virtualracingschool.com/academy/iracing-career-guide/setups/tyre-pressures-basics/), [différentiel](https://virtualracingschool.com/academy/tag/diff/). [HP Academy](https://www.hpacademy.com/courses/suspension-tuning-and-optimization/lateral-load-transfer-basics-total-lateral-load-transfer-distribution-and-tuning), [learnsetup](https://learnsetup.gitbook.io/learn-car-setup-for-iracing/setup-changes/differentials), [F1technical, amortisseurs](https://f1technical.net/features/10696), [iRacing, amortisseurs](https://www.iracing.com/commodores-garage-22-shocks/), [guide Skip Barber 2011](https://ir-core-sites.iracing.com/members/pdfs/Skippy_Tuning_Guide_2011_S3_080311.pdf), [Autosport](https://www.autosport.com/f1/news/149806/how-do-you-set-up-a-racing-car), [Wikipédia](https://en.wikipedia.org/wiki/Car_setup).

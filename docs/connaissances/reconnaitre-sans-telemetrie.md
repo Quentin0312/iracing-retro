@@ -1,12 +1,10 @@
 # Reconnaître une technique sans télémétrie
 
-Lire cette page pour estimer le pilotage d'une voiture dont on n'a **pas les pédales** : un autre pilote dans un replay, à partir de la position, du volant, du rapport, du son et de l'image. Les techniques elles-mêmes sont dans [technique-pilotage.md](technique-pilotage.md). Ce que le replay donne exactement : [format-trace.md](../format-trace.md).
+Estimer le pilotage d'une voiture dont on n'a **pas les pédales** : un autre pilote dans un replay, une vidéo embarquée, une retransmission. On part de la position, du volant, du rapport, du son et de l'image. Les techniques elles-mêmes sont dans [technique-pilotage.md](technique-pilotage.md), la lecture quand on a tout dans [telemetrie.md](telemetrie.md).
 
-Presque tout ici est **[déduit]** : des calculs d'ordre de grandeur pour une FF1600, avec leurs hypothèses, destinés à orienter la recherche. **Ils sont à vérifier sur une course dont on a la télémétrie.** Échelle de certitude : [README](README.md#degrés-de-certitude).
+Presque tout ici est **[déduit]** : des calculs d'ordre de grandeur, avec leurs hypothèses, destinés à orienter la recherche. **Ils sont à vérifier sur une voiture dont on a la télémétrie.** Échelle de certitude : [README](README.md#degrés-de-certitude).
 
-**Données nécessaires** : cette page suppose une relecture du replay en vitesse normale (x1) qui enregistre position, volant et rapport à chaque image. **Les fichiers gardés aujourd'hui ne suffisent pas** : la trace est lue en x16 (une valeur toutes les 0,27 s environ), sans volant ni rapport des autres, et le `lap_pct` de `telemetrie.json.gz` est arrondi à 5 décimales, soit 4 cm : trop grossier pour en tirer une accélération fine. Le régime d'un autre pilote (`CarIdxRPM`) est figé : il ne vient que du son.
-
-Hypothèses des calculs : 82 kW au moteur, 88 % à la roue, 490 kg avec pilote et essence, surface de traînée 0,55 m², adhérence 1,3 g, roulement 1,8 %. Une erreur de 20 % sur l'une d'elles ne change pas les conclusions.
+**Voiture d'exemple des calculs** : monoplace école sans appui (Formula Ford), 82 kW au moteur, 88 % à la roue, 490 kg avec pilote et essence, surface de traînée 0,55 m², adhérence 1,3 g, roulement 1,8 %. C'est un cas favorable : sans appui ni aide, les effets se séparent bien. Pour une autre voiture, refaire le calcul avec ses valeurs ([voitures.md](voitures.md#3-ordres-de-grandeur-comparés)) ; ce qui change est dit au fil du texte.
 
 ## Ce que chaque donnée peut prouver
 
@@ -34,15 +32,17 @@ Une voiture ralentit même pied levé. Ordres de grandeur :
 | Pente | 0,01 g par pour-cent |
 | **Total plausible en plein virage, pied levé** | **environ 0,2 à 0,35 g** |
 
+**Selon la voiture** : l'air compte plus avec de l'appui (une F3 perd 0,28 g pied levé à 200 km/h, frein moteur non compté) ; un hybride ou un électrique qui récupère au lever ralentit bien davantage.
+
 Conséquences :
-- Une décélération en virage **sous 0,3 g environ ne prouve pas le frein**. C'est l'explication la plus probable des freinages finis en ligne pris pour du trail braking.
+- Une décélération en virage **sous 0,3 g environ ne prouve pas le frein** dans cet exemple. Des freinages finis en ligne passent ainsi facilement pour du trail braking.
 - Les derniers 10 à 20 % de pression d'un trail braking (0,1 à 0,25 g) se perdent dans ce bruit : la **fin** du frein lue sur la position est floue par nature. Mieux vaut chercher la rupture de pente que le passage par zéro.
 - Le seuil se mesure sur la voiture : décélération en virage quand on sait que le frein est relâché, par tranche de vitesse et de force latérale.
 - Meilleur test du trail braking : au moment où le volant atteint, disons, la moitié de son maximum, la décélération est-elle nettement au-dessus de celle d'une voiture pied levé au même endroit ?
 
 ## La fausse accélération due à la trajectoire
 
-La position est mesurée **le long du circuit**, sur sa ligne de référence (hypothèse à vérifier pour iRacing). Une voiture à l'intérieur avance plus vite sur cette ligne que sa vitesse réelle, une voiture à l'extérieur moins vite : facteur 1 / (1 − décalage / rayon).
+La position est mesurée **le long du circuit**, sur sa ligne de référence (à vérifier pour chaque source). Une voiture à l'intérieur avance plus vite sur cette ligne que sa vitesse réelle, une voiture à l'extérieur moins vite : facteur 1 / (1 − décalage / rayon).
 
 | Virage | La voiture traverse | En | Fausse variation de vitesse | Fausse accélération |
 |---|---|---|---|---|
@@ -55,13 +55,13 @@ La position est mesurée **le long du circuit**, sur sa ligne de référence (hy
 Parades :
 - Comparer au même endroit entre pilotes ou entre tours : la trajectoire étant presque la même, l'erreur s'annule en grande partie. Les trajectoires de pilotes varient le moins au plus fort de la courbure ([Kegelman](https://ddl.stanford.edu/publications/journal/insights-vehicle-trajectories-handling-limits-analysing-open-data-race-car)).
 - Séparer par la durée : l'effet de trajectoire est lent (1 à 2 s), un geste d'accélérateur plus rapide (0,1 à 0,5 s, visible à partir de 0,2 à 0,3 s).
-- Corriger avec la ligne de ma voiture (latitude et longitude du `.ibt`) prise comme ligne type du virage.
+- Corriger avec une ligne type du virage, prise d'une voiture dont on connaît la position en plan.
 
 ## Finesse de la position
 
 Bruit d'accélération d'une régression du second degré sur toutes les images (60 par seconde) d'une fenêtre : **[déduit]**
 
-| Durée totale de la fenêtre | Position à 2 mm près | Position à 12 mm près (arrondi de `lap_pct`) |
+| Durée totale de la fenêtre | Position à 2 mm près | Position à 12 mm près |
 |---|---|---|
 | 0,1 s | 0,16 g | 1 g |
 | 0,15 s | 0,06 g | 0,4 g |
@@ -84,9 +84,10 @@ Il faut donc environ 0,3 s de données fines pour voir sûrement une variation d
 
 - **Lever complet** : franc, visible à toutes les vitesses s'il dure 0,2 s ou plus.
 - **Lever partiel ou hésitation de 15 points** : à la limite sur la position seule, d'où l'intérêt du son.
-- **Le couple n'est pas proportionnel à la pédale** : sur un moteur atmosphérique, l'essentiel du couple est souvent déjà là à mi-ouverture, surtout à bas régime. Passer de 100 à 85 % peut ne presque rien changer à l'accélération : ce geste serait alors **invisible par la physique**, seulement lisible dans le son, et sans coût en temps. À vérifier sur `rpm`, `throttle` et l'accélération du `.ibt`.
+- **Le couple n'est pas proportionnel à la pédale** : sur un moteur atmosphérique, l'essentiel du couple est souvent déjà là à mi-ouverture, surtout à bas régime. Passer de 100 à 85 % peut ne presque rien changer à l'accélération : ce geste serait alors **invisible par la physique**, seulement lisible dans le son, et sans coût en temps.
 - **Distinguer franche et hésitante** : ne pas chercher la forme de la pédale, mais un **creux d'accélération suivi d'une remontée**, après avoir retiré l'accélération habituelle au même endroit. Une montée lente sans creux est une reprise franche ou progressive.
-- Exclure 0,2 à 0,3 s autour de chaque changement de rapport (`CarIdxGear`).
+- Exclure 0,2 à 0,3 s autour de chaque changement de rapport.
+- **Selon la voiture** : plus elle est puissante, plus l'écart est grand (GT3 à 160 km/h : 0,57 g entre pleine charge et pied levé) et plus un lever partiel se voit ; l'antipatinage et la suralimentation brouillent en revanche le lien entre pédale et accélération.
 
 ## Le son du moteur
 
@@ -99,10 +100,10 @@ Il faut donc environ 0,3 s de données fines pour voir sûrement une variation d
 
 ## Le son des pneus
 
-- Un pneu fait du bruit quand ses pavés accrochent et lâchent en alternance ; il change à l'approche, à la limite et au-delà ([Bentley](https://speedsecrets.com/q-how-can-i-use-tire-noise-to-learn-to-drive-faster-at-the-limit/)). Un pneu à sculptures, comme celui de la FF1600, s'entend plus qu'un slick. **[admis]**
+- Un pneu fait du bruit quand ses pavés accrochent et lâchent en alternance ; il change à l'approche, à la limite et au-delà ([Bentley](https://speedsecrets.com/q-how-can-i-use-tire-noise-to-learn-to-drive-faster-at-the-limit/)). Un pneu à sculptures s'entend plus qu'un slick. **[admis]**
 - Le crissement prouve une forte dérive, **pas** quelle extrémité glisse. Pour trancher : volant et rotation.
 - Crissement tenu une seconde ou plus, volant stable : bon candidat pour la **glisse des quatre roues**. Crissement bref avec volant qui se réduit : survirage. Crissement qui grandit avec le volant : sous-virage. Crissement en ligne au freinage : pneu près du blocage.
-- iRacing calcule ce son à partir de son modèle : son seuil exact est à étalonner sur ma voiture, où la dérive est connue.
+- Dans un simulateur, ce son est calculé par le jeu : son seuil exact est à étalonner sur une voiture dont la dérive est connue.
 
 ## L'image : mesurer la dérive
 
@@ -139,6 +140,28 @@ Conseils de méthode :
 
 ## Autres signes d'une technique
 
-- Le volant d'un autre pilote est grossier (pas de 0,47° au centre, plus gros quand le volant tourne, environ 28 changements par seconde, voir [format-trace.md](../format-trace.md)) : les petites corrections disparaissent, le contre-braquage franc reste.
-- Volant habituel par virage : à construire avec **les autres tours de ce pilote**, pas avec les miens ; deux pilotes ont des lignes différentes.
+- Le volant d'un autre pilote est souvent transmis avec peu de finesse, en ligne comme à la télévision : les petites corrections disparaissent, le contre-braquage franc reste. Mesurer le pas et la cadence avant de compter des corrections.
+- Volant habituel par virage : à construire avec **les autres tours de ce pilote**, pas avec ceux d'un autre ; deux pilotes ont des lignes différentes.
 - Un écart de vitesse mini de 1 km/h à 80 km/h demande environ 2,5 % d'adhérence ou de rayon en plus : souvent une trajectoire différente, pas un geste différent.
+
+## En vidéo seule, à l'œil
+
+Quand il n'y a rien à calculer, une vidéo embarquée dit déjà beaucoup.
+
+| Regarder | Pour savoir |
+|---|---|
+| Repère au sol au moment où le nez plonge | Point de freinage |
+| Nez qui remonte avant ou pendant le braquage | Fin du frein, trail braking |
+| Mains : vitesse du braquage, nombre de corrections | Entrée, glisse |
+| Mains qui se rouvrent | Début réel de la sortie |
+| Son : première reprise, puis pleine charge tenue | Hésitation ou non |
+| Distance au vibreur à la corde et à la sortie | Largeur utilisée |
+| Deux vidéos lancées ensemble à l'entrée du virage | Où l'écart naît |
+
+- Comparer **les deux mêmes images** (même repère au sol), pas les deux mêmes instants.
+- Une caméra à grand angle exagère la vitesse et écarte les bords ; une vidéo à 30 images par seconde date un geste à 0,03 s près au mieux.
+- Une vidéo publiée est un tour choisi : elle montre le possible, pas l'habitude.
+
+## Sources
+
+[Kegelman, Stanford](https://ddl.stanford.edu/publications/journal/insights-vehicle-trajectories-handling-limits-analysing-open-data-race-car), [Bentley, bruit des pneus](https://speedsecrets.com/q-how-can-i-use-tire-noise-to-learn-to-drive-faster-at-the-limit/), [Padoue 2024, dérive par caméra](https://research.unipd.it/retrieve/066d407a-d5c8-4a24-94ca-4e52956113c2/Serena2024real.pdf). Le reste est calculé.

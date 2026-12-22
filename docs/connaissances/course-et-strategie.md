@@ -1,10 +1,10 @@
 # Course et stratégie
 
-Lire cette page pour définir, détecter ou expliquer ce qui se passe **entre les voitures** : dépassement, défense, bataille, pression, aspiration, air libre, départ, arrêt, dégâts. Le geste de pilotage lui-même est dans [technique-pilotage.md](technique-pilotage.md), le règlement et les points d'incident dans [regles-iracing.md](regles-iracing.md).
+Ce qui se passe **entre les voitures** et sur la durée : écarts, aspiration, dépassement, défense, départ, rythme, essence, pneus, arrêts, neutralisations. Le geste de pilotage est dans [technique-pilotage.md](technique-pilotage.md) ; le droit à l'espace dans [reglement-et-drapeaux.md](reglement-et-drapeaux.md) ; ovale, endurance et multiclasse dans [disciplines.md](disciplines.md).
 
-Certitude : **[établi]**, **[admis]**, **[débattu]**, **[déduit]**, **[projet]**, voir [README](README.md#degrés-de-certitude). Voiture par défaut : FF1600, course courte, sans arrêt obligatoire.
+Certitude : **[établi]**, **[admis]**, **[débattu]**, **[déduit]**, voir [README](README.md#degrés-de-certitude).
 
-Sommaire : [1. Mesurer un écart](#1-mesurer-un-écart) · [2. Aspiration et air sale](#2-aspiration-et-air-sale) · [3. Dépasser](#3-dépasser) · [4. Se défendre](#4-se-défendre) · [5. Pression, bataille, train](#5-pression-bataille-train) · [6. Départ et premier tour](#6-départ-et-premier-tour) · [7. Rythme et gestion](#7-rythme-et-gestion) · [8. Arrêts](#8-arrêts) · [9. Erreur, contact, dégâts](#9-erreur-contact-dégâts) · [10. Tableau des confusions](#10-tableau-des-confusions) · [11. Dans l'appli](#11-dans-lappli)
+Sommaire : [1. Mesurer un écart](#1-mesurer-un-écart) · [2. Aspiration et air sale](#2-aspiration-et-air-sale) · [3. Dépasser](#3-dépasser) · [4. Se défendre](#4-se-défendre) · [5. Pression, bataille, train](#5-pression-bataille-train) · [6. Départ et premier tour](#6-départ-et-premier-tour) · [7. Rythme et gestion](#7-rythme-et-gestion) · [8. Arrêts](#8-arrêts) · [9. Neutralisations](#9-neutralisations) · [10. Erreur, contact, dégâts](#10-erreur-contact-dégâts) · [11. Tableau des confusions](#11-tableau-des-confusions) · [Sources](#sources)
 
 ## 1. Mesurer un écart
 
@@ -20,7 +20,7 @@ Sommaire : [1. Mesurer un écart](#1-mesurer-un-écart) · [2. Aspiration et air
 
 (arithmétique ; longueur de 4 m prise comme ordre de grandeur) **[déduit]**
 
-Conséquence : deux voitures se chevauchent dès que leur écart est plus petit qu'une longueur, soit 0,1 s à 150 km/h mais 0,24 s à 60 km/h. **Un seuil fixe de 0,1 s voit bien le côte à côte en ligne droite et en manque une partie dans les virages lents** : l'appli le juge donc en mètres.
+Conséquence : deux voitures se chevauchent dès que leur écart est plus petit qu'une longueur, soit 0,1 s à 150 km/h mais 0,24 s à 60 km/h. Le côte à côte se mesure donc en mètres ; un seuil en secondes en manque une partie dans les virages lents.
 
 L'accordéon : au freinage, l'écart en mètres fond alors que l'écart en secondes ne bouge pas. Se rapprocher en mètres dans un virage lent n'est donc pas « revenir » sur quelqu'un.
 
@@ -29,32 +29,38 @@ L'accordéon : au freinage, l'écart en mètres fond alors que l'écart en secon
 ### Aspiration (draft, tow, slipstream)
 
 - **Définition** : derrière une voiture, l'air est déjà en mouvement ; la traînée baisse, on roule plus vite à puissance égale. La voiture de devant y gagne aussi un peu ([Wikipédia](https://en.wikipedia.org/wiki/Drafting_(aerodynamics))). **[établi]**
-- **Grandeur mesurée** : pour une F1 de 2019 simulée à environ 3,5 m, −22 % de traînée derrière, −8 % devant, mais aussi −53 % d'appui derrière ([SimScale](https://www.simscale.com/blog/drafting-slipstreaming-in-racing/)). **[admis]** : une seule simulation, **pas transposable** en chiffres à une FF1600.
-- **Pour une FF1600** : aucune mesure publiée trouvée. Calcul avec les hypothèses de [reconnaitre-sans-telemetrie.md](reconnaitre-sans-telemetrie.md) (sortie de virage à 108 km/h) : **[déduit]**
+- **Grandeur mesurée** : pour une F1 de 2019 simulée à environ 3,5 m, −22 % de traînée derrière, −8 % devant, mais aussi −53 % d'appui derrière ([SimScale](https://www.simscale.com/blog/drafting-slipstreaming-in-racing/)). **[admis]** : une seule simulation, pas transposable en chiffres à une autre voiture.
+- **Selon la voiture**, gain calculé pour une traînée réduite de 20 % tout au long de 600 m, sortie de virage à 108 km/h (hypothèses dans [voitures.md](voitures.md#3-ordres-de-grandeur-comparés)) : **[déduit]**
 
-| Ligne droite | Traînée −10 % | −20 % | −30 % |
-|---|---|---|---|
-| 300 m | 0,04 s, +2 km/h | 0,08 s, +4 km/h | 0,12 s, +6 km/h |
-| 600 m | 0,12 s, +3 km/h | 0,25 s, +7 km/h | 0,37 s, +11 km/h |
-| 900 m | 0,23 s, +5 km/h | 0,47 s, +10 km/h | 0,71 s, +15 km/h |
+| Voiture | Gain de temps | Gain en bout de ligne droite |
+|---|---|---|
+| Formula Ford | 0,25 s | 7 km/h |
+| F3 | 0,21 s | 10 km/h |
+| Coupé de tourisme léger | 0,15 s | 4 km/h |
+| GT3 | 0,13 s | 6 km/h |
+
+L'aspiration compte le plus quand l'air prend une grande part de la puissance : voiture légère et peu puissante, ou très grande vitesse. L'effet croît vite avec la longueur : en Formula Ford, 0,08 s sur 300 m et 0,47 s sur 900 m.
 
 Ces gains supposent la réduction tenue sur toute la ligne droite, ce qui demande de suivre de près : c'est un maximum, pas une mesure. L'aspiration **peut** ainsi valoir quelques dixièmes par tour, autant que l'écart de niveau que l'on cherche à mesurer. Un meilleur tour fait dans l'aspiration n'est pas une preuve de rythme.
 
-- **Jusqu'où** : l'effet diminue avec la distance, sans limite nette. Pas de distance sourcée pour cette voiture : ne pas écrire qu'il s'arrête à une seconde.
+- **Jusqu'où** : l'effet diminue avec la distance, sans limite nette, et porte plus loin derrière une voiture à forte traînée.
 - **Slingshot** : rester dans le sillage, puis se décaler au dernier moment avec la vitesse accumulée. L'élan se perd vite une fois sorti. **[admis]**
-- **Mener n'est pas toujours un avantage** : dans les pelotons de FF1600, la place recherchée au début du dernier tour était la deuxième ou la troisième ([un spécialiste des années 1970](https://formulascout.com/jim-walsh-the-unassuming-master-of-slipstreaming-in-1970s-ff1600/127934)). **[admis]** Une place perdue en ligne droite dans un peloton n'est donc pas forcément une erreur.
+- **Mener n'est pas toujours un avantage** : dans les pelotons de Formula Ford, la place recherchée au début du dernier tour était la deuxième ou la troisième ([un spécialiste des années 1970](https://formulascout.com/jim-walsh-the-unassuming-master-of-slipstreaming-in-1970s-ff1600/127934)). **[admis]** Une place perdue en ligne droite dans un peloton n'est donc pas forcément une erreur.
 - **Casser l'aspiration** : le même pilote gagnait en creusant l'écart dès le premier virage. Deux voitures qui se battent perdent du temps toutes les deux ; coopérer jusqu'aux derniers tours en fait gagner aux deux. **[admis]**
 
 ### Air sale
 
 - Avec de l'appui, suivre de près fait perdre de l'adhérence, surtout à l'avant : sous-virage, pneus qui chauffent, freins moins refroidis. **[établi]**
-- Sans ailerons, l'effet est faible et les voitures peuvent se suivre de près en virage ([article iRacing sur la FF1600](https://www.iracing.com/?p=265113)). **[admis]**
-- **Selon la voiture** : « suivre coûte du temps en virage » est vrai en monoplace à appui ou en GT3, presque faux en FF1600. En FF1600, on perd du temps derrière quelqu'un parce qu'on ne peut pas prendre sa ligne ou sa vitesse, pas à cause de l'air.
+- Sans ailerons, l'effet est faible et les voitures peuvent se suivre de près en virage ([exemple de la Formula Ford](https://www.iracing.com/?p=265113)). **[admis]**
+- **Selon la voiture** : « suivre coûte du temps en virage » est vrai en monoplace à appui, un peu moins en GT, presque faux sans ailerons, où l'on perd du temps parce qu'on ne peut pas prendre sa ligne ou sa vitesse.
+- **Avec l'effet de sol** (fond de voiture profilé), une part de l'appui vient de sous la voiture et souffre moins du sillage que des ailerons ; c'était le but des F1 de 2022. À 20 m derrière, une F1 gardait 65 % de l'appui de la voiture de devant en 2019, 95 % avec le règlement de 2022 à ses débuts, 80 % en 2025 ([The Race](https://www.the-race.com/formula-1/exclusive-new-data-f1-aero-losses-ruining-close-racing), calculs de la FIA en ligne droite). **[admis]**
+- **Conséquences** : pneus avant qui surchauffent à suivre trop longtemps ; il vaut mieux attaquer vite ou se laisser glisser à une ou deux secondes pour refroidir, puis revenir. **[admis]**
+- **Aides au dépassement** : aileron mobile (DRS), surplus de puissance (push-to-pass), énergie électrique. Chacune a sa règle de déclenchement ; la meilleure utilisation est à la sortie du virage, quand la vitesse est encore basse, pour la puissance, et à pleine vitesse pour l'aileron. **[déduit]**
 
 ### Air libre
 
 - **Notion** : un tour où aucune voiture n'a gêné ni aidé. C'est la condition pour juger le rythme pur.
-- **Seuil de l'appli** : aucune voiture à moins de 1 s. **[projet]** À 150 km/h, 1 s fait 42 m : une aspiration légère peut subsister au-delà. Le seuil protège bien de la gêne, moins bien du bénéfice de l'aspiration.
+- **Quel écart ?** Pas de valeur universelle. Une seconde protège bien de la gêne en virage lent, moins du bénéfice de l'aspiration : à 150 km/h, 1 s fait 42 m, une aspiration légère peut subsister. Avec beaucoup d'appui, deux à trois secondes sont plus sûres. **[déduit]**
 
 ## 3. Dépasser
 
@@ -76,61 +82,105 @@ Ces gains supposent la réduction tenue sur toute la ligne droite, ce qui demand
 
 ### Quand un dépassement est-il fait ?
 
-- Pas de définition universelle. En F1, selon un guide de 2022, l'attaquant à l'intérieur a droit à l'espace si sa roue avant est devant la roue arrière de l'autre ; à l'extérieur, il doit être côte à côte ([Motorsport.com](https://www.motorsport.com/f1/news/insiders-guide-rules-of-overtaking/7427184/)) ; ces consignes changent souvent. **[admis]** iRacing n'écrit rien d'aussi précis (voir [regles-iracing.md](regles-iracing.md)). **[établi]**
-- Dans l'appli, un dépassement doit tenir 2 s, avec un écart d'au plus 3 s autour du croisement. **[projet]** Un repassage au bout de 3 s donne donc deux dépassements ; un croisement repris en 1,5 s n'en donne aucun, alors que c'est un beau moment : `side_by_side` le note dans `events.json`, mais aucune page ne le montre.
+- Pas de définition universelle. Le classement officiel ne compte que les passages à la ligne ou aux points de chronométrage ; un pilote compte la place prise **et gardée** jusqu'au virage suivant. **[déduit]**
+- Le droit à l'espace pendant la manœuvre est une autre question, traitée par le règlement : [reglement-et-drapeaux.md](reglement-et-drapeaux.md#qui-a-droit-à-lespace-).
+- **Statistiques** : dire ce qu'on compte. Un repassage immédiat, une place prise au départ, un tour pris à un retardataire ou une place gagnée aux stands ne se mélangent pas.
 - **Ne sont pas des dépassements** au sens du pilote : passer une voiture en perdition, arrêtée, au stand, retardataire ou qui s'écarte.
 
 ## 4. Se défendre
 
-- **Ligne défensive** : se placer à l'intérieur tôt, avant que l'autre se décale, pour lui laisser l'extérieur. Permise si elle est choisie avant, interdite si elle **répond** au mouvement de l'autre : c'est la définition iRacing du blocage (blocking), article 8.1.1.3. **[établi]** La règle du « un seul mouvement » vient de la F1 et d'autres championnats, pas du code iRacing. **[établi]**
+- **Ligne défensive** : se placer à l'intérieur tôt, avant que l'autre se décale, pour lui laisser l'extérieur. Permise si elle est choisie avant ; ce qui est interdit dépend du règlement : plus d'un changement de direction pour la FIA, changer de ligne **en réponse** au poursuivant pour iRacing ([regles-iracing.md](regles-iracing.md#comportement-en-piste)). **[établi]**
 - **Coût** : entrer à l'intérieur impose un rayon plus petit, donc une vitesse mini plus basse et une sortie plus lente. Défendre fait perdre du temps par nature. **[admis]**
 - **Bonne défense** : placer la voiture, freiner au plus tard sur la ligne intérieure, ralentir assez pour une corde tardive qui empêche le croisement.
 - **Mauvaise défense** : regarder ses rétroviseurs, freiner trop tard, sortir large et se faire repasser.
 - **Céder** : laisser passer un pilote nettement plus rapide coûte moins que se battre à chaque virage, sauf en fin de course. **[admis]**
 
-**Reconnaître une défense** : un voisin tout près derrière **et** un passage différent de l'habitude (entrée plus lente, temps perdu). Le signe vraiment caractéristique est le **placement latéral** à l'entrée, invisible sans latitude et longitude. Avec le `.ibt`, l'écart latéral à ma ligne habituelle à l'entrée du virage est le meilleur discriminant à ajouter. **[déduit]**
+**Reconnaître une défense** : un voisin tout près derrière **et** un passage différent de l'habitude (entrée plus lente, temps perdu). Le signe vraiment caractéristique est le **placement latéral** à l'entrée, mesurable par l'écart latéral à la ligne habituelle du pilote à l'entrée du virage. Sans position latérale, une défense se suppose, elle ne se prouve pas. **[déduit]**
 
 ## 5. Pression, bataille, train
 
-- **Pression** : être assez près pour que l'autre pense à vous. Elle provoque des erreurs, mais aucune mesure solide du seuil n'a été trouvée. Moins de 1 s pendant la moitié du tour est un choix raisonnable de l'appli. **[projet]**
-- **Bataille** : deux voitures qui se disputent une place, durée et incertitude comprises. Seuil de l'appli : au plus 1 s pendant au moins 10 s. **[projet]** Rouler 5 tours à 0,9 s sans rien tenter remplit ce critère sans être une bataille pour le pilote ; l'intensité vient des croisements, du côte à côte et de l'écart minimum.
+- **Pression** : être assez près pour que l'autre pense à vous. Elle provoque des erreurs, mais aucune mesure solide d'un seuil n'a été trouvée. L'usage parle de pression sous une seconde environ. **[admis]**
+- **Bataille** : deux voitures qui se disputent une place, durée et incertitude comprises. L'écart ne suffit pas : rouler cinq tours à 0,9 s sans rien tenter n'est pas une bataille pour le pilote. L'intensité vient des croisements, du côte à côte, des feintes et de l'écart minimum. **[déduit]**
 - **Train** : file de voitures à moins d'une seconde. Celui du milieu presse et est pressé. Le chrono y est celui de la voiture de tête, plus l'aspiration.
 - **Suivre sans attaquer** : se tenir à 0,5–1 s pour observer, économiser ou attendre une faute est un choix. Ne pas le présenter comme un manque.
 
 ## 6. Départ et premier tour
 
-- **Procédure iRacing** : départ arrêté surtout sur circuit routier (quatre feux rouges, puis vert, article 6.8.1) ; départ lancé surtout sur ovale (6.8.2). Tout mouvement avant le vert peut être un départ anticipé (6.8.1.3). **[établi]**
+- **Procédures** : arrêté (F1, monoplaces, tourisme) ou lancé (GT, endurance, ovale) ; déroulement et sanctions dans [reglement-et-drapeaux.md](reglement-et-drapeaux.md#déroulement-dun-week-end). iRacing : quatre feux rouges puis vert à l'arrêt (article 6.8.1 de son code). **[établi]**
 - **Départ arrêté** : embrayage au point de patinage, relâché progressivement, régime stable, puis pleine charge quand les roues accrochent. Trop vite : patinage ou calage ; trop lentement : du temps perdu ([BoxThisLap](https://boxthislap.org/learn-how-to-get-the-most-out-of-the-toyota-gr86-in-iracing-with-these-tips-for-standing-starts/)). **[admis]**
 - **Premier virage** : l'endroit où l'on perd le plus souvent sa course ([Speed Secrets](https://windingroad.com/?p=467)). **[admis]** Y freiner plus tôt que d'habitude est normal : pneus froids, voitures devant qui freinent plus tôt, visibilité réduite. **[déduit]**
-- **Le premier tour ne se compare pas** : départ arrêté, trafic, pneus froids. Il est exclu du « tour propre ». **[projet]**, conforme à la pratique.
+- **Départ lancé** : garder l'écart demandé, être au bon rapport et au bon régime avant le signal, anticiper l'accélération du meneur sans la devancer. Celui qui mène choisit le moment dans la zone prévue. **[admis]**
+- **Choisir sa file** : l'intérieur protège mais se coince au premier virage ; l'extérieur garde de l'élan mais peut être poussé dehors. Regarder deux voitures devant, pas le pare-chocs de la première. **[admis]**
+- **Le premier tour ne se compare pas** : départ arrêté, trafic, pneus froids. **[admis]**
 - **Bon départ** : à juger sur les places gagnées ou perdues **à l'entrée du premier virage** et **à la fin du premier tour**, séparément. Les places gagnées par un accident devant ne disent rien du départ.
 
 ## 7. Rythme et gestion
 
 - **Rythme** : le temps au tour tenu dans la durée, à distinguer du meilleur tour. En course, un pilote régulier un peu plus lent bat souvent un pilote rapide qui se trompe. **[admis]**
-- **Tours de fin de relais** : l'essence en moins accélère la voiture, l'usure la ralentit. En FF1600 sur 12 à 20 minutes ([formats de course](https://coachdaveacademy.com/tutorials/iracing-guide-ray-ff1600)), l'essence brûlée se compte en quelques kilos : effet faible devant l'aspiration et le trafic. **[déduit]**
-- **Gestion des pneus** : moins glisser en début de relais pour garder du rythme à la fin. Peu utile dans une course courte. **[admis]**
-- **Économie d'essence** : lever avant le freinage (lift and coast). Dans les données : lever long en fin de ligne droite, répété au même endroit sur plusieurs tours, sans voiture devant. Inutile en FF1600 en sprint.
+- **Tours de fin de relais** : l'essence en moins accélère la voiture, l'usure la ralentit. Le signe du total dépend de la voiture : pneu résistant et gros réservoir, les chronos baissent ; pneu fragile, ils montent. Dans un sprint de 20 minutes en voiture école, l'essence brûlée se compte en quelques kilos. **[déduit]**
+- **Gestion des pneus** : moins glisser, freiner sans pic, rouvrir le volant avant d'accélérer, ménager le pneu le plus chargé (souvent l'avant ou l'arrière extérieur du côté des virages rapides), surtout dans les premiers tours, quand une surchauffe marque le pneu pour tout le relais. Peu utile dans une course courte. **[admis]**
+- **Trafic et position** : dépenser ses pneus pour passer devant un groupe lent peut valoir plus que les garder dans son sillage.
 - **Prise de risque** : tenter en début de course laisse le temps de se faire reprendre ; tard, l'autre n'a plus le temps de répondre, mais une faute ne se rattrape pas.
-- **Finir est une stratégie** : en iRacing, un incident coûte à la fois des places, de l'iRating et du Safety Rating.
+- **Finir est une stratégie** : un incident coûte plusieurs places d'un coup, une bonne manœuvre n'en rapporte qu'une.
+- **Risque et championnat** : le leader au classement assure, celui qui poursuit tente. Le même dépassement n'a pas la même valeur pour les deux.
 
 ## 8. Arrêts
 
-Peu utile pour les courses de FF1600 sans arrêt ; à lire pour les courses à relais.
-
-- **Undercut** : s'arrêter avant l'autre pour rouler en pneus neufs pendant qu'il use les siens. Marche si le pneu neuf est tout de suite plus rapide et si la sortie se fait en piste dégagée. **Overcut** : s'arrêter après, quand le pneu neuf chauffe lentement ou que l'autre ressort dans le trafic ([Racer](https://racer.com/racerpedia/racing-101/what-are-undercut-and-overcut)). **[établi]**
+- **Undercut** : s'arrêter avant l'autre pour rouler en pneus neufs pendant qu'il use les siens. Marche si le pneu neuf est tout de suite plus rapide et si la sortie se fait en piste dégagée. **Overcut** : s'arrêter après, quand le pneu neuf chauffe lentement ou que l'autre ressort dans le trafic ([Racer](https://racer.com/racerpedia/racing-101/what-are-undercut-and-overcut)). Une forte dégradation favorise l'undercut, une faible l'overcut ([Catapult](https://www.catapult.com/blog/how-tyre-degradation-affects-race-strategy)). **[établi]**
 - **Place réelle pendant les arrêts** : une place gagnée parce que l'autre est au stand n'est pas un dépassement. Elle se confirme quand tout le monde s'est arrêté.
-- **Coût d'un arrêt** : temps de voie des stands à vitesse limitée + arrêt + tour de sortie en pneus froids. Le mesurer sur la course elle-même.
+- **Coût d'un arrêt** : temps de voie des stands à vitesse limitée, moins le temps de la même portion en piste, plus l'arrêt, plus la perte du tour d'entrée et du tour de sortie. Il varie beaucoup d'un circuit à l'autre : le mesurer.
+- **Tour d'entrée et tour de sortie** : freiner au plus tard avant la ligne de vitesse, s'arrêter juste, repartir sans patiner, attaquer aussitôt. Plusieurs secondes s'y gagnent sans dépasser personne. **[admis]**
 
-## 9. Erreur, contact, dégâts
+### Combien d'arrêts ?
 
-- **Erreur** : perte de temps par mon fait, avec ou sans sortie de piste. Le mot *incident* a **deux sens** : le *point d'incident* d'iRacing, qui compte aussi une sortie de piste (1x) et ne dit pas à qui la faute ([regles-iracing.md](regles-iracing.md)) ; l'événement *Incident* de l'appli, qui exclut la sortie de piste seule et ajoute les dégâts.
+Un modèle simple suffit souvent. Avec un relais de *n* tours, une perte *d* par tour d'âge du pneu et un arrêt qui coûte *P*, l'usure coûte environ *d × n² / 2* par relais. **[déduit]**
+
+| Exemple : 60 tours, P = 22 s | Usure 0,05 s/tour | Usure 0,10 s/tour | Usure 0,15 s/tour |
+|---|---|---|---|
+| Aucun arrêt | **90 s** | 180 s | 270 s |
+| 1 arrêt | 67 s | 112 s | 157 s |
+| 2 arrêts | 74 s | **104 s** | 134 s |
+| 3 arrêts | 88,5 s | 111 s | **133,5 s** |
+
+(perte totale face à un pneu toujours neuf ; le minimum de chaque colonne est le bon choix : 1, 2, puis 2 ou 3 arrêts.) Deux stratégies à moins de quelques secondes l'une de l'autre se départagent par le trafic, le risque et les neutralisations, pas par le calcul.
+
+- **Falaise** (cliff) : passé un certain âge, un pneu ne perd plus peu à peu mais d'un coup. Le modèle ci-dessus ne la voit pas : borner la longueur des relais.
+- **Choix du mélange** : tendre, plus rapide et moins durable ; dur, l'inverse, et plus lent à chauffer. Partir en tendre pour gagner des places, finir en tendre sur une voiture allégée, ou s'écarter des autres pour rouler dans l'air libre : trois logiques différentes. **[admis]**
+- **Couvrir ou se décaler** : devant, on copie l'arrêt du poursuivant (couvrir) ; derrière, on fait l'inverse (se décaler). **[admis]**
+
+### Essence
+
+- **Calcul** : essence nécessaire = consommation par tour × tours restants + réserve. En course au temps, estimer les tours : temps restant / temps au tour, arrondi au-dessus, plus un. **[établi]**
+- **Mesurer la consommation** sur plusieurs tours de course, pas sur un tour seul : l'aspiration la baisse, l'attaque la monte.
+- **Poids** : 10 kg d'essence coûtent de l'ordre de un à cinq dixièmes au tour. **[déduit]** Remplir au plus juste vaut donc une stratégie, si l'arrêt n'est pas plus long pour autant.
+- **Économiser**, du moins cher au plus cher en temps : lever avant le freinage puis laisser rouler (lift and coast), monter les rapports plus tôt, rester dans l'aspiration, changer la cartographie du moteur ([Racer](https://racer.com/racerpedia/racing-101/how-does-fuel-saving-work), [Fanatec](https://www.fanatec.com/eu/en/explorer/games/gaming-tips/pit-stop-strategy-in-endurance-sim-racing/)). **[admis]** Les premiers mètres levés en bout de ligne droite coûtent peu, car la voiture y accélère à peine.
+- **Fenêtre d'arrêt** : du premier tour où un plein suffit pour finir au dernier tour possible avec l'essence en place.
+- **Reconnaître l'économie** : lever long au même endroit, répété sur plusieurs tours, sans voiture devant.
+
+### Énergie électrique et hybrides
+
+- **Récupérer** au freinage et au lever, **déployer** en sortie de virage, où la même énergie rend le plus de temps ; en bout de ligne droite elle ne combat plus que l'air. **[établi]** pour le principe.
+- **Formula E** : énergie limitée pour la course ; lever avant le freinage et suivre une voiture économisent, d'où des pelotons où personne ne veut mener ([Formula E](https://www.fiaformulae.com/en/news/4099)). **[admis]**
+- **Énergie par relais** (endurance moderne) : la limite n'est plus le réservoir mais une énergie totale autorisée ; mêmes calculs que l'essence, dans une autre unité ([Traxion](https://traxion.gg/how-to-manage-virtual-energy-in-le-mans-ultimate/)). **[admis]**
+
+## 9. Neutralisations
+
+- **Fréquence** : en F1 de 2014 à 2019, zéro à trois voitures de sécurité par course, plus d'un tiers au premier tour, et une durée typique de deux à huit tours ; les tours derrière elle durent environ 1,6 fois un tour rapide ([Heilmeier et al. 2020](https://www.mdpi.com/2076-3417/10/12/4229/html)). **[établi]** pour cette série. Sur ovale, c'est bien plus fréquent.
+- **Pourquoi s'arrêter alors** : les autres roulent lentement, donc un arrêt coûte moins. Combien de moins dépend de la procédure et de l'endroit où l'on se trouve : pas de règle « moitié prix » (même étude).
+- **Qui y gagne** : celui qui n'a pas encore passé l'entrée des stands, celui qui devait s'arrêter bientôt. **Qui y perd** : le leader qui avait creusé l'écart, celui qui vient de s'arrêter.
+- **Garder une option** : quand la probabilité est forte, retarder son arrêt garde la possibilité d'en profiter ; l'undercut prend le pari contraire. **[admis]**
+- **Relance** : pneus et freins refroidis, voitures groupées. Les chauffer, garder l'écart permis, se placer pour le premier freinage. Les relances concentrent dépassements et accidents. **[admis]**
+- **Pluie** : le passage au bon pneu pèse plus que toute autre décision ([meteo-et-piste.md](meteo-et-piste.md#4-pluie)).
+
+## 10. Erreur, contact, dégâts
+
+- **Erreur** : perte de temps par mon fait, avec ou sans sortie de piste. Le mot *incident* a plusieurs sens : fait de course jugé par des commissaires ; *point d'incident* d'iRacing, qui compte aussi une sortie de piste et ne dit pas à qui la faute ([regles-iracing.md](regles-iracing.md)).
 - **Contact ou perte de contrôle ?** Un contact a une cause extérieure : voiture à moins d'une longueur, à-coup de vitesse, de cap ou de volant **avant** toute glisse, et souvent l'autre voiture qui perd du temps au même instant. Une perte de contrôle seule montre d'abord la glisse, puis la correction. **[déduit]**
 - **Contact fantôme** : le retard du réseau fait qu'un choc peut être vu par l'un et pas par l'autre ; voir [le réseau](regles-iracing.md#contacts-et-réseau).
 - **Dégâts** : après le choc, vitesse de pointe plus basse à puissance égale, volant décentré en ligne droite, ou passages plus lents **à tous les virages**. Une baisse de rythme limitée à un ou deux tours ressemble plus à des pneus sales, à la prudence ou au trafic. **[déduit]**
 - **Éviter un incident** : lever ou changer de ligne parce qu'une voiture est en travers. Le temps perdu n'est pas une erreur.
 
-## 10. Tableau des confusions
+## 11. Tableau des confusions
 
 | On voit | Peut être | Trancher avec |
 |---|---|---|
@@ -144,21 +194,9 @@ Peu utile pour les courses de FF1600 sans arrêt ; à lire pour les courses à r
 
 L'ordre des faits est la meilleure preuve : **ce qui arrive en premier est la cause.** Une voiture qui n'arrive près de moi qu'après ma faute ne l'a pas provoquée.
 
-## 11. Dans l'appli
-
-Seuils exacts : [tableau des événements détectés](https://claude.ai/artifact/Txea6JJMyAhQ2ECirP4KMo). Mots à l'écran : [spec de l'appli](https://claude.ai/artifact/4ZMRLjbkCNSVdEGx7rxv9f).
-
-| Notion affichée | Ce que dit la théorie | À garder en tête |
-|---|---|---|
-| Côte à côte (4 m, 0,5 s, au-dessus de 40 km/h ; montré dans Mes moments) | Un chevauchement se mesure en longueur | Même longueur pour toutes les voitures ; le décalage réseau est du même ordre |
-| Incident avec dégâts (rythme sous 93 % pendant 20 s) | Pneus sales, prudence ou avertissement à purger donnent le même signe | Un indice, pas une preuve |
-| J'attaque, Je défends (probable) | Du temps perdu près d'une voiture n'est pas une intention | Le mot « probable » doit rester. Le placement latéral le prouverait |
-| Air libre (1 s) | L'aspiration peut agir plus loin | Un tour « à l'air libre » peut encore être un peu aidé en ligne droite |
-| Mon tour moyen face au vainqueur | Le vainqueur roule souvent seul devant, ou au contraire dans un peloton | L'écart mélange niveau, trafic et aspiration |
-| Meilleur tour | Peut avoir été fait dans l'aspiration | Le dire si une voiture précédait de près |
-
 ## Sources
 
+Stratégie : [Heilmeier et al. 2020, simulation de course](https://www.mdpi.com/2076-3417/10/12/4229/html), [Racer, économie d'essence](https://racer.com/racerpedia/racing-101/how-does-fuel-saving-work), [Fanatec, arrêts en endurance](https://www.fanatec.com/eu/en/explorer/games/gaming-tips/pit-stop-strategy-in-endurance-sim-racing/), [Formula E, énergie](https://www.fiaformulae.com/en/news/4099).
 iRacing : [code sportif](https://ir-core-sites.iracing.com/members/pdfs/iRacing_Sporting_Code.pdf) (version du 8 décembre 2026), [The art of racecraft](https://www.iracing.com/the-art-of-racecraft/), [entretien Max Esterson](https://www.iracing.com/?p=265113).
-Course : [Driver61](https://driver61.com/uni/how-not-to-overtake/), [BoxThisLap, sortie de virage](https://boxthislap.org/iracing-overtaking-strategy-corner-exit/) et [départ arrêté](https://boxthislap.org/learn-how-to-get-the-most-out-of-the-toyota-gr86-in-iracing-with-these-tips-for-standing-starts/), [Speed Secrets, départs](https://windingroad.com/?p=467), [Motorsport.com, règles F1](https://www.motorsport.com/f1/news/insiders-guide-rules-of-overtaking/7427184/), [Racer, undercut](https://racer.com/racerpedia/racing-101/what-are-undercut-and-overcut), [Formula Scout, aspiration en FF1600](https://formulascout.com/jim-walsh-the-unassuming-master-of-slipstreaming-in-1970s-ff1600/127934).
+Course : [Driver61](https://driver61.com/uni/how-not-to-overtake/), [BoxThisLap, sortie de virage](https://boxthislap.org/iracing-overtaking-strategy-corner-exit/) et [départ arrêté](https://boxthislap.org/learn-how-to-get-the-most-out-of-the-toyota-gr86-in-iracing-with-these-tips-for-standing-starts/), [Speed Secrets, départs](https://windingroad.com/?p=467), [Racer, undercut](https://racer.com/racerpedia/racing-101/what-are-undercut-and-overcut), [Formula Scout, aspiration en Formula Ford](https://formulascout.com/jim-walsh-the-unassuming-master-of-slipstreaming-in-1970s-ff1600/127934).
 Aérodynamique : [Wikipédia](https://en.wikipedia.org/wiki/Drafting_(aerodynamics)), [SimScale](https://www.simscale.com/blog/drafting-slipstreaming-in-racing/).
