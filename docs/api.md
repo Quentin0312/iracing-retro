@@ -30,7 +30,7 @@ En développement, `npm run dev` (dans `app/`) relaie `/api` et `/media` vers ce
 | `POST /api/settings/move/check` | Vérifie un déplacement du dossier des données sans rien changer (`{"folder": "D:\\Courses"}`) : `{"target", "size_gb", "same_disk"}` ; 422 avec la raison (pas assez de place, dossier déjà rempli…) |
 | `POST /api/settings/move` | Lance le déplacement (même corps) ; l'avancement se lit dans la vue (`move`). 422 pendant une analyse. Tant qu'il dure, tout autre `POST` répond 409 |
 | `POST /api/settings/move/cancel` | Annule la copie en cours (`{}`) : la copie est effacée, l'ancien dossier sert toujours |
-| `GET /api/weeks` | Mes semaines de course (même circuit, même voiture), la plus récente d'abord : clé, circuit, voiture, catégorie, dates, nombre de courses. Schéma [week-list.schema.json](schemas/week-list.schema.json) |
+| `GET /api/weeks` | Mes semaines de course (même circuit, même voiture), la plus récente d'abord : clé, saison et semaine de course (`season_week`, depuis 1.2), circuit, voiture, catégorie, dates, nombre de courses. Schéma [week-list.schema.json](schemas/week-list.schema.json) |
 | `GET /api/weeks/<clé>` | La vue « La semaine » (ci-dessous) ; 404 si aucune course n'en fait partie, 422 si un fichier est d'une version illisible |
 | `GET /api/moments` | La vue « Mes moments » (ci-dessous) ; 503 si `favorites.json` ne se lit pas |
 | `POST /api/moments/favorite` | Pose ou retire l'étoile d'un moment (`{"id": "<course>/e07", "favorite": true}`), répond `{"id", "favorite"}` ; 404 si le moment n'existe plus, 422 sans `favorite` vrai ou faux. Écrit `favorites.json` ([format-favoris.md](format-favoris.md)) |
@@ -113,7 +113,7 @@ Calculée par `iretro/week_view.py` : le bilan de la semaine (`week`, au format 
 [format-semaine.md](format-semaine.md)) et le tracé du circuit (`map.points`, comme `map` de la vue
 d'une course ; `null` sans tracé), et la météo de chaque course (`weather`, par identifiant, comme dans la vue d'une course). Si `semaine.json` manque ou n'est plus à jour (une course de plus,
 une nouvelle analyse), le bilan est recalculé en mémoire : le serveur n'écrit rien. Schéma :
-[week-view.schema.json](schemas/week-view.schema.json), version **1.1** (1.1 : `weather`). Les vidéos citées par le
+[week-view.schema.json](schemas/week-view.schema.json), version **1.2** (1.1 : `weather` ; 1.2 : version commune avec la liste des semaines). Les vidéos citées par le
 bilan (`videos`, `video`) se lisent par `/media/<fichier>` à partir de `debut_video_s`.
 
 ## Vue « Mes moments » (`iretro.moments-view`)

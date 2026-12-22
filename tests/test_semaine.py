@@ -258,6 +258,7 @@ def test_la_vue_de_la_semaine_et_sa_liste(sem):
         assert not list(erreurs)
     liste = week_view.listing(racine)
     assert Draft202012Validator(schemas["week-list"]).is_valid(liste)
+    assert {k: liste["weeks"][0]["season_week"][k] for k in ("year", "season", "week")} == {"year": 2027, "season": 1, "week": 1}
     assert [w["key"] for w in liste["weeks"]] == [CLE] and liste["weeks"][0]["races"] == 3
     assert week_view.build(racine, "inconnue") is None
 
