@@ -82,6 +82,7 @@ class Settings:
     rear_slip_extra_deg: float = 2.5    # glisse de l'arrière au-dessus de mon habitude
     understeer_ratio: float = 1.5       # volant 50 % au-dessus de mon habitude pour la même courbe
     understeer_min_deg: float = 15.0
+    settle_s: float = 0.50              # glisse ou rotation rattrapée au volant dans les 0,5 s : c'est un survirage
     drift_extra_deg: float = 1.0        # quatre roues : l'avant et l'arrière glissent 1° de plus que d'habitude...
     drift_peak_deg: float = 2.5         # ... et 2,5° au plus fort
     drift_min_s: float = 1.0            # plus bref, c'est un survirage ou un sous-virage de passage
@@ -90,7 +91,6 @@ class Settings:
     rotation_min_s: float = 0.40
     rotation_after_s: float = 0.30      # jusqu'à 0,3 s après la fin du frein
     rotation_rear_deg: tuple[float, float] = (1.0, 4.5)     # l'arrière aide à tourner, sans partir
-    rotation_settle_s: float = 0.50     # rattrapée au volant dans les 0,5 s : c'est un survirage
     steering_ratio: float = 11.0        # degrés de volant pour 1° de roue (ordre de grandeur, effet faible)
     lock_slip: float = 0.18             # début de blocage : roue 18 % plus lente que la voiture
     lock_full: float = 0.50             # blocage : 50 % plus lente
@@ -141,6 +141,7 @@ class Signals:
         self.brake = column("brake") or [0.0] * self.n
         self.throttle = column("throttle") or [0.0] * self.n
         self.steer = column("steering_deg")
+        self.steer_known = [x is not None for x in channels.get("steering_deg") or [None] * self.n]
         surface = channels.get("track_surface")
         pit = channels.get("on_pit_road")
         self.valid = [v >= cfg.min_speed_kmh and (surface is None or surface[i] == 3) and not (pit and pit[i])
@@ -383,7 +384,7 @@ def _balance(s: Signals, brakes: list[dict]) -> list[dict]:
     if not (s.lat and s.yaw and s.steer and s.vx and s.vy and s.max_lat):
         return out
     floor = c.turn_min_share * s.max_lat
-    turning = [s.valid[i] and abs(s.lat[i]) >= floor and s.vx[i] > c.drift_min_ms for i in range(s.n)]
+    turning = [s.valid[i] and s.steer_known[i] and abs(s.lat[i]) >= floor and s.vx[i] > c.drift_min_ms for i in range(s.n)]
     idx = [i for i in range(s.n) if turning[i]]
     if len(idx) < 600:          # moins de 10 s de virage : pas de référence
         return out
@@ -414,7 +415,8 @@ def _balance(s: Signals, brakes: list[dict]) -> list[dict]:
             for i in range(s.n)]
     drifting = [False] * s.n
     for a, b in s.spans(lambda i: usual and both[i] >= c.drift_extra_deg, c.drift_min_s, c.balance_gap_s):
-        if max(both[a:b + 1]) < c.drift_peak_deg or any(counter(i) for i in range(a, b + 1)) or spins(a, b):
+        settled = bisect.bisect_right(s.t, s.t[b] + c.settle_s)
+        if max(both[a:b + 1]) < c.drift_peak_deg or any(counter(i) for i in range(a, settled)) or spins(a, b):
             continue            # rattrapé au contre-braquage ou parti en tête-à-queue : c'est un survirage
         drifting[a:b + 1] = [True] * (b + 1 - a)
         out.append(_moment("four_wheel_drift", a, b, {
@@ -425,7 +427,7 @@ def _balance(s: Signals, brakes: list[dict]) -> list[dict]:
     rotating = [False] * s.n
 
     def rotates(i):
-        return (usual and turning[i] and curve[i] > 0 and not drifting[i] and not counter(i)
+        return (usual and turning[i] and curve[i] > 0 and not drifting[i] and not rotating[i] and not counter(i)
                 and sign[i] * s.steer[i] <= c.rotation_max_steering * _interpolate(usual, curve[i]))
 
     for x in brakes:
@@ -433,7 +435,7 @@ def _balance(s: Signals, brakes: list[dict]) -> list[dict]:
             continue
         end = bisect.bisect_right(s.t, s.t[x["j"]] + c.rotation_after_s) - 1
         for a, b in s.spans(rotates, c.rotation_min_s, 0.0, x["i"], end):
-            settled = bisect.bisect_right(s.t, s.t[b] + c.rotation_settle_s)
+            settled = bisect.bisect_right(s.t, s.t[b] + c.settle_s)
             more = max(rear[a:settled]) - usual_rear
             missing = max(-extra(i) for i in range(a, b + 1))
             if (missing < c.rotation_min_deg or not c.rotation_rear_deg[0] <= more <= c.rotation_rear_deg[1]

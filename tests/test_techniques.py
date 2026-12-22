@@ -197,6 +197,30 @@ def test_rotation_au_lacher_de_frein(change, attendu):
     assert not _types(moments, 3, "balance"), "les autres tours n'ont rien"
 
 
+def test_glisse_rattrapee_au_volant_juste_apres():
+    slip = [(7.9, 0), (8.2, 5), (9.4, 5), (9.5, 0)]
+    ch = _voies(slip=slip, steer=[(9.45, 0), (9.5, -90), (9.8, -90), (9.85, 0)])
+    assert "four_wheel_drift" not in _types(_detecter(ch), track="balance")
+    assert "oversteer" in _types(_detecter(ch), track="balance")
+
+
+def test_frein_relache_un_instant_une_seule_rotation_a_la_fois():
+    ch = _voies(brake=[(5.0, 0), (5.3, .9), (6.4, .85), (7.0, 0), (7.15, 0), (7.2, .5), (7.7, 0)],
+                slip=[(6.4, 0), (6.6, 3), (7.8, 3), (8.0, 0)],
+                steer=[(6.5, 0), (6.7, -3), (7.0, -7), (7.3, -13), (7.6, -24), (7.8, -28), (8.0, 0)])
+    found = [m for m in _tour(_detecter(ch)) if m["kind"] == "brake_release_rotation"]
+    assert found
+    assert all(a["end_s"] <= b["start_s"] for a, b in zip(found, found[1:]))
+
+
+def test_volant_inconnu_pas_de_rotation():
+    ch = _voies(slip=[(6.7, 0), (7.0, 2), (7.6, 2), (7.8, 0)])
+    for i, t in enumerate(ch["t"]):
+        if 66.8 <= t < 67.7:
+            ch["steering_deg"][i] = None
+    assert "brake_release_rotation" not in _types(_detecter(ch))
+
+
 def test_voiture_arretee_apres_un_survirage_sans_tete_a_queue():
     ch = _voies(slip=[(8, 0), (8.2, 5), (8.6, 5), (8.8, 0)])
     for i, t in enumerate(ch["t"]):

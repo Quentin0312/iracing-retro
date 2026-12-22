@@ -168,7 +168,7 @@ Le moteur de détection (`techniques.py`) lit ensemble frein, accélérateur, vo
 | | `coasting` | Roue libre | ni frein ni accélérateur pendant au moins 0,25 s |
 | `balance` | `understeer` | Sous-virage | au moins 50 % (et 15°) de volant en plus que d'habitude pour la même courbe |
 | | `oversteer` | Survirage | l'arrière glisse 2,5° de plus que d'habitude, ou volant à l'opposé du virage |
-| | `four_wheel_drift` | Glisse des quatre roues | pendant au moins 1 s, l'avant **et** l'arrière glissent plus que d'habitude (1°, et 2,5° au plus fort), sans contre-braquage : toute la voiture dérive, tenue à l'accélérateur (four-wheel drift). Remplace les survirages et sous-virages qu'elle contient |
+| | `four_wheel_drift` | Glisse des quatre roues | pendant au moins 1 s, l'avant **et** l'arrière glissent plus que d'habitude (1°, et 2,5° au plus fort), sans contre-braquage pendant ni dans les 0,5 s : toute la voiture dérive (four-wheel drift), le plus souvent tenue à l'accélérateur (`mean_throttle_pct`). Remplace les survirages et sous-virages qu'elle contient |
 | | `brake_release_rotation` | Rotation au lâcher de frein | pendant un trail braking et jusqu'à 0,3 s après, la voiture tourne au moins 0,4 s avec au plus 60 % du volant habituel pour cette courbe (15° de moins au plus fort), l'arrière glissant 1 à 4,5° de plus que d'habitude, sans contre-braquage dans les 0,5 s. Remplace le survirage qu'elle contient |
 | | `spin` | Tête-à-queue | un survirage qui finit à plus de 45° de la trajectoire |
 | | `partial_wheel_lock` | Début de blocage | au frein, une roue au moins 18 % plus lente que la voiture pendant 0,1 s : elle tourne encore, cela ne se voit pas forcément. Mesure à regarder quand elle revient (même roue, même virage) ; pas affichée seule |
