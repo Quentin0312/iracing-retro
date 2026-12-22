@@ -36,3 +36,13 @@ def name_at(circuit_id: int | None, pct: float | None) -> str | None:
 
     closest = min(track["corners"], key=distance)
     return closest["name"] if distance(closest) <= MARGIN_PCT else None
+
+
+def corner_name(circuit_id: int | None, corner: dict) -> str:
+    """Nom à afficher d'un virage du découpage : celui saisi à la main dans
+    `decoupage.json`, sinon le vrai nom à son apex, sinon son identifiant « Vn »
+    (l'appli n'en montre que le numéro)."""
+    own = corner.get("nom")
+    if own and own != corner["id"]:
+        return own
+    return name_at(circuit_id, corner.get("apex_pct")) or corner["id"]

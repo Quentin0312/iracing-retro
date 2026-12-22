@@ -4,6 +4,7 @@
 // attaque ou défense probable, tour propre, pilotes de mon niveau).
 import type { MarkTone, Tone } from '@/design/tones';
 import type { RaceViewDoc } from '@/formats/generated';
+import { atCorner } from './corners';
 import { formatGap, formatPercent, gapTone } from './format';
 import { momentKind, momentLabel, placesLost, standaloneMoments, type RaceLap, type RaceMoment } from './race';
 
@@ -122,7 +123,7 @@ export interface WinnerComparison {
  * pression, mes dépassements (triangles de la frise), une erreur nommée avec son coût sur ma moyenne
  * des tours propres, sinon une attaque ou défense probable avec son coût dans le virage.
  */
-export function winnerComparison(race: Pick<RaceViewDoc, 'laps' | 'moments' | 'winner'>): WinnerComparison {
+export function winnerComparison(race: Pick<RaceViewDoc, 'laps' | 'moments' | 'winner' | 'corners'>): WinnerComparison {
   const shown = race.laps.filter((lap): lap is RaceLap & { time_s: number } => lap.n > 1 && lap.time_s != null);
   const steady = mean(steadyLaps(race.laps).map((lap) => lap.time_s));
   const moments = standaloneMoments(race.moments);
@@ -156,7 +157,7 @@ export function winnerComparison(race: Pick<RaceViewDoc, 'laps' | 'moments' | 'w
           shape: 'square',
           tone: 'neutral',
           place: 'on',
-          description: `${kind.charAt(0).toUpperCase()}${kind.slice(1)} probable au ${fight.corner}, ${formatGap(fight.cost_s)} sur mon temps médian dans ce virage`,
+          description: `${kind.charAt(0).toUpperCase()}${kind.slice(1)} probable ${atCorner(fight.corner, race.corners.find((c) => c.id === fight.corner)?.name)}, ${formatGap(fight.cost_s)} sur mon temps médian dans ce virage`,
         });
       }
     }

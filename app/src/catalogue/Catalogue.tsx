@@ -345,9 +345,9 @@ export function Catalogue() {
             <TrackMap
               points={trackPoints}
               corners={[
-                { id: 'V1', progress: 0.08, value: formatGap(-0.21), tone: 'gain', description: 'V1 : −0,21 s par tour' },
-                { id: 'V2', progress: 0.3, value: formatGap(0.02), tone: 'neutral', description: 'V2 : pareil' },
-                { id: 'V3', progress: 0.55, value: formatGap(0.38), tone: 'loss', description: 'V3 : +0,38 s par tour' },
+                { id: 'V1', progress: 0.08, value: formatGap(-0.21), tone: 'gain', description: 'Virage 1 : −0,21 s par tour' },
+                { id: 'V2', progress: 0.3, value: formatGap(0.02), tone: 'neutral', description: 'Virage 2 : pareil' },
+                { id: 'V3', progress: 0.55, value: formatGap(0.38), tone: 'loss', description: 'Virage 3 : +0,38 s par tour' },
               ]}
               label="Carte des virages"
             />
@@ -385,9 +385,9 @@ export function Catalogue() {
                 y: lapTimes.find((lap) => lap.x === 2)?.y ?? 92,
                 shape: 'square',
                 tone: 'neutral',
-                label: 'défense V1',
+                label: 'défense au virage 1',
                 detail: formatGap(0.25),
-                description: 'Défense probable au V1, +0,25 s',
+                description: 'Défense probable au virage 1, +0,25 s',
               },
             ]}
           />
@@ -413,10 +413,10 @@ export function Catalogue() {
               points={trackPoints}
               size="large"
               corners={[
-                { id: 'V1', progress: 0.08, span: [0, 0.2], value: formatGap(-0.21), tone: 'gain', description: 'V1 : −0,21 s par passage', onSelect: () => undefined },
-                { id: 'V2', progress: 0.3, span: [0.2, 0.45], value: formatGap(0.02), tone: 'neutral', description: 'V2 : pareil', onSelect: () => undefined },
-                { id: 'V3', progress: 0.55, span: [0.45, 0.7], value: formatGap(0.38), tone: 'loss', selected: true, description: 'V3 : +0,38 s par passage', onSelect: () => undefined },
-                { id: 'V4', progress: 0.85, span: [0.7, 1], value: formatGap(-0.05), tone: 'gain', description: 'V4 : −0,05 s par passage', onSelect: () => undefined },
+                { id: 'V1', progress: 0.08, span: [0, 0.2], value: formatGap(-0.21), tone: 'gain', description: 'Virage 1 : −0,21 s par passage', onSelect: () => undefined },
+                { id: 'V2', progress: 0.3, span: [0.2, 0.45], value: formatGap(0.02), tone: 'neutral', description: 'Virage 2 : pareil', onSelect: () => undefined },
+                { id: 'V3', progress: 0.55, span: [0.45, 0.7], value: formatGap(0.38), tone: 'loss', selected: true, description: 'Virage 3 : +0,38 s par passage', onSelect: () => undefined },
+                { id: 'V4', progress: 0.85, span: [0.7, 1], value: formatGap(-0.05), tone: 'gain', description: 'Virage 4 : −0,05 s par passage', onSelect: () => undefined },
               ]}
               marks={[
                 { id: 'a', x: trackPoints[10]?.[1] ?? 0, y: trackPoints[10]?.[2] ?? 0, shape: 'up', tone: 'gain', description: 'Je dépasse Keller, tour 6', onSelect: () => undefined },
@@ -425,9 +425,9 @@ export function Catalogue() {
               label="Carte du circuit : mes virages et mes dépassements de la semaine"
             />
           </Card>
-          <Card title="Mes passages au V3, du meilleur au pire" level={3}>
+          <Card title="Mes passages au virage 3, du meilleur au pire" level={3}>
             <PassageList
-              label="Mes passages au V3"
+              label="Mes passages au virage 3"
               rows={[
                 { id: '1', label: 'ven. 18 déc., 21 h 40, tour 10', lost: 0, onPlay: () => undefined },
                 { id: '2', label: 'ven. 18 déc., 19 h 00, tour 7', lost: 0.05, onPlay: () => undefined },

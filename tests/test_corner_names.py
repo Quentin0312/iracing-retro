@@ -25,3 +25,10 @@ def test_every_track_has_sources_and_ordered_corners():
         for corner in track["corners"]:
             assert corner["name"] and ends <= corner["start_pct"] < corner["end_pct"] <= 1
             ends = corner["end_pct"]
+
+
+def test_corner_name_keeps_a_handwritten_name_and_falls_back_to_the_id():
+    cut = {"id": "V3", "nom": "V3", "apex_pct": 0.3904}
+    assert corner_names.corner_name(OULTON, cut) == "Shell Oils"
+    assert corner_names.corner_name(OULTON, cut | {"nom": "Épingle"}) == "Épingle"
+    assert corner_names.corner_name(1, cut) == "V3"

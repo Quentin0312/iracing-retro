@@ -45,6 +45,7 @@ import {
   formatSectorTime,
   gapTone,
 } from '@/lib/format';
+import { cornerHeading, cornerName, cornerNumber } from '@/lib/corners';
 import { cornerTone, exclusionReason, SAME_GAP_S, STEADY_BAND_S, steadyLaps, winnerComparison, worstCorner } from '@/lib/raceLaps';
 import {
   carProgressAt,
@@ -575,7 +576,7 @@ function RaceView({
               <Stack>
                 <Legend items={CORNERS_LEGEND} label="Légende de la carte des virages" />
                 {worst && (
-                  <Stat label={`Pire virage : ${worst.name}`} value={formatGap(worst.gap_s)} tone={gapTone(worst.gap_s)} detail="par tour" />
+                  <Stat label={`Pire virage : ${worst.name === worst.id ? cornerNumber(worst.id) : worst.name}`} value={formatGap(worst.gap_s)} tone={gapTone(worst.gap_s)} detail="par tour" />
                 )}
                 <TrackMap
                   points={race.map.points}
@@ -588,12 +589,12 @@ function RaceView({
                             progress: c.apex_pct,
                             value: formatGap(c.gap_s),
                             tone: cornerTone(c.gap_s),
-                            description: `${c.name} : ${formatGap(c.gap_s)} par tour face aux pilotes de mon niveau`,
+                            description: `${cornerHeading(c.id, c.name)} : ${formatGap(c.gap_s)} par tour face aux pilotes de mon niveau`,
                           },
                         ],
                   )}
                   label={`Carte des virages, écart par tour face aux pilotes de mon niveau : ${race.corners
-                    .map((c) => `${c.name} ${formatGap(c.gap_s)}`)
+                    .map((c) => `${cornerName(c.id, c.name)} ${formatGap(c.gap_s)}`)
                     .join(', ')}`}
                 />
               </Stack>

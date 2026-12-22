@@ -2,6 +2,7 @@
 // Le nord est en haut, comme sur une carte ; ma voiture est la plus visible.
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { MarkTone, Tone } from '@/design/tones';
+import { cornerNumber } from '@/lib/corners';
 import { labelWidth, MARK_HIT_RADIUS, placeLabels, spreadMarks } from '@/lib/labelLayout';
 import { mapPointAt } from '@/lib/race';
 import styles from './TrackMap.module.css';
@@ -177,7 +178,7 @@ export function TrackMap({ points, cars = [], corners = [], marks = [], sectors 
           const len = Math.hypot(ix, iy);
           if (len > Math.hypot(after.x - before.x, after.y - before.y) * 0.04) outside = { x: -ix / len, y: -iy / len };
         }
-        return [{ id: corner.id, anchor: { x: toPx(apex.x), y: toPx(-apex.y) }, outside, width: labelWidth(`${corner.id} ${corner.value}`) }];
+        return [{ id: corner.id, anchor: { x: toPx(apex.x), y: toPx(-apex.y) }, outside, width: labelWidth(`${cornerNumber(corner.id)} ${corner.value}`) }];
       }),
     });
     const byId = new Map(corners.map((c) => [c.id, c]));
@@ -291,7 +292,7 @@ export function TrackMap({ points, cars = [], corners = [], marks = [], sectors 
             {/* Cible du clic, invisible, juste la taille du texte. */}
             <rect className={styles.cornerHit} x={x - width / 2} y={y - height / 2} width={width} height={height} />
             <text className={styles.cornerLabel} x={x} y={y}>
-              <tspan className={styles.cornerId}>{corner.id}</tspan>
+              <tspan className={styles.cornerId}>{cornerNumber(corner.id)}</tspan>
               <tspan className={styles.cornerValue}>{` ${corner.value}`}</tspan>
             </text>
             {corner.selected && <line className={styles.cornerUnderline} x1={x - width / 2 + 3} x2={x + width / 2 - 3} y1={y + height / 2} y2={y + height / 2} />}
