@@ -87,6 +87,7 @@ def course(k: int) -> ps.Synthese:
         tp = [t["temps_s"] for t in v["tours"] if t["propre"]]
         v["incidents"] = INCIDENTS[k] if v["car_idx"] == ps.JOUEUR else 0
         v["resume"] = {"tours": len(v["tours"]), "tours_propres": len(tp), "meilleur_tour_s": min(tp),
+                       "meilleur_tour_n": next(t["n"] for t in v["tours"] if t["propre"] and t["temps_s"] == min(tp)),
                        "tour_moyen_s": round(statistics.fmean(tp), 3)}
         meilleurs.append(v["resume"])
     moi = m["voitures"][ps.JOUEUR]
