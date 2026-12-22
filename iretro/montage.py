@@ -355,14 +355,18 @@ class Outils:
 
     def sonder(self, fichier: Path) -> dict:
         r = subprocess.run([self.ffprobe, "-v", "error", "-show_entries",
-                            "format=duration:stream=codec_type,width,height,avg_frame_rate",
+                            "format=duration:stream=codec_type,width,height,avg_frame_rate,duration",
                             "-of", "json", str(fichier)], capture_output=True, text=True)
         if r.returncode != 0:
             raise RuntimeError(f"ffprobe ne peut pas lire {fichier} : {r.stderr.strip()}")
         info = json.loads(r.stdout)
         streams = info.get("streams", [])
         v = next((s for s in streams if s.get("codec_type") == "video"), {})
-        return {"duree": float(info["format"]["duration"]), "taille": (v.get("width"), v.get("height")),
+        duree = float(info["format"]["duration"])
+        # durée de l'image seule : en mkv, ffprobe ne la donne pas par piste
+        duree_image = v.get("duration")
+        return {"duree": duree, "duree_image": float(duree_image) if duree_image not in (None, "N/A") else duree,
+                "taille": (v.get("width"), v.get("height")),
                 "images_par_s": images_par_s(v.get("avg_frame_rate")),
                 "audio": any(s.get("codec_type") == "audio" for s in streams),
                 "video": any(s.get("codec_type") == "video" for s in streams)}
@@ -456,7 +460,7 @@ def rendre_segment(o: Outils, m: Moment, plan: Plan, travail: Path, w: int, h: i
     o.lancer([*entrees, "-filter_complex", ";".join(g), "-map", "[v]", "-map", "[ac]",
               *o.options_video("intermediaire"), "-c:a", "aac", "-b:a", "256k", "-ar", "48000",
               "-video_track_timescale", "90000", sortie.name], cwd=travail)
-    return sortie, o.sonder(sortie)["duree"]
+    return sortie, o.sonder(sortie)["duree_image"]
 
 
 def _metadonnees_chapitres(titres: list[str], debuts: list[float], total: float, course: dict) -> str:
@@ -475,7 +479,10 @@ def _metadonnees_chapitres(titres: list[str], debuts: list[float], total: float,
 def assembler(o: Outils, segments: list[tuple[Path, float]], titres: list[str], course: dict,
               sortie: Path, travail: Path, fondu: float) -> list[float]:
     """Assemble les segments avec un fondu enchaîné. Renvoie le début de
-    chaque moment dans la vidéo finale."""
+    chaque moment dans la vidéo finale.
+
+    Les durées sont celles de l'image : le son de chaque segment est complété (silence) ou coupé à
+    la même durée, sinon chaque fondu avance le son de ce qui lui manque et les écarts s'additionnent."""
     n = len(segments)
     durees = [d for _, d in segments]
     # Le fondu ne doit pas manger plus d'un tiers d'un segment.
@@ -494,14 +501,15 @@ def assembler(o: Outils, segments: list[tuple[Path, float]], titres: list[str], 
         entrees += ["-i", str(p)]
     entrees += ["-f", "ffmetadata", "-i", str(meta)]
 
+    g = [f"[{i}:a]apad,atrim=end={d:.6f}[s{i}]" for i, d in enumerate(durees)]
     if n == 1 or fondu == 0:
-        g = ["".join(f"[{i}:v][{i}:a]" for i in range(n)) + f"concat=n={n}:v=1:a=1[v][a]"]
+        g.append("".join(f"[{i}:v][s{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=1[v][a]")
     else:
-        g, v, a = [], "[0:v]", "[0:a]"
+        v, a = "[0:v]", "[s0]"
         for i in range(1, n):
             vo, ao = (f"[x{i}]", f"[y{i}]") if i < n - 1 else ("[v]", "[a]")
             g.append(f"{v}[{i}:v]xfade=transition=fade:duration={fondu:.3f}:offset={debuts[i]:.3f}{vo}")
-            g.append(f"{a}[{i}:a]acrossfade=d={fondu:.3f}{ao}")
+            g.append(f"{a}[s{i}]acrossfade=d={fondu:.3f}{ao}")
             v, a = vo, ao
     o.lancer([*entrees, "-filter_complex", ";".join(g), "-map", "[v]", "-map", "[a]",
               "-map_metadata", str(n), "-map_chapters", str(n),
