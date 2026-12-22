@@ -1,7 +1,7 @@
 // Page « La semaine » : de ce que dit le bilan de la semaine (semaine.json, servi par /api/weeks) à ce
 // que la page montre. Aucune mise en forme de composant ici : des valeurs, des libellés et des listes.
 import type { ChartXNote, ChartXRow } from '@/components/Chart';
-import { formatPercent, formatTemperature, formatWindSpeed, formatWindTo } from '@/lib/format';
+import { formatPercent, formatTemperature, formatWindSpeed, formatWindTo, gapToneFrom } from '@/lib/format';
 import type { WeekViewDoc } from '@/formats/generated';
 import type { SemaineDoc } from '@/formats/generated';
 import type { Tone } from '@/design/tones';
@@ -17,7 +17,7 @@ export type WeekVideo = NonNullable<WeekOvertake['videos']>[number];
 export type WeekMistake = NonNullable<SemaineDoc['mistakes']>['list'][number];
 
 /** Sous cet écart face aux pilotes de mon niveau, un virage est « pareil » (gris), ni vert ni rouge. */
-export const SAME_PACE_S = 0.05;
+export const SAME_PACE_S = 0.1;
 
 /** Secondes de vidéo montrées avant un moment, sauf autre choix dans Réglages (5 s : Quentin, 21/12). */
 export const LEAD_IN_S = 5;
@@ -26,8 +26,7 @@ export const LEAD_OUT_S = 2;
 
 /** Couleur d'un virage : vert s'il est plus rapide que les pilotes de mon niveau, rouge plus lent, gris pareil. */
 export function cornerTone(gap: number | null | undefined): Tone {
-  if (gap == null || !Number.isFinite(gap) || Math.abs(gap) < SAME_PACE_S) return 'neutral';
-  return gap > 0 ? 'loss' : 'gain';
+  return gapToneFrom(gap, SAME_PACE_S);
 }
 
 /** Mes passages dans un virage, du meilleur au pire (les passages propres d'abord, comme dans le bilan). */

@@ -60,7 +60,7 @@ import {
 const MAP_LEGEND: readonly LegendItem[] = [
   { label: 'virage plus rapide que mon niveau', marker: 'circle', tone: 'gain' },
   { label: 'plus lent', marker: 'circle', tone: 'loss' },
-  { label: 'pareil', marker: 'circle', tone: 'neutral' },
+  { label: 'pareil', marker: 'circle', tone: 'muted' },
   { label: 'je dépasse', marker: 'up', tone: 'gain' },
   { label: 'je suis dépassé', marker: 'down', tone: 'loss' },
   { label: MISTAKE_LEGEND_LABEL, marker: 'diamond', tone: 'incident' },

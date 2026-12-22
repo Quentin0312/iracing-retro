@@ -195,13 +195,15 @@ def level_drivers(cars: list[dict], me: int, max_gap_s: float = LEVEL_GAP_S) -> 
 def corners(analyse: dict | None, peers: list[int], circuit_id: int | None = None) -> list[dict]:
     """Les virages de l'analyse, avec mon temps médian et l'écart au temps médian des pilotes de mon
     niveau (médiane de leurs temps médians, passages propres seulement). Positif : plus lent.
-    Médiane contre médiane, comme perf/analyse.py : un passage lent isolé ne colore pas le virage."""
+    `gap_s` est l'écart à rythme égal de perf/analyse.py (`comparaison`), le même que La semaine :
+    toute ma classe ramenée à mon rythme, donc jamais vide faute de pilote au même chrono."""
     if not analyse:
         return []
     cut = (analyse.get("decoupage") or {}).get("virages") or []
     mine = {v["virage"]: v for v in analyse.get("virages") or []}
     theirs = {v["car_idx"]: {x["virage"]: x for x in v.get("virages") or []}
               for v in analyse.get("voitures") or [] if v.get("car_idx") in peers}
+    even_pace = {v["virage"]: v.get("ecart_a_rythme_egal_s") for v in (analyse.get("comparaison") or {}).get("virages") or []}
     out = []
     for c in cut:
         my_median = (mine.get(c["id"]) or {}).get("median_s")
@@ -212,7 +214,7 @@ def corners(analyse: dict | None, peers: list[int], circuit_id: int | None = Non
                     "start_pct": _round(c.get("debut_pct"), 4), "end_pct": _round(c.get("fin_pct"), 4),
                     "apex_pct": _round(c.get("apex_pct"), 4),
                     "my_median_s": _round(my_median), "level_median_s": _round(level), "level_drivers": len(medians),
-                    "gap_s": _round(my_median - level) if my_median is not None and level is not None else None})
+                    "gap_s": _round(even_pace.get(c["id"]))})
     return out
 
 
