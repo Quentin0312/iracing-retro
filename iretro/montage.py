@@ -269,6 +269,8 @@ def generer_ass(m: Moment, debut: float, fin: float, tours_total, police: str = 
     """Construit les sous-titres ASS de l'overlay d'un moment.
     Les temps sont relatifs au début du moment, avant ralenti."""
     duree = fin - debut
+    # BorderStyle 4 : un seul fond par encadré (BackColour), sans les recouvrements plus foncés
+    # qu'un fond par morceau de texte laisse entre « P4 » et « Tour 5/7 » ou entre deux lignes.
     entete = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {round(ASS_H * ratio)}
@@ -278,11 +280,11 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Position,{police},40,&H00FFFFFF,&H00FFFFFF,&H64000000,&H64000000,0,0,0,0,100,100,0,0,3,14,0,1,60,60,60,1
-Style: Ecarts,{police},32,&H00FFFFFF,&H00FFFFFF,&H64000000,&H64000000,0,0,0,0,100,100,0,0,3,10,0,1,60,60,165,1
-Style: Titre,{police},54,&H00FFFFFF,&H00FFFFFF,&H50101010,&H50101010,1,0,0,0,100,100,0,0,3,16,0,7,60,60,50,1
-Style: Note,{police},34,&H00FFFFFF,&H00FFFFFF,&H64000000,&H64000000,0,1,0,0,100,100,0,0,3,10,0,7,60,500,140,1
-Style: Ralenti,{police},40,&H0000D7FF,&H0000D7FF,&H64000000,&H64000000,1,0,0,0,100,100,0,0,3,12,0,9,60,60,50,1
+Style: Position,{police},40,&H00FFFFFF,&H00FFFFFF,&HFF000000,&H64000000,0,0,0,0,100,100,0,0,4,14,0,1,60,60,60,1
+Style: Ecarts,{police},32,&H00FFFFFF,&H00FFFFFF,&HFF000000,&H64000000,0,0,0,0,100,100,0,0,4,10,0,1,60,60,165,1
+Style: Titre,{police},54,&H00FFFFFF,&H00FFFFFF,&HFF000000,&H50101010,1,0,0,0,100,100,0,0,4,16,0,7,60,60,50,1
+Style: Note,{police},34,&H00FFFFFF,&H00FFFFFF,&HFF000000,&H64000000,0,1,0,0,100,100,0,0,4,10,0,7,60,500,140,1
+Style: Ralenti,{police},40,&H0000D7FF,&H0000D7FF,&HFF000000,&H64000000,1,0,0,0,100,100,0,0,4,12,0,9,60,60,50,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -302,16 +304,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         limite = (bandeaux[i + 1]["t"] - debut) if i + 1 < len(bandeaux) else duree
         ajout("Titre", a, min(a + DUREE_TITRE_S, limite), r"{\fad(250,400)}" + _txt(b["titre"]))
         if b.get("note"):
-            debut_note, fin_note = a + 0.3, min(a + DUREE_TITRE_S + 2.0, limite)
-            note = _txt(b["note"])
-            rouge = _temps_perdu_en_rouge(note)
-            if rouge == note:
-                ajout("Note", debut_note, fin_note, r"{\fad(250,400)}" + note)
-            else:
-                # libass dessine un fond par morceau de couleur, et les fonds se chevauchent : le
-                # fond vient de la ligne entière (texte invisible), le texte en couleur par-dessus
-                ajout("Note", debut_note, fin_note, r"{\fad(250,400)\1a&HFF&}" + note)
-                ajout("Note", debut_note, fin_note, r"{\fad(250,400)\3a&HFF&\4a&HFF&}" + rouge, couche=1)
+            ajout("Note", a + 0.3, min(a + DUREE_TITRE_S, limite),   # s'efface avec son titre
+                  r"{\fad(250,400)}" + _temps_perdu_en_rouge(_txt(b["note"])))
 
     for r in m.ralentis:
         a, b = max(r.debut_s, debut) - debut, min(r.fin_s, fin) - debut
@@ -347,7 +341,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     for i, (t, gain) in enumerate(changements):
         fin_flash = min(t + DUREE_FLASH_POSITION_S,
                         changements[i + 1][0] if i + 1 < len(changements) else duree)
-        couleur = r"\3c&H0000B050&\4c&H0000B050&" if gain else r"\3c&H003030D0&\4c&H003030D0&"
+        couleur = r"\4c&H0000B050&" if gain else r"\4c&H003030D0&"
         # un encadré par texte affiché pendant le flash (le tour peut changer pendant)
         textes = [(d["t"] - debut, _texte_position(d, tours_total)) for d in m.donnees]
         courant, depuis = None, t

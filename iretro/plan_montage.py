@@ -70,6 +70,33 @@ def _donnees(clip: dict, moments: list[dict]) -> list[dict]:
     return [{k: v for k, v in d.items() if v is not None} for d in res]
 
 
+def _note(m: dict) -> str:
+    """Ce que le titre du bandeau et l'encadré (place, tour, écarts) ne disent pas déjà, en aussi peu
+    de texte que possible (règle n° 1 de l'écran) ; rien si tout y est."""
+    details = m.get("details") or {}
+    opponent = (m.get("opponent") or {}).get("name") or ""
+    kind = m.get("type")
+    if kind == "depart":
+        return ""
+    if kind in ("incident", "sortie_piste", "erreur"):
+        parts = []
+        if details.get("temps_perdu_s", 0) >= 0.05:
+            parts.append(f"+{details['temps_perdu_s']:.1f} s".replace(".", ","))
+        if details.get("points"):
+            parts.append(f"+{details['points']}x")
+        tags = m.get("tags") or []
+        if "choc_avec_degats" in tags:
+            parts.append("Dégâts")
+        if "contact_probable" in tags and opponent:
+            parts.append(f"Contact {opponent}")
+        return " · ".join(parts)
+    if kind == "arrivee" and "ecart_s" in details and opponent:
+        # comme l'encadré des écarts : « Derrière » = la voiture qui est derrière moi
+        side = "Derrière" if details.get("devant") else "Devant"
+        return f"{side} {opponent}  " + f"{details['ecart_s']:.3f} s".replace(".", ",")
+    return opponent
+
+
 def _ralentis(clip: dict, debut: float, fin: float) -> list[dict]:
     res = []
     for r in sorted(clip.get("slow_motion", []) or [], key=lambda r: r["from_s"]):
@@ -163,7 +190,7 @@ def construire(detection: dict, dossier_clips: Path, course_entiere: dict | None
             "ralentis": _ralentis(clip, max(debut, clip_t0), fin),
             # sans moment (plus détecté) : un bandeau vide, pour que « Passage » ne s'affiche pas
             "bandeaux": [{"t": max(m["start_s"], debut), "titre": m.get("label") or m.get("type", ""),
-                          "note": m.get("description", "")} for m in moments] or [{"t": debut, "titre": " "}],
+                          "note": _note(m)} for m in moments] or [{"t": debut, "titre": " "}],
             "donnees": _donnees(clip, moments),
             "source": {"clip": clip["id"], "moments": [m["id"] for m in moments]},
         })

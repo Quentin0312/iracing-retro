@@ -58,7 +58,7 @@ class TestOverlay(unittest.TestCase):
         self.assertEqual(len(pos), 3)
         self.assertIn("0:00:00.00,0:00:04.00", pos[0])
         self.assertIn("P5", pos[1])
-        self.assertIn(r"\3c&H0000B050&", pos[2])
+        self.assertIn(r"\4c&H0000B050&", pos[2])
         self.assertIn("Tour 4/12", pos[0])
         ecarts = [l for l in lignes if ",Ecarts," in l]
         self.assertEqual(len(ecarts), 1)  # le texte ne change qu'une fois (disparaît à 4 s)
@@ -76,12 +76,33 @@ class TestFlashPosition(unittest.TestCase):
                          [["0:00:03.00", "0:00:03.50"], ["0:00:03.50", "0:00:05.00"]])
 
 
-class TestTempsPerdu(unittest.TestCase):
-    def test_en_rouge_dans_la_note(self):
-        m = moment(note="Incident, tour 7 : +12,4 s, +4x.")
-        fond, texte = [l for l in montage.generer_ass(m, 102.0, 112.0, 12).splitlines() if ",Note," in l]
-        self.assertNotIn(r"\c&H", fond)   # un seul fond, d'un seul tenant
-        self.assertIn(r"{\c&H006B6BFF&}+12,4 s{\c}, +4x.", texte)
+class TestNotes(unittest.TestCase):
+    def test_courtes_sans_redite(self):
+        from iretro.plan_montage import construire
+        d = Path(tempfile.mkdtemp())
+        try:
+            (d / "c01.mp4").write_bytes(b"")
+            moments = [
+                {"id": "a", "type": "depart", "label": "Départ", "start_s": 1},
+                {"id": "b", "type": "incident", "label": "Incident", "start_s": 2,
+                 "details": {"temps_perdu_s": 12.44, "points": 4}},
+                {"id": "c", "type": "depassement_gagne", "label": "Dépassement", "start_s": 3,
+                 "opponent": {"name": "Rémi Gros"}, "details": {}},
+                {"id": "d", "type": "arrivee", "label": "Arrivée serrée", "start_s": 4,
+                 "opponent": {"name": "Rémi Gros"}, "details": {"ecart_s": 0.123, "devant": True}},
+            ]
+            detection = {"moments": moments, "clips": [{"id": "c01", "start_s": 0, "end_s": 9,
+                                                        "moments": ["a", "b", "c", "d"]}]}
+            (m,) = construire(detection, d)[0]["moments"]
+            self.assertEqual([b["note"] for b in m["bandeaux"]],
+                             ["", "+12,4 s · +4x", "Rémi Gros", "Derrière Rémi Gros  0,123 s"])
+        finally:
+            shutil.rmtree(d)
+
+    def test_temps_perdu_en_rouge(self):
+        m = moment(note="+12,4 s · +4x")
+        (note,) = [l for l in montage.generer_ass(m, 102.0, 112.0, 12).splitlines() if ",Note," in l]
+        self.assertIn(r"{\c&H006B6BFF&}+12,4 s{\c} · +4x", note)
 
 
 class TestPlan(unittest.TestCase):
