@@ -28,6 +28,29 @@ STATE_RACING, STATE_CHECKERED, STATE_COOLDOWN = 4, 5, 6
 PROFILE_BINS = 100
 
 
+class Reach:
+    """Instant où une voiture a atteint chaque distance (distance maximale atteinte, interpolée) :
+    la base de l'écart « au chrono » (`events.gaps.chrono_gap`). Seule implémentation du projet,
+    pour la trace comme pour positions.json."""
+
+    def __init__(self, t: list[float], dist: list[float | None]):
+        self.t, self.d, best = [], [], float("-inf")
+        for tk, dk in zip(t, dist):
+            if dk is not None and dk > best:
+                best = dk
+                self.t.append(tk)
+                self.d.append(dk)
+
+    def time_at(self, target: float) -> float | None:
+        """Dernier instant (interpolé) où la voiture a atteint la distance target ; None hors de ce
+        qu'elle a parcouru."""
+        i = bisect.bisect_left(self.d, target)
+        if i == 0 or i >= len(self.d):
+            return self.t[0] if i == 0 and self.d and self.d[0] == target else None
+        d0, d1 = self.d[i - 1], self.d[i]
+        return self.t[i - 1] + (self.t[i] - self.t[i - 1]) * (target - d0) / (d1 - d0)
+
+
 @dataclass
 class Trace:
     t: list[float]
@@ -49,7 +72,7 @@ class Trace:
     subsession_id: int | None = None  # WeekendInfo.SubSessionID : rapproche les résultats officiels d'iRacing
     _speed: dict[int, list[float | None]] = field(default_factory=dict, repr=False)
     _profile: dict[int, list[float]] = field(default_factory=dict, repr=False)
-    _reach: dict[int, tuple[list[float], list[float]]] = field(default_factory=dict, repr=False)
+    _reach: dict[int, Reach] = field(default_factory=dict, repr=False)
 
     # ---------- accès simples ----------
     def __len__(self) -> int:
@@ -137,22 +160,13 @@ class Trace:
         return self.profile(car)[int((dk % 1.0) * PROFILE_BINS) % PROFILE_BINS]
 
     def time_at_dist(self, car: int, target: float) -> float | None:
-        """Dernier instant (interpolé) où la voiture a atteint la distance target,
-        par recherche dichotomique sur sa distance maximale atteinte."""
+        """Dernier instant (interpolé) où la voiture a atteint la distance target (`Reach`)."""
+        return self.reach(car).time_at(target)
+
+    def reach(self, car: int) -> Reach:
         if car not in self._reach:
-            ts, ds, best = [], [], float("-inf")
-            for tk, dk in zip(self.t, self.dist[car]):
-                if dk is not None and dk > best:
-                    best = dk
-                    ts.append(tk)
-                    ds.append(dk)
-            self._reach[car] = (ts, ds)
-        ts, ds = self._reach[car]
-        i = bisect.bisect_left(ds, target)
-        if i == 0 or i >= len(ds):
-            return ts[0] if i == 0 and ds and ds[0] == target else None
-        d0, d1 = ds[i - 1], ds[i]
-        return ts[i - 1] + (ts[i] - ts[i - 1]) * (target - d0) / (d1 - d0)
+            self._reach[car] = Reach(self.t, self.dist[car])
+        return self._reach[car]
 
     # ---------- tours ----------
     def crossing_time(self, car: int, target: float, after_s: float = float("-inf")) -> float | None:
