@@ -573,10 +573,10 @@ def remettre_son_et_appli() -> None:
 
 
 def reparer_filets() -> None:
-    """Entrées RunOnce (son, appli iRacing) d'une chaîne tuée net : reposées ou retirées si leur
+    """Entrées RunOnce (son, appli iRacing, écran virtuel) d'une chaîne tuée net : reposées ou retirées si leur
     script a disparu, pour que Windows ne lance rien d'absent à l'ouverture de session."""
     import importlib
-    for module in ("son_capture", "fenetres_ui"):
+    for module in ("son_capture", "fenetres_ui", "ecran_capture"):
         try:
             importlib.import_module(f".{module}", __package__).reparer_filet(say=log)
         except Exception as err:  # noqa: BLE001

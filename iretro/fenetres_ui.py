@@ -509,9 +509,10 @@ def essai() -> bool:
     d'un autre programme qui s'ouvre sur l'écran principal. La fenêtre d'essai est
     transparente et ne prend jamais le clavier : rien ne se voit."""
     import subprocess
-    from .ecran_capture import choisir_ecran, lister_ecrans
+    from .config import config
+    from .ecran_capture import choisir_ecran, lister_ecrans, poser_ecran, retirer_ecran
+    ecran = poser_ecran(config().capture.resolution) or choisir_ecran(lister_ecrans())
     ecrans = lister_ecrans()
-    ecran = choisir_ecran(ecrans)
     principal = next((e for e in ecrans if e.principal), None)
     if ecran is None or principal is None:
         print("Pas d'écran virtuel : rien à essayer.")
@@ -525,6 +526,7 @@ def essai() -> bool:
         liberer(attente_s=0)
         _exes.clear()
         _exes.add(UI_EXE.lower())
+        retirer_ecran()
     if len(out) != 4:
         print("Fenêtre d'essai sans réponse.")
         return False
