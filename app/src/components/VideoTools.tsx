@@ -1,7 +1,7 @@
-// Deuxième ligne de commandes du lecteur : moment précédent et suivant, image par image, vitesse, volume.
-import { SegmentedControl } from './Controls';
+// Commandes repliées de la barre du lecteur, comme sur les lecteurs courants : le volume s'affiche au
+// survol de son icône, la vitesse et la vidéo se choisissent dans une liste qui s'ouvre au clic.
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
-import type { TimelineItem } from './MomentsTimeline';
 import styles from './VideoPlayer.module.css';
 
 const RATES = [
@@ -13,79 +13,36 @@ const RATES = [
 
 export type VideoRate = (typeof RATES)[number]['id'];
 
-export interface VideoToolsProps {
-  /** Les moments voisins de l'instant montré ; `null` : la vidéo n'a pas de moments. */
-  moments: { previous: TimelineItem | null; next: TimelineItem | null; onSelect: (item: TimelineItem) => void } | null;
-  /** Met en pause au besoin, puis avance ou recule d'une image. */
-  onStep: (direction: -1 | 1) => void;
-  rate: VideoRate;
-  onRate: (rate: VideoRate) => void;
-  sound: { volume: number; muted: boolean };
-  onSound: (sound: { volume: number; muted: boolean }) => void;
+export interface VideoSound {
+  volume: number;
+  muted: boolean;
 }
 
-export function VideoTools({ moments, onStep, rate, onRate, sound, onSound }: VideoToolsProps) {
+export function VolumeControl({ sound, onSound }: { sound: VideoSound; onSound: (sound: VideoSound) => void }) {
   const silent = sound.muted || sound.volume === 0;
-  const momentButton = (direction: 'previous' | 'next') => {
-    const item = moments?.[direction] ?? null;
-    const name = direction === 'previous' ? 'Moment précédent' : 'Moment suivant';
-    return (
+  const percent = silent ? 0 : Math.round(sound.volume * 100);
+  return (
+    <div className={styles.flyout}>
       <button
         type="button"
-        className={styles.tool}
-        disabled={item === null}
-        aria-label={name}
-        title={item ? `${name} : ${item.label}` : name}
-        onClick={() => item && moments?.onSelect(item)}
+        className={styles.icon}
+        aria-label="Couper le son de la vidéo"
+        aria-pressed={silent}
+        onClick={() => onSound(silent ? { volume: sound.volume || 1, muted: false } : { ...sound, muted: true })}
       >
-        <Icon name={direction} size={16} />
+        <Icon name={silent ? 'muted' : 'volume'} size={20} />
       </button>
-    );
-  };
-  const frameButton = (direction: -1 | 1) => {
-    const name = direction === -1 ? 'Image précédente' : 'Image suivante';
-    return (
-      <button type="button" className={styles.tool} aria-label={name} title={name} onClick={() => onStep(direction)}>
-        {direction === -1 ? '\u22121' : '+1'}
-      </button>
-    );
-  };
-  return (
-    <div className={styles.tools}>
-      {moments && (
-        <div className={styles.stepper}>
-          {momentButton('previous')}
-          <span aria-hidden="true">Moment</span>
-          {momentButton('next')}
-        </div>
-      )}
-      <div className={styles.stepper}>
-        {frameButton(-1)}
-        <span aria-hidden="true">Image</span>
-        {frameButton(1)}
-      </div>
-      <div className={styles.settings}>
-        <SegmentedControl label="Vitesse de lecture" options={RATES} value={rate} onChange={onRate} />
-        <div className={styles.group}>
-          <button
-            type="button"
-            className={styles.tool}
-            aria-label="Couper le son de la vidéo"
-            aria-pressed={silent}
-            title={silent ? 'Remettre le son' : 'Couper le son'}
-            onClick={() => onSound(silent ? { volume: sound.volume || 1, muted: false } : { ...sound, muted: true })}
-          >
-            <Icon name={silent ? 'muted' : 'volume'} size={18} />
-          </button>
+      <div className={`${styles.popup} ${styles.onHover}`}>
+        <div className={styles.sheet}>
           <input
             type="range"
             className={styles.volume}
             min={0}
             max={100}
             step={5}
-            value={silent ? 0 : Math.round(sound.volume * 100)}
+            value={percent}
             aria-label="Volume"
-            aria-valuetext={`${silent ? 0 : Math.round(sound.volume * 100)} %`}
+            aria-valuetext={`${percent} %`}
             data-own-arrows
             onChange={(event) => {
               const volume = Number(event.target.value) / 100;
@@ -96,4 +53,82 @@ export function VideoTools({ moments, onStep, rate, onRate, sound, onSound }: Vi
       </div>
     </div>
   );
+}
+
+export interface VideoMenuProps<Value extends string> {
+  /** Ce que l'on choisit (« Vitesse de lecture ») : lu par les lecteurs d'écran et au survol. */
+  label: string;
+  options: readonly { id: Value; label: string }[];
+  value: Value;
+  onChange: (value: Value) => void;
+}
+
+/** Choix replié de la barre du lecteur : un bouton qui montre la valeur, la liste s'ouvre au clic. */
+export function VideoMenu<Value extends string>({ label, options, value, onChange }: VideoMenuProps<Value>) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const current = options.find((o) => o.id === value)?.label ?? '';
+  const close = () => {
+    setOpen(false);
+    ref.current?.querySelector('button')?.focus();
+  };
+  useEffect(() => {
+    if (!open) return undefined;
+    const outside = (event: Event) => {
+      if (!ref.current?.contains(event.target as Node)) setOpen(false);
+    };
+    // En capture : Échap ferme la liste avant de fermer la fenêtre vidéo ou de quitter la page.
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setOpen(false);
+      ref.current?.querySelector('button')?.focus();
+    };
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('focusin', outside);
+    document.addEventListener('keydown', escape, true);
+    return () => {
+      document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('focusin', outside);
+      document.removeEventListener('keydown', escape, true);
+    };
+  }, [open]);
+  return (
+    <div ref={ref} className={styles.flyout}>
+      <button
+        type="button"
+        className={`${styles.icon} ${styles.value}`}
+        aria-label={`${label} : ${current}`}
+        aria-expanded={open}
+        title={label}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {current}
+      </button>
+      {open && (
+        <div className={styles.popup}>
+          <div className={`${styles.sheet} ${styles.menu}`} role="group" aria-label={label}>
+            {options.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                className={styles.choice}
+                aria-pressed={option.id === value}
+                onClick={() => {
+                  onChange(option.id);
+                  close();
+                }}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function SpeedMenu({ rate, onRate }: { rate: VideoRate; onRate: (rate: VideoRate) => void }) {
+  return <VideoMenu label="Vitesse de lecture" options={RATES} value={rate} onChange={onRate} />;
 }

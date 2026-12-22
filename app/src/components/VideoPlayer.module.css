@@ -151,7 +151,7 @@
 .bar {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -175,24 +175,6 @@
 
 .play:hover {
   background: var(--color-accent-hover);
-}
-
-/* Bouton secondaire (plein écran) : il se clique, donc orange, mais au trait. */
-.play[data-variant='quiet'] {
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--color-accent);
-  background: transparent;
-  color: var(--color-accent);
-}
-
-.play[data-variant='quiet']:hover {
-  background: var(--color-surface-hover);
-}
-
-/* Bouton à bascule (Mes moments sur la vidéo) : fond discret quand il est actif, le seul rond plein reste Lecture. */
-.play[data-variant='quiet'][aria-pressed='true'] {
-  background: var(--color-surface-raised);
 }
 
 /* En plein écran, la vidéo prend toute la hauteur disponible au-dessus des commandes. */
@@ -229,67 +211,123 @@
   object-fit: contain;
 }
 
-/* Deuxième ligne de commandes : moments, image par image, puis vitesse et volume à droite. */
-.tools {
+/* Image précédente, lecture, image suivante, serrés. */
+.transport {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
   align-items: center;
-  gap: var(--space-2) var(--space-4);
-  min-width: 0;
+  gap: 2px;
 }
 
-.group {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.settings {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  margin-left: auto;
-}
-
-/* Deux pas en arrière et en avant autour de ce qu'ils parcourent, au style du choix de la vitesse. */
-.stepper {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 3px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-md);
-}
-
-.tool {
+/* Commandes secondaires : une icône sans cadre, orange comme tout ce qui se clique. */
+.icon {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  min-width: 36px;
-  height: calc(var(--size-control) - 8px);
+  min-width: 32px;
+  height: 36px;
+  padding: 0;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: transparent;
-  color: var(--color-text);
-  font-size: var(--font-size-md);
+  color: var(--color-accent);
   cursor: pointer;
 }
 
-.tool:hover:not(:disabled) {
+.step {
+  font-size: var(--font-size-md);
+  font-weight: 700;
+}
+
+.icon:hover:not(:disabled) {
   background: var(--color-surface-hover);
 }
 
-.tool:disabled {
+.icon:disabled {
   opacity: 0.35;
   cursor: default;
 }
 
+/* Bascule active (Mes moments, liste des vitesses ouverte) : un fond discret. */
+.icon[aria-label='Mes moments sur la vidéo'][aria-pressed='true'],
+.icon[aria-expanded='true'] {
+  background: var(--color-surface-raised);
+}
+
+.value {
+  min-width: 40px;
+  padding: 0 var(--space-2);
+  white-space: nowrap;
+  font-size: var(--font-size-md);
+  font-weight: 700;
+}
+
+.flyout {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+
+/* Au-dessus de son bouton ; la marge est à l'intérieur, pour que la souris y monte sans la perdre. */
+.popup {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  z-index: 2;
+  padding-bottom: var(--space-2);
+  transform: translateX(-50%);
+}
+
+.onHover {
+  visibility: hidden;
+}
+
+.flyout:hover .onHover,
+.flyout:has(:focus-visible) .onHover {
+  visibility: visible;
+}
+
+.sheet {
+  display: flex;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.menu {
+  flex-direction: column;
+  padding: 3px;
+}
+
+.choice {
+  min-width: 56px;
+  padding: 0 var(--space-3);
+  white-space: nowrap;
+  min-height: 32px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-md);
+  cursor: pointer;
+}
+
+.choice:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.choice[aria-pressed='true'] {
+  background: var(--color-border-strong);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
 .volume {
-  width: 90px;
-  accent-color: var(--color-text-secondary);
+  width: 96px;
+  margin: 0;
+  accent-color: var(--color-accent);
   cursor: pointer;
 }

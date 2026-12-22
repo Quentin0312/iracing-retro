@@ -19,7 +19,7 @@ import { Icon } from './Icon';
 import { MomentsStrip } from './MomentsStrip';
 import type { TimelineItem } from './MomentsTimeline';
 import styles from './VideoPlayer.module.css';
-import { VideoTools, type VideoRate } from './VideoTools';
+import { SpeedMenu, VolumeControl, type VideoRate, type VideoSound } from './VideoTools';
 
 export interface VideoSeek {
   /** Instant à montrer, en secondes de session. */
@@ -265,7 +265,7 @@ export function VideoPlayer({ label, segments, seek = null, onTime, overlay, con
     video.muted = sound.muted;
   }, [rate, sound, source]);
 
-  const changeSound = (next: { volume: number; muted: boolean }) => {
+  const changeSound = (next: VideoSound) => {
     setSound(next);
     try {
       window.localStorage.setItem(SOUND_KEY, JSON.stringify(next));
@@ -303,7 +303,10 @@ export function VideoPlayer({ label, segments, seek = null, onTime, overlay, con
     report(edge);
   };
 
-  usePlayerKeys(playerRef, segment ? { toggle, back: () => skip(-KEY_STEP_S), forward: () => skip(KEY_STEP_S) } : null);
+  usePlayerKeys(
+    playerRef,
+    segment ? { toggle, back: () => skip(-KEY_STEP_S), forward: () => skip(KEY_STEP_S), frame: stepFrame } : null,
+  );
 
   if (!segment) {
     return (
@@ -336,6 +339,31 @@ export function VideoPlayer({ label, segments, seek = null, onTime, overlay, con
     }
   };
   const hasMoments = moments !== undefined && moments.items.length > 0;
+  const frameStep = (direction: -1 | 1) => {
+    const name = direction === -1 ? 'Image précédente' : 'Image suivante';
+    return (
+      <button type="button" className={`${styles.icon} ${styles.step}`} aria-label={name} title={`${name} (touche ${direction === -1 ? ',' : ';'})`} onClick={() => stepFrame(direction)}>
+        {direction === -1 ? '\u22121' : '+1'}
+      </button>
+    );
+  };
+  const momentStep = (direction: -1 | 1) => {
+    if (!hasMoments) return null;
+    const item = adjacentMoment(moments.items, segments, position, direction);
+    const name = direction === -1 ? 'Moment précédent' : 'Moment suivant';
+    return (
+      <button
+        type="button"
+        className={styles.icon}
+        disabled={item === null}
+        aria-label={name}
+        title={item ? `${name} : ${item.label}` : name}
+        onClick={() => item && moments.onSelect(item)}
+      >
+        <Icon name={direction === -1 ? 'previous' : 'next'} size={28} />
+      </button>
+    );
+  };
   const toggleFullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void playerRef.current?.requestFullscreen();
@@ -390,9 +418,16 @@ export function VideoPlayer({ label, segments, seek = null, onTime, overlay, con
         </div>
       </div>
       <div className={styles.bar}>
-        <button type="button" className={styles.play} onClick={toggle} aria-label={playing ? 'Pause' : 'Lecture'} title={playing ? 'Pause (Espace)' : 'Lecture (Espace)'}>
-          <Icon name={playing ? 'pause' : 'play'} size={18} />
-        </button>
+        <div className={styles.transport}>
+          {momentStep(-1)}
+          {frameStep(-1)}
+          <button type="button" className={styles.play} onClick={toggle} aria-label={playing ? 'Pause' : 'Lecture'} title={playing ? 'Pause (Espace)' : 'Lecture (Espace)'}>
+            <Icon name={playing ? 'pause' : 'play'} size={18} />
+          </button>
+          {frameStep(1)}
+          {momentStep(1)}
+        </div>
+        <VolumeControl sound={sound} onSound={changeSound} />
         <span className={styles.clock}>
           {formatClock(position)} / {formatClock(duration)}
         </span>
@@ -413,39 +448,23 @@ export function VideoPlayer({ label, segments, seek = null, onTime, overlay, con
           }}
         />
         {controls}
+        <SpeedMenu rate={rate} onRate={setRate} />
         {hasMoments && (
           <button
             type="button"
-            className={styles.play}
-            data-variant="quiet"
+            className={styles.icon}
             onClick={toggleStrip}
             aria-label="Mes moments sur la vidéo"
             aria-pressed={showStrip}
             title={showStrip ? 'Cacher Mes moments sur la vidéo' : 'Afficher Mes moments sur la vidéo'}
           >
-            <Icon name="moments" size={18} />
+            <Icon name="moments" size={20} />
           </button>
         )}
-        <button type="button" className={styles.play} data-variant="quiet" onClick={toggleFullscreen} aria-label="Plein écran" title="Plein écran">
-          <Icon name="fullscreen" size={18} />
+        <button type="button" className={styles.icon} onClick={toggleFullscreen} aria-label="Plein écran" title="Plein écran">
+          <Icon name="fullscreen" size={20} />
         </button>
       </div>
-      <VideoTools
-        moments={
-          hasMoments
-            ? {
-                previous: adjacentMoment(moments.items, segments, position, -1),
-                next: adjacentMoment(moments.items, segments, position, 1),
-                onSelect: moments.onSelect,
-              }
-            : null
-        }
-        onStep={stepFrame}
-        rate={rate}
-        onRate={setRate}
-        sound={sound}
-        onSound={changeSound}
-      />
     </div>
   );
 }

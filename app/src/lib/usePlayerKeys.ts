@@ -1,10 +1,12 @@
-// Clavier du lecteur vidéo : espace pour lecture ou pause, flèches gauche et droite pour 5 s.
+// Clavier du lecteur vidéo : espace pour lecture ou pause, flèches gauche et droite pour 5 s, et les deux
+// touches à droite de M pour une image (« , » et « ; » en AZERTY, « , » et « . » en QWERTY, comme YouTube).
 import { useEffect, useRef, type RefObject } from 'react';
 
 export interface PlayerKeys {
   toggle: () => void;
   back: () => void;
   forward: () => void;
+  frame: (direction: -1 | 1) => void;
 }
 
 /**
@@ -29,7 +31,8 @@ export function usePlayerKeys(ref: RefObject<HTMLElement | null>, keys: PlayerKe
       const player = ref.current;
       const actions = latest.current;
       const space = event.key === ' ';
-      if (!player || !actions || !(space || event.key === 'ArrowLeft' || event.key === 'ArrowRight')) return;
+      const frame = event.key === ',' ? -1 : event.key === ';' || event.key === '.' ? 1 : null;
+      if (!player || !actions || !(space || frame !== null || event.key === 'ArrowLeft' || event.key === 'ArrowRight')) return;
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
       const target = event.target instanceof HTMLElement ? event.target : document.body;
       const dialog = document.querySelector('dialog[open]');
@@ -55,7 +58,8 @@ export function usePlayerKeys(ref: RefObject<HTMLElement | null>, keys: PlayerKe
       event.preventDefault();
       if (space) {
         if (!event.repeat) actions.toggle();
-      } else if (event.key === 'ArrowLeft') actions.back();
+      } else if (frame !== null) actions.frame(frame);
+      else if (event.key === 'ArrowLeft') actions.back();
       else actions.forward();
     };
     document.addEventListener('pointerdown', onPointer, true);
