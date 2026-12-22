@@ -41,7 +41,11 @@ erreur, sortie de piste, incident
 −0,06 s
 7
 0,00 s
-Mes passages à Hislop's, du meilleur au pire
+Mes passages
+à
+5
+Hislop's
+, du meilleur au pire
 Face aux pilotes de mon niveau :
 +0,11 s
 par passage
