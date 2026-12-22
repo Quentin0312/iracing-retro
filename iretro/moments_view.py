@@ -9,7 +9,7 @@ Ce qui est gardé (`actions`) :
   - un dépassement qui compte (`counted`), ou une voiture en perdition passée en évitant son incident.
     Repris par le même pilote avant la fin de l'extrait, il finirait sur la place perdue : c'est leur
     bataille qui est montrée. Pendant l'extrait d'un départ montré, c'est le départ qui le montre ;
-  - un incident évité, sans faute de ma part dans l'extrait (sinon j'ai été pris dedans) ; deux voitures
+  - un incident évité, sans faute de ma part à ce moment-là (`_caught`) ; deux voitures
     du même accident n'en font qu'un ;
   - une bataille où il se passe quelque chose (côte à côte, place échangée, ou attaque dans le dernier
     tour : un pilote resté derrière moi n'est jamais à l'image), sans faute de ma part dans l'extrait. Rouler derrière quelqu'un, c'est de la pression, pas une action. Quand
@@ -99,6 +99,15 @@ def _lap_at(doc: dict, t: float) -> int | None:
     return next((lap.get("n") for lap in doc.get("laps") or [] if lap["start_s"] <= t < lap["end_s"]), None)
 
 
+def _caught(avoided: dict, fault: dict) -> bool:
+    """Ma faute dit que cet incident ne m'a pas épargné. Une faute finie avant l'instant fort n'a rien à
+    y voir ; mordre l'herbe pour passer, en gagnant la place, c'est encore éviter."""
+    before, after = avoided.get("position_before"), avoided.get("position_after")
+    if fault["kind"] == "off_track" and before is not None and after is not None and after < before:
+        return False
+    return fault["start_s"] <= avoided["to_s"] and fault["end_s"] >= _peak(avoided)
+
+
 def actions(events_doc: dict | None) -> list[dict]:
     """Mes belles actions d'une course, dans l'ordre du temps : l'événement, plus `type`, la partie à
     montrer (`from_s`, `to_s`), la bataille qui a mené à un dépassement (`battle`) et le plus long côte
@@ -145,9 +154,9 @@ def actions(events_doc: dict | None) -> list[dict]:
         else:
             continue
         m = {**e, **extra}
-        if m["type"] == "avoidance" and any(a <= m["to_s"] and z >= m["from_s"] for a, z in faults):
+        if m["type"] == "avoidance" and any(_caught(m, f) for f in every if f.get("kind") in FAULT_KINDS):
             continue   # pris dedans : cela reste dans les pages d'analyse
-        after = min((a for a, _ in faults if a > _peak(m)), default=None)
+        after = min((f["start_s"] for f in every if f.get("kind") in FAULT_KINDS and _peak(f) > _peak(m)), default=None)
         if after is not None:
             m["to_s"] = min(m["to_s"], max(_peak(m) + AFTER_PEAK_S, after - BEFORE_FAULT_S))
         out.append(m)

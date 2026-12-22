@@ -101,6 +101,10 @@ def test_un_incident_ou_je_suis_pris_n_est_pas_evite():
     for fault in ("incident", "off_track", "mistake"):
         assert types([avoided, event(3, fault, 209, 220)]) == types([dodge, event(3, fault, 209, 220)]) == []
     assert types([avoided, event(3, "incident", 230, 240)]) == [("avoidance", "e01")]
+    assert types([avoided, event(3, "incident", 190, 201)]) == [("avoidance", "e01")]              # finie avant
+    gained, grass = dict(avoided, position_before=8, position_after=6), event(3, "off_track", 205, 208)
+    assert types([gained, grass]) == [("avoidance", "e01")]                                        # l'herbe pour passer
+    assert types([dict(gained, position_after=9), grass]) == types([gained, dict(grass, kind="incident")]) == []
 
 
 def test_un_accident_a_plusieurs_voitures_est_dit_une_fois():
@@ -114,6 +118,8 @@ def test_un_extrait_s_arrete_avant_ma_faute_qui_suit():
         [m] = moments_view.actions({"events": [PASS, event(9, "off_track", fault, fault + 20)]})
         return m["to_s"]
     assert (end(400), end(387), end(383)) == (386, 385, 384)   # l'action reste montrée 2 s après son instant fort
+    [m] = moments_view.actions({"events": [PASS, event(9, "off_track", 381, 400, 386)]})
+    assert m["to_s"] == 384                                    # une faute commencée juste avant et qui culmine après
 
 
 def test_batailles_avec_action_seulement():
