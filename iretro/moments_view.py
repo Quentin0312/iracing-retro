@@ -143,8 +143,10 @@ def actions(events_doc: dict | None) -> list[dict]:
             extra["type"] = "avoidance" if avoided else "overtake"
             extra["battle"] = next((b for b in battles if _rival(b) == _rival(e)
                                     and b["start_s"] <= peak <= b["end_s"] + BATTLE_JOIN_S), None)
-            extra["side"] = _longest_side([s for s in sides.values() if _rival(s) == _rival(e)
-                                           and s["end_s"] >= peak - SIDE_BEFORE_PASS_S and s["start_s"] <= peak])
+            before = [s for s in sides.values() if _rival(s) == _rival(e) and s["end_s"] >= peak - SIDE_BEFORE_PASS_S and s["start_s"] <= peak]
+            extra["side"] = _longest_side(before)
+            # le côte à côte qui mène au dépassement, pas forcément le plus long
+            extra["approach_s"] = min((s["start_s"] for s in before if s["end_s"] >= peak - CLIP_LEAD_S), default=None)
         elif kind == "avoidance":
             extra["type"] = "avoidance"
             # l'instant fort est celui où je passe la voiture en perdition, pas le début de son ennui ;
@@ -226,9 +228,8 @@ def clip_window(m: dict) -> tuple[float, float]:
         start = m["trouble_s"] - CLIP_LEAD_S if m.get("trouble_s") is not None else peak - DODGE_LEAD_S
     elif kind == "battle":
         start, end = (side["start_s"] - CLIP_LEAD_S, side["end_s"] + SIDE_TAIL_S) if side else (peak - ATTACK_LEAD_S, end)
-    elif side and side["start_s"] <= peak <= side["end_s"] + CLIP_LEAD_S:
-        # le côte à côte qui mène au dépassement en fait partie
-        start = max(peak - PASS_LEAD_MAX_S, min(start, side["start_s"] - CLIP_LEAD_S))
+    elif m.get("approach_s") is not None:
+        start = max(peak - PASS_LEAD_MAX_S, min(start, m["approach_s"] - CLIP_LEAD_S))
     return start, max(peak, min(end, m["to_s"] + BEFORE_FAULT_S))
 
 
@@ -281,7 +282,9 @@ def race_moments(folder: Path) -> list[dict]:
     out = []
     for m in actions(events):
         peak, rival = _peak(m), _rival(m)
-        videos, start, end = fenetre_video(course, *clip_window(m), peak)
+        # la vidéo se choisit sur l'action, puis l'extrait s'y découpe : ses marges n'écartent aucune vidéo
+        videos, seen, _ = fenetre_video(course, m["from_s"], m["to_s"], peak)
+        start, end = clip_window(m)
         mine, theirs = irating.get(me.get("car_idx")) or me.get("irating"), irating.get(rival)
         out.append({
             "id": f"{race}/{m['id']}", "race": race, "event": m["id"], "date": course.get("date"),
@@ -293,7 +296,8 @@ def race_moments(folder: Path) -> list[dict]:
             "position_before": m.get("position_before"), "position_after": m.get("position_after"),
             "highlight": highlight(m, theirs - mine if mine and theirs else None, ref_lap_s),
             "start_s": round(start, 2), "end_s": round(end, 2), "peak_s": round(peak, 2),
-            "videos": [{"path": v["fichier"], "start_s": v["debut_video_s"], "end_s": v["fin_video_s"]} for v in videos],
+            "videos": [{"path": v["fichier"], "start_s": round(max(0.0, v["debut_video_s"] + start - seen), 3),
+                        "end_s": round(v["debut_video_s"] + end - seen, 3)} for v in videos],
         })
     return out
 

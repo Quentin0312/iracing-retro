@@ -133,6 +133,8 @@ def test_l_extrait_montre_l_action_vite():
     assert window(PASS, side(379.6, 382.5)) == (376.6, 386)                # 3 s avant le côte à côte qui y mène
     assert window(PASS, side(370, 383)) == (374, 386)                      # sans jamais dépasser 8 s
     assert window(PASS, side(368, 372)) == (378, 386)                      # un côte à côte d'avant, sans lien
+    longer = event(21, "side_by_side", 368, 374, 370, 1)
+    assert window(PASS, side(378, 383), longer) == (375, 386)              # le plus long n'est pas celui qui y mène
     assert window(PASS, event(9, "off_track", 383, 400)) == (378, 386)     # l'action reste montrée jusqu'au bout
     assert window(PASS, event(9, "off_track", 385, 400)) == (378, 386)
     battle = event(1, "battle", 100, 200, 150, 1, children=["e20"])
@@ -228,6 +230,15 @@ def test_la_vue_toutes_courses_la_plus_recente_d_abord(root):
 def test_le_vrai_nom_du_virage_quand_il_est_connu(tmp_path):
     write_race(tmp_path, "c", [PASS], "2026-12-19T21:00:00", corners=(("V1", "Druids"),))
     assert moments_view.build(tmp_path)["moments"][0]["corner"] == {"id": "V1", "name": "Druids"}
+
+
+def test_une_video_qui_commence_juste_avant_les_feux_montre_le_depart(tmp_path):
+    d = write_race(tmp_path, "c", [event(1, "start", 95, 190, 100, details={"places_first_lap": 2})], "2026-12-19T21:00:00")
+    course = COURSE.load(d)
+    course["videos"]["course_entiere"].update(video_debut_s=99.0, video_fin_s=125.0)
+    COURSE.write(d, course)
+    [m] = moments_view.build(tmp_path)["moments"]
+    assert (m["video"]["start_s"], m["video"]["end_s"]) == (0, 26)
 
 
 def test_sans_video_sur_le_disque_pas_de_moment(tmp_path):

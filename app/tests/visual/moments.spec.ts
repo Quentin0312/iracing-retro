@@ -85,6 +85,19 @@ test('un choix qui contredit un autre filtre l’efface : jamais de page vide', 
   await expectCapture(page, 'mes-moments-filtres.png', test.info());
   await action(page, /^Batailles/).click();
   await expect(page.getByText('Aucune action ici.')).toBeVisible();
+  // Plus de vidéo à l'écran : espace ne relance pas le son de la précédente.
+  const offscreen = await page.evaluateHandle(() => {
+    const played = { count: 0 };
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      if (!this.isConnected) played.count += 1;
+      return play.call(this);
+    };
+    return played;
+  });
+  await page.mouse.click(640, 900);
+  await page.keyboard.press(' ');
+  expect(await offscreen.evaluate((played) => played.count)).toBe(0);
   await page.getByRole('button', { name: 'Enlever les filtres' }).click();
   await expect(menu(page, 'Circuit')).toHaveText('Circuit');
   await expect(current(page)).toBeVisible();
@@ -95,9 +108,20 @@ test('Échap ferme la liste, et ses flèches ne changent pas d’action', async 
   const label = await current(page).locator('video').getAttribute('aria-label');
   await menu(page, 'Course').click();
   await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('PageDown');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('group', { name: 'Course' })).toBeHidden();
   await expect(current(page).locator('video')).toHaveAttribute('aria-label', label ?? '');
+});
+
+test('espace choisit dans la liste ouverte, sans mettre la vidéo en pause', async ({ page }) => {
+  await openMoments(page);
+  await menu(page, 'Circuit').click();
+  await expect(page.getByRole('group', { name: 'Circuit' }).getByRole('button').first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press(' ');
+  await expect(menu(page, 'Circuit')).toHaveText('Red Bull Ring');
+  await expect(current(page).locator('video')).toHaveJSProperty('paused', false);
 });
 
 test('deux clics rapides sur l’étoile partent l’un après l’autre', async ({ page }) => {

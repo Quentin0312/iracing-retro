@@ -247,6 +247,7 @@ function Slide({ item, offset, sound, onVideo, onRefused, onPick }: SlideProps) 
       document.removeEventListener('visibilitychange', onVisibility);
       video.removeEventListener('loadedmetadata', rewind);
       video.pause();
+      callbacks.current.onVideo(null);
     };
   }, [active, from, to]);
 

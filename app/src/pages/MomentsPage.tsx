@@ -30,10 +30,10 @@ import { ALL } from '@/lib/races';
 const TITLE = 'Mes moments';
 
 const MENUS: readonly { id: MomentFacet; label: string }[] = [
-  { id: 'week', label: 'Semaine' },
   { id: 'track', label: 'Circuit' },
   { id: 'car', label: 'Voiture' },
   { id: 'race', label: 'Course' },
+  { id: 'week', label: 'Semaine' },
 ];
 
 function feedItem(moment: FineMoment): FeedItem {
