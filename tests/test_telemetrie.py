@@ -364,6 +364,7 @@ def test_lot_retente_une_course_sans_telemetrie(synth, tmp_path, monkeypatch):
     monkeypatch.setattr(lot, "lancer", lambda cmd, d: lances.append(cmd) or 0)
     monkeypatch.setattr(lot, "extraction_a_jour", lambda d: True)
     monkeypatch.setattr(lot, "analyse_a_jour", lambda d: True)
+    monkeypatch.setattr(lot, "evenements_a_jour", lambda d: True)
     etat = {"replays": {"x.rpy": {"etapes": {"retro": "ok", "extraction": "ok", "telemetrie": "ignoree"}}}}
     lot.rattraper_extractions(etat)
     assert lances and lances[-1][-2:] == ["iretro.telemetrie", str(r["dossier"])]
@@ -371,11 +372,22 @@ def test_lot_retente_une_course_sans_telemetrie(synth, tmp_path, monkeypatch):
 
 
 def test_les_evenements_se_recalculent_avec_la_telemetrie(synth, tmp_path):
-    """La télémétrie précise ma réaction aux incidents des autres : events.json est recalculé dès
-    qu'elle arrive (ici avec la trace d'Oulton Park, seulement pour voir le recalcul se faire)."""
+    """La télémétrie précise ma réaction aux incidents des autres : events.json devient à refaire
+    quand elle arrive, et son étape le recalcule avec elle (ici avec la trace d'Oulton Park,
+    seulement pour voir le recalcul se faire). La télémétrie, elle, ne lance rien."""
+    import os
+
+    from iretro import events
     from iretro.formats import EVENTS
     _, r, _, _ = synth
     d = _copie(synth, tmp_path)
     shutil.copy(Path(__file__).resolve().parent / "donnees" / "oulton_park" / "trace.jsonl.gz", d / "trace.jsonl.gz")
+    events.build(d, say=lambda *_: None)
+    vieux = EVENTS.path(d).stat().st_mtime - 10
+    os.utime(EVENTS.path(d), (vieux, vieux))
+    assert "telemetry" not in EVENTS.load(d)["sources"]
     telemetrie.analyser_dossier(d, dossier_ibt=r["ibt"].parent, racine=tmp_path)
-    assert "telemetry" in EVENTS.load(d)["sources"]
+    assert EVENTS.path(d).stat().st_mtime == vieux, "la télémétrie ne recalcule pas les événements"
+    assert not events.is_up_to_date(d)
+    events.build(d, say=lambda *_: None)
+    assert "telemetry" in EVENTS.load(d)["sources"] and events.is_up_to_date(d)

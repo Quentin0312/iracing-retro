@@ -213,18 +213,8 @@ def analyser_dossier(dossier: Path, dossier_ibt: Path | None = None, racine: Pat
                                longueur, tours)
     doc = calculer(telem, tours, virages, info, manifeste)
     if ecrire:
-        DRIVING.write(dossier, doc)
-        _recalculer_evenements(dossier)
+        DRIVING.write(dossier, doc)   # la télémétrie précise ma réaction aux incidents : étape des événements du lot
     return doc
-
-
-def _recalculer_evenements(dossier: Path) -> None:
-    """La télémétrie précise ma réaction aux incidents des autres (brique iretro.events) : les
-    événements de la course se recalculent dès qu'elle arrive. Un échec ne gêne pas la télémétrie :
-    events.json reste plus ancien que telemetrie.json.gz, l'extraction suivante le recalcule
-    (`course_data.is_up_to_date`)."""
-    from .. import events
-    events.refresh(dossier)
 
 
 def analyser_ibt(chemin: Path, session: int | None = None, racine: Path | None = None) -> dict:

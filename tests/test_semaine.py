@@ -157,7 +157,9 @@ def test_decoupage_different_ecarte(sem, tmp_path):
     assert len(doc["evolution"]["courses"]) == 3, "l'évolution garde toutes les courses"
     assert {p["course"] for p in doc["passages"]["V1"]} == {"semaine_synth_3"}
     # --analyser recalcule les analyses manquantes
-    doc = semaine.calculer(r2, CLE, ecrire=False, analyser=True)
+    from iretro.semaine.__main__ import analyser_manquantes
+    analyser_manquantes(r2, semaine.lister(r2)[CLE])
+    doc = semaine.calculer(r2, CLE, ecrire=False)
     assert doc["calcul"]["courses"][1]["virages"]
 
 

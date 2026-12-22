@@ -36,8 +36,8 @@ from pathlib import Path
 from . import circuit as circuit_mod
 from . import compat, iracing_laps
 from .common import DATA_DIR
-from .formats import (ANALYSE, CIRCUIT, CLIP_CAPTURES, COURSE, EVENTS, FULL_RACE, INDEX, IRACING_LAPS, MOMENTS, MY_FAULTS, POSITIONS,
-                      REPLAY_ARCHIVE, TELEMETRY, TRACE, clip_captures, passage, read_json)
+from .formats import (CIRCUIT, CLIP_CAPTURES, COURSE, FULL_RACE, INDEX, IRACING_LAPS, MOMENTS, MY_FAULTS, POSITIONS,
+                      REPLAY_ARCHIVE, TRACE, clip_captures, passage, read_json)
 from .trace import OFF_TRACK, Trace, from_rows, race_rows, read_raw, session_drivers
 from .version import code_version
 
@@ -95,19 +95,10 @@ def _version_tuple(v) -> tuple[int, ...]:
 def is_up_to_date(folder: Path) -> bool:
     """course.json existe, est à la version courante du format et plus récent que tous les
     fichiers d'entrée. Un fichier d'une version plus ancienne se réécrit depuis la trace,
-    pour gagner les champs ajoutés depuis (ex. 1.2 : tour inachevé). Sans events.json (courses
-    extraites avant la brique des événements), ou avec un events.json d'une version plus ancienne
-    (nouvelles règles de détection), ou plus ancien que la télémétrie ou l'analyse de la course,
-    l'extraction est refaite pour l'écrire."""
+    pour gagner les champs ajoutés depuis (ex. 1.2 : tour inachevé). events.json n'en fait pas
+    partie : c'est une étape à part du lot, après l'analyse et la télémétrie (`events.is_up_to_date`)."""
     out = folder / COURSE_FILE
-    events = read_json(EVENTS.path(folder))
-    if not out.exists() or not isinstance(events, dict) \
-            or _version_tuple(events.get("version")) < _version_tuple(EVENTS.version):
-        return False
-    # télémétrie (ma réaction) ou analyse de performance (attaque et défense) arrivée sans que les
-    # événements aient été recalculés avec elle : un recalcul raté (events.refresh) se rattrape ici
-    t_events = EVENTS.path(folder).stat().st_mtime
-    if any(p.exists() and p.stat().st_mtime > t_events for p in (TELEMETRY.path(folder), ANALYSE.path(folder))):
+    if not out.exists():
         return False
     doc = read_json(out)
     if not isinstance(doc, dict) or _version_tuple(doc.get("version")) < _version_tuple(VERSION):
@@ -507,9 +498,13 @@ def positions_doc(trace: Trace, rows: list[dict], header: dict) -> dict:
 
 # ---------------------------------------------------------------- extraction
 
-def build(folder: Path) -> tuple[dict, dict, dict | None, dict]:
-    """Construit course.json, positions, circuit et events.json à partir du dossier de la course.
-    Les événements sont détectés une fois (brique `iretro.events`) ; les moments en viennent."""
+def build(folder: Path) -> tuple[dict, dict, dict | None]:
+    """Construit course.json, positions et circuit à partir du dossier de la course.
+
+    Les moments viennent de la détection actuelle, sur les seules entrées de l'extraction (la trace
+    et le verdict d'iRacing), comme à la capture (`events.for_moments`) : course.json ne dépend ni d'events.json, ni de
+    l'analyse, ni de la télémétrie, qui viennent après lui. events.json, qui les prend en compte,
+    est écrit par l'étape des événements du lot (`python -m iretro.events`)."""
     from . import events
     from .events import find_race
     from .highlights import detect
@@ -583,7 +578,7 @@ def build(folder: Path) -> tuple[dict, dict, dict | None, dict]:
     arrivee = mine["arrivee_officielle"] or mine["arrivee"]
 
     retained = MOMENTS.read(folder)
-    found = events.compute(folder, trace)
+    found = events.for_moments(folder, trace)
     moments, clips = merge_moments(retained, detect(trace, events=found))
     captures = clip_captures(folder / "clips")
     full_race = FULL_RACE.read(folder)
@@ -663,17 +658,16 @@ def build(folder: Path) -> tuple[dict, dict, dict | None, dict]:
         },
         "incidents_replay": [{"t": _r(t), "car_idx": c} for t, c in trace.markers],
     }
-    return course, pos, circ, found
+    return course, pos, circ
 
 
 def extraire(folder: Path, say=print) -> dict:
-    """Écrit course.json, positions.json.gz, circuit.json, events.json et met l'index à jour."""
+    """Écrit course.json, positions.json.gz, circuit.json et met l'index à jour."""
     folder = Path(folder)
-    course, pos, circ, found = build(folder)
+    course, pos, circ = build(folder)
     POSITIONS.write(folder, pos)
     if circ:
         CIRCUIT.write(folder, circ)
-    EVENTS.write(folder, found)   # avant course.json, que is_up_to_date date
     COURSE.write(folder, course)
     try:
         update_index(folder.parent)
