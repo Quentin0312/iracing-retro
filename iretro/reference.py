@@ -24,6 +24,7 @@ from .perf.analyse import PASSAGES_MIN, SEUIL_POINT_S
 from .version import code_version
 
 TARGET_GAP_S = 1.0     # un pilote environ 1 s plus rapide : assez pour apprendre, assez proche pour l'imiter
+MIN_COVERAGE = 0.75    # part des virages où l'on connaît son temps habituel, pour être pris de préférence
 WORST_CORNERS = 3      # virages mis en avant, au plus
 # En dessous, c'est du bruit : même 0,1 s que les points forts et faibles de l'analyse, sans leurs 2 % du
 # temps du virage, trop pour un pilote qui n'est qu'environ 1 % plus rapide sur le tour.
@@ -57,8 +58,16 @@ def _same_car(a: dict, b: dict) -> bool:
     return a.get("classe_id") == b.get("classe_id")
 
 
-def choose_reference(cars: list[dict], me: int, target_s: float = TARGET_GAP_S) -> dict | None:
+def coverage(timed: dict | None, corners: int) -> float:
+    """Part des virages où cette voiture d'analyse.json a assez de passages propres pour un temps habituel."""
+    known = sum(1 for x in (timed or {}).get("virages") or [] if (x.get("passages_propres") or 0) >= PASSAGES_MIN)
+    return known / corners if corners else 0.0
+
+
+def choose_reference(cars: list[dict], me: int, covered: dict[int, float], target_s: float = TARGET_GAP_S) -> dict | None:
     """Le pilote de référence parmi les voitures de course.json : {"car_idx", "gap_s", "best_lap"}.
+    `covered` : part des virages connus de chaque voiture (`coverage`). Un pilote qui a abandonné après un
+    seul tour rapide ne dirait presque rien virage par virage : il n'est pris qu'à défaut d'un autre.
     None si je n'ai aucun tour propre, ou si personne n'est plus rapide que moi."""
     mine = next(v for v in cars if v["car_idx"] == me)
     my_best = best_clean_lap(mine)
@@ -69,7 +78,8 @@ def choose_reference(cars: list[dict], me: int, target_s: float = TARGET_GAP_S) 
         best = best_clean_lap(v) if v["car_idx"] != me and _same_car(v, mine) else None
         if best and best["time_s"] < my_best["time_s"]:
             faster.append({"car_idx": v["car_idx"], "gap_s": _r(my_best["time_s"] - best["time_s"]), "best_lap": best})
-    return min(faster, key=lambda x: (abs(x["gap_s"] - target_s), x["car_idx"]), default=None)
+    return min(faster, key=lambda x: (covered.get(x["car_idx"], 0.0) < MIN_COVERAGE,
+                                          abs(x["gap_s"] - target_s), x["car_idx"]), default=None)
 
 
 def build(course: dict, analyse: dict) -> dict:
@@ -77,8 +87,9 @@ def build(course: dict, analyse: dict) -> dict:
     me = course["pilote"]["car_idx"]
     cars = {v["car_idx"]: v for v in course["voitures"]}
     timed = {v["car_idx"]: v for v in analyse["voitures"]}
+    cut = analyse["decoupage"]["virages"]
     my_best = best_clean_lap(cars[me])
-    chosen = choose_reference(course["voitures"], me)
+    chosen = choose_reference(course["voitures"], me, {c: coverage(v, len(cut)) for c, v in timed.items()})
     if chosen:
         kind, ref, ref_best, gap = DRIVER, chosen["car_idx"], chosen["best_lap"], chosen["gap_s"]
     else:
@@ -93,7 +104,7 @@ def build(course: dict, analyse: dict) -> dict:
     my_lap, ref_lap = lap_corners(me, my_best), lap_corners(ref, ref_best)
     mine, theirs = usual(me), usual(ref)
     corners = []
-    for k, c in enumerate(analyse["decoupage"]["virages"]):
+    for k, c in enumerate(cut):
         a, b = mine.get(c["id"]) or {}, theirs.get(c["id"]) or {}
         my_best_s = my_lap[k] if k < len(my_lap) else None
         ref_best_s = ref_lap[k] if k < len(ref_lap) else None

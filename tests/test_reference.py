@@ -22,7 +22,7 @@ def car(idx, *laps, model=7, cls=1):
 
 
 def chosen(*others, mine=(100.0,)):
-    ref = reference.choose_reference([car(ME, *mine), *others], ME)
+    ref = reference.choose_reference([car(ME, *mine), *others], ME, {v["car_idx"]: 1.0 for v in others})
     return ref and (ref["car_idx"], ref["gap_s"])
 
 
@@ -43,6 +43,14 @@ def test_choix_de_la_reference(others, expected):
 
 def test_sans_tour_propre_pas_de_reference():
     assert chosen(car(2, 99.0), mine=(-100.0,)) is None
+
+
+def test_pilote_presque_sans_donnees_pris_seulement_a_defaut():
+    cars = [car(ME, 100.0), car(2, 99.0), car(3, 98.8)]
+    pick = lambda covered: reference.choose_reference(cars, ME, covered)["car_idx"]  # noqa: E731
+    assert pick({2: 0.0, 3: 1.0}) == 3      # le 2 a abandonné après un seul tour rapide
+    assert pick({3: 0.8}) == 3              # le 2 est absent de l'analyse
+    assert pick({2: 0.0, 3: 0.2}) == 2      # personne n'a assez de données : la règle de l'écart
 
 
 def documents(ref_times, my_times=((10.0, 20.0), (10.2, 20.4)), my_clean=True):

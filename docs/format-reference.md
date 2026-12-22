@@ -14,6 +14,7 @@ Brique indépendante : elle lit `course.json` (tours propres, modèle des voitur
 Décision de Quentin du 22/12/2026 : un pilote de ma course, environ 1 s plus rapide au tour, sur la même voiture. On compare les **meilleurs tours propres** et on prend, parmi les pilotes plus rapides que moi, celui dont l'écart est le plus proche de 1 s (`target_gap_s`). Il n'y a donc pas de cas « personne à 1 s » : la règle prend le plus proche et `gap_s` dit l'écart réel.
 
 - Même voiture : même modèle (`voiture_id`), ou même classe si le modèle est inconnu.
+- Assez de données : un pilote dont on connaît le temps habituel dans au moins trois virages sur quatre passe avant les autres. Celui qui a abandonné après un seul tour rapide n'est pris qu'à défaut.
 - Personne de plus rapide : `kind` vaut `my_best_lap`, et je suis comparé à mon meilleur tour **de cette course** (pas encore à celui de mes autres courses sur ce circuit).
 - Aucun tour propre de ma part : `reference` est `null` et les écarts aussi.
 
