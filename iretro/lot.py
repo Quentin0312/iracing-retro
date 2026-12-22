@@ -83,6 +83,12 @@ from collections.abc import Collection
 from datetime import datetime
 from pathlib import Path
 
+if __name__ == "__main__":
+    # Un déplacement du dossier des données coupé en route (PC éteint) est fini ou annulé d'abord :
+    # `common.DATA_DIR`, lu à l'import ci-dessous, désignerait sinon un dossier vide ou incomplet.
+    from .data_move import recover
+    recover()
+
 from . import batch_state
 from .batch_state import Lock as Verrou
 from .common import DATA_DIR, REPO_DIR

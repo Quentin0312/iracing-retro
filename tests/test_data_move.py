@@ -2,6 +2,7 @@
 autre disque (simulé), refus, annulation, et coupure nette à chaque opération sur les fichiers."""
 import json
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -335,3 +336,19 @@ def test_un_fichier_absent_du_nouveau_dossier_n_est_jamais_supprime(tmp_path):
     (source / "video.mp4").write_bytes(b"x")
     assert data_move._empty_old(source, target, lambda rel, stat: True) == ["video.mp4"]
     assert (source / "video.mp4").exists()
+
+
+def test_le_lot_finit_un_deplacement_coupe_avant_de_lire_les_donnees(place):
+    """Coupure entre le renommage et l'écriture du réglage : sans reprise, le lot lancé la nuit
+    repartirait dans l'ancien dossier, vide."""
+    source, chosen = place
+    target = chosen / "iRacingRetro"
+    data_move._write_note(data_move.Plan(source, target, 0, True), "rename")
+    (source / "lot" / "etat.json").write_text(json.dumps({"replays": {"course-connue.rpy": {"statut": "fait"}}}))
+    os.rename(source, target)
+    r = subprocess.run([sys.executable, "-m", "iretro.lot", "--etat"], capture_output=True, text=True, encoding="utf-8",
+                       cwd=Path(__file__).resolve().parents[1], env={**os.environ, "PYTHONIOENCODING": "utf-8"}, timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert "course-connue" in r.stdout and not source.exists()
+    cf._cache.clear()
+    assert cf.config().sorties == target and not data_move.note_path().exists()

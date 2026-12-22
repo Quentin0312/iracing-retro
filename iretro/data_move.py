@@ -8,7 +8,7 @@ L'ancien dossier n'est vidé qu'une fois la copie contrôlée et le réglage cha
   nouveau disque), changement du réglage, puis suppression de l'ancien dossier.
 
 Une note (`deplacement.json`, à côté de config.toml) dit ce qui est en route. `recover()`, au démarrage
-du serveur, termine ou annule un déplacement coupé (appli fermée, courant coupé) :
+du serveur et du lot, termine ou annule un déplacement coupé (appli fermée, courant coupé) :
 
     copie pas finie                  la copie partielle est effacée, l'ancien dossier sert toujours
     renommé, réglage pas encore écrit   le réglage est écrit
@@ -249,7 +249,7 @@ def _drop_dead_lock(source: Path, pid: int) -> None:
 
 
 def recover(say: Callable[[str], None] = print) -> None:
-    """Termine ou annule un déplacement coupé. Appelé au démarrage du serveur, avant de lire les données."""
+    """Termine ou annule un déplacement coupé. Appelé au démarrage du serveur et du lot, avant de lire les données."""
     busy = None
     try:
         note = note_path()
