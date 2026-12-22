@@ -395,6 +395,7 @@ def test_cote_a_cote_en_metres(monkeypatch):
     lap_s = 90.0
     assert sides(0.15, 60 / 3.6 * lap_s) and not sides(0.15, 180 / 3.6 * lap_s)
     assert not sides(0.05, 20 / 3.6 * lap_s)      # au pas, après un accrochage
+    assert not sides(lap_s, 180 / 3.6 * lap_s)    # voisine au classement, mais à un tour
 
 
 def test_events_json_1_2_complete_a_la_lecture():

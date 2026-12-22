@@ -950,8 +950,9 @@ def detect_side_by_side(trace: Trace, race: Race, s: Settings, near: dict[int, l
     rolling = [v is not None and v * lap_m * 3.6 >= s.side_by_side_min_kmh for v in trace.speed(me)]
     out = []
     for c, gaps in near.items():
-        flags = [g is not None and rolling[k] and (d := apart_m(trace, race, c, k)) is not None
-                 and abs(d) <= s.side_by_side_m for k, g in enumerate(gaps)]
+        # au même tour de course : une voiture à un tour n'est pas côte à côte (comme l'écart au chrono)
+        flags = [g is not None and rolling[k] and abs(trace.dist[c][k] - trace.dist[me][k]) * lap_m <= s.side_by_side_m
+                 for k, g in enumerate(gaps)]
         for a, b in runs(flags, t, s.side_by_side_min_s, 0.3):
             seg = [abs(gaps[k]) for k in range(a, b + 1) if gaps[k] is not None]
             kmin = min((k for k in range(a, b + 1) if gaps[k] is not None), key=lambda k: abs(gaps[k]))
