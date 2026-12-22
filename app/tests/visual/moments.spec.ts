@@ -249,3 +249,10 @@ test('sans action filmée, la page le dit', async ({ page }) => {
   await page.goto('/#/moments');
   await expect(page.getByText('Aucune belle action filmée pour l’instant.')).toBeVisible();
 });
+
+test('une vidéo absente du disque reste en pause au lieu de sembler se lire', async ({ page }) => {
+  await openMoments(page);
+  await page.route('**/media/**', (route) => route.fulfill({ status: 404 }));
+  await page.getByRole('button', { name: /^Voir : / }).first().click();
+  await expect(page.locator('article[data-offset="0"] [class*="paused"]')).toBeVisible();
+});
