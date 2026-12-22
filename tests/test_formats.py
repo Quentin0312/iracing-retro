@@ -225,6 +225,9 @@ def test_fichier_absent_un_instant_pendant_son_remplacement(tmp_path, monkeypatc
 
 def test_fichier_vraiment_absent_rendu_sans_attendre(tmp_path, monkeypatch):
     (tmp_path / "autre.json.0123456789ab.part").write_bytes(b"{}")
+    mort = tmp_path / "a.json.0123456789ab.part"          # PC éteint pendant la première écriture
+    mort.write_bytes(b"{}")
+    os.utime(mort, (0, 0))
     monkeypatch.setattr(core.time, "sleep", lambda s: pytest.fail("attente inutile"))
     assert read_json(tmp_path / "a.json") is None
     assert read_json(tmp_path / "dossier" / "a.json") is None

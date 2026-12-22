@@ -79,6 +79,17 @@ def _retry(action: Callable[[], Any], for_s: float, locked: Callable[[OSError], 
         time.sleep(random.uniform(0.001, RETRY_PAUSE_S))
 
 
+def _being_written(path: Path) -> bool:
+    """Une écriture de ce fichier est-elle en cours ? Un provisoire ancien vient d'une écriture morte."""
+    for part in path.parent.glob(f"{glob.escape(path.name)}.*.part"):
+        try:
+            if time.time() - part.stat().st_mtime < 2 * REPLACE_FOR_S:
+                return True
+        except OSError:            # il vient de prendre sa place
+            pass
+    return False
+
+
 def read_file(path: str | Path) -> bytes:
     """Contenu d'un fichier, relu tant qu'une écriture est en train de le remplacer. OSError s'il
     reste inaccessible, FileNotFoundError (sans attendre) s'il n'existe pas."""
@@ -86,7 +97,7 @@ def read_file(path: str | Path) -> bytes:
 
     def locked(error: OSError) -> bool:
         if isinstance(error, FileNotFoundError):      # absent, ou en train d'être remplacé ?
-            return any(path.parent.glob(f"{glob.escape(path.name)}.*.part")) or os.path.exists(path)
+            return _being_written(path) or os.path.exists(path)
         return _is_locked(error)
 
     return _retry(path.read_bytes, READ_FOR_S, locked)
