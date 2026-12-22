@@ -8,12 +8,32 @@
 export interface IndexDoc {
   format: 'iretro.index';
   /**
-   * « majeur.mineur » ; version courante 1.2, toute 1.x se lit
+   * « majeur.mineur » ; version courante 1.3, toute 1.x se lit
    */
   version: string | number;
   courses: {
     id: string;
     date?: string | null;
+    /**
+     * Saison et semaine de course d'iRacing, du mardi au lundi (iretro.season) ; null sans date. Depuis 1.3
+     */
+    season_week?: null | {
+      year: number;
+      season: number;
+      /**
+       * À partir de 1 ; 13 : la semaine sans championnat.
+       */
+      week: number;
+      /**
+       * Le mardi, AAAA-MM-JJ.
+       */
+      start: string;
+      /**
+       * Le lundi, AAAA-MM-JJ.
+       */
+      end: string;
+      [k: string]: unknown | undefined;
+    };
     version?: string | number | null;
     iracing?: Iracing | null;
     circuit?: string | number | null;
