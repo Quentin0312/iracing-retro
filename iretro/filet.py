@@ -77,6 +77,45 @@ def runonce(nom: str, module: str, args: list[str], actif: bool) -> None:
         pass
 
 
+def lire_runonce(nom: str) -> str | None:
+    """La commande de l'entrée RunOnce `nom`, None s'il n'y en a pas (ou hors Windows)."""
+    if sys.platform != "win32":
+        return None
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUNONCE) as k:
+            return str(winreg.QueryValueEx(k, nom)[0])
+    except OSError:
+        return None
+
+
+def script_runonce(commande: str) -> Path | None:
+    """Le script lanceur qu'une entrée RunOnce de l'outil exécute (`pythonw "…/lanceur-X.py"`)."""
+    import re
+    morceaux = [a or b for a, b in re.findall(r'"([^"]*)"|(\S+)', commande or "")]
+    return Path(morceaux[-1]) if len(morceaux) >= 2 and morceaux[-1].lower().endswith(".py") else None
+
+
+def reparer_runonce(nom: str, module: str, args: list[str], besoin: bool, lire=lire_runonce,
+                    poser=runonce) -> str | None:
+    """Entrée RunOnce laissée par une chaîne tuée net : si son script lanceur a disparu (données
+    remises à zéro, autre dossier de sorties), Windows lancerait à l'ouverture de session un
+    script absent. Elle est reposée si un réglage reste à remettre (`besoin`), retirée sinon ;
+    s'il manque l'entrée alors qu'un réglage reste à remettre, elle est posée (PC coupé net
+    ensuite). Renvoie ce qui a été fait (« posée », « réparée », « retirée ») ou None."""
+    valeur = lire(nom)
+    if valeur is None:
+        if besoin:
+            poser(nom, module, args, True)
+            return "posée"
+        return None
+    script = script_runonce(valeur)
+    if script is not None and script.exists():
+        return None
+    poser(nom, module, args, besoin)
+    return "réparée" if besoin else "retirée"
+
+
 # PowerShell crée le processus par WMI (Win32_Process.Create) : son parent est le service WMI, il
 # n'appartient ni au job ni à l'arbre de l'appelant. Fenêtre cachée (ShowWindow = 0) : une
 # console, s'il en faut une, existe mais ne s'affiche pas. WMI ne transmet pas l'environnement de

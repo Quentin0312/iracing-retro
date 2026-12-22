@@ -23,7 +23,11 @@ Pour chaque nouveau replay (du plus ancien au plus récent) :
                 par virage (`python -m iretro.telemetrie`) : freinage, vitesse mini,
                 remise des gaz, meilleur passage contre pire. Sautée (« ignoree »)
                 s'il n'y a pas de .ibt pour cette course ; son échec n'empêche pas
-                non plus la course d'être « faite ».
+                non plus la course d'être « faite » ;
+  8. evenements les événements de ma course (`python -m iretro.events`, events.json), une
+                fois par course, après l'extraction, l'analyse et la télémétrie qui les
+                précisent. Son échec n'empêche pas la course d'être « faite » : seule cette
+                étape est refaite au lot suivant.
 Puis, en option, le PC s'éteint (avec 5 minutes pour annuler : `shutdown /a`),
 seulement si le lot a eu des replays à traiter.
 
@@ -90,6 +94,7 @@ DELAI_EXTINCTION_S = 300
 MODULE_EXTRACTION = "iretro.course_data"
 MODULE_ANALYSE = "iretro.perf"
 MODULE_TELEMETRIE = "iretro.telemetrie"
+MODULE_EVENEMENTS = "iretro.events"
 CODE_SANS_TELEMETRIE = 2            # code de iretro.telemetrie : aucun .ibt pour la course
 CODE_COURSE_RATEE = 3               # code de retro : moments forts faits, course entière ratée
 
@@ -476,6 +481,23 @@ def telemetrie(nom: str) -> str:
     return OK if code == 0 else (IGNOREE if code == CODE_SANS_TELEMETRIE else ECHEC)
 
 
+def evenements_a_jour(dossier: Path) -> bool:
+    from .events import is_up_to_date
+    return is_up_to_date(dossier)
+
+
+def evenements(nom: str) -> str:
+    """Événements de ma course (events.json), une fois l'extraction, l'analyse et la télémétrie faites."""
+    d = dossier_course(nom)
+    if not (d / "course.json").exists():
+        return ECHEC
+    if evenements_a_jour(d):
+        return OK
+    log(f"Événements de {nom}…")
+    code = lancer([sys.executable, "-m", MODULE_EVENEMENTS, str(d)], 900)
+    return OK if code == 0 else ECHEC
+
+
 # ---------- reprise après une capture tuée en route ou un lot mort ----------
 def debut_etape(e: dict) -> float | None:
     """Début (time.time) de l'étape en cours notée dans l'avancement du replay, None si inconnu."""
@@ -541,10 +563,22 @@ def remettre_son_et_appli() -> None:
     except Exception as err:  # noqa: BLE001
         log(f"Son d'iRacing non remis : {err} (le gardien le remettra).")
     try:
-        from .fenetres_ui import remettre_appli
-        remettre_appli(say=log)
+        from .fenetres_ui import remettre_appli_plus_tard
+        remettre_appli_plus_tard(say=log)
     except Exception as err:  # noqa: BLE001
         log(f"Place de l'appli iRacing non remise : {err}")
+    reparer_filets()
+
+
+def reparer_filets() -> None:
+    """Entrées RunOnce (son, appli iRacing) d'une chaîne tuée net : reposées ou retirées si leur
+    script a disparu, pour que Windows ne lance rien d'absent à l'ouverture de session."""
+    import importlib
+    for module in ("son_capture", "fenetres_ui"):
+        try:
+            importlib.import_module(f".{module}", __package__).reparer_filet(say=log)
+        except Exception as err:  # noqa: BLE001
+            log(f"Remise à l'ouverture de session non vérifiée ({module}) : {err}")
 
 
 def remettre_apres_capture_tuee(nom: str, depuis: float) -> None:
@@ -564,20 +598,24 @@ def replay_hors_ligne(ir) -> bool:
 
 
 def fermer_sim_orphelin() -> None:
-    """Simulateur resté ouvert par un lot mort : refermé seulement s'il lit un replay hors ligne
-    (jamais une session en direct) ; l'appli iRacing, qui a pu être ouverte par Quentin, reste
-    ouverte. Sans réponse du SDK, on ne sait pas : il reste ouvert (le lot attend alors qu'il soit
-    fermé, comme pour une course)."""
-    from .fermeture import UI_EXE, fermer_iracing, sim_ouvert
-    if not sim_ouvert():
-        return
-    from .common import connect
-    ir = connect(timeout_s=10)
-    if ir is None or not replay_hors_ligne(ir):
-        log("iRacing est ouvert sans lire de replay hors ligne : laissé ouvert.")
-        return
-    lacher_son()
-    fermer_iracing({UI_EXE}, ir, say=log)
+    """iRacing resté ouvert par un lot mort. Le simulateur est refermé seulement s'il lit un replay
+    hors ligne (jamais une session en direct). L'appli iRacing l'est seulement si la chaîne l'a
+    ouverte et déplacée (`fenetres_ui.appli_deplacee`) : sinon, elle a pu l'être par Quentin.
+    Sans réponse du SDK, on ne sait pas : tout reste ouvert (le lot attend alors que le simulateur
+    soit fermé, comme pour une course)."""
+    from .fenetres_ui import appli_deplacee
+    from .fermeture import SIM_EXE, UI_EXE, fermer_iracing, processus, sim_ouvert
+    garder = set() if appli_deplacee() else {UI_EXE}
+    if sim_ouvert():
+        from .common import connect
+        ir = connect(timeout_s=10)
+        if ir is None or not replay_hors_ligne(ir):
+            log("iRacing est ouvert sans lire de replay hors ligne : laissé ouvert.")
+            return
+        lacher_son()
+        fermer_iracing(garder, ir, say=log)
+    elif not garder and UI_EXE.lower() in processus():
+        fermer_iracing({SIM_EXE}, None, say=log)        # l'appli seule, ouverte par le lot mort
 
 
 def reprendre_apres_lot_mort(etat: dict, morts: list[tuple[str, str | None, float | None]], sauver=None) -> None:
@@ -695,6 +733,8 @@ def traiter(nom: str, source: Path, etat: dict, a, sauver=None) -> dict:
         et["analyse"] = analyser(nom)
         note("telemetrie", finie="analyse")
         et["telemetrie"] = telemetrie(nom)
+        # quelques secondes, comptées dans la dernière étape de la barre d'avancement de la page Analyses
+        et["evenements"] = evenements(nom)
         note(finie="telemetrie")
     note()
     e["statut"] = statut_final(et)
@@ -708,7 +748,7 @@ def traiter(nom: str, source: Path, etat: dict, a, sauver=None) -> dict:
 
 
 def rattraper_extractions(etat: dict, deja_vues: Collection[str] = ()) -> None:
-    """Courses terminées dont les données ne sont plus à jour (extraction, analyse, télémétrie).
+    """Courses terminées dont les données ne sont plus à jour (extraction, analyse, télémétrie, événements).
     `deja_vues` : celles que ce lot vient de traiter, déjà à jour (sinon « Pas de télémétrie » deux fois)."""
     for nom, e in etat["replays"].items():
         if nom in deja_vues:
@@ -723,7 +763,7 @@ def rattraper_extractions(etat: dict, deja_vues: Collection[str] = ()) -> None:
 
 
 def rattraper_une(nom: str, e: dict) -> None:
-    """Les données d'une course terminée remises à jour (extraction, analyse, télémétrie)."""
+    """Les données d'une course terminée remises à jour (extraction, analyse, télémétrie, événements)."""
     if e.get("etapes", {}).get("retro") == OK and not extraction_a_jour(dossier_course(nom)):
         e["etapes"]["extraction"] = extraire(nom)
     if e.get("etapes", {}).get("extraction") == OK and not analyse_a_jour(dossier_course(nom)):
@@ -732,6 +772,9 @@ def rattraper_une(nom: str, e: dict) -> None:
     # complété depuis ; c'est rapide, le rattachement ne lit d'abord que les en-têtes
     if e.get("etapes", {}).get("extraction") == OK and not telemetrie_a_jour(dossier_course(nom)):
         e["etapes"]["telemetrie"] = telemetrie(nom)
+    # en dernier : ils lisent l'analyse et la télémétrie ; seul un events.json périmé est refait
+    if e.get("etapes", {}).get("extraction") == OK and not evenements_a_jour(dossier_course(nom)):
+        e["etapes"]["evenements"] = evenements(nom)
 
 
 def eteindre(simulation: bool = False) -> None:
@@ -870,6 +913,8 @@ def main(argv=None):
             log(f"Lot du soir : {len(choisis)} replay(s) à traiter.")
             # Verrou pris : aucun autre lot ne vit, un replay « en cours » est celui d'un lot mort.
             reprendre_apres_lot_mort(etat, morts, sauver=lambda: batch_state.save_state(fichier_etat, etat))
+            if sys.platform == "win32":
+                reparer_filets()
             if choisis and not attendre_sim_ferme(config().lot.attente_sim_max_h * 3600):
                 log("Analyse arrêtée à la demande." if arret_demande() else
                     "Le simulateur est resté ouvert : lot reporté, PC laissé allumé.")

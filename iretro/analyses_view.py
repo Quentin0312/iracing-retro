@@ -17,7 +17,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import batch_state
-from .formats import ANALYSIS_SETTINGS, INDEX, is_filmed, needs_compression
+from .formats import ANALYSIS_SETTINGS, INDEX, IRACING_LAPS, is_filmed, needs_compression
 
 FORMAT = "iretro.analyses-view"
 VERSION = "1.2"   # 1.1 : running.step, l'étape réelle du lot ; 1.2 : running.stopping
@@ -123,7 +123,8 @@ def failure_reason(entry: dict) -> str:
     """Pourquoi une analyse a échoué, en un mot que l'appli sait dire (la première étape en échec)."""
     steps = entry.get("etapes", {})
     for step, reason in (("archive", "copy"), ("retro", "filming"), ("course", "filming"), ("compression", "compression"),
-                         ("extraction", "data"), ("analyse", "data"), ("telemetrie", "data")):
+                         ("extraction", "data"), ("analyse", "data"), ("telemetrie", "data"),
+                         ("evenements", "data")):
         if steps.get(step) == batch_state.FAILED:
             return reason
     return "unknown"
@@ -135,7 +136,8 @@ def course_capacity(root: Path, free_gb: float) -> int | None:
     if not courses.is_dir():
         return None
     folders = sorted((d for d in courses.iterdir() if d.is_dir()), key=lambda d: d.stat().st_mtime, reverse=True)[:SAMPLE_COURSES]
-    sizes = [sum(f.stat().st_size for f in d.rglob("*") if f.is_file()) for d in folders]
+    # le verdict d'iRacing, gardé seul après « Supprimer toutes les données », n'est pas une course analysée
+    sizes = [sum(f.stat().st_size for f in d.rglob("*") if f.is_file() and f.name != IRACING_LAPS.filename) for d in folders]
     sizes = [s for s in sizes if s > 0]
     if not sizes:
         return None

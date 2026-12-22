@@ -75,3 +75,33 @@ def test_un_processus_detache_survit_a_celui_qui_l_a_lance(tmp_path):
     while not fini.exists() and time.monotonic() < fin:
         time.sleep(0.2)
     assert fini.read_text() == "ok"
+
+
+def test_entree_runonce_dont_le_script_a_disparu(tmp_path):
+    # Une chaîne tuée net a laissé son entrée RunOnce ; son script lanceur a disparu depuis
+    # (données remises à zéro) : Windows lancerait un script absent à l'ouverture de session.
+    from iretro.filet import reparer_runonce, script_runonce
+    present = tmp_path / "lanceur-iRetroRemettreSon.py"
+    present.write_text("")
+    absent = tmp_path / "parti" / "lanceur-iRetroRemettreSon.py"
+    assert script_runonce(f'"C:\\Program Files\\Python\\pythonw.exe" "{present}"') == present
+    assert script_runonce(f"pythonw.exe {present}") == present
+    assert script_runonce("autre.exe /x") is None
+    poses = []
+
+    def poser(nom, module, args, actif):
+        poses.append(actif)
+
+    def lire(valeur):
+        return lambda nom: valeur
+
+    cas = [(f'pythonw "{absent}"', False, "retirée", [False]),     # plus rien à remettre : retirée
+           (f'pythonw "{absent}"', True, "réparée", [True]),       # réglage encore posé : reposée
+           (f'pythonw "{present}"', False, None, []),              # en ordre : rien
+           (None, True, "posée", [True]),                          # manquante alors qu'il faut remettre
+           (None, False, None, [])]
+    for valeur, besoin, attendu, actions in cas:
+        poses.clear()
+        assert reparer_runonce("iRetroRemettreSon", "son_capture", ["--remettre"], besoin,
+                               lire=lire(valeur), poser=poser) == attendu
+        assert poses == actions

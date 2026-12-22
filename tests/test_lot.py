@@ -10,7 +10,7 @@ import pytest
 from iretro import batch_state, lot
 from iretro import course_entiere as ce
 from iretro import planification as pl
-from iretro.formats import COURSE, EVENTS, FULL_RACE, is_filmed
+from iretro.formats import COURSE, FULL_RACE, is_filmed
 
 
 def etat(**replays):
@@ -81,8 +81,6 @@ def test_extraction_a_jour(tmp_path):
     (d / "trace.jsonl.gz").write_text("t")
     assert not lot.extraction_a_jour(d)
     (d / "course.json").write_text(json.dumps({"format": COURSE.name, "version": COURSE.version}))
-    assert not lot.extraction_a_jour(d)                      # sans events.json : à refaire
-    (d / "events.json").write_text(json.dumps({"format": EVENTS.name, "version": EVENTS.version}))
     past = time.time() - 100
     os.utime(d / "trace.jsonl.gz", (past, past))
     assert lot.extraction_a_jour(d)
@@ -937,3 +935,45 @@ def test_etape_courte_sans_chien_de_garde(tmp_path, monkeypatch):
     monkeypatch.setattr(lot, "VERIF_SILENCE_S", 0.2)
     (tmp_path / "lot").mkdir()
     assert lot.lancer([sys.executable, "-c", "import time; time.sleep(2)"], 600, silence_max_s=0.5) == 0
+
+
+def test_appli_iracing_d_un_lot_mort_fermee_et_remise_en_place(monkeypatch):
+    # Essai du 21/12 : l'appli iRacing ouverte par le lot mort restait ouverte, sur l'écran virtuel.
+    # Elle est fermée avec le simulateur si la chaîne l'a ouverte et déplacée ; jamais sinon.
+    import iretro.common as common
+    import iretro.fenetres_ui as fui
+    import iretro.fermeture as f
+    fermes = []
+    monkeypatch.setattr(f, "fermer_iracing", lambda avant, ir, **k: fermes.append(set(avant)) or [])
+    monkeypatch.setattr(lot, "lacher_son", lambda: None)
+    monkeypatch.setattr(lot, "replay_hors_ligne", lambda ir: True)
+    monkeypatch.setattr(common, "connect", lambda timeout_s=0: object())
+    ouverts = {f.SIM_EXE.lower(): [1], f.UI_EXE.lower(): [2]}
+    monkeypatch.setattr(f, "processus", lambda: ouverts)
+    monkeypatch.setattr(f, "sim_ouvert", lambda: f.SIM_EXE.lower() in ouverts)
+    for deplacee, attendu in ((True, set()), (False, {f.UI_EXE})):
+        monkeypatch.setattr(fui, "appli_deplacee", lambda d=deplacee: d)
+        fermes.clear()
+        lot.fermer_sim_orphelin()
+        assert fermes == [attendu]          # set() : simulateur et appli ; {appli} : simulateur seul
+    del ouverts[f.SIM_EXE.lower()]          # simulateur déjà fermé, appli du lot mort restée ouverte
+    monkeypatch.setattr(fui, "appli_deplacee", lambda: True)
+    fermes.clear()
+    lot.fermer_sim_orphelin()
+    assert fermes == [{f.SIM_EXE}]          # l'appli seule
+    monkeypatch.setattr(fui, "appli_deplacee", lambda: False)
+    fermes.clear()
+    lot.fermer_sim_orphelin()
+    assert fermes == []                     # appli de Quentin : jamais fermée
+
+
+def test_place_de_l_appli_remise_plus_tard_par_un_gardien(monkeypatch):
+    # « Sa position d'origine sera remise plus tard » : un gardien le fait vraiment à la fermeture.
+    import iretro.fenetres_ui as fui
+    gardiens = []
+    monkeypatch.setattr(fui, "lancer_gardien", lambda module, args, say=print: gardiens.append((module, args)))
+    monkeypatch.setattr(fui, "remettre_appli", lambda say=print: False)
+    assert fui.remettre_appli_plus_tard(say=lambda m: None) is False
+    assert gardiens == [("fenetres_ui", ["--gardien"])]
+    monkeypatch.setattr(fui, "remettre_appli", lambda say=print: True)
+    assert fui.remettre_appli_plus_tard(say=lambda m: None) is True and len(gardiens) == 1
