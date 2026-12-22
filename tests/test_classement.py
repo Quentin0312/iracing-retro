@@ -1,0 +1,159 @@
+"""Place en course (`trace.Standing`) et points d'incident inconnus : cas simulés.
+
+Défauts vus sur les vraies courses du 21/12 : P7 à l'arrivée, P3 affichée, parce que les voitures
+arrivées devant puis sorties de la session n'étaient plus comptées ; « 0 point d'incident » quand
+le replay ne donne aucun compteur.
+"""
+import pytest
+
+from iretro import course_data, events, highlights, race_view, simulate, trace as tr
+from iretro.trace import Standing
+
+LAPS = 3
+
+
+def scenario(*gaps, player=2, **kw):
+    """Course de trois tours ; un retard constant (s) par voiture, ou ses points clés."""
+    cars = [simulate.Car(f"Pilote {i}", str(i), g if isinstance(g, list) else [(0, g)]) for i, g in enumerate(gaps)]
+    return simulate.Scenario(cars=cars, player=player, laps=LAPS, **kw)
+
+
+def leave_after_finish(sc, delay=5.0):
+    """Chaque voiture quitte la session peu après son arrivée, comme dans les vraies courses."""
+    end = sc.start_s + sc.laps * sc.lap_s
+    for car in sc.cars:
+        car.absent.append((end + car.gap(end) + delay, 1e9))
+    return sc
+
+
+def extract(tmp_path, sc, results=None):
+    folder = tmp_path / "courses" / "course"
+    folder.mkdir(parents=True)
+    header, rows = simulate.generate(sc)
+    if results is not None:
+        header["session"]["SessionInfo"]["Sessions"][0]["ResultsPositions"] = results
+    simulate.write(str(folder / "trace.jsonl.gz"), header, rows)
+    course = course_data.extraire(folder, say=lambda *_: None)
+    return course, race_view.build(folder, tmp_path)
+
+
+def me_in(course):
+    return next(v for v in course["voitures"] if v["car_idx"] == course["pilote"]["car_idx"])
+
+
+def test_les_voitures_arrivees_devant_restent_devant(tmp_path):
+    course, view = extract(tmp_path, leave_after_finish(scenario(0, 8, 20, 23)))
+    assert me_in(course)["arrivee"] == 3 and view["finish_on_track"] == 3
+    assert [lap["position"] for lap in view["laps"]] == [3] * LAPS
+    tl = view["timeline"]
+    after = [i for i in range(len(tl["position"])) if tl["start_s"] + i > me_in(course)["damier_s"] + 1]
+    assert after and {tl["position"][i] for i in after} == {3}
+    assert {tl["lap"][i] for i in after} == {LAPS}
+    # l'écart sur la ligne ne bouge plus
+    assert all(tl["ahead"][i] == 1 and tl["gap_ahead_s"][i] == pytest.approx(12, abs=0.3) for i in after)
+    assert tl["behind"][after[-1]] == 3 and tl["gap_behind_s"][after[-1]] == pytest.approx(3, abs=0.3)
+
+
+def test_overlay_et_evenements_gardent_la_place(tmp_path):
+    trace = tr.from_rows(*simulate.generate(leave_after_finish(scenario(0, 8, 20, 20.6), delay=1.0)))
+    race = events.find_race(trace)
+    end = race.finish_s[2]
+    assert {o["position"] for o in highlights.overlay(trace, race, end - 20, end + 5)} == {3}
+    found = events.document(trace)["events"]
+    assert [e["position_after"] for e in found if e["kind"] == "close_finish"] == [3]
+    assert not [e for e in found if e["kind"] in ("overtake", "overtaken")]
+
+
+def test_voiture_a_un_tour_arrivee_avant_moi_reste_derriere(tmp_path):
+    # la voiture 1 perd un tour : elle passe sous le damier avant moi, à un tour
+    course, view = extract(tmp_path, leave_after_finish(scenario(0, [(0, 5), (120, 5), (200, 95)], 20), delay=8.0))
+    lapped = next(v for v in course["voitures"] if v["car_idx"] == 1)
+    assert lapped["damier_s"] < me_in(course)["damier_s"]
+    assert (me_in(course)["arrivee"], lapped["arrivee"]) == (2, 3)
+
+
+def test_etre_soi_meme_a_un_tour(tmp_path):
+    course, view = extract(tmp_path, leave_after_finish(scenario(0, 8, [(0, 20), (120, 20), (200, 100)])))
+    assert len(view["laps"]) == LAPS - 1 and me_in(course)["arrivee"] == 3
+
+
+def test_abandon_devant_sa_place_se_gagne_en_le_depassant():
+    sc = scenario(0, 8, 20)
+    sc.cars[1].absent.append((150.0, 1e9))   # quitte la session en pleine course, 12 s devant moi
+    trace = tr.from_rows(*simulate.generate(sc))
+    standing = events.find_race(trace).standing
+    assert [standing.position(2, trace.index_at(t)) for t in (149, 155, 170)] == [3, 3, 2]
+    # partie, elle n'est plus ma voisine directe
+    assert standing.neighbours(2, trace.index_at(155)) == (0, None)
+    assert standing.position(1, trace.index_at(155)) is None
+
+
+def test_arrivee_serree_ordre_de_passage_sur_la_ligne(tmp_path):
+    # moins d'un échantillon d'écart avec le vainqueur, dans les deux sens
+    for me, place in ((0, 1), (1, 2)):
+        course, _ = extract(tmp_path / str(me), leave_after_finish(scenario(0, 0.1, 9, player=me)))
+        assert me_in(course)["arrivee"] == place
+        assert all(v["damier_s"] is not None for v in course["voitures"])
+
+
+def test_standing_sans_arrivee_connue():
+    s = Standing([0.0, 1.0], {1: [0.1, 0.2], 2: [None, 0.3]}, {})
+    assert (s.position(1, 0), s.position(1, 1), s.position(2, 0), s.position(2, 1)) == (1, 2, None, 1)
+
+
+def rows_of(*incidents):
+    return [{"CarIdx": i, "Position": i + 1, "ClassPosition": i, "Incidents": n} for i, n in enumerate(incidents)]
+
+
+@pytest.mark.parametrize("incidents, mine", [
+    ((0, 0, 0), None),   # aucun compteur dans le replay : inconnu
+    ((4, 0, 0), 0),      # les autres en ont : un vrai 0
+    ((0, 1, 3), 3),
+])
+def test_points_d_incident_inconnus_ou_vrai_zero(tmp_path, incidents, mine):
+    course, view = extract(tmp_path, scenario(0, 8, 20), rows_of(*incidents))
+    assert course["resultat"]["incidents"] == view["incidents"] == mine
+    assert me_in(course)["incidents"] == mine
+
+
+def test_replay_coupe_avant_mon_arrivee_place_sur_la_ligne_inconnue(tmp_path):
+    course, view = extract(tmp_path, scenario(0, 8, 20, end_after_s=10.0), rows_of(1, 0, 0))
+    assert me_in(course)["damier_s"] is None
+    assert view["finish_on_track"] is None and view["finish"] == 3
+
+
+def timed(sc, before_s=20.0):
+    """Course au temps : le damier sort `before_s` avant l'arrivée du premier."""
+    header, rows = simulate.generate(sc)
+    header["session"]["SessionInfo"]["Sessions"][0]["SessionLaps"] = "unlimited"
+    end = sc.start_s + sc.laps * sc.lap_s
+    for row in rows:
+        if end - before_s <= row["SessionTime"] < end:
+            row["SessionState"] = 5
+    return tr.from_rows(header, rows)
+
+
+def test_course_au_temps_victoire_prise_dans_le_dernier_tour():
+    # je suis 1 s derrière le leader quand le temps expire (280 s), 0,5 s devant lui sur la ligne
+    trace = timed(scenario([(0, 0), (282, 0), (292, 1.5)], [(0, 1.0)], 20, player=1, end_after_s=120))
+    race = events.find_race(trace)
+    assert race.finish_s[1] == pytest.approx(301, abs=0.5) and race.finish_s[0] == pytest.approx(301.5, abs=0.5)
+    assert race.laps == LAPS
+    assert race.standing.position(1, trace.index_at(330)) == 1
+
+
+def test_course_au_temps_leader_qui_abandonne_dans_le_dernier_tour():
+    # la voiture 2, à un tour, passe la ligne avant le nouveau premier : elle doit encore finir après lui
+    sc = scenario([(0, 0)], [(0, 10)], [(0, 5), (120, 5), (200, 95)], player=1, end_after_s=150)
+    sc.cars[0].absent.append((290.0, 1e9))
+    sc.laps += 1   # le simulateur arrête les voitures après son dernier tour : il lui en faut un de plus
+    race = events.find_race(timed(sc, before_s=110))   # damier à 280 s, dans le troisième tour
+    assert 0 not in race.finish_s and race.laps == LAPS
+    assert race.finish_s[1] == pytest.approx(310, abs=0.5) and race.finish_s[2] > race.finish_s[1]
+
+
+def test_tour_de_l_overlay_apres_une_arrivee_a_un_tour():
+    trace = tr.from_rows(*simulate.generate(scenario(0, 8, [(0, 20), (120, 20), (200, 100)])))
+    race = events.find_race(trace)
+    end = race.finish_s[2]
+    assert highlights.overlay(trace, race, end - 3, end + 5)[-1]["lap"] == LAPS - 1
