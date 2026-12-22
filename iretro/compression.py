@@ -6,7 +6,9 @@ plus légère avec une qualité quasi identique à l'œil (accord de Quentin le 
 
 La version compressée est écrite à côté (course_entiere.mp4 -> course_entiere-hevc.mp4),
 vérifiée (même durée, lisible), puis remplace l'originale, qui est supprimée : garder
-les deux ne ferait qu'ajouter du stockage (décision de Quentin du 19/12).
+les deux ne ferait qu'ajouter du stockage (décision de Quentin du 19/12). La suppression
+vient après la mise à jour du manifeste, qui la note ("original_to_delete") : coupé entre
+les deux, le passage suivant la termine.
 --garder-original garde l'originale. course_entiere.json est mis à jour : chaque
 segment pointe vers la version compressée (l'originale gardée est notée dans "original").
 
@@ -64,9 +66,9 @@ def _nvenc_hevc(ffmpeg: str) -> bool:
     return r.returncode == 0
 
 
-def compresser_fichier(src: Path, outils, nvenc: bool, remplacer: bool, say=print) -> Path:
+def compresser_fichier(src: Path, outils, nvenc: bool, say=print) -> Path:
     """Compresse src, vérifie, renvoie le chemin de la version compressée.
-    Jamais d'écrasement d'une vidéo existante ; l'originale n'est supprimée qu'avec remplacer."""
+    Jamais d'écrasement d'une vidéo existante ; src reste en place (`finir_remplacement`)."""
     dest = nom_compresse(src)
     if dest.exists():
         duree_src = outils.sonder(src)["duree"]          # source illisible : erreur, à juste titre
@@ -95,10 +97,33 @@ def compresser_fichier(src: Path, outils, nvenc: bool, remplacer: bool, say=prin
     tmp.replace(dest)
     say(f"  {dest.name} : {dest.stat().st_size / 1e9:.2f} Go "
         f"({src.stat().st_size / max(dest.stat().st_size, 1):.0f} fois plus léger)")
-    if remplacer:
-        src.unlink()
-        say(f"  originale {src.name} supprimée (copie vérifiée).")
     return dest
+
+
+def finir_remplacement(dossier: Path, manifeste: dict, seg: dict, remplacer: bool, say=print) -> bool:
+    """Supprime l'originale que le manifeste (déjà écrit) note à supprimer pour ce segment, puis
+    retire la note ; avec remplacer=False, l'originale est gardée et notée dans "original".
+    False si elle reste à supprimer."""
+    from .formats import FULL_RACE
+    nom = seg.get("original_to_delete")
+    if nom is None:
+        return True
+    original = dossier / Path(nom).name
+    if not remplacer:
+        seg["original"] = nom
+    else:
+        if not (dossier / Path(seg["fichier"]).name).exists():   # seule copie restante : on la garde
+            say(f"  version compressée introuvable, originale {original.name} gardée.")
+            return False
+        try:
+            original.unlink(missing_ok=True)
+        except OSError as e:                                     # ouverte ailleurs : au prochain passage
+            say(f"  originale {original.name} pas encore supprimée ({e}).")
+            return False
+        say(f"  originale {original.name} supprimée (copie vérifiée).")
+    del seg["original_to_delete"]
+    FULL_RACE.write(dossier, manifeste)
+    return True
 
 
 def compresser_course(dossier: Path, remplacer: bool = True, outils=None, say=print) -> bool:
@@ -112,25 +137,25 @@ def compresser_course(dossier: Path, remplacer: bool = True, outils=None, say=pr
         from .montage import trouver_outils
         outils = trouver_outils(None, "x264", False)
     nvenc = _nvenc_hevc(outils.ffmpeg)
+    fini = True
     for seg in m.get("segments", []):
-        if deja_compresse(seg):
-            continue
-        src = dossier / Path(seg["fichier"]).name
-        if not src.exists():
-            say(f"  {src.name} introuvable.")
-            return False
-        dest = compresser_fichier(src, outils, nvenc, remplacer, say)
-        if not remplacer:
-            seg["original"] = seg["fichier"]
-        seg["fichier"] = str(Path(seg["fichier"]).with_name(dest.name).as_posix())
-        seg["compresse"] = True
-        # Manifeste réécrit après chaque segment : si le suivant échoue, il ne pointe pas
-        # vers une originale déjà supprimée (la course serait refilmée pour rien).
-        m["fichier"] = m["segments"][0]["fichier"]
-        FULL_RACE.write(dossier, m)
+        if not deja_compresse(seg):
+            src = dossier / Path(seg["fichier"]).name
+            if not src.exists():
+                say(f"  {src.name} introuvable.")
+                return False
+            dest = compresser_fichier(src, outils, nvenc, say)
+            seg["original_to_delete" if remplacer else "original"] = seg["fichier"]
+            seg["fichier"] = str(Path(seg["fichier"]).with_name(dest.name).as_posix())
+            seg["compresse"] = True
+            # Manifeste écrit après chaque segment et AVANT de supprimer l'originale : coupé à
+            # n'importe quel moment, il pointe toujours vers une vidéo présente.
+            m["fichier"] = m["segments"][0]["fichier"]
+            FULL_RACE.write(dossier, m)
+        fini = finir_remplacement(dossier, m, seg, remplacer, say) and fini
     m["fichier"] = m["segments"][0]["fichier"]
     FULL_RACE.write(dossier, m)
-    return True
+    return fini
 
 
 def main(argv=None):

@@ -8,7 +8,7 @@
 export interface FullRaceDoc {
   format?: 'iretro.full-race';
   /**
-   * « majeur.mineur » ; version courante 1.1, toute 1.x se lit
+   * « majeur.mineur » ; version courante 1.2, toute 1.x se lit
    */
   version?: string | number;
   /**
@@ -78,5 +78,9 @@ export interface Segment {
    * Vidéo d'origine gardée à la compression (--garder-original)
    */
   original?: string;
+  /**
+   * Vidéo d'origine que la compression doit encore supprimer, notée le temps de le faire (1.2)
+   */
+  original_to_delete?: string;
   [k: string]: unknown | undefined;
 }
