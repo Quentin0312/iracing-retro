@@ -16,8 +16,8 @@ export type WeekMistake = NonNullable<SemaineDoc['mistakes']>['list'][number];
 /** Sous cet écart face aux pilotes de mon niveau, un virage est « pareil » (gris), ni vert ni rouge. */
 export const SAME_PACE_S = 0.05;
 
-/** Secondes de vidéo montrées avant un moment : on le voit arriver. */
-export const LEAD_IN_S = 3;
+/** Secondes de vidéo montrées avant un moment, sauf autre choix dans Réglages (5 s : Quentin, 21/12). */
+export const LEAD_IN_S = 5;
 /** Secondes gardées après la fin du moment. */
 export const LEAD_OUT_S = 2;
 
@@ -45,14 +45,14 @@ export function pickVideo(videos: readonly WeekVideo[] | null | undefined): Week
 }
 
 /**
- * Le morceau à lire pour un moment : il démarre quelques secondes avant (décision de Quentin du 20/12),
+ * Le morceau à lire pour un moment : il démarre quelques secondes avant (`leadIn`, page Réglages),
  * sans reculer avant le début du fichier. Le temps du lecteur est celui du fichier (`videoStart` 0).
  */
-export function momentSegment(video: Pick<WeekVideo, 'fichier' | 'debut_video_s' | 'fin_video_s'>, src: (path: string) => string): VideoSegment {
+export function momentSegment(video: Pick<WeekVideo, 'fichier' | 'debut_video_s' | 'fin_video_s'>, src: (path: string) => string, leadIn: number = LEAD_IN_S): VideoSegment {
   return {
     src: src(video.fichier),
     videoStart: 0,
-    from: Math.max(0, video.debut_video_s - LEAD_IN_S),
+    from: Math.max(0, video.debut_video_s - leadIn),
     to: video.fin_video_s + LEAD_OUT_S,
   };
 }
