@@ -134,12 +134,16 @@ class Handler(BaseHTTPRequestHandler):
     def _unexpected(self):
         """Une erreur que rien n'a prévue (données d'une course abîmées, par exemple) : le détail va au journal
         et l'appli reçoit une réponse. Sans elle, la connexion se couperait et l'appli croirait le serveur arrêté."""
-        print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {self.command} {self.path}", file=sys.stderr)
-        traceback.print_exc()
+        try:
+            print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {self.command} {self.path}", file=sys.stderr)
+            traceback.print_exc()
+        except (OSError, ValueError):   # le journal est sur le disque des données : plein ou débranché, on répond quand même
+            pass
         if self._answered:   # réponse déjà commencée (une vidéo) : la couper, sans en écrire une autre dedans
             self.close_connection = True
             return
-        body = dumps({"error": "Données illisibles."}, compact=True)
+        message = "L'action a échoué." if self.command == "POST" else "Données illisibles."
+        body = dumps({"error": message}, compact=True)
         try:   # « close » annoncé : l'appli ne réutilise pas une connexion dont la demande n'a peut-être pas été lue en entier
             self._headers(500, "application/json; charset=utf-8", len(body), {"Cache-Control": "no-store", "Connection": "close"})
             if self.command != "HEAD":

@@ -150,7 +150,7 @@ def demander(connexion, methode: str, adresse: str, corps: dict | None = None) -
 ])
 def test_donnees_abimees_repondent_une_erreur_et_non_une_coupure(abimee, capsys, methode, adresse, corps):
     statut, reponse = demander(abimee, methode, adresse, corps)
-    assert statut == 500 and reponse == {"error": "Données illisibles."}
+    assert statut == 500 and reponse == {"error": "L'action a échoué." if methode == "POST" else "Données illisibles."}
     assert "Traceback" in capsys.readouterr().err    # le détail est dans le journal
     assert demander(abimee, "GET", "/api/races")[0] == 200   # le serveur continue
 
@@ -166,3 +166,12 @@ def test_panne_en_pleine_video_coupe_sans_ecrire_dedans(abimee, monkeypatch):
     with pytest.raises(http.client.IncompleteRead) as coupure:
         abimee.getresponse().read()
     assert coupure.value.partial == b"v" * 10
+
+
+def test_journal_impossible_a_ecrire_repond_quand_meme(abimee, monkeypatch):
+    class DisquePlein:
+        def write(self, _):
+            raise OSError(28, "plus de place")
+        flush = write
+    monkeypatch.setattr(server.sys, "stderr", DisquePlein())
+    assert demander(abimee, "GET", "/api/races/abimee")[0] == 500
