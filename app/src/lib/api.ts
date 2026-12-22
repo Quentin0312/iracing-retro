@@ -3,7 +3,7 @@
 // construite, l'interface est servie par lui, y compris dans la fenêtre de l'appli : même adresse,
 // donc des chemins relatifs.
 import { useEffect, useState } from 'react';
-import type { AnalysesViewDoc, IndexDoc, RaceViewDoc, SemaineDoc, SettingsViewDoc, WeekListDoc, WeekViewDoc } from '@/formats/generated';
+import type { AnalysesViewDoc, IndexDoc, MomentsViewDoc, RaceViewDoc, SemaineDoc, SettingsViewDoc, WeekListDoc, WeekViewDoc } from '@/formats/generated';
 
 /** Adresse d'une vidéo, d'après son chemin relatif à iRacingRetro/. */
 export function mediaUrl(path: string): string {
@@ -71,6 +71,11 @@ export function useRace(id: string | null): Resource<RaceViewDoc> {
   return useResource<RaceViewDoc>(id === null ? null : `/api/races/${encodeURIComponent(id)}`);
 }
 
+/** Mes plus belles actions, toutes courses réunies, la plus récente d'abord. */
+export function useMoments(): Resource<MomentsViewDoc> {
+  return useResource<MomentsViewDoc>('/api/moments');
+}
+
 /** Quand la page Analyses redemande l'état : tant qu'une analyse tourne, la barre avance. */
 const ANALYSES_REFRESH_MS = 10_000;
 
@@ -86,6 +91,7 @@ export function useAnalyses(): { resource: Resource<AnalysesViewDoc>; reload: ()
 
 export type ActionPath =
   | `/api/analyses/${'run' | 'stop' | 'settings' | 'reset'}`
+  | '/api/moments/favorite'
   | '/api/settings'
   | `/api/settings/move${'' | '/check' | '/cancel'}`;
 

@@ -2,10 +2,10 @@
 // d'un moment fort avec le nombre de moments, le circuit, la voiture, le jour et l'heure, départ et arrivée,
 // puis deux chiffres. Un clic n'importe où sur la carte ouvre la course (le bouton s'étend à toute la
 // carte) ; seule l'icône i d'un chiffre reste cliquable à part.
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Icon } from './Icon';
+import type { ReactNode } from 'react';
 import { InfoTip } from './InfoTip';
 import { PositionChange } from './Stat';
+import { VideoThumb } from './VideoThumb';
 import styles from './RaceCard.module.css';
 
 export interface RaceCardProps {
@@ -26,24 +26,9 @@ export interface RaceCardProps {
 
 /** Une course, en carte cliquable. */
 export function RaceCard({ track, car, when, start, finish, moments, thumbnail, figures, onOpen }: RaceCardProps) {
-  const thumbRef = useRef<HTMLSpanElement>(null);
-  const near = useNearViewport(thumbRef);
   return (
     <article className={styles.card}>
-      <span className={styles.thumb} ref={thumbRef}>
-        {thumbnail && near ? (
-          <>
-            {/* Une image de la vidéo, sans la lire : le navigateur n'en charge que quelques morceaux. */}
-            <video className={styles.video} src={`${thumbnail.src}#t=${thumbnail.at}`} preload="metadata" muted playsInline tabIndex={-1} aria-hidden="true" />
-            <span className={styles.play} aria-hidden="true">
-              <Icon name="play" size={14} />
-            </span>
-          </>
-        ) : thumbnail ? null : (
-          <span className={styles.noVideo}>Pas encore de vidéo</span>
-        )}
-        {moments != null && <span className={styles.moments}>{moments > 1 ? `${moments} moments` : `${moments} moment`}</span>}
-      </span>
+      <VideoThumb thumbnail={thumbnail} badge={moments != null ? (moments > 1 ? `${moments} moments` : `${moments} moment`) : undefined} />
       <span className={styles.body}>
         <span className={styles.head}>
           <span className={styles.titles}>
@@ -76,24 +61,6 @@ export function RaceCard({ track, car, when, start, finish, moments, thumbnail, 
       </span>
     </article>
   );
-}
-
-/**
- * Vrai dès que l'élément approche de l'écran, et le reste : avec des dizaines de courses, seules les
- * vignettes visibles chargent leur vidéo, au lieu de toutes à l'ouverture de la page.
- */
-function useNearViewport(ref: RefObject<HTMLElement | null>): boolean {
-  const [near, setNear] = useState(false);
-  useEffect(() => {
-    const element = ref.current;
-    if (near || !element) return undefined;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) setNear(true);
-    }, { rootMargin: '400px' });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [ref, near]);
-  return near;
 }
 
 /** Les cartes de courses d'un groupe, en grille qui s'adapte à la largeur (au moins 320 px par carte, pour que les libellés tiennent sur une ligne). */

@@ -1,7 +1,7 @@
 // Icônes en SVG dessinées au trait : jamais d'emoji ni de caractère spécial (rendu variable selon l'écran).
 import type { ReactElement } from 'react';
 
-export type IconName = 'menu' | 'grid' | 'home' | 'list' | 'calendar' | 'trend' | 'clock' | 'info' | 'play' | 'pause' | 'arrow-right' | 'arrow-left' | 'fullscreen' | 'close' | 'moments' | 'previous' | 'next' | 'volume' | 'muted' | 'wind' | 'track' | 'air' | 'rain';
+export type IconName = 'menu' | 'grid' | 'home' | 'list' | 'calendar' | 'trend' | 'clock' | 'info' | 'play' | 'pause' | 'arrow-right' | 'arrow-left' | 'fullscreen' | 'close' | 'moments' | 'star' | 'star-filled' | 'flag' | 'climb' | 'side-by-side' | 'laps' | 'corner' | 'battle' | 'driver' | 'previous' | 'next' | 'volume' | 'muted' | 'wind' | 'track' | 'air' | 'rain';
 
 const paths: Record<IconName, ReactElement> = {
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
@@ -18,6 +18,19 @@ const paths: Record<IconName, ReactElement> = {
   'arrow-left': <path d="M19 12H5M11 6l-6 6 6 6" />,
   fullscreen: <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
+  star: <path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z" />,
+  'star-filled': <path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z" fill="currentColor" />,
+  // Drapeau à damier : le dernier tour, l'arrivée.
+  flag: <path d="M5 21V4M5 4.5h14v9H5M9.7 4.5v9M14.3 4.5v9M5 9h14" />,
+  climb: <path d="M6 12l6-6 6 6M6 18.5l6-6 6 6" />,
+  // Deux voitures à la même hauteur, vues de dessus.
+  'side-by-side': <path d="M2.9 4a2.1 2 0 0 1 4.2 0v16a2.1 2 0 0 1-4.2 0zM0 5h2.2v4.6h-2.2zM0 14.4h2.2v4.6h-2.2zM7.8 5h2.2v4.6h-2.2zM7.8 14.4h2.2v4.6h-2.2zM16.9 4a2.1 2 0 0 1 4.2 0v16a2.1 2 0 0 1-4.2 0zM14 5h2.2v4.6h-2.2zM14 14.4h2.2v4.6h-2.2zM21.8 5h2.2v4.6h-2.2zM21.8 14.4h2.2v4.6h-2.2z" fill="currentColor" stroke="none" />,
+  laps: <path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.5 3.5v4h-4" />,
+  // La barre d'une bataille dans la frise.
+  battle: <path d="M4 12h16" strokeWidth={6} />,
+  // Un casque : le niveau de l'autre pilote.
+  driver: <path d="M4 14.5a8 8 0 0 1 16 0V18a1.5 1.5 0 0 1-1.5 1.5h-9L4 16.5zM20 12h-7.5a2 2 0 0 0 0 4H20" />,
+  corner: <path d="M6 20v-7a6 6 0 0 1 6-6h7M15.5 3.5L19 7l-3.5 3.5" />,
   wind: <path d="M3 8.5h10.5a2.5 2.5 0 1 0-2.5-2.5M3 12.5h15a2.8 2.8 0 1 1-2.8 2.8M3 16.5h7" />,
   // La piste : la route qui s'éloigne, avec sa ligne médiane.
   track: <path d="M3 21 8 3h8l5 18zM12 6.5v2M12 11.5v3M12 17.5v2" />,

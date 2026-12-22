@@ -15,7 +15,7 @@ export {
   type ChartXNoteItem,
   type ChartY,
 } from './Chart';
-export { Button, Checkbox, PeriodSelect, SegmentedControl, Select, TextField, type CheckboxProps } from './Controls';
+export { Button, Checkbox, PeriodSelect, SegmentedControl, Select, StarToggle, TextField, type CheckboxProps } from './Controls';
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
 export { DataTable, type Column, type DataTableProps } from './DataTable';
 export { EmptyState } from './EmptyState';
@@ -24,6 +24,9 @@ export { InfoTip } from './InfoTip';
 export { LapSpread, type LapSpreadLap, type LapSpreadProps } from './LapSpread';
 export { Columns, Grid, Inline, PageHeader, Section, Stack } from './Layout';
 export { Legend, type LegendItem, type LegendMarker, type LegendTone } from './Legend';
+export { MomentCard, type MomentCardProps, type MomentFacts } from './MomentCard';
+export { MomentsFeed, type FeedItem, type MomentsFeedProps } from './MomentsFeed';
+export { MomentShape } from './MomentShape';
 export { MomentsTimeline, type MomentsTimelineProps, type TimelineItem, type TimelineTick } from './MomentsTimeline';
 export { PositionChart, type PositionChartProps, type PositionPoint } from './PositionChart';
 export { RaceCard, RaceCardGrid, type RaceCardProps } from './RaceCard';

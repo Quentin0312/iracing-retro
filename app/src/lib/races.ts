@@ -87,24 +87,24 @@ export function filterRaces(races: readonly RaceEntry[], filters: RaceFilters, n
   );
 }
 
-export interface WeekGroup {
-  /** Lundi de la semaine (millisecondes) ; `null` pour les courses sans date. */
+export interface WeekGroup<T> {
+  /** Lundi de la semaine (millisecondes) ; `null` pour ce qui n'a pas de date. */
   start: number | null;
   /** « Cette semaine », « Semaine du 7 décembre ». */
   label: string;
-  races: RaceEntry[];
+  items: T[];
 }
 
-/** Les courses groupées par semaine (du lundi au dimanche), la plus récente en haut. */
-export function groupByWeek(races: readonly RaceEntry[], now: number): WeekGroup[] {
+/** Des courses, ou ce qui s'y est passé, groupés par semaine (du lundi au dimanche), la plus récente en haut. */
+export function groupByWeek<T>(items: readonly T[], time: (item: T) => number | null, now: number): WeekGroup<T>[] {
   const thisWeek = timeMonday.floor(new Date(now)).getTime();
   const thisYear = new Date(now).getFullYear();
-  const groups = new Map<number | null, RaceEntry[]>();
-  const sorted = [...races].sort((a, b) => (raceTime(b) ?? -Infinity) - (raceTime(a) ?? -Infinity));
-  for (const race of sorted) {
-    const t = raceTime(race);
+  const groups = new Map<number | null, T[]>();
+  const sorted = [...items].sort((a, b) => (time(b) ?? -Infinity) - (time(a) ?? -Infinity));
+  for (const item of sorted) {
+    const t = time(item);
     const key = t === null ? null : timeMonday.floor(new Date(t)).getTime();
-    groups.set(key, [...(groups.get(key) ?? []), race]);
+    groups.set(key, [...(groups.get(key) ?? []), item]);
   }
   return [...groups.entries()].map(([start, list]) => ({
     start,
@@ -114,6 +114,6 @@ export function groupByWeek(races: readonly RaceEntry[], now: number): WeekGroup
         : start === thisWeek
           ? 'Cette semaine'
           : `Semaine du ${formatDate(start, new Date(start).getFullYear() === thisYear ? 'day-month-long' : 'day-month-year-long')}`,
-    races: list,
+    items: list,
   }));
 }
