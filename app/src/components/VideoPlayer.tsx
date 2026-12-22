@@ -3,12 +3,23 @@
 // session montré : la carte, la frise et les graphiques se calent dessus. Les vidéos sont brutes ;
 // l'habillage (position, écarts, moment en cours) est dessiné par-dessus par la page (`overlay`).
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { formatClock, locatePlaylist, playlistDuration, playlistTime, segmentFor, type VideoSegment } from '@/lib/race';
+import {
+  adjacentMoment,
+  formatClock,
+  locatePlaylist,
+  neighbourFrame,
+  playlistDuration,
+  playlistTime,
+  segmentFor,
+  type VideoSegment,
+} from '@/lib/race';
+import { usePlayerKeys } from '@/lib/usePlayerKeys';
 import { EmptyState } from './EmptyState';
 import { Icon } from './Icon';
 import { MomentsStrip } from './MomentsStrip';
 import type { TimelineItem } from './MomentsTimeline';
 import styles from './VideoPlayer.module.css';
+import { VideoTools, type VideoRate } from './VideoTools';
 
 export interface VideoSeek {
   /** Instant à montrer, en secondes de session. */
@@ -55,8 +66,27 @@ const readStripChoice = () => {
   }
 };
 
+// Le volume est retenu d'une course et d'une séance à l'autre ; la vitesse, elle, repart à x1.
+const SOUND_KEY = 'iretro.video.sound';
+const readSound = (): { volume: number; muted: boolean } => {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(SOUND_KEY) ?? 'null') as { volume?: unknown; muted?: unknown } | null;
+    if (stored && typeof stored.volume === 'number' && stored.volume >= 0 && stored.volume <= 1) {
+      return { volume: stored.volume, muted: stored.muted === true };
+    }
+  } catch {
+    // réglage illisible : le son par défaut
+  }
+  return { volume: 1, muted: false };
+};
+
+/** Saut des flèches du clavier, en secondes de vidéo. */
+const KEY_STEP_S = 5;
+
 export function VideoPlayer({ label, segments, seek = null, onTime, overlay, controls, empty, onPlayingChange, moments }: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [rate, setRate] = useState<VideoRate>('1');
+  const [sound, setSound] = useState(readSound);
   const playerRef = useRef<HTMLDivElement | null>(null);
   const [wantedIndex, setIndex] = useState(0);
   // Une liste plus courte vient d'arriver (Course entière) : on reste sur un morceau qui existe, sans démonter la vidéo.
@@ -224,6 +254,57 @@ export function VideoPlayer({ label, segments, seek = null, onTime, overlay, con
     }
   };
 
+  // Vitesse et volume sont des réglages de l'élément vidéo, qui les oublie quand son fichier change.
+  const source = segment?.src;
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.defaultPlaybackRate = Number(rate);
+    video.playbackRate = Number(rate);
+    video.volume = sound.volume;
+    video.muted = sound.muted;
+  }, [rate, sound, source]);
+
+  const changeSound = (next: { volume: number; muted: boolean }) => {
+    setSound(next);
+    try {
+      window.localStorage.setItem(SOUND_KEY, JSON.stringify(next));
+    } catch {
+      // sans stockage, le réglage vaut pour la séance
+    }
+  };
+
+  /** La position dans la liste, au plus juste : celle de l'affichage peut avoir une image de retard. */
+  const currentPosition = () => playlistTime(segments, index, lastT.current ?? segment?.from ?? 0);
+
+  /** Recule ou avance de quelques secondes de vidéo, sans changer lecture ou pause. */
+  const skip = (seconds: number) => {
+    const spot = locatePlaylist(segments, currentPosition() + seconds);
+    if (spot) goTo(spot.t, pending.current?.play ?? playing);
+  };
+
+  /** En pause : l'image d'avant ou d'après, en passant au morceau voisin au besoin. */
+  const stepFrame = (direction: -1 | 1) => {
+    const video = videoRef.current;
+    if (!video || !segment || pending.current) return;
+    video.pause();
+    setPlaying(false);
+    const time = neighbourFrame(video.currentTime, direction);
+    const t = segment.videoStart + time;
+    if (t >= segment.from && t < segment.to) {
+      video.currentTime = time;
+      report(t);
+      return;
+    }
+    const other = segments[index + direction];
+    if (!other) return;
+    const edge = direction === 1 ? other.from : other.to - 0.05;
+    jumpTo(index + direction, edge, false);
+    report(edge);
+  };
+
+  usePlayerKeys(playerRef, segment ? { toggle, back: () => skip(-KEY_STEP_S), forward: () => skip(KEY_STEP_S) } : null);
+
   if (!segment) {
     return (
       <div className={styles.player}>
@@ -260,7 +341,7 @@ export function VideoPlayer({ label, segments, seek = null, onTime, overlay, con
     else void playerRef.current?.requestFullscreen();
   };
   return (
-    <div ref={playerRef} className={styles.player}>
+    <div ref={playerRef} className={styles.player} data-video-player>
       <div ref={frameRef} className={styles.frame}>
         <video
           ref={videoRef}
@@ -309,7 +390,7 @@ export function VideoPlayer({ label, segments, seek = null, onTime, overlay, con
         </div>
       </div>
       <div className={styles.bar}>
-        <button type="button" className={styles.play} onClick={toggle} aria-label={playing ? 'Pause' : 'Lecture'}>
+        <button type="button" className={styles.play} onClick={toggle} aria-label={playing ? 'Pause' : 'Lecture'} title={playing ? 'Pause (Espace)' : 'Lecture (Espace)'}>
           <Icon name={playing ? 'pause' : 'play'} size={18} />
         </button>
         <span className={styles.clock}>
@@ -324,6 +405,7 @@ export function VideoPlayer({ label, segments, seek = null, onTime, overlay, con
           step={1}
           value={Math.round(position)}
           aria-label="Avancer dans la vidéo"
+          title="Flèches gauche et droite : reculer ou avancer de 5 s"
           aria-valuetext={`${formatClock(position)} sur ${formatClock(duration)}`}
           onChange={(event) => {
             const spot = locatePlaylist(segments, Number(event.target.value));
@@ -348,6 +430,22 @@ export function VideoPlayer({ label, segments, seek = null, onTime, overlay, con
           <Icon name="fullscreen" size={18} />
         </button>
       </div>
+      <VideoTools
+        moments={
+          hasMoments
+            ? {
+                previous: adjacentMoment(moments.items, segments, position, -1),
+                next: adjacentMoment(moments.items, segments, position, 1),
+                onSelect: moments.onSelect,
+              }
+            : null
+        }
+        onStep={stepFrame}
+        rate={rate}
+        onRate={setRate}
+        sound={sound}
+        onSound={changeSound}
+      />
     </div>
   );
 }

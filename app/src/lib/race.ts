@@ -358,6 +358,41 @@ export function segmentFor(segments: readonly VideoSegment[], t: number): number
   return next !== -1 ? next : segments.length - 1;
 }
 
+/** Images par seconde des vidéos : la capture d'iRacing est en 60 i/s. */
+export const VIDEO_FPS = 60;
+
+/**
+ * Instant, dans le fichier, de l'image d'avant ou d'après celle montrée à `time`. On vise le milieu de
+ * l'image, pour que l'arrondi du navigateur ne retombe pas sur la voisine.
+ */
+export function neighbourFrame(time: number, direction: -1 | 1, fps = VIDEO_FPS): number {
+  return (Math.floor(time * fps + 0.01) + direction + 0.5) / fps;
+}
+
+/**
+ * Le moment suivant ou précédent celui qu'on regarde, parmi ceux que la vidéo montre. La lecture d'un
+ * moment démarre une seconde avant lui : « suivant » ne doit pas y retomber, et « précédent » le relance
+ * quand on l'a dépassé de plus d'une seconde.
+ */
+export function adjacentMoment<T extends { at: number; start: number }>(
+  items: readonly T[],
+  segments: readonly VideoSegment[],
+  position: number,
+  direction: -1 | 1,
+): T | null {
+  const placed = items
+    .flatMap((item) => {
+      const index = segments.findIndex((s) => item.at >= s.from && item.at <= s.to);
+      return index === -1 ? [] : [{ item, position: playlistTime(segments, index, item.start) }];
+    })
+    .sort((a, b) => a.position - b.position);
+  const found =
+    direction === 1
+      ? placed.find((m) => m.position > position + 2)
+      : placed.findLast((m) => m.position < position - 1);
+  return found?.item ?? null;
+}
+
 /** Places gagnées ou perdues sur un tour : « +1 », « −2 » (vrai signe moins), rien si aucune. */
 export function formatPlaces(places: number | null | undefined): string {
   if (places == null || places === 0) return '';
