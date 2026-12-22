@@ -214,10 +214,15 @@ export function TrackMap({ points, cars = [], corners = [], marks = [], sectors 
       cornerLabels,
       spread,
       textScale,
+      // Ce que les flèches du vent contournent : la flèche du sens de la course et les noms de secteur.
+      windObstacles: [
+        { x: ox, y: oy, r: head + 4 * textScale },
+        ...parts.map((part) => ({ x: part.x, y: part.y, r: 12 * textScale, tipOnly: true })),
+      ],
     };
   }, [points, sectors, corners, marks, box]);
 
-  const wind = useMemo(() => (windFromDeg === undefined ? null : windField(points, windFromDeg, frame.textScale)), [points, windFromDeg, frame.textScale]);
+  const wind = useMemo(() => (windFromDeg === undefined ? null : windField(points, windFromDeg, frame.textScale, frame.windObstacles)), [points, windFromDeg, frame.textScale, frame.windObstacles]);
 
   useLayoutEffect(() => {
     const svg = svgRef.current;
