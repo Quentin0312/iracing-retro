@@ -67,9 +67,9 @@ describe('résumé de la semaine', () => {
 
 describe('libellés', () => {
   it('dit le moment comme le pilote', () => {
-    expect(momentTitle({ kind: 'battle', adversaire: 'Paul Stirrat', tags: [], tour: 6 })).toBe('Bataille avec Paul Stirrat, tour 6');
-    expect(overtakeTitle({ gagne: true, adversaire: 'David Pagan', position_avant: 6, position_apres: 5, tour: 1 })).toBe('Je dépasse David Pagan, P6 à P5, tour 1');
-    expect(overtakeTitle({ gagne: true, adversaire: 'David Pagan', position_avant: 6, position_apres: 6, tour: 1 })).toBe('Je dépasse David Pagan, tour 1');
+    expect(momentTitle({ kind: 'battle', adversaire: 'Peter Harding', tags: [], tour: 6 })).toBe('Bataille avec Peter Harding, tour 6');
+    expect(overtakeTitle({ gagne: true, adversaire: 'Simon Fowler', position_avant: 6, position_apres: 5, tour: 1 })).toBe('Je dépasse Simon Fowler, P6 à P5, tour 1');
+    expect(overtakeTitle({ gagne: true, adversaire: 'Simon Fowler', position_avant: 6, position_apres: 6, tour: 1 })).toBe('Je dépasse Simon Fowler, tour 1');
     expect(overtakeTitle({ gagne: false, adversaire: 'Keller', position_avant: null, position_apres: null, tour: null })).toBe('Keller me dépasse');
   });
 
