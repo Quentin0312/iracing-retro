@@ -125,7 +125,7 @@ def test_morceaux_dates_bout_a_bout():
     segs = [{"fichier": "a", "debut_s": 3.0, "fin_s": None}, {"fichier": "b", "debut_s": None, "fin_s": None},
             {"fichier": "c", "debut_s": None, "fin_s": 900.0}]
     ce.dater_segments(segs, [400.0, 300.5, 197.0])
-    assert [(s["debut_s"], s["fin_s"]) for s in segs] == [(3.0, 403.0), (403.0, 703.5), (703.5, 900.0)]
+    assert [(s["debut_s"], s["fin_s"]) for s in segs] == [(3.0, 403.0), (403.0, 703.5), (703.5, 900.5)]   # vraie durée
     segs = [{"fichier": "a", "debut_s": 3.0, "fin_s": None}, {"fichier": "b", "debut_s": None, "fin_s": None}]
     ce.dater_segments(segs, [None, 10.0])                  # durée inconnue : la suite reste sans date
     assert segs[1]["debut_s"] is None

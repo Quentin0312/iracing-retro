@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import os
 import re
+import statistics
 import subprocess
 from pathlib import Path
 
@@ -126,3 +127,37 @@ def camera_repere(plan_camera: str, groupes: list[str]) -> str | None:
         if o in noms and o != p:
             return noms[o]
     return None
+
+
+class EcartHorloges:
+    """Écart entre l'horloge du PC (perf_counter, celle du son enregistré) et le temps de session du
+    replay (celle de l'image et des données), relevé pendant toute la capture. Il change si le
+    simulateur se fige un instant ; le début, où il se fige en lançant la capture, est écarté."""
+
+    PAS_S = 1.0            # un relevé par seconde suffit
+    DEBUT_ECARTE_S = 10.0  # le temps que le lancement de la capture soit absorbé
+
+    def __init__(self):
+        self.releves: list[tuple[float, float]] = []      # (horloge du PC, écart)
+
+    def noter(self, pc_s: float, session_s: float) -> None:
+        if not self.releves or pc_s - self.releves[-1][0] >= self.PAS_S:
+            self.releves.append((pc_s, pc_s - session_s))
+
+    def _stables(self) -> list[float]:
+        fin = [e for t, e in self.releves if t - self.releves[0][0] >= self.DEBUT_ECARTE_S]
+        return fin or [e for _, e in self.releves[-3:]]
+
+    def ecart(self) -> float | None:
+        """L'écart médian ; None sans relevé."""
+        return statistics.median(self._stables()) if self.releves else None
+
+    def derive(self) -> float:
+        """Le plus grand écart au médian, hors relevés isolés (une lecture en retard) : au-delà de
+        quelques centièmes, le replay s'est figé en cours de route."""
+        e = sorted(self._stables())
+        if not e:
+            return 0.0
+        n = len(e) // 50                                   # 2 % de chaque côté
+        m = statistics.median(e)
+        return max(e[len(e) - 1 - n] - m, m - e[n])
