@@ -162,7 +162,7 @@ def test_lot_lance_l_analyse(synth, tmp_path, monkeypatch):
     _, dossier, _, _ = synth
     monkeypatch.setattr(lot, "dossier_course", lambda nom: dossier)
     lances = []
-    monkeypatch.setattr(lot, "lancer", lambda cmd, d: lances.append(cmd) or 0)
+    monkeypatch.setattr(lot, "lancer", lambda cmd, d, **k: lances.append(cmd) or 0)
     perf.analyser_dossier(dossier)
     assert lot.analyser("x.rpy") == "ok" and not lances, "déjà à jour : rien à relancer"
     vieux = (dossier / "positions.json.gz").stat().st_mtime - 5

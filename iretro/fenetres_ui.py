@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .ecran_capture import Ecran
-from .filet import lancer_gardien, pid_vivant, runonce
+from .filet import lancer_gardien, pid_vivant, reparer_runonce, runonce
 
 UI_EXE = "iRacingUI.exe"
 RUNONCE_APPLI = "iRetroRemettreAppli"
@@ -125,6 +125,28 @@ def remettre_appli(say=print) -> bool:
     note.unlink()
     runonce(RUNONCE_APPLI, "fenetres_ui", ["--remettre-appli"], False)
     return True
+
+
+def appli_deplacee() -> bool:
+    """La chaîne a déplacé l'appli iRacing (sa position d'origine attend d'être remise) : c'est
+    donc elle qui l'a ouverte (`placer_appli` n'agit que sur l'appli fermée)."""
+    return _note_appli().exists()
+
+
+def remettre_appli_plus_tard(say=print) -> bool:
+    """`remettre_appli`, et si l'appli est encore ouverte, un gardien qui le fera à sa fermeture
+    (celui de la chaîne a pu mourir avec elle). True si c'est déjà fait."""
+    if remettre_appli(say):
+        return True
+    lancer_gardien("fenetres_ui", ["--gardien"], say)
+    return False
+
+
+def reparer_filet(say=print) -> None:
+    """Entrée RunOnce de l'appli laissée par une chaîne tuée net, dont le script a disparu."""
+    fait = reparer_runonce(RUNONCE_APPLI, "fenetres_ui", ["--remettre-appli"], appli_deplacee())
+    if fait:
+        say(f"Appli iRacing : remise à l'ouverture de session {fait}.")
 
 
 def placer_appli(ecran: Ecran | None, say=print) -> bool:
