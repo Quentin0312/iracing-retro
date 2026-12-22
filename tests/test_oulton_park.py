@@ -25,7 +25,7 @@ from pathlib import Path
 
 import pytest
 
-from iretro import course_data, events, highlights, perf, trace as tr
+from iretro import course_data, events, highlights, perf, reference, trace as tr
 from iretro.formats import MOMENTS, POSITIONS, read_json
 
 DONNEES = Path(__file__).resolve().parent / "donnees" / "oulton_park"
@@ -49,6 +49,7 @@ def releve(root: Path) -> dict:
     MOMENTS.write(d, detection)
     c = course_data.extraire(d, say=lambda *_: None)
     a = perf.analyser_dossier(d, root)
+    ref = reference.analyse_folder(d)
     pos = POSITIONS.load(d)
     me = c["pilote"]["car_idx"]
     moi = next(v for v in c["voitures"] if v["car_idx"] == me)
@@ -78,6 +79,10 @@ def releve(root: Path) -> dict:
             "points_forts": a["comparaison"]["points_forts"],
             "points_faibles": a["comparaison"]["points_faibles"],
         },
+        "reference": {"car_idx": ref["reference"]["car_idx"], "gap_s": ref["reference"]["gap_s"],
+                      "loss_s": [c["loss_s"] for c in ref["corners"]],
+                      "best_lap_loss_s": [c["best_lap_loss_s"] for c in ref["corners"]],
+                      "worst_corners": ref["worst_corners"]},
     }
 
 
@@ -141,3 +146,12 @@ def test_analyse_de_performance(obtenu, attendu):
     assert abs(p["meilleur_tour_s"] - e["meilleur_tour_s"]) <= TOL_TOUR_S
     assert (p["tours_propres"], p["pilotes_compares"]) == (e["tours_propres"], e["pilotes_compares"])
     assert (p["points_forts"], p["points_faibles"]) == (e["points_forts"], e["points_faibles"])
+
+
+def test_temps_perdu_face_a_la_reference(obtenu, attendu):
+    g, e = obtenu["reference"], attendu["reference"]
+    assert (g["car_idx"], g["worst_corners"]) == (e["car_idx"], e["worst_corners"])
+    assert abs(g["gap_s"] - e["gap_s"]) <= TOL_TOUR_S
+    assert abs(sum(g["best_lap_loss_s"]) - g["gap_s"]) <= 0.02      # les virages couvrent le tour
+    for k in ("loss_s", "best_lap_loss_s"):
+        assert g[k] == pytest.approx(e[k], abs=0.01), k

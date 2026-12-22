@@ -1,0 +1,118 @@
+"""Tests du temps perdu par virage face à un pilote de référence (iretro/reference.py).
+
+Lancer : python -m pytest tests/test_reference.py
+"""
+import json
+
+import pytest
+from jsonschema import Draft202012Validator
+
+from iretro import perf, reference
+from iretro.formats import ANALYSE, COURSE, REFERENCE_GAP, read_json
+from iretro.perf import synthetique
+
+ME = 1
+
+
+def car(idx, *laps, model=7, cls=1):
+    """Voiture de course.json : une durée par tour, négative pour un tour non propre."""
+    return {"car_idx": idx, "nom": f"P{idx}", "voiture_id": model, "classe_id": cls,
+            "tours": [{"n": n, "temps_s": abs(s), "temps_officiel_s": None, "propre": s > 0}
+                      for n, s in enumerate(laps, start=1)]}
+
+
+def chosen(*others, mine=(100.0,)):
+    ref = reference.choose_reference([car(ME, *mine), *others], ME)
+    return ref and (ref["car_idx"], ref["gap_s"])
+
+
+@pytest.mark.parametrize("others, expected", [
+    ([car(2, 98.0), car(3, 98.9), car(4, 99.6)], (3, 1.1)),      # le plus proche de 1 s
+    ([car(2, 99.7), car(3, 99.9)], (2, 0.3)),                    # tous très proches : le plus rapide
+    ([car(2, 97.0), car(3, 95.0)], (2, 3.0)),                    # tous loin devant : le plus proche de moi
+    ([car(2, 99.8), car(3, 98.2)], (2, 0.2)),                    # personne vers 1 s, égalité : le premier
+    ([car(2, 100.0), car(3, 101.0)], None),                      # personne de plus rapide
+    ([car(2, -99.0, 101.0)], None),                              # son tour rapide n'est pas propre
+    ([car(2, 99.0, model=8), car(3, 98.0)], (3, 2.0)),           # autre voiture : écartée
+    ([car(2, 99.0, model=None), car(3, 99.0, model=None, cls=2)], (2, 1.0)),  # modèle inconnu : la classe
+    ([car(2)], None),
+])
+def test_choix_de_la_reference(others, expected):
+    assert chosen(*others) == expected
+
+
+def test_sans_tour_propre_pas_de_reference():
+    assert chosen(car(2, 99.0), mine=(-100.0,)) is None
+
+
+def documents(ref_times, my_times=((10.0, 20.0), (10.2, 20.4)), my_clean=True):
+    """course.json et analyse.json réduits à ce que la brique lit : deux virages, deux tours."""
+    def timed(idx, laps):
+        cols = list(zip(*laps))
+        return {"car_idx": idx, "tours": {str(n): list(x) for n, x in enumerate(laps, start=1)},
+                "virages": [{"virage": v, "passages_propres": len(c), "median_s": sum(c) / len(c)}
+                            for v, c in zip(("V1", "V2"), cols)]}
+    sign = 1 if my_clean else -1
+    course = {"id": "c", "pilote": {"car_idx": ME},
+              "voitures": [car(ME, *(sign * sum(x) for x in my_times)), car(2, *(sum(x) for x in ref_times))]}
+    analyse = {"decoupage": {"virages": [{"id": "V1", "nom": "Cascades"}, {"id": "V2", "nom": None}]},
+               "voitures": [timed(ME, my_times), timed(2, ref_times)]}
+    return course, analyse
+
+
+def test_ecarts_par_virage():
+    doc = reference.build(*documents(((9.5, 19.9), (9.7, 20.1))))
+    assert doc["reference"]["kind"] == "driver" and doc["reference"]["gap_s"] == pytest.approx(0.6)
+    a, b = doc["corners"]
+    assert (a["name"], b["name"]) == ("Cascades", "V2")
+    assert (a["loss_s"], b["loss_s"]) == (0.5, 0.2)
+    assert (a["best_lap_loss_s"], b["best_lap_loss_s"]) == (0.5, 0.1)
+    assert doc["worst_corners"] == ["V1", "V2"]
+
+
+def test_virage_ou_je_suis_plus_rapide_ou_bruit_non_mis_en_avant():
+    doc = reference.build(*documents(((8.0, 21.0), (10.12, 21.2))))
+    assert doc["corners"][1]["loss_s"] < 0
+    assert doc["worst_corners"] == ["V1"]
+    doc = reference.build(*documents(((9.95, 20.0), (10.15, 20.4))))
+    assert doc["corners"][0]["loss_s"] == 0.05 and doc["worst_corners"] == []
+
+
+def test_un_seul_passage_propre_ne_donne_pas_d_habitude():
+    course, analyse = documents(((9.5, 19.9), (9.7, 20.1)))
+    analyse["voitures"][1]["virages"][0]["passages_propres"] = 1
+    a = reference.build(course, analyse)["corners"][0]
+    assert a["loss_s"] is None and a["best_lap_loss_s"] == 0.5
+
+
+def test_personne_de_plus_rapide_mon_meilleur_tour():
+    doc = reference.build(*documents(((11.0, 21.0), (11.0, 21.0))))
+    assert (doc["reference"]["kind"], doc["reference"]["car_idx"], doc["reference"]["gap_s"]) == ("my_best_lap", ME, 0.0)
+    assert [c["loss_s"] for c in doc["corners"]] == [0.1, 0.2]      # mon habitude contre mon meilleur tour
+    assert [c["best_lap_loss_s"] for c in doc["corners"]] == [0.0, 0.0]
+
+
+def test_aucun_tour_propre():
+    doc = reference.build(*documents(((9.0, 19.0), (9.0, 19.0)), my_clean=False))
+    assert doc["reference"] is None and doc["worst_corners"] == []
+    assert all(c["loss_s"] is None and c["best_lap_loss_s"] is None for c in doc["corners"])
+    assert "aucun tour propre" in reference.summary(doc)
+
+
+def test_fichier_conforme_et_somme_des_virages(tmp_path, capsys):
+    folder = tmp_path / "courses" / "perf_synthetique"
+    synthetique.ecrire(folder)
+    perf.analyser_dossier(folder)
+    before = (ANALYSE.path(folder).read_bytes(), COURSE.path(folder).read_bytes())
+    assert reference.main([str(folder)]) == 0
+    assert "référence" in capsys.readouterr().out
+    doc = read_json(REFERENCE_GAP.path(folder))
+    schema = json.loads(REFERENCE_GAP.schema.read_text(encoding="utf-8"))
+    assert list(Draft202012Validator(schema).iter_errors(doc)) == []
+    assert sum(c["best_lap_loss_s"] for c in doc["corners"]) == pytest.approx(doc["reference"]["gap_s"], abs=0.02)
+    assert before == (ANALYSE.path(folder).read_bytes(), COURSE.path(folder).read_bytes())
+
+
+def test_course_non_analysee(tmp_path, capsys):
+    assert reference.main([str(tmp_path)]) == 1
+    assert "Échec" in capsys.readouterr().err
