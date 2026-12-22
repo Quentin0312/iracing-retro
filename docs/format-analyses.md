@@ -23,7 +23,7 @@ Sans fichier : `nightly` faux, `time` `00:00`, `shutdown` faux.
 
 ## Vue `iretro.analyses-view` (réponse de `GET /api/analyses`)
 
-Version **1.2** (1.1 : `running.step` ; 1.2 : `running.stopping`). Schéma : [schemas/analyses-view.schema.json](schemas/analyses-view.schema.json). Pas un
+Version **1.3** (1.1 : `running.step` ; 1.2 : `running.stopping` ; 1.3 : `moving`). Schéma : [schemas/analyses-view.schema.json](schemas/analyses-view.schema.json). Pas un
 fichier : calculée par `iretro/analyses_view.py` à chaque demande (rapide), à partir de `lot/etat.json`
 (où en est chaque replay, pas encore versionné : chaîne de capture), des réglages ci-dessus, de la liste
 des replays d'iRacing et de l'espace disque.
@@ -31,6 +31,7 @@ des replays d'iRacing et de l'espace disque.
 | Champ | Contenu |
 |---|---|
 | `can_run` | Vrai sur le PC Windows seulement : sous Linux la page montre l'historique mais ne lance rien |
+| `moving` | Le dossier des données se déplace (page Réglages) : aucune analyse ne se lance pendant ce temps |
 | `disk` | `free_gb`, et `races_left` : combien de courses tiennent encore (taille moyenne des 20 dernières) |
 | `running` | L'analyse en cours (le verrou du lot existe) : course (`id` `null` entre deux courses), `step` (l'étape réelle écrite par le lot dans `lot/etat.json` : `id`, `index`, `count` ; `null` entre deux étapes), `progress` (d'après les étapes réelles, pondérées par leur part habituelle, filmer étant de loin le plus long ; d'après la durée habituelle tant que le lot n'a rien écrit), `ready_at`, `stopping` (arrêt demandé, le lot termine proprement l'étape en cours) ; `null` sinon |
 | `queue` | Ce que le prochain lot prendrait (mêmes règles que `iretro.lot`), du plus ancien au plus récent, avec l'heure où chaque course sera prête |

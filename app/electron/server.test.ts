@@ -48,6 +48,8 @@ describe('analysisRunning', () => {
   it("lit la vue Analyses du serveur : une analyse en cours bloque l'installation d'une mise à jour", () => {
     expect(analysisRunning({ running: { id: 'course' }, queue: [] })).toBe(true);
     expect(analysisRunning({ running: null, queue: [] })).toBe(false);
+    expect(analysisRunning({ running: null, moving: true })).toBe(true);
+    expect(analysisRunning({ running: null, moving: false })).toBe(false);
     expect(analysisRunning({})).toBe(false);
     expect(analysisRunning(null)).toBe(false);
   });
