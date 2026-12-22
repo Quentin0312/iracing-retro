@@ -17,6 +17,8 @@ chaque voiture a pris son rythme, une seule fenêtre autour de ma faute, contact
 en perdition, dégâts après un contact, réaction inconnue) et nouveaux réglages dans `settings` ; rien
 à compléter dans un fichier 1.5. 1.7 = ma réaction mesurée jusqu'à ce que je passe la voiture, pas
 seulement là où elle a perdu le contrôle ; rien à compléter dans un fichier 1.6.
+1.8 = contact probable jugé à la distance réelle (moins d'une longueur, vrai ralentissement, voiture
+pas seulement croisée) et ses réglages ; rien à compléter dans un fichier 1.7.
 """
 from __future__ import annotations
 
@@ -41,7 +43,7 @@ def _upgrade(doc: dict) -> dict:
     return doc
 
 
-EVENTS = Format(name="iretro.events", version="1.7", filename="events.json", page="format-events.md",
+EVENTS = Format(name="iretro.events", version="1.8", filename="events.json", page="format-events.md",
                 upgrade=_upgrade)
 
 

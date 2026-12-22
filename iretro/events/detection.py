@@ -25,6 +25,8 @@ from .gaps import NeighbourGaps, chrono_gap, contested_moments
 
 # Échange de places en sortie des stands : valeurs de `stands.py` (en français), noms d'events.json
 EXCHANGE = {"gagne": "gained", "perdu": "lost"}
+# Vitesse moyenne sur un tour quand le replay ne donne pas la longueur du circuit (≈ 145 km/h)
+FALLBACK_SPEED_MS = 40.0
 
 
 @dataclass
@@ -39,9 +41,8 @@ class Settings:
     slow_min_s: float = 0.8
     offtrack_min_s: float = 0.3
     incident_merge_s: float = 3.0
-    contact_gap_s: float = 0.3       # voiture à moins de 0,3 s quand je perds le contrôle, qui perd du temps elle aussi…
-    contact_overlap_s: float = 0.15  # … ou à moins de 0,15 s (les voitures se touchent presque) = contact probable
-    contact_near_s: float = 0.45     # une voiture plus loin quand je perds le contrôle ne fait que me rattraper
+    contact_length_m: float = 4.0    # contact probable : l'autre voiture à moins d'une longueur (4 m) de moi…
+    contact_pass_s: float = 0.5      # … et pas seulement croisée : à cette vitesse relative, le chevauchement dure 0,5 s
     onset_ratio: float = 0.9         # la perte de contrôle commence quand ma vitesse passe sous 90 % de la normale…
     onset_lookback_s: float = 4.0    # … au plus 4 s avant le ralentissement franc
     spin_ratio: float = 0.25         # vitesse tombée sous 25 % = tête-à-queue ou arrêt (perte de contrôle)
@@ -587,43 +588,50 @@ def in_trouble(inc: dict, s: Settings) -> bool:
     return inc["time_lost_s"] >= s.in_trouble_lost_s or inc["min_speed_ratio"] < s.in_trouble_ratio
 
 
-def contact_car(trace: Trace, race: Race, s: Settings, onset: int, slowdown: int,
-                incidents: dict[int, list[dict]]) -> int | None:
+def apart_m(trace: Trace, race: Race, car: int, k: int) -> float | None:
+    """Distance en piste entre ma voiture et `car`, en mètres (tours d'avance ignorés), positive si elle
+    est devant. Sans longueur de circuit dans le replay : au rythme moyen de FALLBACK_SPEED_MS."""
+    g = physical_gap_s(trace, race, car, k)
+    if g is None:
+        return None
+    return g * (trace.lap_length_m / race.ref_lap_s if trace.lap_length_m else FALLBACK_SPEED_MS)
+
+
+def contact_car(trace: Trace, race: Race, s: Settings, onset: int) -> int | None:
     """Voiture avec laquelle j'ai probablement eu un contact quand j'ai perdu le contrôle.
 
-    Regardé de 1 s avant la perte de contrôle (onset) jusqu'au ralentissement
-    franc (slowdown, vitesse sous 60 %), pas pendant le tête-à-queue : une voiture
-    qui me rattrape ou me dépasse alors en est la conséquence, pas la cause. Le
-    replay ne dit pas s'il y a eu choc : il faut une voiture presque collée au
-    début de la perte de contrôle (contact_overlap_s), ou déjà proche
-    (contact_near_s) qui passe à moins de contact_gap_s et part elle aussi au même
-    moment, ou perd beaucoup de temps (elle aussi en tête-à-queue). Une voiture qui
-    m'évite en mordant l'herbe bien après ne compte pas."""
+    Le replay ne montre aucun choc (positions quatre fois par seconde) : le contact se déduit de ce
+    qu'il exige. Deux voitures ne se touchent que si elles se chevauchent en longueur, à moins de
+    contact_length_m l'une de l'autre. Regardé de 1 s avant ma perte de contrôle (onset) à 0,3 s
+    après : une voiture qui me rattrape ensuite en est la conséquence, pas la cause. Et une voiture
+    que je croise sans que l'écart ralentisse (elle est arrêtée ou presque, le chevauchement dure
+    moins de contact_pass_s) n'a pas été touchée : un choc à cette vitesse relative nous freinerait
+    l'un par l'autre. À n'appeler que pour une faute où je perds vraiment de la vitesse.
+
+    Limites : un choc léger, sans vrai ralentissement, ou un choc qui suit un long freinage n'est pas
+    vu comme un contact : les chercher ramènerait les faux contacts mesurés (courses 1, 3, 4 et 7). Et
+    des roues dehors à côté d'une voiture, suivies à moins de 3 s d'une faute seul, passent pour un
+    contact : chercher seulement autour du ralentissement manquerait un vrai (course 3, tour 4)."""
     me, t = trace.player, trace.t
-    t0, t1 = t[onset], max(t[onset], t[slowdown]) + 0.3
-    best_car, best = None, None
+    t0 = t[onset]
+    best_car, best = None, s.contact_length_m
     for c in trace.cars:
         if c == me:
             continue
-        early = late = None  # écart le plus faible au début de la perte de contrôle, puis jusqu'au ralentissement franc
-        k = trace.index_at(t0 - 1.0)
-        while k < len(t) and t[k] <= t1:
-            g = physical_gap_s(trace, race, c, k)
-            if g is not None:
-                if t[k] <= t0 + 0.3:
-                    early = abs(g) if early is None else min(early, abs(g))
-                else:
-                    late = abs(g) if late is None else min(late, abs(g))
-            k += 1
-        if early is None or early > s.contact_near_s:
-            continue  # loin quand je perds le contrôle : elle ne fait que me rattraper
-        hit_too = any(x["end"] >= t0 - 1.0 and (x["start"] <= t1 + 0.5 or (
-            x["start"] <= t1 + 3.0 and (x["time_lost_s"] >= 2.0 or x["min_speed_ratio"] < s.spin_ratio)))
-            for x in incidents.get(c, []))
-        closest = min(early, late) if late is not None else early
-        if (early <= s.contact_overlap_s or (closest <= s.contact_gap_s and hit_too)) \
-                and (best is None or early < best):
-            best_car, best = c, early
+        seen = [(t[k], d) for k in range(trace.index_at(t0 - 1.0), len(t)) if t[k] <= t0 + 0.6
+                and (d := apart_m(trace, race, c, k)) is not None]
+        inside = [i for i, (tk, _) in enumerate(seen) if tk <= t0 + 0.3]
+        if not inside:
+            continue
+        i = min(inside, key=lambda i: abs(seen[i][1]))
+        near = abs(seen[i][1])
+        # l'écart juste après : s'il ne défile plus, nous nous sommes arrêtés l'un contre l'autre
+        a, b = seen[i], seen[min(len(seen) - 1, i + 1)]
+        closing = abs(b[1] - a[1]) / (b[0] - a[0]) if b[0] > a[0] else 0.0
+        if closing * s.contact_pass_s > 2 * s.contact_length_m:
+            continue   # croisée trop vite pour s'être touchés (au-dessous, un relevé tombe toujours dans le chevauchement)
+        if near <= best:
+            best_car, best = c, near
     return best_car
 
 
@@ -643,17 +651,19 @@ def detect_my_incidents(trace: Trace, race: Race, s: Settings, incidents: dict[i
 
     Erreur = je perds du temps seul sur la piste ; sortie de piste = roues dehors ;
     incident = contact, dégâts ou perte de contrôle. Un tête-à-queue (vitesse sous spin_ratio) est
-    toujours un incident, avec l'étiquette « lost_control », comme iRacing le noterait, verdict
-    d'iRacing ou pas (décision du 21/12, écart N°5) ; le moment commence quand je perds le
-    contrôle, pas quand je suis déjà arrêté. Les dégâts sont notés aussi après un contact (écart
-    N°19) : la faute qui suit en est la suite."""
+    toujours un incident pour le replay, avec l'étiquette « lost_control », même sans verdict
+    d'iRacing (décision du 21/12, écart N°5) ; quand le verdict du tour existe, il reste prioritaire
+    (`verdict.qualify_faults`). Le moment commence quand je perds le contrôle, pas quand je suis déjà
+    arrêté. Les dégâts sont notés aussi après un contact (écart N°19) : la faute qui suit en est la
+    suite."""
     me, t = trace.player, trace.t
     out = []
     for inc, (k0, window) in zip(incidents.get(me, []), fault_windows(trace, s, incidents.get(me, []))):
         b = inc["b"]
         t0 = t[k0]
         lost = inc["time_lost_s"]
-        opp = contact_car(trace, race, s, k0, inc["a"], incidents)
+        # des roues dehors sans perte de vitesse ne disent rien d'un choc : il faut un vrai ralentissement
+        opp = contact_car(trace, race, s, k0) if inc["slow"] or inc.get("damage") else None
         spin = inc["min_speed_ratio"] < s.spin_ratio
         big = lost >= 3 or spin
         if inc.get("damage"):  # choc qui abîme la voiture, même s'il coûte peu sur le moment
