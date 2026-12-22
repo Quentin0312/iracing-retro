@@ -322,6 +322,39 @@ def test_retour_au_stand_ne_cree_pas_de_tour_fantome(tmp_path):
     assert all(lap["temps_s"] > 0.8 * lap_s for v in cars.values() for lap in v["tours"][1:])
 
 
+def test_remorquage_a_travers_la_ligne_compte_son_tour(tmp_path):
+    """Oulton Park, course 8 : remorquée à 81 % d'un tour, la voiture réapparaît dans son stand
+    juste après la ligne ; iRacing lui compte ce tour 70 s plus tard, à l'arrêt. Sans lui, ce tour
+    et le suivant étaient fusionnés et les numéros suivants décalés de un."""
+    sc = simulate.clean_scenario()
+    lap_s = sc.lap_s
+    t_off = sc.start_s + 1.8 * lap_s
+    t_count, t_go, stall = t_off + 30, t_off + 40, 0.017
+
+    def remorquage(header, rows):
+        for row in rows:
+            t = row["SessionTime"]
+            if t < t_off:
+                continue
+            if t < t_off + 3:  # remorquage
+                pct, surf, done = -1.0, -1, -1
+            else:
+                run = stall + max(t - t_go, 0.0) / lap_s
+                pct, surf = run % 1.0, 1 if t < t_go else 3
+                done = 1 if t < t_count else 2 + int(run)
+            row["CarIdxLapDistPct"][3], row["CarIdxTrackSurface"][3] = pct, surf
+            row["CarIdxOnPitRoad"][3] = surf == 1
+            row["CarIdxLapCompleted"][3], row["CarIdxLap"][3] = done, done + 1 if done >= 0 else -1
+        return header, rows
+
+    _, cars = course_de(tmp_path, sc, remorquage)
+    tours = cars[3]["tours"]
+    assert [lap["n"] for lap in tours][:3] == [1, 2, 3]
+    assert abs(tours[1]["fin_s"] - t_count) < 1.0 and tours[1]["stand"] and not tours[1]["propre"]
+    assert abs(tours[2]["fin_s"] - (t_go + (1 - stall) * lap_s)) < 1.0
+    assert tours[3]["n"] == 4 and abs(tours[3]["temps_s"] - lap_s) < 1.0
+
+
 @pytest.mark.parametrize("avance_s, sessionlaps", [(30, None), (88.5, "unlimited")])
 def test_course_au_temps_le_dernier_tour_du_vainqueur_compte(tmp_path, avance_s, sessionlaps):
     """Course au temps (Oulton Park : 12 min) : le damier sort à la fin du temps,

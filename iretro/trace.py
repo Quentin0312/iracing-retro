@@ -291,6 +291,8 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
         # écart (en tours entiers) entre notre distance et le compteur d'iRacing,
         # relevé loin de la ligne (le compteur y change avec un léger retard)
         lap_offset = None
+        reached = float("-inf")  # le plus loin que la voiture soit allée
+        prev_lapc = None
         for k, r in enumerate(rows):
             pct = num(r, "CarIdxLapDistPct", c)
             surf = whole(r, "CarIdxTrackSurface", c)
@@ -318,8 +320,17 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
                         d = pct - 1.0  # sur la grille, juste avant la ligne
                     else:
                         d = max(lapc or 0, 0) + pct
-                dc.append(d)
                 lapc = _laps_completed(r, c)
+                # Remorquage qui fait passer la ligne : la voiture réapparaît dans son stand « en
+                # arrière » sur le tour, puis iRacing lui compte ce tour alors qu'elle n'a pas bougé.
+                # Le tour finit à cet instant ; l'échantillon d'avant est posé sur la ligne pour le dater.
+                if surf == IN_PIT_STALL and prev_d is not None and abs(d - prev_d) < 0.001 \
+                        and prev_lapc is not None and lapc == prev_lapc + 1 \
+                        and d < reached < int(d + 1.0):
+                    dc[-1] = int(d + 1.0) - 1e-6
+                    d += 1.0
+                dc.append(d)
+                reached, prev_lapc = max(reached, d), lapc
                 if lapc is not None and lapc >= 0 and 0.1 < pct < 0.9:
                     lap_offset = round(d - pct) - lapc
                 prev_d, prev_p, prev_t = d, pct, t[k]
