@@ -335,3 +335,14 @@ def test_reglages_lus_pendant_leur_enregistrement(tmp_path, monkeypatch):
             time.sleep(0.001)
     assert [e.result().lot.max_essais for e in ecritures] == [1 + i % 5 for i in range(200)]
     assert [f.name for f in tmp_path.iterdir()] == ["config.toml"]
+
+
+def test_fins_de_ligne_de_windows_gardees_une_seule_fois(tmp_path, monkeypatch):
+    fichier = tmp_path / "config.toml"
+    fichier.write_bytes(b"# note\r\n[capture]\r\nimages_par_s = 30\r\n")
+    monkeypatch.setenv("IRETRO_CONFIG", str(fichier))
+    fin = os.linesep.encode()
+    cf.write_setting("lot", "max_essais", None)       # section absente : texte rendu tel quel
+    assert fichier.read_bytes() == b"# note" + fin + b"[capture]" + fin + b"images_par_s = 30" + fin
+    cf.write_setting("capture", "images_par_s", 60)
+    assert fichier.read_bytes() == b"# note" + fin + b"[capture]" + fin + b"images_par_s = 60" + fin

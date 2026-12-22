@@ -497,7 +497,7 @@ def write_setting(section: str, cle: str, valeur) -> Config:
         if fichier is None or fichier == LEGACY_FILE.resolve():
             raise ErreurConfig(f"Le fichier de réglages {user_file()} n'a pas pu être créé.")
         try:
-            texte = read_file(fichier).decode("utf-8")
+            texte = read_file(fichier).decode("utf-8").replace("\r\n", "\n")
         except OSError as e:
             raise ErreurConfig(f"Réglage pas enregistré : {e}") from e
         avant = _lire_texte(texte, fichier)
