@@ -72,12 +72,12 @@ def test_passage_au_stand_pas_un_depassement(demo):
 
 
 def test_tete_a_queue(demo):
-    """Tête-à-queue seul : une sortie de piste (incident = contact ou dégâts), pas un incident."""
-    spin = near(of_type(demo, "sortie_piste"), 330, tol=5)
+    """Tête-à-queue seul : toujours un incident, comme iRacing le noterait (décision du 21/12, écart N°5)."""
+    spin = near(of_type(demo, "incident"), 330, tol=5)
     assert spin and "perte_de_controle" in spin[0]["tags"]
     assert 4 <= spin[0]["details"]["temps_perdu_s"] <= 8
     assert spin[0]["details"]["hors_piste"]
-    assert not near(of_type(demo, "incident"), 330, tol=5)
+    assert not near(of_type(demo, "sortie_piste"), 330, tol=5)
 
 
 def _spin_scenario(other_gap: float, other_spins: bool):
@@ -96,10 +96,10 @@ def _spin_scenario(other_gap: float, other_spins: bool):
 def test_voiture_qui_arrive_pendant_mon_tete_a_queue_pas_un_contact():
     """Remarque de Quentin (Oulton Park, David Pagan) : je perds le contrôle seul, la voiture
     qui me suivait à 1,5 s me rattrape et me passe pendant que je suis arrêté. Ce n'est pas
-    un contact, et le moment commence à la perte de contrôle."""
+    un contact, et le moment commence à la perte de contrôle. Le tête-à-queue est un incident
+    (écart N°5), sans adversaire."""
     r = _spin_scenario(-1.5, other_spins=False)
-    assert not of_type(r, "incident"), [m["description"] for m in r["moments"]]
-    (spin,) = near(of_type(r, "sortie_piste"), 300, tol=3)
+    (spin,) = near(of_type(r, "incident"), 300, tol=3)
     assert spin["opponent"] is None and "contact_probable" not in spin["tags"]
     assert "perte_de_controle" in spin["tags"]
     assert spin["peak_s"] <= 302, "le moment commence quand je perds le contrôle"
@@ -278,7 +278,7 @@ def test_fichier_et_ligne_de_commande(tmp_path, capsys):
     highlights.main([str(path), "-o", str(out)])
     data = json.loads(out.read_text(encoding="utf-8"))
     assert data["format"] == "iretro.moments" and data["version"] == "1.3" and data["moments"] and data["clips"]
-    spin = near(of_type(data, "sortie_piste"), 330, tol=5)
+    spin = near(of_type(data, "incident"), 330, tol=5)
     assert spin and "marqueur_replay" in spin[0]["tags"]
     assert "Arrivée serrée" in capsys.readouterr().out
 

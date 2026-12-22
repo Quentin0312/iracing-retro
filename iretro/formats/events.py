@@ -12,7 +12,10 @@ champs `corner`, `confidence` et `children` (moments d'une bataille, qui n'a plu
 null, "measured" et [] dans un fichier plus ancien. 1.4 = mes tours (`laps`) : pression, part du tour
 gênée, tour à l'air libre ; null dans un fichier plus ancien. 1.5 = `counted` : un dépassement fait ou
 subi compte-t-il comme tel (pas pendant mon incident, pas sur une voiture déjà en perdition) ; null
-dans un fichier plus ancien.
+dans un fichier plus ancien. 1.6 = règles tranchées le 21/12 (tête-à-queue = incident, fautes dès que
+chaque voiture a pris son rythme, une seule fenêtre autour de ma faute, contact, seuil de la voiture
+en perdition, dégâts après un contact, réaction inconnue) et nouveaux réglages dans `settings` ; rien
+à compléter dans un fichier 1.5.
 """
 from __future__ import annotations
 
@@ -37,7 +40,7 @@ def _upgrade(doc: dict) -> dict:
     return doc
 
 
-EVENTS = Format(name="iretro.events", version="1.5", filename="events.json", page="format-events.md",
+EVENTS = Format(name="iretro.events", version="1.6", filename="events.json", page="format-events.md",
                 upgrade=_upgrade)
 
 
