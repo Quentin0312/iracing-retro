@@ -170,6 +170,30 @@ test('l’action tourne en boucle', async ({ page }) => {
   await expect(current(page).locator('video')).toHaveJSProperty('paused', false);
 });
 
+test('appli réduite avant la fin du chargement : la vidéo attend le retour pour partir', async ({ page }) => {
+  const hide = (hidden: boolean) =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => value });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await openMoments(page, { grid: false });
+  await page.route('**/media/**', async (route) => {
+    await held;
+    await fulfillVideo(route, read('clip.webm'));
+  });
+  await page.reload();
+  const video = current(page).locator('video');
+  await expect(video).toHaveJSProperty('readyState', 0);
+  await hide(true);
+  release();
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(1);
+  await expect(video).toHaveJSProperty('paused', true);
+  await hide(false);
+  await expect(video).toHaveJSProperty('paused', false);
+});
+
 test('étoile et son se règlent sur la vidéo ; le son vaut pour la suivante', async ({ page }) => {
   const { posted } = await openMoments(page, { grid: false });
   const star = page.getByRole('button', { name: /mes préférés$/ });

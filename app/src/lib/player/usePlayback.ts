@@ -251,9 +251,14 @@ export function usePlayback({
       const video = videoRef.current;
       if (!video) return;
       if (document.hidden) {
-        resume = !video.paused;
+        // Un fichier encore en chargement ne doit pas partir tout seul, avec le son, une fois l'appli réduite.
+        resume = !video.paused || (pending.current?.play ?? false);
+        if (pending.current) pending.current.play = false;
         video.pause();
-      } else if (resume) void video.play().catch(() => undefined);
+      } else if (resume) {
+        if (pending.current) pending.current.play = true;
+        else void video.play().catch(() => undefined);
+      }
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
