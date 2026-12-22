@@ -5,7 +5,7 @@ le tour où il a eu lieu (`iracing_laps.json`, brique `iracing_laps`) :
 
 - contact avec une voiture, contact avec le mur ou un objet, perte de contrôle : incident ;
 - sortie de piste seule : sortie de piste ;
-- rien de noté : erreur (je perds du temps seul, sans sortir).
+- rien de noté : erreur (je perds du temps seul, sans sortir), ou rien du tout si elle n'a rien coûté.
 
 Le verdict est par tour, pas par moment : avec plusieurs fautes dans le même tour, il qualifie la
 plus grave (score le plus haut) ; les autres gardent le jugement du replay, sauf dans un tour où
@@ -100,6 +100,21 @@ def qualify_contacts(trace: Trace, events: list, doc: dict | None) -> bool:
         e.my_reaction = reaction.CONTACT
         _judged(e, lap)
     return True
+
+
+def costs_nothing(e) -> bool:
+    """Ma faute n'a rien coûté : 0,0 s perdue, sans contact probable, ni dégâts, ni suite de dégâts."""
+    return (e.type in MY_FAULTS and e.details.get("time_lost_s") == 0
+            and not {"probable_contact", "damage", "after_damage"} & set(e.tags))
+
+
+def costless_faults(trace: Trace, faults: list, doc: dict | None) -> list:
+    """Mes fautes à 0,0 s perdue dans un tour où iRacing n'a rien noté : pas des événements, une erreur,
+    c'est du temps perdu (décision de Quentin du 22/12, écart N°22). Sans verdict pour le tour, la faute
+    reste."""
+    mine = laps_of_car(trace, doc, trace.player)
+    laps = [(e, lap_at(mine, e.peak_s)) for e in faults if costs_nothing(e)]
+    return [e for e, lap in laps if lap is not None and verdict_of(lap) == "nothing"]
 
 
 def qualify_faults(trace: Trace, events: list, doc: dict | None) -> bool:
