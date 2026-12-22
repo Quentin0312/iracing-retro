@@ -144,7 +144,7 @@ A est devant B de 1,5 s ; l'arrêt coûte autant aux deux ; un pneu neuf et chau
 | Retour de A | B revient à 0,3 s | A ressort juste devant, pneus froids |
 | Tour 22 | B à température | A perd 0,8 s à chauffer : B a une chance de passer |
 
-Avec moins de 1,2 s d'avance, A ressortait déjà derrière B. A se protège en s'arrêtant le même tour. B n'y gagne rien s'il ressort derrière une voiture lente, ou si son pneu tiendra moins longtemps en fin de relais.
+Avec moins de 1,2 s d'avance, A ressortait déjà derrière. Sa parade : s'arrêter au même tour. L'undercut ne rapporte rien si B ressort derrière une voiture lente, ou si son pneu tiendra moins longtemps en fin de relais.
 
 ### Combien d'arrêts ?
 
