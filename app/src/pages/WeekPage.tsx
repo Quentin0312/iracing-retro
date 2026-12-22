@@ -35,6 +35,7 @@ import {
   formatLapTime,
   formatNumber,
   formatTemperature,
+  MISSING,
   gapTone,
 } from '@/lib/format';
 import { MISTAKE_LEGEND_LABEL, type VideoSegment } from '@/lib/race';
@@ -355,8 +356,8 @@ function WeekContent({
                 cell: (row) => <Wind kmh={row.weather.wind_kmh} fromDeg={row.weather.wind_from_deg} />,
               },
               { id: 'track', header: 'Piste', info: 'Moyenne pendant la course.', numeric: true, cell: (row) => formatTemperature(row.weather.track_c) },
-              { id: 'air', header: 'Air', info: 'Moyenne pendant la course.', numeric: true, cell: (row) => formatTemperature(row.weather.air_c) },
-              ...(rained ? [{ id: 'rain', header: 'Pluie', numeric: true, cell: (row: (typeof weatherRows)[number]) => `${Math.round(row.weather.rain_pct ?? 0)}\u00a0%` }] : []),
+              { id: 'air', header: 'Air', info: 'Moyenne pendant la course, à défaut la valeur annoncée.', numeric: true, cell: (row) => formatTemperature(row.weather.air_c) },
+              ...(rained ? [{ id: 'rain', header: 'Pluie', numeric: true, cell: (row: (typeof weatherRows)[number]) => row.weather.rain_pct === null ? MISSING : `${Math.round(row.weather.rain_pct)}\u00a0%` }] : []),
             ]}
           />
         </Card>
