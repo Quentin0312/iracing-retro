@@ -264,13 +264,14 @@ def _pick_ups(s: Signals, a: int) -> list[dict]:
             i += 1
         if i >= s.n or not s.valid[i] or s.brake[i] >= c.brake_min_peak:
             return out
-        start, high, low, drops, off, full = i, s.throttle[i], None, 0, 0, 0
+        start, high, low, drops, off, full, first = i, s.throttle[i], None, 0, 0, 0, None
         while i < s.n and s.valid[i] and s.brake[i] < c.brake_min_peak and off < pause and full < hold:
             x = s.throttle[i]
             if low is None:                             # l'accélérateur monte
                 high = max(high, x)
                 if x <= high - c.throttle_drop:
                     drops, low = drops + 1, x
+                    first = s.t[i] if first is None else first
             else:                                       # il est redescendu : attendre qu'il remonte
                 low = min(low, x)
                 if x >= low + c.throttle_drop:
@@ -282,7 +283,7 @@ def _pick_ups(s: Signals, a: int) -> list[dict]:
         end = max(start, i - (full if reached else 1 + off))
         if drops or reached:
             out.append(_moment("hesitant_throttle" if drops else "clean_throttle", start, end,
-                               {"drops": drops, "full": reached}))
+                               {"drops": drops, "first_drop_s": _r(first), "full": reached}))
         if reached or off < pause:
             return out
 

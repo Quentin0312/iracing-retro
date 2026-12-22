@@ -646,6 +646,13 @@
                 "type": "integer",
                 "description": "Fois où l'accélérateur redescend pendant la reprise"
               },
+              "first_drop_s": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Temps de session de la première redescente ; null : aucune"
+              },
               "full": {
                 "type": "boolean",
                 "description": "La reprise va jusqu'à la pleine charge"

@@ -87,7 +87,7 @@ def test_passage_propre():
     m = trail["measures"]
     assert m["peak_pct"] == pytest.approx(90, abs=4) and m["reapplied"] == 0 and m["at_limit"]
     assert 20 < m["brake_at_turn_in_pct"] < 86 and m["release_vs_max_load_s"] < 0
-    assert reprise["measures"] == {"drops": 0, "full": True}
+    assert reprise["measures"] == {"drops": 0, "first_drop_s": None, "full": True}
     assert trail["corner"] == "V1" and trail["start_m"] == pytest.approx(1000 * (trail["start_s"] - 60) / 20, abs=0.1)
 
 
@@ -141,6 +141,11 @@ def test_mesures_a_l_entree_du_virage():
 ])
 def test_accelerateur(throttle, attendu):
     assert _types(_detecter(_voies(throttle=throttle)), track="throttle") == attendu
+
+
+def test_premiere_redescente_datee():
+    ch = _voies(throttle=[(4.8, 1), (5, 0), (7.55, 0), (8.3, .6), (8.6, .3), (9.5, 1)])
+    assert _tour(_detecter(ch), track="throttle")[0]["measures"]["first_drop_s"] == pytest.approx(68.45, abs=0.05)
 
 
 def test_frein_effleure_pendant_la_reprise():

@@ -34,6 +34,7 @@ Les `.ibt` d'origine ne sont ni déplacés ni effacés. Une heure de course pès
 | `extraction.py` | Trouver les `.ibt` d'une course, garder la session de course et les voies utiles dans `telemetrie.json.gz`. |
 | `pilotage.py` | Passages par virage et indicateurs de pilotage ; voies d'un passage rééchantillonnées tous les 5 m. |
 | `techniques.py` | Moteur de détection : mes techniques de pilotage, datées. Seuils dans `Settings`, noms affichés dans `KINDS`. |
+| `controle.py` | Vidéo de contrôle : pédales, volant et techniques reconnues par-dessus la course, pour régler les seuils. |
 | `comparaison.py` | Écarts entre deux passages d'un même virage, constats en clair. |
 | `__init__.py`, `__main__.py` | Interface Python et ligne de commande. Les fichiers se lisent et s'écrivent par `iretro.formats` (`COURSE`, `ANALYSE`, `DECOUPAGE`, `TELEMETRY`, `DRIVING`). |
 | `synthetique.py` | Écriture d'un `.ibt` et télémétrie synthétique (je freine 25 m trop tôt dans mon pire passage au V3) pour les tests et la démo. |
@@ -184,3 +185,7 @@ Le moteur de détection (`techniques.py`) lit ensemble frein, accélérateur, vo
 ## Limites
 
 Vérifiée sur des `.ibt` synthétiques écrits au format du SDK, et sur quatre vrais `.ibt` publics (Red Bull Ring, avril 2023 : course contre l'IA, essais en ligne et hors ligne, fixtures du projet itelem) : lecture identique à pyirsdk sur les 267 voies, session de course isolée, rattachement par circuit et date, tours et virages cohérents (épingle du Remus à 59 km/h en 1re, freinage à 55-80 %). Ces fichiers ne contiennent qu'un tour lancé chacun : la comparaison meilleur contre pire n'a été vérifiée que sur la télémétrie synthétique. Les techniques sont réglées sur mes deux premières vraies courses avec télémétrie (Ray FF1600 à Oulton Park, 21/12/2026) ; leurs seuils restent à valider par Quentin sur la vidéo de contrôle, et à revoir sur une autre voiture. Le `.ibt` ne contient que ma voiture : pas de comparaison de pédales avec les autres pilotes.
+
+## Vidéo de contrôle des techniques
+
+`python -m iretro.telemetrie.controle <course> --extraits 350-400 446-457.5` (`iretro/telemetrie/controle.py`) écrit dans `iRacingRetro/essais/controle-pilotage/` une vidéo à part avec le volant, les pédales, et les techniques qui défilent, pour juger la détection à l'œil après un réglage de seuil. Les extraits se donnent en secondes de session. La vidéo brute n'est pas modifiée. Outil de réglage : l'affichage dans l'appli reste à définir.

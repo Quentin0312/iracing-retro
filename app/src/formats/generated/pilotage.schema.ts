@@ -198,6 +198,10 @@ export interface PilotageDoc {
            */
           drops?: number;
           /**
+           * Temps de session de la première redescente ; null : aucune
+           */
+          first_drop_s?: number | null;
+          /**
            * La reprise va jusqu'à la pleine charge
            */
           full?: boolean;
