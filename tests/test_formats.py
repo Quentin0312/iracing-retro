@@ -191,13 +191,15 @@ def test_ecriture_reessaie_tant_que_le_fichier_est_tenu_ouvert(tmp_path, monkeyp
 
 
 def test_provisoire_d_une_ecriture_morte_efface_au_passage_suivant(tmp_path):
-    cible = tmp_path / "course [2].json"             # crochets : le nom n'est pas un motif
-    vieux, recent = tmp_path / "course [2].json.abc.part", tmp_path / "course [2].json.def.part"
-    vieux.write_bytes(b"{")
-    recent.write_bytes(b"{")
+    """Même celui d'un autre fichier du dossier ; jamais un récent, ni un .part d'une autre brique."""
+    vieux, recent = tmp_path / "course.json.0123456789ab.part", tmp_path / "course.json.ba9876543210.part"
+    autre = tmp_path / "course.rpy.part"
+    for p in (vieux, recent, autre):
+        p.write_bytes(b"{")
     os.utime(vieux, (0, 0))
-    write_json(cible, {})
-    assert not vieux.exists() and recent.exists()
+    os.utime(autre, (0, 0))
+    write_json(tmp_path / "events.json", {})
+    assert not vieux.exists() and recent.exists() and autre.exists()
 
 
 def test_chemin_dossier_ou_fichier(tmp_path):

@@ -395,20 +395,16 @@ def test_capture_coupee_est_un_echec_sauf_en_essai():
     assert not ce.capture_ratee(coupee, essai=True)
 
 
-def test_compressee_corrompue_n_est_ni_reprise_ni_ecrasee(tmp_path):
+def test_compressee_corrompue_n_est_ni_reprise_ni_ecrasee(tmp_path, monkeypatch):
     from iretro import compression as co
 
     class Outils:
         ffmpeg = "ffmpeg"
 
-        def sonder(self, p):
-            if p.name.endswith("-hevc.mp4"):
-                raise RuntimeError("illisible")
-            return {"duree": 10.0}
-
         def lancer(self, args, **k):
             Path(args[-1]).write_bytes(b"y")
 
+    monkeypatch.setattr(co, "defaut_copie", lambda o, s, c, say: "illisible" if c.read_bytes() == b"corrompu" else None)
     src = tmp_path / "course_entiere.mp4"
     src.write_bytes(b"x")
     (tmp_path / "course_entiere-hevc.mp4").write_bytes(b"corrompu")
@@ -418,11 +414,8 @@ def test_compressee_corrompue_n_est_ni_reprise_ni_ecrasee(tmp_path):
 
 
 class OutilsFactices:
-    """Compression sans ffmpeg : toute vidéo dure 10 s."""
+    """Compression sans ffmpeg (la relecture des copies est essayée dans test_compression.py)."""
     ffmpeg = "ffmpeg"
-
-    def sonder(self, p):
-        return {"duree": 10.0}
 
     def lancer(self, args, **k):
         Path(args[-1]).write_bytes(b"hevc")
@@ -431,6 +424,7 @@ class OutilsFactices:
 def _course_a_compresser(tmp_path, monkeypatch):
     from iretro import compression as co
     monkeypatch.setattr(co, "_nvenc_hevc", lambda ffmpeg: False)
+    monkeypatch.setattr(co, "defaut_copie", lambda *a: None)
     d = tmp_path / "courses" / "c"
     d.mkdir(parents=True)
     (d / "course_entiere.mp4").write_bytes(b"originale")
