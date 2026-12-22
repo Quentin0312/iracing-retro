@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from iretro.filet import commande_python, texte_lanceur
 
 
@@ -105,3 +107,9 @@ def test_entree_runonce_dont_le_script_a_disparu(tmp_path):
         assert reparer_runonce("iRetroRemettreSon", "son_capture", ["--remettre"], besoin,
                                lire=lire(valeur), poser=poser) == attendu
         assert poses == actions
+
+
+@pytest.mark.windows
+def test_lecture_runonce_sans_entree():
+    from iretro.filet import lire_runonce
+    assert lire_runonce("iRetroEntreeQuiNExistePas") is None
