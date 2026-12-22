@@ -50,18 +50,42 @@ class FormatError(ValueError):
     """Fichier lisible mais d'un autre format, ou d'une version que l'outil ne sait pas lire."""
 
 
+# ---------------------------------------------------------------- fichiers occupés (Windows)
+# Pendant qu'un programme remplace un fichier, Windows refuse aux autres de le lire ou de le remplacer,
+# et refuse de remplacer un fichier en cours de lecture. Cela dure quelques millisecondes : on réessaie
+# souvent, à intervalles courts et tirés au hasard. Peu d'essais de plus en plus espacés ne suffisent
+# pas : chacun peut retomber sur l'accès d'un autre (mesuré en CI : jusqu'à un essai sur quatre refusé).
+REPLACE_FOR_S = 10.0
+READ_FOR_S = 2.0             # l'appli attend la réponse
+RETRY_PAUSE_S = 0.05         # au plus, entre deux essais
+
+
+def retry_while_locked(action: Callable[[], Any], for_s: float) -> Any:
+    """Résultat de `action`, retentée pendant `for_s` secondes au plus tant qu'elle lève
+    PermissionError ; la dernière erreur remonte."""
+    deadline = time.monotonic() + for_s
+    while True:
+        try:
+            return action()
+        except PermissionError:
+            if time.monotonic() >= deadline:
+                raise
+        time.sleep(random.uniform(0.001, RETRY_PAUSE_S))
+
+
 # ---------------------------------------------------------------- fichiers JSON
 
 def read_json(path: str | Path) -> Any | None:
     """Contenu d'un fichier JSON (compressé en gzip si son nom finit par .gz) ;
     None s'il est absent, illisible, tronqué ou abîmé. Ne lève jamais.
-    Un BOM UTF-8 en tête (fichier corrigé à la main dans le Bloc-notes) est accepté."""
+    Un BOM UTF-8 en tête (fichier corrigé à la main dans le Bloc-notes) est accepté.
+    Un fichier que l'on remplace à cet instant est relu, pas pris pour absent."""
     path = Path(path)
     try:
+        data = retry_while_locked(path.read_bytes, READ_FOR_S)
         if path.name.endswith(".gz"):
-            with gzip.open(path, "rt", encoding="utf-8-sig") as f:
-                return json.load(f)
-        return json.loads(path.read_text(encoding="utf-8-sig"))
+            data = gzip.decompress(data)
+        return json.loads(data.decode("utf-8-sig"))
     except (OSError, ValueError, EOFError, zlib.error):
         return None
 
@@ -73,12 +97,6 @@ def dumps(obj, compact: bool = False) -> bytes:
     return json.dumps(json_safe(obj), ensure_ascii=False, **kw).encode("utf-8")
 
 
-# Sous Windows, un remplacement est refusé pendant qu'un autre programme lit ou remplace le même
-# fichier. Cela dure quelques millisecondes : on réessaie souvent, à intervalles courts et tirés au
-# hasard. Peu d'essais de plus en plus espacés ne suffisent pas : chacun peut retomber sur l'écriture
-# d'un autre (mesuré en CI : jusqu'à un essai sur quatre refusé, sept refus de suite déjà vus).
-RETRY_FOR_S = 10.0
-RETRY_PAUSE_S = 0.05         # au plus, entre deux essais
 STALE_PART_S = 3600          # un provisoire plus vieux que ça vient d'une écriture morte
 
 
@@ -87,15 +105,7 @@ _PART_NAME = re.compile(r".+\.[0-9a-f]{12}\.part")     # nom donné par write_by
 
 def replace_file(src: str | Path, dst: str | Path) -> None:
     """os.replace, retenté tant que Windows le refuse parce qu'un des fichiers est ouvert ailleurs."""
-    deadline = time.monotonic() + RETRY_FOR_S
-    while True:
-        try:
-            os.replace(src, dst)
-            return
-        except PermissionError:
-            if time.monotonic() >= deadline:
-                raise
-        time.sleep(random.uniform(0.001, RETRY_PAUSE_S))
+    retry_while_locked(lambda: os.replace(src, dst), REPLACE_FOR_S)
 
 
 def write_bytes_atomic(path: str | Path, data: bytes) -> Path:
