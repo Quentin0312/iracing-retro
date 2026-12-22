@@ -89,10 +89,11 @@ Chaque échantillon vaut jusqu'au suivant ; il suffit d'en écrire un quand une 
 
 `python -m iretro.plan_montage moments.json CLIPS [--monter]` écrit `CLIPS/plan.json` à partir de la sortie de la détection (`docs/moments-forts.md`) :
 
+- moments.json date de la capture : si la trace de la course est à côté, les textes, les places et les écarts sont recalculés au montage avec la détection actuelle (`plan_montage.actualiser`), sur les clips et les caméras filmés ; moments.json n'est pas modifié. Un moment que la détection ne trouve plus perd son bandeau, son clip reste (chapitre « Passage ») ;
 - une entrée par **clip** de la détection, dans l'ordre de la course ; le fichier est `CLIPS/<id>.mp4` (`c01.mp4`...) ;
 - si la capture écrit `CLIPS/captures.json` (voir plus bas), `debut_s` donne le temps de session réel de la première image ; sinon on suppose que le clip commence à `start_s` ;
 - **prise unique** (décision du 20/12/2026) : un clip qui n'a pas été filmé à part est découpé dans la course entière (`course_entiere.json` du dossier de `moments.json`, [format-course-entiere.md](format-course-entiere.md)) : `clip` est le morceau qui contient son début, `clip_debut_session_s` le temps de session de la première image de ce morceau. Un clip filmé à part (courses d'avant) reste prioritaire ;
-- un bandeau par moment du clip (`label` en titre, `description` en note), à son `start_s` ;
+- un bandeau par moment du clip (`label` en titre ; en note, seulement ce que l'écran ne dit pas déjà : l'adversaire, le temps perdu, les points), à son `start_s` ;
 - `slow_motion` du clip devient des ralentis ×0,5 ;
 - `overlay` du clip devient `donnees` (position, tour, écarts et noms) ; à défaut, `position_before` et `position_after` des moments ;
 - `race.laps` donne le nombre de tours. Un clip introuvable (ni filmé à part, ni dans la course entière) est sauté avec un avertissement.
