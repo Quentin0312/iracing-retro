@@ -76,6 +76,13 @@ class TestFlashPosition(unittest.TestCase):
                          [["0:00:03.00", "0:00:03.50"], ["0:00:03.50", "0:00:05.00"]])
 
 
+class TestTempsPerdu(unittest.TestCase):
+    def test_en_rouge_dans_la_note(self):
+        m = moment(note="Incident, tour 7 : +12,4 s, +4x.")
+        (note,) = [l for l in montage.generer_ass(m, 102.0, 112.0, 12).splitlines() if ",Note," in l]
+        self.assertIn(r"{\c&H006B6BFF&}+12,4 s{\c}, +4x.", note)
+
+
 class TestPlan(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())

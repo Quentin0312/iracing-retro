@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -233,6 +234,11 @@ def _txt(s) -> str:
     return str(s).replace("\\", "/").replace("{", "(").replace("}", ")").replace("\n", " ")
 
 
+def _temps_perdu_en_rouge(texte: str) -> str:
+    """Un temps perdu s'écrit « +12,4 s », sans mot : le rouge dit qu'il est perdu."""
+    return re.sub(r"\+\d+(,\d+)? s\b", lambda t: r"{\c&H006B6BFF&}" + t.group(0) + r"{\c}", texte)
+
+
 def _ecart(v: float) -> str:
     return f"{abs(v):.1f}".replace(".", ",") + " s"
 
@@ -296,7 +302,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         limite = (bandeaux[i + 1]["t"] - debut) if i + 1 < len(bandeaux) else duree
         ajout("Titre", a, min(a + DUREE_TITRE_S, limite), r"{\fad(250,400)}" + _txt(b["titre"]))
         if b.get("note"):
-            ajout("Note", a + 0.3, min(a + DUREE_TITRE_S + 2.0, limite), r"{\fad(250,400)}" + _txt(b["note"]))
+            ajout("Note", a + 0.3, min(a + DUREE_TITRE_S + 2.0, limite),
+                  r"{\fad(250,400)}" + _temps_perdu_en_rouge(_txt(b["note"])))
 
     for r in m.ralentis:
         a, b = max(r.debut_s, debut) - debut, min(r.fin_s, fin) - debut
