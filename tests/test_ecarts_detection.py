@@ -18,6 +18,8 @@ from iretro.events import reaction
 from iretro.events.detection import Event, Settings, follows_damage, link_causes
 
 S = 30.0
+# Rémi, 0,2 s devant moi, ralentit (15 %) puis part en tête-à-queue ; je suis alors contre lui et j'y pars aussi
+HIT_REMI = [(S, 1.0), (400, 1.0), (401, 1.15), (404, 8.0), (1000, 8.0)]
 
 
 def course(me, others, player=1, me_off=()):
@@ -163,9 +165,8 @@ def test_reaction_inconnue_comme_une_reaction():
 
 def test_degats_notes_apres_un_contact():
     # je touche Rémi en perdition, puis je reste lent (voiture abîmée) pendant plus de 20 s
-    me = [(S, 1.2), (400.6, 1.2), (404, 7.0), (430, 10.0), (1000, 10.0)]
-    remi = [(S, 1.0), (400, 1.0), (404, 8.0), (1000, 8.0)]
-    doc = events.document(course(me, [("Rémi Gros", remi, [(400, 404)])], me_off=[(400.6, 404)]))
+    me = [(S, 1.2), (400.9, 1.2), (404, 7.9), (430, 10.9), (1000, 10.9)]
+    doc = events.document(course(me, [("Rémi Gros", HIT_REMI, [(400, 404)])], me_off=[(401, 404)]))
     (inc,) = [e for e in doc["events"] if e["kind"] == "incident" and abs(e["peak_s"] - 400) < 3]
     assert {"probable_contact", "damage"} <= set(inc["tags"])
     assert inc["details"]["pace_after_pct"] < 93
@@ -189,9 +190,8 @@ def test_suite_des_degats_voiture_encore_lente_et_sans_autre_cause():
 
 def test_petite_faute_avec_contact_probable_est_un_incident():
     # avant-après du 21/12, course 4 : peu de temps perdu, mais une voiture en perdition contre moi
-    me = [(S, 1.2), (400.6, 1.2), (402, 1.6), (1000, 1.6)]
-    remi = [(S, 1.0), (400, 1.0), (404, 8.0), (1000, 8.0)]
-    doc = events.document(course(me, [("Rémi Gros", remi, [(400, 404)])], me_off=[(400.6, 402)]))
+    me = [(S, 1.2), (400.9, 1.2), (402.5, 2.6), (1000, 2.6)]
+    doc = events.document(course(me, [("Rémi Gros", HIT_REMI, [(400, 404)])], me_off=[(401, 402.5)]))
     (e,) = [e for e in doc["events"] if "probable_contact" in e["tags"]]
     assert e["kind"] == "incident" and e["details"]["time_lost_s"] < 3
 
@@ -216,7 +216,7 @@ def test_events_json_1_5_lu_tel_quel_et_a_refaire():
     doc = EVENTS.check({"format": "iretro.events", "version": "1.5", "sources": ["replay"], "laps": [],
                         "settings": {"start_grace_s": 20.0},
                         "events": [{"id": "e01", "kind": "overtake", "counted": False, "my_reaction": None}]})
-    assert doc["events"][0]["counted"] is False and EVENTS.version == "1.7"
+    assert doc["events"][0]["counted"] is False and EVENTS.version == "1.8"
 
 
 # ---------------------------------------------------------------- N°12 : ma réaction, jusqu'au passage
@@ -240,3 +240,54 @@ def test_je_le_rejoins_plus_loin_sans_lever_reste_sans_reaction():
     assert not of(doc, "avoidance", 2)
     (near,) = of(doc, "nearby_incident", 2)
     assert near["my_reaction"] == "none"
+
+
+# ---------------------------------------------------------------- contact probable (22/12/2026)
+# Mesuré sur les courses 1 à 8 face au verdict d'iRacing : 11 fautes étiquetées, 3 vrais contacts.
+
+def my_faults(t):
+    return [e for e in events.document(t)["events"] if e["kind"] in ("incident", "off_track", "mistake")]
+
+
+def test_roues_dehors_sans_perdre_de_vitesse_pas_un_contact():
+    # course 7, tour 6 : je sors large à côté d'une voiture sans ralentir, iRacing ne note rien
+    (e,) = my_faults(course([(S, 2.0), (1000, 2.0)], [("Rémi Gros", [(S, 1.95), (1000, 1.95)], [])],
+                            me_off=[(400, 401)]))
+    assert e["kind"] == "off_track" and not e["tags"] and e["opponent"] is None
+
+
+def test_voiture_a_plus_d_une_longueur_pas_un_contact():
+    # course 3, tour 3 : je pars à la faute derrière une voiture qui continue, 5 à 10 m devant moi
+    (e,) = my_faults(course([(S, 2.0), (400, 2.0), (404, 8.0), (1000, 8.0)],
+                            [("Rémi Gros", [(S, 1.8), (1000, 1.8)], [])]))
+    assert e["kind"] == "incident" and e["tags"] == ["lost_control"] and e["opponent"] is None
+
+
+def test_voiture_presque_arretee_que_je_croise_pas_un_contact():
+    # course 3, tour 3 : je passe une voiture en tête-à-queue, l'écart défile sans ralentir, je pars à la faute
+    me = [(S, 2.0), (401.6, 2.0), (407, 7.0), (1000, 7.0)]
+    remi = [(S, 1.0), (400, 1.0), (404, 4.8), (1000, 4.8)]
+    (e,) = my_faults(course(me, [("Rémi Gros", remi, [])]))
+    assert "probable_contact" not in e["tags"] and e["opponent"] is None
+
+
+def test_contact_juge_en_metres_avec_la_longueur_du_circuit():
+    from iretro.events.detection import apart_m
+    t = course([(S, 2.0), (1000, 2.0)], [("Rémi Gros", [(S, 1.9), (1000, 1.9)], [])])
+    race, k = events.find_race(t), t.index_at(400)
+    assert t.lap_length_m is None            # longueur inconnue : 40 m/s de moyenne
+    unknown = apart_m(t, race, 2, k)
+    t.lap_length_m = race.ref_lap_s * 60     # circuit rapide, 60 m/s de moyenne
+    assert unknown > 0 and abs(apart_m(t, race, 2, k) - 1.5 * unknown) < 0.01
+
+
+def test_contact_ne_d_un_autre_incident_contredit_par_le_verdict(monkeypatch):
+    # l'autre avait perdu le contrôle avant moi (réaction « contact ») ; iRacing ne note aucun contact dans mon tour
+    from iretro.events import verdict
+    t = course([(S, 1.2), (1000, 1.2)], [])
+    monkeypatch.setattr(verdict, "laps_of_car", lambda trace, doc, car: [(0.0, 1e9, {"events": ["lost_control"]})])
+    contact = ev("incident", 100, opponent=2, window=(99.0, 104.0), tags=["probable_contact"], reaction_=reaction.CONTACT)
+    passe = ev("overtake", 103.0, opponent=2, window=(98.0, 103.0), reaction_=reaction.REACTION)
+    verdict.qualify_contacts(t, [contact, passe], {"any": "doc"})
+    link_causes([contact, passe])
+    assert contact.my_reaction is None and passe.caused_by is None

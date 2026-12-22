@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import compat
+from .circuit import track_length_m
 from .formats.trace import read_raw  # noqa: F401  (lecture du fichier : iretro.formats)
 
 # Valeurs de CarIdxTrackSurface (irsdk_TrkLoc)
@@ -142,6 +143,7 @@ class Trace:
     # course au temps (SessionLaps « unlimited ») : True, au nombre de tours : False, inconnu : None
     timed_race: bool | None = None
     subsession_id: int | None = None  # WeekendInfo.SubSessionID : rapproche les résultats officiels d'iRacing
+    lap_length_m: float | None = None  # WeekendInfo.TrackLength, en mètres ; None si le replay ne la donne pas
     _speed: dict[int, list[float | None]] = field(default_factory=dict, repr=False)
     _profile: dict[int, list[float]] = field(default_factory=dict, repr=False)
     _reach: dict[int, Reach] = field(default_factory=dict, repr=False)
@@ -443,4 +445,5 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
         iracing=compat.merge_info(header.get("iracing"), compat.iracing_info(session)),
         timed_race=timed,
         subsession_id=compat.to_int(compat.get(session, "WeekendInfo", "SubSessionID")),
+        lap_length_m=track_length_m(compat.as_dict(compat.get(session, "WeekendInfo"))),
     )
