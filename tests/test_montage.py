@@ -67,6 +67,15 @@ class TestOverlay(unittest.TestCase):
         self.assertTrue(any(",Note," in l for l in lignes))
 
 
+class TestFlashPosition(unittest.TestCase):
+    def test_deux_changements_rapproches_ne_s_empilent_pas(self):
+        m = moment(donnees=[{"t": 102.0, "position": 3}, {"t": 105.0, "position": 2}, {"t": 105.5, "position": 3}])
+        flashs = [l for l in montage.generer_ass(m, 102.0, 112.0, 12).splitlines()
+                  if l.startswith("Dialogue: 1,")]
+        self.assertEqual([l.split(",")[1:3] for l in flashs],
+                         [["0:00:03.00", "0:00:03.50"], ["0:00:03.50", "0:00:05.00"]])
+
+
 class TestPlan(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())
@@ -211,3 +220,61 @@ class TestTailleSource(unittest.TestCase):
             self.assertEqual(info, "640,512")
         finally:
             shutil.rmtree(d)
+
+
+class TestActualiser(unittest.TestCase):
+    """Textes et places recalculés au montage, sur la vraie course d'Oulton Park."""
+
+    def test_textes_recalcules_clips_gardes(self):
+        from iretro.highlights import detect, filter_score
+        from iretro.plan_montage import actualiser
+        from iretro.trace import load
+        d = Path(tempfile.mkdtemp())
+        try:
+            for f in ("trace.jsonl.gz", "iracing_laps.json"):
+                shutil.copy(Path(__file__).parent / "donnees" / "oulton_park" / f, d / f)
+            capture = json.loads(json.dumps(filter_score(detect(load(d / "trace.jsonl.gz")), 25)))
+            for m in capture["moments"]:
+                m["description"] = "texte de la capture"
+            capture["race"]["finish_position"] = 99
+            # un moment que la détection ne trouve plus : son clip reste, sans lui
+            capture["moments"].append({"id": "m99", "type": "depassement_perdu", "start_s": 5000, "end_s": 5010})
+            capture["clips"].append({"id": "c99", "start_s": 5000, "end_s": 5010, "moments": ["m99"],
+                                     "camera_plan": []})
+            avant = json.dumps(capture)
+            nouveau, avertissements = actualiser(capture, d)
+            self.assertEqual(avertissements, [])
+            self.assertEqual(json.dumps(capture), avant)
+            self.assertNotEqual(nouveau["race"]["finish_position"], 99)
+            self.assertNotIn("texte de la capture", [m["description"] for m in nouveau["moments"]])
+            self.assertNotIn("m99", [m["id"] for m in nouveau["moments"]])
+            for a, b in zip(capture["clips"], nouveau["clips"], strict=True):
+                self.assertEqual([a[k] for k in ("id", "start_s", "end_s", "camera_plan")],
+                                 [b[k] for k in ("id", "start_s", "end_s", "camera_plan")])
+            self.assertEqual(nouveau["clips"][-1]["moments"], [])
+            # sur la grille, la place est celle du départ
+            self.assertEqual({e["position"] for e in nouveau["clips"][0]["overlay"]
+                              if e["t"] < nouveau["race"]["start_s"]}, {nouveau["race"]["grid_position"]})
+        finally:
+            shutil.rmtree(d)
+
+    def test_sans_trace(self):
+        from iretro.plan_montage import actualiser
+        detection = {"moments": []}
+        nouveau, avertissements = actualiser(detection, Path(tempfile.gettempdir()) / "pas_de_course")
+        self.assertIs(nouveau, detection)
+        self.assertEqual(len(avertissements), 1)
+
+
+class TestPlaceSurLaGrille(unittest.TestCase):
+    def test_voiture_de_devant_pas_encore_posee(self):
+        """La pole posée tard sur la grille : je ne suis pas P2 en l'attendant."""
+        from iretro.events import find_race
+        from iretro.highlights import overlay
+        from iretro.trace import load
+        trace = load(Path(__file__).parent / "donnees" / "oulton_park" / "trace.jsonl.gz")
+        race = find_race(trace)
+        grille = race.standing.position(trace.player, trace.index_at(race.start_s))
+        self.assertNotEqual(race.standing.position(trace.player, trace.index_at(race.start_s - 20)), grille)
+        places = {e["position"] for e in overlay(trace, race, race.start_s - 20, race.start_s - 1)}
+        self.assertEqual(places, {grille})

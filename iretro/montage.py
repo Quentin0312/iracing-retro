@@ -318,18 +318,33 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 courant, depuis = texte, t
         ajout(style, depuis, duree, courant)
 
-    # Flash vert ou rouge quand la position change pendant le moment.
-    precedente = None
+    # Flash vert ou rouge quand la position change pendant le moment : le même encadré, coloré.
+    # Il s'arrête au changement suivant : deux flashs en même temps s'empileraient sur les écarts.
+    changements, precedente = [], None
     for d in m.donnees:
         pos = d.get("position")
         if pos is None:
             continue
         t = d["t"] - debut
         if precedente is not None and pos != precedente and t > 0:
-            couleur = r"\3c&H0000B050&\4c&H0000B050&" if pos < precedente else r"\3c&H003030D0&\4c&H003030D0&"
-            texte = _texte_position(d, tours_total)
-            ajout("Position", t, t + DUREE_FLASH_POSITION_S, "{" + couleur + "}" + texte, couche=1)
+            changements.append((t, pos < precedente))
         precedente = pos
+    for i, (t, gain) in enumerate(changements):
+        fin_flash = min(t + DUREE_FLASH_POSITION_S,
+                        changements[i + 1][0] if i + 1 < len(changements) else duree)
+        couleur = r"\3c&H0000B050&\4c&H0000B050&" if gain else r"\3c&H003030D0&\4c&H003030D0&"
+        # un encadré par texte affiché pendant le flash (le tour peut changer pendant)
+        textes = [(d["t"] - debut, _texte_position(d, tours_total)) for d in m.donnees]
+        courant, depuis = None, t
+        for quand, texte in textes:
+            if quand <= t:
+                courant = texte
+            elif quand < fin_flash and texte != courant:
+                if courant:
+                    ajout("Position", depuis, quand, "{" + couleur + "}" + courant, couche=1)
+                courant, depuis = texte, quand
+        if courant:
+            ajout("Position", depuis, fin_flash, "{" + couleur + "}" + courant, couche=1)
 
     return entete + "\n".join(ev) + "\n"
 
