@@ -12,7 +12,7 @@ export {
   type ChartSeries,
   type ChartX,
   type ChartXNote,
-  type ChartXNoteItem,
+  type ChartXRow,
   type ChartY,
 } from './Chart';
 export { Button, Checkbox, PeriodSelect, SegmentedControl, Select, StarToggle, TextField, type CheckboxProps } from './Controls';
@@ -33,7 +33,7 @@ export { RaceCard, RaceCardGrid, type RaceCardProps } from './RaceCard';
 export { LapTimeText, PlacesText } from './RaceCells';
 export { TrackMap, type TrackMapCar, type TrackMapCorner, type TrackMapMark, type TrackMapProps } from './TrackMap';
 export { PassageList, type PassageRow } from './PassageList';
-export { Weather, type WeatherValues } from './Weather';
+export { Temperatures, Weather, type WeatherValues } from './Weather';
 export { VideoDialog, type VideoDialogProps } from './VideoDialog';
 export { VideoOverlay, VideoPlayer, type VideoMoments, type VideoOverlayProps, type VideoPlayerProps, type VideoSeek } from './VideoPlayer';
 export { ProgressBar, type ProgressBarProps } from './ProgressBar';

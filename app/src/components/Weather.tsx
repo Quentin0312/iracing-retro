@@ -1,6 +1,7 @@
-// Météo d'une course, en logos et en couleurs : le vent sur une boussole (nord en haut comme sur la
-// carte, la flèche montre où il va), la piste, l'air, et la pluie seulement quand il y en a.
-import { formatPercent, formatTemperature, formatWindSpeed, formatWindTo } from '@/lib/format';
+// Météo d'une course, une icône et une valeur par donnée : le vent (sa direction se lit sur la carte du
+// circuit, voir TrackMap), la piste, l'air, et la pluie seulement quand il y en a.
+import type { ReactNode } from 'react';
+import { formatPercent, formatTemperature, formatTemperatureRange, formatWindSpeed, formatWindTo } from '@/lib/format';
 import { Icon } from './Icon';
 import styles from './Weather.module.css';
 
@@ -12,51 +13,64 @@ export interface WeatherValues {
   rain_pct: number | null;
 }
 
+/** Une donnée : le nom n'est écrit nulle part, il se lit au survol. */
+function Value({ icon, name, detail, children }: { icon: 'wind' | 'track' | 'air' | 'rain'; name: string; detail?: string; children: ReactNode }) {
+  return (
+    <li data-kind={icon} title={detail ?? name}>
+      <span className={styles.icon} role="img" aria-label={name}>
+        <Icon name={icon} size={20} />
+      </span>
+      {children}
+    </li>
+  );
+}
+
 export function Weather({ weather }: { weather: WeatherValues }) {
   const { wind_kmh: wind, wind_from_deg: from, track_c: track, air_c: air, rain_pct: rain } = weather;
+  const windName = from !== null ? `Vent ${formatWindTo(from)}` : 'Vent';
   return (
-    <div className={styles.weather}>
-      {wind !== null && from !== null && (
-        <svg className={styles.compass} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-          <title>{`Vent ${formatWindTo(from)}, le nord en haut`}</title>
-          <circle cx="24" cy="24" r="22" />
-          <text x="24" y="12">
-            N
-          </text>
-          {/* Flèche pleine dessinée vers le nord, tournée vers là où va le vent. */}
-          <path transform={`rotate(${(from + 180) % 360} 24 26)`} d="M24 15l9 12h-6v10h-6V27h-6z" />
-        </svg>
-      )}
-      <ul className={styles.values} aria-label="Météo de la course">
+    <ul className={styles.weather} aria-label="Météo de la course">
       {wind !== null && (
-        <li data-kind="wind" title={`Vent ${formatWindSpeed(wind)}${from !== null ? ` ${formatWindTo(from)}` : ''}`}>
-          <Icon name="wind" size={20} />
-          <span className={styles.hidden}>Vent {from !== null ? formatWindTo(from) : ''}</span>
+        <Value icon="wind" name={windName}>
           {formatWindSpeed(wind)}
-        </li>
+        </Value>
       )}
       {track !== null && (
-        <li data-kind="track" title="Piste, moyenne de la course">
-          <Icon name="track" size={20} />
-          <span className={styles.hidden}>Piste</span>
+        <Value icon="track" name="Piste" detail="Piste, moyenne de la course">
           {formatTemperature(track)}
-        </li>
+        </Value>
       )}
       {air !== null && (
-        <li data-kind="air" title="Air, moyenne de la course">
-          <Icon name="air" size={20} />
-          <span className={styles.hidden}>Air</span>
+        <Value icon="air" name="Air" detail="Air, moyenne de la course">
           {formatTemperature(air)}
-        </li>
+        </Value>
       )}
       {rain !== null && rain > 0 && (
-        <li data-kind="rain">
-          <Icon name="rain" size={20} />
-          <span className={styles.hidden}>Pluie</span>
+        <Value icon="rain" name="Pluie">
           {formatPercent(rain / 100)}
-        </li>
+        </Value>
       )}
-      </ul>
-    </div>
+    </ul>
+  );
+}
+
+/** Les températures de plusieurs courses, de la plus froide à la plus chaude (« 19–21° »). */
+export function Temperatures({ weathers }: { weathers: readonly WeatherValues[] }) {
+  const track = weathers.flatMap((w) => (w.track_c !== null ? [w.track_c] : []));
+  const air = weathers.flatMap((w) => (w.air_c !== null ? [w.air_c] : []));
+  if (track.length === 0 && air.length === 0) return null;
+  return (
+    <ul className={styles.weather} aria-label="Températures des courses">
+      {track.length > 0 && (
+        <Value icon="track" name="Piste">
+          {formatTemperatureRange(track)}
+        </Value>
+      )}
+      {air.length > 0 && (
+        <Value icon="air" name="Air">
+          {formatTemperatureRange(air)}
+        </Value>
+      )}
+    </ul>
   );
 }

@@ -12,6 +12,7 @@ import {
   Grid,
   Legend,
   PageHeader,
+  Temperatures,
   PassageList,
   Select,
   Stack,
@@ -50,6 +51,7 @@ import {
   summarySegments,
   volumeOf,
   weatherNote,
+  weatherRows,
   type WeekVideo,
 } from '@/lib/week';
 
@@ -150,10 +152,10 @@ function WeekContent({
 
   const races = useMemo(() => racesInOrder(doc), [doc]);
   const best = bestLapOfWeek(races);
-  // La météo de chaque course, écrite sous son numéro dans le graphique des chronos.
-  const weatherNotes = races.flatMap((race, i) => {
+  // La météo de chaque course, sous son numéro dans le graphique des chronos.
+  const weathers = races.flatMap((race, i) => {
     const weather = view.weather[race.course];
-    return weather ? [weatherNote(i + 1, weather)] : [];
+    return weather ? [{ x: i + 1, weather }] : [];
   });
   const volume = volumeOf(doc);
   const info = doc.semaine;
@@ -316,7 +318,8 @@ function WeekContent({
       </Grid>
       <Card
         title="Mes chronos, course par course"
-        info="Un point par course. Tour moyen : la moyenne de mes tours propres (le verdict d’iRacing : pas d’incident ni de sortie de piste). Sous chaque course : vent, piste, air ; la flèche montre où va le vent, le nord en haut."
+        info="Un point par course. Tour moyen : la moyenne de mes tours propres (le verdict d’iRacing : pas d’incident ni de sortie de piste). Sous chaque course, le vent : la flèche montre où il va, le nord en haut, plus longue quand il souffle fort. À droite, les températures de la piste et de l’air sur ces courses."
+        action={<Temperatures weathers={weathers.map(({ weather }) => weather)} />}
       >
         <Chart
           title="Mes chronos, course par course"
@@ -333,7 +336,8 @@ function WeekContent({
             return date ? formatDateTime(date) : undefined;
           }}
           height={220}
-          xNotes={weatherNotes}
+          xRows={weatherRows(weathers)}
+          xNotes={weathers.map(({ x, weather }) => weatherNote(x, weather))}
         />
       </Card>
       {playing && <VideoDialog title={playing.title} {...(playing.subtitle ? { subtitle: playing.subtitle } : {})} segments={playing.segments} onClose={() => setPlaying(null)} />}

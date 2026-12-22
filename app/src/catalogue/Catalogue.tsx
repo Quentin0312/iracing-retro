@@ -181,16 +181,8 @@ export function Catalogue() {
               x={{ kind: 'number', label: 'Tour' }}
               y={{ unit: 'min:s', format: (v) => formatLapTime(v, 1), formatValue: (v) => formatLapTime(v) }}
               series={[{ id: 'me', name: 'Moi', points: lapTimes }]}
-              xNotes={[
-                {
-                  x: 2,
-                  items: [
-                    { icon: 'wind', tone: 'wind', text: '18 km/h', arrowDeg: 124 },
-                    { icon: 'track', tone: 'track', text: '20°' },
-                  ],
-                  description: 'vent 18 km/h vers le sud-est, piste 20°',
-                },
-              ]}
+              xRows={[{ icon: 'wind', tone: 'wind', unit: 'km/h', values: [{ x: 2, text: '18', arrow: { deg: 124, strength: 0.45 } }] }]}
+              xNotes={[{ x: 2, description: 'vent 18 km/h vers le sud-est, piste 20°' }]}
               references={[{ y: cleanAverage, label: 'Ma moyenne sur les tours propres' }]}
             />
           </Card>
@@ -354,7 +346,7 @@ export function Catalogue() {
               />
             }
           >
-            <TrackMap points={trackPoints} cars={trackCars} label="Carte du circuit, ma voiture en P5" />
+            <TrackMap points={trackPoints} cars={trackCars} windFromDeg={303.7} label="Carte du circuit, ma voiture en P5" />
           </Card>
           <Card title="Ma position, tour par tour" level={3}>
             <PositionChart title="Ma position, tour par tour" points={positions} currentLap={7} />

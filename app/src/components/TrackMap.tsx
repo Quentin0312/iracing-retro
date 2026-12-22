@@ -1,9 +1,11 @@
 // Carte du circuit : le tracé reconstitué (circuit.json) et la place de chaque voiture à un instant.
 // Le nord est en haut, comme sur une carte ; ma voiture est la plus visible.
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { MarkTone, Tone } from '@/design/tones';
 import { labelWidth, MARK_HIT_RADIUS, placeLabels, spreadMarks } from '@/lib/labelLayout';
+import { formatWindTo } from '@/lib/format';
 import { mapPointAt } from '@/lib/race';
+import { windField } from '@/lib/wind';
 import styles from './TrackMap.module.css';
 
 const MIN_PLOT_PX = 120; // place laissée au tracé quand la carte est trop étroite pour ses bulles
@@ -68,9 +70,12 @@ export interface TrackMapProps {
   label: string;
   /** `large` : la carte occupe une carte de la page à elle seule (La semaine), plus haute que la carte d'appoint. */
   size?: 'default' | 'large';
+  /** D'où vient le vent, en degrés depuis le nord : des flèches traversent la carte dans le sens où il souffle. */
+  windFromDeg?: number;
 }
 
-export function TrackMap({ points, cars = [], corners = [], marks = [], sectors = [], label, size = 'default' }: TrackMapProps) {
+export function TrackMap({ points, cars = [], corners = [], marks = [], sectors = [], label, size = 'default', windFromDeg }: TrackMapProps) {
+  const gradientId = useId();
   // Mètres de carte par pixel d'écran, mesurés : les textes (secteurs, virages) gardent la taille de
   // texte de l'appli quelle que soit la taille du circuit ou de la carte.
   const svgRef = useRef<SVGSVGElement>(null);
@@ -211,6 +216,8 @@ export function TrackMap({ points, cars = [], corners = [], marks = [], sectors 
     };
   }, [points, sectors, corners, marks, box]);
 
+  const wind = useMemo(() => (windFromDeg === undefined ? null : windField(points, windFromDeg, frame.textScale)), [points, windFromDeg, frame.textScale]);
+
   useLayoutEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
@@ -232,6 +239,26 @@ export function TrackMap({ points, cars = [], corners = [], marks = [], sectors 
   const r = frame.size * 0.014;
   return (
     <svg ref={svgRef} className={styles.map} data-size={size} viewBox={frame.viewBox} role="img" aria-label={label}>
+      {wind && windFromDeg !== undefined && (
+        // Le vent passe sous la piste : on voit sur chaque ligne droite s'il est de face ou de dos.
+        <g className={styles.wind}>
+          <title>{`Vent ${formatWindTo(windFromDeg)}`}</title>
+          {wind.streams.map(({ across, tail, tip }, i) => {
+            const px = frame.textScale;
+            return (
+              <g key={across} transform={`matrix(${wind.ux} ${wind.uy} ${-wind.uy} ${wind.ux} ${-wind.uy * across} ${wind.ux * across})`}>
+                <linearGradient id={`${gradientId}${i}`} gradientUnits="userSpaceOnUse" x1={tail} x2={tip} y1="0" y2="0">
+                  <stop offset="0" stopColor="currentColor" stopOpacity="0.05" />
+                  <stop offset="1" stopColor="currentColor" />
+                </linearGradient>
+                <path d={`M${tail} 0L${tip - 8 * px} ${-1.5 * px}V${1.5 * px}Z`} fill={`url(#${gradientId}${i})`} />
+                <path d={`M${tip} 0L${tip - 12 * px} ${-5.5 * px}L${tip - 9 * px} 0L${tip - 12 * px} ${5.5 * px}Z`} fill="currentColor" />
+              </g>
+            );
+          })}
+        </g>
+      )}
+      {wind && <path className={styles.halo} d={frame.path} strokeWidth={frame.size * 0.035 + 8 * frame.textScale} />}
       <path className={styles.asphalt} d={frame.path} strokeWidth={frame.size * 0.035} />
       {frame.parts.map((part, i) => (
         <path key={part.label} className={styles.sector} data-alt={i % 2 === 1} d={part.d} strokeWidth={frame.size * 0.035} />
@@ -257,6 +284,7 @@ export function TrackMap({ points, cars = [], corners = [], marks = [], sectors 
         </path>
       ))}
       <line className={styles.startLine} {...frame.start} strokeWidth={frame.size * 0.008} />
+      {wind && <path className={styles.halo} d={frame.arrow} strokeWidth={frame.size * 0.007 + 8 * frame.textScale} />}
       <path className={styles.direction} d={frame.arrow} strokeWidth={frame.size * 0.007}>
         <title>Sens de la course</title>
       </path>

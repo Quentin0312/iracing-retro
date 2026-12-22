@@ -39,6 +39,14 @@ export function formatTemperature(celsius: number | null | undefined): string {
   return `${Math.round(celsius)}°`;
 }
 
+/** Températures de plusieurs courses : 19.3, 21.2 → « 19–21° » ; une seule valeur si elles s'arrondissent pareil. */
+export function formatTemperatureRange(celsius: readonly number[]): string {
+  if (celsius.length === 0) return MISSING;
+  const low = Math.round(Math.min(...celsius));
+  const high = Math.round(Math.max(...celsius));
+  return low === high ? formatTemperature(low) : `${low}–${formatTemperature(high)}`;
+}
+
 /** Vitesse du vent : 18.4 → « 18 km/h ». */
 export function formatWindSpeed(kmh: number | null | undefined): string {
   if (kmh == null || !Number.isFinite(kmh)) return MISSING;

@@ -1,6 +1,6 @@
 // Page « La semaine » : de ce que dit le bilan de la semaine (semaine.json, servi par /api/weeks) à ce
 // que la page montre. Aucune mise en forme de composant ici : des valeurs, des libellés et des listes.
-import type { ChartXNote, ChartXNoteItem } from '@/components/Chart';
+import type { ChartXNote, ChartXRow } from '@/components/Chart';
 import { formatPercent, formatTemperature, formatWindSpeed, formatWindTo } from '@/lib/format';
 import type { WeekViewDoc } from '@/formats/generated';
 import type { SemaineDoc } from '@/formats/generated';
@@ -157,26 +157,32 @@ export function overtakeTitle(
   return withLap(momentLabel({ ...facts, kind }), o.tour);
 }
 
-/** La météo d'une course sous sa graduation : vent, piste, air et pluie ; le texte complet au survol. */
-export function weatherNote(x: number, weather: NonNullable<WeekViewDoc['weather'][string]>): ChartXNote {
+type RaceWeather = NonNullable<WeekViewDoc['weather'][string]>;
+
+const STRONG_WIND_KMH = 40; // à partir de là, la flèche ne grandit plus
+
+/** Ce qui change d'une course à l'autre, sous les graduations : le vent, et la pluie si une course en a eu. */
+export function weatherRows(weathers: readonly { x: number; weather: RaceWeather }[]): ChartXRow[] {
+  const wind = weathers.flatMap(({ x, weather: { wind_kmh: speed, wind_from_deg: from } }) =>
+    speed === null
+      ? []
+      : [{ x, text: String(Math.round(speed)), ...(from !== null ? { arrow: { deg: (from + 180) % 360, strength: Math.min(speed / STRONG_WIND_KMH, 1) } } : {}) }],
+  );
+  const rain = weathers.flatMap(({ x, weather: { rain_pct: rained } }) => (rained !== null && rained > 0 ? [{ x, text: formatPercent(rained / 100) }] : []));
+  return [
+    ...(wind.length > 0 ? [{ icon: 'wind', tone: 'wind', unit: 'km/h', values: wind } as const] : []),
+    ...(rain.length > 0 ? [{ icon: 'rain', tone: 'rain', values: rain } as const] : []),
+  ];
+}
+
+/** Toute la météo d'une course, au survol de son point. */
+export function weatherNote(x: number, weather: RaceWeather): ChartXNote {
   const { wind_kmh: wind, wind_from_deg: from, track_c: track, air_c: air, rain_pct: rain } = weather;
-  const items: ChartXNoteItem[] = [];
-  const words: string[] = [];
-  if (wind !== null) {
-    items.push({ icon: 'wind', tone: 'wind', text: formatWindSpeed(wind), ...(from !== null ? { arrowDeg: (from + 180) % 360 } : {}) });
-    words.push(`vent ${formatWindSpeed(wind)}${from !== null ? ` ${formatWindTo(from)}` : ''}`);
-  }
-  if (track !== null) {
-    items.push({ icon: 'track', tone: 'track', text: formatTemperature(track) });
-    words.push(`piste ${formatTemperature(track)}`);
-  }
-  if (air !== null) {
-    items.push({ icon: 'air', tone: 'air', text: formatTemperature(air) });
-    words.push(`air ${formatTemperature(air)}`);
-  }
-  if (rain !== null && rain > 0) {
-    items.push({ icon: 'rain', tone: 'rain', text: formatPercent(rain / 100) });
-    words.push(`pluie ${formatPercent(rain / 100)}`);
-  }
-  return { x, items, description: words.join(', ') };
+  const words = [
+    wind !== null ? `vent ${formatWindSpeed(wind)}${from !== null ? ` ${formatWindTo(from)}` : ''}` : null,
+    track !== null ? `piste ${formatTemperature(track)}` : null,
+    air !== null ? `air ${formatTemperature(air)}` : null,
+    rain !== null && rain > 0 ? `pluie ${formatPercent(rain / 100)}` : null,
+  ];
+  return { x, description: words.filter(Boolean).join(', ') };
 }

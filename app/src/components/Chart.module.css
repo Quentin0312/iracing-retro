@@ -304,38 +304,21 @@
 .pointValue[data-tone='amber'] { fill: var(--color-series-amber); }
 .pointValue[data-tone='purple'] { fill: var(--color-series-purple); }
 
-.xNote {
+.xRow {
+  color: var(--color-wind);
+  fill: var(--color-wind);
   font-size: var(--font-size-sm);
 }
 
-.xNote [data-tone] {
-  color: var(--color-wind);
-  fill: var(--color-wind);
-}
-
-.xNote [data-tone='track'] {
-  color: var(--color-track-temp);
-  fill: var(--color-track-temp);
-}
-
-.xNote [data-tone='air'] {
-  color: var(--color-air);
-  fill: var(--color-air);
-}
-
-.xNote [data-tone='rain'] {
+.xRow[data-tone='rain'] {
   color: var(--color-rain);
   fill: var(--color-rain);
 }
 
-.xNoteIcon {
+.xRowIcon {
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.xNoteArrow {
-  stroke: none;
 }
