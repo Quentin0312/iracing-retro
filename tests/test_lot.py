@@ -900,7 +900,7 @@ def test_lot_mort_en_pleine_capture_remis_en_ordre(tmp_path, monkeypatch, capsys
         assert vieille.exists() and plus_tard.exists()
         assert not partielle.exists() and not son.exists() and not rangee.exists()
     assert "s'est arrêté net pendant « capture »" in capsys.readouterr().out
-    assert batch_state.select([("rf_1600_oulton_park9.rpy", 0)], e, time.time()) == ["rf_1600_oulton_park9.rpy"]
+    assert batch_state.select([("rf_1600_oulton_park9.rpy", 0)], e, 1) == ["rf_1600_oulton_park9.rpy"]
 
 
 def test_lot_mort_detecte_seulement_verrou_pris(tmp_path, monkeypatch):
