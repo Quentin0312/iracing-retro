@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react';
 import {
   Button,
   Card,
+  CornerPlace,
   Chart,
   EmptyState,
   Grid,
@@ -24,6 +25,7 @@ import {
   type TrackMapCorner,
   type TrackMapMark,
 } from '@/components';
+import { atCorner, cornerHeading } from '@/lib/corners';
 import { mediaUrl, useVideoLead, useWeek, useWeeks, type WeekView } from '@/lib/api';
 import {
   formatDate,
@@ -177,8 +179,8 @@ function WeekContent({
       selected: c.id === corner,
       description:
         gap == null
-          ? `${c.id} : pas de pilote de mon niveau à comparer`
-          : `${c.id} : ${formatGap(gap)} par passage face aux pilotes de mon niveau`,
+          ? `${cornerHeading(c.id, c.nom)} : pas de pilote de mon niveau à comparer`
+          : `${cornerHeading(c.id, c.nom)} : ${formatGap(gap)} par passage face aux pilotes de mon niveau`,
       onSelect: () => {
         setCorner(c.id);
       },
@@ -225,7 +227,7 @@ function WeekContent({
       id: p.id,
       label,
       lost: p.ecart_meilleur_s ?? 0,
-      ...(video ? { onPlay: () => open(`Mon passage au ${corner}`, video, label) } : {}),
+      ...(video ? { onPlay: () => open(`Mon passage ${atCorner(corner ?? '', selected?.nom)}`, video, label) } : {}),
     };
   });
 
@@ -283,7 +285,15 @@ function WeekContent({
         </Card>
         <Stack>
           <Card
-            title={selected ? `Mes passages au ${selected.id}, du meilleur au pire` : 'Mes passages'}
+            title={
+              selected ? (
+                <>
+                  Mes passages <CornerPlace id={selected.id} name={selected.nom} />, du meilleur au pire
+                </>
+              ) : (
+                'Mes passages'
+              )
+            }
             info="Mon temps dans ce virage à chaque passage de la semaine, comparé à mon meilleur passage. Le bouton ouvre la vidéo du passage."
             action={
               selected?.ecart_a_rythme_egal_s != null ? (
@@ -295,7 +305,7 @@ function WeekContent({
           >
             {passageRows.length > 0 ? (
               <>
-                <PassageList rows={passageRows} label={`Mes passages au ${corner}`} />
+                <PassageList rows={passageRows} label={`Mes passages ${atCorner(corner ?? '', selected?.nom)}`} />
               </>
             ) : (
               <EmptyState title="Aucun passage à montrer." />
