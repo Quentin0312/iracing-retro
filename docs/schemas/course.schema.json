@@ -13,7 +13,7 @@
         "string",
         "integer"
       ],
-      "description": "« majeur.mineur » ; version courante 1.4, toute 1.x se lit"
+      "description": "« majeur.mineur » ; version courante 1.5, toute 1.x se lit"
     },
     "id": {
       "type": "string"
@@ -357,7 +357,8 @@
           "type": [
             "integer",
             "null"
-          ]
+          ],
+          "description": "points d'incident comptés par iRacing ; null si ni ses résultats ni le replay ne les donnent (0 est un vrai 0)"
         },
         "meilleur_tour_s": {
           "type": [
@@ -1094,7 +1095,8 @@
           "type": [
             "integer",
             "null"
-          ]
+          ],
+          "description": "points d'incident comptés par iRacing ; null si ni ses résultats ni le replay ne les donnent (0 est un vrai 0)"
         },
         "abandon": {
           "type": [

@@ -16,6 +16,8 @@ verdict d'iRacing, son meilleur tour ou le replay) et les incidents qu'iRacing
 y a notés (`incident_events`) ; null dans un fichier plus ancien.
 course.json 1.4 : chaque moment renvoie à son événement d'events.json (`event_id`, comme
 moments.json 1.3) ; null dans un fichier plus ancien.
+course.json 1.5 : mêmes champs, valeurs corrigées (place à l'arrivée, points d'incident null quand
+le replay ne les donne pas) ; un fichier plus ancien se réécrit depuis la trace.
 Index 1.2 : écart au meilleur tour en secondes, catégorie et vignette (page
 « Mes courses »), null dans un index plus ancien.
 """
@@ -74,7 +76,7 @@ def _upgrade_index(doc: dict) -> dict:
     return doc
 
 
-COURSE = Format(name="iretro.course", version="1.4", filename="course.json", page="format-course.md",
+COURSE = Format(name="iretro.course", version="1.5", filename="course.json", page="format-course.md",
                 upgrade=_upgrade_course)
 POSITIONS = Format(name="iretro.positions", version="1.1", filename="positions.json.gz",
                    page="format-course.md#positionsjsongz", compact=True, upgrade=_upgrade_iracing_block)

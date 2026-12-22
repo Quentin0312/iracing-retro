@@ -8,7 +8,7 @@
 export interface CourseDoc {
   format: 'iretro.course';
   /**
-   * « majeur.mineur » ; version courante 1.4, toute 1.x se lit
+   * « majeur.mineur » ; version courante 1.5, toute 1.x se lit
    */
   version: string | number;
   id: string;
@@ -92,6 +92,9 @@ export interface CourseDoc {
     places_gagnees?: number | null;
     tours?: number;
     tours_course?: number | null;
+    /**
+     * points d'incident comptés par iRacing ; null si ni ses résultats ni le replay ne les donnent (0 est un vrai 0)
+     */
     incidents?: number | null;
     meilleur_tour_s?: number | null;
     tour_moyen_s?: number | null;
@@ -214,6 +217,9 @@ export interface Voiture {
   arrivee?: number | null;
   arrivee_officielle?: number | null;
   arrivee_classe_officielle?: number | null;
+  /**
+   * points d'incident comptés par iRacing ; null si ni ses résultats ni le replay ne les donnent (0 est un vrai 0)
+   */
   incidents?: number | null;
   abandon?: string | null;
   damier_s?: number | null;
