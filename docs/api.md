@@ -80,11 +80,11 @@ Une vidéo absente du disque n'est pas listée.
 ## Vue « Réglages » (`iretro.settings-view`)
 
 Calculée par `iretro/settings_view.py` à partir de `config.toml`. Schéma :
-[settings-view.schema.json](schemas/settings-view.schema.json), version **1.1** (1.1 : `resolution`).
+[settings-view.schema.json](schemas/settings-view.schema.json), version **1.0**.
 
 | Champ | Contenu |
 |---|---|
-| `values` | `frame_rate`, `resolution` (1080, 1440, 2160), `sound` (`virtual` : seulement dans la vidéo ; `speakers`), `max_tries`, `max_race_hours`, `max_wait_hours`, `min_free_gb`, `video_lead_s` (La semaine : la vidéo démarre ce temps avant l'événement cliqué) |
+| `values` | `frame_rate`, `sound` (`virtual` : seulement dans la vidéo ; `speakers`), `max_tries`, `max_race_hours`, `max_wait_hours`, `min_free_gb`, `video_lead_s` (La semaine : la vidéo démarre ce temps avant l'événement cliqué) |
 | `paths` | Dossiers et programmes : `path` utilisé (`null` si introuvable), `exists`, `custom` (choisi par l'utilisateur), `locked` (imposé par une variable `IRETRO_*`) |
 | `data` | Le dossier des données ; `locked` quand le serveur en sert un autre que celui des réglages (`--dossier`) |
 | `move`, `move_error` | Le déplacement en cours (`phase` : `copy`, `check`, `finish` ; `progress` ; `can_cancel`), et pourquoi le dernier n'a pas abouti |

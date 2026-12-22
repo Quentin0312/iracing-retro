@@ -47,7 +47,7 @@ import time
 from pathlib import Path
 
 from .common import arret_propre, connect, data_dir, lower_priority, videos_dir
-from .config import RESOLUTIONS, config
+from .config import config
 from .formats import FULL_RACE, MOMENTS, MONTAGE_PLAN, clip_captures, is_filmed
 
 
@@ -107,8 +107,6 @@ def main(argv=None):
     p.add_argument("--garder-iracing", action="store_true", help="ne pas refermer iRacing à la fin")
     p.add_argument("--ecran", choices=["auto", "principal"], default="auto",
                    help="auto : écran virtuel 16/9 s'il existe ; principal : réglages d'iRacing inchangés")
-    p.add_argument("--resolution", type=int, choices=RESOLUTIONS,
-                   help="hauteur filmée sur l'écran virtuel (défaut : [capture] resolution)")
     p.add_argument("--son", choices=["virtuel", "enceintes"], default=config().capture.son,
                    help="virtuel : iRacing joue sur une sortie virtuelle non écoutée, enregistrée")
     a = p.parse_args(argv)
@@ -149,8 +147,7 @@ def main(argv=None):
             if ir is None:
                 from .ecran_capture import preparer
                 from .launch_replay import process_running
-                ini_modifies = preparer(a.ecran, sim_deja_ouvert=process_running("iRacingSim64DX11.exe"), say=log,
-                                        resolution=a.resolution)
+                ini_modifies = preparer(a.ecran, sim_deja_ouvert=process_running("iRacingSim64DX11.exe"), say=log)
             if ir is None and a.son == "virtuel":
                 from .son_capture import preparer as preparer_son
                 sortie_son = preparer_son(process_running("iRacingSim64DX11.exe"), say=log)

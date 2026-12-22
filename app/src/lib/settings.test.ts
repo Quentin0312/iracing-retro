@@ -5,7 +5,6 @@ const plain = (text: string) => text.replace(/\u00a0/g, ' ');
 
 describe('numberOptions', () => {
   it('écrit chaque choix avec son unité', () => {
-    expect(numberOptions('resolution', 1080).map((o) => o.label)).toEqual(['1080p', '1440p', '4K']);
     expect(numberOptions('video_lead_s', 5).map((o) => plain(o.label))).toEqual(['0 s', '2 s', '3 s', '5 s', '8 s', '10 s', '15 s']);
     expect(numberOptions('max_wait_hours', 2).map((o) => plain(o.label)).slice(0, 3)).toEqual(['ne pas attendre', '30 min', '1 h']);
   });

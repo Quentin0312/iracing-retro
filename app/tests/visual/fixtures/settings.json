@@ -1,6 +1,6 @@
 {
   "format": "iretro.settings-view",
-  "version": "1.1",
+  "version": "1.0",
   "analysis_running": false,
   "data": { "path": "C:\\Users\\pilote\\Documents\\iRacingRetro", "locked": false },
   "move": null,
@@ -15,5 +15,5 @@
     { "id": "app", "kind": "file", "path": "C:\\Program Files (x86)\\iRacing\\ui\\iRacingUI.exe", "exists": true, "custom": false, "locked": false },
     { "id": "ffmpeg", "kind": "file", "path": "C:\\Users\\pilote\\AppData\\Local\\Programs\\iRacingRetro\\resources\\ffmpeg\\ffmpeg.exe", "exists": true, "custom": false, "locked": false }
   ],
-  "values": { "frame_rate": 60, "resolution": 1080, "sound": "virtual", "max_tries": 3, "max_race_hours": 4, "max_wait_hours": 2, "min_free_gb": 30, "video_lead_s": 5 }
+  "values": { "frame_rate": 60, "sound": "virtual", "max_tries": 3, "max_race_hours": 4, "max_wait_hours": 2, "min_free_gb": 30, "video_lead_s": 5 }
 }

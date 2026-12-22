@@ -509,9 +509,8 @@ def essai() -> bool:
     d'un autre programme qui s'ouvre sur l'écran principal. La fenêtre d'essai est
     transparente et ne prend jamais le clavier : rien ne se voit."""
     import subprocess
-    from .config import config
     from .ecran_capture import choisir_ecran, lister_ecrans, poser_ecran, retirer_ecran
-    ecran = poser_ecran(config().capture.resolution) or choisir_ecran(lister_ecrans())
+    ecran = poser_ecran() or choisir_ecran(lister_ecrans())
     ecrans = lister_ecrans()
     principal = next((e for e in ecrans if e.principal), None)
     if ecran is None or principal is None:

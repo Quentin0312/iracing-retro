@@ -113,7 +113,6 @@ class Outils:
 @dataclass(frozen=True)
 class Capture:
     images_par_s: int = 60               # capture native : 60 ou 30 (60 choisi par Quentin le 19/12)
-    resolution: int = 1080               # hauteur filmée sur l'écran virtuel : 1080, 1440 ou 2160 (4K)
     camera_course: str = "Chase"         # caméra de la course entière
     son: str = "virtuel"                 # « virtuel » : iRacing joue sur une sortie virtuelle (VB-CABLE)
                                          # non écoutée, enregistrée ; « enceintes » : son habituel
@@ -159,8 +158,7 @@ class Config:
 SECTIONS = {"dossiers": Dossiers, "outils": Outils, "capture": Capture, "lot": Lot, "appli": Appli}
 # Réglages retirés : encore acceptés, sans effet, dans le config.toml d'un utilisateur.
 RETIRED = {("capture", "prise_unique")}   # 22/12 : une seule façon de filmer
-RESOLUTIONS = (1080, 1440, 2160)
-VALEURS_CAPTURE = {"images_par_s": (30, 60), "resolution": RESOLUTIONS}
+VALEURS_CAPTURE = {"images_par_s": (30, 60)}
 
 
 # ---------- détection sur la machine ----------

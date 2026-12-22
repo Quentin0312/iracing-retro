@@ -57,7 +57,7 @@ def test_reglages_capture():
     _, video = ec.reglages(VIRTUEL, images_par_s=30)[ec.APP_INI]
     assert video["videoFramerate"] == "1"
     _, video = ec.reglages(Ecran(1280, 0, 2560, 1440, False))[ec.APP_INI]
-    assert video["videoImgSize"] == "0"                            # au-dessus du 1080p : « auto »
+    assert "videoImgSize" not in video                             # taille inconnue : on n'y touche pas
 
 
 def test_appliquer_puis_restaurer(tmp_path, monkeypatch):
@@ -130,7 +130,7 @@ def test_simulateur_deja_ouvert_rien_ne_change(monkeypatch):
 
 # ---------------------------------------------------------------- écran virtuel présent seulement pendant le filmage
 NOM = VIRTUEL.nom
-MODES = [(1920, 1080, 60), (2560, 1440, 60), (2560, 1440, 144), (3840, 2160, 30)]
+MODES = [(1920, 1080, 60)]
 
 
 class Windows:
@@ -177,15 +177,15 @@ def windows(rien_de_vrai):
     return rien_de_vrai
 
 
-def preparer(tmp_path, monkeypatch, windows, resolution=None, app=COUPEE):
+def preparer(tmp_path, monkeypatch, windows):
     ir = tmp_path / "iRacing"
     if not ir.exists():
-        iracing(tmp_path, monkeypatch, app, [])
+        iracing(tmp_path, monkeypatch, COUPEE, [])
         monkeypatch.setattr(ec, "lister_ecrans", windows.ecrans)
         origine = ec._remettre_ini
         monkeypatch.setattr(ec, "_remettre_ini", lambda _dossier, say=print: origine(ir, say))
     messages = []
-    return ir, ec.preparer("auto", say=messages.append, resolution=resolution), " ".join(messages)
+    return ir, ec.preparer("auto", say=messages.append), " ".join(messages)
 
 
 def test_structure_de_windows():
@@ -193,17 +193,16 @@ def test_structure_de_windows():
 
 
 def test_choix_du_mode():
-    assert ec.choisir_mode(MODES, 1440) == (2560, 1440, 60)
-    assert ec.choisir_mode(MODES, 2160) == (3840, 2160, 30)
-    assert ec.choisir_mode([(1920, 1440, 60)], 1440) is None        # pas du 16/9
+    assert ec.choisir_mode([(1280, 720, 60), (1920, 1080, 144), (1920, 1080, 60), (2560, 1440, 60)]) == (1920, 1080, 60)
+    assert ec.choisir_mode([(1920, 1080, 30)]) == (1920, 1080, 30)
+    assert ec.choisir_mode([(1440, 1080, 60)]) is None              # pas du 16/9
 
 
-@pytest.mark.parametrize("resolution, taille, code", [(None, (1920, 1080), 1), (1440, (2560, 1440), 0), (2160, (3840, 2160), 0)])
-def test_l_ecran_apparait_pour_filmer_puis_disparait(tmp_path, monkeypatch, windows, resolution, taille, code):
-    ir, change, _ = preparer(tmp_path, monkeypatch, windows, resolution)
-    assert change and (windows.ecran.largeur, windows.ecran.hauteur) == taille and windows.ecran.x == PRINCIPAL.largeur
+def test_l_ecran_apparait_pour_filmer_puis_disparait(tmp_path, monkeypatch, windows):
+    ir, change, _ = preparer(tmp_path, monkeypatch, windows)
+    assert change and (windows.ecran.largeur, windows.ecran.hauteur) == (1920, 1080) and windows.ecran.x == PRINCIPAL.largeur
     rendu, app = (ir / ec.RENDERER_INI).read_text(), (ir / ec.APP_INI).read_text()
-    assert f"windowedWidth={taille[0]}" in rendu and "windowedXPos=1280" in rendu and f"videoImgSize={code}" in app
+    assert "windowedWidth=1920" in rendu and "windowedXPos=1280" in rendu and "videoImgSize=1" in app
     assert windows.filets == {ec.RUNONCE_ECRAN} and windows.gardiens == [("ecran_capture", ["--gardien"])]
     assert ec.restaurer(say=lambda m: None)
     assert windows.ecran is None and windows.filets == set() and (ir / ec.APP_INI).read_bytes() == COUPEE
@@ -215,12 +214,6 @@ def test_ecran_reste_en_permanence_d_avant_est_repris_puis_retire(tmp_path, monk
     assert preparer(tmp_path, monkeypatch, windows)[1]
     ec.restaurer(say=lambda m: None)
     assert windows.ecran is None
-
-
-def test_taille_absente_du_pilote_filme_en_1080p(tmp_path, monkeypatch, windows):
-    windows.modes = MODES[:1]
-    _, change, dit = preparer(tmp_path, monkeypatch, windows, 2160)
-    assert change and windows.ecran.hauteur == 1080 and "vdd_settings.xml" in dit
 
 
 def test_ecran_qui_ne_vient_pas_rien_ne_s_ouvre_sur_l_ecran_principal(tmp_path, monkeypatch, windows):
@@ -272,7 +265,7 @@ def test_sans_fichiers_d_iracing_l_ecran_est_retire_tout_de_suite(tmp_path, monk
 
 def test_essai_sans_iracing(windows):
     assert ec.essai(say=lambda m: None) and windows.ecran is None and windows.filets == set()
-    windows.modes = MODES[:1]
+    windows.refus = True
     assert not ec.essai(say=lambda m: None) and windows.ecran is None
 
 

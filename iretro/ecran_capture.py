@@ -11,9 +11,8 @@ invisible : la capture native sort en 16/9 et le PC reste utilisable pendant ce 
 
 L'écran virtuel n'existe que pendant le filmage (demande de Quentin du 22/12 : un écran de plus en
 permanence n'est pas propre, et peut coûter des images par seconde en VR). `preparer` le rattache au bureau
-de Windows, à droite des vrais écrans et dans la résolution réglée ([capture] resolution : 1080, 1440 ou
-2160) ; `restaurer` le retire. Le pilote reste installé. Un vrai écran n'est jamais changé. Si une taille
-manque au pilote (vdd_settings.xml, voir README), le 1080p sert, avec un message.
+de Windows en 1920x1080, à droite des vrais écrans ; `restaurer` le retire. Le pilote reste installé. Un
+vrai écran n'est jamais changé.
 
 Sans écran virtuel, l'affichage n'est pas touché : iRacing garde les réglages de Quentin.
 
@@ -29,7 +28,7 @@ chaîne tourne. Si la chaîne est tuée ou le PC coupé, un gardien et une entr�
 
 Usage :
   python -m iretro.ecran_capture             liste les écrans (diagnostic)
-  python -m iretro.ecran_capture --essai     sans iRacing : l'écran virtuel apparaît dans chaque résolution, puis est retiré
+  python -m iretro.ecran_capture --essai     sans iRacing : l'écran virtuel apparaît, puis est retiré
   python -m iretro.ecran_capture --retirer   remet les ini et retire l'écran virtuel tout de suite
 """
 from __future__ import annotations
@@ -45,7 +44,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .common import DATA_DIR
-from .config import RESOLUTIONS, config
+from .config import config
 from .filet import lancer_gardien, pid_vivant, reparer_runonce, runonce
 from .ini_iracing import modifier_ini  # noqa: F401 (utilisé ici et par les tests)
 
@@ -53,12 +52,10 @@ IRACING_DOCS = config().dossiers.iracing
 RENDERER_INI = "rendererDX11Monitor.ini"
 APP_INI = "app.ini"
 INI_FILES = (RENDERER_INI, APP_INI)
+HAUTEUR = 1080               # l'écran virtuel est en 1920x1080
 
-# app.ini [Video] videoImgSize : taille maximale de la capture native. D'après le commentaire d'iRacing
-# dans app.ini : 0 = auto, 1 = 1920x1080, 2 = 1280x720, 3 = 854x480. Au-dessus du 1080p, il n'y a donc
-# que « auto », qui doit suivre la taille de la fenêtre.
+# app.ini [Video] videoImgSize : taille de la capture native.
 VIDEO_IMG_SIZE = {(1920, 1080): "1", (1280, 720): "2"}
-VIDEO_IMG_AUTO = "0"
 # app.ini [Video] videoFramerate : 0 = 60 i/s, 1 = 30 i/s. La capture native
 # encode vers 75 Mbit/s en 1080p60 (1,1 Go pour 2 min). 60 i/s choisi par
 # Quentin le 19/12 (vibreurs, rebonds) ; le poids est réglé par une
@@ -92,7 +89,7 @@ def choisir_ecran(ecrans: list[Ecran]) -> Ecran | None:
     return max(candidats, key=lambda e: (e.virtuel, e.largeur * e.hauteur), default=None)
 
 
-def choisir_mode(modes: list[tuple[int, int, int]], hauteur: int) -> tuple[int, int, int] | None:
+def choisir_mode(modes: list[tuple[int, int, int]], hauteur: int = HAUTEUR) -> tuple[int, int, int] | None:
     """Le mode 16/9 (largeur, hauteur, Hz) de cette hauteur, au plus près de 60 Hz ; None s'il n'y en a pas."""
     largeur = hauteur * 16 // 9
     return min((m for m in modes if m[:2] == (largeur, hauteur)), key=lambda m: (abs(m[2] - 60), m[2]), default=None)
@@ -104,7 +101,9 @@ def reglages(ecran: Ecran | None, images_par_s: int = IMAGES_PAR_S) -> dict[str,
     if ecran is None:
         return {APP_INI: ("Video", dict(CAPTURE_ACTIVE))}
     video = {**CAPTURE_ACTIVE, "videoFramerate": VIDEO_FRAMERATE[images_par_s]}
-    video["videoImgSize"] = VIDEO_IMG_SIZE.get((ecran.largeur, ecran.hauteur), VIDEO_IMG_AUTO)
+    taille = VIDEO_IMG_SIZE.get((ecran.largeur, ecran.hauteur))
+    if taille:
+        video["videoImgSize"] = taille
     return {
         RENDERER_INI: ("Display", {
             "fullScreen": "0", "border": "0", "windowedMaximized": "0",
@@ -235,32 +234,29 @@ def _attendre(condition, delai_s: float = DELAI_ECRAN_S):
     return valeur
 
 
-def poser_ecran(hauteur: int, say=print) -> Ecran | None:
-    """Fait apparaître l'écran virtuel dans cette résolution, à droite des vrais écrans. None sans pilote
+def poser_ecran(say=print) -> Ecran | None:
+    """Fait apparaître l'écran virtuel en 1920x1080, à droite des vrais écrans. None sans pilote
     virtuel ; EcranVirtuelAbsent si le pilote est là mais que son écran ne vient pas."""
     noms = lister_virtuels()
     if not noms:
         return None
     ecrans = lister_ecrans()
     presents = {e.nom: e for e in ecrans if e.virtuel}
-    deja = next((e for e in presents.values() if e.est_16_9 and e.hauteur == hauteur), None)
+    deja = next((e for e in presents.values() if e.est_16_9 and e.hauteur == HAUTEUR), None)
     if deja:
         return deja
     vrais = [e for e in ecrans if not e.virtuel]
     x = max((e.x + e.largeur for e in vrais), default=0)
     y = next((e.y for e in vrais if e.x + e.largeur == x), 0)      # collé au dernier, bords hauts alignés
     noms.sort(key=lambda n: n not in presents)
-    for h in dict.fromkeys((hauteur, 1080)):
-        if h != hauteur:
-            say(f"L'écran virtuel ne passe pas en {hauteur * 16 // 9}x{hauteur} (taille à ajouter dans "
-                "vdd_settings.xml ?) : essai en 1920x1080.")
-        for nom in noms:
-            modes = lister_modes(nom)
-            mode = choisir_mode(modes, h) if modes else (h * 16 // 9, h, 60)   # retiré, il peut ne rien annoncer
-            if mode and changer_mode(nom, mode, x, y):
-                vu = _attendre(lambda nom=nom: next((e for e in lister_ecrans() if e.nom == nom), None))
-                if vu:               # taille du mode, en vrais pixels : Windows peut appliquer une mise à l'échelle
-                    return replace(vu, largeur=mode[0], hauteur=mode[1])
+    for nom in noms:
+        modes = lister_modes(nom)
+        # Retiré, l'écran peut ne rien annoncer : la taille voulue est alors demandée telle quelle.
+        mode = choisir_mode(modes) if modes else (HAUTEUR * 16 // 9, HAUTEUR, 60)
+        if mode and changer_mode(nom, mode, x, y):
+            vu = _attendre(lambda nom=nom: next((e for e in lister_ecrans() if e.nom == nom), None))
+            if vu:                   # taille du mode, en vrais pixels : Windows peut appliquer une mise à l'échelle
+                return replace(vu, largeur=mode[0], hauteur=mode[1])
     reste = choisir_ecran([e for e in lister_ecrans() if e.virtuel])
     if reste:
         return reste
@@ -389,10 +385,9 @@ def appliquer(ecran: Ecran | None, dossier_iracing: Path = IRACING_DOCS, say=pri
     return True
 
 
-def preparer(mode: str = "auto", sim_deja_ouvert: bool = False, say=print, resolution: int | None = None) -> bool:
+def preparer(mode: str = "auto", sim_deja_ouvert: bool = False, say=print) -> bool:
     """Point d'entrée de la chaîne. mode : « auto » (écran virtuel s'il y en a un) ou « principal »
-    (affichage inchangé). resolution : hauteur filmée (défaut : le réglage). La capture vidéo est activée
-    dans les deux cas. True si quelque chose a changé : appeler `restaurer` une fois iRacing fermé."""
+    (affichage inchangé). La capture vidéo est activée dans les deux cas. True si quelque chose a changé : appeler `restaurer` une fois iRacing fermé."""
     if sim_deja_ouvert:
         say("Simulateur déjà ouvert : il garde son affichage actuel.")
         return False
@@ -403,7 +398,7 @@ def preparer(mode: str = "auto", sim_deja_ouvert: bool = False, say=print, resol
     try:
         ecran = None
         if mode != "principal":
-            ecran = poser_ecran(resolution or config().capture.resolution, say) or choisir_ecran(lister_ecrans())
+            ecran = poser_ecran(say=say) or choisir_ecran(lister_ecrans())
             if ecran is None:
                 say("Pas d'écran virtuel 16/9 : capture sur l'écran principal, affichage inchangé.")
         change = appliquer(ecran, say=say)
@@ -414,25 +409,21 @@ def preparer(mode: str = "auto", sim_deja_ouvert: bool = False, say=print, resol
 
 
 def essai(say=print) -> bool:
-    """Sans iRacing : l'écran virtuel apparaît dans chaque résolution puis disparaît, et les vrais écrans
-    n'ont pas bougé. True si tout est bon."""
+    """Sans iRacing : l'écran virtuel apparaît puis disparaît, et les vrais écrans n'ont pas bougé.
+    True si tout est bon."""
     if not lister_virtuels():
         say("Pas d'écran virtuel : rien à essayer.")
         return False
     avant = [e for e in lister_ecrans() if not e.virtuel]
-    bon = True
+    bon = False
     _poser_filet(say)
     try:
-        for h in RESOLUTIONS:
-            t0 = time.monotonic()
-            ecran = poser_ecran(h, say)
-            juste = ecran.hauteur == h
-            bon = bon and juste
-            say(f"{h} : {ecran.largeur}x{ecran.hauteur} en {ecran.x},{ecran.y}, {time.monotonic() - t0:.1f} s"
-                f"{'' if juste else ' : RATÉ'}")
+        t0 = time.monotonic()
+        ecran = poser_ecran(say=say)
+        bon = ecran.hauteur == HAUTEUR
+        say(f"Écran virtuel : {ecran.largeur}x{ecran.hauteur} en {ecran.x},{ecran.y}, en {time.monotonic() - t0:.1f} s")
     except EcranVirtuelAbsent as e:
         say(str(e))
-        bon = False
     finally:
         _finir_ecran(say)
     apres = lister_ecrans()
@@ -444,7 +435,7 @@ def essai(say=print) -> bool:
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description="Écran virtuel du filmage.")
     g = p.add_mutually_exclusive_group()
-    g.add_argument("--essai", action="store_true", help="faire apparaître l'écran dans chaque résolution, puis le retirer")
+    g.add_argument("--essai", action="store_true", help="faire apparaître l'écran virtuel, puis le retirer")
     g.add_argument("--retirer", action="store_true", help="remettre les ini et retirer l'écran virtuel tout de suite")
     g.add_argument("--remettre", action="store_true", help="comme --retirer, une fois le simulateur fermé (RunOnce)")
     g.add_argument("--gardien", type=int, metavar="PID", help=argparse.SUPPRESS)
@@ -465,7 +456,6 @@ def main(argv=None) -> int:
         tailles = sorted({m[:2] for m in lister_modes(nom)})
         print(f"Écran virtuel {nom}, {'présent' if any(e.nom == nom for e in ecrans) else 'retiré'} : "
               f"{', '.join(f'{w}x{h}' for w, h in tailles) or 'aucune taille annoncée'}")
-    print(f"Résolution réglée : {config().capture.resolution}")
     return 0
 
 

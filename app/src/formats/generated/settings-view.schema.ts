@@ -57,10 +57,6 @@ export interface SettingsViewDoc {
   }[];
   values: {
     frame_rate: 30 | 60;
-    /**
-     * Hauteur filmée sur l'écran virtuel (2160 : 4K).
-     */
-    resolution: 1080 | 1440 | 2160;
     sound: 'virtual' | 'speakers';
     max_tries: number;
     max_race_hours: number;

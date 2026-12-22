@@ -19,7 +19,6 @@ interface MoveCheck {
 type Place = 'videos' | 'limits' | 'data' | 'paths';
 const NUMBER_PLACE: Record<NumberSetting, Place> = {
   frame_rate: 'videos',
-  resolution: 'videos',
   video_lead_s: 'videos',
   max_tries: 'limits',
   max_race_hours: 'limits',
@@ -96,10 +95,9 @@ export function SettingsPage() {
       <PageHeader title="Réglages" />
       {view.analysis_running && <EmptyState title="Analyse en cours : les réglages grisés se débloquent à la fin." />}
       <Grid columns={2}>
-        <Card title="Vidéos" info="Résolution, images par seconde et son : pour les prochaines courses filmées.">
+        <Card title="Vidéos" info="Images par seconde et son : pour les prochaines courses filmées.">
           {refusal('videos')}
           <Grid columns={2}>
-            {number('resolution', 'Résolution')}
             {number('frame_rate', 'Images par seconde')}
             <Select label="Son d’iRacing pendant le filmage" options={SOUND_OPTIONS} value={values.sound} disabled={locked} onChange={(sound) => save('videos', 'sound', sound)} />
             {number('video_lead_s', 'Vidéo de La semaine : départ avant l’événement', busy || move !== null)}
