@@ -98,6 +98,15 @@ def test_comparaison_aux_autres(synth):
     assert 0.97 < c["rythme_relatif"] < 1.02
 
 
+def test_rythme_egal_demande_deux_virages_comparables():
+    def st(*medians):
+        return [{"median_s": m, "meilleur_s": m, "passages_propres": 3 if m else 0} for m in medians]
+    virages = [{"id": "V1"}, {"id": "V2"}]
+    gaps = lambda *mine: [v["ecart_a_rythme_egal_s"] for v in analyse.comparaison(st(*mine), {1: st(10.0, 10.0)}, {}, virages)["virages"]]  # noqa: E731
+    assert gaps(10.8, None) == [None, None]   # 0,8 s plus lent dans le seul virage comparable : pas « 0,00 s »
+    assert gaps(10.8, 10.0) == [0.4, -0.4]
+
+
 def test_voitures_comparables(synth):
     _, _, _, doc = synth
     assert len(doc["voitures"]) == len(synthetique.PILOTES)

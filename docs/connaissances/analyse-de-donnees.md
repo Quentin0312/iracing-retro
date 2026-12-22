@@ -68,10 +68,8 @@ Gain théorique produit **par le seul hasard**, sans rien à améliorer (écart-
 - **Somme** : pour un tour, ou pour des moyennes sur les mêmes tours, les écarts de tous les morceaux redonnent l'écart au tour. **Pas pour des médianes** : la somme des médianes n'est pas la médiane des sommes. Ne pas additionner les écarts affichés par virage.
 - **Le pire virage existe toujours.** Avec 12 virages et du bruit, l'un sera en tête même entre deux pilotes identiques. Un point faible demande un écart net **et** répété d'une course à l'autre. **[déduit]**
 - **Incertitude** : avec un écart-type de 0,15 s dans un virage et 8 passages, une médiane est connue à ± 0,07 s (un écart-type) ; avec 2 passages, à ± 0,1 s. Entre deux pilotes identiques, un seuil de 0,1 s donne alors au moins un faux virage sur douze dans près de trois courses sur quatre avec 8 passages, et encore une sur deux avec 10. **Une seule course ne prouve pas un point faible : exiger la répétition.** **[déduit]**
-- **Deux façons de neutraliser le rythme**, à ne pas confondre : **[projet]**
-  - *À rythme égal* (`ecart_a_rythme_egal_s`) : toute la classe, ramenée à mon rythme par un rapport médian. Les virages se répartissent alors en gains et pertes autour de zéro.
-  - *Pilotes de mon niveau* (`race_view.level_drivers`) : ceux dont le tour moyen est à moins de 0,5 s du mien, sans correction. S'ils sont tous un peu plus rapides, tous mes virages peuvent être en perte.
-  - Les deux montrent surtout **la forme** de mon pilotage (où je suis relativement fort), pas mon niveau. **[déduit]**
+- **Neutraliser le rythme** : *à rythme égal* (`ecart_a_rythme_egal_s`), toute la classe est ramenée à mon rythme par un rapport médian. Les virages se répartissent alors en gains et pertes autour de zéro. **[projet]**
+  - L'écart montre surtout **la forme** de mon pilotage (où je suis relativement fort), pas mon niveau. **[déduit]**
 
 ## 6. Choisir une référence
 
@@ -115,7 +113,7 @@ Sur 174 joueurs et 1 327 tours d'un même circuit (Assetto Corsa Competizione), 
 - **Tour théorique** : deux calculs portent ce nom, la somme des meilleurs **secteurs** (page Une course) et la somme des meilleurs **virages** (`analyse.json`, `semaine.json`). Le second est bien plus optimiste (tableau du § 4). `semaine/calculs.py` prend le premier quand le second manque : dans une même série, un saut peut ne venir que de là.
 - **Régularité** : écart-type dans les fichiers, points et zone à l'écran. Montrer les points est le bon choix : on voit la tendance et le tour raté.
 - **Mon tour moyen face au vainqueur** : moyennes sur des tours propres, mais pas à l'air libre. Écart réel sur la course, pas mesure pure du niveau.
-- **Mes virages face aux pilotes de mon niveau** : la page Une course compare aux pilotes à moins de 0,5 s ; la page La semaine montre sous les mêmes mots l'écart *à rythme égal* face à toute la classe. Deux calculs, un seul nom.
-- **Couleur d'un virage** : dès 0,05 s, et « Pire virage » s'affiche dès ce seuil. Avec 8 passages, le hasard seul colore environ 4 virages sur 10. À lire comme une piste, pas comme un constat. **[déduit]**
+- **Mes virages face aux pilotes de mon niveau** : l'écart *à rythme égal* face à toute la classe, le même calcul dans Une course et La semaine.
+- **Couleur d'un virage** : dès 0,15 s sur une course, 0,1 s sur la semaine (médiane de plusieurs courses). Mesuré sur 10 courses d'Oulton Park : le hasard seul colore environ 22 % des virages d'une course, presque aucun sur la semaine. Pas de « pire virage » sur une seule course. **[projet]**
 - **Points forts et faibles** (fichiers d'analyse) : 0,1 s et 2 % du virage. Solide seulement si cela se répète sur plusieurs courses.
 - **Progression** (`perf/progression.py`) : conclut « progrès » ou « recul » dès 0,05 s, bien sous le bruit du § 2. À revoir avant de l'afficher.

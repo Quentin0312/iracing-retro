@@ -46,8 +46,8 @@ import {
   formatSectorTime,
   gapTone,
 } from '@/lib/format';
-import { cornerHeading, cornerName, cornerNumber } from '@/lib/corners';
-import { cornerTone, exclusionReason, SAME_GAP_S, STEADY_BAND_S, steadyLaps, winnerComparison, worstCorner } from '@/lib/raceLaps';
+import { cornerHeading, cornerName } from '@/lib/corners';
+import { cornerTone, exclusionReason, SAME_GAP_S, STEADY_BAND_S, steadyLaps, winnerComparison } from '@/lib/raceLaps';
 import {
   carProgressAt,
   groupLabel,
@@ -409,8 +409,7 @@ function RaceView({
   const theoretical = knownSectors.length > 0 && knownSectors.length === bestSectors.length ? knownSectors.reduce((a, v) => a + v, 0) : null;
   const steadyInfo =
     'Chaque point est un tour, placé selon son temps (sans le départ ni un arrêt au stand). En rouge : pas propre selon iRacing (sortie de piste ou incident, même à 0x) ; le détail au survol. La moyenne et sa zone ne comptent que les tours propres. Un tour bien plus lent que les autres est écrit sous le graphique, pour garder l’échelle lisible. Le losange : mon tour théorique (mes meilleurs secteurs réunis).';
-  const worst = worstCorner(race.corners);
-  const levelInfo = `Pilotes de mon niveau : les ${race.level.drivers.length} pilotes de cette course dont le tour moyen est à moins de ${formatSeconds(race.level.max_gap_s, 1)} du mien. Dans chaque virage, mon temps médian comparé au leur, passages propres seulement. Gris : moins de ${formatSeconds(SAME_GAP_S)} d’écart.`;
+  const levelInfo = `Mon temps médian dans chaque virage comparé à celui des pilotes de ma classe, ramenés à mon rythme sur le tour. Passages propres seulement. Gris : moins de ${formatSeconds(SAME_GAP_S)} d’écart.`;
   const comparison = winnerComparison(race);
   const winnerLegend = WINNER_LEGEND.filter((item) => item.shown(comparison)).map(({ label, marker, tone }) => ({ label, marker, tone }));
   const behindWinner =
@@ -587,9 +586,6 @@ function RaceView({
             {race.map && race.corners.some((c) => c.gap_s != null) ? (
               <Stack>
                 <Legend items={CORNERS_LEGEND} label="Légende de la carte des virages" />
-                {worst && (
-                  <Stat label={`Pire virage : ${worst.name === worst.id ? cornerNumber(worst.id) : worst.name}`} value={formatGap(worst.gap_s)} tone={gapTone(worst.gap_s)} detail="par tour" />
-                )}
                 <TrackMap
                   points={race.map.points}
                   corners={race.corners.flatMap((c) =>
@@ -613,7 +609,7 @@ function RaceView({
             ) : (
               <EmptyState
                 title={
-                  race.level.drivers.length === 0
+                  race.map && race.corners.length > 0
                     ? 'Aucun pilote de mon niveau dans cette course.'
                     : 'Les virages de cette course ne sont pas encore analysés.'
                 }

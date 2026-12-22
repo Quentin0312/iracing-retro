@@ -60,7 +60,7 @@ import {
 const MAP_LEGEND: readonly LegendItem[] = [
   { label: 'virage plus rapide que mon niveau', marker: 'circle', tone: 'gain' },
   { label: 'plus lent', marker: 'circle', tone: 'loss' },
-  { label: 'pareil', marker: 'circle', tone: 'neutral' },
+  { label: 'pareil', marker: 'circle', tone: 'muted' },
   { label: 'je dépasse', marker: 'up', tone: 'gain' },
   { label: 'je suis dépassé', marker: 'down', tone: 'loss' },
   { label: MISTAKE_LEGEND_LABEL, marker: 'diamond', tone: 'incident' },
@@ -170,6 +170,7 @@ function WeekContent({
     setPlaying({ title, ...(subtitle ? { subtitle } : {}), segments: [momentSegment(video, mediaUrl, videoLead)] });
   };
 
+  const compared = new Map((doc.comparaison?.virages ?? []).map((v) => [v.virage, v.courses ?? 0]));
   const mapCorners: TrackMapCorner[] = corners.map((c) => {
     const gap = c.ecart_a_rythme_egal_s ?? null;
     return {
@@ -177,7 +178,7 @@ function WeekContent({
       progress: c.apex_pct,
       span: [c.debut_pct, c.fin_pct],
       value: formatGap(gap),
-      tone: cornerTone(gap),
+      tone: cornerTone(gap, compared.get(c.id) ?? 0),
       selected: c.id === corner,
       description:
         gap == null

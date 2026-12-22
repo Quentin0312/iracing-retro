@@ -93,6 +93,14 @@ export function gapTone(seconds: number | null | undefined, digits = 2): Tone {
   return 'neutral';
 }
 
+/** Couleur d'un écart qui ne compte qu'à partir de `from` secondes, jugé tel que formatGap l'écrit (0.145 → « +0,15 s » → 0,15). */
+export function gapToneFrom(seconds: number | null | undefined, from: number): Tone {
+  if (seconds == null || !Number.isFinite(seconds)) return 'neutral';
+  // Les données ont trois décimales : arrondir en millièmes entiers d'abord, 0.145 × 100 valant 14,499….
+  const written = Math.round(Math.round(Math.abs(seconds) * 1000) / 10) / 100;
+  return written < from ? 'neutral' : gapTone(seconds);
+}
+
 /** Position en course : 5 → « P5 ». */
 export function formatPosition(position: number | null | undefined): string {
   if (position == null || !Number.isFinite(position)) return MISSING;
