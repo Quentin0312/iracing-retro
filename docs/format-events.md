@@ -1,6 +1,6 @@
 # Événements de ma course (`events.json`)
 
-`"format": "iretro.events"`, version courante **1.9**. Schéma : [schemas/events.schema.json](schemas/events.schema.json). Contrat : `iretro/formats/events.py`.
+`"format": "iretro.events"`, version courante **1.10**. Schéma : [schemas/events.schema.json](schemas/events.schema.json). Contrat : `iretro/formats/events.py`.
 
 Écrit par la brique `iretro.events` dans `iRacingRetro/courses/<course>/`, par une seule étape du lot du soir, `evenements`, une fois par course, après l'extraction, l'analyse de performance et la télémétrie : à partir de la trace du replay, du verdict d'iRacing tour par tour (`iracing_laps.json`, qui qualifie mes fautes), de la télémétrie de ma voiture (`telemetrie.json.gz`, qui précise ma réaction) et de l'analyse (`analyse.json`, dont les virages situent l'attaque et la défense), quand ils existent. Aucune autre brique ne l'écrit ni ne le déclenche ; `course.json` n'en dépend pas. Le fichier est à refaire (`events.is_up_to_date`) s'il manque, s'il est d'une version plus ancienne (nouvelles règles) ou plus ancien qu'une de ces entrées : seule cette étape est alors refaite au lot suivant. Recalcul à la main : `python -m iretro.events <dossier de la course>`.
 
@@ -10,7 +10,7 @@ C'est **la** liste des événements de ma course, pour toute l'appli : tous les 
 
 ```json
 {
-  "format": "iretro.events", "version": "1.9",
+  "format": "iretro.events", "version": "1.10",
   "iracing": {"version": "2026.12.16.02", "source": "installation", "build": "Release", "sdk": 2},
   "sources": ["replay"],
   "settings": {"confirm_pass_s": 2.0, "battle_gap_s": 1.0, "...": "..."},
@@ -75,3 +75,4 @@ Tous les temps sont en secondes de session (celles de la trace, de la vidéo et 
 | 1.7 | 21/12/2026 | Ma réaction se mesure au moins jusqu'à ce que je passe la voiture : un freinage fait en la rejoignant plus loin était jugé « sans réaction ». Rien à compléter dans un fichier 1.6 ; la version plus récente fait refaire les événements. |
 | 1.8 | 22/12/2026 | Contact probable jugé sur ce qu'un choc exige, et non plus sur la proximité : une voiture à moins d'une longueur (4 m, mesurés avec la longueur du circuit) autour de ma perte de contrôle, un vrai ralentissement de ma part, et pas une voiture presque arrêtée que je ne fais que croiser. Réglages `contact_length_m` et `contact_pass_s` à la place de `contact_gap_s`, `contact_overlap_s` et `contact_near_s`. Un contact contredit par le verdict d'iRacing perd aussi sa réaction `contact`. Rien à compléter dans un fichier 1.7 ; la version plus récente fait refaire les événements. Un moment filmé peut changer de type (`incident` à `off_track` ou `mistake`). |
 | 1.9 | 22/12/2026 | Une faute à 0,0 s perdue, dans un tour où iRacing n'a rien noté, n'est plus un événement (décision de Quentin) ; une place perdue à ce moment-là compte comme un dépassement subi. Sans verdict d'iRacing pour le tour, rien ne change. Rien à compléter dans un fichier 1.8 ; la version plus récente fait refaire les événements. |
+| 1.10 | 22/12/2026 | Côte à côte jugé en mètres : ma voisine directe à moins de 4 m (une longueur) pendant au moins 0,5 s, quand je roule à plus de 40 km/h (`settings` : `side_by_side_m`, `side_by_side_min_kmh`, au lieu de `side_by_side_s`). À 0,1 s, un chevauchement dans un virage lent n'était pas vu. Rien à compléter dans un fichier 1.9. |

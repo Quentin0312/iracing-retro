@@ -20,7 +20,7 @@ Sommaire : [1. Mesurer un écart](#1-mesurer-un-écart) · [2. Aspiration et air
 
 (arithmétique ; longueur de 4 m prise comme ordre de grandeur) **[déduit]**
 
-Conséquence : deux voitures se chevauchent dès que leur écart est plus petit qu'une longueur, soit 0,1 s à 150 km/h mais 0,24 s à 60 km/h. **Un seuil fixe de 0,1 s voit bien le côte à côte en ligne droite et en manque une partie dans les virages lents.** Un seuil en mètres (écart × vitesse) serait plus juste.
+Conséquence : deux voitures se chevauchent dès que leur écart est plus petit qu'une longueur, soit 0,1 s à 150 km/h mais 0,24 s à 60 km/h. **Un seuil fixe de 0,1 s voit bien le côte à côte en ligne droite et en manque une partie dans les virages lents** : l'appli le juge donc en mètres.
 
 L'accordéon : au freinage, l'écart en mètres fond alors que l'écart en secondes ne bouge pas. Se rapprocher en mètres dans un virage lent n'est donc pas « revenir » sur quelqu'un.
 
@@ -150,7 +150,7 @@ Seuils exacts : [tableau des événements détectés](https://claude.ai/artifact
 
 | Notion affichée | Ce que dit la théorie | À garder en tête |
 |---|---|---|
-| Côte à côte (0,1 s, 0,5 s ; détecté, montré sur aucune page) | Un chevauchement se mesure en longueur | En manque une partie dans les virages lents |
+| Côte à côte (4 m, 0,5 s, au-dessus de 40 km/h ; montré dans Mes moments) | Un chevauchement se mesure en longueur | Même longueur pour toutes les voitures ; le décalage réseau est du même ordre |
 | Incident avec dégâts (rythme sous 93 % pendant 20 s) | Pneus sales, prudence ou avertissement à purger donnent le même signe | Un indice, pas une preuve |
 | J'attaque, Je défends (probable) | Du temps perdu près d'une voiture n'est pas une intention | Le mot « probable » doit rester. Le placement latéral le prouverait |
 | Air libre (1 s) | L'aspiration peut agir plus loin | Un tour « à l'air libre » peut encore être un peu aidé en ligne droite |
