@@ -33,6 +33,8 @@ Les `.ibt` d'origine ne sont ni déplacés ni effacés. Une heure de course pès
 | `ibt.py` | Lecture du format `.ibt` (en-tête, voies, YAML de session). Seule porte d'entrée vers le format : s'il change, c'est le seul fichier à adapter. Vérifiée valeur par valeur contre pyirsdk. |
 | `extraction.py` | Trouver les `.ibt` d'une course, garder la session de course et les voies utiles dans `telemetrie.json.gz`. |
 | `pilotage.py` | Passages par virage et indicateurs de pilotage ; voies d'un passage rééchantillonnées tous les 5 m. |
+| `techniques.py` | Moteur de détection : mes techniques de pilotage, datées. Seuils dans `Settings`, noms affichés dans `KINDS`. |
+| `controle.py` | Vidéo de contrôle : pédales, volant et techniques reconnues par-dessus la course, pour régler les seuils. |
 | `comparaison.py` | Écarts entre deux passages d'un même virage, constats en clair. |
 | `__init__.py`, `__main__.py` | Interface Python et ligne de commande. Les fichiers se lisent et s'écrivent par `iretro.formats` (`COURSE`, `ANALYSE`, `DECOUPAGE`, `TELEMETRY`, `DRIVING`). |
 | `synthetique.py` | Écriture d'un `.ibt` et télémétrie synthétique (je freine 25 m trop tôt dans mon pire passage au V3) pour les tests et la démo. |
@@ -50,7 +52,7 @@ Celles des autres formats ([formats.md](formats.md)) : temps en secondes de sess
 Clés en anglais (règle des nouveaux formats, voir [formats.md](formats.md#langue-des-clés)) ; lu et écrit par `iretro.formats.TELEMETRY`.
 
 ```json
-{"format": "iretro.telemetrie", "version": "1.0", "race": "spa_course",
+{"format": "iretro.telemetrie", "version": "1.1", "race": "spa_course",
  "extracted": {"at": "2026-12-19T23:10:02+0100"},
  "iracing": {"version": "2026.12.10.01", "source": "WeekendInfo", "build": "Release", "sdk": null},
  "sources": [{"file": "bmwm4gt3_spa 2026-12-19 21-40-12.ibt", "path": "C:\\Users\\...\\telemetry\\...",
@@ -78,21 +80,28 @@ Une valeur par enregistrement (1/60 s), toutes les listes de `channels` ont la m
 | `lat_accel_g`, `long_accel_g` | `LatAccel`, `LongAccel` | g |
 | `lat`, `lon`, `alt_m` | `Lat`, `Lon`, `Alt` | degrés, m (tracé GPS du circuit) |
 | `fuel_l` | `FuelLevel` | l |
+| `yaw_rate_deg_s` | `YawRate` | degrés/s (positif à gauche) |
+| `velocity_x_ms`, `velocity_y_ms` | `VelocityX`, `VelocityY` | m/s, vers l'avant et vers la gauche de la voiture |
+| `lf_speed_kmh`, `rf_…`, `lr_…`, `rr_…` | `LFspeed`… | km/h, vitesse de chaque roue |
+| `lf_brake_bar`, `rf_…`, `lr_…`, `rr_…` | `LFbrakeLinePress`… | bar, pression de frein de chaque roue |
+
+Les quatre dernières lignes datent de la 1.1. Une course extraite avant est relue dans ses `.ibt` s'ils sont tous encore là ; sinon elle garde ses voies, et l'équilibre (sous-virage, survirage, blocage) n'y est pas détecté.
 
 ## `pilotage.json` : virage par virage
 
 Lu et écrit par `iretro.formats.DRIVING`.
 
 ```json
-{"format": "iretro.pilotage", "version": "1.0", "race": "spa_course",
- "computed": {"at": "...", "tool": "abc1234", "telemetry_version": "1.0"},
+{"format": "iretro.pilotage", "version": "1.1", "race": "spa_course",
+ "computed": {"at": "...", "tool": "abc1234", "telemetry_version": "1.1"},
  "iracing": {"version": "2026.12.10.01", "source": "WeekendInfo", "build": "Release", "sdk": null},
  "telemetry": {"sources": ["....ibt"], "rate_hz": 60, "channels": ["brake", "throttle", ...]},
  "track_length_m": 4000.0,
  "segmentation": {"source": "analyse.json", "reference": "circuits/341/decoupage.json",
                   "corners": [{"id": "V1", "name": "V1", "start_pct": 0.0, "end_pct": 0.1537, "apex_pct": 0.0813}]},
  "corners": [...],
- "passes": [...]}
+ "passes": [...],
+ "techniques": [...]}
 ```
 
 `segmentation.source` : `analyse.json`, `circuit reference` ou `telemetry speed (provisional)` (voir « Virages utilisés »).
@@ -137,10 +146,49 @@ Lu et écrit par `iretro.formats.DRIVING`.
 - `findings` : les différences marquantes en clair, en français, de la plus forte à la plus faible (seuils : 5 m de freinage, 5 points de pression, 2 km/h, 10 m de remise des gaz, 0,1 s de roue libre).
 - `comparison` vaut `null` sous deux passages propres. N'importe quelle paire se compare à la demande avec `telemetrie.comparer` ou `--comparer V3-T4 V3-T7`.
 
+### `techniques` : ce que je fais, moment par moment
+
+Le moteur de détection (`techniques.py`) lit ensemble frein, accélérateur, volant et mouvements de la voiture, et nomme ce qu'il voit. Il ne juge pas si c'est bien. Les pages de l'appli et la vidéo lisent cette liste ; aucune ne redétecte. Théorie, critères et sources : [Lire mon pilotage dans la télémétrie](https://claude.ai/artifact/Ld2sLuw6yZ2JzzH4ovvzKi).
+
+```json
+{"kind": "trail_braking", "track": "brake", "lap": 3, "corner": "V1", "start_s": 303.9, "end_s": 304.4, "start_m": 205.1,
+ "measures": {"peak_pct": 74.6, "time_to_peak_s": 0.3, "reapplied": 0, "decel_g": 1.35, "at_limit": true,
+              "brake_at_turn_in_pct": 58.2, "release_vs_max_load_s": -0.7}}
+```
+
+| `track` | `kind` | Nom affiché | Quand |
+|---|---|---|---|
+| `brake` | `straight_braking` | Freinage en ligne | frein avant que la voiture tourne |
+| | `trail_braking` | Trail braking | frein gardé au moins 0,25 s en tournant, en le relâchant progressivement (pression moyenne sous 80 % de celle à l'entrée du virage) |
+| | `corner_braking` | Freinage en virage | frein gardé ou appuyé en tournant, sans relâchement progressif |
+| | `light_braking` | Petit freinage | moins de 35 % de pression et moins de 1 s, hors virage |
+| `throttle` | `clean_throttle` | Reprise franche | de la fin du frein à la pleine charge (tenue 0,3 s) sans redescendre |
+| | `hesitant_throttle` | Reprise hésitante | l'accélérateur redescend d'au moins 15 points en route |
+| | `lift` | Lever de pied | l'accélérateur quitte la pleine charge, sans frein |
+| | `coasting` | Roue libre | ni frein ni accélérateur pendant au moins 0,25 s |
+| `balance` | `understeer` | Sous-virage | au moins 50 % (et 15°) de volant en plus que d'habitude pour la même courbe |
+| | `oversteer` | Survirage | l'arrière glisse 2,5° de plus que d'habitude, ou volant à l'opposé du virage |
+| | `four_wheel_drift` | Glisse des quatre roues | pendant au moins 1 s, l'avant **et** l'arrière glissent plus que d'habitude (1°, et 2,5° au plus fort), sans contre-braquage pendant ni dans les 0,5 s : toute la voiture dérive (four-wheel drift), le plus souvent tenue à l'accélérateur (`mean_throttle_pct`). Remplace les survirages et sous-virages qu'elle contient |
+| | `brake_release_rotation` | Rotation au lâcher de frein | pendant un trail braking et jusqu'à 0,3 s après, la voiture tourne au moins 0,4 s avec au plus 60 % du volant habituel pour cette courbe (15° de moins au plus fort), l'arrière glissant 1 à 4,5° de plus que d'habitude, sans contre-braquage dans les 0,5 s. Remplace le survirage qu'elle contient |
+| | `spin` | Tête-à-queue | un survirage qui finit à plus de 45° de la trajectoire |
+| | `partial_wheel_lock` | Début de blocage | au frein, une roue au moins 18 % plus lente que la voiture pendant 0,1 s : elle tourne encore, cela ne se voit pas forcément. Mesure à regarder quand elle revient (même roue, même virage) ; pas affichée seule |
+| | `wheel_lock` | Blocage de roue | la même chose, roue au moins 50 % plus lente que la voiture |
+
+- Un freinage qui commence en ligne et se prolonge en tournant donne deux moments qui se suivent (`straight_braking` puis `trail_braking`), avec les mêmes mesures.
+- « Tourner » se lit dans la force latérale, pas dans le tronçon : un tronçon contient parfois plusieurs virages.
+- « D'habitude » : ma médiane sur la course. Aucun réglage par voiture, mais un défaut présent à chaque virage de la course devient l'habitude et ne ressort pas. Sous 10 s de virage au total, l'équilibre n'est pas détecté.
+- Les coups d'accélérateur du rétrogradage, frein appuyé, sont ignorés.
+- Seuls les tours de la course comptent, au-dessus de 40 km/h et sur la piste. `techniques` vaut `null` dans un fichier relu en 1.0 : à recalculer.
+
 ## Historique des versions
 
+- `iretro.telemetrie` 1.1 : rotation, vitesses dans l'axe et en travers, vitesse et pression de frein de chaque roue. `iretro.pilotage` 1.1 : `techniques` (21/12/2026).
 - `iretro.telemetrie` 1.0, `iretro.pilotage` 1.0 : premières versions (19/12/2026).
 
 ## Limites
 
-Vérifiée sur des `.ibt` synthétiques écrits au format du SDK, et sur quatre vrais `.ibt` publics (Red Bull Ring, avril 2023 : course contre l'IA, essais en ligne et hors ligne, fixtures du projet itelem) : lecture identique à pyirsdk sur les 267 voies, session de course isolée, rattachement par circuit et date, tours et virages cohérents (épingle du Remus à 59 km/h en 1re, freinage à 55-80 %). Ces fichiers ne contiennent qu'un tour lancé chacun : la comparaison meilleur contre pire n'a été vérifiée que sur la télémétrie synthétique. Les seuils de freinage restent à revoir sur une de mes courses. Le `.ibt` ne contient que ma voiture : pas de comparaison de pédales avec les autres pilotes.
+Vérifiée sur des `.ibt` synthétiques écrits au format du SDK, et sur quatre vrais `.ibt` publics (Red Bull Ring, avril 2023 : course contre l'IA, essais en ligne et hors ligne, fixtures du projet itelem) : lecture identique à pyirsdk sur les 267 voies, session de course isolée, rattachement par circuit et date, tours et virages cohérents (épingle du Remus à 59 km/h en 1re, freinage à 55-80 %). Ces fichiers ne contiennent qu'un tour lancé chacun : la comparaison meilleur contre pire n'a été vérifiée que sur la télémétrie synthétique. Les techniques sont réglées sur mes deux premières vraies courses avec télémétrie (Ray FF1600 à Oulton Park, 21/12/2026) ; leurs seuils restent à valider par Quentin sur la vidéo de contrôle, et à revoir sur une autre voiture. Le `.ibt` ne contient que ma voiture : pas de comparaison de pédales avec les autres pilotes.
+
+## Vidéo de contrôle des techniques
+
+`python -m iretro.telemetrie.controle <course> --extraits 350-400 446-457.5` (`iretro/telemetrie/controle.py`) écrit dans `iRacingRetro/essais/controle-pilotage/` une vidéo à part avec le volant, les pédales, et les techniques qui défilent, pour juger la détection à l'œil après un réglage de seuil. Les extraits se donnent en secondes de session. La vidéo brute n'est pas modifiée. Outil de réglage : l'affichage dans l'appli reste à définir.

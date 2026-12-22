@@ -23,7 +23,7 @@
         "string",
         "integer"
       ],
-      "description": "« majeur.mineur » ; version courante 1.0, toute 1.x se lit"
+      "description": "« majeur.mineur » ; version courante 1.1, toute 1.x se lit"
     },
     "race": {
       "type": "string"
@@ -331,6 +331,116 @@
         },
         "fuel_l": {
           "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "yaw_rate_deg_s": {
+          "type": "array",
+          "description": "YawRate du .ibt (depuis 1.1)",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "velocity_x_ms": {
+          "type": "array",
+          "description": "VelocityX du .ibt (depuis 1.1)",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "velocity_y_ms": {
+          "type": "array",
+          "description": "VelocityY du .ibt (depuis 1.1)",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "lf_speed_kmh": {
+          "type": "array",
+          "description": "LFspeed du .ibt (depuis 1.1)",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "rf_speed_kmh": {
+          "type": "array",
+          "description": "RFspeed du .ibt (depuis 1.1)",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "lr_speed_kmh": {
+          "type": "array",
+          "description": "LRspeed du .ibt (depuis 1.1)",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "rr_speed_kmh": {
+          "type": "array",
+          "description": "RRspeed du .ibt (depuis 1.1)",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "lf_brake_bar": {
+          "type": "array",
+          "description": "LFbrakeLinePress du .ibt (depuis 1.1)",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "rf_brake_bar": {
+          "type": "array",
+          "description": "RFbrakeLinePress du .ibt (depuis 1.1)",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "lr_brake_bar": {
+          "type": "array",
+          "description": "LRbrakeLinePress du .ibt (depuis 1.1)",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "rr_brake_bar": {
+          "type": "array",
+          "description": "RRbrakeLinePress du .ibt (depuis 1.1)",
           "items": {
             "type": [
               "number",
