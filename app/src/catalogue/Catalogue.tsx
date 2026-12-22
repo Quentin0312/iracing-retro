@@ -10,6 +10,7 @@ import {
   VideoDialog,
   Button,
   Card,
+  CornerPlace,
   Chart,
   Checkbox,
   ConfirmDialog,
@@ -425,9 +426,9 @@ export function Catalogue() {
               label="Carte du circuit : mes virages et mes dépassements de la semaine"
             />
           </Card>
-          <Card title="Mes passages au virage 3, du meilleur au pire" level={3}>
+          <Card title={<>Mes passages <CornerPlace id="V3" name="Shell Oils" />, du meilleur au pire</>} level={3}>
             <PassageList
-              label="Mes passages au virage 3"
+              label="Mes passages à Shell Oils"
               rows={[
                 { id: '1', label: 'ven. 18 déc., 21 h 40, tour 10', lost: 0, onPlay: () => undefined },
                 { id: '2', label: 'ven. 18 déc., 19 h 00, tour 7', lost: 0.05, onPlay: () => undefined },

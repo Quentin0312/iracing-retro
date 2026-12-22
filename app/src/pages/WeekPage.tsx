@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react';
 import {
   Button,
   Card,
+  CornerPlace,
   Chart,
   EmptyState,
   Grid,
@@ -278,7 +279,15 @@ function WeekContent({
         </Card>
         <Stack>
           <Card
-            title={selected ? `Mes passages ${atCorner(selected.id, selected.nom)}, du meilleur au pire` : 'Mes passages'}
+            title={
+              selected ? (
+                <>
+                  Mes passages <CornerPlace id={selected.id} name={selected.nom} />, du meilleur au pire
+                </>
+              ) : (
+                'Mes passages'
+              )
+            }
             info="Mon temps dans ce virage à chaque passage de la semaine, comparé à mon meilleur passage. Le bouton ouvre la vidéo du passage."
             action={
               selected?.ecart_a_rythme_egal_s != null ? (

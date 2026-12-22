@@ -1,0 +1,17 @@
+/* Le même cercle que sur la carte du circuit (TrackMap, .cornerBadge) : mêmes tailles, mêmes couleurs. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--color-text-muted);
+  border-radius: 50%;
+  background: var(--color-bg);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  line-height: 1;
+  vertical-align: middle;
+}

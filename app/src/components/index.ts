@@ -15,6 +15,7 @@ export {
 } from './Chart';
 export { Button, Checkbox, PeriodSelect, SegmentedControl, Select, TextField, type CheckboxProps } from './Controls';
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
+export { CornerPlace, type CornerPlaceProps } from './CornerPlace';
 export { DataTable, type Column, type DataTableProps } from './DataTable';
 export { EmptyState } from './EmptyState';
 export { Icon, type IconName } from './Icon';

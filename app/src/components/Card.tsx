@@ -3,8 +3,9 @@ import { InfoTip } from './InfoTip';
 import styles from './Card.module.css';
 
 export interface CardProps {
-  /** Titre court qui dit ce que le bloc montre. Obligatoire : un bloc sans titre ne se comprend pas seul. */
-  title: string;
+  /** Titre court qui dit ce que le bloc montre. Obligatoire : un bloc sans titre ne se comprend pas seul.
+   *  Du texte, avec au plus un `CornerPlace` (le numéro entouré d’un virage). */
+  title: ReactNode;
   /** Détail du titre, dans une icône « i ». */
   info?: string;
   /** À droite du titre : un lien ou un bouton (« Voir la course »). */
