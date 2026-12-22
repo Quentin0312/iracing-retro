@@ -581,10 +581,16 @@ def test_lot_d_un_seul_replay_date_le_lot_sans_cacher_les_autres(tmp_path, monke
     rdir.mkdir()
     for n in ("a.rpy", "b.rpy"):
         (rdir / n).write_bytes(b"x")
-    os.utime(rdir / "b.rpy", (time.time() - 600, time.time() - 600))
+    # Heures fixes, jamais « maintenant moins 600 s » face à minuit : le lot précédent a commencé
+    # avant-hier à 20 h 10, b a été filmée depuis (peut-être avant minuit, lot de nuit qui passe
+    # minuit compris), a est analysée seule. b doit rester à analyser.
+    precedent = datetime.fromtimestamp(time.time() - 2 * 86400).replace(hour=20, minute=10, second=0, microsecond=0)
+    b_filmee = precedent.timestamp() + 3 * 3600
+    os.utime(rdir / "b.rpy", (b_filmee, b_filmee))
     monkeypatch.setenv("IRETRO_REPLAY_DIR", str(rdir))
     monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
     (tmp_path / "sorties" / "lot").mkdir(parents=True)
+    batch_state.save_state(tmp_path / "sorties" / "lot", {**etat(), "dernier_lot": precedent.isoformat(timespec="seconds")})
     monkeypatch.setattr(lot, "attendre_sim_ferme", lambda s: True)
     monkeypatch.setattr(lot, "espace_libre_go", lambda: 1000.0)
     monkeypatch.setattr(f, "fermer_iracing", lambda *a, **k: [])
@@ -593,7 +599,7 @@ def test_lot_d_un_seul_replay_date_le_lot_sans_cacher_les_autres(tmp_path, monke
     assert lot.main(["--replay", "a"]) == 0
     e = batch_state.load_state(lot.dossier_lot() / "etat.json")
     assert e["dernier_lot"] is not None
-    assert batch_state.select([("b.rpy", time.time() - 600)], e, batch_state.since(e, time.time())) == ["b.rpy"]
+    assert batch_state.select([("b.rpy", b_filmee)], e, batch_state.since(e, time.time())) == ["b.rpy"]
 
 
 def test_rattrapage_saute_les_courses_de_ce_lot(tmp_path, monkeypatch):
