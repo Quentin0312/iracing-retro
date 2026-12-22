@@ -12,9 +12,10 @@ Le résultat est une ligne de points (avancement sur le tour, x, y) en mètres,
 x vers l'est et y vers le nord. Toute voiture se place ensuite sur la carte à
 partir de son seul avancement : c'est ce qu'utilisera l'application.
 
-Le sens de rotation de `YawNorth` (horaire ou trigonométrique) reste à
-confirmer sur un vrai replay : s'il est inversé, la carte sort en miroir, et
-il suffit de changer HEADING_CLOCKWISE.
+Le sens de rotation de `YawNorth` est horaire (vérifié sur une vraie course
+d'Oulton Park : le tracé tourne dans le sens des aiguilles d'une montre, comme
+le circuit). S'il s'inversait, la carte sortirait en miroir : changer
+HEADING_CLOCKWISE.
 """
 from __future__ import annotations
 
