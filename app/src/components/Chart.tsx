@@ -103,7 +103,7 @@ export interface ChartXRow {
   /** Ce que sont ces valeurs : l'icône le montre, ce nom est pour les lecteurs d'écran. */
   name: string;
   icon: IconName;
-  tone: 'wind' | 'rain';
+  tone: 'wind' | 'track' | 'air' | 'rain';
   unit?: string;
   values: readonly {
     x: number;
@@ -152,7 +152,7 @@ const BAND_HALF = 8; // demi-longueur du trait d'une bande, en pixels
 const MARK_STEP = 15; // écart entre deux repères empilés au-dessus ou au-dessous d'un point
 const LABEL_LINE = 14; // hauteur d'une ligne de texte d'un repère
 const VALUE_ROOM = 18; // place gardée au-dessus et au-dessous du tracé pour les valeurs écrites sur les points
-const ROW_LINE = 20; // hauteur d'une rangée de valeurs sous les graduations
+const ROW_LINE = 24; // hauteur d'une rangée de valeurs sous les graduations
 const ROW_ARROW = 46; // place des flèches au-dessus des valeurs
 const ROW_ICON = 20;
 

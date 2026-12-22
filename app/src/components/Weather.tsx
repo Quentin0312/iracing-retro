@@ -1,7 +1,7 @@
 // Météo d'une course, une icône et une valeur par donnée : le vent (sa direction se lit sur la carte du
 // circuit, voir TrackMap), la piste, l'air, et la pluie seulement quand il y en a.
 import type { ReactNode } from 'react';
-import { formatPercent, formatTemperature, formatTemperatureRange, formatWindSpeed, formatWindTo } from '@/lib/format';
+import { formatPercent, formatTemperature, formatWindSpeed, formatWindTo } from '@/lib/format';
 import { Icon } from './Icon';
 import styles from './Weather.module.css';
 
@@ -48,27 +48,6 @@ export function Weather({ weather }: { weather: WeatherValues }) {
       {rain !== null && rain > 0 && (
         <Value icon="rain" name="Pluie">
           {formatPercent(rain / 100)}
-        </Value>
-      )}
-    </ul>
-  );
-}
-
-/** Les températures de plusieurs courses, de la plus froide à la plus chaude (« 19–21° »). */
-export function Temperatures({ weathers }: { weathers: readonly WeatherValues[] }) {
-  const track = weathers.flatMap((w) => (w.track_c !== null ? [w.track_c] : []));
-  const air = weathers.flatMap((w) => (w.air_c !== null ? [w.air_c] : []));
-  if (track.length === 0 && air.length === 0) return null;
-  return (
-    <ul className={styles.weather} aria-label="Températures des courses">
-      {track.length > 0 && (
-        <Value icon="track" name="Piste">
-          {formatTemperatureRange(track)}
-        </Value>
-      )}
-      {air.length > 0 && (
-        <Value icon="air" name="Air">
-          {formatTemperatureRange(air)}
         </Value>
       )}
     </ul>

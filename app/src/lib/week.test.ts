@@ -11,6 +11,7 @@ import {
   passageLabel,
   pickVideo,
   summarySegments,
+  weatherRows,
 } from './week';
 import type { SemaineDoc } from '@/formats/generated';
 
@@ -65,6 +66,24 @@ describe('résumé de la semaine', () => {
     ]);
     // L'instant 20 de l'horloge est l'instant 105 de la vidéo b : videoStart + 105 = 20.
     expect(segments[1] ? segments[1].videoStart + 105 : null).toBe(20);
+  });
+});
+
+describe('météo de chaque course', () => {
+  const weather = { wind_kmh: 7.0, wind_from_deg: 200, track_c: 19.3, air_c: 18.4, rain_pct: 0 };
+
+  it('donne à chaque course ses propres températures, sans rangée de pluie quand il n’a pas plu', () => {
+    const rows = weatherRows([{ x: 1, weather }, { x: 2, weather: { ...weather, track_c: 21.2, air_c: 18.8 } }]);
+    expect(rows.map((row) => [row.name, row.values.map((v) => v.text)])).toEqual([
+      ['Vent', ['7', '7']],
+      ['Piste', ['19°', '21°']],
+      ['Air', ['18°', '19°']],
+    ]);
+  });
+
+  it('laisse vide la course dont la température manque', () => {
+    const rows = weatherRows([{ x: 1, weather: { ...weather, track_c: null } }, { x: 2, weather }]);
+    expect(rows.find((row) => row.name === 'Piste')?.values).toEqual([{ x: 2, text: '19°' }]);
   });
 });
 

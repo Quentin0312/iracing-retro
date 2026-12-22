@@ -1,7 +1,7 @@
 // Page « La semaine » : de ce que dit le bilan de la semaine (semaine.json, servi par /api/weeks) à ce
 // que la page montre. Aucune mise en forme de composant ici : des valeurs, des libellés et des listes.
 import type { ChartXRow } from '@/components/Chart';
-import { formatPercent, gapToneFrom } from '@/lib/format';
+import { formatPercent, formatTemperature, gapToneFrom } from '@/lib/format';
 import type { WeekViewDoc } from '@/formats/generated';
 import type { SemaineDoc } from '@/formats/generated';
 import type { Tone } from '@/design/tones';
@@ -164,16 +164,20 @@ type RaceWeather = NonNullable<WeekViewDoc['weather'][string]>;
 
 const STRONG_WIND_KMH = 40; // à partir de là, la flèche ne grandit plus
 
-/** Ce qui change d'une course à l'autre, sous les graduations : le vent, et la pluie si une course en a eu. */
+/** La météo de chaque course, sous les graduations : le vent, la piste, l'air, et la pluie si une course en a eu. */
 export function weatherRows(weathers: readonly { x: number; weather: RaceWeather }[]): ChartXRow[] {
   const wind = weathers.flatMap(({ x, weather: { wind_kmh: speed, wind_from_deg: from } }) =>
     speed === null
       ? []
       : [{ x, text: String(Math.round(speed)), ...(from !== null ? { arrow: { deg: (from + 180) % 360, strength: Math.min(speed / STRONG_WIND_KMH, 1) } } : {}) }],
   );
+  const track = weathers.flatMap(({ x, weather: { track_c: celsius } }) => (celsius === null ? [] : [{ x, text: formatTemperature(celsius) }]));
+  const air = weathers.flatMap(({ x, weather: { air_c: celsius } }) => (celsius === null ? [] : [{ x, text: formatTemperature(celsius) }]));
   const rain = weathers.flatMap(({ x, weather: { rain_pct: rained } }) => (rained !== null && rained > 0 ? [{ x, text: formatPercent(rained / 100) }] : []));
   return [
     ...(wind.length > 0 ? [{ name: 'Vent', icon: 'wind', tone: 'wind', unit: 'km/h', values: wind } as const] : []),
+    ...(track.length > 0 ? [{ name: 'Piste', icon: 'track', tone: 'track', values: track } as const] : []),
+    ...(air.length > 0 ? [{ name: 'Air', icon: 'air', tone: 'air', values: air } as const] : []),
     ...(rain.length > 0 ? [{ name: 'Pluie', icon: 'rain', tone: 'rain', values: rain } as const] : []),
   ];
 }

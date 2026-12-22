@@ -310,6 +310,16 @@
   font-size: var(--font-size-sm);
 }
 
+.xRow[data-tone='track'] {
+  color: var(--color-track-temp);
+  fill: var(--color-track-temp);
+}
+
+.xRow[data-tone='air'] {
+  color: var(--color-air);
+  fill: var(--color-air);
+}
+
 .xRow[data-tone='rain'] {
   color: var(--color-rain);
   fill: var(--color-rain);

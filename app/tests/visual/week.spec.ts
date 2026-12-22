@@ -54,10 +54,10 @@ test('la semaine en chiffres, l’en-tête sur une ligne avec la série', async 
   await expect(page.getByText('1:44.496')).toBeVisible();
 });
 
-test('mes chronos : tout est écrit, rien ne s’ouvre au survol', async ({ page }) => {
+test('mes chronos : la météo de chaque course dessous, rien ne s’ouvre au survol', async ({ page }) => {
   await openWeek(page);
   const chart = page.getByRole('figure', { name: 'Mes chronos, course par course' });
-  await expect(chart.getByRole('row').nth(1).getByRole('cell')).toHaveText([/^1:/, /^1:/, '7']);
+  await expect(chart.getByRole('row').nth(1).getByRole('cell')).toHaveText([/^1:/, /^1:/, '7', '19°', '19°']);
   const plot = chart.getByRole('group');
   await plot.hover();
   await expect(plot.locator('svg').first()).toHaveCSS('cursor', 'auto');
