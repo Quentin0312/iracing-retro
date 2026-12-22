@@ -1,7 +1,7 @@
 // Icônes en SVG dessinées au trait : jamais d'emoji ni de caractère spécial (rendu variable selon l'écran).
 import type { ReactElement } from 'react';
 
-export type IconName = 'menu' | 'grid' | 'home' | 'list' | 'calendar' | 'trend' | 'clock' | 'info' | 'play' | 'pause' | 'arrow-right' | 'arrow-left' | 'fullscreen' | 'close' | 'moments' | 'wind' | 'track' | 'air' | 'rain';
+export type IconName = 'menu' | 'grid' | 'home' | 'list' | 'calendar' | 'trend' | 'clock' | 'info' | 'play' | 'pause' | 'arrow-right' | 'arrow-left' | 'fullscreen' | 'close' | 'moments' | 'previous' | 'next' | 'volume' | 'muted' | 'wind' | 'track' | 'air' | 'rain';
 
 const paths: Record<IconName, ReactElement> = {
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
@@ -23,6 +23,10 @@ const paths: Record<IconName, ReactElement> = {
   track: <path d="M3 21 8 3h8l5 18zM12 6.5v2M12 11.5v3M12 17.5v2" />,
   air: <path d="M10 13.5V5a2 2 0 0 1 4 0v8.5a4.5 4.5 0 1 1-4 0zM12 11v6" />,
   rain: <path d="M12 3s-6 7-6 11.5a6 6 0 0 0 12 0C18 10 12 3 12 3z" />,
+  previous: <path d="M6 5.5v13M18.5 5.5v13L9 12z" fill="currentColor" />,
+  next: <path d="M18 5.5v13M5.5 5.5v13L15 12z" fill="currentColor" />,
+  volume: <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />,
+  muted: <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9.5l5 5M20.5 9.5l-5 5" />,
   // Mes moments : les formes de la frise (triangle, losange) sur la ligne du temps.
   moments: <path d="M3 20h18M4 16l3.5-6 3.5 6zM17 8.5l3.5 3.5-3.5 3.5-3.5-3.5z" />,
 };

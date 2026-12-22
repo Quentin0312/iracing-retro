@@ -35,3 +35,4 @@ export { VideoDialog, type VideoDialogProps } from './VideoDialog';
 export { VideoOverlay, VideoPlayer, type VideoMoments, type VideoOverlayProps, type VideoPlayerProps, type VideoSeek } from './VideoPlayer';
 export { ProgressBar, type ProgressBarProps } from './ProgressBar';
 export { GapText, PositionChange, Stat, StatRow, type StatProps } from './Stat';
+export { VideoMenu, type VideoMenuProps } from './VideoTools';

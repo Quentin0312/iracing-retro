@@ -27,15 +27,38 @@ export async function expectCapture(target: Page | Locator, name: string, info: 
   });
   if (process.env['CI']) {
     await expect(target).toHaveScreenshot(name, options);
+    // Le texte affiché, à côté de l'image : le diff de la PR montre chaque mot ajouté à l'écran.
+    if (target === page) expect(`${(await visibleTexts(page)).join('\n')}\n`).toMatchSnapshot(name.replace('.png', '.txt'));
     return;
   }
   const file = path.join(info.project.outputDir, 'captures', name.replace('.png', `-${info.project.name}.png`));
   await target.screenshot({ ...options, path: file, animations: 'disabled' });
 }
 
+/** Chaque texte visible de la page, dans l'ordre où il est écrit ; les bulles d'aide n'y sont pas. */
+async function visibleTexts(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const texts: string[] = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const text = (walker.currentNode.textContent ?? '').replace(/\s+/g, ' ').trim();
+      const element = walker.currentNode.parentElement;
+      if (!text || !element || element.closest('script, style, title, desc, option, [role="tooltip"], [class*="srOnly"]')) continue;
+      if (element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) texts.push(text);
+    }
+    return texts;
+  });
+}
+
+/**
+ * Textes déjà acceptés par Quentin où une valeur reste au milieu de mots. En ajouter un ici est un choix
+ * à dire dans la PR ; d'abord essayer icône, valeur, unité, et le détail au survol (InfoTip).
+ */
+const ACCEPTED_VALUES_IN_WORDS = ['Face aux pilotes de mon niveau', ' depuis le ', ' à copier vers ', 'Copie · '];
+
 /** Contrôles de mise en page valables pour toute page de l'appli. */
 export async function layoutProblems(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
+  return page.evaluate((acceptedValuesInWords) => {
     const problems: string[] = [];
     const describe = (element: Element) =>
       `<${element.tagName.toLowerCase()}> « ${(element.textContent ?? '').trim().slice(0, 40)} »`;
@@ -68,6 +91,18 @@ export async function layoutProblems(page: Page): Promise<string[]> {
         problems.push(`texte coupé : ${describe(element)}`);
       }
     }
+    // Une information ne s'affiche pas en phrase : une valeur et son unité ne se lisent pas au milieu de mots
+    // (« Vent annoncé 18 km/h du nord-ouest », refusé le 22/12). Icône, valeur, unité ; le reste au survol.
+    const valueWithUnit = /[+\-\u2212]?\d+(?:[.,]\d+)?\s?(?:km\/h|m\/s|°C|°|%|km|Go|s)(?![A-Za-zÀ-ÿ])/g;
+    for (const element of document.querySelectorAll('body *')) {
+      const ownText = [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim());
+      if (!ownText || hidden(element) || element.closest('h1, h2, h3, button, label, select, li, [role="dialog"], [role="tooltip"], [class*="srOnly"]')) continue;
+      const text = (element.textContent ?? '').replace(/\s+/g, ' ').trim();
+      const words = text.replace(valueWithUnit, ' ').match(/[A-Za-zÀ-ÿ]{2,}/g) ?? [];
+      if (text.search(valueWithUnit) >= 0 && words.length > 0 && !acceptedValuesInWords.some((accepted) => text.includes(accepted))) {
+        problems.push(`valeur écrite dans une phrase (icône + valeur + unité, détail au survol) : ${describe(element)}`);
+      }
+    }
     // Un libellé de carte, d'en-tête de tableau ou de chiffre tient sur une ligne.
     for (const element of document.querySelectorAll('h2, h3, th, [class*="label"]')) {
       if (hidden(element)) continue;
@@ -87,5 +122,5 @@ export async function layoutProblems(page: Page): Promise<string[]> {
       }
     }
     return problems;
-  });
+  }, ACCEPTED_VALUES_IN_WORDS);
 }

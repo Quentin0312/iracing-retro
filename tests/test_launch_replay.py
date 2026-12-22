@@ -45,7 +45,7 @@ def test_replay_le_plus_recent(tmp_path, monkeypatch):
     monkeypatch.setenv("IRETRO_REPLAY_DIR", str(tmp_path))
     old, new = tmp_path / "vieux.rpy", tmp_path / "recent.rpy"
     old.write_bytes(b""), new.write_bytes(b"")
-    t = time.time()
+    t = time.time()  # noqa: TID251
     os.utime(old, (t - 100, t - 100))
     assert lr.resolve_replay(None) == "recent.rpy"
     assert lr.resolve_replay(r"C:\x\course.rpy".replace("\\", "/")) == "course.rpy"

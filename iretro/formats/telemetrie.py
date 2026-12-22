@@ -3,15 +3,22 @@
 Écrits et relus par `iretro.telemetrie` (première version : clés en anglais,
 règle des nouveaux formats) :
   courses/<course>/telemetrie.json.gz   TELEMETRY  voies tirées des .ibt (session de course)
-  courses/<course>/pilotage.json        DRIVING    passages par virage, meilleur contre pire
+  courses/<course>/pilotage.json        DRIVING    passages par virage, techniques
 
-Versions : 1.0 = première version.
+Versions : 1.0 = première version ; 1.1 = voies de mouvement et de roues (télémétrie), techniques
+détectées (pilotage).
 """
 from __future__ import annotations
 
 from .core import Format
 
-TELEMETRY = Format(name="iretro.telemetrie", version="1.0", filename="telemetrie.json.gz",
+
+def _upgrade_driving(doc: dict) -> dict:
+    doc.setdefault("techniques", None)      # 1.0 : pas encore détectées (à recalculer), pas « aucune »
+    return doc
+
+
+TELEMETRY = Format(name="iretro.telemetrie", version="1.1", filename="telemetrie.json.gz",
                    page="format-telemetrie.md#telemetriejsongz--les-voies-de-la-session-de-course", compact=True)
-DRIVING = Format(name="iretro.pilotage", version="1.0", filename="pilotage.json",
-                 page="format-telemetrie.md#pilotagejson--virage-par-virage", compact=True)
+DRIVING = Format(name="iretro.pilotage", version="1.1", filename="pilotage.json",
+                 page="format-telemetrie.md#pilotagejson--virage-par-virage", compact=True, upgrade=_upgrade_driving)

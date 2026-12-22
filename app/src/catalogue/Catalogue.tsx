@@ -30,11 +30,11 @@ import {
   RaceCard,
   RaceCardGrid,
   Section,
-  SegmentedControl,
   Select,
   Stat,
   StatRow,
   TrackMap,
+  VideoMenu,
   VideoOverlay,
   VideoPlayer,
   Weather,
@@ -253,7 +253,7 @@ export function Catalogue() {
           moments={{ items: timelineItems, selected: moment, onSelect: (item) => setMoment(item.id) }}
           empty="Pas de résumé pour cette course."
           controls={
-            <SegmentedControl
+            <VideoMenu
               label="Vidéo"
               options={[
                 { id: 'summary', label: 'Résumé' },
