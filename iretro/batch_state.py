@@ -30,7 +30,7 @@ from pathlib import Path
 
 from .config import config
 from .filet import pid_vivant
-from .formats import BATCH_STATE, READ_FOR_S, REPLAY_ARCHIVE, FormatError, retry_while_locked
+from .formats import BATCH_STATE, REPLAY_ARCHIVE, FormatError, read_file
 
 # Résultat d'une étape (`etapes` de chaque replay)
 OK, FAILED, SKIPPED, MISSING = "ok", "echec", "ignoree", "module absent"
@@ -63,11 +63,11 @@ def load_state(where: str | Path) -> dict:
     ou n'est pas un état du lot : il n'est jamais écrasé."""
     path = BATCH_STATE.path(where)
     try:
-        text = retry_while_locked(lambda: path.read_text(encoding="utf-8-sig"), READ_FOR_S)
+        data = read_file(path)
     except FileNotFoundError:
         return empty_state()
     try:
-        doc = json.loads(text)
+        doc = json.loads(data.decode("utf-8-sig"))
     except ValueError:
         path.replace(path.with_suffix(f".illisible-{int(time.time())}.json"))
         return empty_state()

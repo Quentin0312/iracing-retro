@@ -5,6 +5,7 @@ on:
 jobs:
   repete:
     name: nature
+    strategy: {fail-fast: false, matrix: {cas: [tests, avec-fsync, sans-fsync]}}
     runs-on: windows-latest
     timeout-minutes: 15
     env: { PYTHONIOENCODING: utf-8 }
@@ -13,4 +14,5 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/setup-python@v6
         with: { python-version: "3.14", cache: pip, cache-dependency-path: requirements*.txt }
-      - run: python .github/essai/repete.py
+      - run: pip install -r requirements.txt -r requirements-dev.txt pytest-repeat
+      - run: python .github/essai/repete.py ${{ matrix.cas }}

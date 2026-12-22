@@ -215,6 +215,21 @@ def test_fichier_en_cours_de_remplacement_n_est_pas_pris_pour_absent(tmp_path, m
     assert read_json(tmp_path / "a.json") is None
 
 
+def test_fichier_absent_un_instant_pendant_son_remplacement(tmp_path, monkeypatch):
+    """Sous Windows, le fichier remplacé peut paraître absent un instant : son provisoire le trahit."""
+    cible, provisoire = tmp_path / "a.json", tmp_path / "a.json.0123456789ab.part"
+    provisoire.write_bytes(b'{"a": 1}')
+    monkeypatch.setattr(core.time, "sleep", lambda s: provisoire.exists() and provisoire.replace(cible))
+    assert read_json(cible) == {"a": 1}
+
+
+def test_fichier_vraiment_absent_rendu_sans_attendre(tmp_path, monkeypatch):
+    (tmp_path / "autre.json.0123456789ab.part").write_bytes(b"{}")
+    monkeypatch.setattr(core.time, "sleep", lambda s: pytest.fail("attente inutile"))
+    assert read_json(tmp_path / "a.json") is None
+    assert read_json(tmp_path / "dossier" / "a.json") is None
+
+
 def test_lectures_pendant_des_ecritures(tmp_path):
     cible = tmp_path / "state.json"
     write_json(cible, {"i": -1})

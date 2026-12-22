@@ -26,6 +26,7 @@ Bibliothèque standard seulement : tourne sous Windows et Linux.
 from __future__ import annotations
 
 import copy
+import glob
 import gzip
 import json
 import os
@@ -55,22 +56,40 @@ class FormatError(ValueError):
 # et refuse de remplacer un fichier en cours de lecture. Cela dure quelques millisecondes : on réessaie
 # souvent, à intervalles courts et tirés au hasard. Peu d'essais de plus en plus espacés ne suffisent
 # pas : chacun peut retomber sur l'accès d'un autre (mesuré en CI : jusqu'à un essai sur quatre refusé).
+# Plus rarement, le fichier remplacé paraît même absent un instant ; son provisoire .part est alors là.
 REPLACE_FOR_S = 5.0          # pire attente mesurée : 0,2 s, huit programmes écrivant sans arrêt
 READ_FOR_S = 2.0             # l'appli attend la réponse
 RETRY_PAUSE_S = 0.05         # au plus, entre deux essais
 
 
-def retry_while_locked(action: Callable[[], Any], for_s: float) -> Any:
-    """Résultat de `action`, retentée pendant `for_s` secondes au plus tant qu'elle lève
-    PermissionError ; la dernière erreur remonte."""
+def _is_locked(error: OSError) -> bool:
+    return isinstance(error, PermissionError)
+
+
+def _retry(action: Callable[[], Any], for_s: float, locked: Callable[[OSError], bool] = _is_locked) -> Any:
+    """Résultat de `action`, retentée pendant `for_s` secondes au plus tant que `locked` reconnaît
+    dans son erreur un fichier occupé ; la dernière erreur remonte."""
     deadline = time.monotonic() + for_s
     while True:
         try:
             return action()
-        except PermissionError:
-            if time.monotonic() >= deadline:
+        except OSError as e:
+            if not locked(e) or time.monotonic() >= deadline:
                 raise
         time.sleep(random.uniform(0.001, RETRY_PAUSE_S))
+
+
+def read_file(path: str | Path) -> bytes:
+    """Contenu d'un fichier, relu tant qu'une écriture est en train de le remplacer. OSError s'il
+    reste inaccessible, FileNotFoundError (sans attendre) s'il n'existe pas."""
+    path = Path(path)
+
+    def locked(error: OSError) -> bool:
+        if isinstance(error, FileNotFoundError):      # absent, ou en train d'être remplacé ?
+            return any(path.parent.glob(f"{glob.escape(path.name)}.*.part")) or os.path.exists(path)
+        return _is_locked(error)
+
+    return _retry(path.read_bytes, READ_FOR_S, locked)
 
 
 # ---------------------------------------------------------------- fichiers JSON
@@ -82,7 +101,7 @@ def read_json(path: str | Path) -> Any | None:
     Un fichier que l'on remplace à cet instant est relu, pas pris pour absent."""
     path = Path(path)
     try:
-        data = retry_while_locked(path.read_bytes, READ_FOR_S)
+        data = read_file(path)
         if path.name.endswith(".gz"):
             data = gzip.decompress(data)
         return json.loads(data.decode("utf-8-sig"))
@@ -105,7 +124,7 @@ _PART_NAME = re.compile(r".+\.[0-9a-f]{12}\.part")     # nom donné par write_by
 
 def replace_file(src: str | Path, dst: str | Path) -> None:
     """os.replace, retenté tant que Windows le refuse parce qu'un des fichiers est ouvert ailleurs."""
-    retry_while_locked(lambda: os.replace(src, dst), REPLACE_FOR_S)
+    _retry(lambda: os.replace(src, dst), REPLACE_FOR_S)
 
 
 def write_bytes_atomic(path: str | Path, data: bytes) -> Path:
