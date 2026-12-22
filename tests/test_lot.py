@@ -48,8 +48,8 @@ def test_statut_final():
 
 def test_commande_retro():
     cmd = lot.commande_retro("x.rpy", True, "Chase", None)
-    assert cmd[1:] == ["-m", "iretro.retro", "x.rpy", "--reprendre", "--sans-montage", "--course-entiere", "--camera-course", "Chase"]
-    assert "--course-entiere" not in lot.commande_retro("x.rpy", False, "Chase", 40)
+    assert cmd[1:] == ["-m", "iretro.retro", "x.rpy", "--reprendre", "--sans-montage", "--camera-course", "Chase"]
+    assert "--sans-capture" in lot.commande_retro("x.rpy", False, "Chase", 40)
     assert lot.commande_retro("x.rpy", False, "Chase", 40)[-2:] == ["--score-min", "40"]
 
 
@@ -274,10 +274,11 @@ def test_essai_court():
 
 
 def test_temps_frais_ignore_la_valeur_d_avant_le_saut():
+    from iretro.scan_replay import attendre_temps_frais
     # 491 (périmé) puis la lecture repart de 0 s
     lectures = iter([491.0, 491.0, 0.0, 0.0, 0.016, 0.033, 0.05, 0.066])
     horloge = iter(range(1000))
-    t = ce.attendre_temps_frais(lambda: next(lectures), horloge=lambda: next(horloge), dormir=lambda s: None)
+    t = attendre_temps_frais(lambda: next(lectures), horloge=lambda: next(horloge), dormir=lambda s: None)
     assert t == 0.033
 
 
@@ -395,20 +396,16 @@ def test_capture_coupee_est_un_echec_sauf_en_essai():
     assert not ce.capture_ratee(coupee, essai=True)
 
 
-def test_compressee_corrompue_n_est_ni_reprise_ni_ecrasee(tmp_path):
+def test_compressee_corrompue_n_est_ni_reprise_ni_ecrasee(tmp_path, monkeypatch):
     from iretro import compression as co
 
     class Outils:
         ffmpeg = "ffmpeg"
 
-        def sonder(self, p):
-            if p.name.endswith("-hevc.mp4"):
-                raise RuntimeError("illisible")
-            return {"duree": 10.0}
-
         def lancer(self, args, **k):
             Path(args[-1]).write_bytes(b"y")
 
+    monkeypatch.setattr(co, "defaut_copie", lambda o, s, c, say: "illisible" if c.read_bytes() == b"corrompu" else None)
     src = tmp_path / "course_entiere.mp4"
     src.write_bytes(b"x")
     (tmp_path / "course_entiere-hevc.mp4").write_bytes(b"corrompu")
@@ -418,11 +415,8 @@ def test_compressee_corrompue_n_est_ni_reprise_ni_ecrasee(tmp_path):
 
 
 class OutilsFactices:
-    """Compression sans ffmpeg : toute vidéo dure 10 s."""
+    """Compression sans ffmpeg (la relecture des copies est essayée dans test_compression.py)."""
     ffmpeg = "ffmpeg"
-
-    def sonder(self, p):
-        return {"duree": 10.0}
 
     def lancer(self, args, **k):
         Path(args[-1]).write_bytes(b"hevc")
@@ -431,6 +425,7 @@ class OutilsFactices:
 def _course_a_compresser(tmp_path, monkeypatch):
     from iretro import compression as co
     monkeypatch.setattr(co, "_nvenc_hevc", lambda ffmpeg: False)
+    monkeypatch.setattr(co, "defaut_copie", lambda *a: None)
     d = tmp_path / "courses" / "c"
     d.mkdir(parents=True)
     (d / "course_entiere.mp4").write_bytes(b"originale")
@@ -837,13 +832,14 @@ def test_etat_inaccessible_un_instant_n_est_pas_mis_de_cote(tmp_path, monkeypatc
     """Antivirus ou fichier ouvert ailleurs : l'erreur remonte, le bon fichier n'est jamais écarté."""
     f = tmp_path / "etat.json"
     batch_state.save_state(f, batch_state.reset_entries(["a.rpy"]))
-    lire = Path.read_text
+    lire = Path.read_bytes
 
-    def verrouille(self, *a, **k):
+    def verrouille(self):
         if self.name == "etat.json":
             raise PermissionError("fichier ouvert ailleurs")
-        return lire(self, *a, **k)
-    monkeypatch.setattr(Path, "read_text", verrouille)
+        return lire(self)
+    monkeypatch.setattr(Path, "read_bytes", verrouille)
+    monkeypatch.setattr("iretro.formats.core.READ_FOR_S", 0.05)
     with pytest.raises(OSError):
         batch_state.load_state(tmp_path)
     monkeypatch.undo()

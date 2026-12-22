@@ -30,6 +30,8 @@ import glob
 import gzip
 import json
 import os
+import random
+import re
 import time
 import uuid
 import zlib
@@ -49,18 +51,82 @@ class FormatError(ValueError):
     """Fichier lisible mais d'un autre format, ou d'une version que l'outil ne sait pas lire."""
 
 
+# ---------------------------------------------------------------- fichiers occupés (Windows)
+# Pendant qu'un programme remplace un fichier, Windows refuse aux autres de le lire ou de le remplacer,
+# et refuse de remplacer un fichier en cours de lecture. Cela dure quelques millisecondes : on réessaie
+# souvent, à intervalles courts et tirés au hasard. Peu d'essais de plus en plus espacés ne suffisent
+# pas : chacun peut retomber sur l'accès d'un autre (mesuré en CI : jusqu'à un essai sur quatre refusé).
+# Plus rarement, le fichier remplacé paraît même absent un instant ; son provisoire .part est alors là.
+REPLACE_FOR_S = 5.0          # pire attente mesurée : 0,2 s, huit programmes écrivant sans arrêt
+READ_FOR_S = 2.0             # l'appli attend la réponse
+RETRY_PAUSE_S = 0.05         # au plus, entre deux essais
+
+
+def _is_locked(error: OSError) -> bool:
+    return isinstance(error, PermissionError)
+
+
+def retry_while_locked(action: Callable[[], Any], for_s: float, locked: Callable[[OSError], bool] = _is_locked) -> Any:
+    """Résultat de `action`, retentée pendant `for_s` secondes au plus tant que `locked` reconnaît
+    dans son erreur un fichier occupé ; la dernière erreur remonte."""
+    deadline = time.monotonic() + for_s
+    while True:
+        try:
+            return action()
+        except OSError as e:
+            if not locked(e) or time.monotonic() >= deadline:
+                raise
+        time.sleep(random.uniform(0.001, RETRY_PAUSE_S))
+
+
+def _being_written(path: Path) -> bool:
+    """Une écriture de ce fichier est-elle en cours ? Un provisoire ancien vient d'une écriture morte."""
+    for part in path.parent.glob(f"{glob.escape(path.name)}.*.part"):
+        try:
+            if time.time() - part.stat().st_mtime < 2 * REPLACE_FOR_S:
+                return True
+        except OSError:            # il vient de prendre sa place
+            pass
+    return False
+
+
+def file_exists(path: str | Path) -> bool:
+    """Le fichier existe-t-il ? Celui qu'une écriture est en train de remplacer existe, même s'il paraît
+    absent un instant."""
+    path, deadline = Path(path), time.monotonic() + READ_FOR_S
+    while not os.path.isfile(path):
+        if not _being_written(path) or time.monotonic() >= deadline:
+            return os.path.isfile(path)          # il vient peut-être d'arriver
+        time.sleep(random.uniform(0.001, RETRY_PAUSE_S))
+    return True
+
+
+def read_file(path: str | Path) -> bytes:
+    """Contenu d'un fichier, relu tant qu'une écriture est en train de le remplacer. OSError s'il
+    reste inaccessible, FileNotFoundError (sans attendre) s'il n'existe pas."""
+    path = Path(path)
+
+    def locked(error: OSError) -> bool:
+        if isinstance(error, FileNotFoundError):      # absent, ou en train d'être remplacé ?
+            return _being_written(path) or os.path.exists(path)
+        return _is_locked(error)
+
+    return retry_while_locked(path.read_bytes, READ_FOR_S, locked)
+
+
 # ---------------------------------------------------------------- fichiers JSON
 
 def read_json(path: str | Path) -> Any | None:
     """Contenu d'un fichier JSON (compressé en gzip si son nom finit par .gz) ;
     None s'il est absent, illisible, tronqué ou abîmé. Ne lève jamais.
-    Un BOM UTF-8 en tête (fichier corrigé à la main dans le Bloc-notes) est accepté."""
+    Un BOM UTF-8 en tête (fichier corrigé à la main dans le Bloc-notes) est accepté.
+    Un fichier que l'on remplace à cet instant est relu, pas pris pour absent."""
     path = Path(path)
     try:
+        data = read_file(path)
         if path.name.endswith(".gz"):
-            with gzip.open(path, "rt", encoding="utf-8-sig") as f:
-                return json.load(f)
-        return json.loads(path.read_text(encoding="utf-8-sig"))
+            data = gzip.decompress(data)
+        return json.loads(data.decode("utf-8-sig"))
     except (OSError, ValueError, EOFError, zlib.error):
         return None
 
@@ -72,10 +138,20 @@ def dumps(obj, compact: bool = False) -> bytes:
     return json.dumps(json_safe(obj), ensure_ascii=False, **kw).encode("utf-8")
 
 
-# Attentes entre deux tentatives de remplacement (environ 1,5 s en tout). Sous Windows, il est
-# refusé tant qu'un autre programme tient le fichier ouvert (l'appli relit l'état du lot, antivirus).
-REPLACE_DELAYS_S = (0.02, 0.05, 0.1, 0.2, 0.4, 0.8)
 STALE_PART_S = 3600          # un provisoire plus vieux que ça vient d'une écriture morte
+
+
+_PART_NAME = re.compile(r".+\.[0-9a-f]{12}\.part")     # nom donné par write_bytes_atomic
+
+
+def replace_file(src: str | Path, dst: str | Path) -> None:
+    """os.replace, retenté tant que Windows le refuse parce qu'un des fichiers est ouvert ailleurs."""
+    retry_while_locked(lambda: os.replace(src, dst), REPLACE_FOR_S)
+
+
+def remove_file(path: str | Path) -> None:
+    """Efface un fichier (absent : rien à faire), retenté comme replace_file."""
+    retry_while_locked(lambda: Path(path).unlink(missing_ok=True), REPLACE_FOR_S)
 
 
 def write_bytes_atomic(path: str | Path, data: bytes) -> Path:
@@ -90,26 +166,20 @@ def write_bytes_atomic(path: str | Path, data: bytes) -> Path:
             out.write(data)
             out.flush()
             os.fsync(out.fileno())     # sur le disque avant de remplacer : PC éteint, pas de fichier vide
-        for delay in REPLACE_DELAYS_S:
-            try:
-                os.replace(tmp, path)
-                break
-            except PermissionError:
-                time.sleep(delay)
-        else:
-            os.replace(tmp, path)      # dernier essai : son erreur remonte
+        replace_file(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)    # raté ou interrompu : rien ne traîne
-    _remove_stale_parts(path)
+    _remove_stale_parts(path.parent)
     return path
 
 
-def _remove_stale_parts(path: Path) -> None:
-    """Efface les provisoires qu'un PC éteint en pleine écriture a laissés à côté de `path`.
-    Les récents sont gardés : une autre écriture peut être en cours."""
-    for part in path.parent.glob(f"{glob.escape(path.name)}*.part"):
+def _remove_stale_parts(folder: Path) -> None:
+    """Efface les provisoires qu'un PC éteint en pleine écriture a laissés dans ce dossier, quel que
+    soit leur fichier (certains ne s'écrivent qu'une fois). Seulement ceux de write_bytes_atomic, et
+    jamais les récents : une autre écriture peut être en cours."""
+    for part in folder.glob("*.part"):
         try:
-            if time.time() - part.stat().st_mtime > STALE_PART_S:
+            if _PART_NAME.fullmatch(part.name) and time.time() - part.stat().st_mtime > STALE_PART_S:
                 part.unlink()
         except OSError:
             pass

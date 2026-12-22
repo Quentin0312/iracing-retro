@@ -1,7 +1,7 @@
 """Caméras d'iRacing : rôles de caméra, groupes iRacing et règle « jamais de TV ».
 
 Seul endroit de la règle des caméras, lu par la détection des moments forts (`highlights`, qui
-choisit un rôle par instant) et par la capture (`capture_clips`, `course_entiere`, `scan_replay`,
+choisit un rôle par instant) et par la capture (`course_entiere`, `scan_replay`,
 `synchro`, qui filment). La capture n'a ainsi pas à charger la détection pour savoir quelle caméra
 est permise. Portable : aucun import d'iRacing ni de Windows (la liste des groupes d'un replay se lit
 par `common.camera_groups`).

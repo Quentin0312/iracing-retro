@@ -2,11 +2,10 @@
 
 La capture native d'iRacing démarre avec un retard variable (de quelques dizaines
 de ms à plus d'une seconde, essais du 19/12) que le SDK ne signale pas. Pour savoir
-à quel instant correspond la première image, on change de caméra à un instant
-connu (horloge du PC et temps de session) juste après le début de la capture, puis
-on retrouve cette coupe dans la vidéo. On en déduit :
-- le temps de session de la première image (pour caler les moments forts) ;
-- la position du son enregistré à part (pour le recaler sur l'image).
+à quel instant correspond la première image, on change de caméra à des instants
+connus (temps de session), puis on retrouve ces coupes dans la vidéo : on en déduit
+le temps de session de la première image. Le son, enregistré à part à l'horloge du PC,
+suit par l'écart relevé entre les deux horloges (`EcartHorloges`).
 
 Brique indépendante : ffmpeg seulement.
 """
@@ -14,6 +13,7 @@ from __future__ import annotations
 
 import os
 import re
+import statistics
 import subprocess
 from pathlib import Path
 
@@ -85,13 +85,6 @@ def choisir_coupe(scores: list[tuple[float, float]], seuil: float = 0.12,
     return t
 
 
-def trouver_coupe(video: Path, apres_ordre_s: float, retard_max_s: float = 1.6) -> float | None:
-    """La coupe faite `apres_ordre_s` secondes après l'ordre de capture : dans la vidéo,
-    elle tombe entre apres_ordre_s - retard_max_s et apres_ordre_s."""
-    fen = (max(0.0, apres_ordre_s - retard_max_s), apres_ordre_s)
-    return choisir_coupe(scores_de_coupe(video, apres_ordre_s + 1.0), fenetre=fen)
-
-
 # Coupe Chase / Chase reculée (changement de caméra de la course entière) : même axe, même
 # décor, seule la taille de la voiture change ; le score de scène, global à l'image, reste
 # faible. Mesuré le 20/12 sur 17 coupes : 0,06 à 0,15 (médiane 0,10), bruit autour de 0,014 à
@@ -126,3 +119,37 @@ def camera_repere(plan_camera: str, groupes: list[str]) -> str | None:
         if o in noms and o != p:
             return noms[o]
     return None
+
+
+class EcartHorloges:
+    """Écart entre l'horloge du PC (perf_counter, celle du son enregistré) et le temps de session du
+    replay (celle de l'image et des données), relevé pendant toute la capture. Il change si le
+    simulateur se fige un instant ; le début, où il se fige en lançant la capture, est écarté."""
+
+    PAS_S = 1.0            # un relevé par seconde suffit
+    DEBUT_ECARTE_S = 10.0  # le temps que le lancement de la capture soit absorbé
+
+    def __init__(self):
+        self.releves: list[tuple[float, float]] = []      # (horloge du PC, écart)
+
+    def noter(self, pc_s: float, session_s: float) -> None:
+        if not self.releves or pc_s - self.releves[-1][0] >= self.PAS_S:
+            self.releves.append((pc_s, pc_s - session_s))
+
+    def _stables(self) -> list[float]:
+        fin = [e for t, e in self.releves if t - self.releves[0][0] >= self.DEBUT_ECARTE_S]
+        return fin or [e for _, e in self.releves[-3:]]
+
+    def ecart(self) -> float | None:
+        """L'écart médian ; None sans relevé."""
+        return statistics.median(self._stables()) if self.releves else None
+
+    def derive(self) -> float:
+        """Le plus grand écart au médian, hors relevés isolés (une lecture en retard) : au-delà de
+        quelques centièmes, le replay s'est figé en cours de route."""
+        e = sorted(self._stables())
+        if not e:
+            return 0.0
+        n = len(e) // 50                                   # 2 % de chaque côté
+        m = statistics.median(e)
+        return max(e[len(e) - 1 - n] - m, m - e[n])

@@ -41,12 +41,13 @@ import re
 import sys
 import threading
 import time
+import traceback
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from . import analyses_actions, analyses_view, data_move, moments_view, race_view, settings_view, week_view
+from . import analyses_actions, analyses_view, batch_state, data_move, moments_view, race_view, settings_view, week_view
 from .config import REPO_DIR, ErreurConfig, config
 from .formats import INDEX, FormatError, dumps
 from .version import app_version, code_version
@@ -68,10 +69,11 @@ LOOPBACK = re.compile(r"^https?://(127\.0\.0\.1|localhost)(:\d+)?$")
 MAX_BODY = 4096
 
 
-def _replay_files() -> list[tuple[str, float]]:
-    """Les replays d'iRacing : (nom, date de modification) ; vide si le dossier n'existe pas (Linux)."""
+def _replay_files(root: Path) -> list[tuple[str, float]]:
+    """Les replays d'iRacing : (nom de course, date de modification) ; vide si le dossier n'existe pas (Linux)."""
     from .launch_replay import list_replays
-    return [(p.name, p.stat().st_mtime) for p in list_replays()]
+    named = batch_state.identify(list_replays(), batch_state.load_state(root / "lot"), root)
+    return [(name, f.stat().st_mtime) for name, f in named.items()]
 
 
 class _Cache:
@@ -100,18 +102,23 @@ class Handler(BaseHTTPRequestHandler):
     mover: data_move.Mover = data_move.Mover()   # remplacé par make_server, un par serveur
     dist: Path = APP_DIST
     cache = _Cache()
+    _answered = False   # la réponse à la demande en cours a commencé
     # Ce que la page Analyses utilise ; remplacés par les tests pour ne rien lancer.
-    list_replays = staticmethod(lambda: _replay_files())
+    list_replays = None   # None : ceux du dossier d'iRacing (_replay_files)
     spawn = staticmethod(analyses_actions.spawn)
     apply_schedule = None
     runnable = None   # None : seul Windows lance une analyse
     sim_open = None   # None : iRacing est-il ouvert ? (analyses_actions.iracing_open)
+
+    def _replays(self) -> list[tuple[str, float]]:
+        return self.list_replays() if self.list_replays else _replay_files(self.root)
 
     def log_message(self, format, *args):  # noqa: A002 - signature imposée
         pass  # pas de bruit dans la console à chaque vidéo demandée
 
     # ---------------------------------------------------------------- réponses
     def _headers(self, status: int, content_type: str, length: int, extra: dict | None = None):
+        self._answered = True
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(length))
@@ -128,11 +135,32 @@ class Handler(BaseHTTPRequestHandler):
     def _error(self, status: int, message: str):
         self._json({"error": message}, status)
 
+    def _unexpected(self):
+        """Une erreur que rien n'a prévue (données d'une course abîmées, par exemple) : le détail va au journal
+        et l'appli reçoit une réponse. Sans elle, la connexion se couperait et l'appli croirait le serveur arrêté."""
+        try:
+            print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {self.command} {self.path}", file=sys.stderr)
+            traceback.print_exc()
+        except (OSError, ValueError):   # le journal est sur le disque des données : plein ou débranché, on répond quand même
+            pass
+        if self._answered:   # réponse déjà commencée (une vidéo) : la couper, sans en écrire une autre dedans
+            self.close_connection = True
+            return
+        message = "L'action a échoué." if self.command == "POST" else "Données illisibles."
+        body = dumps({"error": message}, compact=True)
+        try:   # « close » annoncé : l'appli ne réutilise pas une connexion dont la demande n'a peut-être pas été lue en entier
+            self._headers(500, "application/json; charset=utf-8", len(body), {"Cache-Control": "no-store", "Connection": "close"})
+            if self.command != "HEAD":
+                self.wfile.write(body)
+        except ConnectionError:
+            pass
+
     # ---------------------------------------------------------------- routes
     def do_HEAD(self):  # noqa: N802
         self.do_GET()
 
     def do_GET(self):  # noqa: N802
+        self._answered = False   # la connexion gardée ouverte resert pour plusieurs demandes
         path = unquote(urlsplit(self.path).path)
         if not self._local_host():
             return self._error(403, "adresse refusée")
@@ -168,8 +196,10 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/api/"):
                 return self._error(404, "adresse inconnue")
             return self._static(path)
-        except (BrokenPipeError, ConnectionResetError):
+        except ConnectionError:
             pass  # le lecteur vidéo a coupé la connexion (on a avancé dans la vidéo) : normal
+        except Exception:
+            self._unexpected()
 
     # L'interface est servie par le serveur lui-même (ou relayée par Vite en développement) : aucune
     # autre page n'a à le lire. Pas d'en-tête CORS, donc un site ouvert dans un navigateur ne peut
@@ -191,6 +221,7 @@ class Handler(BaseHTTPRequestHandler):
                                              "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "600"})
 
     def do_POST(self):  # noqa: N802
+        self._answered = False
         path = unquote(urlsplit(self.path).path)
         try:
             if not self._allowed() or "application/json" not in (self.headers.get("Content-Type") or ""):
@@ -211,7 +242,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._error(409, "Tes données sont en cours de déplacement.")
             try:
                 if path == "/api/analyses/run":
-                    return self._json(analyses_actions.run(self.root, body, replays=self.list_replays(), spawn=self.spawn,
+                    return self._json(analyses_actions.run(self.root, body, replays=self._replays(), spawn=self.spawn,
                                                            runnable=self.runnable, sim_open=self.sim_open))
                 if path == "/api/analyses/stop":
                     return self._json(analyses_actions.stop(self.root))
@@ -249,11 +280,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(404, "adresse inconnue")
         except ErreurConfig as e:
             return self._error(422, f"Réglages illisibles : {e}")
-        except (BrokenPipeError, ConnectionResetError):
+        except ConnectionError:
             pass
+        except Exception:
+            self._unexpected()
 
     def _analyses(self) -> dict:
-        return analyses_view.build(self.root, replays=self.list_replays(), moving=self.mover.active,
+        return analyses_view.build(self.root, replays=self._replays(), moving=self.mover.active,
                                    can_run=analyses_actions.can_run() if self.runnable is None else self.runnable)
 
     def _settings_view(self) -> dict:

@@ -1,8 +1,12 @@
 """Le serveur démarré et arrêté par la fenêtre de l'appli (docs/installation.md, section 2)."""
+import http.client
 import json
 import threading
 
+import pytest
+
 from iretro import server
+from iretro.formats import COURSE, EVENTS, write_json
 
 
 def test_port_pris_un_autre_libre_si_demande(tmp_path):
@@ -113,3 +117,61 @@ def test_connexion_abandonnee_hors_du_journal(capsys):
     assert erreur(ConnectionResetError()) == ""
     assert erreur(BrokenPipeError()) == ""
     assert "ValueError" in erreur(ValueError("vraie erreur"))
+
+
+# ---------------------------------------------------------------- données abîmées
+
+@pytest.fixture()
+def abimee(tmp_path):
+    """Un serveur sur une course au bon format, mais au contenu abîmé (`voitures` n'est pas une liste)."""
+    folder = tmp_path / "courses" / "abimee"
+    folder.mkdir(parents=True)
+    write_json(COURSE.path(folder), {"format": COURSE.name, "version": COURSE.version, "id": "abimee", "voitures": 3})
+    write_json(EVENTS.path(folder), {"format": EVENTS.name, "version": EVENTS.version, "events": 3})
+    (tmp_path / "videos").mkdir()
+    (tmp_path / "videos" / "x.mp4").write_bytes(b"v" * 100)
+    srv = server.make_server(tmp_path, 0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=10)
+    srv.shutdown()
+    srv.server_close()
+
+
+def demander(connexion, methode: str, adresse: str, corps: dict | None = None) -> tuple[int, dict]:
+    connexion.request(methode, adresse, json.dumps(corps) if corps is not None else None, {"Content-Type": "application/json"})
+    reponse = connexion.getresponse()
+    return reponse.status, json.loads(reponse.read())
+
+
+@pytest.mark.parametrize("methode, adresse, corps", [
+    ("GET", "/api/races/abimee", None),
+    ("GET", "/api/moments", None),
+    ("POST", "/api/moments/favorite", {"id": "abimee/e01", "favorite": True}),
+])
+def test_donnees_abimees_repondent_une_erreur_et_non_une_coupure(abimee, capsys, methode, adresse, corps):
+    statut, reponse = demander(abimee, methode, adresse, corps)
+    assert statut == 500 and reponse == {"error": "L'action a échoué." if methode == "POST" else "Données illisibles."}
+    assert "Traceback" in capsys.readouterr().err    # le détail est dans le journal
+    assert demander(abimee, "GET", "/api/races")[0] == 200   # le serveur continue
+
+
+def test_panne_en_pleine_video_coupe_sans_ecrire_dedans(abimee, monkeypatch):
+    """La réponse est commencée : une erreur JSON ajoutée au milieu passerait pour des octets de la vidéo."""
+    def lire(self, target, content_type):
+        self._headers(200, content_type, 100)
+        self.wfile.write(b"v" * 10)
+        raise RuntimeError("disque débranché")
+    monkeypatch.setattr(server.Handler, "_file", lire)
+    abimee.request("GET", "/media/videos/x.mp4")
+    with pytest.raises(http.client.IncompleteRead) as coupure:
+        abimee.getresponse().read()
+    assert coupure.value.partial == b"v" * 10
+
+
+def test_journal_impossible_a_ecrire_repond_quand_meme(abimee, monkeypatch):
+    class DisquePlein:
+        def write(self, _):
+            raise OSError(28, "plus de place")
+        flush = write
+    monkeypatch.setattr(server.sys, "stderr", DisquePlein())
+    assert demander(abimee, "GET", "/api/races/abimee")[0] == 500

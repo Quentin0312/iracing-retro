@@ -8,7 +8,7 @@ L'ancien dossier n'est vidé qu'une fois la copie contrôlée et le réglage cha
   nouveau disque), changement du réglage, puis suppression de l'ancien dossier.
 
 Une note (`deplacement.json`, à côté de config.toml) dit ce qui est en route. `recover()`, au démarrage
-du serveur, termine ou annule un déplacement coupé (appli fermée, courant coupé) :
+du serveur et du lot, termine ou annule un déplacement coupé (appli fermée, courant coupé) :
 
     copie pas finie                  la copie partielle est effacée, l'ancien dossier sert toujours
     renommé, réglage pas encore écrit   le réglage est écrit
@@ -33,6 +33,7 @@ from pathlib import Path
 
 from . import batch_state
 from .config import SETTINGS_DIR_NAME, ErreurConfig, config, write_setting
+from .formats import REPLACE_FOR_S, read_file, remove_file, retry_while_locked, write_bytes_atomic
 
 FOLDER_NAME = SETTINGS_DIR_NAME          # le dossier des données s'appelle toujours iRacingRetro
 NOTE_NAME = "deplacement.json"
@@ -40,7 +41,6 @@ BUSY_NAME = "deplacement.verrou"         # tenu par le processus qui déplace (o
 MARKER = ".copie-en-cours"               # dans le nouveau dossier tant que la copie n'est pas la bonne
 CHUNK = 8 << 20
 MARGIN_BYTES = 1 << 30                   # place gardée libre sur le nouveau disque
-RENAME_TRIES_S = 5.0                     # une vidéo qu'on vient de fermer peut rester ouverte un instant
 
 
 class MoveError(Exception):
@@ -100,9 +100,13 @@ def _same_disk(a: Path, b: Path) -> bool:
     return _existing(a).stat().st_dev == _existing(b).stat().st_dev
 
 
+def _open(path: Path, mode: str):
+    return retry_while_locked(lambda: open(path, mode), REPLACE_FOR_S)
+
+
 def _hash(path: Path, tick: Callable[[int], None]) -> str:
     h = hashlib.blake2b()
-    with open(path, "rb") as f:
+    with _open(path, "rb") as f:
         while chunk := f.read(CHUNK):
             h.update(chunk)
             tick(len(chunk))
@@ -113,14 +117,14 @@ def _copy(source: Path, target: Path, tick: Callable[[int], None]) -> str:
     """Copie un fichier jusque sur le disque ; rend l'empreinte de ce qui a été lu."""
     target.parent.mkdir(parents=True, exist_ok=True)
     h = hashlib.blake2b()
-    with open(source, "rb") as src, open(target, "wb") as dst:
+    with _open(source, "rb") as src, _open(target, "wb") as dst:
         while chunk := src.read(CHUNK):
             h.update(chunk)
             dst.write(chunk)
             tick(len(chunk))
         dst.flush()
         os.fsync(dst.fileno())
-    shutil.copystat(source, target)
+    retry_while_locked(lambda: shutil.copystat(source, target), REPLACE_FOR_S)
     return h.hexdigest()
 
 
@@ -134,14 +138,10 @@ def _prune(root: Path) -> None:
 
 
 def _rename_folder(source: Path, target: Path) -> None:
-    end = time.monotonic() + RENAME_TRIES_S
-    while True:
-        try:
-            return os.rename(source, target)
-        except PermissionError as e:         # Windows : un fichier du dossier est encore ouvert
-            if time.monotonic() >= end:
-                raise MoveError("Un fichier du dossier est ouvert dans un autre programme : ferme-le, puis recommence.") from e
-            time.sleep(0.25)
+    try:                                     # une vidéo qu'on vient de fermer peut rester ouverte un instant
+        retry_while_locked(lambda: os.rename(source, target), REPLACE_FOR_S)
+    except PermissionError as e:             # Windows : un fichier du dossier est encore ouvert
+        raise MoveError("Un fichier du dossier est ouvert dans un autre programme : ferme-le, puis recommence.") from e
 
 
 # ---------------------------------------------------------------- note de reprise
@@ -189,14 +189,9 @@ def _folder_id(folder: Path) -> int | None:
 
 
 def _write_note(plan: Plan, phase: str) -> None:
-    path = note_path()
-    tmp = path.with_suffix(".tmp")
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump({"phase": phase, "source": str(plan.source), "target": str(plan.target), "at_ns": time.time_ns(),
-                   "pid": os.getpid(), "folder_id": _folder_id(plan.source)}, f)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, path)
+    doc = {"phase": phase, "source": str(plan.source), "target": str(plan.target), "at_ns": time.time_ns(),
+           "pid": os.getpid(), "folder_id": _folder_id(plan.source)}
+    write_bytes_atomic(note_path(), json.dumps(doc).encode("utf-8"))
 
 
 def _switch(target: Path) -> None:
@@ -216,13 +211,13 @@ def _in_use(folder: Path) -> bool:
 def _empty_old(source: Path, target: Path, copied: Callable[[str, tuple[int, int]], bool]) -> list[str]:
     """Vide l'ancien dossier après le changement de réglage. Un fichier que `copied(chemin, (taille, date))`
     ne reconnaît pas (modifié ou ajouté depuis), ou absent du nouveau dossier, reste. Rend ce qui n'a pas été supprimé."""
-    left = []
+    left, end = [], time.monotonic() + REPLACE_FOR_S      # un seul délai pour tous les fichiers occupés
     for rel, stat in inventory(source).items():
         try:
             if not copied(rel, stat) or (target / rel).stat().st_size != stat[0]:
                 left.append(rel)
             else:
-                (source / rel).unlink()
+                retry_while_locked((source / rel).unlink, end - time.monotonic())
         except OSError:
             left.append(rel)
     return left
@@ -230,6 +225,10 @@ def _empty_old(source: Path, target: Path, copied: Callable[[str, tuple[int, int
 
 def _drop_copy(target: Path) -> None:
     """Efface une copie pas finie : seulement un dossier que ce module a créé (marqueur)."""
+    retry_while_locked(lambda: _try_drop_copy(target), REPLACE_FOR_S)
+
+
+def _try_drop_copy(target: Path) -> None:
     if (target / MARKER).is_file():
         for path in target.iterdir():   # le marqueur en dernier : une coupure ici se reprend aussi
             if path.name != MARKER:
@@ -249,7 +248,7 @@ def _drop_dead_lock(source: Path, pid: int) -> None:
 
 
 def recover(say: Callable[[str], None] = print) -> None:
-    """Termine ou annule un déplacement coupé. Appelé au démarrage du serveur, avant de lire les données."""
+    """Termine ou annule un déplacement coupé. Appelé au démarrage du serveur et du lot, avant de lire les données."""
     busy = None
     try:
         note = note_path()
@@ -259,7 +258,7 @@ def recover(say: Callable[[str], None] = print) -> None:
             busy = _Busy()
         except MoveError:
             return say("Déplacement en cours dans une autre fenêtre de l'appli : laissé tranquille.")
-        doc = json.loads(note.read_text(encoding="utf-8"))
+        doc = json.loads(read_file(note))
         source, target, at_ns = Path(doc["source"]), Path(doc["target"]), int(doc["at_ns"])
         if doc["phase"] == "rename":
             # Le renommage a eu lieu si le nouveau dossier est l'ancien (même numéro), ou si l'ancien n'existe
@@ -273,7 +272,7 @@ def recover(say: Callable[[str], None] = print) -> None:
             else:
                 _drop_dead_lock(source, doc["pid"])
         elif _in_use(target):
-            (target / MARKER).unlink(missing_ok=True)
+            remove_file(target / MARKER)
             if source.is_dir():
                 _empty_old(source, target, lambda rel, stat: stat[1] <= at_ns)
                 _drop_dead_lock(source, doc["pid"])
@@ -283,7 +282,7 @@ def recover(say: Callable[[str], None] = print) -> None:
             _drop_copy(target)
             _drop_dead_lock(source, doc["pid"])
             say(f"Déplacement interrompu, copie effacée ; les données sont toujours dans {source}")
-        note.unlink()
+        remove_file(note)
     except (OSError, ValueError, KeyError, TypeError, MoveError, ErreurConfig) as e:
         say(f"Reprise du déplacement impossible, nouvel essai au prochain démarrage : {e}")
     finally:
@@ -370,6 +369,11 @@ class Mover:
             except (MoveError, OSError):
                 lock.__exit__(None, None, None)
                 raise MoveError("Un déplacement est déjà en cours.") from None
+            if note_path().exists():         # l'écraser ferait oublier où sont les données
+                self._busy.release()
+                self._busy = None
+                lock.__exit__(None, None, None)
+                raise MoveError("Le déplacement précédent n'est pas terminé : redémarre l'appli, puis recommence.")
             self._cancel.clear()
             self.error, self._plan, self._phase = None, plan, "copy"
             self._done, self._total = 0, 2 * plan.size_bytes
@@ -416,25 +420,30 @@ class Mover:
     def _rename(self, plan: Plan, lock: batch_state.Lock) -> None:
         self._set("finish")
         self.release()
+        folder = plan.source                 # là où sont les données
         try:
             _write_note(plan, "rename")
             try:
                 if plan.target.exists():
                     plan.target.rmdir()      # vide, vérifié ; sous Windows il ne doit pas exister
                 _rename_folder(plan.source, plan.target)
+                folder = plan.target
             except BaseException:
-                note_path().unlink(missing_ok=True)
+                remove_file(note_path())
                 raise
             try:
                 _switch(plan.target)
             except BaseException:
-                os.rename(plan.target, plan.source)   # s'il échoue, la note reste : recover() finira
-                note_path().unlink(missing_ok=True)
-                raise
-            lock.f = plan.target / "lot" / batch_state.LOCK_NAME
-            note_path().unlink(missing_ok=True)
+                # Si le réglage ne se lit plus ou si le dossier ne revient pas, la note reste : recover() finira.
+                if not _in_use(plan.target):
+                    _rename_folder(plan.target, plan.source)
+                    folder = plan.source
+                    remove_file(note_path())
+                    raise
+            remove_file(note_path())
         finally:
-            self.attach(plan.target if _in_use(plan.target) else plan.source)
+            lock.f = folder / "lot" / batch_state.LOCK_NAME
+            self.attach(folder)
 
     def _copy_all(self, plan: Plan, lock: batch_state.Lock) -> str | None:
         """Copie, contrôle, bascule, puis vide l'ancien. Rend un avertissement si l'ancien n'a pas pu l'être."""
@@ -465,11 +474,11 @@ class Mover:
                 self._set("copy")
                 hashes = {}
                 for rel in todo:
-                    os.utime(lock.f)         # le verrou reste jeune, même si la copie dure des heures
+                    batch_state.touch_lock(lock.f)      # le verrou reste jeune, même si la copie dure des heures
                     hashes[rel] = _copy(source / rel, target / rel, tick)
                 self._set("check")
                 for rel in todo:
-                    os.utime(lock.f)
+                    batch_state.touch_lock(lock.f)
                     if _hash(target / rel, tick) != hashes[rel]:
                         raise MoveError(f"La copie de {rel} est abîmée : rien n'a été changé.")
                     copied[rel] = now[rel]
@@ -484,16 +493,16 @@ class Mover:
             try:
                 if not _in_use(target):
                     _drop_copy(target)
-                    note_path().unlink(missing_ok=True)
+                    remove_file(note_path())
             except (OSError, ErreurConfig):
                 pass                         # la note reste : recover() finira d'effacer la copie
             if released:
                 self.attach(source)
             raise
         self.attach(target)
-        (target / MARKER).unlink(missing_ok=True)
+        remove_file(target / MARKER)
         left = _empty_old(source, target, lambda rel, stat: copied.get(rel) == stat)
-        note_path().unlink(missing_ok=True)
+        remove_file(note_path())
         if not left:
             return None
         what = "un fichier reste" if len(left) == 1 else f"{len(left)} fichiers restent"

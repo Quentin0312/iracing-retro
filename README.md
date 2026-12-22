@@ -77,11 +77,11 @@ Le script démarre l'application iRacing si besoin, ouvre sa page Replays, trouv
 python -m iretro.retro "oulton_park8.rpy"
 ```
 
-Ouvre le replay, le lit en x16 pour extraire les données (`iretro.scan_replay`), calcule les événements de la course (`iretro.events`) et en choisit les moments forts (`iretro.highlights`), capture chaque clip avec la capture native d'iRacing (`iretro.capture_clips`) puis monte la vidéo dans `iRacingRetro\videos\<replay>.mp4`. Les données de travail vont dans `iRacingRetro\courses\<replay>\`. Ne rien toucher pendant que ça tourne.
+Ouvre le replay, le lit en x16 pour extraire les données (`iretro.scan_replay`), calcule les événements de la course (`iretro.events`) et en choisit les moments forts (`iretro.highlights`), filme la course une seule fois avec la capture native d'iRacing (`iretro.course_entiere`), découpe les moments dans cette vidéo puis monte la vidéo dans `iRacingRetro\videos\<replay>.mp4`. Les données de travail vont dans `iRacingRetro\courses\<replay>\`. Ne rien toucher pendant que ça tourne.
 
 Une fois la capture finie (ou en cas d'erreur), la chaîne referme iRacing elle-même, avant le montage. Elle ne ferme que ce qu'elle a ouvert : une application ou un simulateur déjà ouverts avant le lancement restent ouverts (c'est le cas avec `--deja-ouvert`), et rien n'est fermé si une voiture est en piste. `--garder-iracing` laisse tout ouvert.
 
-`--course-entiere` filme en plus toute la course avec une seule caméra qui suit ta voiture (Chase par défaut, `--camera-course` pour une autre), dans le même passage du simulateur. `--reprendre` saute ce qui est déjà fait (utile après un échec).
+`--sans-capture` ne filme pas (données et moments seulement). `--reprendre` saute ce qui est déjà fait (utile après un échec).
 
 ## Lot du soir
 
@@ -115,7 +115,7 @@ Avec un écran virtuel, iRacing s'ouvre en fenêtre sans bordure sur un écran i
 2. Régler un seul écran en 1920x1080 à 60 Hz dans `C:\VirtualDisplayDriver\vdd_settings.xml`, posé à droite de l'écran principal, sans en faire l'écran principal.
 3. Vérifier : `python -m iretro.ecran_capture` liste les écrans et celui qui servira.
 
-Ensuite `iretro.retro` s'en sert tout seul : juste avant d'ouvrir le simulateur, il garde une copie de `rendererDX11Monitor.ini` et `app.ini` (dans `iRacingRetro\etat\ini-origine\`), y règle le placement sur l'écran virtuel et la capture en 60 i/s (`IMAGES_PAR_S` dans `iretro/ecran_capture.py`), puis remet les fichiers d'origine une fois iRacing fermé. Si un traitement a été interrompu, la copie est remise au lancement suivant. Sans écran virtuel 16/9, rien n'est changé. `--ecran principal` force les réglages habituels.
+Ensuite `iretro.retro` s'en sert tout seul : juste avant d'ouvrir le simulateur, il garde une copie de `rendererDX11Monitor.ini` et `app.ini` (dans `iRacingRetro\etat\ini-origine\`), y règle le placement sur l'écran virtuel et la capture en 60 i/s (`IMAGES_PAR_S` dans `iretro/ecran_capture.py`), puis remet les fichiers d'origine une fois iRacing fermé. Si un traitement a été interrompu, la copie est remise au lancement suivant. La capture vidéo d'iRacing (`vidCaptureEnable`) est activée de la même façon, puis remise comme avant. Sans écran virtuel 16/9, c'est le seul réglage changé. `--ecran principal` force les réglages habituels.
 
 L'application iRacing (celle où l'on clique sur Launch) s'ouvre elle aussi directement sur l'écran virtuel : la position de sa fenêtre (`windowState` de `%APPDATA%\iracing-electron\config.json`) y est réglée avant son démarrage, puis le fichier est remis octet pour octet une fois l'appli fermée (gardien et RunOnce en filet, comme pour le son). En plus, une garde renvoie aussitôt sur l'écran virtuel toute fenêtre d'iRacing qui apparaîtrait ailleurs, et rend le premier plan à ta fenêtre. `python -m iretro.fenetres_ui` vérifie la garde sans iRacing ; `--remettre-appli` remet la position d'origine à la main.
 

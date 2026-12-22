@@ -20,7 +20,8 @@ from .analyse import ANALYSE, DECOUPAGE
 from .analyses import ANALYSIS_SETTINGS
 from .batch import BATCH_STATE, REPLAY_ARCHIVE
 from .capture import CLIP_CAPTURES, MONTAGE_PLAN, clip_captures
-from .core import DOCS_DIR, SCHEMAS_DIR, Format, FormatError, dumps, read_json, write_bytes_atomic, write_json
+from .core import (DOCS_DIR, REPLACE_FOR_S, SCHEMAS_DIR, Format, FormatError, dumps, file_exists, read_file, read_json,
+                   remove_file, replace_file, retry_while_locked, write_bytes_atomic, write_json)
 from .events import EVENTS
 from .favorites import FAVORITES
 from .full_race import COMPRESSED_SUFFIX, FULL_RACE, is_filmed, needs_compression, passage, segment_compressed, segment_at
@@ -38,8 +39,8 @@ ALL: tuple[Format, ...] = (TRACE, MOMENTS, FULL_RACE, IRACING_LAPS, EVENTS, COUR
                           CLIP_CAPTURES, MONTAGE_PLAN, FAVORITES)
 BY_NAME: dict[str, Format] = {f.name: f for f in ALL}
 
-__all__ = ["MY_FAULTS", "Format", "FormatError", "read_json", "write_json", "write_bytes_atomic", "dumps", "read_raw",
-           "DOCS_DIR", "SCHEMAS_DIR", "ALL", "BY_NAME",
+__all__ = ["MY_FAULTS", "Format", "FormatError", "file_exists", "read_file", "read_json", "remove_file", "retry_while_locked", "write_json", "write_bytes_atomic", "replace_file", "dumps", "read_raw",
+           "DOCS_DIR", "REPLACE_FOR_S", "SCHEMAS_DIR", "ALL", "BY_NAME",
            "TRACE", "MOMENTS", "FULL_RACE", "passage", "segment_at", "COMPRESSED_SUFFIX", "is_filmed", "needs_compression",
            "segment_compressed", "video_sources", "videos_covering", "BATCH_STATE", "REPLAY_ARCHIVE", "CLIP_CAPTURES", "MONTAGE_PLAN", "clip_captures", "IRACING_LAPS", "EVENTS", "COURSE", "POSITIONS", "CIRCUIT", "INDEX", "ANALYSE", "DECOUPAGE", "REFERENCE_GAP", "SEMAINE",
            "TELEMETRY", "DRIVING", "ANALYSIS_SETTINGS", "FAVORITES"]

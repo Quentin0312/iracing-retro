@@ -6,6 +6,8 @@ Lancer : python -m pytest tests
 import bisect
 import gzip
 import json
+import os
+import time
 import math
 
 import pytest
@@ -153,6 +155,19 @@ def test_index(demo):
     assert e["ecart_meilleur_tour_s"] == c["resultat"]["ecart_meilleur_tour_s"]
 
 
+def test_date_de_l_archive_pas_du_replay_qui_a_repris_son_nom(tmp_path):
+    folder, _ = make_course(tmp_path, score_min=80)
+    archive, autre = tmp_path / "replays" / "spa.rpy", tmp_path / "iracing" / "spa.rpy"
+    for f, jour in ((archive, 20), (autre, 22)):
+        f.parent.mkdir(exist_ok=True)
+        f.write_bytes(b"x")
+        t = time.mktime((2026, 12, jour, 20, 0, 0, 0, 0, -1))
+        os.utime(f, (t, t))
+    (folder / "replay.json").write_text(json.dumps({"version": 1, "replay": "spa.rpy", "replay_archive": "replays/spa.rpy",
+                                                    "origine": str(autre), "sha256": "ab", "taille": 3}))
+    assert course_data.extraire(folder, say=lambda *_: None)["date"] == "2026-12-20T20:00:00"
+
+
 def test_moments_retenus_et_clips_videos(tmp_path):
     folder, kept = make_course(tmp_path, score_min=80)
     (folder / "clips").mkdir()
@@ -173,7 +188,8 @@ def test_moments_retenus_et_clips_videos(tmp_path):
     assert ecartes, "les moments sous le seuil restent dans les données"
     assert all(m["clip"] for m in retenus) and all(m["id"].startswith("x") for m in ecartes)
     clip = c["clips"][0]
-    assert clip["fichier"] == f"courses/spa_course/clips/{first}.mp4" and clip["video_debut_s"] == 25.3
+    # filmée en entier : c'est elle qu'on montre, un ancien clip à part a pu être filmé en petite fenêtre
+    assert clip["fichier"] == "courses/spa_course/course_entiere.mp4" and clip["video_debut_s"] == 12.5
     # Prise unique : les clips non filmés à part sont découpés dans la course entière
     assert len(c["clips"]) > 1
     for cl in c["clips"][1:]:

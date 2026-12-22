@@ -41,7 +41,9 @@ Les `POST` ne viennent que de l'appli : contenu `application/json`, adresse de l
 et origine locale (ou fichier, pour Electron), sinon 403. Le serveur ne lance jamais iRacing lui-même : il démarre
 `python -m iretro.lot` (verrou, journal et état du lot du soir).
 
-Une erreur répond `{"error": "…"}` avec son code HTTP.
+Une erreur répond `{"error": "…"}` avec son code HTTP. Une panne imprévue (données d'une course
+abîmées) répond 500 de la même façon, détail dans le journal du serveur : l'appli dit que les données ne se
+lisent pas, et ne croit pas le serveur arrêté.
 
 ## Vue « Une course » (`iretro.race-view`)
 
@@ -95,7 +97,7 @@ choisi. Même disque : un renommage. Autre disque : place vérifiée (1 Go de ma
 chaque fichier copié (empreinte), changement du réglage `[dossiers] sorties`, puis seulement suppression
 de l'ancien dossier. Le verrou du lot est tenu pendant ce temps : aucune analyse ne démarre.
 
-Coupé en route (appli fermée, courant), le serveur termine ou annule au démarrage suivant, d'après la
+Coupé en route (appli fermée, courant), le serveur ou le lot termine ou annule au démarrage suivant, d'après la
 note `deplacement.json` posée à côté de `config.toml` ; `tests/test_data_move.py` coupe le processus à
 chaque opération sur les fichiers. Un second serveur lancé pendant une copie n'y touche pas : le
 processus qui déplace tient un verrou du système (`deplacement.verrou`). Seul instant où le réglage peut désigner un dossier absent : sur le
@@ -123,13 +125,13 @@ détecté : elle choisit parmi les événements d'`events.json` ([format-events.
 
 | `type` | Gardé |
 |---|---|
-| `overtake` | Un dépassement qui compte (`counted`) |
-| `avoidance` | Un incident évité, ou une voiture en perdition passée en évitant son incident |
-| `battle` | Une bataille avec un côte à côte, une place échangée ou dans le dernier tour, sans faute de ma part dans l'extrait ; pas celle qui finit par mon dépassement (ou dont l'extrait le montre), dite avec lui. Deux batailles face au même pilote à moins de 10 s n'en font qu'une. L'extrait : le plus long côte à côte, 5 s avant et après, sinon autour de l'instant fort |
-| `start` | Un départ qui me fait gagner des places (25 premières secondes) |
+| `overtake` | Un dépassement qui compte (`counted`), sauf si le même pilote me repasse avant la fin de l'extrait (c'est alors leur bataille) ou s'il a lieu pendant l'extrait d'un départ montré |
+| `avoidance` | Un incident évité, ou une voiture en perdition passée en évitant son incident, sans faute de ma part à ce moment-là (mordre l'herbe en gagnant la place n'en est pas une) ; un seul par accident ; `peak_s` : juste avant que je la passe, sinon quand j'arrive à sa hauteur |
+| `battle` | Une bataille avec un côte à côte, une place échangée ou mon attaque dans le dernier tour (un pilote resté derrière moi n'est jamais à l'image), sans faute de ma part dans l'extrait ; pas celle qui finit par mon dépassement (ou dont l'extrait le montre), dite avec lui. Deux batailles face au même pilote à moins de 10 s n'en font qu'une. L'extrait : le plus long côte à côte, 5 s avant et après, sinon autour de l'instant fort |
+| `start` | Un départ qui me fait gagner des places (25 s à partir des feux) |
 | `finish` | Une arrivée serrée |
 
-Jamais mes erreurs, sorties de piste ni incidents. Un moment qu'aucune vidéo du disque ne montre n'est pas listé.
+Jamais mes erreurs, sorties de piste ni incidents : un extrait s'arrête avant ma faute qui suit. Un moment qu'aucune vidéo du disque ne montre n'est pas listé.
 
 `highlight` : le petit plus, un seul, dans cet ordre : dernier tour ; au moins 2 places d'un coup ; au moins
 3 s côte à côte ; au moins 2 tours de bataille ; au moins 300 d'iRating de plus que moi. À l'arrivée : l'écart.

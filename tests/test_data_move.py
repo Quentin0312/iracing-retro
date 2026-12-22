@@ -2,6 +2,7 @@
 autre disque (simulé), refus, annulation, et coupure nette à chaque opération sur les fichiers."""
 import json
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -191,6 +192,117 @@ def test_reglage_pas_ecrit_sur_le_meme_disque_le_dossier_revient(place, monkeypa
     untouched(source, chosen)
 
 
+@pytest.mark.parametrize("same_disk", [True, False])
+def test_fichiers_occupes_un_instant(place, monkeypatch, same_disk):
+    """Sous Windows, un antivirus ou une lecture en cours refuse un accès pendant quelques millisecondes :
+    ici, chaque opération est refusée la première fois, et le déplacement va quand même au bout."""
+    source, chosen = place
+    if not same_disk:
+        other_disk(monkeypatch)
+    refused = set()
+
+    def busy_once(name, real):
+        def call(path, *a, **k):
+            # Le verrou d'un déplacement refusé : rien ne commence. Un fichier absent n'est jamais occupé.
+            if (name, str(path)) not in refused and Path(path).name != data_move.BUSY_NAME and os.path.exists(path):
+                refused.add((name, str(path)))
+                raise PermissionError(13, "fichier occupé", str(path))
+            return real(path, *a, **k)
+        return call
+    for name in ("rename", "unlink"):
+        monkeypatch.setattr(os, name, busy_once(name, getattr(os, name)))
+    replace = os.replace
+    monkeypatch.setattr(os, "replace", lambda a, b: busy_once("replace", lambda _: replace(a, b))(b))
+    monkeypatch.setattr(data_move, "open", busy_once("open", open), raising=False)
+    monkeypatch.setattr(data_move.shutil, "copystat", busy_once("copystat", data_move.shutil.copystat))
+    mover = Mover()
+    mover.start(source, str(chosen))
+    mover.wait(60)
+    assert mover.error is None
+    assert {name for name, _ in refused} == ({"rename", "unlink", "replace"} if same_disk else
+                                             {"unlink", "replace", "open", "copystat"})
+    moved(source, chosen)
+
+
+@pytest.mark.parametrize("same_disk", [True, False])
+def test_reglages_toujours_occupes_rien_ne_change(place, monkeypatch, same_disk):
+    source, chosen = place
+    if not same_disk:
+        other_disk(monkeypatch)
+    replace = os.replace
+
+    def refuse(a, b):
+        if Path(b).name == "config.toml":
+            raise PermissionError(13, "fichier occupé", str(b))
+        return replace(a, b)
+    monkeypatch.setattr(os, "replace", refuse)
+    monkeypatch.setattr("iretro.formats.core.REPLACE_FOR_S", 0.1)
+    mover = Mover()
+    mover.start(source, str(chosen))
+    mover.wait(30)
+    assert "Réglage pas enregistré" in mover.error
+    untouched(source, chosen)
+
+
+@pytest.mark.parametrize("same_disk", [True, False])
+def test_reglage_ecrit_mais_illisible_la_reprise_finit(place, monkeypatch, same_disk):
+    """On ne sait plus quel dossier est le bon : rien n'est renommé ni effacé, et le démarrage suivant finit."""
+    source, chosen = place
+    if not same_disk:
+        other_disk(monkeypatch)
+    write, in_use, served = data_move.write_setting, data_move._in_use, []
+
+    def unreadable(*a):
+        raise PermissionError(13, "fichier occupé")
+
+    def write_then_lock(*a):
+        write(*a)
+        monkeypatch.setattr(data_move, "_in_use", unreadable)
+        unreadable()
+    monkeypatch.setattr(data_move, "write_setting", write_then_lock)
+    mover = Mover(attach=served.append)
+    mover.start(source, str(chosen))
+    mover.wait(30)
+    target = chosen / "iRacingRetro"
+    assert mover.error and content(served[-1]) == FILES and content(target) == FILES
+    assert batch_state.read_lock(served[-1] / "lot") is None     # une analyse peut repartir
+    monkeypatch.setattr(data_move, "_in_use", in_use)
+    recover(lambda m: None)
+    moved(source, chosen)
+
+
+def test_ancien_dossier_recree_pendant_le_renommage(place, monkeypatch):
+    """Une analyse lancée à cet instant recrée l'ancien dossier, vide : l'appli sert quand même le nouveau."""
+    source, chosen = place
+    switch, served = data_move._switch, []
+
+    def recreate(target):
+        (source / "lot").mkdir(parents=True)
+        switch(target)
+    monkeypatch.setattr(data_move, "_switch", recreate)
+    mover = Mover(attach=served.append)
+    mover.start(source, str(chosen))
+    mover.wait(30)
+    assert mover.error is None and served == [chosen / "iRacingRetro"]
+    moved(source, chosen)
+
+
+def test_pas_de_nouveau_deplacement_avant_la_fin_du_precedent(place, tmp_path):
+    """Sa note dit où sont les données : un autre déplacement l'écraserait."""
+    source, chosen = place
+    data_move._write_note(data_move.Plan(source, tmp_path / "ailleurs", 0, True), "rename")
+    note = data_move.note_path().read_bytes()
+    mover = Mover()
+    with pytest.raises(MoveError, match="redémarre"):
+        mover.start(source, str(chosen))
+    assert not mover.active and data_move.note_path().read_bytes() == note
+    recover(lambda m: None)
+    untouched(source, chosen)
+    mover.start(source, str(chosen))
+    mover.wait(30)
+    moved(source, chosen)
+
+
 def test_un_fichier_change_pendant_la_copie_est_recopie(place, monkeypatch):
     source, chosen = place
     other_disk(monkeypatch)
@@ -335,3 +447,19 @@ def test_un_fichier_absent_du_nouveau_dossier_n_est_jamais_supprime(tmp_path):
     (source / "video.mp4").write_bytes(b"x")
     assert data_move._empty_old(source, target, lambda rel, stat: True) == ["video.mp4"]
     assert (source / "video.mp4").exists()
+
+
+def test_le_lot_finit_un_deplacement_coupe_avant_de_lire_les_donnees(place):
+    """Coupure entre le renommage et l'écriture du réglage : sans reprise, le lot lancé la nuit
+    repartirait dans l'ancien dossier, vide."""
+    source, chosen = place
+    target = chosen / "iRacingRetro"
+    data_move._write_note(data_move.Plan(source, target, 0, True), "rename")
+    (source / "lot" / "etat.json").write_text(json.dumps({"replays": {"course-connue.rpy": {"statut": "fait"}}}))
+    os.rename(source, target)
+    r = subprocess.run([sys.executable, "-m", "iretro.lot", "--etat"], capture_output=True, text=True, encoding="utf-8",
+                       cwd=Path(__file__).resolve().parents[1], env={**os.environ, "PYTHONIOENCODING": "utf-8"}, timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert "course-connue" in r.stdout and not source.exists()
+    cf._cache.clear()
+    assert cf.config().sorties == target and not data_move.note_path().exists()

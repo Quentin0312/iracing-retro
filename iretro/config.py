@@ -36,6 +36,7 @@ from dataclasses import dataclass, field, fields
 from datetime import date
 from pathlib import Path
 
+from .formats import REPLACE_FOR_S, file_exists, read_file, retry_while_locked, write_bytes_atomic
 from .version import BUILD_FILE
 
 REPO_DIR = Path(__file__).resolve().parent.parent
@@ -116,9 +117,7 @@ class Capture:
     son: str = "virtuel"                 # « virtuel » : iRacing joue sur une sortie virtuelle (VB-CABLE)
                                          # non écoutée, enregistrée ; « enceintes » : son habituel
     sortie_son: str | None = None        # morceau du nom de la sortie virtuelle ; défaut : VB-CABLE
-    marge_apres_damier_s: float = 15.0   # course entière : arrêt ce nombre de secondes après ma ligne d'arrivée
-    prise_unique: bool = True            # course filmée une seule fois, moments découpés dedans (20/12) ;
-                                         # false : clips filmés à part, puis course entière (avant le 20/12)
+    marge_apres_damier_s: float = 5.0    # course entière : arrêt ce nombre de secondes après ma ligne d'arrivée
 
 
 @dataclass(frozen=True)
@@ -157,6 +156,8 @@ class Config:
 
 
 SECTIONS = {"dossiers": Dossiers, "outils": Outils, "capture": Capture, "lot": Lot, "appli": Appli}
+# Réglages retirés : encore acceptés, sans effet, dans le config.toml d'un utilisateur.
+RETIRED = {("capture", "prise_unique")}   # 22/12 : une seule façon de filmer
 VALEURS_CAPTURE = {"images_par_s": (30, 60)}
 
 
@@ -257,9 +258,13 @@ def _verifier_type(section: str, cle: str, valeur, defaut_type: str):
 
 def lire_fichier(chemin: Path) -> dict:
     """Contenu brut du fichier TOML, vérifié : sections et clés connues, types attendus."""
+    return _lire_texte(read_file(chemin).decode("utf-8"), chemin)
+
+
+def _lire_texte(texte: str, chemin: Path) -> dict:
+    """Comme lire_fichier, pour un contenu déjà lu ou pas encore écrit dans `chemin`."""
     try:
-        with open(chemin, "rb") as f:
-            brut = tomllib.load(f)
+        brut = tomllib.loads(texte)
     except tomllib.TOMLDecodeError as e:
         raise ErreurConfig(f"{chemin} : {e}. Astuce : sous Windows, écrire les chemins entre "
                            f"apostrophes ('C:\\dossier'), les guillemets interprètent les \\.") from e
@@ -271,6 +276,8 @@ def lire_fichier(chemin: Path) -> dict:
             raise ErreurConfig(f"{chemin} : {section} doit être une section [{section}]")
         types = {f.name: str(f.type) for f in fields(SECTIONS[section])}
         for cle, valeur in contenu.items():
+            if (section, cle) in RETIRED:
+                continue
             if cle not in types:
                 raise ErreurConfig(f"{chemin} : réglage [{section}] {cle} inconnu "
                                    f"(connus : {', '.join(types)})")
@@ -289,7 +296,7 @@ def file_to_read(env: dict | None = None) -> tuple[Path | None, bool]:
     if env.get("IRETRO_CONFIG"):
         return Path(env["IRETRO_CONFIG"]), True
     fichier = user_file(env)
-    if fichier.is_file():
+    if file_exists(fichier):         # sinon, les valeurs par défaut désigneraient un autre dossier de données
         return fichier, False
     if not INSTALLED and LEGACY_FILE.is_file():
         return LEGACY_FILE, False
@@ -304,7 +311,7 @@ def charger(chemin: Path | str | None = None, env: dict | None = None) -> Config
         chemin, obligatoire = file_to_read(env)
     else:
         chemin, obligatoire = Path(chemin), True
-    if chemin is not None and chemin.is_file():
+    if chemin is not None and file_exists(chemin):
         brut, lu = lire_fichier(chemin), chemin.resolve()
     elif obligatoire:
         raise ErreurConfig(f"Fichier de configuration introuvable : {chemin}")
@@ -406,7 +413,7 @@ def ensure_user_file(env: dict | None = None, legacy: Path | None = None,
     if env.get("IRETRO_CONFIG"):
         return None
     cible = user_file(env)
-    if cible.exists() or cible in _tried:
+    if cible in _tried or file_exists(cible):
         return None
     _tried.add(cible)
     legacy = None if INSTALLED else (legacy or LEGACY_FILE)
@@ -430,10 +437,16 @@ def ensure_user_file(env: dict | None = None, legacy: Path | None = None,
             _skipped[cible] = "écriture redirigée vers la copie privée d'une appli empaquetée"
             return None
         lire_fichier(tmp)   # relu avant d'être mis en place : jamais de fichier illisible
-        if cible.exists():  # un autre processus l'a créé entre-temps : on garde le sien
+
+        def mettre_en_place() -> bool:
+            if file_exists(cible):   # un autre processus l'a créé entre-temps : on garde le sien
+                return False
+            os.replace(tmp, cible)
+            return True
+
+        if not retry_while_locked(mettre_en_place, REPLACE_FOR_S):
             tmp.unlink()
             return None
-        os.replace(tmp, cible)
     except Exception as e:   # noqa: BLE001 : quoi qu'il arrive, ne jamais empêcher l'outil de démarrer
         try:
             tmp.unlink(missing_ok=True)
@@ -483,25 +496,23 @@ def write_setting(section: str, cle: str, valeur) -> Config:
         fichier = config().fichier
         if fichier is None or fichier == LEGACY_FILE.resolve():
             raise ErreurConfig(f"Le fichier de réglages {user_file()} n'a pas pu être créé.")
-        avant = lire_fichier(fichier)
+        try:
+            texte = read_file(fichier).decode("utf-8").replace("\r\n", "\n")
+        except OSError as e:
+            raise ErreurConfig(f"Réglage pas enregistré : {e}") from e
+        avant = _lire_texte(texte, fichier)
         attendu = {s: dict(d) for s, d in avant.items()}
         if valeur is None:
             attendu.get(section, {}).pop(cle, None)
         else:
             attendu.setdefault(section, {})[cle] = str(valeur) if isinstance(valeur, Path) else valeur
-        tmp = fichier.with_name(f"{fichier.name}.{os.getpid()}.tmp")
+        nouveau = set_in_text(texte, section, cle, valeur)
+        if {s: d for s, d in _lire_texte(nouveau, fichier).items() if d} != {s: d for s, d in attendu.items() if d}:
+            raise ErreurConfig(f"[{section}] {cle} : ce fichier de réglages ne se modifie qu'à la main ({fichier}).")
         try:
-            with open(tmp, "w", encoding="utf-8") as f:
-                f.write(set_in_text(fichier.read_text(encoding="utf-8"), section, cle, valeur))
-                f.flush()
-                os.fsync(f.fileno())
-            if {s: d for s, d in lire_fichier(tmp).items() if d} != {s: d for s, d in attendu.items() if d}:
-                raise ErreurConfig(f"[{section}] {cle} : ce fichier de réglages ne se modifie qu'à la main ({fichier}).")
-            os.replace(tmp, fichier)
+            write_bytes_atomic(fichier, nouveau.replace("\n", os.linesep).encode("utf-8"))
         except OSError as e:
             raise ErreurConfig(f"Réglage pas enregistré : {e}") from e
-        finally:
-            tmp.unlink(missing_ok=True)
         _cache.clear()
         return config()
 
