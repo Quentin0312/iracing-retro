@@ -839,6 +839,7 @@ def test_etat_inaccessible_un_instant_n_est_pas_mis_de_cote(tmp_path, monkeypatc
             raise PermissionError("fichier ouvert ailleurs")
         return lire(self, *a, **k)
     monkeypatch.setattr(Path, "read_text", verrouille)
+    monkeypatch.setattr(batch_state, "READ_FOR_S", 0.05)
     with pytest.raises(OSError):
         batch_state.load_state(tmp_path)
     monkeypatch.undo()

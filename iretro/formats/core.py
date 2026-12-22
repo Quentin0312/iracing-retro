@@ -55,7 +55,7 @@ class FormatError(ValueError):
 # et refuse de remplacer un fichier en cours de lecture. Cela dure quelques millisecondes : on réessaie
 # souvent, à intervalles courts et tirés au hasard. Peu d'essais de plus en plus espacés ne suffisent
 # pas : chacun peut retomber sur l'accès d'un autre (mesuré en CI : jusqu'à un essai sur quatre refusé).
-REPLACE_FOR_S = 10.0
+REPLACE_FOR_S = 5.0          # pire attente mesurée : 0,2 s, huit programmes écrivant sans arrêt
 READ_FOR_S = 2.0             # l'appli attend la réponse
 RETRY_PAUSE_S = 0.05         # au plus, entre deux essais
 

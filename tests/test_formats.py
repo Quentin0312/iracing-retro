@@ -11,6 +11,7 @@ import json
 import math
 import os
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -221,6 +222,7 @@ def test_lectures_pendant_des_ecritures(tmp_path):
         ecritures = [pool.submit(write_json, cible, {"i": i, "x": "y" * 20000}) for i in range(200)]
         while not all(e.done() for e in ecritures):
             assert read_json(cible) is not None
+            time.sleep(0.001)
     [e.result() for e in ecritures]
 
 
