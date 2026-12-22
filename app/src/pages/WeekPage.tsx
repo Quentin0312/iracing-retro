@@ -24,7 +24,7 @@ import {
   type TrackMapCorner,
   type TrackMapMark,
 } from '@/components';
-import { mediaUrl, useWeek, useWeeks, type WeekView } from '@/lib/api';
+import { mediaUrl, useVideoLead, useWeek, useWeeks, type WeekView } from '@/lib/api';
 import {
   formatDate,
   formatDateTime,
@@ -139,6 +139,7 @@ function WeekContent({
 }) {
   const doc = view.week;
   const [playing, setPlaying] = useState<Playing | null>(null);
+  const videoLead = useVideoLead();
   const corners = useMemo(() => doc.carte?.virages ?? [], [doc]);
   // Le virage le plus lent face aux pilotes de mon niveau est montré d'emblée : c'est celui à revoir.
   const [corner, setCorner] = useState<string | null>(() => {
@@ -156,7 +157,7 @@ function WeekContent({
 
   const open = (title: string, video: WeekVideo | null | undefined, subtitle?: string) => {
     if (!video) return;
-    setPlaying({ title, ...(subtitle ? { subtitle } : {}), segments: [momentSegment(video, mediaUrl)] });
+    setPlaying({ title, ...(subtitle ? { subtitle } : {}), segments: [momentSegment(video, mediaUrl, videoLead)] });
   };
 
   const mapCorners: TrackMapCorner[] = corners.map((c) => {
