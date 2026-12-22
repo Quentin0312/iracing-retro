@@ -31,6 +31,14 @@ Position sur le circuit
 moi
 autres voitures
 ligne d’arrivée
+N
+Vent
+vers le sud-est
+18 km/h
+Piste
+20°
+Air
+19°
 S1
 S2
 S3

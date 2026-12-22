@@ -39,6 +39,7 @@ import {
   VideoMenu,
   VideoOverlay,
   VideoPlayer,
+  Weather,
   type FeedItem,
   type Column,
 } from '@/components';
@@ -180,6 +181,16 @@ export function Catalogue() {
               x={{ kind: 'number', label: 'Tour' }}
               y={{ unit: 'min:s', format: (v) => formatLapTime(v, 1), formatValue: (v) => formatLapTime(v) }}
               series={[{ id: 'me', name: 'Moi', points: lapTimes }]}
+              xNotes={[
+                {
+                  x: 2,
+                  items: [
+                    { icon: 'wind', tone: 'wind', text: '18 km/h', arrowDeg: 124 },
+                    { icon: 'track', tone: 'track', text: '20°' },
+                  ],
+                  description: 'vent 18 km/h vers le sud-est, piste 20°',
+                },
+              ]}
               references={[{ y: cleanAverage, label: 'Ma moyenne sur les tours propres' }]}
             />
           </Card>
@@ -275,7 +286,8 @@ export function Catalogue() {
         <FeedExample />
       </Section>
 
-      <Section title="Une course" subtitle="VideoPlayer, MomentsTimeline, TrackMap, PositionChart, Legend">
+      <Section title="Une course" subtitle="VideoPlayer, MomentsTimeline, TrackMap, Weather, PositionChart, Legend">
+        <Weather weather={{ air_c: 18.6, track_c: 20.1, wind_kmh: 18, wind_from_deg: 303.7, rain_pct: 12 }} />
         <VideoPlayer
           label="Résumé de la course"
           // Une vidéo d'exemple sans fichier : l'image reste noire, le bandeau Mes moments se voit.

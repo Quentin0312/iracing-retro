@@ -1,7 +1,7 @@
 // Icônes en SVG dessinées au trait : jamais d'emoji ni de caractère spécial (rendu variable selon l'écran).
 import type { ReactElement } from 'react';
 
-export type IconName = 'menu' | 'grid' | 'home' | 'list' | 'calendar' | 'trend' | 'clock' | 'info' | 'play' | 'pause' | 'arrow-right' | 'arrow-left' | 'fullscreen' | 'close' | 'moments' | 'star' | 'star-filled' | 'flag' | 'climb' | 'side-by-side' | 'laps' | 'corner' | 'battle' | 'driver' | 'previous' | 'next' | 'volume' | 'muted';
+export type IconName = 'menu' | 'grid' | 'home' | 'list' | 'calendar' | 'trend' | 'clock' | 'info' | 'play' | 'pause' | 'arrow-right' | 'arrow-left' | 'fullscreen' | 'close' | 'moments' | 'star' | 'star-filled' | 'flag' | 'climb' | 'side-by-side' | 'laps' | 'corner' | 'battle' | 'driver' | 'previous' | 'next' | 'volume' | 'muted' | 'wind' | 'track' | 'air' | 'rain';
 
 const paths: Record<IconName, ReactElement> = {
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
@@ -31,6 +31,11 @@ const paths: Record<IconName, ReactElement> = {
   // Un casque : le niveau de l'autre pilote.
   driver: <path d="M4 14.5a8 8 0 0 1 16 0V18a1.5 1.5 0 0 1-1.5 1.5h-9L4 16.5zM20 12h-7.5a2 2 0 0 0 0 4H20" />,
   corner: <path d="M6 20v-7a6 6 0 0 1 6-6h7M15.5 3.5L19 7l-3.5 3.5" />,
+  wind: <path d="M3 8.5h10.5a2.5 2.5 0 1 0-2.5-2.5M3 12.5h15a2.8 2.8 0 1 1-2.8 2.8M3 16.5h7" />,
+  // La piste : la route qui s'éloigne, avec sa ligne médiane.
+  track: <path d="M3 21 8 3h8l5 18zM12 6.5v2M12 11.5v3M12 17.5v2" />,
+  air: <path d="M10 13.5V5a2 2 0 0 1 4 0v8.5a4.5 4.5 0 1 1-4 0zM12 11v6" />,
+  rain: <path d="M12 3s-6 7-6 11.5a6 6 0 0 0 12 0C18 10 12 3 12 3z" />,
   previous: <path d="M6 5.5v13M18.5 5.5v13L9 12z" fill="currentColor" />,
   next: <path d="M18 5.5v13M5.5 5.5v13L15 12z" fill="currentColor" />,
   volume: <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />,
@@ -46,6 +51,11 @@ export interface IconProps {
 }
 
 /** Icône décorative : le sens est toujours porté par un texte ou un aria-label voisin. */
+/** Le dessin seul d'une icône (grille de 24), à placer dans un SVG existant. */
+export function iconShape(name: IconName): ReactElement {
+  return paths[name];
+}
+
 export function Icon({ name, size = 18 }: IconProps) {
   return (
     <svg

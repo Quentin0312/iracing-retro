@@ -113,6 +113,7 @@ export async function postAction<T = unknown>(path: ActionPath, body: Record<str
 export interface WeekView {
   format: WeekViewDoc['format'];
   version: string;
+  weather: WeekViewDoc['weather'];
   key: string;
   week: SemaineDoc;
   /** Le tracé du circuit, ou `null` s'il n'a pas pu être reconstitué. */

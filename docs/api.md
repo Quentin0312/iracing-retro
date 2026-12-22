@@ -48,7 +48,7 @@ Une erreur répond `{"error": "…"}` avec son code HTTP.
 Calculée par `iretro/race_view.py` à partir de `course.json`, `positions.json.gz`,
 `circuit.json` et `analyse.json` (s'il existe), et gardée en mémoire tant qu'aucun fichier de la course ne change. Schéma :
 [race-view.schema.json](schemas/race-view.schema.json) ; l'appli en a les types
-(`RaceViewDoc`, généré par `npm run gen:types`). Version **2.0** (1.1 : bas de la page, `level`, `corners`, `field`, `winner`, contexte des tours et virage des erreurs ; 2.0 : `moments` lus dans `events.json`, tous les événements, `kind` en anglais à la place de `type`, `part_of`, `counted`, `my_reaction`, `time_lost_s`) ; même règle que les formats :
+(`RaceViewDoc`, généré par `npm run gen:types`). Version **2.1** (2.1 : `weather` ; 1.1 : bas de la page, `level`, `corners`, `field`, `winner`, contexte des tours et virage des erreurs ; 2.0 : `moments` lus dans `events.json`, tous les événements, `kind` en anglais à la place de `type`, `part_of`, `counted`, `my_reaction`, `time_lost_s`) ; même règle que les formats :
 mineure = champ ajouté, majeure = changement incompatible.
 
 Rien n'y est mis en forme : pas de texte, pas de couleur. L'appli écrit les libellés en français.
@@ -70,6 +70,7 @@ Tous les temps sont en secondes de session, l'horloge de `course.json` et des vi
 | `level` | Pilotes de mon niveau : ceux de ma classe dont le tour moyen est à moins de 0,5 s du mien |
 | `corners` | Les virages de `analyse.json` (vide sans analyse) : mon temps médian, la médiane des temps médians des pilotes de mon niveau (passages propres, au moins 2 par pilote) et l'écart `gap_s` (positif : plus lent) |
 | `field` | Meilleur tour de la course (ma classe, tours propres), rang du mien, mon tour moyen, `won` (j'ai gagné dans ma classe ; `null` si le classement est inconnu) |
+| `weather` | Météo de la course (`iretro/weather.py`), ou `null` : `air_c` et `track_c` (moyennes pendant la course ; la température de piste annoncée au chargement n'est jamais reprise), `wind_kmh` et `wind_from_deg` (vent annoncé ; d'où il vient, depuis le nord), `rain_pct` |
 | `winner` | Le vainqueur de ma classe (`null` si c'est moi ou si le classement est inconnu) : tour moyen, et chaque tour avec le même contexte de pression que les miens |
 
 Une vidéo absente du disque n'est pas listée.
@@ -109,9 +110,9 @@ le déplacement sur le même disque y est refusé avec un message clair, rien ne
 
 Calculée par `iretro/week_view.py` : le bilan de la semaine (`week`, au format de `semaine.json`,
 [format-semaine.md](format-semaine.md)) et le tracé du circuit (`map.points`, comme `map` de la vue
-d'une course ; `null` sans tracé). Si `semaine.json` manque ou n'est plus à jour (une course de plus,
+d'une course ; `null` sans tracé), et la météo de chaque course (`weather`, par identifiant, comme dans la vue d'une course). Si `semaine.json` manque ou n'est plus à jour (une course de plus,
 une nouvelle analyse), le bilan est recalculé en mémoire : le serveur n'écrit rien. Schéma :
-[week-view.schema.json](schemas/week-view.schema.json), version **1.0**. Les vidéos citées par le
+[week-view.schema.json](schemas/week-view.schema.json), version **1.1** (1.1 : `weather`). Les vidéos citées par le
 bilan (`videos`, `video`) se lisent par `/media/<fichier>` à partir de `debut_video_s`.
 
 ## Vue « Mes moments » (`iretro.moments-view`)

@@ -8,11 +8,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import semaine
+from . import semaine, weather
 from .formats import CIRCUIT
+from .semaine.donnees import lire_course
 
 FORMAT = "iretro.week-view"
-VERSION = "1.0"
+VERSION = "1.1"
 LIST_FORMAT = "iretro.week-list"
 
 
@@ -35,18 +36,26 @@ def _map(root: Path, doc: dict) -> dict | None:
     return {"points": circuit["points"]} if circuit and circuit.get("points") else None
 
 
+def _weather(root: Path, doc: dict) -> dict:
+    """La météo de chaque course de la semaine, par identifiant de course."""
+    out = {}
+    for race in (doc.get("evolution") or {}).get("courses") or []:
+        course = lire_course(Path(root) / "courses" / race["course"])
+        out[race["course"]] = weather.of_course(course.manifeste) if course else None
+    return out
+
+
 def build(root: Path, key: str) -> dict | None:
     """La vue de la semaine `key`, ou None si aucune course n'en fait partie."""
     doc = _doc(Path(root), key)
     if doc is None:
         return None
-    return {"format": FORMAT, "version": VERSION, "key": key, "week": doc, "map": _map(Path(root), doc)}
+    return {"format": FORMAT, "version": VERSION, "key": key, "week": doc, "map": _map(Path(root), doc),
+            "weather": _weather(Path(root), doc)}
 
 
 def listing(root: Path) -> dict:
     """Les semaines connues, la plus récente d'abord : de quoi remplir le choix de la semaine."""
-    from .semaine.donnees import lire_course
-
     weeks = []
     for key, names in semaine.lister(root).items():
         courses = [c for c in (lire_course(Path(root) / "courses" / n) for n in names) if c]

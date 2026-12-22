@@ -19,13 +19,14 @@ from pathlib import Path
 
 import statistics
 
+from . import weather
 from .events import Settings
 from .events.gaps import NeighbourGaps, Reach, lap_context, standing_gap_s
 from .formats import ANALYSE, CIRCUIT, COURSE, EVENTS, POSITIONS
 from .formats.events import shown_events
 from .trace import Standing
 
-VERSION = "2.0"
+VERSION = "2.1"
 TIMELINE_STEP_S = 1.0   # un échantillon par seconde ; l'appli interpole entre deux
 VIDEO_SUFFIXES = (".mp4", ".mkv", ".webm", ".mov")
 LEVEL_GAP_S = 0.5        # pilotes de mon niveau : tour moyen à moins de 0,5 s du mien
@@ -353,4 +354,5 @@ def build(folder: Path, root: Path) -> dict:
         "corners": cut,
         "field": field(course),
         "winner": winner(course, positions, ref_lap_s),
+        "weather": weather.of_course(course),
     }
