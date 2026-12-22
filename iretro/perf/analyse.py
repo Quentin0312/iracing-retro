@@ -20,6 +20,7 @@ from ..version import code_version
 
 FORMAT = ANALYSE.name
 VERSION = ANALYSE.version   # historique des versions : iretro/formats/analyse.py
+LOST_CONTROL_SHARE = 0.5   # vitesse mini sous la moitié de l'habituelle dans ce virage : perte de contrôle, pas un passage
 PASSAGES_MIN = 2           # passages propres minimum pour juger un pilote dans un virage
 SEUIL_POINT_S = 0.1        # point fort ou faible : au moins 0,1 s d'écart à rythme égal…
 SEUIL_POINT_PCT = 2.0      # … et au moins 2 % du temps du virage
@@ -67,7 +68,23 @@ def passages_voiture(course: Course, v: Voiture, virages: list[dict]) -> dict[in
             p["propre"] = (p["temps_s"] is not None and tr["n"] > 1 and not p["hors_piste"] and not p["stand"])
             ps.append(p)
         out[tr["n"]] = ps
+    drop_lost_control([p for ps in out.values() for p in ps], corner="virage", speed="vitesse_min_kmh", clean="propre")
     return out
+
+
+def drop_lost_control(passes: list[dict], corner: str, speed: str, clean: str) -> None:
+    """Retire des passages propres d'une voiture (en place) ceux où elle a perdu le contrôle sans quitter la
+    piste (tête-à-queue, contact) : vitesse mini sous LOST_CONTROL_SHARE de sa vitesse mini médiane dans ce
+    virage. Seule règle, partagée avec la télémétrie ; `corner`, `speed`, `clean` : les clés du format."""
+    by_corner: dict[str, list[dict]] = {}
+    for p in passes:
+        if p[clean] and p.get(speed) is not None:
+            by_corner.setdefault(p[corner], []).append(p)
+    for ps in by_corner.values():
+        usual = statistics.median(p[speed] for p in ps)
+        for p in ps:
+            if p[speed] < LOST_CONTROL_SHARE * usual:
+                p[clean] = False
 
 
 def _stats(temps: list[float]) -> dict:

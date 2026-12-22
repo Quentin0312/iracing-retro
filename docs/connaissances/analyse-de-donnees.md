@@ -15,7 +15,7 @@ Les calculs notés **[déduit]** supposent des temps répartis normalement, avec
 - Les deux premières sont séparées dans l'appli, et c'est juste : un tour propre peut être ralenti par le trafic, un tour à l'air libre peut être sale. **[projet]**
 - **Le rythme** se juge au mieux sur l'intersection : propre **et** à l'air libre. S'il en reste trop peu, garder les tours propres et le dire.
 - **Sans verdict d'iRacing**, l'appli juge avec le meilleur tour d'iRacing, puis avec la surface relevée dans le replay ; `clean_source` dit laquelle a servi ([format-course.md](../format-course.md)).
-- **Passage propre n'est pas tour propre** : dans l'analyse par virage (`perf/analyse.py`), un passage est propre s'il est hors premier tour, sans sortie relevée ni stand. Un tête-à-queue ou un contact resté sur la piste y entre encore. **[projet]**
+- **Passage propre n'est pas tour propre** : dans l'analyse par virage (`perf/analyse.py`), un passage est propre s'il est hors premier tour, sans sortie relevée, ni stand, ni perte de contrôle restée sur la piste (vitesse mini sous la moitié de l'habituelle). **[projet]**
 
 ## 2. Résumer des tours
 

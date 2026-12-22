@@ -19,6 +19,8 @@ from __future__ import annotations
 import bisect
 import statistics
 
+from ..perf.analyse import drop_lost_control
+
 BRAKE_ON = 0.05             # frein enfoncé à plus de 5 % : je freine
 BRAKE_OFF = 0.02
 FULL_THROTTLE = 0.95        # pleine charge
@@ -186,6 +188,7 @@ def passages(ch: dict, longueur: float, tours: list[dict], virages: list[dict]) 
             if len(ks) >= 3:
                 p.update(indicateurs(tr, ks))
             out.append(p)
+    drop_lost_control(out, corner="corner", speed="min_speed_kmh", clean="clean")
     return out
 
 

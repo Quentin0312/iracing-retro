@@ -45,7 +45,7 @@ Celles des autres formats ([formats.md](formats.md)) : temps en secondes de sess
 
 **Virages utilisés**, par ordre de préférence : ceux d'`analyse.json` ; sinon la référence du circuit (`iRacingRetro/circuits/<id>/decoupage.json`) ; sinon un découpage provisoire tiré de ma vitesse, qui n'est pas gardé comme référence (la référence reste celle de l'analyse de performance, tirée de toutes les voitures).
 
-**Passage propre** (`clean`) : comme dans l'analyse de performance (ni premier tour, ni sortie de piste, ni voie des stands dans ce virage), d'après la télémétrie elle-même (`PlayerTrackSurface`, `OnPitRoad`).
+**Passage propre** (`clean`) : comme dans l'analyse de performance (ni premier tour, ni sortie de piste, ni voie des stands, ni perte de contrôle restée sur la piste dans ce virage, même règle), d'après la télémétrie elle-même (`PlayerTrackSurface`, `OnPitRoad`).
 
 ## `telemetrie.json.gz` : les voies de la session de course
 
@@ -92,7 +92,7 @@ Les quatre dernières lignes datent de la 1.1. Une course extraite avant est rel
 Lu et écrit par `iretro.formats.DRIVING`.
 
 ```json
-{"format": "iretro.pilotage", "version": "1.1", "race": "spa_course",
+{"format": "iretro.pilotage", "version": "1.2", "race": "spa_course",
  "computed": {"at": "...", "tool": "abc1234", "telemetry_version": "1.1"},
  "iracing": {"version": "2026.12.10.01", "source": "WeekendInfo", "build": "Release", "sdk": null},
  "telemetry": {"sources": ["....ibt"], "rate_hz": 60, "channels": ["brake", "throttle", ...]},
@@ -182,6 +182,7 @@ Le moteur de détection (`techniques.py`) lit ensemble frein, accélérateur, vo
 
 ## Historique des versions
 
+- `iretro.pilotage` 1.2 : une perte de contrôle restée sur la piste n'est plus un passage propre (22/12/2026).
 - `iretro.telemetrie` 1.1 : rotation, vitesses dans l'axe et en travers, vitesse et pression de frein de chaque roue. `iretro.pilotage` 1.1 : `techniques` (21/12/2026).
 - `iretro.telemetrie` 1.0, `iretro.pilotage` 1.0 : premières versions (19/12/2026).
 

@@ -279,10 +279,10 @@ def test_version_dans_chaque_fichier(tmp_path):
     circ = json.loads((folder / "circuit.json").read_text(encoding="utf-8"))
     assert circ["iracing"]["version"] == VERSION_IR
     idx = json.loads((folder.parent / "index.json").read_text(encoding="utf-8"))
-    assert idx["version"] == "1.2" and idx["courses"][0]["iracing"]["version"] == VERSION_IR
+    assert idx["version"] == "1.3" and idx["courses"][0]["iracing"]["version"] == VERSION_IR
     # analyse.json reprend la version notée dans course.json
     doc = perf.analyser_dossier(folder, racine=folder.parent.parent)
-    assert doc["version"] == perf.VERSION == "1.2" and doc["iracing"]["version"] == VERSION_IR
+    assert doc["version"] == perf.VERSION == "1.3" and doc["iracing"]["version"] == VERSION_IR
     assert perf.charger(folder)["iracing"]["version"] == VERSION_IR
 
 
