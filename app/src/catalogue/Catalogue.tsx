@@ -192,8 +192,7 @@ export function Catalogue() {
               x={{ kind: 'number', label: 'Tour' }}
               y={{ unit: 'min:s', format: (v) => formatLapTime(v, 1), formatValue: (v) => formatLapTime(v) }}
               series={[{ id: 'me', name: 'Moi', points: lapTimes }]}
-              xRows={[{ icon: 'wind', tone: 'wind', unit: 'km/h', values: [{ x: 2, text: '18', arrow: { deg: 124, strength: 0.45 } }] }]}
-              xNotes={[{ x: 2, description: 'vent 18 km/h vers le sud-est, piste 20°' }]}
+              xRows={[{ name: 'Vent', icon: 'wind', tone: 'wind', unit: 'km/h', values: [{ x: 2, text: '18', arrow: { deg: 124, strength: 0.45 } }] }]}
               references={[{ y: cleanAverage, label: 'Ma moyenne sur les tours propres' }]}
             />
           </Card>
