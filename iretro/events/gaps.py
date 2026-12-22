@@ -14,7 +14,7 @@ from collections.abc import Callable
 
 from ..trace import Reach, Standing
 
-# Les seuils (pression, attaque ou défense) sont dans `detection.Settings`, seule source, écrits dans
+# Les seuils (pression, attaque ou défense) sont dans `settings.Settings`, seule source, écrits dans
 # l'objet `settings` d'events.json : les fonctions ci-dessous les reçoivent.
 
 
@@ -31,10 +31,10 @@ def chrono_gap(t: float, d_lead: float, d_follow: float, ref_lap_s: float,
     inconnu : la différence de distance au rythme du tour de référence. `lead_time_at` : l'instant où
     la voiture de tête a atteint une distance (`Reach.time_at`).
 
-    Seule définition de l'écart au chrono du projet : la détection (`detection.gap_s`, sur la trace),
+    Seule définition de l'écart au chrono du projet : la détection (`neighbours.gap_s`, sur la trace),
     les voisines directes (`NeighbourGaps`, sur positions.json), la part du tour gênée
     (`laps.Proximity`), la vue d'une course (`race_view`) et la caméra (`highlights.GapCameras`, par
-    `detection.neighbour_gaps`) la reprennent."""
+    `neighbours.neighbour_gaps`) la reprennent."""
     if d_lead - d_follow > 0.5 or ref_lap_s <= 0:
         return (d_lead - d_follow) * ref_lap_s
     tl = lead_time_at(d_follow)

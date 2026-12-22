@@ -11,7 +11,11 @@ from pathlib import Path
 from ..formats import ANALYSE, EVENTS, IRACING_LAPS, TELEMETRY, TRACE
 from ..trace import Trace, load
 from . import reaction
-from .detection import EXCHANGE, Detection, Event, Settings, detect_events
+from .detection import Detection, detect_events
+from .event import Event
+from .milestones import EXCHANGE
+from .settings import Settings
+
 
 def _car(trace: Trace, c: int | None) -> dict | None:
     return None if c is None else {"car_idx": c, "name": trace.name(c), "car_number": trace.number(c)}

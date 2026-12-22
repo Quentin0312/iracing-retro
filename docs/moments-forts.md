@@ -61,4 +61,4 @@ Un clip réunit les moments qui se chevauchent ou se suivent à moins de 2 s. So
 
 ## Réglages
 
-Les seuils de détection sont dans `Settings` de `iretro/events/detection.py` (ceux des arrêts aux stands dans `StandSettings`, `iretro/stands.py`, accessibles par `Settings.stands`), décrits dans le tableau des événements détectés et écrits dans l'objet `settings` d'events.json. Ceux des caméras et des clips sont dans `Settings` de `highlights.py`, qui reprend les premiers.
+Les seuils de détection sont dans `Settings` de `iretro/events/settings.py` (ceux des arrêts aux stands dans `StandSettings`, `iretro/stands.py`, accessibles par `Settings.stands`), décrits dans le tableau des événements détectés et écrits dans l'objet `settings` d'events.json. Ceux des caméras et des clips sont dans `Settings` de `highlights.py`, qui reprend les premiers.
