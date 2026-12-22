@@ -1,10 +1,9 @@
 """Fichiers de la capture et du montage : docs/format-montage.md.
 
   courses/<course>/clips/captures.json   CLIP_CAPTURES   clips filmés à part (courses d'avant la prise
-                                                         unique, ou secours) : fichier et instant de
-                                                         début de chaque clip ; écrit par la capture,
-                                                         lu par la reprise, le plan de montage et
-                                                         l'extraction
+                                                         unique) : fichier et instant de début de
+                                                         chaque clip ; plus écrit depuis le 22/12, lu
+                                                         par le plan de montage et l'extraction
   courses/<course>/clips/plan.json       MONTAGE_PLAN    plan de montage, écrit par le plan de montage
                                                          (et `retro`), lu par le montage
 

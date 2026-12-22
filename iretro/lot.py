@@ -6,7 +6,7 @@ Pour chaque nouveau replay (du plus ancien au plus récent) :
   2. retro      la chaîne habituelle, `python -m iretro.retro --reprendre --sans-montage`
                 (ouverture, lecture, moments forts) ;
   3. course     la course entière filmée une seule fois avec le plan de caméras de toute
-                la course, dans le même passage du simulateur (`--course-entiere`) : les
+                la course, dans le même passage du simulateur : les
                 moments y sont découpés (prise unique, décision du 20/12).
                 La vidéo montée des moments n'est plus faite la nuit, mais à la demande
                 (décision de Quentin du 20/12) : `python -m iretro.plan_montage
@@ -182,8 +182,10 @@ def commande_retro(nom: str, course_entiere: bool, camera: str, score_min: int |
                    course_max_min: float | None = None) -> list[str]:
     # Vidéo montée des moments : à la demande, plus la nuit (décision de Quentin du 20/12)
     cmd = [sys.executable, "-m", "iretro.retro", nom, "--reprendre", "--sans-montage"]
-    if course_entiere:
-        cmd += ["--course-entiere", "--camera-course", camera]
+    if not course_entiere:
+        cmd += ["--sans-capture"]
+    else:
+        cmd += ["--camera-course", camera]
         if course_max_min:
             cmd += ["--course-max-min", str(course_max_min)]
     if score_min is not None:

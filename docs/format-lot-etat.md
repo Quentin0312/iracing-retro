@@ -51,7 +51,7 @@ La page Analyses lit `replays.<nom>.progress` pour montrer le vrai avancement.
 - `current` : étape en cours, `null` entre deux étapes ou une fois le replay fini.
 - `current_since` : heure locale (ISO, sans fuseau) où elle a commencé, `null` si `current` l'est.
 - `finished` : heure de fin de chaque étape terminée (réussie ou non : le résultat est dans `etapes`).
-- Étapes, dans l'ordre : `archive`, `capture` (course entière, d'où sont découpés les moments ; clips à part si la prise unique est désactivée),
+- Étapes, dans l'ordre : `archive`, `capture` (course entière, d'où sont découpés les moments),
   `compression`, `extraction`, `analyse`, `telemetrie`. Une étape sans objet (course entière
   désactivée, extraction échouée) est absente de `finished` ou notée aussitôt finie. L'étape
   `evenements` (quelques secondes) n'a pas d'entrée à elle : elle est comptée dans `telemetrie`.

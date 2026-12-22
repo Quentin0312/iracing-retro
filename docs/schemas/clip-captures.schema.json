@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Quentin0312/iracing-retrospectives/docs/schemas/clip-captures.schema.json",
   "title": "Clips filmés à part (courses/<course>/clips/captures.json)",
-  "description": "Écrit par la capture des clips (iretro.capture_clips), lu par la reprise (retro), le plan de montage et l'extraction. Version 2.0 ; un fichier 1.0 (les clips à la racine, sans champ format) est converti en mémoire à la lecture. Voir docs/format-montage.md.",
+  "description": "Écrit par l'ancien filmage clip par clip (retiré le 22/12/2026), lu par le plan de montage et l'extraction. Version 2.0 ; un fichier 1.0 (les clips à la racine, sans champ format) est converti en mémoire à la lecture. Voir docs/format-montage.md.",
   "type": "object",
   "properties": {
     "format": {

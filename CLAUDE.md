@@ -52,7 +52,7 @@ Une PR ne se fusionne qu'avec une CI verte.
    virtuel, fusionné entre-temps).
 2. **Regarder les PR ouvertes** (`gh api "repos/Quentin0312/iracing-retro/pulls?state=open"`).
    Si une autre PR touche les mêmes fichiers, le signaler au lieu de foncer.
-3. **Un seul chantier à la fois sur la chaîne de capture** : `retro.py`, `capture_clips.py`,
+3. **Un seul chantier à la fois sur la chaîne de capture** : `retro.py`,
    `scan_replay.py`, `course_entiere.py`, `ecran_capture.py`, `launch_replay.py`, `lot.py`,
    `fermeture.py`. Si une PR ouverte les modifie déjà, s'appuyer dessus ou attendre sa fusion.
 4. **Reprendre ce qui existe déjà, toujours.** Tout ce qui a déjà été fait ou décidé (code,
@@ -106,7 +106,7 @@ En attendant, chaque besoin a un seul endroit :
 | Moments forts (ce qu'on filme), à partir des événements ; caméra selon l'écart (`GapCameras`) | `highlights.py` |
 | Règle des caméras (jamais de TV), rôles de caméra et leurs groupes iRacing | `cameras.py` (`is_forbidden`, `CAMERA_GROUPS`, `camera_group`) ; liste des groupes d'un replay : `common.camera_groups` |
 | Arrêts au stand de toutes les voitures | `stands.py` |
-| Filmage : course entière filmée une fois avec le plan de caméras de toute la course (prise unique, moments découpés dedans) ; clips filmés à part en secours | `course_entiere.py` (manifeste `course_entiere.json`, format `iretro.full-race`), `capture_clips.py` ; plan : `race_camera_plan` de `highlights.py` |
+| Filmage : course entière filmée une fois avec le plan de caméras de toute la course (prise unique, moments découpés dedans) | `course_entiere.py` (manifeste `course_entiere.json`, format `iretro.full-race`) ; plan : `race_camera_plan` de `highlights.py` |
 | Plan de montage, montage ffmpeg, compression HEVC | `plan_montage.py`, `montage.py`, `compression.py` |
 | Formats de données : noms de fichiers, versions, lecture, écriture, montée de version | `formats/` (`COURSE.load`, `ANALYSE.read`, `MOMENTS.write`…) ; vue d'ensemble `docs/formats.md` |
 | Extraction des données durables d'une course (`course.json`, positions, circuit) | `course_data.py` (`extraire`) ; relecture par `formats/` |

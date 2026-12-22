@@ -100,8 +100,8 @@ Chaque échantillon vaut jusqu'au suivant ; il suffit d'en écrire un quand une 
 ## Clips filmés à part (`clips/captures.json`)
 
 Format `iretro.clip-captures`, version **2.0** ([schéma](schemas/clip-captures.schema.json)), écrit
-par la capture des clips (courses d'avant la prise unique, ou secours), lu par la reprise de
-`retro`, le plan de montage et l'extraction, toujours par `iretro.formats.clip_captures` :
+par l'ancien filmage clip par clip (courses d'avant la prise unique ; retiré le 22/12/2026, plus rien
+ne l'écrit), lu par le plan de montage et l'extraction, toujours par `iretro.formats.clip_captures` :
 
 ```json
 {"format": "iretro.clip-captures", "version": "2.0",
@@ -110,8 +110,5 @@ par la capture des clips (courses d'avant la prise unique, ou secours), lu par l
 
 - `fichier` : la vidéo du clip, relative au dossier `clips/` ; `debut_s` : temps de session de sa
   première image ; `synchro` : contrôle de la synchro fait à la capture.
-- Écrit par la capture des clips (`capture_clips.capture_all`, par `CLIP_CAPTURES.write`) après
-  chaque clip filmé ; les clips déjà filmés sont gardés.
 - Version 1.0 (fichiers écrits avant le 21/12/2026) : les clips directement à la racine
-  (`{"c01": {...}}`), sans champ `format`. Ils sont convertis en mémoire à la lecture ; un fichier
-  1.0 n'est réécrit en 2.0 que si la capture y ajoute un clip.
+  (`{"c01": {...}}`), sans champ `format`. Ils sont convertis en mémoire à la lecture.

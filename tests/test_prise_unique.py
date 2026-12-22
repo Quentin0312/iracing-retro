@@ -19,7 +19,7 @@ from iretro import course_entiere as ce
 from iretro import highlights
 from iretro import trace as tr
 from iretro.formats import FULL_RACE, MOMENTS, passage, segment_at
-from iretro.retro import reprise_prise_unique
+from iretro.retro import reprise
 
 DONNEES = Path(__file__).resolve().parent / "donnees" / "oulton_park"
 FFMPEG = shutil.which("ffmpeg")
@@ -269,24 +269,24 @@ def test_passage_vu_dans_son_clip_seulement():
                                                      "debut_video_s": 11.6, "fin_video_s": 16.6}
 
 
-def test_reprise_prise_unique(tmp_path):
+def test_reprise(tmp_path):
     out = tmp_path / "videos" / "c.mp4"
     d = tmp_path / "courses" / "c"
     d.mkdir(parents=True)
-    assert reprise_prise_unique(d, out) == (False, False)
+    assert reprise(d, out) == (False, False)
     out.parent.mkdir()
     out.write_bytes(b"x")                                     # vidéo d'un autre essai, course pas filmée
-    assert reprise_prise_unique(d, out) == (False, False)
+    assert reprise(d, out) == (False, False)
     (d / "course_entiere.mp4").write_bytes(b"v")
     FULL_RACE.write(d, ce.manifeste([{"fichier": "courses/c/course_entiere.mp4", "debut_s": 3.0, "fin_s": 800.0}],
                                     "Chase", "10", 2))
     os.utime(out, (time.time() - 3600, time.time() - 3600))
-    assert reprise_prise_unique(d, out) == (True, False)     # vidéo plus ancienne que la course filmée
+    assert reprise(d, out) == (True, False)     # vidéo plus ancienne que la course filmée
     os.utime(out, (time.time() + 10, time.time() + 10))
-    assert reprise_prise_unique(d, out) == (True, True)
+    assert reprise(d, out) == (True, True)
     FULL_RACE.write(d, ce.manifeste([{"fichier": "courses/c/course_entiere.mp4", "debut_s": 3.0, "fin_s": 300.0}],
                                     "Chase", "10", 2, complete=False))      # iRacing a lâché en plein filmage
-    assert reprise_prise_unique(d, out) == (False, False)
+    assert reprise(d, out) == (False, False)
 
 
 # ---------------------------------------------------------------- synchro en cours de vidéo

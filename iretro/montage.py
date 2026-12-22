@@ -390,16 +390,6 @@ def images_par_s(fraction: str | None) -> float | None:
         return None
 
 
-def capture_conforme(info: dict, images_par_s_voulues: int) -> bool:
-    """Un clip est filmé comme la chaîne le fait aujourd'hui : image 16/9 de 720 lignes ou
-    plus (écran virtuel) et au moins 90 % des images par seconde réglées. Un clip d'essai
-    filmé dans la petite fenêtre d'iRacing (920x720 à 30 i/s, 19/12) ne l'est pas."""
-    w, h = info.get("taille") or (None, None)
-    ips = info.get("images_par_s")
-    return (bool(w and h) and w * 9 == h * 16 and h >= 720
-            and ips is not None and ips >= 0.9 * images_par_s_voulues)
-
-
 def trouver_outils(ffmpeg: str | None, encodeur: str, verbeux: bool) -> Outils:
     ff = ffmpeg or config().outils.ffmpeg
     if not ff or not Path(ff).exists() and not shutil.which(ff):

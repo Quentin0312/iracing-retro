@@ -2,11 +2,10 @@
 
 La capture native d'iRacing démarre avec un retard variable (de quelques dizaines
 de ms à plus d'une seconde, essais du 19/12) que le SDK ne signale pas. Pour savoir
-à quel instant correspond la première image, on change de caméra à un instant
-connu (horloge du PC et temps de session) juste après le début de la capture, puis
-on retrouve cette coupe dans la vidéo. On en déduit :
-- le temps de session de la première image (pour caler les moments forts) ;
-- la position du son enregistré à part (pour le recaler sur l'image).
+à quel instant correspond la première image, on change de caméra à des instants
+connus (temps de session), puis on retrouve ces coupes dans la vidéo : on en déduit
+le temps de session de la première image. Le son, enregistré à part à l'horloge du PC,
+suit par l'écart relevé entre les deux horloges (`EcartHorloges`).
 
 Brique indépendante : ffmpeg seulement.
 """
@@ -84,13 +83,6 @@ def choisir_coupe(scores: list[tuple[float, float]], seuil: float = 0.12,
     if s < seuil or s < contraste * s2:
         return None
     return t
-
-
-def trouver_coupe(video: Path, apres_ordre_s: float, retard_max_s: float = 1.6) -> float | None:
-    """La coupe faite `apres_ordre_s` secondes après l'ordre de capture : dans la vidéo,
-    elle tombe entre apres_ordre_s - retard_max_s et apres_ordre_s."""
-    fen = (max(0.0, apres_ordre_s - retard_max_s), apres_ordre_s)
-    return choisir_coupe(scores_de_coupe(video, apres_ordre_s + 1.0), fenetre=fen)
 
 
 # Coupe Chase / Chase reculée (changement de caméra de la course entière) : même axe, même

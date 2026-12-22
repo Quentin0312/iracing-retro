@@ -67,11 +67,6 @@
 # (le temps de voir arriver les voitures proches), au lieu de filmer jusqu'à la fin du replay.
 # marge_apres_damier_s = 5
 
-# Prise unique : la course est filmée une seule fois, avec la caméra choisie selon l'écart, et les
-# moments sont découpés dedans (environ 7 min de moins par course). false : les moments sont
-# filmés à part, puis la course entière (fonctionnement d'avant le 20/12), en secours.
-# prise_unique = true
-
 # Son pendant la capture : « virtuel » (iRacing joue sur une sortie audio virtuelle comme
 # VB-CABLE, que personne n'écoute ; l'outil l'enregistre et le remet dans les vidéos) ou
 # « enceintes » (son habituel, entendu pendant la capture). Sans sortie virtuelle installée,

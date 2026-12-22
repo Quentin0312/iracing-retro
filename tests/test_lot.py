@@ -48,8 +48,8 @@ def test_statut_final():
 
 def test_commande_retro():
     cmd = lot.commande_retro("x.rpy", True, "Chase", None)
-    assert cmd[1:] == ["-m", "iretro.retro", "x.rpy", "--reprendre", "--sans-montage", "--course-entiere", "--camera-course", "Chase"]
-    assert "--course-entiere" not in lot.commande_retro("x.rpy", False, "Chase", 40)
+    assert cmd[1:] == ["-m", "iretro.retro", "x.rpy", "--reprendre", "--sans-montage", "--camera-course", "Chase"]
+    assert "--sans-capture" in lot.commande_retro("x.rpy", False, "Chase", 40)
     assert lot.commande_retro("x.rpy", False, "Chase", 40)[-2:] == ["--score-min", "40"]
 
 

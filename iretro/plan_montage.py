@@ -4,7 +4,7 @@ Entrées :
 - moments.json, écrit par la détection (iretro.highlights, voir docs/moments-forts.md) ;
 - le dossier des clips capturés : un fichier par clip, nommé d'après son id
   (c01.mp4, c02.mp4...) ;
-- facultatif : captures.json dans ce dossier, écrit par la capture des clips, qui
+- facultatif : captures.json dans ce dossier, des courses filmées clip par clip avant le 20/12, qui
   donne pour chaque clip le fichier et le temps de session réel de sa première image
   (la capture peut démarrer un peu avant ou après le temps demandé) :
   {"c01": {"fichier": "c01.mp4", "debut_s": 93.85}, ...}

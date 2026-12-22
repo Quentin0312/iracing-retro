@@ -3,7 +3,7 @@
 Décision du 20/12 (prise unique) : la course est filmée une seule fois, en x1 avec le son, en
 suivant le plan de caméras de toute la course calculé par la détection (`race_camera_plan` de
 moments.json : Chase, Chase reculée quand une voiture est collée, plan de chaque clip repris tel
-quel) ; les moments sont des passages de cette vidéo, plus des clips filmés à part. Sans plan
+quel) ; les moments sont des passages de cette vidéo. Sans plan
 (ancien moments.json), une seule caméra du début à la fin, comme avant. Vidéo brute, sans
 overlay, jamais supprimée si elle est lisible.
 

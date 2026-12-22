@@ -21,7 +21,7 @@ from pathlib import Path
 PACKAGE_DIR = Path(__file__).resolve().parent.parent / "iretro"
 
 # Modules qui filment (pilotent la capture d'iRacing et le son).
-CAPTURE = {"iretro.capture_clips", "iretro.course_entiere", "iretro.scan_replay", "iretro.synchro",
+CAPTURE = {"iretro.course_entiere", "iretro.scan_replay", "iretro.synchro",
            "iretro.enregistreur_son", "iretro.son_capture"}
 # Le serveur local de l'appli et les vues qu'il calcule.
 SERVER = {"iretro.server", "iretro.race_view", "iretro.week_view", "iretro.analyses_view", "iretro.analyses_actions",

@@ -374,12 +374,11 @@ def sessions_par_sortie(duree_s: float = 3.0) -> list[tuple[str, str, float]]:
 
 
 def _essai(replay: str | None) -> None:
-    from .capture_clips import capture_clip
-    from .common import data_dir, player_car
+    from .common import data_dir
+    from .course_entiere import filmer
     from .enregistreur_son import Enregistreur, read_wav
     from .fermeture import fermer_iracing, instantane
     from .launch_replay import open_replay
-    from .scan_replay import race_session_num, seek
     if sim_ouvert():
         raise SystemExit("Fermer iRacing d'abord.")
     _, defaut_avant = lister_sorties()
@@ -400,20 +399,14 @@ def _essai(replay: str | None) -> None:
         ir = open_replay(replay, say=print, ecran=choisir_ecran(lister_ecrans()) if ini_ecran else None)
         if ir is None:
             raise SystemExit("Replay non ouvert.")
-        sn = race_session_num(ir)
-        seek(ir, sn, 0)
-        t0 = float(ir["SessionTime"] or 0)
-        from datetime import datetime
-        clip = {"id": f"essai-{datetime.now():%Y%m%d-%H%M%S}", "start_s": t0 + 150, "end_s": t0 + 160, "duration_s": 10,
-                "camera_plan": [{"from_s": t0 + 150, "to_s": t0 + 160, "group": "Chase"}]}
-        voiture = str(player_car(ir).get("car_number"))
         ir.replay_set_play_speed(1)
         time.sleep(2)
         print("Sessions audio (sortie, programme, crête) :", sessions_par_sortie())
         # En parallèle : ce que joue la sortie par défaut (= les enceintes), pour vérifier
         # qu'iRacing n'y passe pas.
         with Enregistreur(None, dest / "enceintes.wav") as enceintes:
-            res = capture_clip(ir, clip, sn, voiture, dest, son=sortie.nom)
+            # Le début de la course suffit : les moteurs tournent sur la grille.
+            res = filmer(ir, dest, max_s=60, son=sortie.nom)
         fuite = enceintes.prise
     finally:
         from .fenetres_ui import liberer, remettre_appli
@@ -427,11 +420,11 @@ def _essai(replay: str | None) -> None:
     print("Résultat de la capture :", res)
     ff = config().outils.ffmpeg or "ffmpeg"
     if not res:
-        raise SystemExit("Pas de clip capturé.")
-    video = dest / res["fichier"]
+        raise SystemExit("Aucune vidéo capturée.")
+    video = dest / Path(res["fichier"]).name
     r = subprocess.run([ff, "-hide_banner", "-i", str(video), "-vn", "-af", "volumedetect", "-f", "null", "-"],
                        capture_output=True, text=True)
-    print("Son du clip :", "; ".join(l.split("] ", 1)[-1] for l in r.stderr.splitlines() if "_volume" in l))
+    print("Son de la vidéo :", "; ".join(l.split("] ", 1)[-1] for l in r.stderr.splitlines() if "_volume" in l))
     if fuite:
         import numpy as np
         x, _ = read_wav(fuite.wav)
