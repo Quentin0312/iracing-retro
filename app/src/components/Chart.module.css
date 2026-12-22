@@ -305,18 +305,37 @@
 .pointValue[data-tone='purple'] { fill: var(--color-series-purple); }
 
 .xNote {
-  fill: var(--color-text-secondary);
   font-size: var(--font-size-sm);
 }
 
-.xNoteDetail {
-  fill: var(--color-text-muted);
+.xNote [data-tone] {
+  color: var(--color-wind);
+  fill: var(--color-wind);
 }
 
-.xNoteArrow {
+.xNote [data-tone='track'] {
+  color: var(--color-track-temp);
+  fill: var(--color-track-temp);
+}
+
+.xNote [data-tone='air'] {
+  color: var(--color-air);
+  fill: var(--color-air);
+}
+
+.xNote [data-tone='rain'] {
+  color: var(--color-rain);
+  fill: var(--color-rain);
+}
+
+.xNoteIcon {
   fill: none;
-  stroke: var(--color-text-secondary);
+  stroke: currentColor;
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.xNoteArrow {
+  stroke: none;
 }

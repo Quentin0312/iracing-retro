@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  formatWindFrom,
+  formatWindTo,
   formatTemperature,
   formatWindSpeed,
   formatDate,
@@ -83,8 +83,8 @@ describe('météo', () => {
   it('écrit la température, le vent et sa provenance', () => {
     expect(formatTemperature(20.6)).toBe('21\u00a0°C');
     expect(formatWindSpeed(18.4)).toBe('18\u00a0km/h');
-    expect(formatWindFrom(303.7)).toBe('du nord-ouest');
-    expect(formatWindFrom(350)).toBe('du nord');
-    expect(formatWindFrom(null)).toBe('–');
+    expect(formatWindTo(303.7)).toBe('vers le sud-est');
+    expect(formatWindTo(350)).toBe('vers le sud');
+    expect(formatWindTo(null)).toBe('–');
   });
 });

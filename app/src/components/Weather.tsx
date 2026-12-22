@@ -1,6 +1,7 @@
-// Météo d'une course : le vent (une flèche qui montre où il va, le nord en haut comme sur la carte),
-// les températures, et la pluie seulement quand il y en a.
-import { formatWindFrom, formatTemperature, formatWindSpeed } from '@/lib/format';
+// Météo d'une course, en logos et en couleurs : le vent sur une boussole (nord en haut comme sur la
+// carte, la flèche montre où il va), la piste, l'air, et la pluie seulement quand il y en a.
+import { formatPercent, formatTemperature, formatWindSpeed, formatWindTo } from '@/lib/format';
+import { Icon } from './Icon';
 import styles from './Weather.module.css';
 
 export interface WeatherValues {
@@ -11,34 +12,51 @@ export interface WeatherValues {
   rain_pct: number | null;
 }
 
-/** La météo sous les yeux, près de la carte : le vent sur une boussole (nord en haut), puis les températures. */
 export function Weather({ weather }: { weather: WeatherValues }) {
-  const temperatures = [
-    weather.track_c !== null ? `piste ${formatTemperature(weather.track_c)}` : null,
-    weather.air_c !== null ? `air ${formatTemperature(weather.air_c)}` : null,
-  ].filter(Boolean);
+  const { wind_kmh: wind, wind_from_deg: from, track_c: track, air_c: air, rain_pct: rain } = weather;
   return (
     <div className={styles.weather}>
-      {weather.wind_from_deg !== null && (
+      {wind !== null && from !== null && (
         <svg className={styles.compass} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <title>{`Vent ${formatWindTo(from)}, le nord en haut`}</title>
           <circle cx="24" cy="24" r="22" />
-          <text x="24" y="13">
+          <text x="24" y="12">
             N
           </text>
           {/* Flèche pleine dessinée vers le nord, tournée vers là où va le vent. */}
-          <path transform={`rotate(${(weather.wind_from_deg + 180) % 360} 24 26)`} d="M24 16l8 11h-5v9h-6v-9h-5z" />
+          <path transform={`rotate(${(from + 180) % 360} 24 26)`} d="M24 15l9 12h-6v10h-6V27h-6z" />
         </svg>
       )}
-      <div className={styles.values}>
-        {weather.wind_kmh !== null && (
-          <span>
-            Vent annoncé {formatWindSpeed(weather.wind_kmh)}
-            {weather.wind_from_deg !== null && ` ${formatWindFrom(weather.wind_from_deg)}`}
-          </span>
-        )}
-        {temperatures.length > 0 && <span>En moyenne : {temperatures.join(', ')}</span>}
-        {weather.rain_pct !== null && weather.rain_pct > 0 && <span>{`Pluie ${Math.round(weather.rain_pct)}\u00a0%`}</span>}
-      </div>
+      <ul className={styles.values} aria-label="Météo de la course">
+      {wind !== null && (
+        <li data-kind="wind" title={`Vent ${formatWindSpeed(wind)}${from !== null ? ` ${formatWindTo(from)}` : ''}`}>
+          <Icon name="wind" size={20} />
+          <span className={styles.hidden}>Vent {from !== null ? formatWindTo(from) : ''}</span>
+          {formatWindSpeed(wind)}
+        </li>
+      )}
+      {track !== null && (
+        <li data-kind="track" title="Piste, moyenne de la course">
+          <Icon name="track" size={20} />
+          <span className={styles.hidden}>Piste</span>
+          {formatTemperature(track)}
+        </li>
+      )}
+      {air !== null && (
+        <li data-kind="air" title="Air, moyenne de la course">
+          <Icon name="air" size={20} />
+          <span className={styles.hidden}>Air</span>
+          {formatTemperature(air)}
+        </li>
+      )}
+      {rain !== null && rain > 0 && (
+        <li data-kind="rain">
+          <Icon name="rain" size={20} />
+          <span className={styles.hidden}>Pluie</span>
+          {formatPercent(rain / 100)}
+        </li>
+      )}
+      </ul>
     </div>
   );
 }

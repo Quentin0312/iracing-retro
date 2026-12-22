@@ -12,6 +12,7 @@ import { formatDate } from '@/lib/format';
 import { filterByPeriod, type Period } from '@/lib/period';
 import { linearAxis, nearest, position, timeAxis, type Axis } from '@/lib/scales';
 import { useElementWidth } from '@/lib/useElementWidth';
+import { iconShape, type IconName } from './Icon';
 import { InfoTip } from './InfoTip';
 import styles from './Chart.module.css';
 
@@ -96,15 +97,20 @@ export interface ChartReference {
   label: string;
 }
 
-/** Contexte d'une abscisse entière (la météo d'une course), écrit sous sa graduation sur deux lignes courtes. */
+/** Une donnée sous une graduation : icône, valeur avec son unité, et sa couleur. */
+export interface ChartXNoteItem {
+  icon: IconName;
+  tone: 'wind' | 'track' | 'air' | 'rain';
+  text: string;
+  /** Direction d'une flèche après la valeur, en degrés depuis le haut, sens horaire (le vent sur une carte). */
+  arrowDeg?: number;
+}
+
+/** Contexte d'une abscisse entière (la météo d'une course), écrit sous sa graduation, une donnée par ligne. */
 export interface ChartXNote {
   x: number;
-  text: string;
-  /** Direction d'une flèche devant `text`, en degrés depuis le haut, sens horaire (le vent sur une carte). */
-  arrowDeg?: number;
-  /** Seconde ligne, plus discrète. */
-  detail?: string;
-  /** Phrase complète, dans l'infobulle et pour les lecteurs d'écran. */
+  items: readonly ChartXNoteItem[];
+  /** Le texte complet, seulement au survol et pour les lecteurs d'écran. */
   description: string;
 }
 
@@ -147,7 +153,8 @@ const BAND_HALF = 8; // demi-longueur du trait d'une bande, en pixels
 const MARK_STEP = 15; // écart entre deux repères empilés au-dessus ou au-dessous d'un point
 const LABEL_LINE = 14; // hauteur d'une ligne de texte d'un repère
 const VALUE_ROOM = 18; // place gardée au-dessus et au-dessous du tracé pour les valeurs écrites sur les points
-const NOTE_ROOM = 2 * LABEL_LINE + 4; // les deux lignes écrites sous les graduations
+const NOTE_LINE = 20; // hauteur d'une donnée écrite sous les graduations
+const NOTE_ICON = 16;
 const NOTE_CHAR_WIDTH = 6.4; // chasse moyenne en --font-size-sm
 
 function MarkShape({ mark, cx, cy }: { mark: ChartMark; cx: number; cy: number }) {
@@ -317,7 +324,7 @@ export function Chart({
         };
   // L'infobulle se range du côté opposé au point survolé, pour ne pas cacher ses voisins.
   const tooltipOnLeft = active !== null && px(active.x) > marginLeft + plotWidth / 2;
-  const noteRoom = xNotes.length > 0 ? NOTE_ROOM : 0;
+  const noteRoom = xNotes.length > 0 ? Math.max(...xNotes.map((note) => note.items.length)) * NOTE_LINE + 6 : 0;
   const svgHeight = bottom + MARGIN.bottom + noteRoom + (x.kind === 'number' ? 18 : 0);
 
   // Une bande est un trait court collé à son point, au-dessus ou au-dessous : elle appartient à son
@@ -484,28 +491,34 @@ export function Chart({
               </text>
             )}
             {hasData &&
-              xNotes.map((note) => {
-                const cx = px(note.x);
-                const arrowRoom = note.arrowDeg === undefined ? 0 : 14;
-                const textX = cx + arrowRoom / 2;
-                const arrowX = textX - (note.text.length * NOTE_CHAR_WIDTH) / 2 - 8;
-                return (
-                  <g key={note.x} className={styles.xNote}>
-                    <title>{note.description}</title>
-                    {note.arrowDeg !== undefined && (
-                      <path className={styles.xNoteArrow} transform={`translate(${arrowX} ${bottom + 27}) rotate(${note.arrowDeg})`} d="M0 6V-6M-4 -2L0 -6L4 -2" />
-                    )}
-                    <text x={textX} y={bottom + 31} textAnchor="middle">
-                      {note.text}
-                    </text>
-                    {note.detail && (
-                      <text className={styles.xNoteDetail} x={cx} y={bottom + 31 + LABEL_LINE} textAnchor="middle">
-                        {note.detail}
-                      </text>
-                    )}
-                  </g>
-                );
-              })}
+              xNotes.map((note) => (
+                <g key={note.x} className={styles.xNote}>
+                  <title>{note.description}</title>
+                  {note.items.map((item, line) => {
+                    const textWidth = item.text.length * NOTE_CHAR_WIDTH;
+                    const width = NOTE_ICON + 4 + textWidth + (item.arrowDeg === undefined ? 0 : 16);
+                    const left = px(note.x) - width / 2;
+                    const middle = bottom + MARGIN.bottom + 6 + line * NOTE_LINE;
+                    return (
+                      <g key={item.tone} data-tone={item.tone}>
+                        <svg className={styles.xNoteIcon} x={left} y={middle - NOTE_ICON / 2} width={NOTE_ICON} height={NOTE_ICON} viewBox="0 0 24 24">
+                          {iconShape(item.icon)}
+                        </svg>
+                        <text x={left + NOTE_ICON + 4} y={middle + 4}>
+                          {item.text}
+                        </text>
+                        {item.arrowDeg !== undefined && (
+                          <path
+                            className={styles.xNoteArrow}
+                            transform={`translate(${left + width - 6} ${middle}) rotate(${item.arrowDeg})`}
+                            d="M0 -7L6 1H2V7H-2V1H-6Z"
+                          />
+                        )}
+                      </g>
+                    );
+                  })}
+                </g>
+              ))}
             {hasData &&
               references.map((reference) => (
                 <line

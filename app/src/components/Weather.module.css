@@ -1,6 +1,6 @@
 .weather {
   display: flex;
-  gap: var(--space-3);
+  gap: var(--space-6);
   align-items: center;
 }
 
@@ -8,12 +8,39 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-lg);
+}
+
+.weather li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.weather [data-kind] > svg {
+  flex: none;
+  color: var(--color-wind);
+}
+
+.weather [data-kind='track'] > svg {
+  color: var(--color-track-temp);
+}
+
+.weather [data-kind='air'] > svg {
+  color: var(--color-air);
+}
+
+.weather [data-kind='rain'] > svg {
+  color: var(--color-rain);
 }
 
 .compass {
   flex: none;
-  width: calc(var(--size-control) * 1.5);
-  height: calc(var(--size-control) * 1.5);
+  width: calc(var(--size-control) * 2);
+  height: calc(var(--size-control) * 2);
 }
 
 .compass circle {
@@ -29,5 +56,14 @@
 }
 
 .compass path {
-  fill: var(--color-text-secondary);
+  fill: var(--color-wind);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

@@ -72,7 +72,7 @@ import {
 type VideoMode = 'summary' | 'full';
 
 const WEATHER_INFO =
-  'Températures : moyenne pendant la course (pour l’air, à défaut la valeur annoncée). Vent : celui qu’iRacing annonce pour la course, qui peut varier en roulant ; la flèche montre où il va, le nord en haut comme sur la carte.';
+  'Températures : moyenne pendant la course (pour l’air, à défaut la valeur annoncée). Vent : celui qu’iRacing annonce pour la course ; la flèche montre où il va, le nord en haut comme sur la carte.';
 
 const VIDEO_MODES = [
   { id: 'summary', label: 'Résumé' },

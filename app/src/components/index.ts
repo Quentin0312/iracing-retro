@@ -12,6 +12,7 @@ export {
   type ChartSeries,
   type ChartX,
   type ChartXNote,
+  type ChartXNoteItem,
   type ChartY,
 } from './Chart';
 export { Button, Checkbox, PeriodSelect, SegmentedControl, Select, TextField, type CheckboxProps } from './Controls';

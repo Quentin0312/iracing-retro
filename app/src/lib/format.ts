@@ -45,12 +45,12 @@ export function formatWindSpeed(kmh: number | null | undefined): string {
   return `${Math.round(kmh)}${NBSP}km/h`;
 }
 
-const WIND_FROM = ['du nord', 'du nord-est', 'd’est', 'du sud-est', 'du sud', 'du sud-ouest', 'd’ouest', 'du nord-ouest'];
+const WIND_TO = ['vers le nord', 'vers le nord-est', 'vers l’est', 'vers le sud-est', 'vers le sud', 'vers le sud-ouest', 'vers l’ouest', 'vers le nord-ouest'];
 
-/** D'où vient le vent : 303.7 degrés depuis le nord → « du nord-ouest ». */
-export function formatWindFrom(degrees: number | null | undefined): string {
-  if (degrees == null || !Number.isFinite(degrees)) return MISSING;
-  return WIND_FROM[((Math.round(degrees / 45) % 8) + 8) % 8] ?? MISSING;
+/** Où va le vent, dans le sens de la flèche : venu de 303.7 degrés depuis le nord → « vers le sud-est ». */
+export function formatWindTo(fromDegrees: number | null | undefined): string {
+  if (fromDegrees == null || !Number.isFinite(fromDegrees)) return MISSING;
+  return WIND_TO[((Math.round((fromDegrees + 180) / 45) % 8) + 8) % 8] ?? MISSING;
 }
 
 /** Part d'un tout : 0.42 → « 42 % » (pour dire une part du tour, jamais un écart de temps). */
