@@ -11,7 +11,6 @@ export {
   type ChartReference,
   type ChartSeries,
   type ChartX,
-  type ChartXNote,
   type ChartXRow,
   type ChartY,
 } from './Chart';

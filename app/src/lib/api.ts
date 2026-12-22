@@ -41,7 +41,8 @@ export type Resource<T> =
   | { status: 'error'; kind: ErrorKind; message: string }
   | { status: 'ready'; data: T };
 
-function useResource<T>(path: string | null, reloadToken = 0): Resource<T> {
+/** `keepLoaded` : une remise à jour qui échoue laisse en place les données déjà montrées. */
+function useResource<T>(path: string | null, reloadToken = 0, keepLoaded = false): Resource<T> {
   const [state, setState] = useState<{ path: string | null; resource: Resource<T> }>({ path, resource: { status: 'loading' } });
   useEffect(() => {
     if (path === null) return undefined;
@@ -51,12 +52,13 @@ function useResource<T>(path: string | null, reloadToken = 0): Resource<T> {
       (error: unknown) => {
         if (!controller.signal.aborted) {
           const kind = error instanceof ApiError ? error.kind : 'unreadable';
-          setState({ path, resource: { status: 'error', kind, message: error instanceof Error ? error.message : String(error) } });
+          const resource: Resource<T> = { status: 'error', kind, message: error instanceof Error ? error.message : String(error) };
+          setState((shown) => (keepLoaded && shown.path === path && shown.resource.status === 'ready' ? shown : { path, resource }));
         }
       },
     );
     return () => controller.abort();
-  }, [path, reloadToken]);
+  }, [path, reloadToken, keepLoaded]);
   // Pendant le chargement d'une autre adresse, on ne montre pas les données de la précédente.
   return state.path === path ? state.resource : { status: 'loading' };
 }
@@ -120,14 +122,25 @@ export interface WeekView {
   map: { points: number[][] } | null;
 }
 
+/** Change quand je reviens sur l'appli : une page restée ouverte pendant une analyse se remet à jour. */
+function useFocusToken(): number {
+  const [token, setToken] = useState(0);
+  useEffect(() => {
+    const refresh = () => setToken((value) => value + 1);
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, []);
+  return token;
+}
+
 /** Mes semaines de course (même circuit, même voiture), la plus récente d'abord. */
 export function useWeeks(): Resource<WeekListDoc> {
-  return useResource<WeekListDoc>('/api/weeks');
+  return useResource<WeekListDoc>('/api/weeks', useFocusToken(), true);
 }
 
 /** La vue « La semaine » d'une semaine. */
 export function useWeek(key: string | null): Resource<WeekView> {
-  return useResource<WeekView>(key === null ? null : `/api/weeks/${encodeURIComponent(key)}`);
+  return useResource<WeekView>(key === null ? null : `/api/weeks/${encodeURIComponent(key)}`, useFocusToken(), true);
 }
 
 /** Quand la page Réglages redemande l'état : souvent pendant un déplacement (la barre avance), sinon comme Analyses. */
