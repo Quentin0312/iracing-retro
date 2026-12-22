@@ -16,6 +16,10 @@ export interface AnalysesViewDoc {
    * Vrai sur le PC Windows qui pilote iRacing : seul endroit où l'analyse se lance.
    */
   can_run: boolean;
+  /**
+   * Depuis 1.3 : le dossier des données se déplace (page Réglages) ; aucune analyse ne se lance pendant ce temps.
+   */
+  moving?: boolean;
   disk: {
     free_gb: number;
     /**
