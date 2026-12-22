@@ -72,6 +72,56 @@ def test_un_depart_sans_place_gagnee_n_est_pas_une_belle_action():
     assert types([event(1, "start", 0, 60, details={"places_first_lap": -2})]) == []
 
 
+def test_le_depart_part_des_feux_et_montre_ses_depassements():
+    start = event(1, "start", 95, 190, 100, details={"places_first_lap": 2})
+    grid, later = event(2, "overtake", 94, 106, 102, 1, counted=True), event(3, "overtake", 122, 134, 130, 2, counted=True)
+    shown = moments_view.actions({"events": [start, grid, later]})
+    assert [(m["id"], m["from_s"], m["to_s"]) for m in shown] == [("e01", 100, 125), ("e03", 122, 134)]
+    assert types([event(1, "start", 95, 190, 100, details={"places_first_lap": 0}), grid]) == [("overtake", "e02")]
+
+
+def test_un_depassement_aussitot_repris_est_une_bataille():
+    battle = event(1, "battle", 200, 300, 250, 1, details={"position_changes": 2})
+    mine = event(2, "overtake", 250, 262, 258, 1, counted=True)
+    assert types([battle, mine, event(3, "overtaken", 254, 266, 262, 1, counted=True)]) == [("battle", "e01")]
+    assert types([battle, mine, event(3, "overtaken", 258, 270, 266, 1, counted=True)]) == [("overtake", "e02")]
+    assert types([battle, mine, event(3, "overtaken", 254, 266, 262, 2, counted=True)]) == [("overtake", "e02")]
+
+
+def test_un_incident_evite_culmine_quand_je_passe():
+    avoided, passed = event(1, "avoidance", 200, 212, 204, 5), event(2, "overtake", 202, 214, 210, 5, counted=False, caused_by="e01")
+    [m] = moments_view.actions({"events": [avoided, passed]})
+    assert (m["id"], m["from_s"], m["peak_s"], m["to_s"]) == ("e01", 200, 209.5, 214)
+    assert moments_view.actions({"events": [avoided]})[0]["peak_s"] == 204
+    assert moments_view.actions({"events": [dict(avoided, details={"gap_s": 2.4})]})[0]["peak_s"] == 206.4
+
+
+def test_un_incident_ou_je_suis_pris_n_est_pas_evite():
+    avoided, dodge = event(1, "avoidance", 200, 212, 204, 5), event(2, "overtake", 200, 212, 208, 5, counted=False, my_reaction="reaction")
+    for fault in ("incident", "off_track", "mistake"):
+        assert types([avoided, event(3, fault, 209, 220)]) == types([dodge, event(3, fault, 209, 220)]) == []
+    assert types([avoided, event(3, "incident", 230, 240)]) == [("avoidance", "e01")]
+    assert types([avoided, event(3, "incident", 190, 201)]) == [("avoidance", "e01")]              # finie avant
+    gained, grass = dict(avoided, position_before=8, position_after=6), event(3, "off_track", 205, 208)
+    assert types([gained, grass]) == [("avoidance", "e01")]                                        # l'herbe pour passer
+    assert types([dict(gained, position_after=9), grass]) == types([gained, dict(grass, kind="incident")]) == []
+
+
+def test_un_accident_a_plusieurs_voitures_est_dit_une_fois():
+    a, b = event(1, "avoidance", 200, 212, 204, 5, score=60), event(2, "avoidance", 201, 213, 204.3, 6, score=70)
+    assert types([a, b]) == [("avoidance", "e02")]
+    assert len(types([a, event(3, "avoidance", 240, 252, 244, 6)])) == 2
+
+
+def test_un_extrait_s_arrete_avant_ma_faute_qui_suit():
+    def end(fault):
+        [m] = moments_view.actions({"events": [PASS, event(9, "off_track", fault, fault + 20)]})
+        return m["to_s"]
+    assert (end(400), end(387), end(383)) == (386, 385, 384)   # l'action reste montrée 2 s après son instant fort
+    [m] = moments_view.actions({"events": [PASS, event(9, "off_track", 381, 400, 386)]})
+    assert m["to_s"] == 384                                    # une faute commencée juste avant et qui culmine après
+
+
 def test_batailles_avec_action_seulement():
     side = event(20, "side_by_side", 150, 156, 153, 1)
     follow = event(1, "battle", 100, 200, 150, 1)
@@ -84,15 +134,15 @@ def test_batailles_avec_action_seulement():
 
 
 def test_dernier_tour_seulement_si_l_extrait_y_est():
-    def shown(side_start=None):
-        e = event(1, "battle", 300, 811, 400, 1, tags=["last_lap"], children=["e20"] if side_start else [])
-        sides = [event(20, "side_by_side", side_start, side_start + 6, side_start + 3, 1)] if side_start else []
-        doc = {"events": [e, *sides], "race": {"finish_s": 810, "laps": 9, "ref_lap_s": LAP}, "laps": [{"n": 9, "start_s": 720, "end_s": 810}]}
-        [m] = moments_view.actions(doc)
-        return m["peak_s"], m["lap"], m["tags"]
-    assert shown() == (720, 9, ["last_lap"])          # sans côte à côte : l'extrait est pris dans le dernier tour
-    assert shown(350)[2] == []                        # le côte à côte montré est bien avant
-    assert shown(780) == (783, 9, ["last_lap"])
+    def shown(kind=None, start=0):
+        e = event(1, "battle", 300, 811, 400, 1, tags=["last_lap"], children=["e20"] if kind else [])
+        inside = [event(20, kind, start, start + 6, start + 3, 1)] if kind else []
+        doc = {"events": [e, *inside], "race": {"finish_s": 810, "laps": 9, "ref_lap_s": LAP}, "laps": [{"n": 9, "start_s": 720, "end_s": 810}]}
+        return [(m["peak_s"], m["lap"], m["tags"]) for m in moments_view.actions(doc)]
+    assert shown("attack", 750) == [(753, 9, ["last_lap"])]          # sans côte à côte : mon attaque du dernier tour
+    assert shown() == shown("defense", 750) == shown("attack", 500) == []   # il reste derrière moi : rien à voir à l'image
+    assert shown("side_by_side", 350)[0][2] == []                    # le côte à côte montré est bien avant
+    assert shown("side_by_side", 780) == [(783, 9, ["last_lap"])]
 
 
 def test_ma_faute_qui_decoule_d_une_autre_ecarte_aussi_la_bataille():
