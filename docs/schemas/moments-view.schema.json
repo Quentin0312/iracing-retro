@@ -33,6 +33,44 @@
               "null"
             ]
           },
+          "season_week": {
+            "description": "Saison et semaine de course d'iRacing, du mardi au lundi (iretro.season) ; null sans date.",
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "year": {
+                    "type": "integer"
+                  },
+                  "season": {
+                    "type": "integer"
+                  },
+                  "week": {
+                    "type": "integer",
+                    "description": "À partir de 1 ; 13 : la semaine sans championnat."
+                  },
+                  "start": {
+                    "type": "string",
+                    "description": "Le mardi, AAAA-MM-JJ."
+                  },
+                  "end": {
+                    "type": "string",
+                    "description": "Le lundi, AAAA-MM-JJ."
+                  }
+                },
+                "required": [
+                  "year",
+                  "season",
+                  "week",
+                  "start",
+                  "end"
+                ]
+              }
+            ]
+          },
           "track": {
             "type": [
               "string",
@@ -200,36 +238,6 @@
           },
           "favorite": {
             "type": "boolean"
-          },
-          "season_week": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "year": {
-                "type": "integer"
-              },
-              "season": {
-                "type": "integer"
-              },
-              "week": {
-                "type": "integer"
-              },
-              "start": {
-                "type": "string"
-              },
-              "end": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "year",
-              "season",
-              "week",
-              "start",
-              "end"
-            ]
           }
         },
         "required": [
@@ -237,6 +245,7 @@
           "race",
           "event",
           "date",
+          "season_week",
           "track",
           "car",
           "type",
@@ -255,8 +264,7 @@
           "end_s",
           "peak_s",
           "video",
-          "favorite",
-          "season_week"
+          "favorite"
         ]
       }
     }
