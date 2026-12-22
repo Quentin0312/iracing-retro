@@ -66,7 +66,7 @@ def _is_locked(error: OSError) -> bool:
     return isinstance(error, PermissionError)
 
 
-def _retry(action: Callable[[], Any], for_s: float, locked: Callable[[OSError], bool] = _is_locked) -> Any:
+def retry_while_locked(action: Callable[[], Any], for_s: float, locked: Callable[[OSError], bool] = _is_locked) -> Any:
     """Résultat de `action`, retentée pendant `for_s` secondes au plus tant que `locked` reconnaît
     dans son erreur un fichier occupé ; la dernière erreur remonte."""
     deadline = time.monotonic() + for_s
@@ -90,6 +90,17 @@ def _being_written(path: Path) -> bool:
     return False
 
 
+def file_exists(path: str | Path) -> bool:
+    """Le fichier existe-t-il ? Celui qu'une écriture est en train de remplacer existe, même s'il paraît
+    absent un instant."""
+    path, deadline = Path(path), time.monotonic() + READ_FOR_S
+    while not os.path.isfile(path):
+        if not _being_written(path) or time.monotonic() >= deadline:
+            return os.path.isfile(path)          # il vient peut-être d'arriver
+        time.sleep(random.uniform(0.001, RETRY_PAUSE_S))
+    return True
+
+
 def read_file(path: str | Path) -> bytes:
     """Contenu d'un fichier, relu tant qu'une écriture est en train de le remplacer. OSError s'il
     reste inaccessible, FileNotFoundError (sans attendre) s'il n'existe pas."""
@@ -100,7 +111,7 @@ def read_file(path: str | Path) -> bytes:
             return _being_written(path) or os.path.exists(path)
         return _is_locked(error)
 
-    return _retry(path.read_bytes, READ_FOR_S, locked)
+    return retry_while_locked(path.read_bytes, READ_FOR_S, locked)
 
 
 # ---------------------------------------------------------------- fichiers JSON
@@ -135,7 +146,12 @@ _PART_NAME = re.compile(r".+\.[0-9a-f]{12}\.part")     # nom donné par write_by
 
 def replace_file(src: str | Path, dst: str | Path) -> None:
     """os.replace, retenté tant que Windows le refuse parce qu'un des fichiers est ouvert ailleurs."""
-    _retry(lambda: os.replace(src, dst), REPLACE_FOR_S)
+    retry_while_locked(lambda: os.replace(src, dst), REPLACE_FOR_S)
+
+
+def remove_file(path: str | Path) -> None:
+    """Efface un fichier (absent : rien à faire), retenté comme replace_file."""
+    retry_while_locked(lambda: Path(path).unlink(missing_ok=True), REPLACE_FOR_S)
 
 
 def write_bytes_atomic(path: str | Path, data: bytes) -> Path:

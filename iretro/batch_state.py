@@ -30,7 +30,7 @@ from pathlib import Path
 
 from .config import config
 from .filet import pid_vivant
-from .formats import BATCH_STATE, REPLAY_ARCHIVE, FormatError, read_file
+from .formats import BATCH_STATE, REPLAY_ARCHIVE, FormatError, read_file, remove_file
 
 # Résultat d'une étape (`etapes` de chaque replay)
 OK, FAILED, SKIPPED, MISSING = "ok", "echec", "ignoree", "module absent"
@@ -238,8 +238,8 @@ class Lock:
     def __exit__(self, *exc):
         # Seulement le sien : pris pour abandonné (PC en veille plus de 12 h), il a pu être remplacé.
         try:
-            if self.f.read_text(encoding="utf-8") == self.text:
-                self.f.unlink()
+            if read_file(self.f).decode("utf-8") == self.text:
+                remove_file(self.f)
         except FileNotFoundError:
             pass
 
