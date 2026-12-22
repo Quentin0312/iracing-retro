@@ -91,27 +91,35 @@
   fill: transparent; /* zone de clic seulement : le libellé n'a pas de cadre */
 }
 
-/* Libellé du virage, sans cadre : le numéro en clair, l'écart dans sa couleur. Un liseré de la couleur
-   du fond le détache du trait et de la piste. */
-.cornerLabel {
+/* Libellé du virage : le numéro en clair dans un cercle neutre, l'écart dans sa couleur. Un liseré de la
+   couleur du fond détache l'écart du trait et de la piste. */
+.cornerBadge {
+  fill: var(--color-bg);
+  stroke: var(--color-text-muted);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+.cornerId,
+.cornerValue {
   font-family: var(--font-mono);
   font-size: var(--font-size-sm);
   font-weight: 600;
-  text-anchor: middle;
   dominant-baseline: central;
-  paint-order: stroke;
-  stroke: var(--color-bg);
-  stroke-width: 3;
-  stroke-linejoin: round;
   pointer-events: none;
 }
 
 .cornerId {
   fill: var(--color-text);
+  text-anchor: middle;
 }
 
 .cornerValue {
   fill: var(--tone);
+  paint-order: stroke;
+  stroke: var(--color-bg);
+  stroke-width: 3;
+  stroke-linejoin: round;
 }
 
 /* Le virage choisi : souligné en clair, comme son tronçon de piste. */

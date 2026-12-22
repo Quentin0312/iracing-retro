@@ -56,9 +56,9 @@ test('la semaine en chiffres, l’en-tête sur une ligne avec la série', async 
 
 test('un clic sur un virage montre mes passages dans ce virage', async ({ page }) => {
   await openWeek(page);
-  await page.getByRole('button', { name: /^V4 :/ }).locator('rect').click();
-  await expect(page.getByRole('heading', { name: 'Mes passages au V4, du meilleur au pire' })).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Mes passages au V4' }).getByRole('listitem')).toHaveCount(55);
+  await page.getByRole('button', { name: /^Britten's :/ }).locator('rect').click();
+  await expect(page.getByRole('heading', { name: "Mes passages à Britten's, du meilleur au pire" })).toBeVisible();
+  await expect(page.getByRole('list', { name: "Mes passages à Britten's" }).getByRole('listitem')).toHaveCount(55);
 });
 
 test('un clic sur un dépassement ouvre sa vidéo par-dessus la page, qui démarre avant le moment', async ({ page }) => {

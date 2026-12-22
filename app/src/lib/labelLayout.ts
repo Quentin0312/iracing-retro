@@ -2,7 +2,7 @@
 // 1. les repères cliquables (dépassements) passent en premier : quand plusieurs tombent au même
 //    endroit (un départ, un virage disputé), ils s'écartent juste assez pour que chacun garde sa
 //    propre cible, sans quitter leur coin de piste ;
-// 2. les libellés des virages (« V6 −0,06 s », du texte sans cadre) se posent ensuite là où il reste
+// 2. les libellés des virages (le numéro dans un cercle, puis « −0,06 s ») se posent ensuite là où il reste
 //    de la place : jamais sur la piste, jamais sur un repère, jamais sur un autre libellé, et le plus
 //    près possible de leur virage, à l'extérieur de préférence. Un trait relie le virage au libellé.
 // Tout se calcule en pixels de l'appli (unités de texte) : la carte convertit ensuite à son échelle.
@@ -19,16 +19,19 @@ export const MARK_HIT_RADIUS = 10;
 export const MARK_SPACING = 2 * MARK_HIT_RADIUS;
 /** Libellé d'un virage : texte à chasse fixe de 12 px (JetBrains Mono, 0,6 em par caractère). */
 export const LABEL_CHAR_WIDTH = 7.2;
-export const LABEL_HEIGHT = 16;
-const LABEL_PAD = 3; // marge cliquable autour du texte
+/** Cercle autour du numéro du virage (deux chiffres y tiennent) : il le sépare de l'écart à côté. */
+export const CORNER_BADGE_RADIUS = 10;
+export const LABEL_HEIGHT = 2 * CORNER_BADGE_RADIUS;
+export const LABEL_PAD = 3; // marge cliquable autour du libellé
+export const BADGE_GAP = 5; // entre le cercle et l'écart
 const GAP = 3; // écart minimal entre un libellé et ce qu'il ne doit pas toucher
 const MAX_REACH = 160;
 const MIN_LEADER = 8; // un trait assez long pour se voir et dire à quel virage va le libellé // distance maximale d'un libellé à son virage
 const MAX_DRIFT = 5 * MARK_SPACING; // un repère ne s'éloigne jamais plus de son vrai point
 
-/** Largeur d'un libellé de virage pour son texte. */
-export function labelWidth(text: string): number {
-  return text.length * LABEL_CHAR_WIDTH + 2 * LABEL_PAD;
+/** Largeur d'un libellé de virage : le cercle du numéro, puis l'écart. */
+export function labelWidth(value: string): number {
+  return 2 * CORNER_BADGE_RADIUS + BADGE_GAP + value.length * LABEL_CHAR_WIDTH + 2 * LABEL_PAD;
 }
 
 /**
@@ -226,7 +229,9 @@ export function placeLabels(input: LabelLayoutInput): PlacedLabel[] {
         const leaderStart = { x: label.anchor.x + ux * (input.trackHalfWidth + 2), y: label.anchor.y + uy * (input.trackHalfWidth + 2) };
         const leaderEnd = { x: rect.x - ux * extent, y: rect.y - uy * extent };
         const crossed = input.obstacles.filter((o) => segmentNear(leaderStart, leaderEnd, o, o.r * 0.7)).length;
-        list.push({ rect, cost: d - 12 * out + 200 * crossed, ux, uy });
+        // De même un trait qui enjambe un autre bout de piste : le libellé semblerait désigner celui-là.
+        const acrossTrack = track.some((p) => segmentNear(leaderStart, leaderEnd, p, input.trackHalfWidth * 0.5));
+        list.push({ rect, cost: d - 12 * out + 200 * crossed + (acrossTrack ? 300 : 0), ux, uy });
         break; // plus loin dans cette direction ne ferait que rallonger le trait
       }
     }
