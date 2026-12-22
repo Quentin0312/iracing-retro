@@ -111,7 +111,7 @@ def test_un_replay_illisible_est_une_erreur_claire_pas_une_trace_vide(horloge, t
 
 
 class ReplayAvecIncidents(FauxReplay):
-    """`incidents` : (temps, voiture) inscrits dans le replay. Le saut met `retard` à se voir ; la caméra
+    """`incidents` : (temps où iRacing pose le replay, 5 s avant l'incident ; voiture). Le saut met `retard` à se voir ; la caméra
     passe sur la voiture concernée. Après le dernier : rien ne bouge, ou retour au premier (`boucle`)."""
 
     def __init__(self, horloge, incidents, retard=0.6, boucle=False, **k):
@@ -144,7 +144,7 @@ def test_tous_les_incidents_du_replay_sont_lus(monkeypatch, retard, boucle):
     h = FauxTemps()
     monkeypatch.setattr(scan_replay, "time", h)
     ir = ReplayAvecIncidents(h, INCIDENTS, retard=retard, boucle=boucle)
-    assert scan_replay.incident_markers(ir, 0, say=lambda *a: None) == INCIDENTS
+    assert scan_replay.incident_markers(ir, 0, say=lambda *a: None) == [(t + 5, c) for t, c in INCIDENTS]
 
 
 def test_un_replay_sans_incident_n_en_invente_pas(monkeypatch):

@@ -259,19 +259,12 @@ def test_marqueurs_replay():
     assert not of_type(r, "incident_evite")
 
 
-def test_un_marqueur_du_replay_ne_dit_pas_tout():
-    """iRacing inscrit aussi une roue dehors : seul, le marqueur d'une voiture juste devant moi n'est pas un
-    incident évité, et le mien, roues hors piste, est une sortie de piste."""
+def test_un_marqueur_seul_n_est_pas_un_incident_evite():
+    """Une voiture proche devant moi, marquée par iRacing mais qui n'a rien perdu : je n'ai rien évité."""
     sc = simulate.clean_scenario()
-    ahead = run(sc, markers=[(300.0, c) for c in (0, 1, 3)])
-    assert {m["type"] for m in ahead["moments"]} == {"depart"}
-
-    def brief_wheels_off(header, rows):
-        row = min(rows, key=lambda r: abs(r["SessionTime"] - 250.0))
-        row["CarIdxTrackSurface"][2] = tr.OFF_TRACK
-        return header, rows
-    r = run(sc, markers=[(250.5, 2)], transform=brief_wheels_off)
-    assert near(of_type(r, "sortie_piste"), 250.5, tol=1) and not of_type(r, "incident")
+    sc.cars[1].gaps = [(30.0, 10.0), (1000, 10.0)]     # à 2 s devant moi toute la course
+    r = run(sc, markers=[(300.0, 1)])
+    assert {m["type"] for m in r["moments"]} == {"depart"}
 
 
 def test_compteur_incidents_en_direct():

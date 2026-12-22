@@ -635,12 +635,6 @@ def contact_car(trace: Trace, race: Race, s: Settings, onset: int) -> int | None
     return best_car
 
 
-def wheels_off(trace: Trace, car: int, time_s: float, around_s: float = 2.0) -> bool:
-    """La voiture a eu des roues hors de la piste à cet instant, à `around_s` près."""
-    return any(trace.surface[car][k] == OFF_TRACK for k in range(trace.index_at(time_s - around_s),
-                                                                 trace.index_at(time_s + around_s) + 1))
-
-
 def follows_damage(prev: Event, m: Event, ref_lap_s: float, s: Settings) -> bool:
     """Ma faute `m` est la suite des dégâts de ma faute précédente `prev` (décision du 21/12) : à au
     plus 1,5 tour de référence, la voiture encore lente juste avant (sous `damage_ratio` de son
@@ -729,14 +723,12 @@ def detect_my_incidents(trace: Trace, race: Race, s: Settings, incidents: dict[i
             prev = n
     for mt, car in trace.markers:
         if car == me:
-            extra.append((mt, {"replay_marker": True, "off_track": wheels_off(trace, me, mt)}))
+            extra.append((mt, {"replay_marker": True}))
     for tt, det in extra:
         if not race.racing(me, tt) or any(a <= tt <= b for a, b in covered):
             continue
         k = trace.index_at(tt)
-        # iRacing inscrit aussi une simple sortie de piste (1x) : ce n'est pas un incident pour le pilote
-        typ, score = ("off_track", 45) if det.get("off_track") else ("incident", 65)
-        out.append(Event(typ, tt - 6, tt + 6, tt, score, lap=lap_of(trace, k),
+        out.append(Event("incident", tt - 6, tt + 6, tt, 65, lap=lap_of(trace, k),
                           details=det))
         covered.append((tt - 6, tt + 6))
     return out
@@ -778,7 +770,8 @@ def _react(e: Event, r: reaction.Reaction) -> None:
 def detect_avoided(trace: Trace, race: Race, s: Settings, incidents: dict[int, list[dict]],
                    channels: dict | None = None) -> list[Event]:
     """Incident d'une voiture jusqu'à avoided_max_gap_s devant moi, où je ne suis pas pris, vu à sa perte
-    de vitesse : un marqueur du replay seul n'en est pas un (iRacing inscrit aussi une roue dehors). Ma
+    de vitesse. Un marqueur du replay seul n'en crée pas : il double un incident déjà vu, ou ne coûte
+    presque rien à cette voiture (mesuré le 22/12). Ma
     réaction y est mesurée (règle 1) : sans réaction, events.json l'écrit `nearby_incident`."""
     me, t = trace.player, trace.t
     mine = incidents.get(me, [])

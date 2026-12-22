@@ -243,6 +243,7 @@ def follow_player(ir, player: dict, say=print) -> None:
         say(f"  caméra non calée sur ma voiture : {e}")
 
 
+MARKER_LEAD_S = 5.0            # iRacing pose le replay environ 5 s avant l'incident (3 courses, 22/12)
 MARKER_WAIT_S = 4.0            # au-delà, le saut n'a mené nulle part : plus d'incident
 
 
@@ -276,7 +277,12 @@ def incident_markers(ir, sn: int, say=print, limit: int = 400) -> list[tuple[flo
     """Les incidents qu'iRacing a inscrits dans le replay de la course : (temps de session, voiture).
 
     L'avancée se juge à l'image et à la voiture, jamais au temps : en pause sur la première image, le temps
-    affiché est faux (`recording_start`), et deux voitures qui se touchent peuvent avoir le même."""
+    affiché est faux (`recording_start`), et deux voitures qui se touchent peuvent avoir le même.
+
+    Vu sur 3 vraies courses (22/12) : la caméra passe bien sur la voiture concernée ; une même perte de
+    contrôle peut donner deux ou trois marqueurs, à 5 s d'écart ; ce sont des contacts et des pertes de
+    contrôle, jamais une simple roue dehors, et il en manque un tiers. Aucun des miens n'y figure : ils ne
+    disent rien de mes contacts."""
     recording_start(ir, sn)
     here = _place(ir)
     found = []
@@ -286,7 +292,7 @@ def incident_markers(ir, sn: int, say=print, limit: int = 400) -> list[tuple[flo
             break
         if found and None not in (place[0], here[0]) and place[0] < here[0]:
             break       # revenu en arrière : le tour des incidents est fait
-        found.append((round(place[1], 2), place[3]))
+        found.append((round(place[1] + MARKER_LEAD_S, 2), place[3]))
         here = place
     say(f"{len(found)} marqueurs d'incident.")
     return found
