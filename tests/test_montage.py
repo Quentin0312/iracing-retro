@@ -176,6 +176,28 @@ class TestPlanDepuisDetection(unittest.TestCase):
 
 
 @unittest.skipUnless(FFMPEG, "ffmpeg absent")
+class TestSonCale(unittest.TestCase):
+    def test_le_son_ne_prend_pas_d_avance(self):
+        """Des passages de durées quelconques : le son de la vidéo finale reste aussi long que
+        l'image (avant, chaque fondu l'avançait un peu plus)."""
+        d = Path(tempfile.mkdtemp())
+        try:
+            _clip(FFMPEG, d / "a.mp4", 12.0, "320x180", True, "A")
+            moments = [{"clip": "a.mp4", "clip_debut_session_s": 0, "debut_s": i + 0.013, "fin_s": i + 6.3467}
+                       for i in range(6)]
+            (d / "plan.json").write_text(json.dumps({"moments": moments}), encoding="utf-8")
+            montage.monter(d / "plan.json", d / "out.mp4", fps=60, encodeur="x264")
+            durees = {}
+            for piste in ("v", "a"):
+                durees[piste] = float(subprocess.run(
+                    ["ffprobe", "-v", "error", "-select_streams", piste, "-show_entries", "stream=duration",
+                     "-of", "csv=p=0", str(d / "out.mp4")], capture_output=True, text=True).stdout.strip())
+            self.assertAlmostEqual(durees["a"], durees["v"], delta=0.03)
+        finally:
+            shutil.rmtree(d)
+
+
+@unittest.skipUnless(FFMPEG, "ffmpeg absent")
 class TestTailleSource(unittest.TestCase):
     def test_garde_le_5_4(self):
         d = Path(tempfile.mkdtemp())
