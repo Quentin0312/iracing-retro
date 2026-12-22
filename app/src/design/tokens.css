@@ -34,6 +34,11 @@
   --color-series-blue: #3aa0f5;
   --color-series-amber: #c48a1a;
   --color-series-purple: #b57af0; /* par convention de course : le meilleur tour */
+  /* Météo : chaque donnée a sa couleur, hors des couleurs qui ont un sens (gain, perte, incident, clic). */
+  --color-wind: #5ed3d8;
+  --color-track-temp: #d9b99b;
+  --color-air: #d7b8e8;
+  --color-rain: #8ab8ff;
   --color-grid: #232a33;
 
   /* Vidéo et carte du circuit */

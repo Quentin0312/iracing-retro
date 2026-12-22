@@ -76,6 +76,8 @@ min:s
 12
 14
 Tour
+18 km/h
+20°
 Sans données
 iRating (points)
 23 nov.
@@ -173,7 +175,17 @@ Mon meilleur tour
 –
 Une course
 ·
-VideoPlayer, MomentsTimeline, TrackMap, PositionChart, Legend
+VideoPlayer, MomentsTimeline, TrackMap, Weather, PositionChart, Legend
+N
+Vent
+vers le sud-est
+18 km/h
+Piste
+20°
+Air
+19°
+Pluie
+12 %
 P4
 Lindqvist
 0,42 s

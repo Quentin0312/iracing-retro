@@ -108,9 +108,16 @@ def test_voiture_qui_arrive_pendant_mon_tete_a_queue_pas_un_contact():
 
 
 def test_contact_avec_la_voiture_collee_qui_part_aussi():
-    r = _spin_scenario(0.25, other_spins=True)
+    r = _spin_scenario(0.05, other_spins=True)
     (inc,) = near(of_type(r, "incident"), 300, tol=3)
     assert "contact_probable" in inc["tags"] and inc["opponent"]["car_idx"] == 3
+
+
+def test_voiture_dix_metres_devant_qui_part_aussi_pas_un_contact():
+    """À 0,25 s (une dizaine de mètres), les deux voitures ne peuvent pas se toucher."""
+    r = _spin_scenario(0.25, other_spins=True)
+    (inc,) = near(of_type(r, "incident"), 300, tol=3)
+    assert "contact_probable" not in inc["tags"] and inc["opponent"] is None
 
 
 def test_incident_proche_sans_reaction_pas_filme(demo):

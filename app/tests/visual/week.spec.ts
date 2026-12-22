@@ -12,6 +12,7 @@ const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtur
 const read = (name: string) => readFileSync(path.join(fixtures, name));
 
 interface WeekMontage {
+  weather?: unknown;
   week: { montage: { moments: { ordre: number; video: { fichier: string; debut_video_s: number; fin_video_s: number } }[] } };
 }
 
@@ -20,6 +21,7 @@ async function openWeek(page: Page, { montage, lead = 5 }: { montage?: { file: s
   await page.route('**/api/weeks', (route) => route.fulfill({ contentType: 'application/json', body: read('weeks.json') }));
   await page.route('**/api/weeks/*', (route) => {
     const week = JSON.parse(read('week.json').toString()) as WeekMontage;
+    week.weather = JSON.parse(read('week-weather.json').toString()) as unknown;
     if (montage) {
       week.week.montage.moments = montage.flatMap(({ file, from, to }, i) => {
         const moment = week.week.montage.moments[i];

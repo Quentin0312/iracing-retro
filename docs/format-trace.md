@@ -21,12 +21,29 @@ Fichier `.jsonl` ou `.jsonl.gz`, écrit par le parcours du replay (`iretro/scan_
   - recommandés : `SessionNum` (seule la session de course est gardée), `SessionState` (départ et damier ; sinon déduits des distances) ;
   - facultatif : `PlayerCarMyIncidentCount` (seulement en direct, pas dans un replay).
 - **Ligne de session finale** (facultative) `{"type": "session", "session": {...}}` : infos de session relues à la fin du parcours (résultats officiels `ResultsPositions`). Elles complètent celles de l'en-tête.
-- **Variables facultatives** des échantillons, lues si le simulateur les donne : télémétrie de la voiture suivie par la caméra (`CamCarIdx`, `Speed`, `YawNorth`...) et conditions (`AirTemp`, `TrackTempCrew`...). Elles servent à `iretro/course_data.py` (tracé du circuit, conditions), pas à la détection.
+- **Variables facultatives** des échantillons, lues si le simulateur les donne : mouvements de ma voiture (`Speed`, `YawNorth`..., les miens même quand la caméra suit un autre pilote), voiture suivie par la caméra (`CamCarIdx`) et conditions (`AirTemp`, `TrackTempCrew`...). Elles servent à `iretro/course_data.py` (tracé du circuit, conditions), pas à la détection.
 - **Lignes d'incident** `{"type": "incident", "SessionTime": 130.8, "CarIdx": 9}` : marqueurs obtenus avec `replay_search(next_incident)`. `CarIdx` = `CamCarIdx` juste après le saut, ou `null` s'il n'est pas connu.
 
 **Lecture tolérante** (`iretro.formats.read_raw`, aussi accessible par `trace.read_raw`) : une ligne illisible est sautée, une trace coupée net (PC éteint pendant l'écriture) est lue jusqu'à la coupure, un type de ligne ou un champ inconnu est ignoré, une valeur d'un type inattendu devient inconnue. Ce qui a été sauté est noté dans `header["read_issues"]` (`bad_lines`, `truncated`) puis dans `course.json` (`extraction.lecture_trace`).
 
 Le pas d'échantillonnage n'a pas besoin d'être régulier (environ 0,27 s en lecture x16).
+
+## Ce qu'un replay donne (mesuré le 22/12/2026)
+
+Lu dans iRacing sur 115 s de la course 9, caméra sur moi puis sur un autre pilote. La trace n'en garde aujourd'hui qu'une partie.
+
+| | Autre voiture | Ma voiture |
+|---|---|---|
+| Position sur le tour | `CarIdxLapDistPct`, change à chaque image (60 par seconde), sans palier | pareil |
+| Volant | `CarIdxSteer`, pas de 0,47° au centre, plus gros quand le volant tourne, environ 28 changements par seconde | `SteeringWheelAngle`, comme le `.ibt` |
+| Rapport | `CarIdxGear` | `Gear`, comme le `.ibt` |
+| Régime | `CarIdxRPM` est figé : inutilisable | `RPM`, comme le `.ibt` |
+| Pédales | absentes | `Throttle` et `Brake`, comme le `.ibt` (pas de 1/255) |
+| Vitesse, cap, glisse latérale | absents ; la vitesse se déduit de la position | `Speed`, `Yaw`, `VelocityX`, `VelocityY` |
+
+- Caméra sur un autre pilote : `Speed`, `Throttle`, `Yaw` et les autres variables sans `CarIdx` restent celles de ma voiture.
+- `LatAccel` et `LongAccel` sont fausses quand la lecture est accélérée.
+- La lecture en x16 ne voit qu'une image sur 16 ; à 60 valeurs par seconde, il faut lire en x1.
 
 ## Versions
 
