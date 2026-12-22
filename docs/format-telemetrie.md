@@ -2,7 +2,7 @@
 
 Module : `iretro/telemetrie/`. Brique indépendante, sans interface : elle lit les fichiers `.ibt` qu'iRacing enregistre pendant que je roule, les rattache à la bonne course et à ses tours, et les découpe par virage avec le découpage de l'analyse de performance ([format-analyse.md](format-analyse.md)). Elle ne dépend pas d'iRacing ni de pyirsdk, seulement de la bibliothèque standard de Python (PyYAML s'il est installé) : elle tourne sous Windows et Linux.
 
-Le replay n'a ni pédales ni volant : l'analyse de performance dit **où** je perds du temps. La télémétrie dit **pourquoi** : freinage trop tôt, vitesse mini trop basse, gaz repris trop tard.
+La trace du replay ne garde ni pédales ni volant ([ce que le replay donne](format-trace.md#ce-quun-replay-donne-mesuré-le-22122026)) : l'analyse de performance dit **où** je perds du temps. La télémétrie dit **pourquoi** : freinage trop tôt, vitesse mini trop basse, gaz repris trop tard.
 
 ```
 python -m iretro.telemetrie iRacingRetro\courses\<course>       rattacher et découper une course
