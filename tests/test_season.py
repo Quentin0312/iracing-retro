@@ -47,6 +47,16 @@ def test_la_semaine_change_le_mardi_a_minuit_utc():
     assert _of("2026-12-14T23:59:00+00:00") == (2026, 4, 13)
 
 
+def test_course_partie_juste_avant_le_changement_de_semaine():
+    """Partie le lundi soir (UTC), son replay est enregistré le mardi : iRacing la compte la semaine d'avant."""
+    late = "2026-12-22T00:10:00+00:00"
+    assert season_week(late, "6678-0")["week"] == 1
+    assert season_week(late, "6678-1")["week"] == 2
+    assert season_week(late, "0-0")["week"] == 2                       # hors série : RaceWeek ne dit rien
+    assert season_week("2026-12-24T00:10:00+00:00", "6678-0")["week"] == 2
+    assert season_week("2026-12-15T00:10:00+00:00", "6600-12")["season"] == 4
+
+
 def test_semaine_supplementaire_de_2024():
     assert _of("2024-12-12T12:00:00+00:00") == (2024, 4, 14)
 

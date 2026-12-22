@@ -724,11 +724,12 @@ def thumbnail(c: dict) -> dict | None:
 def index_entry(c: dict) -> dict:
     r = c.get("resultat") or {}
     return {
-        "id": c.get("id"), "date": c.get("date"), "season_week": season_week(c.get("date")), "version": c.get("version"),
+        "id": c.get("id"), "date": c.get("date"), "version": c.get("version"),
         "iracing": compat.merge_info(c.get("iracing")),
         "circuit": (c.get("circuit") or {}).get("nom_affiche"), "configuration": (c.get("circuit") or {}).get("configuration"),
         "voiture": (c.get("voiture") or {}).get("nom"), "serie_id": (c.get("serie") or {}).get("id"),
         "categorie": (c.get("serie") or {}).get("categorie"),
+        "season_week": season_week(c.get("date"), compat.get(c, "cles", "week_end")),
         "cles": c.get("cles"), "grille": r.get("grille"), "arrivee": r.get("arrivee"),
         "meilleur_tour_s": r.get("meilleur_tour_s"), "ecart_meilleur_tour_s": r.get("ecart_meilleur_tour_s"),
         "ecart_meilleur_tour_pct": r.get("ecart_meilleur_tour_pct"),

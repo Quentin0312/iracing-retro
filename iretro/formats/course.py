@@ -76,7 +76,7 @@ def _upgrade_index(doc: dict) -> dict:
             e.setdefault("categorie", None)
             e.setdefault("vignette", None)
             # 1.3 : calculée ici même pour un index à jour, le calendrier d'iRacing peut avoir été corrigé
-            e["season_week"] = season_week(e.get("date"))
+            e["season_week"] = season_week(e.get("date"), compat.get(e, "cles", "week_end"))
     return doc
 
 

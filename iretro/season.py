@@ -25,12 +25,32 @@ SEASON_WEEKS = 13
 LONG_SEASONS = {(2024, 4): 14}
 
 
-def season_week(when: str | None) -> dict | None:
+def season_week(when: str | None, week_key: str | None = None) -> dict | None:
     """La semaine de course d'une date ISO (`course.json` : heure du PC, sans fuseau) :
     {"year", "season", "week" (à partir de 1), "start" (mardi), "end" (lundi)}.
-    None si la date manque, ne se lit pas ou précède le calendrier connu."""
+    None si la date manque, ne se lit pas ou précède le calendrier connu.
+
+    `week_key` : `cles.week_end` de la course (« SeasonID-RaceWeek »). La date d'une course est celle
+    où son replay a été enregistré, donc sa fin : partie le lundi à 23 h 45 UTC, elle finit le mardi.
+    Dans les 24 h qui suivent le changement, elle reste à la semaine d'avant si iRacing le dit."""
+    found = _calendar_week(when)
+    raced = _race_week(week_key)
+    if found and raced is not None and raced != found["week"] - 1:
+        before = _calendar_week(when, timedelta(days=1))
+        if before and before["week"] - 1 == raced:
+            return before
+    return found
+
+
+def _race_week(week_key: str | None) -> int | None:
+    """RaceWeek, seulement pour une course de série : hors série (SeasonID 0), il vaut toujours 0."""
+    season_id, _, week = str(week_key or "").partition("-")
+    return int(week) if season_id.isdigit() and int(season_id) and week.isdigit() else None
+
+
+def _calendar_week(when: str | None, earlier: timedelta = timedelta(0)) -> dict | None:
     try:
-        day = datetime.fromisoformat(when).astimezone(timezone.utc).date()
+        day = (datetime.fromisoformat(when).astimezone(timezone.utc) - earlier).date()
     except (TypeError, ValueError, OSError, OverflowError):
         return None
     (year, season), start = FIRST_SEASON, FIRST_START

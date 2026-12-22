@@ -256,7 +256,7 @@ def race_moments(folder: Path) -> list[dict]:
         mine, theirs = irating.get(me.get("car_idx")) or me.get("irating"), irating.get(rival)
         out.append({
             "id": f"{race}/{m['id']}", "race": race, "event": m["id"], "date": course.get("date"),
-            "season_week": season_week(course.get("date")),
+            "season_week": season_week(course.get("date"), (course.get("cles") or {}).get("week_end")),
             "track": track.get("nom_affiche") or track.get("nom"), "car": (course.get("voiture") or {}).get("nom"),
             "type": m["type"], "kind": m["kind"], "tags": list(m.get("tags") or []),
             "counted": m.get("counted"), "my_reaction": m.get("my_reaction"),
