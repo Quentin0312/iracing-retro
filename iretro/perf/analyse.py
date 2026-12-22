@@ -159,7 +159,8 @@ def comparaison(mes_stats: list[dict], autres: dict[int, list[dict]], noms: dict
     peloton = {id(ln): statistics.median(ln["leurs"].values()) for ln in comparables}
     # rythme général : médiane des rapports virage par virage, pour qu'un seul
     # virage raté ne fasse pas paraître tous les autres meilleurs
-    rythme = statistics.median(ln["mon_median_s"] / peloton[id(ln)] for ln in comparables) if comparables else None
+    # (un seul virage comparable : son rapport serait mon rythme, et son écart toujours nul)
+    rythme = statistics.median(ln["mon_median_s"] / peloton[id(ln)] for ln in comparables) if len(comparables) > 1 else None
     out = []
     for ln in lignes:
         mien, leurs = ln["mon_median_s"], ln["leurs"]

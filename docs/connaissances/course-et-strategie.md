@@ -2,7 +2,7 @@
 
 Ce qui se passe **entre les voitures** et sur la durée : écarts, aspiration, dépassement, défense, départ, rythme, essence, pneus, arrêts, neutralisations. Le geste de pilotage est dans [technique-pilotage.md](technique-pilotage.md) ; le droit à l'espace dans [reglement-et-drapeaux.md](reglement-et-drapeaux.md) ; ovale, endurance et multiclasse dans [disciplines.md](disciplines.md).
 
-Certitude : **[établi]**, **[admis]**, **[débattu]**, **[déduit]**, voir [README](README.md#degrés-de-certitude).
+Certitude : voir [README](README.md#degrés-de-certitude).
 
 Sommaire : [1. Mesurer un écart](#1-mesurer-un-écart) · [2. Aspiration et air sale](#2-aspiration-et-air-sale) · [3. Dépasser](#3-dépasser) · [4. Se défendre](#4-se-défendre) · [5. Pression, bataille, train](#5-pression-bataille-train) · [6. Départ et premier tour](#6-départ-et-premier-tour) · [7. Rythme et gestion](#7-rythme-et-gestion) · [8. Arrêts](#8-arrêts) · [9. Neutralisations](#9-neutralisations) · [10. Erreur, contact, dégâts](#10-erreur-contact-dégâts) · [11. Tableau des confusions](#11-tableau-des-confusions) · [Sources](#sources)
 
@@ -68,16 +68,16 @@ Ces gains supposent la réduction tenue sur toute la ligne droite, ce qui demand
 
 | Manœuvre | Principe | Quand, et quel risque | Signe après coup |
 |---|---|---|---|
-| Aspiration puis freinage par l'intérieur | Gagner de la vitesse derrière, se décaler, freiner côte à côte à l'intérieur | La plus sûre : longue ligne droite puis gros freinage. Risque faible si l'on est à hauteur avant le braquage | Écart qui fond en ligne droite, vitesse de pointe au-dessus de l'habitude, croisement avant ou pendant le freinage |
+| Aspiration puis freinage par l'intérieur | Gagner de la vitesse derrière, se décaler, freiner côte à côte à l'intérieur | La plus sûre : longue ligne droite puis gros freinage. Risque faible si l'on est à hauteur avant le braquage | Écart qui fond en ligne droite, vitesse de pointe au-dessus de l'habitude, passage devant avant ou pendant le freinage |
 | Freinage tardif (late braking, dive) | Freiner après l'autre, à l'intérieur | Écart déjà court et corde intérieure libre. Risque de sortir large ou de toucher | Freinage plus tard que d'habitude, vitesse mini plus basse ou corde manquée |
-| Croisement (over-under, cutback, switchback) | Laisser l'autre entrer trop vite, prendre une corde tardive, repasser à l'accélération | Quand l'autre défend l'intérieur ou plonge. Peu risqué, demande de la patience | Entrée plus lente, accélération plus tôt ; deux croisements en quelques secondes |
-| Meilleure sortie | Préparer le virage d'avant pour arriver plus vite au suivant | Partout où une ligne droite suit. Aucun risque, mais il faut laisser un petit écart à l'entrée | Vitesse de sortie au-dessus de l'habitude, croisement en ligne droite |
+| Croisement (over-under, cutback, switchback) | Laisser l'autre entrer trop vite, prendre une corde tardive, repasser à l'accélération | Quand l'autre défend l'intérieur ou plonge. Peu risqué, demande de la patience | Entrée plus lente, accélération plus tôt ; deux changements de place en quelques secondes |
+| Meilleure sortie | Préparer le virage d'avant pour arriver plus vite au suivant | Partout où une ligne droite suit. Aucun risque, mais il faut laisser un petit écart à l'entrée | Vitesse de sortie au-dessus de l'habitude, passage devant en ligne droite |
 | Par l'extérieur | Tenir côte à côte, puis profiter de l'intérieur du virage suivant | Virage long ou enchaînement favorable. Risque d'être poussé dehors ; piste sale | Côte à côte long sur deux virages |
 | Après une faute adverse | L'autre sort large ou glisse | Rester assez près pour en profiter. Risque : l'autre revient en piste sans voir | Vitesse de l'autre sous son habitude juste avant |
 
 - Le freinage tardif de loin est le plus risqué : l'autre ne le voit pas venir, et celui qui plonge sort souvent large et se fait reprendre ([Driver61](https://driver61.com/uni/how-not-to-overtake/), [iRacing](https://www.iracing.com/the-art-of-racecraft/)). **[admis]**
 - Réponse conseillée face à un plongeon : ne pas refermer, laisser déborder et repasser en sortie ([iRacing](https://www.iracing.com/the-art-of-racecraft/)). **[admis]**
-- Un bon dépassement se prépare un ou deux virages plus tôt. L'instant du croisement n'en montre pas la cause. **[admis]**
+- Un bon dépassement se prépare un ou deux virages plus tôt. L'instant où l'on passe devant n'en montre pas la cause. **[admis]**
 - L'intérieur coûte : trajectoire serrée, piste moins gommée, sortie plus lente. Le dépasseur est vulnérable juste après, d'où les repassages immédiats. **[admis]**
 
 ### Quand un dépassement est-il fait ?
@@ -100,7 +100,7 @@ Ces gains supposent la réduction tenue sur toute la ligne droite, ce qui demand
 ## 5. Pression, bataille, train
 
 - **Pression** : être assez près pour que l'autre pense à vous. Elle provoque des erreurs, mais aucune mesure solide d'un seuil n'a été trouvée. L'usage parle de pression sous une seconde environ. **[admis]**
-- **Bataille** : deux voitures qui se disputent une place, durée et incertitude comprises. L'écart ne suffit pas : rouler cinq tours à 0,9 s sans rien tenter n'est pas une bataille pour le pilote. L'intensité vient des croisements, du côte à côte, des feintes et de l'écart minimum. **[déduit]**
+- **Bataille** : deux voitures qui se disputent une place, durée et incertitude comprises. L'écart ne suffit pas : rouler cinq tours à 0,9 s sans rien tenter n'est pas une bataille pour le pilote. L'intensité vient des changements de place, du côte à côte, des feintes et de l'écart minimum. **[déduit]**
 - **Train** : file de voitures à moins d'une seconde. Celui du milieu presse et est pressé. Le chrono y est celui de la voiture de tête, plus l'aspiration.
 - **Suivre sans attaquer** : se tenir à 0,5–1 s pour observer, économiser ou attendre une faute est un choix, pas un manque.
 
@@ -128,15 +128,15 @@ Ces gains supposent la réduction tenue sur toute la ligne droite, ce qui demand
 
 - **Undercut** : s'arrêter avant l'autre pour rouler en pneus neufs pendant qu'il use les siens. Marche si le pneu neuf est tout de suite plus rapide et si la sortie se fait en piste dégagée. **Overcut** : s'arrêter après, quand le pneu neuf chauffe lentement ou que l'autre ressort dans le trafic ([Racer](https://racer.com/racerpedia/racing-101/what-are-undercut-and-overcut)). **[établi]** Une forte dégradation favorise l'undercut, une faible l'overcut ([Catapult](https://www.catapult.com/blog/how-tyre-degradation-affects-race-strategy)) ; le temps de chauffe et le trafic peuvent inverser la règle. **[admis]**
 - **Place réelle pendant les arrêts** : une place gagnée parce que l'autre est au stand n'est pas un dépassement. Elle se confirme quand tout le monde s'est arrêté.
-- **Coût d'un arrêt** : temps de voie des stands à vitesse limitée, moins le temps de la même portion en piste, plus l'arrêt, plus la perte du tour d'entrée et du tour de sortie. Il varie beaucoup d'un circuit à l'autre : le mesurer.
-- **Tour d'entrée et tour de sortie** : freiner au plus tard avant la ligne de vitesse, s'arrêter juste, repartir sans patiner, attaquer aussitôt. Plusieurs secondes s'y gagnent sans dépasser personne. **[admis]**
+- **Coût d'un arrêt** : temps de voie des stands à vitesse limitée, moins le temps de la même portion en piste, plus l'arrêt, plus la perte du tour de rentrée et du tour de sortie. Il varie beaucoup d'un circuit à l'autre : le mesurer.
+- **Tour de rentrée et tour de sortie** (in lap, out lap) : freiner au plus tard avant la ligne de vitesse, s'arrêter juste, repartir sans patiner, attaquer aussitôt. Plusieurs secondes s'y gagnent sans dépasser personne. **[admis]**
 
 - **Ravitaillement** : quand il est permis, l'essence fixe souvent la durée de l'arrêt. Mettre 60 litres à 2,5 l/s prend 24 s : changer les quatre pneus pendant ce temps est gratuit si le règlement autorise les deux à la fois, coûteux s'il l'interdit. Un petit plein (splash) en fin de course coûte surtout la voie des stands. **[déduit]**
 - **Contraintes à lire d'abord** : arrêt ou mélange obligatoire, trains de pneus comptés, fenêtre d'arrêt, nombre de mécaniciens, temps minimum d'arrêt, durée de conduite par pilote. Elles décident souvent avant le calcul.
 
 ### Undercut, exemple complet
 
-A est devant B de 1,5 s ; l'arrêt coûte autant aux deux ; un pneu usé perd 2 s par tour sur un neuf, dont 0,8 s perdue au premier tour à le chauffer. **[déduit]**
+A est devant B de 1,5 s ; l'arrêt coûte autant aux deux ; un pneu neuf et chaud gagne 2 s par tour sur un usé, mais perd 0,8 s à son premier tour, le temps de chauffer. **[déduit]**
 
 | | B s'arrête au tour 20 | A s'arrête au tour 21 |
 |---|---|---|
@@ -144,7 +144,7 @@ A est devant B de 1,5 s ; l'arrêt coûte autant aux deux ; un pneu usé perd 2 
 | Retour de A | B revient à 0,3 s | A ressort juste devant, pneus froids |
 | Tour 22 | B à température | A perd 0,8 s à chauffer : B a une chance de passer |
 
-Avec 1,2 s d'avance ou moins, A ressortait déjà derrière B. A se protège en s'arrêtant le même tour. B n'y gagne rien s'il ressort derrière une voiture lente, ou si son pneu tiendra moins longtemps en fin de relais.
+Avec moins de 1,2 s d'avance, A ressortait déjà derrière B. A se protège en s'arrêtant le même tour. B n'y gagne rien s'il ressort derrière une voiture lente, ou si son pneu tiendra moins longtemps en fin de relais.
 
 ### Combien d'arrêts ?
 
@@ -206,10 +206,10 @@ Un modèle simple suffit souvent. Avec un relais de *n* tours, une perte *d* par
 | Tour lent, voiture devant à moins de 0,5 s | Attaque ratée, simple suiveur bloqué, faute | Variation de l'écart, tentative de décalage, vitesse mini de la voiture de devant |
 | Tour lent, voiture derrière à moins de 0,5 s | Défense, faute qui l'a fait revenir | L'écart fondait-il **avant** le temps perdu ? Placement à l'entrée |
 | Tour rapide | Bon tour, aspiration, piste qui évolue | Voiture devant dans les lignes droites, vitesse de pointe |
-| Place gagnée | Dépassement, arrêt, faute ou abandon de l'autre, pénalité | Écart autour du croisement, vitesse de l'autre, voie des stands |
+| Place gagnée | Dépassement, arrêt, faute ou abandon de l'autre, pénalité | Écart autour du changement de place, vitesse de l'autre, voie des stands |
 | Écart qui se réduit | Je reviens, l'autre faiblit, l'autre est gêné | Comparer chacun à **son** rythme habituel |
 | Lever de pied en ligne droite | Aspiration trop forte, économie, incident devant, drapeau | Écart devant, répétition, événement voisin |
-| Perte de place juste après un dépassement | Croisement réussi par l'autre | Temps entre les deux croisements |
+| Perte de place juste après un dépassement | Croisement réussi par l'autre | Temps entre les deux changements de place |
 
 L'ordre des faits est la meilleure preuve : **ce qui arrive en premier est la cause.** Une voiture qui n'arrive près de moi qu'après ma faute ne l'a pas provoquée.
 

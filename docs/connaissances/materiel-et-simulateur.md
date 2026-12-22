@@ -20,8 +20,8 @@ Sommaire : [1. Réel et simulé](#1-ce-qui-sépare-un-simulateur-dune-vraie-voit
 | Hydraulique | Pression du circuit | Toucher proche du réel, entretien |
 | Active (moteur dans la pédale) | Les deux | Simule ABS, vibration, dureté réglable ; cher |
 
-- **Pression ou position ?** On retrouve mieux une force qu'une distance, dit-on partout. **[admis]** La mesure est moins nette : sur 20 pilotes, chrono moyen de 89,67 s contre 89,97 s, différence non significative, mais un freinage dégressif plus long avec la cellule de charge ; la courbe de réponse pourrait expliquer l'effet ([étude 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12251626/)). **[débattu]**
-- **Régler le frein** : force maximale qu'on peut répéter une heure sans fatigue, et 100 % atteint un peu avant son maximum. Trop dur, on n'atteint jamais 100 % ; trop mou, on perd en finesse. **[admis]**
+- **Pression ou position ?** On retrouve mieux une force qu'une distance, dit-on partout. **[admis]** La mesure est moins nette : sur 19 pilotes, chrono moyen de 89,67 s avec la cellule de charge contre 89,97 s avec un capteur de position, différence non significative, mais un freinage dégressif plus long avec la première ; la courbe de réponse pourrait expliquer l'effet ([étude 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12251626/)). **[débattu]**
+- **Régler le frein** : 100 % un peu au-dessus de la force que l'on tient toute une course, nettement sous la force maximale de sa jambe. Trop dur, on n'atteint jamais 100 % ; trop mou, on perd en finesse. **[admis]**
 - **Zones mortes** : petite au repos (pied qui repose), petite en haut (pleine charge atteinte sûrement). Vérifier souvent l'étalonnage. **[admis]**
 - **Courbe de réponse** : linéaire d'abord ; une courbe qui adoucit le début aide un frein trop sensible.
 - **Accélérateur** : course longue et ressort ferme pour doser ; **embrayage** : point de patinage net pour les départs.
@@ -38,7 +38,7 @@ Sommaire : [1. Réel et simulé](#1-ce-qui-sépare-un-simulateur-dune-vraie-voit
 | Prise directe (direct drive) | Volant sur l'axe du moteur : force et détail ; du modèle d'entrée de gamme au très puissant |
 
 - **Couples** : de 2 à 5 Nm pour une base d'entrée de gamme, 8 à 15 Nm pour un milieu de gamme à prise directe, 20 Nm et plus pour les plus fortes, qu'on limite souvent par logiciel. [Wikipédia](https://en.wikipedia.org/wiki/Direct-drive_wheel) avance 7 à 10 Nm pour une voiture de route, chiffre sans doute élevé avec une direction assistée. Couple annoncé : souvent le maximum à l'arrêt, plus flatteur que le couple continu (même source). **[admis]**
-- **Plus fort n'est pas plus rapide** : chez 59 pilotes expérimentés sur un même circuit, un retour de force moyen donne de meilleurs chronos que l'absence de retour **et** qu'un retour fort ; les vibrations seules n'apportent rien de mesurable au chrono, mais plaisent ([université de Limerick](https://pure.ul.ie/en/publications/force-feedback-drives-sim-racing-performance-the-influence-of-for/), résumé seulement). **[mesuré]** : cinq tours par condition, une GT3 à Brands Hatch dans iRacing ; à ne pas étendre à un relais long.
+- **Plus fort n'est pas forcément plus rapide** : chez 59 pilotes expérimentés, cinq tours par condition, une GT3 à Brands Hatch dans iRacing, un retour de force moyen donne de meilleurs chronos que l'absence de retour **et** qu'un retour fort ; les vibrations seules n'apportent rien de mesurable au chrono, mais plaisent ([université de Limerick](https://pure.ul.ie/en/publications/force-feedback-drives-sim-racing-performance-the-influence-of-for/), résumé seulement). **[mesuré]**, à ne pas étendre à un relais long.
 
 ### Réglages
 
@@ -74,7 +74,7 @@ Sommaire : [1. Réel et simulé](#1-ce-qui-sépare-un-simulateur-dune-vraie-voit
 | VR | Profondeur, tête libre | Résolution, chaleur, mal des simulateurs, clavier invisible |
 
 - **VR ou écran** : une étude de conduite trouve des panneaux vus bien plus tard en casque, à cause de sa résolution, mais un écart à la voie plutôt plus petit ([2024](https://www.frontiersin.org/articles/10.3389/frvir.2024.1484739/full)). Rien de net sur le chrono en course. **[débattu]**
-- **Fréquence d'image** : en VR, 120 images par seconde est un palier utile, avec moins de mal des simulateurs et de meilleures performances qu'à 60 ou 90 ([étude 2023](https://pubmed.ncbi.nlm.nih.gov/37027727/)). **[admis]** : une seule étude, sur d'autres scènes. Une fréquence stable vaut mieux qu'une haute irrégulière.
+- **Fréquence d'image** : en VR, 120 images par seconde est un palier utile, avec moins de mal des simulateurs et de meilleures performances qu'à 60 ou 90 ([étude 2023](https://pubmed.ncbi.nlm.nih.gov/37027727/)). **[mesuré]**, sur d'autres scènes que la course. Une fréquence stable vaut mieux qu'une haute irrégulière.
 - **Images inventées** (reprojection, génération d'images) : plus fluide à l'œil, pas plus réactif ; défauts sur les bords. **[admis]**
 - **Lisibilité** : baisser les effets (flou, reflets, herbe) avant la résolution ; afficher peu d'informations, au même endroit.
 
@@ -118,7 +118,7 @@ Ordre le plus souvent conseillé : un poste rigide et un volant honnête, puis d
 
 1. Fixer siège, pédales, volant : rien ne bouge au freinage le plus fort.
 2. Mettre à jour le micrologiciel et le pilote, puis étalonner : volant centré, pédales au repos et à fond.
-3. Frein : appuyer dix fois « fort mais tenable », régler 100 % un peu au-dessus de cette valeur.
+3. Frein : appuyer dix fois avec la force tenable toute une course, régler 100 % un peu au-dessus.
 4. Zone morte minimale qui garde 0 au repos.
 5. Angle total du volant accordé à la voiture dans le jeu.
 6. Champ de vision calculé ([§ 4](#4-image)).

@@ -79,7 +79,7 @@ Sens **[admis]**. Un pneu arrière droit qui s'use nettement plus que l'avant dr
 
 - Réglages de siège, volant et équilibre : se mettre d'accord avant la course sur un compromis.
 - Passer la main : état des pneus, freins et essence, vent et piste, voiture lente ou dangereuse, faute à éviter. Une minute de radio claire vaut plusieurs tours d'adaptation. **[admis]**
-- Le tour d'entrée et le tour de sortie se préparent autant que l'arrêt ([course-et-strategie.md](course-et-strategie.md#8-arrêts)).
+- Le tour de rentrée et le tour de sortie se préparent autant que l'arrêt ([course-et-strategie.md](course-et-strategie.md#8-arrêts)).
 
 ## 4. Multiclasse
 

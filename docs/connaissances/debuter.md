@@ -16,7 +16,7 @@ Sommaire : [1. Premières semaines](#1-les-premières-semaines) · [2. Choisir u
 
 **[admis]** Les durées varient beaucoup selon la personne et le temps disponible.
 
-- **Voiture de départ** : peu de puissance, peu d'appui, réactions lentes : petite traction, coupé léger, monoplace école. Une GT3 est facile grâce à ses aides et à son appui, mais elle cache des fautes ; elle convient si le but est de courir vite en peloton. **[débattu]**
+- **Voiture de départ** : peu de puissance, peu d'appui, réactions lentes : petite traction, coupé léger, monoplace école. Une GT3 est facile grâce à ses aides et à son appui, mais elle cache des fautes ; elle convient si le but est de courir vite en peloton : **[débattu]**, alors que la voiture lente et sans aide est le conseil le plus courant, **[admis]**.
 - **Fautes typiques** : freiner trop tard, tourner trop tôt, accélérer avant de pouvoir ouvrir le volant, regarder le capot, copier le réglage d'un pilote rapide. Remèdes : [technique-pilotage.md](technique-pilotage.md).
 - **Premier gain** : ne plus sortir. Un tour avec une sortie coûte plus que tout ce que la finesse apporte à ce stade. **[admis]**
 
@@ -79,7 +79,7 @@ Exemple d'un guide pour Assetto Corsa Competizione : zone morte 1 %, sensibilit�
 - Choisir une catégorie de débutants et une course courte ([exemple officiel, Le Mans Ultimate](https://guide.lemansultimate.com/hc/en-gb/articles/15768395731343-Your-First-Online-Race)).
 
 **Pendant**
-- **Partir derrière se défend** : se qualifier trop haut met devant des pilotes plus rapides ; partir dernier ou des stands laisse passer l'accident du premier virage. **[admis]**
+- **Partir derrière est un choix raisonnable** : se qualifier trop haut met devant des pilotes plus rapides ; partir dernier ou des stands laisse passer l'accident du premier virage. **[admis]**
 - **Premier virage** : freiner plus tôt que d'habitude, regarder deux voitures devant, garder une issue. L'aspiration rallonge le freinage.
 - **Une voiture à côté** : garder sa ligne, laisser une largeur de voiture. En cas de doute, céder : une place perdue se reprend, un accrochage se paie toute la course.
 - **Être dépassé** : rouler prévisible, ne pas changer de ligne au dernier moment, ne pas freiner pour « laisser passer » en plein virage.

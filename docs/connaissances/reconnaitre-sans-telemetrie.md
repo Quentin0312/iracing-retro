@@ -16,7 +16,7 @@ Une vidéo embarquée dit déjà beaucoup, sans rien calculer. **[admis]**
 | Distance au vibreur à la corde et à la sortie | Largeur utilisée |
 | Deux vidéos lancées ensemble à l'entrée du virage | Où l'écart naît |
 
-- Comparer **les deux mêmes images** (même repère au sol), pas les deux mêmes instants.
+- Comparer les deux voitures **au même endroit de la piste** (même repère au sol), pas après le même temps écoulé.
 - Une caméra à grand angle exagère la vitesse et écarte les bords ; une vidéo à 30 images par seconde date un geste à 0,03 s près au mieux.
 - Une vidéo publiée est un tour choisi : elle montre le possible, pas l'habitude.
 
@@ -48,7 +48,7 @@ Une voiture ralentit même pied levé. Ordres de grandeur :
 |---|---|
 | Air et roulement, à 80 / 120 / 160 km/h | 0,05 / 0,09 / 0,15 g |
 | Frein moteur, rapport engagé | environ 0,05 à 0,1 g, plus en rapport court |
-| Pneus en dérive au maximum d'appui | adhérence × sinus de l'angle : 1,3 g × sin(5°) ≈ 0,11 g |
+| Pneus en dérive au maximum d'adhérence latérale | adhérence × sinus de l'angle : 1,3 g × sin(5°) ≈ 0,11 g |
 | Pente | 0,01 g par pour-cent |
 | **Total plausible en plein virage, pied levé** | **environ 0,2 à 0,35 g** |
 
@@ -81,7 +81,7 @@ Parades :
 
 ## Finesse de la position
 
-Bruit d'accélération d'une régression du second degré sur toutes les images (60 par seconde) d'une fenêtre : **[déduit]**
+Bruit d'accélération d'une régression du second degré sur toutes les images (60 par seconde) d'une fenêtre. L'erreur est prise comme un écart-type, indépendante d'une image à l'autre ; 2 mm et 12 mm sont deux exemples, position presque exacte et position arrondie. **[déduit]**
 
 | Durée totale de la fenêtre | Position à 2 mm près | Position à 12 mm près |
 |---|---|---|
@@ -135,10 +135,10 @@ La dérive de la voiture est l'angle entre son axe et sa trajectoire : c'est ce 
 - **Sensibilité** : avec un champ de 60° sur 1 280 pixels, 1° vaut environ 19 pixels au centre de l'image. La glisse recherchée, 2 à 4° de plus que d'habitude, en fait 40 à 75.
 - **Retirer la rotation d'abord** : à 35°/s, la voiture tourne de 0,6° par image à 60 i/s, soit une douzaine de pixels, identiques pour tout ce qui est loin comme près. Seul le mouvement dû au déplacement dépend de la distance. Le décor lointain donne la rotation, le sol proche donne la translation.
 - **Position de la caméra** : la dérive mesurée varie d'un point à l'autre de la voiture, d'environ 0,7 à 2° par mètre vers l'arrière ou l'avant selon le rayon (57 / rayon en mètres). Ramener à l'essieu arrière avec la vitesse de lacet.
-- **Caméra vers le sol** : méthode éprouvée en recherche. Le défilement du sol donne directement vitesse avant et latérale ; l'angle ne dépend pas de la hauteur de la caméra, contrairement aux vitesses ([Padoue 2024](https://research.unipd.it/retrieve/066d407a-d5c8-4a24-94ca-4e52956113c2/Serena2024real.pdf), proche d'un capteur optique du commerce d'après ses auteurs, sans chiffre d'erreur). Leur caméra filmait à 200 images par seconde ; à 60, le sol avance de 0,7 m par image à 150 km/h, donc flou et répétitions : chercher un champ large ou un décor plus lointain. **[établi]** pour la méthode, **[déduit]** pour la limite.
+- **Caméra vers le sol** : méthode éprouvée en recherche. Le défilement du sol donne directement vitesse avant et latérale ; l'angle ne dépend pas de la hauteur de la caméra, contrairement aux vitesses ([Padoue 2024](https://research.unipd.it/retrieve/066d407a-d5c8-4a24-94ca-4e52956113c2/Serena2024real.pdf), proche d'un capteur optique du commerce d'après ses auteurs, sans chiffre d'erreur). Leur caméra filmait à 200 images par seconde ; à 60, le sol avance de 0,7 m par image à 150 km/h, donc flou et répétitions : chercher un champ large ou un décor plus lointain. **[mesuré]** pour la méthode, **[déduit]** pour la limite.
 - **Caméras de poursuite** (Chase) : elles suivent avec un retard et un lissage propres au jeu. L'angle apparent de la voiture à l'écran mélange dérive et retard de caméra. À étalonner ou à éviter.
 - **Caméra sur la roue avant** : angle réel des roues par rapport à la caisse, fumée, déformation du flanc. Utile pour confirmer, difficile à chiffrer.
-- **Roulis et plongée** : le nez plonge au freinage et remonte au lâcher. Sur une caméra fixée au châssis suspendu, le tangage date la **fin du frein** et la reprise mieux que la position. Piste à essayer.
+- **Roulis et plongée** : le nez plonge au freinage et remonte au lâcher. Sur une caméra fixée au châssis suspendu, le tangage date la **fin du frein** et la reprise mieux que la position. **[déduit]**
 
 ## Combiner : quelle preuve pour quelle technique
 
@@ -153,11 +153,11 @@ La dérive de la voiture est l'angle entre son axe et sa trajectoire : c'est ce 
 | Survirage | Volant qui se réduit vite ou s'oppose | Dérive qui grandit à l'image | Ouverture normale en sortie |
 | Glisse des quatre roues | Dérive à l'image au-dessus de l'habitude, stable au moins 1 s | Crissement tenu, volant stable, vitesse un peu plus basse | Survirage lent, vibreur |
 
-Conseils de méthode :
-- **Toujours battre un témoin naïf** : « ce pilote fait à cet endroit ce qu'il y fait d'habitude ». Une technique présente dans presque tous les passages donne un bon score sans rien observer.
-- Compter les fausses détections autant que les oublis, et tester sur des virages et des courses jamais vus.
+Précautions, à l'œil comme avec un programme :
+- **Se méfier de l'habitude** : une technique présente dans presque tous les passages se devine sans rien observer. Une méthode n'a de valeur que si elle fait mieux que « ce pilote fait ici ce qu'il y fait d'habitude ».
+- Compter les fausses reconnaissances autant que les oublis, et vérifier sur des virages et des courses jamais vus.
 - Comparer par virage au même endroit, pas à un seuil unique sur le tour.
-- Un modèle appris sur un seul pilote apprend ses habitudes. Sur un autre pilote, garder les règles physiques comme garde-fou et dire « probable ».
+- Ce que l'on apprend en observant un seul pilote contient ses habitudes. Sur un autre, s'appuyer sur la physique et dire « probable ».
 - Annoncer ce qui reste indécidable plutôt que de choisir au hasard.
 
 ## Autres signes d'une technique

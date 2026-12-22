@@ -13,7 +13,7 @@ Sommaire : [Vue d'ensemble](#vue-densemble) · [iRacing](#iracing) · [Assetto C
 | Le Mans Ultimate | Rang de sécurité (SR) | Rang de pilote (DR) | Points d'avertissement, puis passage par les stands |
 | Gran Turismo 7 | Note de comportement (SR) | Note de pilote (DR) | Pénalité de temps |
 
-- **Points communs** : la propreté compte les contacts **sans dire à qui la faute**, ou presque ; elle ouvre ou ferme l'accès à certaines courses ; le niveau est relatif aux adversaires, donc il bouge à chaque course. **[établi]**
+- **Points communs** : la propreté compte les contacts **sans dire à qui la faute**, ou presque ; elle ouvre ou ferme l'accès à certaines courses ; le niveau est relatif aux adversaires, donc il bouge à chaque course. **[admis]**
 - **Conséquence** : pour monter, éviter les contacts, même subis : laisser de la place, ne pas se battre dans le premier tour, finir la course. **[admis]**
 - **Aucune conversion** d'un classement à l'autre n'est fiable. Un même chiffre ne veut rien dire hors de son jeu.
 
@@ -37,6 +37,7 @@ Sommaire : [Vue d'ensemble](#vue-densemble) · [iRacing](#iracing) · [Assetto C
 - **Aucune faute n'est attribuée** : tous les pilotes impliqués prennent les points, responsables ou non.
 - Un 0x n'ajoute rien au compteur, mais il est enregistré et peut annuler un tour de qualification ([assistance iRacing](https://support.iracing.com/support/solutions/articles/31000173709-incident-points)).
 - Dépasser la limite de la course exclut automatiquement ; une épreuve peut aussi donner un passage par les stands à chaque palier franchi, sans exclure (3.5.5). La limite dépend de la série et de la session : la lire dans les infos de session, jamais la supposer.
+- **Suivre ses progrès** : le nombre d'incidents par virages parcourus est plus juste que le total, car une course longue en a mécaniquement plus. **[déduit]**
 
 **Ce que le compteur ne dit pas** : qui est fautif, combien de temps est perdu, si la voiture est abîmée. Un 1x peut être un tour plus rapide, un 0x peut coûter la course.
 
@@ -86,9 +87,8 @@ Départ anticipé : un mouvement avant le vert peut être sanctionné d'un passa
 
 ## Contacts et réseau
 
-Le décalage des positions en ligne et les contacts fantômes valent pour tous les simulateurs : [materiel-et-simulateur.md](materiel-et-simulateur.md#8-réseau). Dans iRacing, à 0,1 s près, l'écart entre deux voitures est de l'ordre de ce décalage : un écart court ne prouve pas un contact, et un 4x peut tomber alors que l'on n'a rien vu toucher.
+Le décalage des positions en ligne et les contacts fantômes valent pour tous les simulateurs : [materiel-et-simulateur.md](materiel-et-simulateur.md#8-réseau). Quand deux voitures sont à 0,1 s ou moins l'une de l'autre, l'image ne permet pas de dire si elles se sont touchées : dans iRacing, un 4x peut tomber alors que l'on n'a rien vu.
 
-- **Points d'incident et progrès** : le nombre d'incidents par virages parcourus est plus juste que le total, car une course longue en a mécaniquement plus. **[déduit]**
 
 ## Organisation des courses
 
@@ -121,7 +121,7 @@ Notes de 0 à 99, débloquées l'une après l'autre ([Traxion](https://traxion.g
 ([Notes](https://support.racecontrol.gg/hc/en-gb/articles/15782249061775-Safety-Rating-and-Driver-Rating-Explained), [limites de piste](https://guide.lemansultimate.com/hc/en-gb/articles/13210916162703-Understanding-track-limits), documents officiels lus en décembre 2026.) **[établi]**
 
 - **Rangs** de bronze 1 à platine 3, pour la sécurité (SR) comme pour le niveau (DR).
-- **SR** : baisse selon la fréquence des contacts et la proximité avec eux, pas seulement selon la faute. Ouvre les courses intermédiaires (argent), avancées (or) et l'endurance en équipe (bronze 2 et bon badge).
+- **SR** : dépend du nombre de contacts et de la distance à laquelle on se trouvait, pas seulement de qui les a causés. Ouvre les courses intermédiaires (argent), avancées (or) et l'endurance en équipe (bronze 2 et badge « bon pilote » ou « pilote de confiance »).
 - **DR** : monte en battant mieux classé que soi, baisse en perdant contre moins bien classé.
 - **Badges de contact** à part (débutant, bon pilote, pilote de confiance, avertissement, mise à l'épreuve).
 - **Quitter en déconnectant** compte comme une panne et abîme la note : finir, ou abandonner depuis les stands.

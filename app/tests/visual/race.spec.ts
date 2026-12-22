@@ -155,7 +155,6 @@ test('le bas de page : régularité, virages face aux pilotes de mon niveau, chr
   await openRace(page);
   // Tours propres selon iRacing : le départ et les tours 4 et 5 (sorties de piste) sont en rouge.
   await expect(page.getByRole('heading', { name: 'Régularité : mes 5 tours, dont 3 propres' })).toBeVisible();
-  await expect(page.getByText('Pire virage : Shell Oils')).toBeVisible();
   await expect(page.getByRole('img', { name: /^Carte des virages/ })).toContainText('4');
   await expect(page.getByText('Mon tour moyen face au vainqueur')).toBeVisible();
   await expect(page.getByText('6e meilleur tour sur 12')).toBeVisible();

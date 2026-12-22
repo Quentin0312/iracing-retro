@@ -67,8 +67,8 @@ Théorie : [analyse-de-donnees.md](connaissances/analyse-de-donnees.md).
 - **Tour théorique** : deux calculs portent ce nom, la somme des meilleurs **secteurs** (page Une course) et la somme des meilleurs **virages** (`analyse.json`, `semaine.json`). Le second est bien plus optimiste. `semaine/calculs.py` prend le premier quand le second manque : dans une même série, un saut peut ne venir que de là.
 - **Régularité** : écart-type des tours propres (`regularite_*_s`) dans les fichiers, points et zone à l'écran. Montrer les points est le bon choix : on voit la tendance et le tour raté.
 - **Mon tour moyen face au vainqueur** : moyennes sur des tours propres, mais pas à l'air libre. Écart réel sur la course, pas mesure pure du niveau.
-- **Deux façons de neutraliser le rythme**, à ne pas confondre : *à rythme égal* (`ecart_a_rythme_egal_s`, toute la classe ramenée à mon rythme par un rapport médian, page La semaine) et *pilotes de mon niveau* (`race_view.level_drivers`, tour moyen à moins de 0,5 s du mien, page Une course).
-- **Couleur d'un virage** : le hasard seul en colore une partie quand le seuil est sous l'incertitude ; à lire comme une piste, pas comme un constat.
+- **Mes virages face aux pilotes de mon niveau** : l'écart *à rythme égal* (`ecart_a_rythme_egal_s`, toute la classe ramenée à mon rythme par un rapport médian), le même calcul dans Une course et La semaine.
+- **Couleur d'un virage** : dès 0,15 s sur une course, 0,1 s sur la semaine (médiane de plusieurs courses). Mesuré sur 10 courses d'Oulton Park : le hasard seul colore environ 22 % des virages d'une course, presque aucun sur la semaine. Pas de « pire virage » sur une seule course.
 - **Points forts et faibles** (fichiers d'analyse) : 0,1 s et 2 % du virage. Solide seulement si cela se répète sur plusieurs courses.
 - **Progression** (`perf/progression.py`) : conclut « progrès » ou « recul » dès 0,05 s, bien sous le bruit d'une course à l'autre. À revoir avant de l'afficher.
 

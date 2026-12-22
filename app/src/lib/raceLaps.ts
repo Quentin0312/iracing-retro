@@ -5,13 +5,14 @@
 import type { MarkTone, Tone } from '@/design/tones';
 import type { RaceViewDoc } from '@/formats/generated';
 import { atCorner } from './corners';
-import { formatGap, formatPercent, gapTone } from './format';
+import { formatGap, formatPercent, gapToneFrom } from './format';
 import { happensInLap, mainMistake, momentKind, momentLabel, placesLost, standaloneMoments, type RaceLap, type RaceMoment } from './race';
 
 export type RaceCorner = RaceViewDoc['corners'][number];
 
-/** En dessous de cet écart, un virage est « pareil » que les pilotes de mon niveau (gris). */
-export const SAME_GAP_S = 0.05;
+/** En dessous de cet écart, un virage est « pareil » que les pilotes de mon niveau (gris). Sur une seule
+ * course, un écart plus petit vient souvent du hasard ; La semaine, qui réunit les courses, va plus fin. */
+export const SAME_GAP_S = 0.15;
 /** Demi-largeur de la zone « régulier » autour de ma moyenne, sur la régularité. */
 export const STEADY_BAND_S = 0.3;
 
@@ -41,19 +42,9 @@ export function exclusionReason(lap: RaceLap, moments: readonly RaceMoment[]): s
   return lap.time_s == null ? 'tour non chronométré' : 'incident noté par iRacing';
 }
 
-/** Couleur d'un virage face aux pilotes de mon niveau : gris tant que l'écart est sous SAME_GAP_S. */
+/** Couleur d'un virage face aux pilotes de mon niveau : gris tant que l'écart, tel qu'il est écrit, est sous SAME_GAP_S. */
 export function cornerTone(gap: number | null | undefined): Tone {
-  if (gap == null || Math.abs(gap) < SAME_GAP_S) return 'neutral';
-  return gapTone(gap);
-}
-
-/** Le virage où je perds le plus face aux pilotes de mon niveau, s'il y en a un où je perds vraiment. */
-export function worstCorner(corners: readonly RaceCorner[]): RaceCorner | null {
-  let worst: RaceCorner | null = null;
-  for (const corner of corners) {
-    if (corner.gap_s != null && corner.gap_s >= SAME_GAP_S && (worst === null || corner.gap_s > (worst.gap_s ?? 0))) worst = corner;
-  }
-  return worst;
+  return gapToneFrom(gap, SAME_GAP_S);
 }
 
 export interface LapPoint {

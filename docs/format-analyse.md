@@ -88,7 +88,7 @@ Celles de `course.json` : temps en secondes de session (la même horloge que les
 Pour chaque virage, mon temps médian face à celui des autres pilotes de ma classe (ceux qui ont au moins 2 passages propres dans le virage) :
 
 - `ecart_s`, `ecart_pct` : moi moins le peloton (médiane de leurs médians). Négatif : je suis plus rapide que le peloton dans ce virage.
-- `ecart_a_rythme_egal_s` : le même écart, une fois retiré ce qu'explique mon rythme général (`rythme_relatif`, médiane de mes rapports au peloton virage par virage, pour qu'un seul virage raté ne fausse pas les autres). C'est lui qui fait ressortir le virage où je perds alors que je suis dans le rythme ailleurs, et celui où je rattrape tout le monde.
+- `ecart_a_rythme_egal_s` : le même écart, une fois retiré ce qu'explique mon rythme général (`rythme_relatif`, médiane de mes rapports au peloton virage par virage, pour qu'un seul virage raté ne fausse pas les autres). C'est lui qui fait ressortir le virage où je perds alors que je suis dans le rythme ailleurs, et celui où je rattrape tout le monde. `null` quand un seul virage est comparable : son rapport serait mon rythme, et l'écart toujours nul.
 - `rang` : ma place dans ce virage (1 = le plus rapide) ; `plus_rapide_que` : part des pilotes comparés que je bats, en %.
 - `points_forts`, `points_faibles` : au plus trois virages chacun, triés, dont l'écart à rythme égal dépasse 0,1 s et 2 % du temps du virage (en dessous, c'est du bruit).
 

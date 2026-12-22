@@ -7,17 +7,17 @@ Ce que la course demande au corps, en vrai et en simulation, comment s'y prépar
 | Contrainte | Mesure publiée |
 |---|---|
 | Cœur | Au-dessus de 160 battements par minute pendant 85 % de la course, pilotes de V8 Supercar ([étude](https://pubmed.ncbi.nlm.nih.gov/19124905/)) |
-| Chaleur | Température interne de 39,0 °C après la course (même étude) ; 38,5 °C en GT sur une fin de relais ([étude 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC11922829/)) |
+| Chaleur | Température interne de 39,0 °C après la course (même étude) ; 38,5 °C en GT, en moyenne sur les 50 dernières minutes d'un relais d'une heure ([étude 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC11922829/)) |
 | Sueur | Environ 1 litre par heure (V8 Supercar) |
 
-**[mesuré]** sur de petits groupes. S'ajoutent les efforts que ces études ne chiffrent pas : cou (la tête et le casque pèsent plusieurs fois leur poids en virage, avec de l'appui), avant-bras (direction sans assistance), jambe de freinage, vibrations. **[admis]**
+**[mesuré]** sur de petits groupes. S'ajoutent les efforts que ces études ne chiffrent pas : cou (avec de l'appui, il retient en virage plusieurs fois le poids de la tête et du casque), avant-bras (direction sans assistance), jambe de freinage, vibrations. **[admis]**
 
 - **Conséquence** : le pilote est un athlète d'endurance dans une étuve. La chaleur fatigue et peut dégrader l'attention. Dans l'étude V8 Supercar, la perte d'eau ne dépassait pas 0,6 % du poids : son effet sur la conduite reste **[débattu]**.
 - **Préparation courante** : endurance (vélo, course), cou, gainage, avant-bras, acclimatation à la chaleur ; boire avant et pendant ; gilet froid ou système de boisson en endurance.
 
 ## Et en simulation ?
 
-- Cinq professionnels ont fait le même relais en vrai et sur simulateur : cœur à 112 battements par minute contre 159, température interne 37,4 °C contre 38,5 °C ([étude 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC11922829/)). La simulation demande donc un effort réel mais bien moindre. **[mesuré]**
+- Cinq professionnels ont fait un relais d'une heure sur le même circuit, en vrai puis sur simulateur, avec deux GT proches : cœur à 112 battements par minute contre 159, température interne 37,4 °C contre 38,5 °C ([étude 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC11922829/)). La simulation demande donc un effort réel mais bien moindre. **[mesuré]**
 - La charge est surtout **mentale** : attention continue, décisions, sans pause. Chez 32 joueurs de compétition, la fatigue ressentie passe de 1,0 à 3,0 sur l'échelle de Borg après deux séances, et une pause passive ne la fait redescendre qu'en partie ([étude](https://pmc.ncbi.nlm.nih.gov/articles/PMC11266069)). **[mesuré]**, sur d'autres jeux que la course.
 - **La chaleur** compte aussi : pièce fermée, matériel qui chauffe, casque VR. Un ventilateur aide au confort et contre le mal des simulateurs. **[admis]**
 
@@ -25,7 +25,7 @@ Ce que la course demande au corps, en vrai et en simulation, comment s'y prépar
 
 - Sur 116 joueurs de compétition interrogés, 86 % signalaient au moins une douleur : bas du dos 64 %, cou 50 %, main ou poignet 45 %, épaule 35 % ([enquête 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10191805)). **[mesuré]** : questionnaire en ligne, jeux divers, pas propre au sim racing.
 - **Propre au volant** : pouces et poignets pris par un volant à fort couple lors d'un choc. Garder les pouces hors des branches, limiter le couple, garder l'arrêt d'urgence à portée. **[admis]**
-- **Oreilles** : un casque fort pendant des heures abîme l'audition sans douleur. Baisser le volume global, faire des pauses ; sifflement ou sons étouffés après une séance, c'était trop fort. Une norme de l'OMS et de l'UIT demande depuis 2025 aux jeux et aux appareils de suivre l'exposition au son et d'avertir ([OMS](https://www.who.int/news/item/28-02-2025-new-who-and-itu-standard-aims-to-prevent-hearing-loss-among-gamers)). **[établi]**
+- **Oreilles** : un casque fort pendant des heures abîme l'audition sans douleur. Baisser le volume global, faire des pauses ; sifflement ou sons étouffés après une séance, c'était trop fort. **[admis]** Une norme de l'OMS et de l'UIT demande depuis 2025 aux jeux et aux appareils de suivre l'exposition au son et d'avertir ([OMS](https://www.who.int/news/item/28-02-2025-new-who-and-itu-standard-aims-to-prevent-hearing-loss-among-gamers)). **[établi]**
 - **Épilepsie photosensible** : éclairs et alternances rapides (soleil entre les arbres, nuit, gyrophares) peuvent déclencher une crise chez les personnes sensibles. Trouble de la vue, secousse ou absence : arrêter et consulter. **[admis]**
 - **Temps de jeu** : le signal n'est pas un nombre d'heures, mais le sommeil, le travail ou les proches qui en pâtissent et l'incapacité à s'arrêter. En parler à un médecin. **[admis]**
 - **Signaux d'arrêt** : fourmillements, douleur qui reste le lendemain, perte de force. Réduire et consulter.
@@ -52,8 +52,8 @@ Ce que la course demande au corps, en vrai et en simulation, comment s'y prépar
 
 ## Avant et pendant une course
 
-- **Sommeil** : l'effet du manque sur l'attention est net ; c'est la première préparation. **[établi]**
-- **Manger** deux à trois heures avant, léger ensuite ; boire régulièrement. **Caféine** : aide l'attention, gêne le sommeil d'une course de nuit suivie d'un repos. **[admis]**
+- **Sommeil** : l'effet du manque sur l'attention est net ; c'est la première préparation. **[admis]**
+- **Manger** deux à trois heures avant, léger ensuite ; boire régulièrement. **Caféine** : aide l'attention, gêne le sommeil si l'on doit dormir après son relais. **[admis]**
 - **Échauffement** : quelques minutes de cou, d'épaules et de poignets, puis quelques tours calmes.
 - **Endurance** : dormir par blocs entre les relais, garder les mêmes repas simples, relais plus courts la nuit.
 - **Longue séance** : se lever toutes les heures environ, relâcher les mains en ligne droite, cligner des yeux.
@@ -73,7 +73,7 @@ Ce que la course demande au corps, en vrai et en simulation, comment s'y prépar
 
 - **Le circuit protège aussi** : dégagements (gravier ralentit, asphalte laisse freiner), barrières de pneus, barrières à absorption (SAFER) sur les ovales, grillages, commissaires, voiture médicale.
 - **Homologations** : casque, combinaison, siège et harnais portent une norme et parfois une date limite ; le règlement dit laquelle.
-- **Commotion** : ne pas reprendre le volant après un choc à la tête sans avis médical, même si l'on se sent bien. Urgence si vomissements, somnolence, confusion, mal de tête qui augmente, pupilles inégales ou faiblesse d'un côté. **[établi]**
+- **Commotion** : ne pas reprendre le volant après un choc à la tête sans avis médical, même si l'on se sent bien. Urgence si vomissements, somnolence, confusion, mal de tête qui augmente, pupilles inégales ou faiblesse d'un côté. **[admis]** : conseil médical général, à confirmer auprès d'un professionnel.
 - **En vraie voiture, un simulateur n'apprend ni la peur ni la douleur** : reprendre la marge, surtout au début ([materiel-et-simulateur.md](materiel-et-simulateur.md)).
 
 ## Sources

@@ -80,7 +80,9 @@ L'exemple le plus détaillé est celui de la F1 ([consignes 2026](https://www.au
 | Places sur la grille | À la course suivante ou après la qualification | Variable |
 | Tour ou chrono annulé | Limites de piste | Un tour |
 | Points de permis | Cumul menant à une suspension | – |
-| Disqualification | Voiture non conforme, faute grave | Tout |
+| Disqualification (DQ) | Voiture non conforme, faute grave | Tout |
+
+- **Sur une feuille de résultats** : DNF, abandon (n'a pas fini) ; DNS, non-partant ; NC, non classé, souvent faute d'avoir couvert la distance minimale.
 
 - **Causes fréquentes** : départ anticipé, vitesse aux stands, sortie dangereuse des stands, avoir causé une collision, limites de piste, non-respect d'une neutralisation, ligne de sortie des stands franchie.
 - **Commissaires sportifs** (stewards) : jugent pendant ou après la course, avec vidéo et données. **Commissaires de piste** (marshals) : drapeaux, secours. **Directeur de course** : lance, neutralise, arrête.

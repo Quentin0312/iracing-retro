@@ -125,7 +125,7 @@ Sur 174 joueurs et 1 327 tours d'un même circuit (Assetto Corsa Competizione), 
 - **Graphique des écarts** : chaque voiture en ordonnée (retard sur le meneur ou sur une allure constante), les tours en abscisse. Une pente est un rythme, une marche un arrêt ou une faute, deux lignes qui se croisent un changement de place.
 - **Graphique des places** tour par tour : lisible, mais muet sur les écarts.
 - **Séparer** les places gagnées au départ, en piste, aux stands et sur abandon des autres.
-- **Une tentative qui échoue compte** : côte à côte, croisement rendu, pression longue. Les seuls dépassements réussis racontent mal une course.
+- **Une tentative qui échoue compte** : côte à côte, place reprise aussitôt, pression longue. Les seuls dépassements réussis racontent mal une course.
 
 ## 12. Présenter un chiffre
 

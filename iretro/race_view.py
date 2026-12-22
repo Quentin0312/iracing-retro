@@ -27,11 +27,9 @@ from .formats import ANALYSE, CIRCUIT, COURSE, EVENTS, POSITIONS
 from .formats.events import shown_events
 from .trace import Standing
 
-VERSION = "2.1"
+VERSION = "3.0"
 TIMELINE_STEP_S = 1.0   # un échantillon par seconde ; l'appli interpole entre deux
 VIDEO_SUFFIXES = (".mp4", ".mkv", ".webm", ".mov")
-LEVEL_GAP_S = 0.5        # pilotes de mon niveau : tour moyen à moins de 0,5 s du mien
-LEVEL_MIN_PASSES = 2     # passages propres minimum pour compter un pilote dans un virage
 
 
 def _round(x, nd=3):
@@ -179,41 +177,20 @@ def _mean(xs) -> float | None:
     return statistics.fmean(xs) if xs else None
 
 
-def level_drivers(cars: list[dict], me: int, max_gap_s: float = LEVEL_GAP_S) -> list[int]:
-    """Pilotes de mon niveau : ceux de ma classe dont le tour moyen (tours propres) est à moins de
-    `max_gap_s` du mien (vocabulaire de la spec de l'appli)."""
-    mine = next((v for v in cars if v.get("car_idx") == me), {})
-    my_mean = (mine.get("resume") or {}).get("tour_moyen_s")
-    if my_mean is None:
-        return []
-    return [v["car_idx"] for v in cars
-            if v.get("car_idx") != me and v.get("classe_id") == mine.get("classe_id")
-            and (v.get("resume") or {}).get("tour_moyen_s") is not None
-            and abs(v["resume"]["tour_moyen_s"] - my_mean) < max_gap_s]
-
-
-def corners(analyse: dict | None, peers: list[int], circuit_id: int | None = None) -> list[dict]:
-    """Les virages de l'analyse, avec mon temps médian et l'écart au temps médian des pilotes de mon
-    niveau (médiane de leurs temps médians, passages propres seulement). Positif : plus lent.
-    Médiane contre médiane, comme perf/analyse.py : un passage lent isolé ne colore pas le virage."""
+def corners(analyse: dict | None, circuit_id: int | None = None) -> list[dict]:
+    """Les virages de l'analyse, avec mon temps médian et mon écart aux pilotes de mon niveau (positif :
+    plus lent). `gap_s` est l'écart à rythme égal de perf/analyse.py (`comparaison`), le même que
+    La semaine : toute ma classe ramenée à mon rythme, donc jamais vide faute de pilote au même chrono."""
     if not analyse:
         return []
     cut = (analyse.get("decoupage") or {}).get("virages") or []
     mine = {v["virage"]: v for v in analyse.get("virages") or []}
-    theirs = {v["car_idx"]: {x["virage"]: x for x in v.get("virages") or []}
-              for v in analyse.get("voitures") or [] if v.get("car_idx") in peers}
-    out = []
-    for c in cut:
-        my_median = (mine.get(c["id"]) or {}).get("median_s")
-        medians = [x["median_s"] for x in (theirs[p].get(c["id"]) or {} for p in theirs)
-                   if x.get("median_s") is not None and (x.get("passages_propres") or 0) >= LEVEL_MIN_PASSES]
-        level = statistics.median(medians) if medians else None
-        out.append({"id": c["id"], "name": corner_name(circuit_id, c),
-                    "start_pct": _round(c.get("debut_pct"), 4), "end_pct": _round(c.get("fin_pct"), 4),
-                    "apex_pct": _round(c.get("apex_pct"), 4),
-                    "my_median_s": _round(my_median), "level_median_s": _round(level), "level_drivers": len(medians),
-                    "gap_s": _round(my_median - level) if my_median is not None and level is not None else None})
-    return out
+    even_pace = {v["virage"]: v.get("ecart_a_rythme_egal_s") for v in (analyse.get("comparaison") or {}).get("virages") or []}
+    return [{"id": c["id"], "name": corner_name(circuit_id, c),
+             "start_pct": _round(c.get("debut_pct"), 4), "end_pct": _round(c.get("fin_pct"), 4),
+             "apex_pct": _round(c.get("apex_pct"), 4),
+             "my_median_s": _round((mine.get(c["id"]) or {}).get("median_s")),
+             "gap_s": _round(even_pace.get(c["id"]))} for c in cut]
 
 
 CONTEXT_KEYS = ("pressing_share", "pressed_share", "pressing", "pressed")
@@ -324,8 +301,7 @@ def build(folder: Path, root: Path) -> dict:
 
     # Bas de la page : virages face aux pilotes de mon niveau, contexte de chaque tour (events.json), vainqueur.
     analyse = ANALYSE.read(folder)
-    peers = level_drivers(course.get("voitures") or [], me)
-    cut = corners(analyse, peers, circ.get("id"))
+    cut = corners(analyse, circ.get("id"))
     events_context(laps, events, {c["id"] for c in cut})
     return {
         "format": "iretro.race-view", "version": VERSION,
@@ -351,7 +327,6 @@ def build(folder: Path, root: Path) -> dict:
         "timeline": timeline(positions, me, start - 10.0, end, result.get("tours_course"), ref_lap_s,
                              {v["car_idx"]: v["damier_s"] for v in course.get("voitures") or [] if v.get("damier_s") is not None}),
         "videos": videos(course, root),
-        "level": {"drivers": peers, "max_gap_s": LEVEL_GAP_S},
         "corners": cut,
         "field": field(course),
         "winner": winner(course, positions, ref_lap_s),
