@@ -26,9 +26,12 @@ Bibliothèque standard seulement : tourne sous Windows et Linux.
 from __future__ import annotations
 
 import copy
+import glob
 import gzip
 import json
 import os
+import time
+import uuid
 import zlib
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -69,15 +72,47 @@ def dumps(obj, compact: bool = False) -> bytes:
     return json.dumps(json_safe(obj), ensure_ascii=False, **kw).encode("utf-8")
 
 
+# Attentes entre deux tentatives de remplacement (environ 1,5 s en tout). Sous Windows, il est
+# refusé tant qu'un autre programme tient le fichier ouvert (l'appli relit l'état du lot, antivirus).
+REPLACE_DELAYS_S = (0.02, 0.05, 0.1, 0.2, 0.4, 0.8)
+STALE_PART_S = 3600          # un provisoire plus vieux que ça vient d'une écriture morte
+
+
 def write_bytes_atomic(path: str | Path, data: bytes) -> Path:
     """Écrit d'un coup : un fichier à moitié écrit (PC éteint, plantage) ne
-    remplace jamais le précédent. Crée le dossier s'il manque."""
+    remplace jamais le précédent. Crée le dossier s'il manque. Deux écritures
+    simultanées du même fichier ne se gênent pas : la dernière l'emporte."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".part")
-    tmp.write_bytes(data)
-    os.replace(tmp, path)
+    tmp = path.with_name(f"{path.name}.{uuid.uuid4().hex[:12]}.part")   # propre à cette écriture
+    try:
+        with open(tmp, "wb") as out:
+            out.write(data)
+            out.flush()
+            os.fsync(out.fileno())     # sur le disque avant de remplacer : PC éteint, pas de fichier vide
+        for delay in REPLACE_DELAYS_S:
+            try:
+                os.replace(tmp, path)
+                break
+            except PermissionError:
+                time.sleep(delay)
+        else:
+            os.replace(tmp, path)      # dernier essai : son erreur remonte
+    finally:
+        tmp.unlink(missing_ok=True)    # raté ou interrompu : rien ne traîne
+    _remove_stale_parts(path)
     return path
+
+
+def _remove_stale_parts(path: Path) -> None:
+    """Efface les provisoires qu'un PC éteint en pleine écriture a laissés à côté de `path`.
+    Les récents sont gardés : une autre écriture peut être en cours."""
+    for part in path.parent.glob(f"{glob.escape(path.name)}*.part"):
+        try:
+            if time.time() - part.stat().st_mtime > STALE_PART_S:
+                part.unlink()
+        except OSError:
+            pass
 
 
 def write_json(path: str | Path, obj, compact: bool = False) -> Path:
