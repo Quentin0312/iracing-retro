@@ -8,7 +8,7 @@ function subscribe(onChange: () => void): () => void {
 const read = () => window.location.hash.replace(/^#\/?/, '');
 
 /**
- * Page courante, portée par l'adresse (« #/progression », « #/course/oulton_park8 ») : marche pareil
+ * Page courante, portée par l'adresse (« #/courses », « #/course/oulton_park8 ») : marche pareil
  * dans Electron (file://) et dans un navigateur, sans serveur. Le morceau après la page est son
  * paramètre (la course ouverte), `null` s'il n'y en a pas.
  */

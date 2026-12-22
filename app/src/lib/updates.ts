@@ -34,6 +34,10 @@ export interface AppUpdates {
   version: string;
   /** La version téléchargée, prête à installer. */
   next: string | undefined;
+  /** La version qui se télécharge, et où elle en est (0 à 100). */
+  downloading: { next: string; percent: number } | undefined;
+  /** La recherche ou le téléchargement a échoué ; un nouvel essai suit tout seul. */
+  failed: boolean;
   /** Une analyse tourne : l'installation attend. */
   blocked: UpdateBlock | null;
   install: () => void;
@@ -85,6 +89,8 @@ export function useAppUpdates(): AppUpdates | null {
   return {
     version: state.current,
     next: state.status === 'ready' ? state.next : undefined,
+    downloading: state.status === 'downloading' ? { next: state.next, percent: state.percent } : undefined,
+    failed: state.status === 'error',
     blocked,
     install: () => {
       void bridge()

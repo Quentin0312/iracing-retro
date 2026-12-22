@@ -61,6 +61,18 @@ test('l’historique nomme les courses de chaque nuit et dit un échec en clair'
   await expect(page.getByText('iRacing n’a pas pu filmer la course (reprise la nuit suivante)')).toBeVisible();
 });
 
+test('une nuit sautée se dit, une course abandonnée se relance depuis l’historique', async ({ page }) => {
+  const abandoned = { id: 'rf_1600_oulton_park9', track: 'Oulton Park', date: '2026-12-18T21:05:00', status: 'abandoned', reason: 'filming', will_retry: false, can_retry: true };
+  const history = [{ night: '2026-12-19', missed: true, races: [] }, { night: '2026-12-18', missed: false, races: [abandoned] }, ...(read()['history'] as unknown[]).slice(1)];
+  const { posts } = await openAnalyses(page, { ...read(), running: null, history });
+  await expect(page.getByRole('row').filter({ hasText: '19 au 20 déc.' })).toContainText('PC éteint ou en veille');
+  expect(await layoutProblems(page)).toEqual([]);
+  await expectCapture(page, 'analyses-historique.png', test.info());
+  await page.getByRole('button', { name: 'Réessayer' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Analyser' }).click();
+  await expect.poll(() => posts).toEqual([{ url: '/api/analyses/run', body: { id: 'rf_1600_oulton_park9', shutdown: false } }]);
+});
+
 test('pendant qu’une analyse tourne, rien ne se lance par-dessus', async ({ page }) => {
   const { posts } = await openAnalyses(page);
   await expect(page.getByRole('button', { name: 'Tout analyser maintenant' })).toHaveCount(0);

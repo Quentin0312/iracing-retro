@@ -2,7 +2,7 @@
 // Mes courses) : toutes mes courses, la plus récente en haut, groupées par semaine, une carte par
 // course ; filtres circuit, voiture, série, catégorie (demandée par Quentin le 20/12) et période en haut à droite. Un clic ouvre la course.
 import { useMemo, useState } from 'react';
-import { EmptyState, GapText, PageHeader, PeriodSelect, RaceCard, RaceCardGrid, Section, Select, Stack } from '@/components';
+import { EmptyState, GapText, OfflineState, PageHeader, PeriodSelect, RaceCard, RaceCardGrid, Section, Select, Stack } from '@/components';
 import { mediaUrl, useRaces } from '@/lib/api';
 import { formatDateTime, formatLapTime, formatNumber } from '@/lib/format';
 import type { Period } from '@/lib/period';
@@ -38,9 +38,7 @@ export function RacesPage({ onOpenRace }: RacesPageProps) {
       <>
         <PageHeader title="Mes courses" />
         {races.kind === 'offline' ? (
-          <EmptyState title="L’appli ne trouve pas ses données.">
-            Le serveur des données ne répond pas : le lancer avec python -m iretro.server.
-          </EmptyState>
+          <OfflineState />
         ) : (
           <EmptyState title="La liste de mes courses ne se lit pas." />
         )}

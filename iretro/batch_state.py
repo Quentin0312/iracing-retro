@@ -40,6 +40,8 @@ RUNNING, DONE, RETRY, ABANDONED = "en_cours", "fait", "echec", "abandonne"
 PROGRESS_STEPS = ("archive", "capture", "compression", "extraction", "analyse", "telemetrie")
 
 LOCK_NAME = "lot.verrou"
+JOURNAL_DIR = "journal"
+JOURNAL_FORMAT = "%Y-%m-%d_%H%M"  # un journal par lot, nommé par son heure de départ (iretro.lot)
 GUARD_NAME = "iretro-lot.garde"   # dans le dossier temporaire, voir _guard
 STOP_NAME = "arret.demande"
 LOCK_STALE_S = 12 * 3600
@@ -278,6 +280,17 @@ def touch_lock(where: str | Path) -> None:
         pass
 
 
+def runs(lot_dir: str | Path) -> list[tuple[datetime, datetime]]:
+    """Les lots qui ont démarré, d'après leurs journaux : (début, dernière ligne écrite)."""
+    found = []
+    for f in (Path(lot_dir) / JOURNAL_DIR).glob("*.log"):
+        try:
+            found.append((datetime.strptime(f.stem, JOURNAL_FORMAT), datetime.fromtimestamp(f.stat().st_mtime)))
+        except (ValueError, OSError):     # un autre fichier, ou effacé entre-temps
+            continue
+    return sorted(found)
+
+
 def stop_file(lot_dir: str | Path) -> Path:
     """La demande d'arrêt : posée par la page Analyses, lue par le lot chaque seconde."""
     return Path(lot_dir) / STOP_NAME
@@ -290,4 +303,4 @@ def _lock_path(where: str | Path) -> Path:
 
 __all__ = ["OK", "FAILED", "SKIPPED", "MISSING", "RUNNING", "DONE", "RETRY", "ABANDONED", "PROGRESS_STEPS",
            "LOCK_NAME", "STOP_NAME", "LOCK_STALE_S", "max_tries", "empty_state", "load_state", "save_state",
-           "reset_entries", "start_of_day", "since", "select", "identify", "dated_name", "fingerprint", "will_retry", "read_lock", "Lock", "touch_lock", "stop_file"]
+           "reset_entries", "start_of_day", "since", "select", "identify", "dated_name", "fingerprint", "will_retry", "read_lock", "Lock", "touch_lock", "runs", "stop_file"]

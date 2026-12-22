@@ -7,6 +7,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
   EmptyState,
+  OfflineState,
   Inline,
   MomentCard,
   MomentShape,
@@ -129,7 +130,7 @@ export function MomentsPage({ grid, onGrid }: MomentsPageProps) {
         ) : view.status === 'ready' ? (
           <EmptyState title="Aucune belle action filmée pour l’instant." />
         ) : view.kind === 'offline' ? (
-          <EmptyState title="L’appli ne trouve pas ses données.">Le serveur des données ne répond pas : le lancer avec python -m iretro.server.</EmptyState>
+          <OfflineState />
         ) : (
           <EmptyState title="Mes moments ne se lisent pas." />
         )}

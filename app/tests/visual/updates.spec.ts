@@ -10,7 +10,7 @@ import { expectCapture, layoutProblems } from './layout';
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const read = (name: string) => readFileSync(path.join(fixtures, name));
 
-type Bridge = { status: string; current: string; next?: string };
+type Bridge = { status: string; current: string; next?: string; percent?: number; message?: string };
 
 async function openWithUpdate(page: Page, state: Bridge, analysisRunning = false): Promise<{ installs: () => Promise<number> }> {
   await page.addInitScript((initial: Bridge) => {
@@ -54,6 +54,24 @@ test('une version prête : le bouton dit vers quelle version et l’installe', a
   expect(await layoutProblems(page)).toEqual([]);
   await button.click();
   expect(await installs()).toBe(1);
+});
+
+test('pendant le téléchargement, la barre dit la version et où elle en est', async ({ page }) => {
+  await openWithUpdate(page, { status: 'downloading', current: '0.1.57', next: '0.1.58', percent: 42 });
+  await expect(page.getByRole('progressbar', { name: 'Téléchargement de la version 0.1.58' })).toHaveAttribute('aria-valuenow', '42');
+  await expect(page.getByRole('button', { name: /^Mettre à jour/ })).toHaveCount(0);
+  await page.waitForFunction(() => [...document.querySelectorAll('video')].every((v) => v.readyState >= 2));
+  expect(await layoutProblems(page)).toEqual([]);
+  await expectCapture(page, 'mise-a-jour-telechargement.png', test.info());
+});
+
+test('un échec de mise à jour se voit, le détail au survol', async ({ page }) => {
+  await openWithUpdate(page, { status: 'error', current: '0.1.57', message: 'net::ERR_INTERNET_DISCONNECTED' });
+  await expect(page.getByText('Mise à jour échouée')).toBeVisible();
+  await expect(page.getByText('ERR_INTERNET')).toHaveCount(0);
+  await page.waitForFunction(() => [...document.querySelectorAll('video')].every((v) => v.readyState >= 2));
+  expect(await layoutProblems(page)).toEqual([]);
+  await expectCapture(page, 'mise-a-jour-echec.png', test.info());
 });
 
 test('pendant une analyse, le bouton gris dit pourquoi il attend', async ({ page }) => {

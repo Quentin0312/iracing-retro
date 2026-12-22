@@ -4,7 +4,7 @@
 // « Analyse automatique » (réglage appliqué sans bouton Enregistrer) ; « Historique », une ligne par nuit.
 // L'analyse en cours dit son étape réelle (« Filmage dans iRacing ») et s'arrête par « Arrêter l'analyse », demandés par Quentin le 20/12.
 import { useMemo, useState } from 'react';
-import { Button, Card, Checkbox, ConfirmDialog, DataTable, EmptyState, Grid, Icon, Inline, PageHeader, ProgressBar, Select, Stack, Stat, StatRow } from '@/components';
+import { Button, Card, Checkbox, ConfirmDialog, DataTable, EmptyState, Grid, Icon, Inline, OfflineState, PageHeader, ProgressBar, Select, Stack, Stat, StatRow } from '@/components';
 import { postAction, useAnalyses } from '@/lib/api';
 import {
   formatCapacity,
@@ -46,7 +46,7 @@ export function AnalysesPage() {
       <>
         <PageHeader title="Analyses" />
         {resource.kind === 'offline' ? (
-          <EmptyState title="L’appli ne trouve pas ses données.">Le serveur des données ne répond pas : le lancer avec python -m iretro.server.</EmptyState>
+          <OfflineState />
         ) : (
           <EmptyState title="L’état des analyses ne se lit pas." />
         )}
@@ -167,11 +167,21 @@ export function AnalysesPage() {
               wrap: true,
               cell: (row) => (
                 <Stack>
-                  {nightLines(row.races).map((line) => (
-                    <span key={line.text}>
-                      {line.failed && <Icon name="info" size={14} />} {line.text}
-                    </span>
-                  ))}
+                  {nightLines(row).map((line) => {
+                    const { retry } = line;
+                    return (
+                      <Inline key={line.text}>
+                        <span>
+                          {line.failed && <Icon name="info" size={14} />} {line.text}
+                        </span>
+                        {retry !== null && (
+                          <Button disabled={!canLaunch} onClick={() => setAsking({ id: retry })}>
+                            Réessayer
+                          </Button>
+                        )}
+                      </Inline>
+                    );
+                  })}
                 </Stack>
               ),
             },

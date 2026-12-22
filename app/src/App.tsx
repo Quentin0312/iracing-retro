@@ -3,7 +3,6 @@ import { useAppUpdates } from '@/lib/updates';
 import { useHashRoute } from '@/lib/useHashRoute';
 import { Catalogue } from '@/catalogue/Catalogue';
 import { AnalysesPage } from '@/pages/AnalysesPage';
-import { ComingSoon } from '@/pages/ComingSoon';
 import { MomentsPage } from '@/pages/MomentsPage';
 import { RacePage } from '@/pages/RacePage';
 import { RacesPage } from '@/pages/RacesPage';
@@ -13,18 +12,18 @@ import { WeekPage } from '@/pages/WeekPage';
 // Les pages de l'appli, dans l'ordre du menu (maquette validée). « catalogue » n'est pas dans le menu :
 // c'est la page des développeurs, à l'adresse #/catalogue, qui sert aussi aux tests visuels.
 // « course/<id> » : la page Une course (sans id : la dernière ouverte, sinon la plus récente).
-const ROUTES = ['accueil', 'courses', 'course', 'semaine', 'moments', 'progression', 'analyses', 'reglages', 'catalogue'] as const;
+const ROUTES = ['courses', 'course', 'semaine', 'moments', 'analyses', 'reglages', 'catalogue'] as const;
 type Route = (typeof ROUTES)[number];
 type Page = Exclude<Route, 'catalogue'>;
 
+// Accueil et Progression, dans la maquette, reviennent dans le menu quand leur page existe : l'Accueil se
+// décidera à l'usage, Progression attend l'accès officiel d'iRacing. D'ici là, l'appli s'ouvre sur Mes courses.
 // Mes courses sert à choisir une course ; Une course montre la dernière ouverte (spec, 20/12).
 const NAV: readonly NavItem<Page>[] = [
-  { id: 'accueil', label: 'Accueil' },
   { id: 'courses', label: 'Mes courses' },
   { id: 'course', label: 'Une course' },
   { id: 'semaine', label: 'La semaine' },
   { id: 'moments', label: 'Mes moments' },
-  { id: 'progression', label: 'Progression' },
   { id: 'analyses', label: 'Analyses' },
   { id: 'reglages', label: 'Réglages', end: true },
 ];
@@ -53,7 +52,7 @@ function lastRace(): string | null {
 }
 
 export function App() {
-  const [route, navigate, param] = useHashRoute<Route>(ROUTES, 'accueil');
+  const [route, navigate, param] = useHashRoute<Route>(ROUTES, 'courses');
   const updates = useAppUpdates();
   if (route === 'catalogue') return <Catalogue />;
   const page = NAV.find((item) => item.id === route) ?? NAV[0];
@@ -69,11 +68,20 @@ export function App() {
       items={NAV}
       current={page.id}
       onNavigate={onNavigate}
-      aside={updates && <AppVersion version={updates.version} next={updates.next} blocked={updates.blocked} onUpdate={updates.install} />}
+      aside={
+        updates && (
+          <AppVersion
+            version={updates.version}
+            next={updates.next}
+            downloading={updates.downloading}
+            failed={updates.failed}
+            blocked={updates.blocked}
+            onUpdate={updates.install}
+          />
+        )
+      }
     >
-      {route === 'courses' ? (
-        <RacesPage onOpenRace={openRace} />
-      ) : route === 'course' ? (
+      {route === 'course' ? (
         <RacePage raceId={param} onOpenRace={openRace} onBack={() => navigate('courses')} onShown={rememberRace} />
       ) : route === 'moments' ? (
         <MomentsPage grid={param === MOMENTS_GRID} onGrid={(grid) => navigate('moments', grid ? MOMENTS_GRID : undefined)} />
@@ -84,8 +92,7 @@ export function App() {
       ) : route === 'semaine' ? (
         <WeekPage weekKey={param} onOpenWeek={(key) => navigate('semaine', key)} />
       ) : (
-        /* Chaque page arrive dans son propre chantier, une fois son contenu validé avec Quentin. */
-        <ComingSoon title={page.label} />
+        <RacesPage onOpenRace={openRace} />
       )}
     </AppShell>
   );
