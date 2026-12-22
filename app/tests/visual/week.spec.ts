@@ -61,13 +61,13 @@ test('un clic sur un virage montre mes passages dans ce virage', async ({ page }
 
 test('un clic sur un dépassement ouvre sa vidéo par-dessus la page, qui démarre avant le moment', async ({ page }) => {
   await openWeek(page, { lead: 2 });
-  await page.getByRole('button', { name: /^Je dépasse David Pagan.*voir la vidéo$/ }).first().click();
+  await page.getByRole('button', { name: /^Je dépasse Simon Fowler.*voir la vidéo$/ }).first().click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
-  // Le premier dépassement de David Pagan dans le bilan : son clip commence à `debut_video_s`, la lecture part avant, du délai choisi dans Réglages (ici 2 s, pas les 5 s par défaut).
+  // Le premier dépassement de Simon Fowler dans le bilan : son clip commence à `debut_video_s`, la lecture part avant, du délai choisi dans Réglages (ici 2 s, pas les 5 s par défaut).
   const week = JSON.parse(read('week.json').toString()) as { week: { depassements: { liste: { adversaire: string; videos: { source: string; debut_video_s: number }[] }[] } } };
-  const video = week.week.depassements.liste.find((o) => o.adversaire === 'David Pagan')?.videos.find((v) => v.source === 'clip');
+  const video = week.week.depassements.liste.find((o) => o.adversaire === 'Simon Fowler')?.videos.find((v) => v.source === 'clip');
   const expected = Math.max(0, (video?.debut_video_s ?? 0) - 2);
   const shown = await dialog.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime);
   expect(shown).toBeGreaterThanOrEqual(expected - 0.1);

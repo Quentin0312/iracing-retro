@@ -497,7 +497,7 @@ def test_detection_actuelle_fait_foi_pour_les_moments_retenus():
 
 
 def test_perte_de_controle_requalifiee_reste_dans_la_video():
-    """Tête-à-queue capturé comme « incident, contact avec David Pagan », que la détection
+    """Tête-à-queue capturé comme « incident, contact avec Simon Fowler », que la détection
     actuelle requalifie en erreur sans adversaire : c'est le même moment, toujours dans son clip."""
     retained = {"moments": [{"id": "m05", "type": "incident", "start_s": 175.7, "end_s": 195.5, "score": 90,
                              "opponent": {"car_idx": 4}, "tags": ["contact_probable"]}],
