@@ -15,7 +15,8 @@ subi compte-t-il comme tel (pas pendant mon incident, pas sur une voiture déjà
 dans un fichier plus ancien. 1.6 = règles tranchées le 21/12 (tête-à-queue = incident, fautes dès que
 chaque voiture a pris son rythme, une seule fenêtre autour de ma faute, contact, seuil de la voiture
 en perdition, dégâts après un contact, réaction inconnue) et nouveaux réglages dans `settings` ; rien
-à compléter dans un fichier 1.5.
+à compléter dans un fichier 1.5. 1.7 = ma réaction mesurée jusqu'à ce que je passe la voiture, pas
+seulement là où elle a perdu le contrôle ; rien à compléter dans un fichier 1.6.
 """
 from __future__ import annotations
 
@@ -40,7 +41,7 @@ def _upgrade(doc: dict) -> dict:
     return doc
 
 
-EVENTS = Format(name="iretro.events", version="1.6", filename="events.json", page="format-events.md",
+EVENTS = Format(name="iretro.events", version="1.7", filename="events.json", page="format-events.md",
                 upgrade=_upgrade)
 
 

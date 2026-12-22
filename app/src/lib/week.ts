@@ -135,7 +135,7 @@ export function volumeOf(doc: SemaineDoc): { laps: number; km: number } | null {
 
 const withLap = (text: string, lap: number | null | undefined) => (lap != null ? `${text}, tour ${lap}` : text);
 
-/** Ce que dit un moment du montage, comme le dirait le pilote (« Bataille avec Paul Stirrat, tour 6 »). */
+/** Ce que dit un moment du montage, comme le dirait le pilote (« Bataille avec Peter Harding, tour 6 »). */
 export function momentTitle(moment: Pick<WeekMoment, 'kind' | 'adversaire' | 'tags' | 'tour' | 'label'>): string {
   // Sans événement d'events.json au même instant, le nom que la détection donnait au moment.
   if (!moment.kind) return withLap(moment.label ?? 'Moment', moment.tour);
@@ -146,7 +146,7 @@ export function momentTitle(moment: Pick<WeekMoment, 'kind' | 'adversaire' | 'ta
 }
 
 /**
- * Ce que dit un dépassement de la carte (« Je dépasse David Pagan, P6 à P5, tour 1 ») ; une esquive le dit
+ * Ce que dit un dépassement de la carte (« Je dépasse Simon Fowler, P6 à P5, tour 1 ») ; une esquive le dit
  * avec le libellé de Une course (« J'évite l'incident de Søren Holm, P4 à P3, tour 2 »).
  */
 export function overtakeTitle(
