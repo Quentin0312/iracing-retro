@@ -14,7 +14,7 @@ import pytest
 
 from iretro import course_data, events, highlights, simulate, trace as tr
 from iretro.events import reaction
-from iretro.formats import EVENTS
+from iretro.formats import COURSE, EVENTS
 
 DONNEES = Path(__file__).resolve().parent / "donnees" / "oulton_park"
 # noms anglais d'events.json pour chaque nom de moments.json (tables du montage, `highlights.legacy`)
@@ -108,7 +108,7 @@ def test_events_json_ecrit_par_sa_seule_etape(tmp_path):
     events.build(d, say=lambda *_: None)
     doc = EVENTS.load(d)
     assert (doc["format"], doc["version"]) == (EVENTS.name, EVENTS.version)
-    n = len(course_data.COURSE.load(d)["moments"])
+    n = len(COURSE.load(d)["moments"])
     assert sorted(int(e["id"][1:]) for e in doc["events"])[:n] == list(range(1, n + 1))
     assert events.is_up_to_date(d) and course_data.is_up_to_date(d)
     EVENTS.path(d).unlink()   # seuls les événements sont à refaire

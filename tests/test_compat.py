@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from iretro import compat, course_data, highlights, perf, trace as tr
+from iretro.formats import POSITIONS
 from iretro.perf import donnees
 from tests.test_course_data import ellipse, make_course, with_heading
 
@@ -275,7 +276,7 @@ def test_version_dans_chaque_fichier(tmp_path):
     assert c["version"] == "1.5"
     assert c["iracing"] == {"version": VERSION_IR, "source": "WeekendInfo", "build": "Release", "sdk": 2}
     assert c["session"]["version_simulateur"] == VERSION_IR              # champ 1.0 gardé
-    assert course_data.load_positions(folder)["iracing"]["version"] == VERSION_IR
+    assert POSITIONS.load(folder)["iracing"]["version"] == VERSION_IR
     circ = json.loads((folder / "circuit.json").read_text(encoding="utf-8"))
     assert circ["iracing"]["version"] == VERSION_IR
     idx = json.loads((folder.parent / "index.json").read_text(encoding="utf-8"))
@@ -304,7 +305,7 @@ def test_ancien_course_json_lisible(tmp_path):
     lu = course_data.load(folder)
     assert lu["version"] == "1.0"                                          # le fichier n'est pas réécrit
     assert lu["iracing"] == {"version": VERSION_IR, "source": "WeekendInfo", "build": None, "sdk": None}
-    assert course_data.load_positions(folder)["iracing"]["version"] is None
+    assert POSITIONS.load(folder)["iracing"]["version"] is None
     assert donnees.charger(folder).manifeste["iracing"]["version"] == VERSION_IR
     course_data.update_index(folder.parent)
     idx = json.loads((folder.parent / "index.json").read_text(encoding="utf-8"))

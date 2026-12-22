@@ -75,7 +75,6 @@ def test_versions_des_briques_alignees_sur_le_registre():
     from iretro.perf import decoupage
     assert (perf.FORMAT, perf.VERSION, perf.FICHIER) == (ANALYSE.name, ANALYSE.version, ANALYSE.filename)
     assert (semaine.FORMAT, semaine.VERSION, semaine.FICHIER) == (SEMAINE.name, SEMAINE.version, SEMAINE.filename)
-    assert (course_data.FORMAT, course_data.VERSION) == (COURSE.name, COURSE.version)
     assert (circuit.FORMAT, circuit.VERSION) == (CIRCUIT.name, CIRCUIT.version)
     assert (decoupage.FORMAT, decoupage.VERSION) == (DECOUPAGE.name, DECOUPAGE.version)
 
