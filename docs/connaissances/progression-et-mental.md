@@ -6,7 +6,7 @@ Sommaire : [1. Ce qui sépare les pilotes](#1-ce-qui-sépare-les-pilotes) · [2.
 
 ## 1. Ce qui sépare les pilotes
 
-- Dans une étude sur simulateur (7 pilotes, 10 non-pilotes), les pilotes ont une meilleure ligne, un volant plus actif, un regard plus mobile en virage et atteignent bien plus vite leur pression de frein maximale. Aucune différence détectée sur des tests généraux de réaction et de poursuite, mais un groupe aussi petit ne verrait qu'un gros écart ([TU Delft](https://pmc.ncbi.nlm.nih.gov/articles/PMC5679571)). **[établi]** pour ce groupe. Cela suggère des compétences propres à la conduite, donc à travailler en conduisant. **[déduit]**
+- Dans une étude sur simulateur (7 pilotes, 10 non-pilotes), les pilotes ont une meilleure ligne, un volant plus actif, un regard plus mobile en virage et atteignent bien plus vite leur pression de frein maximale. Aucune différence détectée sur des tests généraux de réaction et de poursuite, mais un groupe aussi petit ne verrait qu'un gros écart ([TU Delft](https://pmc.ncbi.nlm.nih.gov/articles/PMC5679571)). **[mesuré]** Cela suggère des compétences propres à la conduite, donc à travailler en conduisant. **[déduit]**
 - **Le temps d'entraînement n'explique pas tout** : une synthèse trouve que l'entraînement délibéré rend compte de 26 % des différences de niveau dans les jeux et de 18 % en sport ([Macnamara et al. 2014](https://pubmed.ncbi.nlm.nih.gov/24986855/)). **[établi]** en moyenne ; ni le pilotage ni le sim racing n'y sont mesurés à part.
 - **Ce que les formateurs cultivent**, au-delà de la vitesse : technique, tactique, physique, mental, et le reste du métier (règles, communication, carrière) : les cinq domaines du [cadre de la FIA](https://FIA.com/sites/default/files/young_driver_safety_programme_best_practice_framework_2017.pdf) pour les jeunes pilotes. **[établi]**
 
@@ -25,9 +25,9 @@ Sommaire : [1. Ce qui sépare les pilotes](#1-ce-qui-sépare-les-pilotes) · [2.
 
 ## 3. Comment on apprend
 
-- **Trois temps** : comprendre le geste (pensé, lent), l'associer (corrections), l'automatiser (libère l'attention pour le trafic et la stratégie). **[admis]** Un geste automatisé revient sous pression ; un geste neuf disparaît.
+- **Trois temps** : comprendre le geste (pensé, lent), l'associer (corrections), l'automatiser (libère l'attention pour le trafic et la stratégie). **[admis]** Sous pression, un geste automatisé résiste en général mieux qu'un geste neuf ; trop le surveiller peut le dégrader. **[admis]**
 - **Changer une habitude rend d'abord plus lent.** Prévoir plusieurs séances avant de juger. **[admis]**
-- **Mélanger les exercices** retient mieux que répéter le même en bloc, au prix d'une séance qui paraît moins bonne ([Schorn et Knowlton 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8476370)). **[établi]** pour des suites de touches ; transposition au pilotage **[déduit]**.
+- **Mélanger les exercices** retient mieux que répéter le même en bloc, au prix d'une séance qui paraît moins bonne ([Schorn et Knowlton 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8476370)). **[mesuré]** sur des suites de touches ; transposition au pilotage **[déduit]**.
 - **Espacer** : plusieurs séances courtes valent mieux qu'une longue. **[admis]**
 - **Sommeil** : il aide sans doute à fixer un geste, mais l'ampleur du bénéfice dépend de la façon de le mesurer ([étude 2017](https://www.nature.com/articles/s41598-017-09263-5)). **[débattu]**
 - **La performance pendant la séance trompe** sur ce qui est appris : juger à la séance suivante, sans échauffement spécial.
@@ -50,7 +50,7 @@ Sommaire : [1. Ce qui sépare les pilotes](#1-ce-qui-sépare-les-pilotes) · [2.
 
 - **Avant** : un objectif de **geste** (« tenir la fin du frein »), pas de chrono. **Après** : trois lignes écrites suffisent.
 - **Semaine de course** : apprendre le circuit, travailler le rythme, simuler un relais plein, s'entraîner en trafic, puis se reposer.
-- **Pièges** : tourner en rond sans consigne ; recommencer au premier tour raté (on n'apprend pas à gérer l'erreur) ; courir après un record fait dans d'autres conditions ; changer de voiture chaque jour.
+- **Pièges** : tourner en rond sans consigne ; recommencer au premier tour raté (on n'apprend pas à gérer l'erreur) ; courir après un record fait dans d'autres conditions ; changer de voiture chaque jour avant d'être régulier dans une seule (ensuite, varier aide).
 
 ## 5. Exercices
 
@@ -91,12 +91,12 @@ Les six premiers viennent en partie de la [liste de Bentley pour le simulateur](
 - **Objectifs** : le résultat dépend des autres ; se fixer des objectifs de geste et de comportement, qu'on maîtrise. **[admis]**
 - **Après une erreur** : le tour ou les virages suivants sont souvent moins bons (précipitation ou prudence). La règle des formateurs : un virage pour la reconnaître, puis on passe au suivant ; l'analyse se fait après la course. **[admis]**
 - **Sous pression** : regarder ses rétroviseurs déplace l'attention. Conduire son propre rythme, vérifier derrière en ligne droite seulement.
-- **Colère en ligne** (tilt) : enchaîner une course aussitôt après un accrochage est la meilleure façon d'en avoir un autre. Attendre, ou arrêter. **[admis]**
+- **Colère en ligne** (tilt) : enchaîner aussitôt, encore en colère, augmente le risque d'un nouvel accrochage. Attendre, ou arrêter. **[admis]**
 - **Confiance** : elle suit la preuve. Des tours réguliers en donnent plus que l'autosuggestion.
 - **Peur** : en vrai, elle est un signal utile ; avancer par petits pas, en gardant une marge connue. En simulation son absence fausse la prise de risque.
 - **État de grâce** (flow) : absorption totale, gestes automatiques, temps qui s'efface. Il vient plus facilement quand la difficulté égale le niveau, le but est clair et le retour immédiat ; il ne se commande pas. **[admis]**
 - **Fatigue mentale** : temps qui se dispersent, corrections plus nombreuses, repères oubliés. Mêmes signes avec des pneus usés ou du trafic : les données seules ne tranchent pas. **[déduit]**
-- **Lire un état mental dans des données est impossible** : on mesure des gestes et des temps, jamais une émotion.
+- **Les données de conduite montrent des gestes et des temps, pas une émotion.** Le rythme cardiaque renseigne sur l'activation, pas sur sa cause. **[déduit]**
 
 ## 8. Plateaux et tendance
 

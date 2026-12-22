@@ -29,7 +29,7 @@ L'accordéon : au freinage, l'écart en mètres fond alors que l'écart en secon
 ### Aspiration (draft, tow, slipstream)
 
 - **Définition** : derrière une voiture, l'air est déjà en mouvement ; la traînée baisse, on roule plus vite à puissance égale. La voiture de devant y gagne aussi un peu ([Wikipédia](https://en.wikipedia.org/wiki/Drafting_(aerodynamics))). **[établi]**
-- **Grandeur mesurée** : pour une F1 de 2019 simulée à environ 3,5 m, −22 % de traînée derrière, −8 % devant, mais aussi −53 % d'appui derrière ([SimScale](https://www.simscale.com/blog/drafting-slipstreaming-in-racing/)). **[admis]** : une seule simulation, pas transposable en chiffres à une autre voiture.
+- **Grandeur mesurée** : pour une F1 de 2019 simulée à environ 3,5 m, −22 % de traînée derrière, −8 % devant, mais aussi −53 % d'appui derrière ([SimScale](https://www.simscale.com/blog/drafting-slipstreaming-in-racing/)). **[mesuré]** par une seule simulation, pas transposable en chiffres à une autre voiture.
 - **Selon la voiture**, gain calculé pour une traînée réduite de 20 % tout au long de 600 m, sortie de virage à 108 km/h (hypothèses dans [voitures.md](voitures.md#3-ordres-de-grandeur-comparés)) : **[déduit]**
 
 | Voiture | Gain de temps | Gain en bout de ligne droite |
@@ -53,9 +53,9 @@ Ces gains supposent la réduction tenue sur toute la ligne droite, ce qui demand
 - Avec de l'appui, suivre de près fait perdre de l'adhérence, surtout à l'avant : sous-virage, pneus qui chauffent, freins moins refroidis. **[établi]**
 - Sans ailerons, l'effet est faible et les voitures peuvent se suivre de près en virage ([exemple de la Formula Ford](https://www.iracing.com/?p=265113)). **[admis]**
 - **Selon la voiture** : « suivre coûte du temps en virage » est vrai en monoplace à appui, un peu moins en GT, presque faux sans ailerons, où l'on perd du temps parce qu'on ne peut pas prendre sa ligne ou sa vitesse.
-- **Avec l'effet de sol** (fond de voiture profilé), une part de l'appui vient de sous la voiture et souffre moins du sillage que des ailerons ; c'était le but des F1 de 2022. À 20 m derrière, une F1 gardait 65 % de l'appui de la voiture de devant en 2019, 95 % avec le règlement de 2022 à ses débuts, 80 % en 2025 ([The Race](https://www.the-race.com/formula-1/exclusive-new-data-f1-aero-losses-ruining-close-racing), calculs de la FIA en ligne droite). **[admis]**
+- **Avec l'effet de sol** (fond de voiture profilé), une part de l'appui vient de sous la voiture et souffre moins du sillage que des ailerons ; c'était le but des F1 de 2022. À 20 m derrière, une F1 gardait 65 % de l'appui de la voiture de devant en 2019, 95 % avec le règlement de 2022 à ses débuts, 80 % en 2025, et 90 % attendus avec celui de 2026 ([The Race](https://www.the-race.com/formula-1/exclusive-new-data-f1-aero-losses-ruining-close-racing), calculs de la FIA en ligne droite). **[admis]**
 - **Conséquences** : pneus avant qui surchauffent à suivre trop longtemps ; il vaut mieux attaquer vite ou se laisser glisser à une ou deux secondes pour refroidir, puis revenir. **[admis]**
-- **Aides au dépassement** : aileron mobile (DRS), surplus de puissance (push-to-pass), énergie électrique. Chacune a sa règle de déclenchement ; la meilleure utilisation est à la sortie du virage, quand la vitesse est encore basse, pour la puissance, et à pleine vitesse pour l'aileron. **[déduit]**
+- **Aides au dépassement** : aileron arrière mobile réservé au poursuivant (DRS), surplus de puissance (push-to-pass), énergie électrique. En F1, le DRS a laissé place en 2026 à des ailerons mobiles pour tous et à un surplus d'énergie pour le poursuivant ; il subsiste ailleurs. Chacune a sa règle de déclenchement ; la meilleure utilisation est à la sortie du virage, quand la vitesse est encore basse, pour la puissance, et à pleine vitesse pour l'aileron. **[déduit]**
 
 ### Air libre
 
@@ -66,18 +66,18 @@ Ces gains supposent la réduction tenue sur toute la ligne droite, ce qui demand
 
 ### Les manœuvres
 
-| Manœuvre | Principe | Trace dans les données |
-|---|---|---|
-| Aspiration puis freinage par l'intérieur | Gagner de la vitesse derrière, se décaler, freiner côte à côte à l'intérieur | Écart qui fond en ligne droite, vitesse de pointe au-dessus de l'habitude, croisement avant ou pendant le freinage |
-| Freinage tardif (late braking, dive) | Freiner après l'autre, à l'intérieur | Freinage plus tard que d'habitude, vitesse mini plus basse ou corde manquée |
-| Croisement (over-under, cutback, switchback) | Laisser l'autre entrer trop vite, prendre une corde tardive, repasser à l'accélération | Entrée plus lente, accélération plus tôt ; deux croisements en quelques secondes |
-| Meilleure sortie | Préparer le virage d'avant pour arriver plus vite au suivant | Vitesse de sortie au-dessus de l'habitude, croisement en ligne droite |
-| Par l'extérieur | Tenir côte à côte, puis profiter de l'intérieur du virage suivant | Côte à côte long sur deux virages |
-| Après une faute adverse | L'autre sort large ou glisse | Vitesse de l'autre sous son habitude juste avant |
+| Manœuvre | Principe | Quand, et quel risque | Signe après coup |
+|---|---|---|---|
+| Aspiration puis freinage par l'intérieur | Gagner de la vitesse derrière, se décaler, freiner côte à côte à l'intérieur | La plus sûre : longue ligne droite puis gros freinage. Risque faible si l'on est à hauteur avant le braquage | Écart qui fond en ligne droite, vitesse de pointe au-dessus de l'habitude, croisement avant ou pendant le freinage |
+| Freinage tardif (late braking, dive) | Freiner après l'autre, à l'intérieur | Écart déjà court et corde intérieure libre. Risque de sortir large ou de toucher | Freinage plus tard que d'habitude, vitesse mini plus basse ou corde manquée |
+| Croisement (over-under, cutback, switchback) | Laisser l'autre entrer trop vite, prendre une corde tardive, repasser à l'accélération | Quand l'autre défend l'intérieur ou plonge. Peu risqué, demande de la patience | Entrée plus lente, accélération plus tôt ; deux croisements en quelques secondes |
+| Meilleure sortie | Préparer le virage d'avant pour arriver plus vite au suivant | Partout où une ligne droite suit. Aucun risque, mais il faut laisser un petit écart à l'entrée | Vitesse de sortie au-dessus de l'habitude, croisement en ligne droite |
+| Par l'extérieur | Tenir côte à côte, puis profiter de l'intérieur du virage suivant | Virage long ou enchaînement favorable. Risque d'être poussé dehors ; piste sale | Côte à côte long sur deux virages |
+| Après une faute adverse | L'autre sort large ou glisse | Rester assez près pour en profiter. Risque : l'autre revient en piste sans voir | Vitesse de l'autre sous son habitude juste avant |
 
 - Le freinage tardif de loin est le plus risqué : l'autre ne le voit pas venir, et celui qui plonge sort souvent large et se fait reprendre ([Driver61](https://driver61.com/uni/how-not-to-overtake/), [iRacing](https://www.iracing.com/the-art-of-racecraft/)). **[admis]**
 - Réponse conseillée face à un plongeon : ne pas refermer, laisser déborder et repasser en sortie ([iRacing](https://www.iracing.com/the-art-of-racecraft/)). **[admis]**
-- Un bon dépassement se prépare un ou deux virages plus tôt. Montrer seulement l'instant du croisement cache la cause. **[admis]**
+- Un bon dépassement se prépare un ou deux virages plus tôt. L'instant du croisement n'en montre pas la cause. **[admis]**
 - L'intérieur coûte : trajectoire serrée, piste moins gommée, sortie plus lente. Le dépasseur est vulnérable juste après, d'où les repassages immédiats. **[admis]**
 
 ### Quand un dépassement est-il fait ?
@@ -89,7 +89,7 @@ Ces gains supposent la réduction tenue sur toute la ligne droite, ce qui demand
 
 ## 4. Se défendre
 
-- **Ligne défensive** : se placer à l'intérieur tôt, avant que l'autre se décale, pour lui laisser l'extérieur. Permise si elle est choisie avant ; ce qui est interdit dépend du règlement : plus d'un changement de direction pour la FIA, changer de ligne **en réponse** au poursuivant pour iRacing ([regles-iracing.md](regles-iracing.md#comportement-en-piste)). **[établi]**
+- **Ligne défensive** : se placer à l'intérieur tôt, avant que l'autre se décale, pour lui laisser l'extérieur. Permise si elle est choisie avant ; ce qui est interdit dépend du règlement : plus d'un changement de direction pour la FIA, changer de ligne **en réponse** au poursuivant pour iRacing ([regles-des-simulateurs.md](regles-des-simulateurs.md#comportement-en-piste)). **[établi]**
 - **Coût** : entrer à l'intérieur impose un rayon plus petit, donc une vitesse mini plus basse et une sortie plus lente. Défendre fait perdre du temps par nature. **[admis]**
 - **Bonne défense** : placer la voiture, freiner au plus tard sur la ligne intérieure, ralentir assez pour une corde tardive qui empêche le croisement.
 - **Mauvaise défense** : regarder ses rétroviseurs, freiner trop tard, sortir large et se faire repasser.
@@ -102,11 +102,11 @@ Ces gains supposent la réduction tenue sur toute la ligne droite, ce qui demand
 - **Pression** : être assez près pour que l'autre pense à vous. Elle provoque des erreurs, mais aucune mesure solide d'un seuil n'a été trouvée. L'usage parle de pression sous une seconde environ. **[admis]**
 - **Bataille** : deux voitures qui se disputent une place, durée et incertitude comprises. L'écart ne suffit pas : rouler cinq tours à 0,9 s sans rien tenter n'est pas une bataille pour le pilote. L'intensité vient des croisements, du côte à côte, des feintes et de l'écart minimum. **[déduit]**
 - **Train** : file de voitures à moins d'une seconde. Celui du milieu presse et est pressé. Le chrono y est celui de la voiture de tête, plus l'aspiration.
-- **Suivre sans attaquer** : se tenir à 0,5–1 s pour observer, économiser ou attendre une faute est un choix. Ne pas le présenter comme un manque.
+- **Suivre sans attaquer** : se tenir à 0,5–1 s pour observer, économiser ou attendre une faute est un choix, pas un manque.
 
 ## 6. Départ et premier tour
 
-- **Procédures** : arrêté (F1, monoplaces, tourisme) ou lancé (GT, endurance, ovale) ; déroulement et sanctions dans [reglement-et-drapeaux.md](reglement-et-drapeaux.md#déroulement-dun-week-end). iRacing : quatre feux rouges puis vert à l'arrêt (article 6.8.1 de son code). **[établi]**
+- **Procédures** : arrêté (F1, la plupart des monoplaces de formation, une partie du tourisme) ou lancé (endurance, la plupart des GT, ovale, IndyCar) : le règlement de la série décide. Déroulement et sanctions dans [reglement-et-drapeaux.md](reglement-et-drapeaux.md#déroulement-dun-week-end). iRacing : quatre feux rouges puis vert à l'arrêt (article 6.8.1 de son code). **[établi]**
 - **Départ arrêté** : embrayage au point de patinage, relâché progressivement, régime stable, puis pleine charge quand les roues accrochent. Trop vite : patinage ou calage ; trop lentement : du temps perdu ([BoxThisLap](https://boxthislap.org/learn-how-to-get-the-most-out-of-the-toyota-gr86-in-iracing-with-these-tips-for-standing-starts/)). **[admis]**
 - **Premier virage** : l'endroit où l'on perd le plus souvent sa course ([Speed Secrets](https://windingroad.com/?p=467)). **[admis]** Y freiner plus tôt que d'habitude est normal : pneus froids, voitures devant qui freinent plus tôt, visibilité réduite. **[déduit]**
 - **Départ lancé** : garder l'écart demandé, être au bon rapport et au bon régime avant le signal, anticiper l'accélération du meneur sans la devancer. Celui qui mène choisit le moment dans la zone prévue. **[admis]**
@@ -126,10 +126,25 @@ Ces gains supposent la réduction tenue sur toute la ligne droite, ce qui demand
 
 ## 8. Arrêts
 
-- **Undercut** : s'arrêter avant l'autre pour rouler en pneus neufs pendant qu'il use les siens. Marche si le pneu neuf est tout de suite plus rapide et si la sortie se fait en piste dégagée. **Overcut** : s'arrêter après, quand le pneu neuf chauffe lentement ou que l'autre ressort dans le trafic ([Racer](https://racer.com/racerpedia/racing-101/what-are-undercut-and-overcut)). Une forte dégradation favorise l'undercut, une faible l'overcut ([Catapult](https://www.catapult.com/blog/how-tyre-degradation-affects-race-strategy)). **[établi]**
+- **Undercut** : s'arrêter avant l'autre pour rouler en pneus neufs pendant qu'il use les siens. Marche si le pneu neuf est tout de suite plus rapide et si la sortie se fait en piste dégagée. **Overcut** : s'arrêter après, quand le pneu neuf chauffe lentement ou que l'autre ressort dans le trafic ([Racer](https://racer.com/racerpedia/racing-101/what-are-undercut-and-overcut)). **[établi]** Une forte dégradation favorise l'undercut, une faible l'overcut ([Catapult](https://www.catapult.com/blog/how-tyre-degradation-affects-race-strategy)) ; le temps de chauffe et le trafic peuvent inverser la règle. **[admis]**
 - **Place réelle pendant les arrêts** : une place gagnée parce que l'autre est au stand n'est pas un dépassement. Elle se confirme quand tout le monde s'est arrêté.
 - **Coût d'un arrêt** : temps de voie des stands à vitesse limitée, moins le temps de la même portion en piste, plus l'arrêt, plus la perte du tour d'entrée et du tour de sortie. Il varie beaucoup d'un circuit à l'autre : le mesurer.
 - **Tour d'entrée et tour de sortie** : freiner au plus tard avant la ligne de vitesse, s'arrêter juste, repartir sans patiner, attaquer aussitôt. Plusieurs secondes s'y gagnent sans dépasser personne. **[admis]**
+
+- **Ravitaillement** : quand il est permis, l'essence fixe souvent la durée de l'arrêt. Mettre 60 litres à 2,5 l/s prend 24 s : changer les quatre pneus pendant ce temps est gratuit si le règlement autorise les deux à la fois, coûteux s'il l'interdit. Un petit plein (splash) en fin de course coûte surtout la voie des stands. **[déduit]**
+- **Contraintes à lire d'abord** : arrêt ou mélange obligatoire, trains de pneus comptés, fenêtre d'arrêt, nombre de mécaniciens, temps minimum d'arrêt, durée de conduite par pilote. Elles décident souvent avant le calcul.
+
+### Undercut, exemple complet
+
+A est devant B de 1,5 s ; l'arrêt coûte autant aux deux ; un pneu usé perd 2 s par tour sur un neuf, dont 0,8 s perdue au premier tour à le chauffer. **[déduit]**
+
+| | B s'arrête au tour 20 | A s'arrête au tour 21 |
+|---|---|---|
+| Tour 21 | B en pneus neufs : gagne 2 − 0,8 = 1,2 s | A encore en pneus usés |
+| Retour de A | B revient à 0,3 s | A ressort juste devant, pneus froids |
+| Tour 22 | B à température | A perd 0,8 s à chauffer : B a une chance de passer |
+
+Avec 1,2 s d'avance ou moins, A ressortait déjà derrière B. A se protège en s'arrêtant le même tour. B n'y gagne rien s'il ressort derrière une voiture lente, ou si son pneu tiendra moins longtemps en fin de relais.
 
 ### Combien d'arrêts ?
 
@@ -137,8 +152,8 @@ Un modèle simple suffit souvent. Avec un relais de *n* tours, une perte *d* par
 
 | Exemple : 60 tours, P = 22 s | Usure 0,05 s/tour | Usure 0,10 s/tour | Usure 0,15 s/tour |
 |---|---|---|---|
-| Aucun arrêt | **90 s** | 180 s | 270 s |
-| 1 arrêt | 67 s | 112 s | 157 s |
+| Aucun arrêt | 90 s | 180 s | 270 s |
+| 1 arrêt | **67 s** | 112 s | 157 s |
 | 2 arrêts | 74 s | **104 s** | 134 s |
 | 3 arrêts | 88,5 s | 111 s | **133,5 s** |
 
@@ -150,10 +165,11 @@ Un modèle simple suffit souvent. Avec un relais de *n* tours, une perte *d* par
 
 ### Essence
 
-- **Calcul** : essence nécessaire = consommation par tour × tours restants + réserve. En course au temps, estimer les tours : temps restant / temps au tour, arrondi au-dessus, plus un. **[établi]**
+- **Calcul** : essence nécessaire = consommation par tour × tours restants + réserve. En course au temps, compter les tours du **meneur** : temps restant à son passage sur la ligne / son temps au tour, arrondi au-dessus. Ajouter un tour si le règlement en prévoit un après la fin du temps, ou par sécurité si le quotient tombe près d'un entier ; retirer les tours que l'on a de retard. **[déduit]**
 - **Mesurer la consommation** sur plusieurs tours de course, pas sur un tour seul : l'aspiration la baisse, l'attaque la monte.
 - **Poids** : 10 kg d'essence coûtent de l'ordre de un à cinq dixièmes au tour. **[déduit]** Remplir au plus juste vaut donc une stratégie, si l'arrêt n'est pas plus long pour autant.
 - **Économiser**, du moins cher au plus cher en temps : lever avant le freinage puis laisser rouler (lift and coast), monter les rapports plus tôt, rester dans l'aspiration, changer la cartographie du moteur ([Racer](https://racer.com/racerpedia/racing-101/how-does-fuel-saving-work), [Fanatec](https://www.fanatec.com/eu/en/explorer/games/gaming-tips/pit-stop-strategy-in-endurance-sim-racing/)). **[admis]** Les premiers mètres levés en bout de ligne droite coûtent peu, car la voiture y accélère à peine.
+- **Quand l'économie paie** : elle rapporte le coût d'un arrêt supprimé, ou le raccourcit. Avec un arrêt à 30 s et 40 tours pour y arriver, elle vaut le coup tant qu'elle coûte moins de 0,75 s par tour. **[déduit]**
 - **Fenêtre d'arrêt** : du premier tour où un plein suffit pour finir au dernier tour possible avec l'essence en place.
 - **Reconnaître l'économie** : lever long au même endroit, répété sur plusieurs tours, sans voiture devant.
 
@@ -165,8 +181,8 @@ Un modèle simple suffit souvent. Avec un relais de *n* tours, une perte *d* par
 
 ## 9. Neutralisations
 
-- **Fréquence** : en F1 de 2014 à 2019, zéro à trois voitures de sécurité par course, plus d'un tiers au premier tour, et une durée typique de deux à huit tours ; les tours derrière elle durent environ 1,6 fois un tour rapide ([Heilmeier et al. 2020](https://www.mdpi.com/2076-3417/10/12/4229/html)). **[établi]** pour cette série. Sur ovale, c'est bien plus fréquent.
-- **Pourquoi s'arrêter alors** : les autres roulent lentement, donc un arrêt coûte moins. Combien de moins dépend de la procédure et de l'endroit où l'on se trouve : pas de règle « moitié prix » (même étude).
+- **Fréquence** : en F1 de 2014 à 2019, zéro à trois voitures de sécurité par course, plus d'un tiers au premier tour, et une durée typique de deux à huit tours ; les tours derrière elle durent environ 1,6 fois un tour rapide ([Heilmeier et al. 2020](https://www.mdpi.com/2076-3417/10/12/4229/html)). **[mesuré]** pour cette série. Sur ovale, c'est bien plus fréquent.
+- **Pourquoi s'arrêter alors** : les autres roulent lentement, donc un arrêt coûte moins. Combien de moins dépend de la procédure et de l'endroit où l'on se trouve : pas de règle « moitié prix » (même étude). Exemple d'un Grand Prix : environ 20 s en temps normal, 12 s sous voiture de sécurité ([Motorsport.com](https://www.motorsport.com/f1/news/f1-strategy-explained-whats-an-undercut-overcut-a-drs-train-and-more/10500434/)). S'y ajoute l'attente si toute l'équipe s'arrête au même moment (double arrêt).
 - **Qui y gagne** : celui qui n'a pas encore passé l'entrée des stands, celui qui devait s'arrêter bientôt. **Qui y perd** : le leader qui avait creusé l'écart, celui qui vient de s'arrêter.
 - **Garder une option** : quand la probabilité est forte, retarder son arrêt garde la possibilité d'en profiter ; l'undercut prend le pari contraire. **[admis]**
 - **Relance** : pneus et freins refroidis, voitures groupées. Les chauffer, garder l'écart permis, se placer pour le premier freinage. Les relances concentrent dépassements et accidents. **[admis]**
@@ -174,9 +190,12 @@ Un modèle simple suffit souvent. Avec un relais de *n* tours, une perte *d* par
 
 ## 10. Erreur, contact, dégâts
 
-- **Erreur** : perte de temps par mon fait, avec ou sans sortie de piste. Le mot *incident* a plusieurs sens : fait de course jugé par des commissaires ; *point d'incident* d'iRacing, qui compte aussi une sortie de piste et ne dit pas à qui la faute ([regles-iracing.md](regles-iracing.md)).
+- **Rouler avec une voiture abîmée** : crevaison, rentrer au pas pour ne pas détruire la carrosserie ; aileron ou carrosserie touchés, comparer la perte par tour au coût d'un arrêt ; direction faussée, volant de travers en ligne droite, prudence au freinage ; surchauffe, sortir de l'aspiration, monter les rapports plus tôt. **[admis]**
+- **Réparer ou continuer ?** Réparer si (perte par tour × tours restants) dépasse la durée de réparation, et si la voiture reste sûre. **[déduit]**
+
+- **Erreur** : perte de temps par mon fait, avec ou sans sortie de piste. Le mot *incident* a plusieurs sens : fait de course jugé par des commissaires ; *point d'incident* d'iRacing, qui compte aussi une sortie de piste et ne dit pas à qui la faute ([regles-des-simulateurs.md](regles-des-simulateurs.md)).
 - **Contact ou perte de contrôle ?** Un contact a une cause extérieure : voiture à moins d'une longueur, à-coup de vitesse, de cap ou de volant **avant** toute glisse, et souvent l'autre voiture qui perd du temps au même instant. Une perte de contrôle seule montre d'abord la glisse, puis la correction. **[déduit]**
-- **Contact fantôme** : le retard du réseau fait qu'un choc peut être vu par l'un et pas par l'autre ; voir [le réseau](regles-iracing.md#contacts-et-réseau).
+- **Contact fantôme** : le retard du réseau fait qu'un choc peut être vu par l'un et pas par l'autre ; voir [le réseau](regles-des-simulateurs.md#contacts-et-réseau).
 - **Dégâts** : après le choc, vitesse de pointe plus basse à puissance égale, volant décentré en ligne droite, ou passages plus lents **à tous les virages**. Une baisse de rythme limitée à un ou deux tours ressemble plus à des pneus sales, à la prudence ou au trafic. **[déduit]**
 - **Éviter un incident** : lever ou changer de ligne parce qu'une voiture est en travers. Le temps perdu n'est pas une erreur.
 

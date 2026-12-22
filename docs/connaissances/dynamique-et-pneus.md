@@ -21,7 +21,7 @@ Sommaire : [1. Charge](#1-charge) · [2. Dérive et glissement](#2-dérive-et-gl
 Dimensions supposées, ordre de grandeur. **[déduit]**
 
 - **La vitesse du transfert compte** : un geste brusque fait osciller la voiture avant qu'elle se pose. D'où les gestes progressifs et l'importance du relâchement du frein. **[admis]**
-- **Plus légère, plus rapide partout** : freinage, virage et accélération s'améliorent, car le pneu travaille à charge plus faible, où il est le plus efficace pour son poids. **[établi]**
+- **Plus légère**, à pneus et appui égaux, une voiture freine et tourne mieux (le pneu rend plus par kilo porté, et l'appui pèse davantage) et accélère mieux (moins de masse à pousser). Sa vitesse de pointe change peu. **[établi]**
 
 ## 2. Dérive et glissement
 
@@ -30,8 +30,8 @@ Dimensions supposées, ordre de grandeur. **[déduit]**
 - **Trois zones** : linéaire (la voiture répond comme sur route), de transition (elle répond moins, c'est là qu'on roule vite), saturée (tourner plus n'apporte rien).
 - **Un sommet pointu ou rond** : les pneus à faible dérive et sommet pointu (course, radial) préviennent peu ; ceux à sommet large (route, diagonal) préviennent longtemps. **[admis]**
 - **Glissement en long** : écart entre la vitesse de la roue et celle de la voiture. Négatif au freinage (−100 % = roue bloquée), positif au patinage.
-- **Freiner et tourner à la fois** : les deux glissements se partagent la même adhérence. Près du sommet de l'un, il reste peu pour l'autre.
-- **Couple d'autoalignement** : le pneu avant tend à se remettre droit ; c'est ce que la direction fait sentir. Il **baisse avant** que l'adhérence n'atteigne son maximum : un volant qui s'allège en plein virage annonce la limite. **[établi]**
+- **Freiner et tourner à la fois** : les deux glissements se partagent la même adhérence. Près du sommet de l'un, il reste peu pour l'autre ([cercle d'adhérence chiffré](technique-pilotage.md#1-lidée-centrale)).
+- **Couple d'autoalignement** : le pneu avant tend à se remettre droit ; c'est ce que la direction fait sentir. Il **baisse avant** que l'adhérence n'atteigne son maximum : un volant qui s'allège en plein virage annonce la limite. L'allègement est plus discret avec beaucoup de chasse, une direction assistée ou un retour de force saturé. **[établi]**
 - **Retard** : la force ne vient pas à l'instant du braquage, mais après une fraction de tour de roue, et la caisse suit plus tard encore. Conduire vite, c'est agir avant. **[établi]**
 - **Angle de caisse et dérive d'essieu sont deux choses** : l'angle de caisse mesuré au centre de la voiture dépend aussi de la vitesse et du rayon. Une voiture peut avoir un angle de caisse nul en virage rapide sans être « neutre ». **[établi]**
 
@@ -47,6 +47,7 @@ Dimensions supposées, ordre de grandeur. **[déduit]**
 | Moteur avant, traction | Sous-vire à l'accélération, pivote au lever |
 | Moteur avant, propulsion | Équilibrée, transferts lisibles |
 | Moteur central | Pivote vite, tête-à-queue rapide une fois parti |
+| Quatre roues motrices | Très forte motricité ; tend à sous-virer à l'entrée et à l'accélération, selon la répartition du couple |
 | Moteur arrière | Forte motricité, avant léger, arrière qui se balance au lever |
 
 **[admis]** Les masses éloignées du centre (moment d'inertie) rendent la rotation plus lente à lancer **et** à arrêter. **[établi]**
@@ -54,7 +55,7 @@ Dimensions supposées, ordre de grandeur. **[déduit]**
 ## 4. Mouvements de caisse
 
 - **Roulis** (vers le côté), **tangage** (avant et arrière : plongée, cabrage), **pompage** (vertical), **lacet** (rotation vue de dessus).
-- Le **ressort** fixe de combien la caisse bouge, l'**amortisseur** à quelle vitesse, la **barre antiroulis** ne travaille qu'en roulis.
+- Le **ressort** fixe de combien la caisse bouge, l'**amortisseur** à quelle vitesse, la **barre antiroulis** travaille dès que les deux roues d'un essieu ne bougent pas pareil : en roulis, et sur une bosse prise d'un seul côté.
 - **Fréquence propre** : √(raideur à la roue / masse par roue) / 2π. Repères d'un fabricant : 1 à 1,5 Hz sur route, 1,5 à 2,5 Hz pour une voiture de course sans appui, 2 à 3 Hz en stock-car sur asphalte, 3 Hz et plus avec beaucoup d'appui ([Penske](https://www.penskeshocks.com/blog/natural-frequency-ride-frequency-cpm-in-race-suspension)). **[admis]**
 - Raideur à la roue = raideur du ressort × (rapport de mouvement)². **[établi]** Comparer deux voitures par la raideur de leurs ressorts n'a donc pas de sens.
 - **Trop raide** : la roue quitte le sol sur les bosses. **Trop souple** : la caisse bouge trop, l'appui varie, elle talonne.
@@ -64,7 +65,7 @@ Dimensions supposées, ordre de grandeur. **[déduit]**
 - Trop froide, la gomme est raide et accroche peu ; trop chaude, elle s'adoucit, cloque ou s'arrache. La bonne plage dépend du mélange et peut être étroite, parfois quelques degrés pour un pneu de course ([Izze Racing](https://cdn.shopify.com/s/files/1/0798/0249/files/Izze_Racing_White_Paper_Tire_Temperature.pdf)). **[établi]**
 - **D'où vient la chaleur** : la déformation de la carcasse à chaque tour de roue (cœur) et le glissement (surface). Elle repart par l'air, la piste et la jante.
 - **Surface et cœur** : la surface change en une fraction de tour (une glisse la chauffe d'un coup) ; le cœur change lentement. Une surface surchauffée par une grosse glisse se remet en quelques virages ; un cœur trop chaud demande un ou plusieurs tours calmes. **[admis]**
-- **Ordres de grandeur** : pneus de compétition souvent vers 100 à 120 °C ([Formula Student](https://www.formulastudent.de/pr/news/details/article/pats-corner-formula-student-tyres-for-dummies)) ; pneus de route ou à sculptures plus froids ; pluie, bien plus froids. **[admis]** Chaque mélange a sa plage, donnée par le fabricant.
+- **Ordres de grandeur** très variables : une introduction de Formula Student cite 100 à 120 °C pour la compétition ([source](https://www.formulastudent.de/pr/news/details/article/pats-corner-formula-student-tyres-for-dummies)) ; beaucoup de slicks de GT ou d'école travaillent plus bas, vers 70 à 100 °C ; pneus de route et surtout de pluie, plus froids. **[débattu]** : seule la plage du fabricant fait foi. Toujours préciser où l'on mesure (surface, cœur, gaz intérieur).
 - **Deux mécanismes d'adhérence** : la gomme épouse le relief du bitume (déformation), et elle y colle (adhésion). Le premier marche encore mouillé, le second presque plus. **[établi]**
 - **Mise en température** : premiers tours plus lents, puis progrès. Le pilote qui prend confiance fait le même dessin.
 - **Chauffer un pneu** : freiner et accélérer fort en ligne chauffe mieux le cœur que zigzaguer. **[admis]**
@@ -77,7 +78,7 @@ Dimensions supposées, ordre de grandeur. **[déduit]**
 | Juste | Régulier | Écart faible et régulier | – |
 | Trop haute | Milieu chargé | Milieu plus chaud | Vif, puis glissant ; rebondit |
 
-- La pression monte avec la température : on règle la pression **à chaud**, donc on part plus bas à froid. Environ 0,1 bar pour 10 °C, un peu moins selon la pression de départ. **[établi]** (loi des gaz)
+- La pression monte avec la température : on règle la pression **à chaud**, donc on part plus bas à froid. Environ 0,1 bar pour 10 °C vers 1,8 bar affiché ; 0,075 vers 1,2 bar, 0,14 vers 3 bar. **[établi]** (loi des gaz)
 - **Carrossage** : en virage, la caisse penche et le pneu extérieur se couche ; un carrossage négatif le remet à plat. Trop : l'intérieur surchauffe et le freinage perd du contact ([VRS](https://virtualracingschool.com/academy/iracing-career-guide/setups/camber-toe/)). **[établi]**
 - **Lire trois températures** : milieu contre moyenne des bords pour la pression ; intérieur contre extérieur pour le carrossage. L'intérieur un peu plus chaud est normal et souvent recherché. **[admis]** Prises aux stands, elles mélangent le dernier virage et le retour ; prises en roulant, elles valent bien mieux.
 
@@ -94,7 +95,7 @@ Dimensions supposées, ordre de grandeur. **[déduit]**
 
 **[admis]**, sauf mention.
 
-- Moins de gomme, donc un pneu qui garde moins la chaleur : un fabricant de capteurs estime la perte autour de 10 % d'adhérence entre un pneu neuf et un pneu au tiers, sur un cas (Izze Racing). Pas un barème.
+- Moins de gomme, donc un pneu qui garde moins la chaleur : un fabricant de capteurs estime la perte autour de 10 % d'adhérence entre une gomme d'épaisseur neuve et une gomme réduite au tiers, sur un cas (Izze Racing). Pas un barème.
 - **Reconnaître l'usure** : perte progressive, dans tous les virages, plus forte dans ceux qui sollicitent le même pneu. Une perte en marche d'escalier n'est pas de l'usure (dégât, crevaison, trafic, vent).
 - **Quel pneu souffre ?** L'extérieur du côté des virages les plus longs et rapides. Avant : freinage et sous-virage ; arrière : motricité et survirage.
 - **Structure** : radial (carcasse souple, réponse vive, dérive faible) ou diagonal (plus de dérive, plus progressif). **Lisse** (slick) : surface maximale, sec seulement. **Sculpté** : évacue l'eau, plus mobile et plus chaud au sec.
@@ -108,7 +109,7 @@ Dimensions supposées, ordre de grandeur. **[déduit]**
 | | Pédale | Cause | Réaction |
 |---|---|---|---|
 | Plaquette surchauffée | Ferme, mais la voiture ne ralentit pas | Frottement qui chute | Freiner plus tôt, laisser refroidir |
-| Liquide bouilli | Molle, course longue | Bulles de vapeur | Pomper, rentrer ; ne revient pas seul |
+| Liquide bouilli | Molle, course longue | Bulles de vapeur | Pomper, rentrer. La pédale peut revenir en refroidissant, mais le liquide est abîmé : le purger |
 
 - **Répartition** : l'avant reçoit la charge, donc plus de pression ; l'idéal bouge avec la décélération, l'appui, l'essence et la surface. Trop à l'avant : roue avant bloquée, voiture qui va droit. Trop à l'arrière : arrière qui passe devant. **[établi]**
 - **Récupération d'énergie** : sur hybride ou électrique, une part du freinage est électrique et varie avec la batterie ; la répartition doit suivre (brake-by-wire, migration). La F1 récupère jusqu'à 350 kW (Autosport). **[établi]**
@@ -131,7 +132,7 @@ Dimensions supposées, ordre de grandeur. **[déduit]**
 - **Inclinaison** (rake) : arrière plus haut que l'avant ; augmente souvent l'appui avant et celui du diffuseur, jusqu'à un point.
 - **Au freinage, le nez plonge** : l'appui se déplace vers l'avant, ce qui peut déstabiliser l'arrière.
 - **Air sale** : derrière une voiture, moins d'air et plus de turbulences ([course-et-strategie.md](course-et-strategie.md#air-sale)).
-- **Aileron mobile** (DRS) : ouvert, il réduit traînée et appui arrière ; à refermer avant de freiner.
+- **Ailerons mobiles** : le DRS n'ouvre que l'aileron arrière, donc réduit traînée et appui arrière. En F1 depuis 2026, l'aérodynamique active agit à l'avant et à l'arrière, ce qui garde l'équilibre. Dans les deux cas, l'appui doit être revenu avant de freiner. **[admis]**
 
 ## 11. Relief
 

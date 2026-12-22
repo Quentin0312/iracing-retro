@@ -10,7 +10,7 @@ Quels simulateurs existent et ce qu'ils simulent bien, d'où vient le sim racing
 
 ## Panorama
 
-État à fin 2026, d'après des essais de presse ([SimRacingCockpit, décembre 2024](https://simracingcockpit.gg/which-sims-offer-the-best-car-physics/), [Goodwood](https://www.goodwood.com/grr/f1/the-seven-best-sim-racing-games/)). Les avis sur la physique sont ceux d'auteurs, pas des mesures : **[débattu]**. Tout change à chaque mise à jour.
+Avis de presse datant pour l'essentiel de fin 2024 ([SimRacingCockpit, décembre 2024](https://simracingcockpit.gg/which-sims-offer-the-best-car-physics/), [Goodwood](https://www.goodwood.com/grr/f1/the-seven-best-sim-racing-games/)). Les avis sur la physique sont ceux d'auteurs, pas des mesures : **[débattu]**. Tout change à chaque mise à jour.
 
 | Simulateur | Terrain principal | Points forts cités | Limites citées |
 |---|---|---|---|
@@ -18,7 +18,7 @@ Quels simulateurs existent et ce qu'ils simulent bien, d'où vient le sim racing
 | Assetto Corsa Competizione | GT3, GT4, GT2 | Poids et bruit des GT, compétitions officielles SRO | Une seule famille de voitures |
 | Assetto Corsa | Tout, par les ajouts de la communauté | Contenu presque sans fin | Moteur ancien, qualité inégale des ajouts |
 | rFactor 2 | Monoplaces, endurance, professionnel | Retour de force, pneus, méplats | Développement arrêté, interface |
-| Le Mans Ultimate | Championnat du monde d'endurance | Hybrides, énergie virtuelle, voitures officielles | Contenu centré sur une série |
+| Le Mans Ultimate | Championnat du monde d'endurance | Hybrides, énergie virtuelle, voitures officielles | Contenu centré sur l'endurance |
 | Automobilista 2 | Variété, époques | Diversité, VR | Moins de compétition organisée |
 | RaceRoom | Tourisme, GT | Son, entrée gratuite | Image datée |
 | Gran Turismo 7 | Console, grand public | Accessible, compétitions mondiales | Simulation moins poussée |
@@ -26,8 +26,10 @@ Quels simulateurs existent et ce qu'ils simulent bien, d'où vient le sim racing
 | Richard Burns Rally, EA Sports WRC | Rallye | RBR : physique toujours citée en référence, 20 ans après | RBR : installation communautaire |
 | Kart Racing Pro | Karting | Souplesse du châssis | Peu de joueurs |
 
+**À connaître aussi**, sans jugement faute de source ouverte : Assetto Corsa EVO et Assetto Corsa Rally, Rennsport, Project Motor Racing, Forza Motorsport (grand public, accessibilité), DiRT Rally 2.0, BeamNG.drive (déformation des voitures), Live for Speed.
+
 - **Passer de l'un à l'autre** : garder ligne, regard, priorités et méthode ; réapprendre freinage, dérive tolérée, retour de force et règles de piste.
-- **Un conseil de pilotage ou de réglage n'est valable que pour son simulateur et sa version.** **[établi]**
+- **Un chiffre de réglage, un point de freinage ou une astuce liée au modèle de pneu ne valent que pour un simulateur et une version.** Les principes (ligne, regard, transfert de charge) se transfèrent. **[admis]**
 
 ## Repères d'histoire
 
@@ -38,7 +40,7 @@ Quels simulateurs existent et ce qu'ils simulent bien, d'où vient le sim racing
 | 1994 | *NASCAR Racing* (Papyrus), courses en ligne par modem |
 | 1998 | *Grand Prix Legends* : échec commercial, référence de physique |
 | 2003 à 2005 | *Live for Speed*, *Richard Burns Rally*, *rFactor* |
-| 2008 | iRacing, fondé par l'ancien de Papyrus Dave Kaemmer : abonnement et courses classées |
+| 2008 | Mise en service d'iRacing, lancé par Dave Kaemmer, cofondateur de Papyrus : abonnement et courses classées |
 | 2014 | *Assetto Corsa* |
 | 2017 | Championnat F1 officiel en simulation |
 | 2020 | Confinements : les pilotes professionnels courent en ligne, l'audience explose |
@@ -90,9 +92,10 @@ En simulation, une même personne en tient plusieurs. En endurance, les équipes
 
 - **Formats** : championnats de ligues, séries officielles des simulateurs, compétitions de marques, endurances en ligne, finales sur scène avec matériel commun.
 - **Niveaux** : classement du simulateur, qualification par le chrono ou par les résultats, puis division professionnelle.
-- **Dotations** : par exemple 750 000 dollars pour le championnat F1 et 500 000 pour la série eNASCAR ([Wikipédia](https://en.wikipedia.org/wiki/Sim_racing)). Les gains restent concentrés sur très peu de pilotes. **[admis]**
+- **Dotations** : par exemple 750 000 dollars pour le championnat F1 et 500 000 pour la série eNASCAR ([Wikipédia](https://en.wikipedia.org/wiki/Sim_racing), consultée fin 2026, année des montants non précisée). Les gains restent concentrés sur très peu de pilotes. **[admis]**
 - **Équité** : matériel non imposé en ligne, contrôle contre la triche, réglages partagés, latence selon la région.
-- **Ligues amateurs** : règlement écrit, commissaires, réclamation à froid avec vidéo : les mêmes principes que [le vrai règlement](reglement-et-drapeaux.md).
+- **Ligues amateurs** : s'inscrire, réclamer, en organiser une : [regles-des-simulateurs.md](regles-des-simulateurs.md#ligues-privées).
+- **Diffuser ses courses** : prévenir la ligue, masquer les messages privés, retarder l'image si la stratégie compte, garder la diffusion sur des ressources que le jeu n'utilise pas. Commenter coûte de l'attention. **[admis]**
 
 ## Sources
 

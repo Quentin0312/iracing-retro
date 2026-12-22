@@ -1,6 +1,6 @@
 # Règlement et drapeaux du sport automobile
 
-Les règles communes à la course sur circuit : drapeaux, conduite en piste, limites, neutralisations, pénalités, formats. Les règles propres à iRacing (points d'incident, licences, classements) : [regles-iracing.md](regles-iracing.md). Certitude : voir [README](README.md#degrés-de-certitude).
+Les règles communes à la course sur circuit : drapeaux, conduite en piste, limites, neutralisations, pénalités, formats. Les règles propres à iRacing (points d'incident, licences, classements) : [regles-des-simulateurs.md](regles-des-simulateurs.md). Certitude : voir [README](README.md#degrés-de-certitude).
 
 **Textes** : [Code sportif de la FIA, annexe H](https://api.fia.com/system/files/documents/appendix_h_2026_published_23062026.pdf) (drapeaux, sécurité, version publiée en juin 2026) et [annexe L, conduite en piste](https://www.senas.lasf.lt/wp-content/uploads/2021/05/Appendix-L-FIA-ISC-2021-Driving-conduct-LT-EN.pdf) (version 2021, copie d'une fédération nationale : vérifier la version en vigueur). Chaque championnat ajoute ses règles : **le règlement particulier prime**. Ce qui vient de ces textes est **[établi]**.
 
@@ -31,7 +31,7 @@ Les règles communes à la course sur circuit : drapeaux, conduite en piste, lim
 |---|---|---|
 | Voiture de sécurité (SC) | Peloton regroupé derrière une voiture | Écarts effacés, arrêt moins coûteux |
 | Voiture de sécurité virtuelle (VSC) | Chacun suit un temps minimal imposé | Écarts à peu près conservés |
-| Full Course Yellow (FCY), Code 60 | Vitesse imposée à tous, souvent 80 ou 60 km/h | Écarts en temps conservés, arrêt moins coûteux |
+| Full Course Yellow (FCY), Code 60 | Vitesse imposée à tous, souvent 80 ou 60 km/h | Écart en mètres figé, donc plus grand en secondes tant qu'elle dure, à peu près retrouvé à la relance ; arrêt moins coûteux |
 | Slow Zone | Vitesse limitée dans un secteur | Écarts légèrement modifiés |
 | Jaune d'ovale (caution) | Peloton regroupé derrière la voiture de tête | Écarts effacés, arrêts groupés |
 | Drapeau rouge | Arrêt ; relance selon le règlement | Parfois changement de pneus autorisé |
@@ -45,6 +45,7 @@ Principes de l'annexe L, version 2021 :
 - **Dépassement** par la droite ou par la gauche, selon les circonstances.
 - **Défense** : plus d'un changement de direction pour défendre sa place est interdit. Qui revient vers sa trajectoire après s'être décalé laisse au moins **une largeur de voiture** entre lui et le bord, à l'approche du virage.
 - **Voiture qui prend un tour** : la laisser passer à la première occasion ; ignorer les drapeaux bleus est signalé aux commissaires.
+- **En multiclasse**, l'usage des championnats varie : le bleu prévient la voiture lente, la rapide garde souvent la charge de passer sans danger, et la lente reste sur sa ligne. Le règlement de la série précise. **[admis]**
 - **Quitter la piste** volontairement sans raison valable est interdit ; y revenir se fait sans danger et sans en tirer avantage.
 
 ### Qui a droit à l'espace ?
@@ -74,7 +75,7 @@ L'exemple le plus détaillé est celui de la F1 ([consignes 2026](https://www.au
 |---|---|---|
 | Avertissement | Noté, cumulable | 0 |
 | Temps ajouté | 5 ou 10 s, à l'arrêt ou à l'arrivée | Le temps annoncé |
-| Passage par les stands (drive-through) | Traverser à vitesse limitée | Temps de voie des stands |
+| Passage par les stands (drive-through) | Traverser à vitesse limitée | Temps de voie des stands, **moins** celui de la même portion en piste, plus ralentissement et relance |
 | Arrêt et redémarrage (stop and go) | S'arrêter, parfois plusieurs secondes, sans travail sur la voiture | Le précédent + l'arrêt |
 | Places sur la grille | À la course suivante ou après la qualification | Variable |
 | Tour ou chrono annulé | Limites de piste | Un tour |
@@ -82,7 +83,7 @@ L'exemple le plus détaillé est celui de la F1 ([consignes 2026](https://www.au
 | Disqualification | Voiture non conforme, faute grave | Tout |
 
 - **Causes fréquentes** : départ anticipé, vitesse aux stands, sortie dangereuse des stands, avoir causé une collision, limites de piste, non-respect d'une neutralisation, ligne de sortie des stands franchie.
-- **Commissaires sportifs** (stewards) : jugent après coup, avec vidéo et données. **Commissaires de piste** (marshals) : drapeaux, secours. **Directeur de course** : lance, neutralise, arrête.
+- **Commissaires sportifs** (stewards) : jugent pendant ou après la course, avec vidéo et données. **Commissaires de piste** (marshals) : drapeaux, secours. **Directeur de course** : lance, neutralise, arrête.
 - **Incident de course** : contact sans fautif principal. Notion reconnue, pas une excuse automatique.
 
 ## Déroulement d'un week-end

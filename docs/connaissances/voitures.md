@@ -29,6 +29,7 @@ Sommaire : [1. Les questions](#1-les-questions-à-poser-à-une-voiture) · [2. P
 | **École avec appui** (Formula 4) | Environ 160 à 180 ch, ailerons, slicks | Freinage qui suit la vitesse, confiance en courbe rapide | Lever là où l'appui tiendrait |
 | **Formula 3, Formula Renault, Super Formula Lights** | 230 à 380 ch, beaucoup d'appui | Pic de frein haut puis relâchement, courbes rapides à fond | Frein trop long, air sale mal anticipé |
 | **Formula 2, IndyCar, Super Formula** | 550 à 750 ch, direction lourde | Motricité en sortie lente, gestion des pneus | Patinage, surchauffe arrière |
+| **Formula E** | Électrique, peu d'appui, pneus à sculptures, circuits urbains | Énergie, freinage mixte, peloton | Rouler à fond et vider la batterie |
 | **Formula 1** | Environ 1 000 ch, hybride, appui énorme | Énergie, pneus, freinage à 5 g | Tout va trop vite : procédures avant pilotage |
 
 ### Voitures fermées
@@ -40,7 +41,7 @@ Sommaire : [1. Les questions](#1-les-questions-à-poser-à-une-voiture) · [2. P
 | **GT4** | Dérivée de la route, 350 à 450 ch, peu d'appui, ABS | Freinage fort puis dégressif, sortie propre | Rouler comme une GT3 |
 | **GT3** | 500 à 600 ch, 1 200 à 1 350 kg à vide, appui moyen, ABS et antipatinage réglables | Usage fin des aides, vibreurs, pneus | Se reposer sur les aides |
 | **Coupe Porsche 911** | Moteur arrière, sans ABS ni antipatinage selon la génération | Frein pour charger l'avant, sorties tôt | Lever au mauvais moment |
-| **Tourisme de haut niveau** (DTM, Supercars) | Puissance, poids, contacts | Freinage, motricité, défense | Surchauffer les pneus |
+| **Tourisme de haut niveau** (Supercars ; DTM jusqu'en 2020, en GT3 depuis) | Puissance, poids, contacts | Freinage, motricité, défense | Surchauffer les pneus |
 | **Stock-car** (NASCAR Cup) | Environ 1 500 kg, de 500 à 750 ch selon la piste, sans aide | Souplesse, gestion des pneus, aspiration | Freiner trop fort et trop tard |
 
 ### Prototypes et autres
@@ -64,6 +65,9 @@ Cinq voitures types, avec des valeurs **supposées** : ces calculs servent dans 
 | Masse avec pilote et essence | 490 kg | 1 130 kg | 1 380 kg | 680 kg | 1 540 kg |
 | Surface de traînée | 0,55 m² | 0,65 m² | 1,0 m² | 0,95 m² | 1,1 m² |
 | Adhérence du pneu, sans appui | 1,3 g | 1,2 g | 1,5 g | 1,6 g | 1,2 g |
+| Surface d'appui (S × Cz) | 0 | 0 | 2,5 m² | 3,0 m² | 1,0 m² |
+| Résistance au roulement | 1,8 % | 1,5 % | 1,5 % | 1,5 % | 1,5 % |
+| Rendement de transmission | 88 % | 86 % | 88 % | 90 % | 88 % |
 | Accélération à 120 km/h, pleine charge | 0,36 g | 0,26 g | 0,70 g | 1,0 g | 0,69 g |
 | Même chose à 200 km/h | 0,04 g | 0,06 g | 0,30 g | 0,40 g | 0,37 g |
 | Pied levé à 160 km/h, sans frein moteur | −0,15 g | −0,08 g | −0,10 g | −0,18 g | −0,10 g |
@@ -71,7 +75,7 @@ Cinq voitures types, avec des valeurs **supposées** : ces calculs servent dans 
 | 2 km/h de plus en sortie, sur 600 m | 0,06 s | 0,08 s | 0,04 s | 0,03 s | 0,05 s |
 | 20 % de traînée en moins, sur 600 m | 0,25 s | 0,15 s | 0,13 s | 0,21 s | 0,12 s |
 
-Hypothèses communes : rendement de transmission de 86 à 90 %, résistance au roulement de 1,5 à 1,8 % du poids, air à 1,2 kg/m³, motricité limitée à 60 % de l'adhérence, sortie de virage à 108 km/h. Une erreur de 20 % sur l'une d'elles ne change pas les comparaisons.
+Hypothèses communes : air à 1,2 kg/m³ ; motricité limitée à 60 % de l'adhérence du poids, plus 30 % de celle de l'appui ; sortie de virage à 108 km/h ; part de l'air rapportée à la puissance à la roue. Une erreur de 20 % sur une valeur ne change pas les grands contrastes (Formula Ford contre GT3), mais peut inverser deux voitures voisines : ne pas lire un écart de moins de 0,05 s.
 
 **Ce qu'on y lit** : en Formula Ford et en coupé léger, l'élan est tout, car chaque km/h perdu se rattrape lentement. En F3 et en GT3, la puissance efface une petite erreur de vitesse, mais une reprise retardée coûte plus. L'aspiration vaut le plus pour la voiture légère qui lutte contre l'air.
 
@@ -79,14 +83,14 @@ Hypothèses communes : rendement de transmission de 86 à 90 %, résistance au r
 
 - **ABS** : relâche et reprend la pression tout seul. En GT3, l'usage conseillé n'est pas le même partout : [Fanatec](https://fanatec.com/explorer/games/gaming-tips/sim-racing-braking-technique/) conseille de s'appuyer dessus dans Assetto Corsa Competizione mais de rester juste en dessous dans iRacing. **[débattu]**, dépend du jeu, de la voiture et de la version.
 - Avec ABS, le freinage de tout début peut être brutal ; le relâchement et le trail braking restent au pilote. Trop solliciter l'ABS en virage élargit la trajectoire.
-- **Antipatinage** (TC) : coupe du couple quand la roue patine. Réglé haut, il sauve mais bride ; réglé bas, il laisse pivoter. Certaines voitures ont deux réglages : seuil et force de la coupure. En baisser un cran quand les pneus sont neufs, en monter un quand ils s'usent ou sous la pluie. **[admis]**
+- **Antipatinage** (TC) : coupe du couple quand la roue patine. Réglé haut, il sauve mais bride ; réglé bas, il laisse pivoter. Certaines voitures ont deux réglages : seuil et force de la coupure. En baisser un cran quand les pneus sont neufs, en monter un quand ils s'usent ou sous la pluie. Vérifier le sens : selon la voiture, un chiffre plus grand veut dire plus ou moins d'aide. **[admis]**
 - **Contrôle de stabilité** : freine une roue pour remettre la voiture droite ; rare en course, à couper pour apprendre.
 - **Aides du jeu** (ligne idéale, freinage assisté, embrayage automatique) : utiles pour débuter ; la ligne idéale empêche d'apprendre ses repères. **[admis]**
 - **Dans les données** : la pédale du pilote et la pression aux roues ne sont plus la même chose ; un accélérateur à 100 % ne veut plus dire pleine charge. L'absence de blocage ne prouve pas une bonne technique.
 
 ## 5. Hybride et électrique
 
-- **Couple instantané** : l'électrique pousse dès zéro tour ; la motricité en sortie lente en dépend.
+- **Couple instantané** : un moteur électrique donne son couple dès l'arrêt. Sur une électrique, la motricité en sortie lente en dépend ; sur un hybride de course, le règlement fixe souvent une vitesse minimale ou une puissance maximale : lire la fiche.
 - **Freinage mixte** : part mécanique et part récupérée changent avec la batterie ; la pédale peut varier d'un virage à l'autre ([dynamique-et-pneus.md](dynamique-et-pneus.md#8-freins)).
 - **Lever n'est plus neutre** : il peut récupérer, donc ralentir plus fort qu'une voiture thermique.
 - **Stratégie d'énergie** : [course-et-strategie.md](course-et-strategie.md#énergie-électrique-et-hybrides).

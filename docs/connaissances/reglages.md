@@ -6,7 +6,7 @@ Sommaire : [1. Pilote ou voiture](#1-pilote-ou-voiture-) · [2. Méthode](#2-mé
 
 ## 1. Pilote ou voiture ?
 
-- **Réglages fixes** : tout le monde a la même voiture. Un écart vient du pilote, du trafic, de l'aspiration ou des conditions. **[établi]**
+- **Réglages fixes** : tout le monde part avec la même voiture, sauf ce qui se règle en roulant. Un écart vient surtout du pilote, du trafic, de l'aspiration, de l'état de la voiture ou des conditions. **[établi]**
 - **Réglages libres** : un défaut constant, dans tous les virages d'un même type et à tous les tours, peut venir du réglage. Présent seulement à certains passages, il vient du geste. **[déduit]**
 - Beaucoup de sous-virages de réglage sont des sous-virages de pilotage : trop vite à l'entrée, frein lâché d'un coup, trop de volant, gaz trop tôt. Le [guide Skip Barber](https://ir-core-sites.iracing.com/members/pdfs/Skippy_Tuning_Guide_2011_S3_080311.pdf) traite d'abord les corrections de pilotage, et rappelle qu'il n'existe pas de réglage magique. **[admis]**
 - **Contre-épreuve** : si plusieurs pilotes de bon niveau décrivent le même défaut dans la même voiture, c'est la voiture.
@@ -38,23 +38,27 @@ Sommaire : [1. Pilote ou voiture](#1-pilote-ou-voiture-) · [2. Méthode](#2-mé
 
 Dans l'ordre d'essai habituel. Le premier remède est toujours le pilotage. **[admis]**, sens habituels ; certaines voitures inversent.
 
+**Ce tableau vaut pour une propulsion.** Sur une traction, l'essieu avant freine, tourne et tire : le sous-virage à l'accélération se traite d'abord par les gaz, l'adhérence avant, un arrière plus dur, et souvent un différentiel **plus** bloquant ; le survirage vient au lever ou au frein, et se rattrape en remettant des gaz. En quatre roues motrices, regarder aussi la répartition du couple et les différentiels avant et central.
+
 | Symptôme | Pilotage d'abord | Puis la voiture |
 |---|---|---|
 | **Sous-virage au braquage** | Garder du frein, tourner plus doucement, entrer moins vite | Répartition vers l'arrière ; barre avant plus souple ; un peu d'ouverture avant ; amortissement avant plus souple, ou arrière plus ferme |
 | **Sous-virage au milieu, lent** | Attendre la rotation avant les gaz | Barre ou ressorts avant plus souples ; barre arrière plus dure ; carrossage avant plus négatif ; différentiel moins bloquant |
 | **Sous-virage au milieu, rapide** | Placer un lever bref | Aileron avant plus fort ou arrière moins ; avant plus bas |
 | **Sous-virage à l'accélération** | Redresser plus tôt, ouvrir plus tard | Différentiel moins bloquant à l'accélération ; arrière plus dur |
-| **Survirage au freinage** | Moins de frein au braquage, coup de gaz mieux fait | Répartition vers l'avant ; plus de blocage au lever ; pincement arrière |
+| **Survirage au freinage** | Moins de frein au braquage, coup de gaz mieux fait | Répartition vers l'avant ; plus de blocage au lever ; pincement arrière plus fermé |
 | **Survirage au lever** | Lever plus lentement | Plus de blocage au lever ou de précharge ; barre arrière plus souple |
 | **Survirage au milieu, lent** | Moins de volant d'un coup | Barre ou ressorts arrière plus souples ; barre avant plus dure |
 | **Survirage au milieu, rapide** | Reprendre un filet de gaz | Aileron arrière plus fort ; arrière plus bas |
-| **Survirage à l'accélération** | Ouvrir plus progressivement, volant plus droit | Arrière plus souple ; pression arrière ; différentiel (voir plus bas) ; antipatinage |
+| **Survirage à l'accélération** | Ouvrir plus progressivement, volant plus droit | Arrière plus souple ; pression arrière un peu plus basse, dans la plage ; pincement arrière plus fermé ; différentiel plus bloquant si une seule roue patine, moins si les deux patinent ; antipatinage plus fort |
 | **Voiture qui flotte, lente à répondre** | – | Barres et amortisseurs plus fermes, pressions plus hautes |
 | **Voiture qui saute sur les bosses** | Éviter les vibreurs | Amortisseurs plus souples à haute vitesse, ressorts plus souples, plus de hauteur |
 | **Talonne en ligne droite** | – | Plus de hauteur, ressorts plus durs, butées |
 | **Roue avant qui se bloque** | Pic moins fort, relâcher plus tôt | Répartition vers l'arrière |
+| **Roues arrière qui se bloquent** | Coup de gaz au rétrogradage, rétrograder plus tard | Répartition vers l'avant ; moins de frein moteur |
+| **Instable en ligne à haute vitesse** | – | Plus d'appui arrière, pincement arrière plus fermé, avant moins ouvert |
 | **Pneus avant qui meurent** | Moins de volant, moins d'entrée | Tout ce qui réduit le sous-virage |
-| **Pneus arrière qui meurent** | Gaz plus doux | Arrière plus souple, appui arrière, différentiel |
+| **Pneus arrière qui meurent** | Gaz plus doux | Arrière plus souple, plus d'appui arrière, différentiel selon la roue qui patine |
 
 **Règle de fond** : pour redonner de l'adhérence à un essieu, l'assouplir ou charger moins son pneu extérieur ; pour en retirer, le durcir ([VRS](https://virtualracingschool.com/academy/iracing-career-guide/setups/arb-basics/), [Autosport](https://www.autosport.com/f1/news/149806/how-do-you-set-up-a-racing-car)). Corriger de préférence l'essieu qui manque d'adhérence plutôt que d'en retirer à l'autre. **[admis]**
 
@@ -84,11 +88,18 @@ Dans l'ordre d'essai habituel. Le premier remède est toujours le pilotage. **[a
 - Chaque voiture à appui a une plage idéale, et les pressions, les ressorts et l'essence la déplacent ([VRS](https://virtualracingschool.com/academy/iracing-career-guide/setups/ride-heights/)). Régler la hauteur **en roulant**, pas à l'arrêt.
 - Avant plus bas ou arrière plus haut (rake) : plus de mordant à l'avant, surtout avec appui. **[admis]** Changer une hauteur change aussi carrossage et pincement.
 
+### Butées et troisième ressort
+
+- **Butée** (packer, bump stop) : ressort très dur qui n'agit qu'en fin de course. Elle tient la hauteur à haute vitesse sans durcir la voiture en virage lent ; touchée en virage sur un seul essieu, elle y retire brusquement de l'adhérence. **[admis]**
+- **Troisième ressort** (heave) : agit quand les deux roues s'enfoncent ensemble. Il porte l'appui et laisse les ressorts de coin plus souples. **[admis]**
+- **Poids en croix** (corner weights) : sur circuit routier, viser l'égalité des diagonales ; un écart fait tourner la voiture mieux d'un côté que de l'autre. **[établi]**
+- **Centre de roulis** (géométrie) : plus haut, une plus grande part du transfert passe directement par les bras, vite et sans roulis ; l'essieu répond plus vif et perd plus tôt. Rarement réglable en simulation. **[admis]**
+
 ### Amortisseurs
 
-- Repères de vitesse de tige : lente sous 40 mm/s environ (mouvements de caisse dus au pilote), rapide au-dessus de 100 mm/s environ (bosses, vibreurs) ([iRacing](https://www.iracing.com/commodores-garage-22-shocks/)). **[admis]**
+- Deux domaines : basse vitesse de tige (mouvements de caisse dus au pilote) et haute vitesse (bosses, vibreurs). La bascule se place vers 3 pouces par seconde, soit 75 mm/s environ ([iRacing](https://www.iracing.com/commodores-garage-22-shocks/)) ; le seuil exact dépend de l'amortisseur. **[admis]**
 - **Compression** : freine l'écrasement ; ferme, elle charge vite le pneu. **Détente** : freine le retour ; ferme, elle garde la caisse basse, et agit sur les pneus des autres coins (même source).
-- **Effet par phase** : plus d'amortissement avant, ou moins à l'arrière, donne plus de sous-virage au braquage ; en ligne droite, le seul transfert avant-arrière ne change pas l'équilibre latéral ([F1technical](https://f1technical.net/features/10696)). **[débattu]** : le détail dépend de la voiture ; essayer par paires.
+- **Effet par phase** : plus d'amortissement avant, ou moins à l'arrière, donne plus de sous-virage au braquage **et** plus de survirage en sortie : c'est un compromis entre les deux phases. En ligne droite, sans roulis, les amortisseurs ne changent pas la répartition des charges en diagonale ([F1technical](https://f1technical.net/features/10696)). **[débattu]** : le détail dépend de la voiture ; essayer par paires.
 - Trop ferme : la roue ne suit plus la route ; trop souple : la caisse rebondit. Les régler **après** ressorts et barres.
 
 ### Carrossage, pincement, chasse
@@ -118,7 +129,7 @@ Dans l'ordre d'essai habituel. Le premier remède est toujours le pilotage. **[a
 ### Ailerons et appui
 
 - Arrière plus fort : stable, plus de traînée. Avant plus fort : moins de sous-virage rapide, presque rien en virage lent. **[établi]**
-- **Choisir le niveau** au chrono sur le tour entier, puis vérifier qu'on peut dépasser et se défendre. En course, un peu moins de traînée qu'en qualification se défend mieux.
+- **Choisir le niveau** au chrono sur le tour entier, puis vérifier qu'on peut dépasser et se défendre. Pour la course, moins de traînée aide à dépasser et à se défendre en ligne droite, plus d'appui aide à suivre et ménage les pneus. **[débattu]**
 - Changer l'arrière oblige à rééquilibrer l'avant. Un réglage qui change la hauteur change aussi l'appui.
 
 ### Rapports de boîte
@@ -135,9 +146,9 @@ Antipatinage, ABS, cartographies, énergie : [voitures.md](voitures.md#4-abs-et-
 
 1. Réglage de base du constructeur ou d'un pilote rapide.
 2. Pressions à chaud.
-3. Niveau d'appui et hauteurs.
+3. Niveau d'appui, puis hauteurs avec les ressorts qui les tiennent.
 4. Rapports.
-5. Équilibre au milieu : ressorts, barres.
+5. Équilibre au milieu : barres, puis ressorts (recontrôler les hauteurs).
 6. Freinage : répartition ; sortie : différentiel.
 7. Transitions : amortisseurs, pincement.
 8. Vérification sur un relais entier, plein d'essence, puis en trafic.

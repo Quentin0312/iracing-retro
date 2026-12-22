@@ -74,7 +74,7 @@ Théorie : [analyse-de-donnees.md](connaissances/analyse-de-donnees.md).
 
 ## Règles iRacing
 
-Théorie : [regles-iracing.md](connaissances/regles-iracing.md).
+Théorie : [regles-des-simulateurs.md](connaissances/regles-des-simulateurs.md).
 
 - Le **verdict d'iRacing** fait foi pour le tour propre quand il est disponible : c'est la seule source qui connaît les limites de piste réelles.
 - **« Contact avec… »** : la détection accepte une voiture à 0,15 s ou moins au moment où je perds le contrôle, sans autre preuve. Vu le décalage du réseau, c'est « probable », pas certain.

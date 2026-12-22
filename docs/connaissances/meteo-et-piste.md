@@ -12,10 +12,10 @@ Sommaire : [1. Température](#1-température) · [2. Vent](#2-vent) · [3. Gomme
 | **Air** | Moins dense : moins de traînée et d'appui, moteur atmosphérique moins puissant, refroidissement plus difficile | [établi] |
 
 - **La piste n'est pas l'air** : au soleil, le bitume peut dépasser l'air de 20 °C et plus ; un nuage la refroidit en quelques minutes. **[admis]**
-- De 10 à 35 °C, la densité de l'air baisse de 8 % ([université de Leicester](https://journals.le.ac.uk/index.php/pst/article/download/5152/5034/20334)). **[établi]** Un moteur turbo compense en grande partie.
+- De 10 à 35 °C, la densité de l'air baisse de 8 % ([université de Leicester](https://journals.le.ac.uk/index.php/pst/article/download/5152/5034/20334)). **[établi]** Un moteur turbo compense en grande partie ; s'il garde toute sa puissance, il va même un peu plus vite en ligne droite par air chaud (0,05 à 0,1 s sur 600 m), l'appui baissant toujours. **[déduit]**
 - **Effet calculé** entre 10 et 35 °C d'air, si la puissance suit la densité : environ 0,2 s perdue et 3 à 4 km/h de moins au bout d'une ligne droite de 600 m, à peu près autant pour une Formula Ford que pour une GT3. S'y ajoute, avec de l'appui, une perte en courbe rapide. **[déduit]**
 - **Altitude** : à 2 200 m (Mexico), l'air a environ 20 % de densité en moins : moins d'appui, freins et moteur qui chauffent, traînée faible. **[établi]**
-- **Trop froid** aussi est un problème : le pneu dur ne monte pas en température, l'avant surtout, et grainage.
+- **Trop froid** aussi est un problème : le pneu dur ne monte pas en température et graine, souvent à l'avant d'abord sur une propulsion. **[admis]**
 - **Adapter le réglage** : piste chaude, moins de pression de départ, mélange plus dur, davantage de refroidissement ; piste froide, l'inverse. **[admis]**
 - Aucun barème fiable « tant de secondes par degré » : il dépend du circuit, de la voiture et du pneu.
 
@@ -37,7 +37,7 @@ Sommaire : [1. Température](#1-température) · [2. Vent](#2-vent) · [3. Gomme
 
 ## 3. Gomme et propreté
 
-- **Trajectoire gommée** : les voitures déposent de la gomme, l'adhérence monte sur la ligne au fil de la session (sur le sec). Une piste neuve ou lavée par la pluie est « verte » : lente, puis en progrès rapide. **[établi]**
+- **Trajectoire gommée** : les voitures déposent de la gomme, l'adhérence monte sur la ligne au fil de la session (sur le sec). Une piste peu utilisée ou lavée par la pluie est « verte » : lente, puis en progrès rapide. **[établi]** Un bitume refait est un autre cas : souvent très adhérent, parfois gras les premiers temps. **[admis]**
 - **Hors trajectoire** : poussière et billes de gomme (marbles), adhérence plus basse, et quelques virages pour nettoyer les pneus après y avoir roulé. **[établi]**
 - **Autres catégories** : la gomme d'un autre manufacturier ou d'une autre série peut gêner la vôtre. **[admis]**
 - **Trop de chaleur** : la gomme déposée peut devenir glissante ([iRacing, 2015](https://www.iracing.com/?p=17294)). **[admis]**
@@ -66,9 +66,9 @@ Sommaire : [1. Température](#1-température) · [2. Vent](#2-vent) · [3. Gomme
 ### Les gestes
 
 - Réduits, progressifs, un seul à la fois : freiner plus tôt et moins fort, relâcher lentement, attendre d'être droit pour accélérer, rapport plus long pour calmer le couple. **[admis]**
-- Partir avec 30 à 50 % de moins au premier tour, puis remonter, selon des experts ([entretiens](https://arxiv.org/pdf/2405.02620.pdf)). **[admis]**
+- Au premier tour, réduire l'intensité des gestes (frein, volant, accélérateur) d'environ 30 à 50 % par rapport au sec, puis remonter, selon des experts ([entretiens](https://arxiv.org/pdf/2405.02620.pdf)). **[admis]**
 - **Chercher la limite de l'avant au braquage** plutôt que d'attendre de glisser (Bentley) ; tester le freinage en ligne, à un endroit dégagé.
-- **Aquaplanage** : le pneu flotte sur l'eau. Direction soudain légère, régime qui monte. Ne pas freiner ni braquer, lever très peu, attendre ([Driver61](https://driver61.com/uni/circuit-driving-in-the-rain/)). Il vient avec la vitesse, l'eau, la largeur du pneu et son usure ; suivre la trace d'une voiture aide. **[admis]**
+- **Aquaplanage** : le pneu flotte sur l'eau. Direction soudain légère, régime qui monte. Ne pas freiner ni braquer, lever très peu, attendre ([Driver61](https://driver61.com/uni/circuit-driving-in-the-rain/)). Il vient avec la vitesse, l'eau, la largeur du pneu et son usure ; suivre la trace d'une voiture aide. Un pneu plus gonflé et une voiture plus lourde y résistent mieux. **[admis]**
 - **Visibilité** : les projections (spray) rendent celui de devant libre et les suivants aveugles : se décaler, garder des repères latéraux, freiner plus tôt qu'eux.
 
 ### Réglage pluie
@@ -84,7 +84,7 @@ Plus souple (ressorts, barres), plus haut, plus d'appui, freinage plus vers l'ar
 
 | Pneu | Domaine | Hors de son domaine |
 |---|---|---|
-| Lisse (slick) | Sec, à peine humide | Aquaplanage dès qu'il y a de l'eau |
+| Lisse (slick) | Sec, à peine humide | Perd sa température et son adhérence sur l'humide ; aquaplane dès que l'eau stagne |
 | Intermédiaire | Humide, séchant | Surchauffe au sec, déborde sous forte pluie |
 | Pluie (wet) | Eau debout | Se détruit vite dès que ça sèche |
 
@@ -92,6 +92,7 @@ Plus souple (ressorts, barres), plus haut, plus d'appui, freinage plus vers l'ar
 - **Se tromper coûte cher** : intermédiaires sur piste redevenue sèche, 5 à 6 s au tour ; slicks trop tôt sur le mouillé, plus encore (même source).
 - **Décider avec** : ses propres secteurs, ceux des premiers qui ont changé, le radar de pluie, la longueur du circuit. Le premier tour en pneus neufs froids sur le mouillé est le plus dangereux.
 - **Sur un long circuit**, il peut pleuvoir d'un côté seulement : le moins mauvais compromis sur le tour entier.
+- **Changer vaut-il l'arrêt ?** Oui si (secondes gagnées par tour) × (tours avant la fin ou le prochain changement) dépasse le coût de l'arrêt : à 4 s par tour et 28 s d'arrêt, il faut plus de 7 tours. S'il fallait s'arrêter de toute façon, le changement est presque gratuit. **[déduit]**
 - **Voitures à pneus sculptés** : un seul pneu pour tous les temps ; pas de bascule, seulement une ligne et un rythme à changer.
 
 ## 6. Lumière et nuit
@@ -109,7 +110,7 @@ Plus souple (ressorts, barres), plus haut, plus d'appui, freinage plus vers l'ar
 
 ## Et dans un simulateur ?
 
-- Chaque jeu a son modèle : température, gomme et pluie peuvent être simulées finement, simplement, ou pas du tout. iRacing calcule la température de la piste en couches, avec soleil, ombre et passage des voitures ([iRacing](https://www.iracing.com/?p=244840)), et l'eau, son écoulement et la ligne qui sèche ([iRacing](https://www.iracing.com/weather/)). **[établi]**
+- Chaque jeu a son modèle : température, gomme et pluie peuvent être simulées finement, simplement, ou pas du tout. Vérifier pour le sien : pluie possible ou non, gomme qui se dépose, piste qui sèche sur la trajectoire, vent variable. Exemple détaillé, iRacing : il calcule la température de la piste en couches, avec soleil, ombre et passage des voitures ([iRacing](https://www.iracing.com/?p=244840)), et l'eau, son écoulement et la ligne qui sèche ([iRacing](https://www.iracing.com/weather/)). **[établi]**
 - La ligne de pluie réelle n'y est donc pas toujours la bonne : la vérifier au chrono.
 
 ## Sources

@@ -12,7 +12,7 @@ Sommaire : [1. Ovale sur asphalte](#1-ovale-sur-asphalte) · [2. Ovale sur terre
 |---|---|---|
 | Piste courte (short track) | Moins d'un mile (1,6 km) | Freinage à chaque virage, motricité, contacts |
 | Intermédiaire | 1 à 2 miles | Lever plutôt que freiner, plusieurs lignes, usure |
-| Grand ovale (superspeedway) | 2 miles et plus, souvent très relevé | À fond ou presque, aspiration, pelotons |
+| Grand ovale (superspeedway) | 2 miles et plus, souvent très relevé | Très relevé : à fond, aspiration, pelotons. Peu relevé : lever ou freiner. Le dévers compte plus que la longueur |
 | Ovale plat ou triangulaire | Variable | Proche du circuit routier : freinage, corde |
 
 ### Technique
@@ -21,7 +21,7 @@ Sommaire : [1. Ovale sur asphalte](#1-ovale-sur-asphalte) · [2. Ovale sur terre
 - **Entrée** : lever progressif, volant très lent, voiture posée avant de tourner fort. **Milieu** : le moins de volant possible ; tout volant de trop freine. **Sortie** : plein gaz le plus tôt possible sans avoir à relever le pied, voiture laissée monter vers le mur. **[admis]**
 - **Lignes** : *basse* (la plus courte), *haute* (plus longue, rayon plus grand, gomme fraîche), *en losange* (diamond : entrer haut, pivoter tôt et bas, sortir presque droit). Le losange aide une voiture qui manque d'arrière ([Daily Downforce](https://dailydownforce.com/every-type-of-iracing-nascar-line-explained)). **[admis]**
 - **La ligne bouge** au fil de la course : la gomme déposée, la chaleur et l'usure déplacent l'adhérence. Un pilote cherche tout le temps et change sa ligne de quelques décimètres à un mètre et demi ([Kligerman, ESPN](https://www.espn.co.uk/racing/story/_/id/40010590/more-just-turning-left)). Refaire deux fois la même chose, c'est déjà reculer, dit-il. **[admis]**
-- **Le dévers** porte une partie de la force latérale : à dévers égal, la vitesse limite est bien plus haute que sur piste plate. À 24°, le dévers seul fournit environ 0,45 g. **[déduit]**
+- **Le dévers** porte une partie de la force latérale : à dévers égal, la vitesse limite est bien plus haute que sur piste plate. À 24°, le dévers seul fournit environ 0,45 g, et il plaque aussi la voiture au sol, ce qui multiplie l'effet du pneu. **[déduit]**
 
 ### Course
 
@@ -29,7 +29,7 @@ Sommaire : [1. Ovale sur asphalte](#1-ovale-sur-asphalte) · [2. Ovale sur terre
 - **Sous-virage d'air sale** (aero push) : derrière une autre voiture, l'avant perd de l'appui. Remède : se décaler d'une demi-voiture pour prendre l'air, lever un peu plus tôt. **[admis]**
 - **Dépasser** : au freinage, au milieu en tenant l'intérieur, ou à la sortie ([iRacing](https://www.iracing.com/a-beginners-guide-to-the-art-of-iracing/)). À l'intérieur, on est maître de la corde ; à l'extérieur, on garde l'élan si la ligne haute accroche.
 - **Relances** (restarts) : le meilleur moment pour gagner des places, avec les arrêts (Kligerman). Pneus froids, deux files : choisir la file, ne pas patiner, ne pas dépasser avant la ligne si la règle l'interdit.
-- **Drapeau jaune** : très fréquent. Il regroupe tout le monde, efface les écarts et rythme la stratégie : s'arrêter quand il sort, compter ses tours d'essence d'un jaune à l'autre.
+- **Drapeau jaune** : très fréquent. Il regroupe tout le monde, efface les écarts et rythme la stratégie : un arrêt y coûte des places et non un tour. S'arrêter si les pneus ou l'essence le demandent ; rester en piste pour gagner la tête s'il reste peu de tours. La voie des stands est souvent fermée au début du jaune : attendre son ouverture. **[admis]**
 - **Observateur** (spotter) : indispensable, car le mur et la proximité cachent les voitures à côté. « Inside », « outside », « clear » ([rôles et messages](simulateurs-equipes-esport.md#communiquer)).
 - **Courtoisie** : laisser passer plus rapide sur un long relais économise les pneus des deux ; rendre une place prise trop fort est d'usage.
 
@@ -50,8 +50,8 @@ Sens **[admis]**. Un pneu arrière droit qui s'use nettement plus que l'avant dr
 ## 2. Ovale sur terre
 
 - **La piste change à chaque tour.** Fraîche, la terre est humide et accroche ; elle se durcit, polit et glisse là où l'on roule (« slick ») ; la terre meuble est repoussée vers l'extérieur et forme un bourrelet (« cushion ») qui offre un appui en haut de piste. **[admis]**
-- **Lire la couleur** : la terre sombre est plus humide et accroche, la claire et brillante glisse. Poser le bord des pneus droits sur la zone sombre sans la dépasser ([iRacing](https://www.iracing.com/a-dirt-racing-primer/)). **[admis]**
-- **Sur piste fraîche** : tourner tôt, faire pivoter à l'accélérateur ([même source](https://www.iracing.com/a-dirt-racing-primer/)). **Sur piste glissante** : arrondir, entrer plus doucement, chercher de la motricité, comme sur asphalte. **[admis]**
+- **Lire la couleur** : dans iRacing, la trajectoire usée s'éclaircit et perd de l'adhérence ; on pose le bord des pneus droits sur la zone plus sombre, sans y monter entièrement ([iRacing](https://www.iracing.com/a-dirt-racing-primer/)). Sur une vraie piste, se fier aussi à l'aspect : mat et humide accroche, lisse et brillant glisse, même sombre. **[admis]**
+- **Sur piste fraîche** : tourner tôt, faire pivoter à l'accélérateur ([même source](https://www.iracing.com/a-dirt-racing-primer/)) avec les voitures puissantes et légères ; les plus lourdes demandent davantage de freinage. **Sur piste glissante** : arrondir, entrer plus doucement, chercher de la motricité, comme sur asphalte. **[admis]**
 - La voiture roule en travers, contre-braquée ; un excès d'angle freine et use. Le réglage suit la piste : plus elle glisse, plus on cherche de la motricité et du transfert vers l'extérieur.
 
 ## 3. Endurance
@@ -66,14 +66,14 @@ Sens **[admis]**. Un pneu arrière droit qui s'use nettement plus que l'avant dr
 ### La voiture
 
 - Ménager freins, pneus, boîte et moteur : freiner un peu plus tôt, passer plus bas en régime, éviter les vibreurs hauts.
-- Économiser de l'essence peut supprimer un arrêt entier : 100 tours demandent 4 pleins si un plein fait 25 tours, 5 s'il en fait 24. Faire le calcul complet avant de choisir l'allure ([course-et-strategie.md](course-et-strategie.md#essence)). **[déduit]**
+- Économiser de l'essence peut supprimer un arrêt entier : partie réservoir plein, une course de 100 tours demande 3 arrêts si un plein fait 25 tours, 4 s'il en fait 24 (sans réserve). Faire le calcul complet avant de choisir l'allure ([course-et-strategie.md](course-et-strategie.md#essence)). **[déduit]**
 
 ### La nuit
 
 - Repères réduits à la zone des phares, impression de tunnel ; les pilotes adaptent freinages et lignes ([Le Mans](https://www.24h-lemans.com/en/news/out-of-the-darkness-and-into-the-light-night-driving-at-the-24-hours-of-le-mans-49490)). **[admis]**
 - Préparer plusieurs repères par virage de jour, répéter le tour mentalement, orienter les rétroviseurs pour ne pas être ébloui, protéger sa vue avant le relais ([Bentley](https://speedsecrets.com/q-how-can-i-improve-my-night-driving-in-endurance-racing/)). **[admis]**
-- L'air frais donne de la puissance ; la piste fraîche peut sortir le pneu de sa plage. Un mélange plus tendre devient souvent utilisable.
-- La distance d'une voiture derrière se juge mal avec des phares puissants.
+- L'air frais donne de la puissance ; la piste fraîche peut sortir le pneu de sa plage. Un mélange plus tendre devient souvent utilisable. **[admis]**
+- La distance d'une voiture derrière se juge mal avec des phares puissants (même source du Mans). **[admis]**
 
 ### Le changement de pilote
 
@@ -87,10 +87,12 @@ Plusieurs catégories sur la même piste, chacune avec son classement.
 
 | Je suis | À faire | À éviter |
 |---|---|---|
-| Le plus rapide | Être patient, passer si possible en ligne droite, choisir son côté tôt et s'y tenir | Plonger à la corde, appels de phares, supposer que l'autre m'a vu |
+| Le plus rapide | Être patient, passer si possible en ligne droite, choisir son côté tôt et s'y tenir | Plonger à la corde, supposer que l'autre m'a vu, multiplier les appels de phares (un appel bref est courant en endurance, souvent mal pris en ligne) |
 | Le plus lent | Rester prévisible, garder sa ligne, lever un peu en sortie si cela aide à finir le dépassement en ligne droite | Se défendre contre une autre classe, changer de ligne au dernier moment |
 
-([Traxion](https://traxion.gg/sim-racing-multi-class-etiquette-and-how-to-crush-the-field/)) **[admis]** Le règlement met en général la charge du dépassement sur le plus rapide ([regles-iracing.md](regles-iracing.md#comportement-en-piste), [reglement-et-drapeaux.md](reglement-et-drapeaux.md)).
+([Traxion](https://traxion.gg/sim-racing-multi-class-etiquette-and-how-to-crush-the-field/)) **[admis]** 
+
+**Qui doit quoi ?** Cela dépend du règlement. Code FIA : la voiture à qui l'on prend un tour laisse passer à la première occasion. iRacing et beaucoup de séries multiclasses : le bleu informe, la voiture rapide porte la charge du dépassement, la lente reste prévisible. Dans les deux cas, on facilite le passage en ligne droite, jamais par un changement de ligne au freinage ([reglement-et-drapeaux.md](reglement-et-drapeaux.md#conduite-en-piste), [regles-des-simulateurs.md](regles-des-simulateurs.md)).
 
 - **Où** les différences jouent : un prototype gagne en appui dans les courbes rapides ; une GT freine et vire de façon semblable dans les épingles. Le plus rapide perd le plus quand il rattrape une GT à l'entrée d'un enchaînement.
 - **Le trafic décide des batailles** : passer juste avant un enchaînement met la voiture lente entre soi et son rival. **[admis]**
@@ -101,7 +103,7 @@ Plusieurs catégories sur la même piste, chacune avec son classement.
 
 ### Principes
 
-- **Adhérence faible et changeante** : terre, gravier, neige, glace, asphalte sale. La force d'un pneu sur terrain meuble continue de monter à de grands angles de dérive, parce qu'il creuse et pousse la matière : d'où la conduite en travers. **[établi]** pour le principe.
+- **Adhérence faible et changeante** : terre, gravier, neige, glace, asphalte sale. La force d'un pneu sur terrain meuble continue de monter à de grands angles de dérive, parce qu'il creuse et pousse la matière : d'où la conduite en travers. **[admis]** Sur terre dure, glace ou asphalte sale, rien à creuser : la force passe par un maximum puis baisse.
 - **Le style « ennuyeux » est souvent le plus rapide** : selon l'entraîneur Rob Wilson, conduire proprement va plus vite sur toutes les surfaces ; un peu de patinage passe sur le gravier ; frein à main et frein du pied gauche servent mais ne sont pas indispensables ([Autosport](https://www.autosport.com/general/news/why-the-boring-approach-to-rallying-is-most-effective-5111367/5111367/)). **[débattu]** : l'école scandinave met la glisse au centre.
 - **Marge** : la route n'a pas été reconnue à la vitesse de course et les bords ne pardonnent pas. La vitesse vient de la confiance dans les notes plus que du pilotage pur. **[admis]**
 
@@ -111,7 +113,7 @@ Plusieurs catégories sur la même piste, chacune avec son classement.
 |---|---|---|
 | Freinage au blocage partiel | Sur gravier profond, une roue presque bloquée forme un bourrelet qui ralentit | Gravier, neige ; jamais sur asphalte |
 | Frein du pied gauche | Freiner, gaz ouverts, charge l'avant, fait pivoter, garde le turbo en charge | Traction et quatre roues motrices surtout |
-| Appel-contre-appel (Scandinavian flick) | Braquer à l'opposé, puis vers le virage en levant ou en freinant ; l'élan lance l'arrière | Virage serré sur surface glissante ; moins efficace en traction ([Wikipédia](https://en.wikipedia.org/wiki/Scandinavian_flick)) |
+| Appel-contre-appel (Scandinavian flick) | Braquer à l'opposé, puis vers le virage en levant ou en freinant ; l'élan lance l'arrière | Virage serré sur surface glissante ; possible en traction, avec moins de contre-braquage ([Wikipédia](https://en.wikipedia.org/wiki/Scandinavian_flick)) |
 | Frein à main | Bloque l'arrière pour pivoter | Épingles |
 | Couper à la corde | Raccourcir en mettant une roue dans le bas-côté | Seulement si la note le permet |
 
@@ -127,29 +129,29 @@ Plusieurs catégories sur la même piste, chacune avec son classement.
 
 ### Spéciale contre circuit
 
-- Une seule tentative, à la montre, sans voiture autour. Balayage : le premier à passer nettoie le gravier et perd du temps, les suivants en profitent ; sous la pluie, l'avantage peut s'inverser. **[admis]**
+- Une seule tentative, à la montre, sans voiture autour. **Ordre de passage** : sur gravier sec, le premier balaie les cailloux et perd du temps, les suivants en profitent. Sur asphalte, souvent l'inverse : les coupes salissent la route et partir tôt aide. Sous la pluie ou sur neige, cela dépend de l'état du sol. **[admis]**
 - Le choix des pneus engage plusieurs spéciales : dureté, clous, roues de secours.
 
 ## 6. Rallycross
 
-- Courses courtes sur circuit mixte asphalte et terre, voitures très puissantes à quatre roues motrices. Départ et premier virage pèsent énormément.
+- Courses courtes sur circuit mixte asphalte et terre, voitures très puissantes à quatre roues motrices dans la catégorie reine, tractions ou propulsions dans les autres. Départ et premier virage pèsent énormément.
 - **Tour joker** : une variante plus longue à prendre une fois. Stratégie proche d'un arrêt : la prendre tôt pour rouler dégagé, ou tard pour couvrir l'adversaire. **[admis]**
 - Pneu unique pour deux surfaces : refroidir sur la terre, surchauffer sur l'asphalte.
 
 ## 7. Drift
 
-- **But** : l'angle, la ligne, la vitesse et le style, notés par des juges ; pas le chrono. Le drift est **plus lent** que la conduite propre sur asphalte ([Tavernini et al.](https://eprints.soton.ac.uk/384111/)). **[établi]**
+- **But** : l'angle, la ligne, la vitesse et le style, notés par des juges ; pas le chrono. Le drift est **plus lent** que la conduite propre sur asphalte ([Tavernini et al.](https://eprints.soton.ac.uk/384111/), un calcul d'optimum). **[admis]**
 - **Lancer** : freinage et braquage vif, frein à main, coup d'embrayage (clutch kick), appel-contre-appel, transfert au lever, excès de puissance.
 - **Tenir** : contre-braquage et accélérateur s'équilibrent. Lever réduit l'angle, accélérer l'augmente ([Driver61](https://driver61.com/uni/how-to-drift/)) ; au volant, laisser la direction tourner d'elle-même dans les mains, puis la reprendre.
 - **Passer d'un côté à l'autre** (transition) : lever un instant, laisser la voiture pivoter par son élan, reprendre les gaz.
-- **Voiture** : propulsion, différentiel verrouillé ou très bloquant, grand angle de braquage, pneus arrière plus durs ou plus gonflés. **[admis]**
+- **Voiture** : propulsion, différentiel verrouillé ou très bloquant, grand angle de braquage, pneus arrière selon la puissance : durs ou gonflés pour décrocher facilement avec une voiture peu puissante ; tendres et adhérents en compétition, où la puissance suffit à les faire glisser et où l'adhérence donne la vitesse. **[admis]**
 - **Ce qu'il apprend au pilote de circuit** : sentir la perte d'arrière et contre-braquer vite. Il n'apprend pas la ligne rapide.
 - **Tandem** : suivre au plus près une voiture en glisse en copiant ses angles ; le poursuivant s'adapte, le premier reste régulier.
 
 ## 8. Karting
 
 - **Pas de suspension, essieu arrière d'un seul bloc** : les deux roues arrière tournent à la même vitesse. En virage, la roue intérieure doit se soulever ou glisser ; sinon le kart pousse tout droit ([Flow Racers](https://flowracers.com/blog/go-kart-differential/), [Koch, Motorsport.com](https://www.motorsport.com/imsa-others/news/kenton-koch-column-from-karts-to-cars-a-tricky-transition/568544/)). La géométrie de direction et la souplesse du châssis soulèvent cette roue. **[établi]**
-- **Gestes** : freiner surtout en ligne droite, relâcher pour tourner d'un geste net, remettre les gaz vers le milieu. Très peu de trail braking, surtout avec le seul frein arrière (Koch). **[admis]** Avec frein sur les quatre roues, il redevient utile.
+- **Gestes** : freiner surtout en ligne droite, relâcher pour tourner d'un geste net, remettre les gaz vers le milieu. Trail braking très court : Koch le déconseille presque, d'autres entraîneurs l'emploient pour lancer la rotation. **[débattu]** Avec frein sur les quatre roues, il redevient utile.
 - **Élan** : peu de puissance, donc vitesse mini et trajectoire ronde avant tout. Un volant tourné trop loin freine autant qu'un frein.
 - **Corps** : le pilote pèse autant que la machine ; sa position règle la charge. Se pencher vers l'extérieur aide à délester la roue intérieure, selon un essai non contrôlé ([The Drive](https://www.thedrive.com/news/slash-your-karting-lap-times-by-learning-how-to-lean)). **[débattu]** : beaucoup d'instructeurs conseillent de rester droit et calé.
 - **Réglages** : largeur des voies, hauteur, rigidité de l'essieu, chasse (caster), pression, rapport final. Voie avant plus large ou chasse plus forte : plus de mordant à l'avant et de soulèvement. **[admis]**

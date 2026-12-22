@@ -2,7 +2,27 @@
 
 Estimer le pilotage d'une voiture dont on n'a **pas les pédales** : un autre pilote dans un replay, une vidéo embarquée, une retransmission. On part de la position, du volant, du rapport, du son et de l'image. Les techniques elles-mêmes sont dans [technique-pilotage.md](technique-pilotage.md), la lecture quand on a tout dans [telemetrie.md](telemetrie.md).
 
-Presque tout ici est **[déduit]** : des calculs d'ordre de grandeur, avec leurs hypothèses, destinés à orienter la recherche. **Ils sont à vérifier sur une voiture dont on a la télémétrie.** Échelle de certitude : [README](README.md#degrés-de-certitude).
+## En vidéo seule, à l'œil
+
+Une vidéo embarquée dit déjà beaucoup, sans rien calculer. **[admis]**
+
+| Regarder | Pour savoir |
+|---|---|
+| Repère au sol au moment où le nez plonge | Point de freinage |
+| Nez qui remonte avant ou pendant le braquage | Fin du frein, trail braking |
+| Mains : vitesse du braquage, nombre de corrections | Entrée, glisse |
+| Mains qui se rouvrent | Début réel de la sortie |
+| Son : première reprise, puis pleine charge tenue | Hésitation ou non |
+| Distance au vibreur à la corde et à la sortie | Largeur utilisée |
+| Deux vidéos lancées ensemble à l'entrée du virage | Où l'écart naît |
+
+- Comparer **les deux mêmes images** (même repère au sol), pas les deux mêmes instants.
+- Une caméra à grand angle exagère la vitesse et écarte les bords ; une vidéo à 30 images par seconde date un geste à 0,03 s près au mieux.
+- Une vidéo publiée est un tour choisi : elle montre le possible, pas l'habitude.
+
+## Par le calcul
+
+Tout ce qui suit est **[déduit]** : des calculs d'ordre de grandeur, avec leurs hypothèses, destinés à orienter la recherche. **Ils sont à vérifier sur une voiture dont on a la télémétrie.** Échelle de certitude : [README](README.md#degrés-de-certitude).
 
 **Voiture d'exemple des calculs** : monoplace école sans appui (Formula Ford), 82 kW au moteur, 88 % à la roue, 490 kg avec pilote et essence, surface de traînée 0,55 m², adhérence 1,3 g, roulement 1,8 %. C'est un cas favorable : sans appui ni aide, les effets se séparent bien. Pour une autre voiture, refaire le calcul avec ses valeurs ([voitures.md](voitures.md#3-ordres-de-grandeur-comparés)) ; ce qui change est dit au fil du texte.
 
@@ -13,7 +33,7 @@ Presque tout ici est **[déduit]** : des calculs d'ordre de grandeur, avec leurs
 | Position sur le tour à 60 Hz | Vitesse, décélération forte, début du freinage, vitesse mini, temps | Trajectoire en largeur, courbure réelle, dérive |
 | Volant | Braquage, corrections, contre-braquage, ouverture en sortie | La glisse, tant qu'on ne sait pas combien la voiture tourne vraiment |
 | Rapport | Rétrogradages et leur place dans le freinage | L'usage de l'embrayage |
-| Son du moteur | Régime, donc vitesse des roues arrière ; charge ou relâché | L'ouverture exacte |
+| Son du moteur | Régime, donc vitesse des roues motrices ; charge ou relâché | L'ouverture exacte |
 | Son des pneus | Un pneu près de la limite ou au-delà | Lequel, sans autre indice |
 | Image, caméra fixée à la voiture | Dérive de la voiture, rotation, roulis, plongée | Les pédales |
 | Image, caméra extérieure | Dérive visible, angle des roues avant, fumée, poussière | Les petits angles |
@@ -52,6 +72,8 @@ La position est mesurée **le long du circuit**, sur sa ligne de référence (à
 
 (chaque rayon à sa vitesse limite, 1,3 g). Même sans traverser la piste, un décalage constant crée un saut de vitesse apparente à l'entrée et à la sortie du virage, là où la courbure change. C'est du même ordre que l'effet de l'accélérateur : **première suspecte des fausses reprises hésitantes et du flou autour de la corde**.
 
+**Sens de l'erreur** : à courbure constante, passer de l'extérieur à l'intérieur crée une fausse accélération, qui cache un trail braking ; repartir vers l'extérieur crée une fausse décélération, qui cache une reprise. Quand la courbure naît alors que la voiture est à l'extérieur, la vitesse apparente baisse : cela imite un frein.
+
 Parades :
 - Comparer au même endroit entre pilotes ou entre tours : la trajectoire étant presque la même, l'erreur s'annule en grande partie. Les trajectoires de pilotes varient le moins au plus fort de la courbure ([Kegelman](https://ddl.stanford.edu/publications/journal/insights-vehicle-trajectories-handling-limits-analysing-open-data-race-car)).
 - Séparer par la durée : l'effet de trajectoire est lent (1 à 2 s), un geste d'accélérateur plus rapide (0,1 à 0,5 s, visible à partir de 0,2 à 0,3 s).
@@ -82,7 +104,7 @@ Il faut donc environ 0,3 s de données fines pour voir sûrement une variation d
 | 160 km/h | +0,18 g | −0,15 g | 0,33 g | 0,05 g |
 | 180 km/h | +0,11 g | −0,19 g | 0,30 g | 0,04 g |
 
-- **Lever complet** : franc, visible à toutes les vitesses s'il dure 0,2 s ou plus.
+- **Lever complet** : franc, visible à toutes les vitesses s'il dure 0,2 s ou plus avec une position à 2 mm près ; à 12 mm, compter 0,3 s ou plus.
 - **Lever partiel ou hésitation de 15 points** : à la limite sur la position seule, d'où l'intérêt du son.
 - **Le couple n'est pas proportionnel à la pédale** : sur un moteur atmosphérique, l'essentiel du couple est souvent déjà là à mi-ouverture, surtout à bas régime. Passer de 100 à 85 % peut ne presque rien changer à l'accélération : ce geste serait alors **invisible par la physique**, seulement lisible dans le son, et sans coût en temps.
 - **Distinguer franche et hésitante** : ne pas chercher la forme de la pédale, mais un **creux d'accélération suivi d'une remontée**, après avoir retiré l'accélération habituelle au même endroit. Une montée lente sans creux est une reprise franche ou progressive.
@@ -92,7 +114,7 @@ Il faut donc environ 0,3 s de données fines pour voir sûrement une variation d
 ## Le son du moteur
 
 - Moteur quatre temps à quatre cylindres : fréquence d'allumage = régime / 30. À 3 000 tr/min 100 Hz, à 6 000 tr/min 200 Hz, avec ses multiples et sous-multiples. **[établi]**
-- Rapport engagé, régime et vitesse des roues arrière sont liés par un facteur fixe par rapport. Régime qui dépasse ce que donne la vitesse de la position : **patinage** (sortie) ; régime inférieur au freinage : **arrière qui se bloque ou rétrogradage sans coup de gaz**. Avec un différentiel ouvert, le régime suit la moyenne des deux roues.
+- Rapport engagé, régime et vitesse des roues motrices sont liés par un facteur fixe par rapport. Régime qui dépasse ce que donne la vitesse de la position : **patinage** (sortie) ; régime inférieur au freinage : **arrière qui se bloque ou rétrogradage sans coup de gaz**. Quel que soit le différentiel, le régime suit la moyenne des deux roues motrices : une seule roue qui patine se voit à moitié. Ne comparer régime et vitesse de position qu'en ligne, ou après correction de la trajectoire : 3 m d'écart sur un rayon de 25 m faussent la vitesse d'environ 12 %.
 - **Charge ou relâché** : même régime, timbre et volume différents. Comparer à régime égal, jamais en volume brut. Un classement à trois niveaux (ouvert, intermédiaire, fermé) est plus réaliste qu'un pourcentage.
 - **Coup de gaz** : montée brusque du régime, 0,1 à 0,3 s, juste avant la baisse du rapport.
 - **Coupure de montée** : chute de régime vers la valeur du rapport suivant. Ce n'est pas un lever de pied.
@@ -143,24 +165,6 @@ Conseils de méthode :
 - Le volant d'un autre pilote est souvent transmis avec peu de finesse, en ligne comme à la télévision : les petites corrections disparaissent, le contre-braquage franc reste. Mesurer le pas et la cadence avant de compter des corrections.
 - Volant habituel par virage : à construire avec **les autres tours de ce pilote**, pas avec ceux d'un autre ; deux pilotes ont des lignes différentes.
 - Un écart de vitesse mini de 1 km/h à 80 km/h demande environ 2,5 % d'adhérence ou de rayon en plus : souvent une trajectoire différente, pas un geste différent.
-
-## En vidéo seule, à l'œil
-
-Quand il n'y a rien à calculer, une vidéo embarquée dit déjà beaucoup.
-
-| Regarder | Pour savoir |
-|---|---|
-| Repère au sol au moment où le nez plonge | Point de freinage |
-| Nez qui remonte avant ou pendant le braquage | Fin du frein, trail braking |
-| Mains : vitesse du braquage, nombre de corrections | Entrée, glisse |
-| Mains qui se rouvrent | Début réel de la sortie |
-| Son : première reprise, puis pleine charge tenue | Hésitation ou non |
-| Distance au vibreur à la corde et à la sortie | Largeur utilisée |
-| Deux vidéos lancées ensemble à l'entrée du virage | Où l'écart naît |
-
-- Comparer **les deux mêmes images** (même repère au sol), pas les deux mêmes instants.
-- Une caméra à grand angle exagère la vitesse et écarte les bords ; une vidéo à 30 images par seconde date un geste à 0,03 s près au mieux.
-- Une vidéo publiée est un tour choisi : elle montre le possible, pas l'habitude.
 
 ## Sources
 

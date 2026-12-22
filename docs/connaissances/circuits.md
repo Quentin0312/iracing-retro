@@ -34,7 +34,7 @@ Neuf caractères suffisent à prévoir la technique qu'il demande :
 ## 2. Quels virages comptent
 
 - **La règle d'école** : travailler d'abord le virage rapide qui ouvre une longue ligne droite, puis les virages plus lents qui ouvrent une ligne droite, puis les virages rapides en bout de ligne droite, puis les lents en bout de ligne droite, enfin ceux qui ne mènent qu'à un autre virage ([Driver61](https://driver61.com/uni/prioritising-corners/)). Bentley classe de façon proche. **[admis]**
-- **Pourquoi** : une vitesse gagnée à la sortie se garde jusqu'au freinage suivant. Gain calculé pour 5 km/h de plus avant 900 m de ligne droite : 0,07 s en F3, 0,11 s en GT3, 0,16 s en Formula Ford, 0,22 s en MX-5. **[déduit]** Moins la voiture est puissante, plus la règle est vraie.
+- **Pourquoi** : l'avance prise à la sortie grandit jusqu'au freinage suivant, même si l'écart de vitesse fond en route. Gain calculé pour 5 km/h de plus avant 900 m de ligne droite : 0,07 s en F3, 0,11 s en GT3, 0,16 s en Formula Ford, 0,22 s en MX-5. **[déduit]** Un km/h de sortie vaut plus dans une voiture peu puissante, mais on l'y obtient surtout en gardant de la vitesse au milieu du virage, pas en ralentissant pour accélérer plus tôt.
 - **Son contrepoids** : le temps passé **dans** le virage compte aussi. Une longue courbe de 8 s à 3 % de la limite coûte 0,24 s, plus que beaucoup de sorties. **[déduit]** D'où le désaccord : pour Paradigm Shift, la ligne droite qui suit ne change pas la trajectoire idéale ; pour l'école classique, si ([technique, désaccords](technique-pilotage.md#11-désaccords-entre-sources)). **[débattu]**
 - **Dans un virage rapide**, le temps se perd surtout à l'entrée (vitesse et confiance) ; dans un virage lent, surtout à la sortie. **[admis]**
 - **Enchaînement** : seul compte le temps du premier freinage au bout de la ligne droite qui suit. Le dernier virage a la priorité ; on sacrifie le placement des précédents.
@@ -68,9 +68,9 @@ Tableau **[admis]** : usage courant, à essayer voiture par voiture. Prendre un 
 ### Relief
 
 - **Montée** : freinage plus court, motricité meilleure à l'arrière mais accélération plus faible. **Descente** : l'inverse ; l'arrière s'allège au freinage. 1 % de pente vaut 0,01 g. **[établi]**
-- **Creux (compression)** : la voiture s'écrase, l'adhérence monte un instant ; c'est l'endroit pour demander beaucoup. **Sommet (crête)** : elle s'allège ; ne rien demander de brusque dessus. **[établi]**
+- **Creux (compression)** : la voiture s'écrase, l'adhérence monte un instant ; c'est l'endroit pour demander beaucoup. **Sommet (crête)** : elle s'allège ; ne rien demander de brusque dessus. **[établi]** L'effet vaut v² / (rayon vertical × g) : à 180 km/h sur 500 m de rayon vertical, la voiture perd ou gagne la moitié de son poids. **[déduit]**
 - **Virage en aveugle** : le repère de braquage est avant la crête, pas après. On vise un point du décor.
-- **Dévers** : un dévers favorable de 5° (environ 9 %) ajoute à peu près 0,1 g d'appui utile, un contre-dévers en retire autant. **[déduit]** Quand le dévers varie dans la largeur, la ligne la plus courte n'est pas la plus rapide.
+- **Dévers** : la limite latérale vaut (µ + tan θ) / (1 − µ tan θ), car la piste penchée pousse vers l'intérieur et charge aussi les pneus. Pour un pneu à 1,3 g, un dévers favorable de 5° (environ 9 %) ajoute à peu près 0,25 g, soit 10 % de vitesse ; un contre-dévers de 5° retire environ 0,2 g, soit 8 à 9 %. **[déduit]** (sans la sensibilité du pneu à la charge) Quand le dévers varie dans la largeur, la ligne la plus courte n'est pas la plus rapide.
 
 ### Largeur
 
@@ -99,9 +99,9 @@ Méthode commune aux formateurs ([Bentley, 22 étapes](https://speedsecrets.com/
 ## 6. Le tour de qualification
 
 - **But** : mettre dans un seul tour des pneus à la bonne température, une piste dégagée et zéro faute.
-- **Tour de lancement** : amener pneus **et** freins à température sans les surchauffer (accélérations et freinages francs ; les zigzags chauffent surtout la surface), prendre ses distances, puis préparer la sortie du dernier virage quitte à sacrifier son entrée : la vitesse au passage de la ligne se garde toute la ligne droite ([Driver61](https://driver61.com/sim-racing/how-to-qualify-pole-in-sim-racing/)). **[admis]**
+- **Tour de lancement** : amener pneus **et** freins à température sans les surchauffer (accélérations et freinages francs ; les zigzags chauffent surtout la surface), prendre ses distances, puis préparer la sortie du dernier virage quitte à sacrifier son entrée : chaque km/h de plus au passage de la ligne fait gagner du temps jusqu'au premier freinage ([Driver61](https://driver61.com/sim-racing/how-to-qualify-pole-in-sim-racing/)). **[admis]**
 - **Fenêtre du pneu** : un pneu tendre donne le meilleur de lui-même un ou deux tours ; un pneu dur ou froid demande plusieurs tours ([NASA Speed](https://nasaspeed.news/columns/driver-instruction/qualifying-strategy/)). Le connaître avant dit s'il faut attaquer au premier tour ou au troisième. **[admis]**
-- **Espace** : se créer l'écart un ou deux tours à l'avance. Trop près d'une voiture : air sale ; ni trop loin : une aspiration de ligne droite vaut souvent un à trois dixièmes. **[admis]** Le bon écart est donc assez près pour l'aspiration, assez loin pour les virages ; il dépend de l'appui de la voiture.
+- **Espace** : se créer l'écart un ou deux tours à l'avance. Trop près d'une voiture : air sale ; trop loin : pas d'aspiration. Tenue sur 600 m, elle vaut au mieux 0,13 s en GT3 et 0,25 s en Formula Ford ([calcul](course-et-strategie.md#2-aspiration-et-air-sale)). Le bon écart dépend donc de l'appui de la voiture. **[déduit]**
 - **Tour de sécurité** (banker) : un premier tour propre à 98 %, puis on attaque. Un tour annulé ne vaut rien.
 - **Essence** : le minimum, une réserve comprise. 10 kg coûtent de un à cinq dixièmes au tour selon le poids de la voiture et le circuit. **[déduit]** ([course-et-strategie.md](course-et-strategie.md#essence))
 - **Moment de la séance** : au sec, la piste se gomme et la fin est souvent plus rapide ; si la piste chauffe, si un drapeau rouge ou la pluie menacent, le début vaut mieux. **[admis]**

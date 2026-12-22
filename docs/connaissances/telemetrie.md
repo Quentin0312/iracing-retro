@@ -25,7 +25,7 @@ Sommaire : [1. Canaux](#1-les-canaux) · [2. Fréquence et bruit](#2-fréquence-
 
 ## 2. Fréquence, précision, bruit
 
-- **20 Hz suffisent** pour vitesse, accélérateur, frein et volant ; pas pour les amortisseurs ([HP Academy](https://www.hpacademy.com/courses/professional-motorsport-data-analysis/supporting-concepts-frequency-and-logging-rates)). **[admis]** Les suspensions demandent plutôt 200 Hz et plus.
+- **20 Hz suffisent** pour vitesse, accélérateur, frein et volant ; pas pour les amortisseurs ([HP Academy](https://www.hpacademy.com/courses/professional-motorsport-data-analysis/supporting-concepts-frequency-and-logging-rates)). **[admis]** Les suspensions demandent bien plus, souvent 200 Hz et au-delà (usage, sans chiffre dans cette source).
 - **Règle générale** : enregistrer au moins deux fois plus vite que le phénomène le plus rapide à voir, dix fois en pratique. **[établi]** pour le facteur deux (théorème d'échantillonnage).
 - **À 60 Hz**, une image vaut 0,017 s, soit 0,7 m à 150 km/h. Un geste de 0,1 s n'a que six points.
 - **Lisser** : une moyenne glissante retire le bruit et écrase les pointes. Prendre une fenêtre plus courte que le phénomène, centrée (sinon le signal est retardé). Ne jamais dériver un signal brut : la dérivée multiplie le bruit.
@@ -35,7 +35,7 @@ Sommaire : [1. Canaux](#1-les-canaux) · [2. Fréquence et bruit](#2-fréquence-
 
 - **Par la distance, pas par le temps** : au même instant, deux voitures ne sont pas au même endroit. **[établi]**
 - La distance mesurée diffère d'un tour à l'autre (trajectoire, glissement des roues) : la recaler sur le tour entier, ou mieux projeter la position sur une ligne de référence du circuit. Un défaut d'alignement de 5 m fabrique de faux écarts de freinage.
-- **Écart cumulé** (delta, time variance) : différence de temps depuis la ligne, au même endroit. **Seule la pente compte** : elle descend, on gagne ; elle monte, on perd ; plate, on est à égalité. Le niveau à un endroit est l'héritage de tout ce qui précède. **[établi]**
+- **Écart cumulé** (delta, time variance) : différence de temps depuis la ligne, au même endroit. **Seule la pente compte** : avec la convention « positif = plus lent que la référence », elle descend, on gagne ; elle monte, on perd ; plate, on est à égalité. Certains logiciels font l'inverse : le vérifier sur un endroit connu. Le niveau à un endroit est l'héritage de tout ce qui précède.
 - La pente d'un écart change souvent **avant** l'endroit où il devient visible : chercher la cause là où elle commence.
 
 ## 4. Lire chaque tracé
@@ -58,7 +58,7 @@ Point et vitesse au début du freinage ; pression maximale et temps pour l'attei
 
 ## 5. Graphiques croisés
 
-- **Cercle d'adhérence** (g-g) : accélération longitudinale contre latérale. Un nuage qui remplit les bords, surtout entre freinage et virage, montre un pneu bien exploité ; un nuage en croix montre des gestes séparés. Avec de l'appui, le contour grandit avec la vitesse : le tracer par tranches (g-g-V). **[établi]**
+- **Cercle d'adhérence** (g-g) : accélération longitudinale contre latérale. Un nuage qui remplit les bords, surtout entre freinage et virage, montre un pneu bien exploité ; un nuage en croix montre des gestes séparés. Avec de l'appui, le contour grandit avec la vitesse : le tracer par tranches (g-g-V). Le côté accélération est souvent limité par le moteur : un bord creux n'y est pas une faute. **[établi]**
 - **Volant contre force latérale** : la pente se couche quand l'avant sature.
 - **Frein contre volant** : la transition d'un trail braking dessine une diagonale descendante.
 - **Histogrammes** : part du tour à fond, au frein, ni l'un ni l'autre ; vitesses d'amortisseur (le réglage cherche souvent une répartition symétrique entre compression et détente, **[débattu]**).
@@ -69,12 +69,13 @@ Point et vitesse au début du freinage ; pression maximale et temps pour l'attei
 
 | Canal | Calcul | Usage |
 |---|---|---|
-| Rayon ou courbure | vitesse² / accélération latérale, ou vitesse de lacet / vitesse | Comparer les lignes |
-| Rayon de l'arc sans glisse (Ackermann) | empattement / rayon | Volant « nécessaire » ; l'excédent mesure le sous-virage |
-| Indice de sous-virage | angle des roues − empattement / rayon | Positif : sous-vire ; négatif : survire |
+| Rayon | vitesse² / accélération latérale (en m/s²) | Comparer les lignes |
+| Courbure | accélération latérale / vitesse², ou vitesse de lacet / vitesse quand la dérive ne varie pas | La même chose, sans valeur infinie en ligne droite |
+| Angle de braquage sans glisse (Ackermann) | empattement / rayon, en radians (× 57,3 pour des degrés) | Volant « nécessaire » ; l'excédent mesure le sous-virage |
+| Indice de sous-virage | angle des roues (volant / démultiplication), positif vers l'intérieur du virage, − empattement / rayon | Positif : sous-vire ; négatif : survire |
 | Dérive de la voiture | arctan(vitesse latérale / vitesse) | Angle, à ramener à l'essieu arrière |
-| Glissement d'une roue | vitesse de roue / vitesse de la voiture − 1 | Blocage, patinage |
-| Force totale | √(long² + lat²) | Part de l'adhérence utilisée |
+| Glissement d'une roue | vitesse de roue / vitesse de la voiture − 1 ; en virage, prendre la vitesse au centre de la roue (± vitesse de lacet × demi-voie) | Blocage, patinage |
+| Accélération totale | √(long² + lat²) | Divisée par le maximum mesuré à la même vitesse : part d'adhérence utilisée |
 | Douceur du volant | écart entre volant et sa moyenne glissante d'une demi-seconde environ ([HP Academy](https://www.hpacademy.com/courses/professional-motorsport-data-analysis/math-channels-advanced-math-channel-uses)) | Comparer deux tours d'un même pilote |
 | Agressivité d'accélérateur | vitesse d'ouverture | Style, motricité |
 | Répartition de freinage | pression avant / total | Réglage réel |

@@ -37,8 +37,8 @@ Sommaire : [1. Réel et simulé](#1-ce-qui-sépare-un-simulateur-dune-vraie-voit
 | Courroie | Plus doux, un peu amorti |
 | Prise directe (direct drive) | Volant sur l'axe du moteur : force et détail ; du modèle d'entrée de gamme au très puissant |
 
-- Une voiture de route demande environ 7 à 10 Nm au volant ; une base très puissante dépasse 20 Nm, qu'on limite souvent par logiciel ([Wikipédia](https://en.wikipedia.org/wiki/Direct-drive_wheel)). Couple annoncé : souvent le maximum à l'arrêt, plus flatteur que le couple continu (même source). **[admis]**
-- **Plus fort n'est pas plus rapide** : chez 59 pilotes expérimentés sur un même circuit, un retour de force moyen donne de meilleurs chronos que l'absence de retour **et** qu'un retour fort ; les vibrations seules n'apportent rien de mesurable au chrono, mais plaisent ([université de Limerick](https://pure.ul.ie/en/publications/force-feedback-drives-sim-racing-performance-the-influence-of-for/), résumé seulement). **[établi]** pour cette voiture et ce simulateur.
+- **Couples** : de 2 à 5 Nm pour une base d'entrée de gamme, 8 à 15 Nm pour un milieu de gamme à prise directe, 20 Nm et plus pour les plus fortes, qu'on limite souvent par logiciel. [Wikipédia](https://en.wikipedia.org/wiki/Direct-drive_wheel) avance 7 à 10 Nm pour une voiture de route, chiffre sans doute élevé avec une direction assistée. Couple annoncé : souvent le maximum à l'arrêt, plus flatteur que le couple continu (même source). **[admis]**
+- **Plus fort n'est pas plus rapide** : chez 59 pilotes expérimentés sur un même circuit, un retour de force moyen donne de meilleurs chronos que l'absence de retour **et** qu'un retour fort ; les vibrations seules n'apportent rien de mesurable au chrono, mais plaisent ([université de Limerick](https://pure.ul.ie/en/publications/force-feedback-drives-sim-racing-performance-the-influence-of-for/), résumé seulement). **[mesuré]** : cinq tours par condition, une GT3 à Brands Hatch dans iRacing ; à ne pas étendre à un relais long.
 
 ### Réglages
 
@@ -80,9 +80,9 @@ Sommaire : [1. Réel et simulé](#1-ce-qui-sépare-un-simulateur-dune-vraie-voit
 
 ## 5. Mouvement, vibrations, son
 
-- **Plateformes** : elles suggèrent l'accélération par de petits mouvements et par l'inclinaison ; elles ne la reproduisent pas. Une plateforme étudiée plafonne vers 2,5 m/s², soit un quart de g. **[établi]** pour elle.
+- **Plateformes** : elles suggèrent l'accélération par de petits mouvements et par l'inclinaison ; elles ne la reproduisent pas. Une plateforme étudiée plafonne vers 2,5 m/s², soit un quart de g. **[mesuré]**
 - **Preuves** : sur 23 conducteurs, le niveau de mouvement change peu la vitesse mais améliore la précision du freinage au réglage le plus fort, alors que les participants préféraient le réglage moyen ([étude 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10300727/)) ; conduite ordinaire, sans test statistique. **[débattu]** Rien n'établit un gain au tour en course.
-- **Perte d'arrière** (traction loss) : la seule information que l'image donne trop tard ; c'est l'argument principal du mouvement. **[admis]**
+- **Perte d'arrière** (traction loss) : l'information la plus utile que le mouvement peut donner avant l'image ; c'est son argument principal. **[admis]**
 - **Transducteurs** (vibreurs sous le siège, dans les pédales) : régime, blocage, vibreurs de piste. Peu chers ; un canal par information.
 - **Son** : régime, patinage, crissement, voitures à côté. Casque ou enceintes bien placées ; monter les pneus, baisser l'ambiance. Le son arrive plus vite à la conscience que l'image. **[admis]**
 - **Vent** : ventilateurs asservis à la vitesse ; confort surtout.
@@ -103,14 +103,41 @@ Sommaire : [1. Réel et simulé](#1-ce-qui-sépare-un-simulateur-dune-vraie-voit
 
 ## 8. Réseau
 
-- Les autres voitures sont **prédites** : positions fausses de quelques mètres quand l'autre change brusquement de trajectoire. Exemple chiffré : [regles-iracing.md](regles-iracing.md#contacts-et-réseau).
+- Chaque machine affiche les autres voitures **prédites** à partir de données déjà vieilles. Avec 50 ms de latence chacune, le décalage est d'environ 0,1 s, soit 4 m à 150 km/h ([explication d'iRacing](https://www.iracing.com/code-of-uncertainty/), article ancien, principe commun à tous les jeux). **[établi]**
+- Un choc peut donc avoir lieu chez l'un et pas chez l'autre (« netcode »), surtout roue contre roue ou quand une voiture change brusquement de ligne : la prédiction se trompe quand le mouvement est imprévu.
+- Dans une rediffusion enregistrée par un joueur, on voit **sa** version : un écart peut rester visible entre deux voitures au moment même où un contact est compté. **[déduit]**
 - **Stabilité avant débit** : une course en ligne consomme peu ; ce qui gêne est la variation du délai et les pertes. Câble plutôt que sans-fil. **[admis]**
 - Une voiture qui saute, clignote ou disparaît est un problème de connexion, ni un dépassement ni un incident.
 - **Laisser un peu plus de place** en côte à côte qu'en vrai : l'autre ne vous voit pas exactement où vous êtes.
 
 ## 9. Où mettre son argent
 
-Ordre le plus souvent conseillé : un poste rigide et un volant honnête, puis de bonnes pédales (le frein surtout), puis l'image, puis une base plus fine, enfin le mouvement. **[admis]** Aucune étude ne chiffre ce que chaque étape rapporte. Un matériel modeste et bien réglé suffit pour rouler vite : l'essentiel de l'écart entre pilotes vient du pilote. **[admis]** Une manette permet de courir ; elle limite surtout le dosage.
+Ordre le plus souvent conseillé : un poste rigide et un volant honnête, puis de bonnes pédales (le frein surtout), puis l'image, puis une base plus fine, enfin le mouvement. **[admis]** Aucune étude ne chiffre ce que chaque étape rapporte. Un matériel modeste et bien réglé suffit pour rouler vite : l'essentiel de l'écart entre pilotes vient du pilote. **[admis]** Rouler à la manette, au clavier ou sur console : [debuter.md](debuter.md#3-manette-clavier-console).
+
+### Mise en route d'un poste, pas à pas
+
+1. Fixer siège, pédales, volant : rien ne bouge au freinage le plus fort.
+2. Mettre à jour le micrologiciel et le pilote, puis étalonner : volant centré, pédales au repos et à fond.
+3. Frein : appuyer dix fois « fort mais tenable », régler 100 % un peu au-dessus de cette valeur.
+4. Zone morte minimale qui garde 0 au repos.
+5. Angle total du volant accordé à la voiture dans le jeu.
+6. Champ de vision calculé ([§ 4](#4-image)).
+7. Force générale : monter jusqu'à la saturation dans le virage le plus rapide, puis redescendre un peu.
+8. Filtres au minimum, amortissement juste assez pour que le volant n'oscille pas en ligne droite.
+9. Graphismes réglés sur un départ en peloton. Noter tous les réglages, puis ne plus y toucher pendant une semaine. **[admis]**
+
+### Pannes courantes
+
+| Symptôme | Chercher d'abord |
+|---|---|
+| Volant ou pédales qui se déconnectent | Mise en veille USB, concentrateur sans alimentation, câble trop long, interférences du moteur |
+| Pédale qui tremble ou saute | Capteur sale ou usé, câble, étalonnage |
+| Saccades régulières | Programme en arrière-plan, enregistrement, température |
+| Saccades en peloton seulement | Processeur : baisser voitures visibles, ombres, rétroviseurs |
+| Commandes inversées ou doublées | Deux périphériques affectés à la même fonction |
+| Retour de force inversé ou absent | Sens dans le jeu, pilote, mode de compatibilité de la base |
+
+**[admis]** Changer une chose à la fois.
 
 ## 10. Effets du matériel pris pour des fautes
 
@@ -123,8 +150,6 @@ Ordre le plus souvent conseillé : un poste rigide et un volant honnête, puis d
 | Faute au même endroit et au même moment qu'une saccade | Perte d'images |
 | Freinages trop tôt ou trop tard partout après un changement | Champ de vision modifié |
 | Deux pilotes à 60 % et 80 % de frein pour la même décélération | Étalonnages différents : comparer l'effet, pas la pédale |
-
-**Relecture d'une course** (replay) : les pédales, aides, réglages et matériels des autres sont en général inconnus ; une lecture accélérée perd des images et fausse les accélérations.
 
 ## Sources
 

@@ -2,7 +2,7 @@
 
 Statistique appliquée aux chronos : quels tours compter, moyenne, régularité, tour théorique, écart par virage, choix d'une référence, progression. Lire les courbes elles-mêmes : [telemetrie.md](telemetrie.md). Certitude : voir [README](README.md#degrés-de-certitude).
 
-Les calculs notés **[déduit]** supposent des temps répartis normalement, avec un écart-type de 0,4 s au tour. Les vrais temps ont une queue vers le lent : ce sont des ordres de grandeur.
+Les calculs notés **[déduit]** supposent des temps répartis normalement et indépendants, avec un écart-type de 0,4 s au tour. Les vrais temps ont une queue vers le lent, et les tours d'un même relais se ressemblent (essence, pneus, trafic) : l'incertitude réelle est plus grande. Ce sont des ordres de grandeur.
 
 ## 1. Quel tour compte
 
@@ -68,7 +68,7 @@ Gain théorique produit **par le seul hasard**, sans rien à améliorer (écart-
 - **Temps ou vitesse** : le temps est le juge ; la vitesse mini et la vitesse de sortie expliquent.
 - **Somme** : pour un tour, ou pour des moyennes sur les mêmes tours, les écarts de tous les morceaux redonnent l'écart au tour. **Pas pour des médianes** : la somme des médianes n'est pas la médiane des sommes. Ne pas additionner des écarts médians par virage.
 - **Le pire virage existe toujours.** Avec 12 virages et du bruit, l'un sera en tête même entre deux pilotes identiques. Un point faible demande un écart net **et** répété d'une course à l'autre. **[déduit]**
-- **Incertitude** : avec un écart-type de 0,15 s dans un virage et 8 passages, une médiane est connue à ± 0,07 s (un écart-type) ; avec 2 passages, à ± 0,1 s. Entre deux pilotes identiques, un seuil de 0,1 s donne alors au moins un faux virage sur douze dans près de trois courses sur quatre avec 8 passages, et encore une sur deux avec 10. **Une seule course ne prouve pas un point faible : exiger la répétition.** **[déduit]**
+- **Incertitude** : avec un écart-type de 0,15 s dans un virage et 8 passages, une médiane est connue à ± 0,06 s (un écart-type) ; avec 2 passages, à ± 0,1 s. Entre deux pilotes identiques ayant chacun 8 passages, un seuil de 0,1 s signale à tort au moins une perte sur douze virages dans quatre courses sur cinq ; avec 10 passages, près de trois sur quatre ; avec 16, encore une sur deux. **Une seule course ne prouve pas un point faible : exiger la répétition.** **[déduit]**
 - **Deux façons de neutraliser le niveau**, à ne pas confondre :
   - *À rythme égal* : ramener les autres au rythme du pilote étudié par un rapport (médian). Les virages se répartissent en gains et pertes autour de zéro.
   - *Pilotes de même niveau* : ne garder que ceux dont le rythme est proche, sans correction. S'ils sont tous un peu plus rapides, tous les virages peuvent être en perte.
@@ -105,21 +105,29 @@ Gain théorique produit **par le seul hasard**, sans rien à améliorer (écart-
 | Corrélation prise pour une cause | « Il freine plus tard, donc il est plus rapide » | Chercher si le gain est là où est la différence |
 | Habitude prise pour une norme | « Plus que d'habitude » ne voit pas un défaut constant | Comparer aussi à un autre pilote |
 | Mesure devenue but | Optimiser la régularité en roulant lentement | Toujours deux chiffres ensemble |
-| Vocabulaire double | Deux calculs sous un même mot | Un mot, un calcul, une fonction |
+| Vocabulaire double | Deux calculs sous un même mot | Un mot, un seul calcul |
 
 ## 9. Ce qui prédit un bon chrono
 
-Sur 174 joueurs et 1 327 tours d'un même circuit (Assetto Corsa Competizione), les données les plus liées au chrono étaient la vitesse moyenne, l'accélération latérale, l'angle de volant et l'écart à la ligne ([université de Limerick](https://pure.ul.ie/en/publications/ai-enabled-prediction-of-sim-racing-performance-using-telemetry-d/), résumé seulement). **[établi]** pour ce jeu et ce groupe. La vitesse moyenne ne fait que répéter le chrono. Hypothèse pour le reste : l'adhérence utilisée en virage et la ligne comptent beaucoup. C'est une corrélation, pas une cause. **[déduit]**
+Sur 174 joueurs et 1 327 tours d'un même circuit (Assetto Corsa Competizione), les données les plus liées au chrono étaient la vitesse moyenne, l'accélération latérale, l'angle de volant et l'écart à la ligne ([université de Limerick](https://pure.ul.ie/en/publications/ai-enabled-prediction-of-sim-racing-performance-using-telemetry-d/), résumé seulement). **[mesuré]** pour ce jeu et ce groupe. La vitesse moyenne ne fait que répéter le chrono. Hypothèse pour le reste : l'adhérence utilisée en virage et la ligne comptent beaucoup. C'est une corrélation, pas une cause. **[déduit]**
 
 ## 10. Rythme de course
 
-- **Corriger de l'essence et de l'usure** : le rythme brut mélange le pilote, le poids et le pneu. Comparer deux pilotes au même âge de pneu et à la même essence, ou ajuster une droite sur les tours propres d'un relais : sa pente donne la dégradation nette, son ordonnée le rythme de départ. **[admis]**
+- **Corriger de l'essence et de l'usure** : le rythme brut mélange le pilote, le poids et le pneu. Comparer deux pilotes au même âge de pneu et à la même essence, ou ajuster une droite sur les tours propres d'un relais : sa pente mélange l'usure, l'allègement en essence et l'évolution de la piste ; un pneu qui s'use peut donc donner une pente nulle. Pour isoler le pneu, retirer l'effet de l'essence, mesuré à part avec deux charges et des pneus du même âge. **[admis]**
 - **Relais contre relais** plutôt que course contre course : les conditions changent moins.
 - **Écart en pourcentage** : l'écart au meilleur (1 %, 102 %) se compare d'un circuit à l'autre, les secondes non.
 - **Rythme en trafic** : un pilote bloqué roule au rythme de celui de devant. Ses tours ne disent rien de lui.
 - **Place attendue** : comparer la place finale à celle que donnent le rythme et la grille aide à juger la course, pas seulement le pilotage. Un petit nombre de courses ne prouve rien.
 
-## 11. Présenter un chiffre
+## 11. Lire une course après coup
+
+- **L'ordre des faits est la meilleure preuve** : ce qui arrive en premier est la cause ([confusions courantes](course-et-strategie.md#11-tableau-des-confusions)).
+- **Graphique des écarts** : chaque voiture en ordonnée (retard sur le meneur ou sur une allure constante), les tours en abscisse. Une pente est un rythme, une marche un arrêt ou une faute, deux lignes qui se croisent un changement de place.
+- **Graphique des places** tour par tour : lisible, mais muet sur les écarts.
+- **Séparer** les places gagnées au départ, en piste, aux stands et sur abandon des autres.
+- **Une tentative qui échoue compte** : côte à côte, croisement rendu, pression longue. Les seuls dépassements réussis racontent mal une course.
+
+## 12. Présenter un chiffre
 
 - Dire **quoi, combien de tours, dans quelles conditions**. « 1 min 42,3 s de moyenne sur 9 tours propres. »
 - Montrer les points, pas seulement leur résumé : quatre séries très différentes peuvent avoir la même moyenne et le même écart-type. **[établi]** (quartet d'Anscombe)

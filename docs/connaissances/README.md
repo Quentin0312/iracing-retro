@@ -6,13 +6,14 @@ Ce que l'on sait du pilotage, de la course et du sim racing, avec les sources. E
 
 | Domaine | Page | Contenu |
 |---|---|---|
+| **Commencer** | [debuter.md](debuter.md) | Premières semaines, choisir un simulateur, manette et console, aides, première course, ordinateur, passer au réel, accessibilité |
 | **Piloter** | [technique-pilotage.md](technique-pilotage.md) | Trajectoires, cordes, freinage, trail braking, rotation, accélérateur, équilibre, volant, pieds, boîte, regard, types de virage |
 | | [circuits.md](circuits.md) | Décrire un virage, priorités, repères, vibreurs, relief, apprendre une piste, tour de qualification |
 | | [meteo-et-piste.md](meteo-et-piste.md) | Température, vent, gomme, pluie, choix des pneus de pluie, lumière |
 | | [disciplines.md](disciplines.md) | Ovale, terre, endurance, nuit, multiclasse, rallye, rallycross, drift, karting, côte |
 | **Courir** | [course-et-strategie.md](course-et-strategie.md) | Écarts, aspiration, dépassement, défense, départ, rythme, pneus, essence, énergie, arrêts, neutralisations |
 | | [reglement-et-drapeaux.md](reglement-et-drapeaux.md) | Drapeaux, conduite en piste, droit à l'espace, limites, pénalités, déroulement |
-| | [regles-iracing.md](regles-iracing.md) | Points d'incident, Safety Rating, iRating, plateaux, contacts en réseau |
+| | [regles-des-simulateurs.md](regles-des-simulateurs.md) | Propreté, niveau et limites de piste dans iRacing, Assetto Corsa Competizione, Le Mans Ultimate, Gran Turismo 7 ; ligues privées |
 | **La voiture** | [dynamique-et-pneus.md](dynamique-et-pneus.md) | Charge, dérive, équilibre, température, pression, usure, freins, transmission, aérodynamique |
 | | [voitures.md](voitures.md) | Ce que chaque catégorie demande, ordres de grandeur comparés, aides, changer de voiture |
 | | [reglages.md](reglages.md) | Du symptôme au remède, effet de chaque réglage, méthode |
@@ -31,7 +32,7 @@ Ce que l'on sait du pilotage, de la course et du sim racing, avec les sources. E
 | Pourquoi ce passage est-il lent ? | technique, puis télémétrie, puis course (trafic) |
 | Pilote ou réglage ? | réglages § 1, puis technique § 6 |
 | Pourquoi ce chrono diffère-t-il d'une séance à l'autre ? | météo § 7, puis analyse § 7 |
-| À qui la faute dans un contact ? | règlement, puis règles iRacing (réseau) |
+| À qui la faute dans un contact ? | règlement, puis matériel § 8 (réseau) et règles des simulateurs |
 | Quelle stratégie ? | course § 7 à 9, puis disciplines (endurance, ovale) |
 
 **Non traité** : moto, conception et mécanique d'une voiture, modification de jeux, choix d'un modèle ou d'une marque de matériel, prix.
@@ -42,7 +43,8 @@ Les mêmes étiquettes sur toutes les pages. Une affirmation sans étiquette est
 
 | Étiquette | Sens |
 |---|---|
-| **[établi]** | Physique, règlement officiel, étude (pour son groupe) ou plusieurs sources solides |
+| **[établi]** | Physique, règlement officiel ou plusieurs sources solides et concordantes |
+| **[mesuré]** | Une seule étude ou simulation : vrai pour son groupe et ses conditions, pas une règle générale |
 | **[admis]** | Les formateurs sont d'accord ou l'usage est général, sans mesure publiée |
 | **[débattu]** | Des sources sérieuses se contredisent, ou la preuve est trop faible |
 | **[déduit]** | Notre calcul ou notre raisonnement, avec ses hypothèses : à vérifier avant de s'y fier |
