@@ -5,10 +5,11 @@ pour 13 minutes. Recompressée en HEVC avec NVENC (RTX), elle est environ 10 foi
 plus légère avec une qualité quasi identique à l'œil (accord de Quentin le 19/12).
 
 La version compressée est écrite à côté (course_entiere.mp4 -> course_entiere-hevc.mp4),
-vérifiée (même durée, lisible), puis remplace l'originale, qui est supprimée : garder
+relue en entier (`defaut_copie`), puis remplace l'originale, qui est supprimée : garder
 les deux ne ferait qu'ajouter du stockage (décision de Quentin du 19/12). La suppression
 vient après la mise à jour du manifeste, qui la note ("original_to_delete") : coupé entre
-les deux, le passage suivant la termine.
+les deux, le passage suivant relit la copie et termine. Une copie incomplète ne fait jamais
+supprimer l'originale.
 --garder-original garde l'originale. course_entiere.json est mis à jour : chaque
 segment pointe vers la version compressée (l'originale gardée est notée dans "original").
 
@@ -17,17 +18,22 @@ Usage : python -m iretro.compression DOSSIER_DE_LA_COURSE [--garder-original]
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import re
 import subprocess
 import sys
+import time
+import uuid
 from pathlib import Path
 
-from .formats import COMPRESSED_SUFFIX, segment_compressed
+from .formats import COMPRESSED_SUFFIX, replace_file, segment_compressed
 
 SUFFIXE = COMPRESSED_SUFFIX
 TOLERANCE_DUREE_S = 1.0
 CQ_NVENC = "24"          # qualité constante : plus petit = meilleur et plus lourd
 CRF_X265 = "23"
+RELECTURE_SIGNE_S = 300  # une ligne au journal toutes les 5 min : le chien de garde du lot voit que ça avance
 
 
 # ---------- fonctions pures ----------
@@ -78,67 +84,169 @@ def _nvenc_hevc(ffmpeg: str) -> bool:
     return r.returncode == 0
 
 
-def compresser_fichier(src: Path, outils, nvenc: bool, say=print) -> Path:
-    """Compresse src, vérifie, renvoie le chemin de la version compressée.
-    Jamais d'écrasement d'une vidéo existante ; src reste en place (`finir_remplacement`)."""
-    dest = nom_compresse(src)
-    if dest.exists():
-        duree_src = outils.sonder(src)["duree"]          # source illisible : erreur, à juste titre
+def pistes(outils, p: Path) -> dict[str, float]:
+    """Durée de chaque piste image et son, dans l'ordre : {"video0": 806.4, "audio0": 806.4}."""
+    r = subprocess.run([outils.ffprobe, "-v", "error", "-show_entries", "stream=codec_type,duration",
+                        "-of", "json", str(p)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        raise RuntimeError(f"{p.name} illisible : {r.stderr.strip()[-300:]}")
+    out: dict[str, float] = {}
+    for s in json.loads(r.stdout).get("streams", []):
+        genre = s.get("codec_type")
+        if genre in ("video", "audio"):
+            out[f"{genre}{sum(k.startswith(genre) for k in out)}"] = float(s.get("duration") or 0)
+    return out
+
+
+def erreurs_de_lecture(outils, p: Path, say=print) -> list[str]:
+    """Relit toute la vidéo, image et son, et renvoie les erreurs. L'index d'un mp4 est en tête : la
+    durée annoncée reste bonne quand la suite du fichier manque ou est vide, et ffmpeg finit quand
+    même par un code 0 ; seules ses lignes d'erreur le disent."""
+    cmd = [outils.ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "repeat+error", "-nostats", "-progress", "pipe:1",
+           "-stats_period", str(RELECTURE_SIGNE_S), "-i", str(p), "-map", "0:v", "-map", "0:a?", "-f", "null", "-"]
+    erreurs = []
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                          errors="replace") as proc:
         try:
-            # Une course refilmée dure presque autant : la compressée d'avant n'est pas la sienne.
-            meme = not plus_recente(src, dest) and duree_ok(duree_src, outils.sonder(dest)["duree"])
-        except (RuntimeError, KeyError, ValueError, TypeError):
-            meme = False                                 # compressée corrompue : on n'y touche pas
-        if meme:
-            say(f"  {dest.name} existe déjà.")
-            sur_le_disque(dest)
-            return dest
-        # Autre vidéo sous ce nom (essai court de 2 min, ou capture d'avant une course refilmée,
-        # puis la vraie course filmée) : ni la reprendre ni l'écraser, prendre le premier nom libre.
-        dest = nom_libre(dest)
-    tmp = dest.with_name(dest.stem + ".part.mp4")
+            for ligne in proc.stdout:
+                ligne = ligne.strip()
+                if ligne.startswith("out_time="):
+                    say(f"  {p.name} relue jusqu'à {ligne[9:17]}")
+                # "[null @" : remarque de la sortie factice sur les horodatages, pas sur la vidéo
+                elif ligne and not re.match(r"\w+=", ligne) and "[null @" not in ligne:
+                    erreurs.append(ligne)
+        except BaseException:
+            proc.kill()
+            raise
+    if proc.returncode != 0 and not erreurs:
+        erreurs.append(f"ffmpeg : code {proc.returncode}")
+    return erreurs
+
+
+def defaut_copie(outils, src: Path, copie: Path, say=print) -> str | None:
+    """Pourquoi `copie` n'est pas une copie complète de `src` ; None si elle l'est. Seul contrôle qui
+    autorise à supprimer une originale."""
+    attendues = pistes(outils, src)
+    if not any(k.startswith("video") for k in attendues):
+        return f"pas d'image dans {src.name}"
+    try:
+        obtenues = pistes(outils, copie)
+    except (RuntimeError, ValueError) as e:
+        return str(e)
+    if attendues.keys() != obtenues.keys():
+        return f"pistes {', '.join(obtenues) or 'absentes'} au lieu de {', '.join(attendues)}"
+    for k, duree in attendues.items():
+        if not duree_ok(duree, obtenues[k]):
+            return f"piste {k} de {obtenues[k]:.1f} s au lieu de {duree:.1f} s"
+    say(f"  relecture complète de {copie.name}…")
+    erreurs = erreurs_de_lecture(outils, copie, say)
+    return f"{len(erreurs)} erreur(s) de lecture, dont : {erreurs[0][:300]}" if erreurs else None
+
+
+def _effacer(p: Path) -> None:
+    """Efface un provisoire, en réessayant : ffmpeg peut mettre un instant à lâcher son fichier."""
+    for _ in range(5):
+        try:
+            p.unlink(missing_ok=True)
+            return
+        except OSError:
+            time.sleep(0.3)
+
+
+def effacer_provisoires(dossier: Path) -> None:
+    """Compressions inachevées (processus tué, PC éteint). Une compression encore en cours ailleurs
+    perdrait au pire son travail : elle échoue, et son originale reste."""
+    for p in dossier.glob(f"*{SUFFIXE}*.part.mp4"):
+        try:
+            p.unlink()
+        except OSError:
+            pass
+
+
+def _copies_existantes(src: Path) -> list[Path]:
+    """Versions compressées déjà là pour cette vidéo, écrites après elle (course refilmée : celles
+    d'avant ne sont pas les siennes). Une compression coupée avant le manifeste en laisse une."""
+    nom = re.compile(re.escape(src.stem + SUFFIXE) + r"(-\d+)?\.mp4")
+    return sorted(p for p in src.parent.iterdir() if nom.fullmatch(p.name) and not plus_recente(src, p))
+
+
+def compresser_fichier(src: Path, outils, nvenc: bool, say=print) -> Path:
+    """Compresse src, relit la copie en entier, renvoie son chemin. RuntimeError si elle est incomplète.
+    Jamais d'écrasement d'une vidéo existante ; src reste en place (`finir_remplacement`)."""
+    for copie in _copies_existantes(src):
+        defaut = defaut_copie(outils, src, copie, say)
+        if defaut is None:
+            say(f"  {copie.name} existe déjà.")
+            sur_le_disque(copie)
+            return copie
+        say(f"  {copie.name} n'est pas reprise : {defaut}.")
+    dest = nom_libre(nom_compresse(src))
+    # Nom propre à ce passage : deux compressions en même temps n'écrivent pas dans le même fichier.
+    tmp = dest.with_name(f"{dest.stem}.{uuid.uuid4().hex[:8]}.part.mp4")
     say(f"  compression de {src.name} ({src.stat().st_size / 1e9:.1f} Go, {'NVENC' if nvenc else 'CPU'})…")
     try:
         outils.lancer(["-i", str(src), "-map", "0", *options_video(nvenc), "-c:a", "copy",
                        "-movflags", "+faststart", str(tmp)])
+        sur_le_disque(tmp)               # avant que l'originale puisse être supprimée
+        defaut = defaut_copie(outils, src, tmp, say)
+        if defaut is not None:
+            raise RuntimeError(f"copie compressée incomplète, originale gardée : {defaut}")
+        dest = nom_libre(nom_compresse(src))
+        replace_file(tmp, dest)
     except BaseException:
-        tmp.unlink(missing_ok=True)      # arrêtée (bouton Arrêter) ou ratée : pas de morceau qui traîne
+        _effacer(tmp)                    # arrêtée (bouton Arrêter) ou ratée : pas de morceau qui traîne
         raise
-    d_src, d_tmp = outils.sonder(src)["duree"], outils.sonder(tmp)["duree"]
-    if not duree_ok(d_src, d_tmp):
-        tmp.unlink(missing_ok=True)
-        raise RuntimeError(f"durée différente après compression ({d_src:.1f} s -> {d_tmp:.1f} s)")
-    sur_le_disque(tmp)          # avant que l'originale puisse être supprimée
-    tmp.replace(dest)
     say(f"  {dest.name} : {dest.stat().st_size / 1e9:.2f} Go "
         f"({src.stat().st_size / max(dest.stat().st_size, 1):.0f} fois plus léger)")
     return dest
 
 
+def reprendre_note(dossier: Path, manifeste: dict, seg: dict, outils, say=print) -> None:
+    """Suppression notée par un passage précédent : relit la copie avant de la permettre. Si elle est
+    absente ou incomplète, le segment pointe de nouveau vers l'originale, à recompresser."""
+    from .formats import FULL_RACE
+    nom = seg.get("original_to_delete")
+    if nom is None:
+        return
+    original, copie = dossier / Path(nom).name, dossier / Path(seg["fichier"]).name
+    if original == copie:                                    # manifeste abîmé : rien à supprimer
+        del seg["original_to_delete"]
+    elif original.exists() and not (copie.exists() and plus_recente(original, copie)):
+        defaut = defaut_copie(outils, original, copie, say) if copie.exists() else "introuvable"
+        if defaut is None:
+            return
+        say(f"  {copie.name} : {defaut}. Originale gardée, à recompresser.")
+        seg["fichier"] = seg.pop("original_to_delete")
+        seg.pop("compresse", None)
+        manifeste["fichier"] = manifeste["segments"][0]["fichier"]
+    else:
+        return
+    FULL_RACE.write(dossier, manifeste)
+
+
 def finir_remplacement(dossier: Path, manifeste: dict, seg: dict, remplacer: bool, say=print) -> bool:
     """Supprime l'originale que le manifeste (déjà écrit) note à supprimer pour ce segment, puis
-    retire la note ; avec remplacer=False, l'originale est gardée et notée dans "original".
-    False si elle reste à supprimer."""
+    retire la note. À n'appeler qu'après la relecture complète de la copie (`compresser_fichier` ou
+    `reprendre_note`). L'originale est gardée et notée dans "original" avec remplacer=False, ou si
+    elle est plus récente que la copie (autre capture). False si elle reste à supprimer."""
     from .formats import FULL_RACE
     nom = seg.get("original_to_delete")
     if nom is None:
         return True
     original = dossier / Path(nom).name
-    compressee = dossier / Path(seg["fichier"]).name
-    if not remplacer:
-        seg["original"] = nom
-    elif not compressee.exists():                            # seule copie restante : on la garde
-        say(f"  version compressée introuvable, originale {original.name} gardée.")
-        return False
-    elif original.exists() and plus_recente(original, compressee):   # pas celle qui a été compressée
-        say(f"  {original.name} est plus récente que sa version compressée : gardée.")
-    else:
-        try:
-            original.unlink(missing_ok=True)
-        except OSError as e:                                     # ouverte ailleurs : au prochain passage
-            say(f"  originale {original.name} pas encore supprimée ({e}).")
-            return False
-        say(f"  originale {original.name} supprimée (copie vérifiée).")
+    if original.exists():
+        if not remplacer:
+            seg["original"] = nom
+        elif plus_recente(original, dossier / Path(seg["fichier"]).name):
+            say(f"  {original.name} est plus récente que sa version compressée : gardée.")
+            seg["original"] = nom
+        else:
+            try:
+                original.unlink()
+            except OSError as e:                             # ouverte ailleurs : au prochain passage
+                say(f"  originale {original.name} pas encore supprimée ({e}).")
+                return False
+            say(f"  originale {original.name} supprimée (copie vérifiée).")
     del seg["original_to_delete"]
     FULL_RACE.write(dossier, manifeste)
     return True
@@ -154,9 +262,11 @@ def compresser_course(dossier: Path, remplacer: bool = True, outils=None, say=pr
     if outils is None:
         from .montage import trouver_outils
         outils = trouver_outils(None, "x264", False)
+    effacer_provisoires(dossier)
     nvenc = _nvenc_hevc(outils.ffmpeg)
     fini = True
     for seg in m.get("segments", []):
+        reprendre_note(dossier, m, seg, outils, say)
         if not deja_compresse(seg):
             src = dossier / Path(seg["fichier"]).name
             if not src.exists():

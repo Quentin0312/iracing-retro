@@ -26,10 +26,10 @@ Bibliothèque standard seulement : tourne sous Windows et Linux.
 from __future__ import annotations
 
 import copy
-import glob
 import gzip
 import json
 import os
+import re
 import time
 import uuid
 import zlib
@@ -78,6 +78,20 @@ REPLACE_DELAYS_S = (0.02, 0.05, 0.1, 0.2, 0.4, 0.8)
 STALE_PART_S = 3600          # un provisoire plus vieux que ça vient d'une écriture morte
 
 
+_PART_NAME = re.compile(r".+\.[0-9a-f]{12}\.part")     # nom donné par write_bytes_atomic
+
+
+def replace_file(src: str | Path, dst: str | Path) -> None:
+    """os.replace, retenté tant que Windows le refuse parce qu'un des fichiers est ouvert ailleurs."""
+    for delay in REPLACE_DELAYS_S:
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            time.sleep(delay)
+    os.replace(src, dst)               # dernier essai : son erreur remonte
+
+
 def write_bytes_atomic(path: str | Path, data: bytes) -> Path:
     """Écrit d'un coup : un fichier à moitié écrit (PC éteint, plantage) ne
     remplace jamais le précédent. Crée le dossier s'il manque. Deux écritures
@@ -90,26 +104,20 @@ def write_bytes_atomic(path: str | Path, data: bytes) -> Path:
             out.write(data)
             out.flush()
             os.fsync(out.fileno())     # sur le disque avant de remplacer : PC éteint, pas de fichier vide
-        for delay in REPLACE_DELAYS_S:
-            try:
-                os.replace(tmp, path)
-                break
-            except PermissionError:
-                time.sleep(delay)
-        else:
-            os.replace(tmp, path)      # dernier essai : son erreur remonte
+        replace_file(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)    # raté ou interrompu : rien ne traîne
-    _remove_stale_parts(path)
+    _remove_stale_parts(path.parent)
     return path
 
 
-def _remove_stale_parts(path: Path) -> None:
-    """Efface les provisoires qu'un PC éteint en pleine écriture a laissés à côté de `path`.
-    Les récents sont gardés : une autre écriture peut être en cours."""
-    for part in path.parent.glob(f"{glob.escape(path.name)}*.part"):
+def _remove_stale_parts(folder: Path) -> None:
+    """Efface les provisoires qu'un PC éteint en pleine écriture a laissés dans ce dossier, quel que
+    soit leur fichier (certains ne s'écrivent qu'une fois). Seulement ceux de write_bytes_atomic, et
+    jamais les récents : une autre écriture peut être en cours."""
+    for part in folder.glob("*.part"):
         try:
-            if time.time() - part.stat().st_mtime > STALE_PART_S:
+            if _PART_NAME.fullmatch(part.name) and time.time() - part.stat().st_mtime > STALE_PART_S:
                 part.unlink()
         except OSError:
             pass
