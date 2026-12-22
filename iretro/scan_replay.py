@@ -106,6 +106,22 @@ def seek(ir, session_num: int, time_s: float, settle_s: float = 2.0, timeout_s: 
             return False
 
 
+FIRST_SAMPLE_MARGIN_S = 30.0   # au-delà, un premier temps lu est une valeur d'avant le saut, pas la lecture
+NO_DATA_TIMEOUT_S = 10.0       # aucune image de la course lue pendant ce temps : la lecture ne démarre pas
+
+
+def recording_start(ir, session_num: int) -> float:
+    """Temps de session où l'enregistrement de la course commence, lecture en pause après `seek(…, 0)`.
+    0 en général ; plus loin si le replay n'a gardé que la fin de la course (ex. à partir de 491 s).
+    Un temps lointain est vérifié par un second saut : ce peut être l'image d'avant le premier."""
+    start = ir["SessionTime"] or 0.0
+    if start > FIRST_SAMPLE_MARGIN_S:
+        if not seek(ir, session_num, 0):
+            raise RuntimeError("impossible de se placer au début de la session de course")
+        start = ir["SessionTime"] or 0.0
+    return start
+
+
 def scan(ir, out: Path, speed: int = 16, say=print) -> Path:
     sn = race_session_num(ir)
     names = list(ir.var_headers_names or [])
@@ -127,6 +143,9 @@ def scan(ir, out: Path, speed: int = 16, say=print) -> Path:
     say(f"Session de course : {sn}. Lecture du replay en x{speed}…")
     if not seek(ir, sn, 0):
         raise RuntimeError("impossible de se placer au début de la session de course")
+    start = recording_start(ir, sn)
+    if start > FIRST_SAMPLE_MARGIN_S:
+        say(f"  Le replay ne commence qu'à {int(start // 60)} min {int(start % 60):02d} s de course : lecture à partir de là.")
     follow_player(ir, header["player"], say)
     rows = 0
     last_t = None
@@ -143,8 +162,10 @@ def scan(ir, out: Path, speed: int = 16, say=print) -> Path:
             if num is not None and num != sn and rows:
                 ir.unfreeze_var_buffer_latest()
                 break  # session suivante : fin de la course
-            if rows == 0 and st is not None and st > 30:
+            if rows == 0 and st is not None and not start - 1 <= st <= start + FIRST_SAMPLE_MARGIN_S:
                 ir.unfreeze_var_buffer_latest()  # valeur d'avant le saut, pas encore rafraîchie
+                if time.time() - stalled_since > NO_DATA_TIMEOUT_S:
+                    break
                 time.sleep(1 / 120)
                 continue
             if st is not None and st != last_t:
@@ -168,11 +189,14 @@ def scan(ir, out: Path, speed: int = 16, say=print) -> Path:
             time.sleep(1 / 120)
         ir.replay_set_play_speed(0)
         say(f"Lecture terminée : {rows} échantillons en {time.time() - t0:.0f} s.")
-        markers = incident_markers(ir, sn, say)
+        markers = incident_markers(ir, sn, say) if rows else []
         for mt, car in markers:
             f.write(json.dumps({"type": "incident", "SessionTime": mt, "CarIdx": car}) + "\n")
         # Infos de session relues à la fin : résultats officiels de la course.
         f.write(json.dumps(compat.json_safe({"type": "session", "session": _session(ir)})) + "\n")
+    if rows == 0:      # jamais de trace vide : elle passerait pour une course lue
+        tmp.unlink()
+        raise RuntimeError("aucune image de la course n'a pu être lue dans le replay")
     tmp.replace(out)
     return out
 

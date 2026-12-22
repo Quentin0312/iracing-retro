@@ -115,7 +115,7 @@ En attendant, chaque besoin a un seul endroit :
 | Temps perdu par virage face à un pilote de ma course environ 1 s plus rapide (choix de la référence) | `reference.py` → `reference_gap.json` |
 | Télémétrie de ma voiture (.ibt) : lecture, rattachement à la course, pilotage par virage | `telemetrie/` (`ibt.py` seul lecteur du format .ibt) |
 | Chaîne complète, lot du soir, tâche planifiée | `retro.py`, `lot.py`, `planification.py` |
-| État du lot, verrou, demande d'arrêt, choix des courses à analyser (interface publique du lot : le serveur n'importe jamais `lot`) | `batch_state.py` (`load_state`, `read_lock`, `select`), formats `BATCH_STATE`, `REPLAY_ARCHIVE` |
+| État du lot, verrou, demande d'arrêt, choix des courses à analyser (interface publique du lot : le serveur n'importe jamais `lot`) | `batch_state.py` (`load_state`, `read_lock`, `select` ; `identify` : quel replay est quelle course, iRacing réutilise ses noms), formats `BATCH_STATE`, `REPLAY_ARCHIVE` |
 | Page Réglages : réglages montrés, valeurs permises, enregistrement (`config.write_setting`) | `settings_view.py` ; un réglage n'y entre que s'il est à l'utilisateur (jamais un seuil de détection, une caméra ni un choix technique) |
 | Déplacer le dossier des données (copie contrôlée, reprise après coupure) | `data_move.py` ; principe : `docs/api.md` |
 | Serveur local de l'appli (données par `iretro.formats`, vidéos par morceaux) ; vue « Une course » | `server.py` (`python -m iretro.server`), `race_view.py` ; contrat `docs/api.md` |

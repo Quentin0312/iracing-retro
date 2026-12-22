@@ -74,6 +74,7 @@ def main(argv=None):
     arret_propre()               # bouton Arrêter : iRacing, son et écran remis par le finally ci-dessous
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("replay", nargs="?", help="nom ou chemin du .rpy (défaut : le plus récent)")
+    p.add_argument("--course", help="nom de la course (son dossier), s'il diffère du nom du replay")
     p.add_argument("--deja-ouvert", action="store_true", help="le simulateur a déjà le replay ouvert")
     p.add_argument("--score-min", type=int, default=25)
     p.add_argument("--sans-scan", action="store_true")
@@ -94,7 +95,7 @@ def main(argv=None):
 
     from .launch_replay import open_replay, resolve_replay
     name = resolve_replay(a.replay) if not a.deja_ouvert else (a.replay or "replay-ouvert")
-    folder = data_dir("courses") / Path(name).stem
+    folder = data_dir("courses") / (a.course or Path(name).stem)
     folder.mkdir(parents=True, exist_ok=True)
     trace_path, moments_path, clips_dir = folder / "trace.jsonl.gz", folder / "moments.json", folder / "clips"
     log(f"Dossier : {folder}")

@@ -24,6 +24,12 @@ après chaque étape (`essai.json` à la place pour un essai court, même format
 - `dernier_lot` : début du dernier lot complet (heure locale, sans fuseau) ; un replay modifié
   depuis est « nouveau ». Après un lot d'un seul replay (`--replay`), la date avance jusqu'au plus ancien
   replay nouveau resté en attente (ou au début du lot s'il n'en reste aucun). `null` avant le premier lot (on prend alors depuis minuit).
+- Clé de `replays` : le **nom de course**. C'est le nom du fichier du replay, sauf quand iRacing a
+  réutilisé ce nom pour une autre course (l'ancien fichier effacé) : la nouvelle prend alors la date du
+  fichier, `rf_1600_oulton_park-20261221-203000.rpy`, comme sa copie dans `replays/`. Le dossier de la
+  course suit ce nom. `batch_state.identify` en décide, d'après la taille et l'empreinte de `replay.json`.
+- Un replay choisi mais pas traité (arrêt demandé, plus assez de place) a une entrée vierge
+  (`{"essais": 0, "etapes": {}}`) : il reste à analyser même si `dernier_lot` avance.
 - `statut` : `en_cours`, `fait`, `echec` (retenté au lot suivant tant qu'il reste des essais,
   réglage `[lot] max_essais`), `abandonne`. `erreur` : la cause du dernier échec. Un `en_cours` sans
   lot vivant (verrou absent ou pid disparu) vient d'un lot mort en route : le lot suivant remet en
@@ -69,6 +75,8 @@ Présent tant qu'un lot tourne, lu par `batch_state.read_lock` ; abandonné au-d
 - `replays` : ce que ce lot va traiter, dans l'ordre. Tant qu'il n'en a commencé aucun (il démarre, ou
   attend qu'iRacing soit fermé), la page Analyses montre le premier en cours.
 - Un verrou d'avant ce changement ne contient que le pid : `started` et `replays` sont alors inconnus.
+- Il est vérifié puis posé d'un seul tenant (un fichier vide du dossier temporaire, que le système verrouille
+  le temps de l'opération) : de deux lots lancés au même moment, un seul démarre.
 
 ## La demande d'arrêt (`lot/arret.demande`)
 

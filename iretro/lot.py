@@ -71,7 +71,6 @@ from __future__ import annotations
 
 import argparse
 import copy
-import hashlib
 import os
 import shutil
 import signal
@@ -179,9 +178,12 @@ def etapes_apres_retro(code: int, course_demandee: bool) -> dict:
 
 
 def commande_retro(nom: str, course_entiere: bool, camera: str, score_min: int | None,
-                   course_max_min: float | None = None) -> list[str]:
+                   course_max_min: float | None = None, fichier: str | None = None) -> list[str]:
+    """`nom` : le nom de la course ; `fichier` : celui du replay, s'il diffère (nom réutilisé par iRacing)."""
     # Vidéo montée des moments : à la demande, plus la nuit (décision de Quentin du 20/12)
     cmd = [sys.executable, "-m", "iretro.retro", nom, "--reprendre", "--sans-montage"]
+    if fichier and fichier != nom:
+        cmd[3:4] = [fichier, "--course", Path(nom).stem]
     if not course_entiere:
         cmd += ["--sans-capture"]
     else:
@@ -210,28 +212,20 @@ def a_compresser(dossier: Path) -> bool:
 
 
 # ---------- archivage ----------
-def empreinte(p: Path) -> str:
-    h = hashlib.sha256()
-    with p.open("rb") as f:
-        for bloc in iter(lambda: f.read(1 << 20), b""):
-            h.update(bloc)
-    return h.hexdigest()
-
-
 def archiver(source: Path, archives: Path, course: Path) -> dict:
     """Copie le replay dans les archives (jamais de déplacement ni d'écrasement)
     et écrit replay.json dans le dossier de la course."""
     archives.mkdir(parents=True, exist_ok=True)
     course.mkdir(parents=True, exist_ok=True)
-    sha = empreinte(source)
+    sha = batch_state.fingerprint(source)
     cible = archives / source.name
-    if cible.exists() and empreinte(cible) != sha:
+    if cible.exists() and batch_state.fingerprint(cible) != sha:
         # même nom, contenu différent : on garde les deux
-        cible = archives / f"{source.stem}-{datetime.fromtimestamp(source.stat().st_mtime):%Y%m%d-%H%M%S}{source.suffix}"
+        cible = archives / batch_state.dated_name(source.name, source.stat().st_mtime)
     if not cible.exists():
         tmp = cible.with_suffix(".rpy.part")
         shutil.copy2(source, tmp)
-        if empreinte(tmp) != sha:
+        if batch_state.fingerprint(tmp) != sha:
             tmp.unlink()
             raise OSError(f"copie de {source.name} corrompue")
         tmp.replace(cible)
@@ -695,7 +689,7 @@ def traiter(nom: str, source: Path, etat: dict, a, sauver=None) -> dict:
         for essai_capture in (1, 2):
             debut_capture = time.time()
             code = lancer(commande_retro(nom, not a.sans_course_entiere, a.camera_course, a.score_min,
-                                         getattr(a, "course_max_min", None)),
+                                         getattr(a, "course_max_min", None), source.name),
                           a.duree_max_h * 3600, surveiller=[dossier_course(nom), IRACING_VIDEOS])
             tuee = code in (-1, CODE_FIGEE)      # arrêtée net : rien de ce que la chaîne remet en finissant
             if tuee:
@@ -783,6 +777,11 @@ def rattraper_une(nom: str, e: dict) -> None:
     # en dernier : ils lisent l'analyse et la télémétrie ; seul un events.json périmé est refait
     if e.get("etapes", {}).get("extraction") == OK and not evenements_a_jour(dossier_course(nom)):
         e["etapes"]["evenements"] = evenements(nom)
+
+
+def duree_min(debut: datetime, fin: datetime) -> float:
+    """Durée d'un lot en minutes (`.seconds` oublierait les jours : un lot de 25 h en ferait 1)."""
+    return (fin - debut).total_seconds() / 60
 
 
 def eteindre(simulation: bool = False) -> None:
@@ -875,11 +874,13 @@ def main(argv=None):
         return afficher_etat(etat)
     morts = lots_morts(etat)      # lus avant que --replay ne change les statuts
 
-    replays = {r.name: r for r in list_replays()}
+    replays = batch_state.identify(list_replays(), etat, DATA_DIR)    # nom de course -> fichier du replay
     avant_lot = copy.deepcopy(etat["replays"])     # remis tel quel pour une course arrêtée à la demande
     if a.replay:
         from .launch_replay import resolve_replay
-        choisis = [resolve_replay(r) for r in a.replay]
+        cles = {f.name: n for n, f in replays.items()}
+        fichiers = [r if r in replays else resolve_replay(r) for r in a.replay]   # un nom de course ou un fichier
+        choisis = [n if n in replays else cles.get(n, n) for n in fichiers]
         manquants = [n for n in choisis if n not in replays]
         if manquants:
             raise SystemExit(f"Introuvable dans {replay_dir()} : {', '.join(manquants)}")
@@ -935,6 +936,11 @@ def main(argv=None):
                 espace_min = config().lot.espace_min_go
                 if espace_libre_go() < espace_min:
                     log(f"Moins de {espace_min} Go libres : lot arrêté, rien n'est supprimé.")
+                    # La date du lot va avancer : sans entrée à elles, ces courses ne seraient plus
+                    # « nouvelles » et ne seraient jamais reprises.
+                    for reste in choisis[i - 1:]:
+                        etat["replays"].setdefault(reste, {"essais": 0, "etapes": {}})
+                        log(f"  {reste} reprendra à la prochaine analyse.")
                     break
                 if arret_demande():
                     arret = True
@@ -977,7 +983,7 @@ def main(argv=None):
                 etat["dernier_lot"] = datetime.fromtimestamp(limite).isoformat(timespec="seconds")
             batch_state.save_state(fichier_etat, etat)
             faits = sum(1 for n in choisis if etat["replays"].get(n, {}).get("statut") == "fait")
-            log(f"Lot terminé en {(datetime.now() - debut).seconds / 60:.0f} min : "
+            log(f"Lot terminé en {duree_min(debut, datetime.now()):.0f} min : "
                 f"{faits}/{len(choisis)} replay(s) traités.")
             if a.eteindre and choisis:
                 eteindre()

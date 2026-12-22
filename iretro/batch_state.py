@@ -15,15 +15,20 @@ sans iRacing.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import sys
+import tempfile
 import time
+from contextlib import contextmanager
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 
 from .config import config
 from .filet import pid_vivant
-from .formats import BATCH_STATE
+from .formats import BATCH_STATE, REPLAY_ARCHIVE, FormatError
 
 # Résultat d'une étape (`etapes` de chaque replay)
 OK, FAILED, SKIPPED, MISSING = "ok", "echec", "ignoree", "module absent"
@@ -33,6 +38,7 @@ RUNNING, DONE, RETRY, ABANDONED = "en_cours", "fait", "echec", "abandonne"
 PROGRESS_STEPS = ("archive", "capture", "compression", "extraction", "analyse", "telemetrie")
 
 LOCK_NAME = "lot.verrou"
+GUARD_NAME = "iretro-lot.garde"   # dans le dossier temporaire, voir _guard
 STOP_NAME = "arret.demande"
 LOCK_STALE_S = 12 * 3600
 
@@ -103,6 +109,70 @@ def select(replays: list[tuple[str, float]], state: dict, since_ts: float, tries
     return chosen
 
 
+# iRacing réutilise ses noms de fichiers (« rf_1600_oulton_park.rpy » revient dès que l'ancien est
+# effacé) : un nom ne suffit pas à dire qu'une course est déjà analysée.
+def identify(files: list[Path], state: dict, root: str | Path) -> dict[str, Path]:
+    """Le nom de course de chaque replay : {nom de course: fichier}. C'est le nom du fichier, sauf si une
+    autre course l'a déjà pris : il reçoit alors la date du fichier (« circuit-20261221-203000.rpy »,
+    comme sa copie dans les archives). Ce nom sert de clé dans l'état du lot et de dossier de course."""
+    named = {}
+    for f in files:
+        try:
+            stat = f.stat()
+        except OSError:           # effacé par iRacing entre-temps
+            continue
+        dated = dated_name(f.name, stat.st_mtime)
+        if dated in state["replays"] or _other_race(f, stat, Path(root)):
+            named[dated] = f
+        else:
+            named[f.name] = f
+    return named
+
+
+def dated_name(name: str, mtime: float) -> str:
+    p = Path(name)
+    return f"{p.stem}-{datetime.fromtimestamp(mtime):%Y%m%d-%H%M%S}{p.suffix}"
+
+
+def _other_race(f: Path, stat: os.stat_result, root: Path) -> bool:
+    """La course déjà analysée sous ce nom vient-elle d'un autre replay ? D'après son replay.json : la
+    taille, puis la date de la copie archivée (elle garde celle de l'original), et l'empreinte du contenu
+    seulement si les deux ne suffisent pas. Sans replay.json (jamais archivée), rien ne dit le contraire."""
+    try:
+        known = REPLAY_ARCHIVE.read(root / "courses" / f.stem)
+    except FormatError:
+        return False
+    if not known or not known.get("taille") or not known.get("sha256"):
+        return False
+    if known["taille"] != stat.st_size:
+        return True
+    try:
+        if abs((root / known["replay_archive"]).stat().st_mtime - stat.st_mtime) <= 2:
+            return False
+    except (OSError, KeyError, TypeError):
+        pass
+    try:
+        return _known_fingerprint(str(f), stat.st_size, stat.st_mtime_ns) != known["sha256"]
+    except OSError:
+        return False
+
+
+def fingerprint(path: str | Path) -> str:
+    """Empreinte (sha256) du contenu d'un fichier."""
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while block := f.read(8 << 20):
+            h.update(block)
+    return h.hexdigest()
+
+
+@lru_cache(maxsize=64)
+def _known_fingerprint(path: str, size: int, mtime_ns: int) -> str:
+    """La même, gardée tant que ni la taille ni la date du fichier ne changent : la page Analyses
+    redemande la liste souvent, et un replay pèse des centaines de Mo."""
+    return fingerprint(path)
+
+
 def will_retry(entry: dict) -> bool:
     """Une course ratée sera retentée à la prochaine analyse."""
     return entry.get("statut") == RETRY and entry.get("essais", 0) < max_tries()
@@ -146,15 +216,47 @@ class Lock:
         self.replays = list(replays or [])
 
     def __enter__(self):
-        if read_lock(self.f) is not None:
-            raise SystemExit(f"Un lot tourne déjà (verrou {self.f}).")
-        doc = {"pid": os.getpid(), "started": datetime.now().isoformat(timespec="seconds"), "replays": self.replays}
         self.f.parent.mkdir(parents=True, exist_ok=True)
-        self.f.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+        with _guard(self.f):      # vérifier et poser d'un seul tenant : deux lots lancés ensemble ne passent pas tous les deux
+            if read_lock(self.f) is not None:
+                raise SystemExit(f"Un lot tourne déjà (verrou {self.f}).")
+            self.text = json.dumps({"pid": os.getpid(), "started": datetime.now().isoformat(timespec="microseconds"),
+                                    "replays": self.replays}, ensure_ascii=False)
+            self.f.write_text(self.text, encoding="utf-8")
         return self
 
     def __exit__(self, *exc):
-        self.f.unlink(missing_ok=True)
+        # Seulement le sien : pris pour abandonné (PC en veille plus de 12 h), il a pu être remplacé.
+        try:
+            if self.f.read_text(encoding="utf-8") == self.text:
+                self.f.unlink()
+        except FileNotFoundError:
+            pass
+
+
+@contextmanager
+def _guard(lock: Path):
+    """Un seul programme à la fois entre ici, le temps de poser le verrou. C'est un verrou du système
+    sur un fichier vide : Windows et Linux le lèvent d'eux-mêmes si le programme meurt, il n'y a donc jamais
+    de garde abandonnée à deviner. Le fichier reste (le supprimer rouvrirait la course), dans le dossier
+    temporaire et pas à côté du verrou : le dossier des données peut être déplacé ou vidé."""
+    with (Path(tempfile.gettempdir()) / GUARD_NAME).open("a+b") as f:
+        if sys.platform == "win32":
+            import msvcrt
+            f.seek(0)
+            try:
+                msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)      # insiste 10 s
+            except OSError:
+                raise SystemExit(f"Un autre lot démarre déjà (verrou {lock}).") from None
+            try:
+                yield
+            finally:
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX)      # levé à la fermeture du fichier
+            yield
 
 
 def touch_lock(where: str | Path) -> None:
@@ -178,4 +280,4 @@ def _lock_path(where: str | Path) -> Path:
 
 __all__ = ["OK", "FAILED", "SKIPPED", "MISSING", "RUNNING", "DONE", "RETRY", "ABANDONED", "PROGRESS_STEPS",
            "LOCK_NAME", "STOP_NAME", "LOCK_STALE_S", "max_tries", "empty_state", "load_state", "save_state",
-           "reset_entries", "start_of_day", "since", "select", "will_retry", "read_lock", "Lock", "touch_lock", "stop_file"]
+           "reset_entries", "start_of_day", "since", "select", "identify", "dated_name", "fingerprint", "will_retry", "read_lock", "Lock", "touch_lock", "stop_file"]
