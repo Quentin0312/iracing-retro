@@ -29,6 +29,7 @@ import copy
 import gzip
 import json
 import os
+import random
 import re
 import time
 import uuid
@@ -72,9 +73,12 @@ def dumps(obj, compact: bool = False) -> bytes:
     return json.dumps(json_safe(obj), ensure_ascii=False, **kw).encode("utf-8")
 
 
-# Attentes entre deux tentatives de remplacement (environ 1,5 s en tout). Sous Windows, il est
-# refusé tant qu'un autre programme tient le fichier ouvert (l'appli relit l'état du lot, antivirus).
-REPLACE_DELAYS_S = (0.02, 0.05, 0.1, 0.2, 0.4, 0.8)
+# Sous Windows, un remplacement est refusé pendant qu'un autre programme lit ou remplace le même
+# fichier. Cela dure quelques millisecondes : on réessaie souvent, à intervalles courts et tirés au
+# hasard. Peu d'essais de plus en plus espacés ne suffisent pas : chacun peut retomber sur l'écriture
+# d'un autre (mesuré en CI : jusqu'à un essai sur quatre refusé, sept refus de suite déjà vus).
+RETRY_FOR_S = 10.0
+RETRY_PAUSE_S = 0.05         # au plus, entre deux essais
 STALE_PART_S = 3600          # un provisoire plus vieux que ça vient d'une écriture morte
 
 
@@ -83,13 +87,15 @@ _PART_NAME = re.compile(r".+\.[0-9a-f]{12}\.part")     # nom donné par write_by
 
 def replace_file(src: str | Path, dst: str | Path) -> None:
     """os.replace, retenté tant que Windows le refuse parce qu'un des fichiers est ouvert ailleurs."""
-    for delay in REPLACE_DELAYS_S:
+    deadline = time.monotonic() + RETRY_FOR_S
+    while True:
         try:
             os.replace(src, dst)
             return
         except PermissionError:
-            time.sleep(delay)
-    os.replace(src, dst)               # dernier essai : son erreur remonte
+            if time.monotonic() >= deadline:
+                raise
+        time.sleep(random.uniform(0.001, RETRY_PAUSE_S))
 
 
 def write_bytes_atomic(path: str | Path, data: bytes) -> Path:

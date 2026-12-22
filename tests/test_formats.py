@@ -170,7 +170,7 @@ def test_ecritures_simultanees_du_meme_fichier(tmp_path):
 
 def test_ecriture_reessaie_tant_que_le_fichier_est_tenu_ouvert(tmp_path, monkeypatch):
     """Sous Windows, le remplacement est refusé pendant qu'un autre programme lit le fichier."""
-    vrai, refus = os.replace, [3]
+    vrai, refus = os.replace, [20]
 
     def replace(src, dst):
         if refus[0]:
@@ -179,11 +179,12 @@ def test_ecriture_reessaie_tant_que_le_fichier_est_tenu_ouvert(tmp_path, monkeyp
         vrai(src, dst)
 
     monkeypatch.setattr(core.os, "replace", replace)
-    monkeypatch.setattr(core, "REPLACE_DELAYS_S", (0, 0, 0))
+    monkeypatch.setattr(core, "RETRY_PAUSE_S", 0.001)
     cible = tmp_path / "state.json"
     write_json(cible, {"a": 1})
     assert json.loads(cible.read_text(encoding="utf-8")) == {"a": 1}
-    refus[0] = 99                                    # toujours refusé : l'erreur remonte
+    refus[0] = 10**9                                 # toujours refusé : l'erreur remonte
+    monkeypatch.setattr(core, "RETRY_FOR_S", 0.05)
     with pytest.raises(PermissionError):
         write_json(cible, {"a": 2})
     assert json.loads(cible.read_text(encoding="utf-8")) == {"a": 1}
