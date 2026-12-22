@@ -3,10 +3,12 @@ name: Captures de référence de l'appli
 # Les captures de référence des tests visuels (app/tests/visual/__screenshots__/) sont produites ici,
 # sur la machine qui les compare ensuite : le rendu du texte change d'une machine à l'autre.
 # Pour les régénérer après un changement visuel voulu : poser l'étiquette « maj-captures » sur la PR.
-# Ou, mieux, avant d'ouvrir la PR : lancer ce workflow sur la branche (workflow_dispatch), la PR est alors
-# verte du premier coup.
-# Le job committe les nouvelles captures sur la branche (le diff des images se regarde dans la PR),
-# retire l'étiquette et relance les tests sur ce commit.
+# Ou, mieux, avant d'ouvrir la PR : lancer ce workflow sur la branche (workflow_dispatch). L'ouverture de la
+# PR lance alors les tests sur le commit des captures, et elle peut être fusionnée dès qu'ils sont verts.
+# Le job committe les nouvelles captures sur la branche (le diff des images se regarde dans la PR).
+# Sur une PR ouverte (étiquette), il retire l'étiquette et relance les tests sur ce commit ; mais GitHub ne
+# compte pas ces tests-là pour la fusion (« 6 of 6 required status checks are expected », PR 51) : il faut
+# encore un vrai commit ensuite.
 
 on:
   pull_request:
@@ -69,14 +71,17 @@ jobs:
           if git diff --cached --quiet; then
             echo "Captures déjà à jour."
           else
-            # [skip ci] : sans cela GitHub crée, pour ce commit du robot, une série « Tests » qui attend
-            # une approbation et reste en échec ou en attente sur la PR ; les tests sont lancés ci-dessous.
-            git commit -m "Appli : captures de référence régénérées par la CI [skip ci]"
+            # Sur une PR ouverte, [skip ci] : sans cela GitHub crée, pour ce commit du robot, une série
+            # « Tests » qui attend une approbation ; les tests sont lancés ci-dessous. Avant la PR, surtout
+            # pas de [skip ci] : il empêcherait les tests de se lancer à son ouverture.
+            SKIP=""
+            if [ "$GITHUB_EVENT_NAME" = pull_request ]; then SKIP=" [skip ci]"; fi
+            git commit -m "Appli : captures de référence régénérées par la CI$SKIP"
             # Un fil a pu pousser pendant que les captures se faisaient : reprendre ses commits d'abord.
             git pull --rebase origin "$BRANCH"
             git push origin "HEAD:$BRANCH"
-            # Un push fait par la CI ne relance pas les tests tout seul : on les lance sur ce commit.
-            gh workflow run tests.yml --ref "$BRANCH"
+            # Un push fait par la CI ne relance pas les tests tout seul : sur une PR ouverte, on les lance.
+            if [ "$GITHUB_EVENT_NAME" = pull_request ]; then gh workflow run tests.yml --ref "$BRANCH"; fi
           fi
 
       - name: Retirer l'étiquette

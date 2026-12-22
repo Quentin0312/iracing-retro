@@ -3,6 +3,7 @@
   width: 100%;
   height: auto;
   max-height: 360px;
+  overflow: visible; /* les pointes des flèches du vent peuvent dépasser un peu du cadre du tracé */
 }
 
 .map[data-size='large'] {
@@ -25,11 +26,28 @@
 }
 
 .sectorLabel {
+  paint-order: stroke;
+  stroke: var(--color-surface);
+  stroke-width: 8;
+  stroke-linejoin: round;
   fill: var(--color-text-secondary);
   font-family: var(--font-sans);
   font-size: var(--font-size-sm);
   text-anchor: middle;
   dominant-baseline: middle;
+}
+
+/* Le vent, sous la piste ; un liseré de la couleur du fond détache la piste et les libellés des flèches. */
+.wind {
+  color: var(--color-wind);
+}
+
+.halo {
+  fill: none;
+  stroke: var(--color-surface);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
 }
 
 .startLine {

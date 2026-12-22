@@ -73,7 +73,7 @@ import {
 type VideoMode = 'summary' | 'full';
 
 const WEATHER_INFO =
-  'Températures : moyenne pendant la course (pour l’air, à défaut la valeur annoncée). Vent : celui qu’iRacing annonce pour la course ; la flèche montre où il va, le nord en haut comme sur la carte.';
+  'Températures : moyenne pendant la course (pour l’air, à défaut la valeur annoncée). Vent : celui qu’iRacing annonce pour la course ; les flèches sur la carte montrent où il va.';
 
 const VIDEO_MODES = [
   { id: 'summary', label: 'Résumé' },
@@ -499,6 +499,7 @@ function RaceView({
                     points={race.map.points}
                     sectors={race.map.sectors}
                     cars={cars}
+                    {...(race.weather?.wind_from_deg != null ? { windFromDeg: race.weather.wind_from_deg } : {})}
                     label={`Carte du circuit${state?.position != null ? `, ma voiture en ${formatPosition(state.position)}` : ''}`}
                   />
                 ) : (

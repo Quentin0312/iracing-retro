@@ -165,6 +165,8 @@ Bataille avec Peter Harding, tour 6
 sam. 19 déc., 17 h 12
 Voir le moment
 Mes chronos, course par course
+19–21°
+18–19°
 Meilleur tour
 Tour moyen
 min:s
@@ -179,30 +181,15 @@ min:s
 6
 7
 8
-7 km/h
-19°
-19°
-12 km/h
-20°
-18°
-29 km/h
-20°
-19°
-22 km/h
-21°
-19°
-16 km/h
-21°
-19°
-9 km/h
-20°
-19°
-25 km/h
-20°
-19°
-14 km/h
-19°
-18°
+km/h
+7
+12
+29
+22
+16
+9
+25
+14
 1:47.05
 1:45.23
 1:46.09

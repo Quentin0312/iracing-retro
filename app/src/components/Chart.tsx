@@ -98,20 +98,22 @@ export interface ChartReference {
   label: string;
 }
 
-/** Une donnée sous une graduation : icône, valeur avec son unité, et sa couleur. */
-export interface ChartXNoteItem {
+/** Une rangée de valeurs sous les graduations (le vent de chaque course) : l'icône et l'unité une seule fois, à gauche. */
+export interface ChartXRow {
   icon: IconName;
-  tone: 'wind' | 'track' | 'air' | 'rain';
-  text: string;
-  /** Direction d'une flèche avant la valeur, en degrés depuis le haut, sens horaire (le vent sur une carte). */
-  arrowDeg?: number;
+  tone: 'wind' | 'rain';
+  unit?: string;
+  values: readonly {
+    x: number;
+    text: string;
+    /** Une flèche au-dessus de la valeur : sa direction (degrés depuis le haut, sens horaire) et sa force, de 0 à 1. */
+    arrow?: { deg: number; strength: number };
+  }[];
 }
 
-/** Contexte d'une abscisse entière (la météo d'une course), écrit sous sa graduation, une donnée par ligne. */
+/** Le texte complet d'une abscisse, seulement au survol et pour les lecteurs d'écran. */
 export interface ChartXNote {
   x: number;
-  items: readonly ChartXNoteItem[];
-  /** Le texte complet, seulement au survol et pour les lecteurs d'écran. */
   description: string;
 }
 
@@ -140,6 +142,7 @@ export interface ChartProps {
   showValues?: boolean;
   /** Avec `showValues`, l'infobulle ne répète pas les valeurs : elle dit seulement ce que le graphique ne montre pas (quelle course, quand). */
   describeX?: (x: number) => string | undefined;
+  xRows?: readonly ChartXRow[];
   xNotes?: readonly ChartXNote[];
 }
 
@@ -154,10 +157,18 @@ const BAND_HALF = 8; // demi-longueur du trait d'une bande, en pixels
 const MARK_STEP = 15; // écart entre deux repères empilés au-dessus ou au-dessous d'un point
 const LABEL_LINE = 14; // hauteur d'une ligne de texte d'un repère
 const VALUE_ROOM = 18; // place gardée au-dessus et au-dessous du tracé pour les valeurs écrites sur les points
-const NOTE_LINE = 20; // hauteur d'une donnée écrite sous les graduations
-const NOTE_ICON = 16;
-const NOTE_ARROW = 18; // place de la flèche entre l'icône et la valeur
-const NOTE_CHAR_WIDTH = 6.4; // chasse moyenne en --font-size-sm
+const ROW_LINE = 20; // hauteur d'une rangée de valeurs sous les graduations
+const ROW_ARROW = 46; // place des flèches au-dessus des valeurs
+const ROW_ICON = 20;
+
+/** Une flèche vers le haut, centrée : plus la force est grande, plus elle est longue et épaisse. */
+function strengthArrow(strength: number): string {
+  const half = 9 + 16.8 * strength;
+  const stem = 1.2 + 2.2 * strength;
+  const head = 4 + 4.8 * strength;
+  const neck = -half + head * 1.6;
+  return `M0 ${-half}L${head} ${neck}H${stem}V${half}H${-stem}V${neck}H${-head}Z`;
+}
 
 function MarkShape({ mark, cx, cy }: { mark: ChartMark; cx: number; cy: number }) {
   const r = 6;
@@ -215,6 +226,7 @@ export function Chart({
   marks = [],
   showValues = false,
   describeX,
+  xRows = [],
   xNotes = [],
 }: ChartProps) {
   const titleId = useId();
@@ -326,7 +338,8 @@ export function Chart({
         };
   // L'infobulle se range du côté opposé au point survolé, pour ne pas cacher ses voisins.
   const tooltipOnLeft = active !== null && px(active.x) > marginLeft + plotWidth / 2;
-  const noteRoom = xNotes.length > 0 ? Math.max(...xNotes.map((note) => note.items.length)) * NOTE_LINE + 6 : 0;
+  const rowHeights = xRows.map((row) => ROW_LINE + (row.values.some((value) => value.arrow) ? ROW_ARROW : 0));
+  const noteRoom = rowHeights.reduce((sum, height) => sum + height, 0);
   const svgHeight = bottom + MARGIN.bottom + noteRoom + (x.kind === 'number' && !x.hideLabel ? 18 : 0);
 
   // Une bande est un trait court collé à son point, au-dessus ou au-dessous : elle appartient à son
@@ -493,35 +506,32 @@ export function Chart({
               </text>
             )}
             {hasData &&
-              xNotes.map((note) => (
-                <g key={note.x} className={styles.xNote}>
-                  <title>{note.description}</title>
-                  {note.items.map((item, line) => {
-                    const textWidth = item.text.length * NOTE_CHAR_WIDTH;
-                    const width = NOTE_ICON + 4 + textWidth + (item.arrowDeg === undefined ? 0 : NOTE_ARROW);
-                    const left = px(note.x) - width / 2;
-                    const middle = bottom + MARGIN.bottom + 6 + line * NOTE_LINE;
-                    return (
-                      <g key={item.tone} data-tone={item.tone}>
-                        <svg className={styles.xNoteIcon} x={left} y={middle - NOTE_ICON / 2} width={NOTE_ICON} height={NOTE_ICON} viewBox="0 0 24 24">
-                          {iconShape(item.icon)}
-                        </svg>
-                        {/* La flèche avant la valeur : ses deux écarts ne dépendent pas de la largeur du texte. */}
-                        {item.arrowDeg !== undefined && (
-                          <path
-                            className={styles.xNoteArrow}
-                            transform={`translate(${left + NOTE_ICON + 11} ${middle}) rotate(${item.arrowDeg})`}
-                            d="M0 -7L6 1H2V7H-2V1H-6Z"
-                          />
-                        )}
-                        <text x={left + NOTE_ICON + 4 + (item.arrowDeg === undefined ? 0 : NOTE_ARROW)} y={middle + 4}>
-                          {item.text}
+              xRows.map((row, i) => {
+                const rowTop = bottom + MARGIN.bottom + rowHeights.slice(0, i).reduce((sum, height) => sum + height, 0);
+                const hasArrows = row.values.some((value) => value.arrow);
+                const baseline = rowTop + (hasArrows ? ROW_ARROW : 0) + 16;
+                return (
+                  <g key={row.tone} className={styles.xRow} data-tone={row.tone}>
+                    <svg className={styles.xRowIcon} x={marginLeft - 34} y={hasArrows ? rowTop + 14 : baseline - 14} width={ROW_ICON} height={ROW_ICON} viewBox="0 0 24 24">
+                      {iconShape(row.icon)}
+                    </svg>
+                    {row.unit && (
+                      <text x={marginLeft - 10} y={baseline} textAnchor="end">
+                        {row.unit}
+                      </text>
+                    )}
+                    {row.values.map((value) => (
+                      <g key={value.x}>
+                        <title>{xNotes.find((note) => note.x === value.x)?.description}</title>
+                        {value.arrow && <path transform={`translate(${px(value.x)} ${rowTop + 24}) rotate(${value.arrow.deg})`} d={strengthArrow(value.arrow.strength)} />}
+                        <text x={px(value.x)} y={baseline} textAnchor="middle">
+                          {value.text}
                         </text>
                       </g>
-                    );
-                  })}
-                </g>
-              ))}
+                    ))}
+                  </g>
+                );
+              })}
             {hasData &&
               references.map((reference) => (
                 <line
