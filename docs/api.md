@@ -41,7 +41,9 @@ Les `POST` ne viennent que de l'appli : contenu `application/json`, adresse de l
 et origine locale (ou fichier, pour Electron), sinon 403. Le serveur ne lance jamais iRacing lui-même : il démarre
 `python -m iretro.lot` (verrou, journal et état du lot du soir).
 
-Une erreur répond `{"error": "…"}` avec son code HTTP.
+Une erreur répond `{"error": "…"}` avec son code HTTP. Une panne imprévue (données d'une course
+abîmées) répond 500 de la même façon, détail dans le journal du serveur : l'appli dit que les données ne se
+lisent pas, et ne croit pas le serveur arrêté.
 
 ## Vue « Une course » (`iretro.race-view`)
 
