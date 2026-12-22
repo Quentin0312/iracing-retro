@@ -47,7 +47,7 @@ from pathlib import Path
 
 from .config import config
 from .common import DATA_DIR
-from .filet import lancer_gardien, pid_vivant, runonce
+from .filet import lancer_gardien, pid_vivant, reparer_runonce, runonce
 
 SIM_EXE = "iRacingSim64DX11.exe"
 # Noms des sorties virtuelles reconnues, par ordre de préférence. IRETRO_SORTIE_SON
@@ -329,6 +329,14 @@ def restaurer(say=print) -> bool:
     say("Son : le réglage d'iRacing sera remis dès son prochain lancement (gardien actif).")
     lancer_gardien("son_capture", ["--attendre"], say)
     return False
+
+
+def reparer_filet(say=print) -> None:
+    """Entrée RunOnce du son laissée par une chaîne tuée net, dont le script a disparu : reposée si
+    le réglage d'iRacing reste à remettre, retirée sinon (iretro.filet.reparer_runonce)."""
+    fait = reparer_runonce(RUNONCE_NOM, "son_capture", ["--remettre"], doit_rendre(lire_etat()))
+    if fait:
+        say(f"Son : remise à l'ouverture de session {fait}.")
 
 
 def sessions_par_sortie(duree_s: float = 3.0) -> list[tuple[str, str, float]]:
