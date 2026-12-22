@@ -60,6 +60,10 @@
 # Images par seconde de la capture native : 60 ou 30.
 # images_par_s = 60
 
+# Résolution filmée, avec un écran virtuel : 1080, 1440 ou 2160 (4K). L'écran virtuel doit
+# proposer cette taille (vdd_settings.xml, voir README) ; sinon il garde la sienne.
+# resolution = 1080
+
 # Caméra de la course entière (une caméra qui suit ma voiture, jamais TV).
 # camera_course = 'Chase'
 

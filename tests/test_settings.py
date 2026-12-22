@@ -79,7 +79,7 @@ def test_fichier_ecrit_autrement_a_la_main_jamais_abime(root):
 # ---------------------------------------------------------------- la vue et l'enregistrement
 def test_vue_par_defaut(root):
     view = valid(settings_view.build(root))
-    assert view["values"] == {"frame_rate": 60, "sound": "virtual", "max_tries": 3, "max_race_hours": 4.0,
+    assert view["values"] == {"frame_rate": 60, "resolution": 1080, "sound": "virtual", "max_tries": 3, "max_race_hours": 4.0,
                               "max_wait_hours": 2.0, "min_free_gb": 30.0, "video_lead_s": 5.0}
     assert view["data"] == {"path": str(root), "locked": False}
     assert view["move"] is None and not view["analysis_running"]
@@ -88,6 +88,8 @@ def test_vue_par_defaut(root):
 
 def test_enregistrer_puis_revenir_au_dossier_trouve_tout_seul(root, tmp_path):
     settings_view.save(root, {"id": "sound", "value": "speakers"})
+    settings_view.save(root, {"id": "resolution", "value": 2160})
+    assert cf.config().capture.resolution == 2160
     settings_view.save(root, {"id": "max_race_hours", "value": 6})
     settings_view.save(root, {"id": "replays", "value": str(tmp_path)})
     cfg = cf.config()
@@ -112,7 +114,7 @@ def test_ffmpeg_avec_ffprobe_a_cote(root, tmp_path):
 
 
 @pytest.mark.parametrize("body", [
-    {"id": "frame_rate", "value": 50}, {"id": "frame_rate", "value": True}, {"id": "sound", "value": "casque"}, {"id": "sound", "value": []},
+    {"id": "frame_rate", "value": 50}, {"id": "resolution", "value": 720}, {"id": "frame_rate", "value": True}, {"id": "sound", "value": "casque"}, {"id": "sound", "value": []},
     {"id": "max_tries", "value": 0}, {"id": "max_tries", "value": 2.5}, {"id": "min_free_gb", "value": "30"}, {"id": "video_lead_s", "value": None},
     {"id": "replays", "value": "/n/existe/pas"}, {"id": "replays", "value": "relatif"}, {"id": "replays", "value": ""},
     {"id": "sorties", "value": "/tmp"}, {"id": "camera_course", "value": "TV1"}, {}])

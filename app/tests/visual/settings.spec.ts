@@ -53,6 +53,8 @@ test('un réglage s’applique dès qu’on le change', async ({ page }) => {
   await expect.poll(() => posts).toEqual([{ url: '/api/settings', body: { id: 'frame_rate', value: 30 } }]);
   await page.getByRole('combobox', { name: 'Son d’iRacing pendant le filmage' }).selectOption('speakers');
   await expect.poll(() => posts[1]?.body).toEqual({ id: 'sound', value: 'speakers' });
+  await page.getByRole('combobox', { name: 'Résolution' }).selectOption('4K');
+  await expect.poll(() => posts[2]?.body).toEqual({ id: 'resolution', value: 2160 });
 });
 
 test('dans l’appli, un dossier se choisit dans la fenêtre de Windows', async ({ page }) => {

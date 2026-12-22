@@ -23,7 +23,7 @@ export const PATH_LABELS: Record<PathSetting['id'], string> = {
 };
 export const PATH_ORDER = Object.keys(PATH_LABELS) as PathSetting['id'][];
 
-export type NumberSetting = 'frame_rate' | 'max_tries' | 'max_race_hours' | 'max_wait_hours' | 'min_free_gb' | 'video_lead_s';
+export type NumberSetting = 'frame_rate' | 'resolution' | 'max_tries' | 'max_race_hours' | 'max_wait_hours' | 'min_free_gb' | 'video_lead_s';
 
 const hours = (value: number): string => {
   const whole = Math.floor(value);
@@ -34,6 +34,7 @@ const hours = (value: number): string => {
 
 const NUMBERS: Record<NumberSetting, { choices: readonly number[]; label: (value: number) => string }> = {
   frame_rate: { choices: [60, 30], label: (v) => formatNumber(v) },
+  resolution: { choices: [1080, 1440, 2160], label: (v) => (v === 2160 ? '4K' : `${v}p`) },
   max_tries: { choices: [1, 2, 3, 4, 5], label: (v) => formatNumber(v) },
   max_race_hours: { choices: [1, 2, 3, 4, 6, 8, 12], label: hours },
   max_wait_hours: { choices: [0, 0.5, 1, 2, 3, 4, 6], label: (v) => (v === 0 ? 'ne pas attendre' : hours(v)) },

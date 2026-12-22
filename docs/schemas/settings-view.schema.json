@@ -138,6 +138,15 @@
             60
           ]
         },
+        "resolution": {
+          "type": "integer",
+          "description": "Hauteur filmée sur l'écran virtuel (2160 : 4K).",
+          "enum": [
+            1080,
+            1440,
+            2160
+          ]
+        },
         "sound": {
           "enum": [
             "virtual",
@@ -163,6 +172,7 @@
       },
       "required": [
         "frame_rate",
+        "resolution",
         "sound",
         "max_tries",
         "max_race_hours",

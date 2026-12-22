@@ -1,3 +1,6 @@
+import ctypes
+from dataclasses import replace
+
 import pytest
 
 from iretro import ecran_capture as ec
@@ -55,7 +58,7 @@ def test_reglages_capture():
     _, video = ec.reglages(VIRTUEL, images_par_s=30)[ec.APP_INI]
     assert video["videoFramerate"] == "1"
     _, video = ec.reglages(Ecran(1280, 0, 2560, 1440, False))[ec.APP_INI]
-    assert "videoImgSize" not in video                             # taille inconnue : on n'y touche pas
+    assert video["videoImgSize"] == "0"                            # au-dessus du 1080p : « auto »
 
 
 def test_appliquer_puis_restaurer(tmp_path, monkeypatch):
@@ -124,3 +127,98 @@ def test_rien_a_changer_sans_ecran_virtuel_si_la_capture_est_deja_active(tmp_pat
 def test_simulateur_deja_ouvert_rien_ne_change(monkeypatch):
     monkeypatch.setattr(ec, "appliquer", lambda *a, **k: (_ for _ in ()).throw(AssertionError))
     assert not ec.preparer("auto", sim_deja_ouvert=True, say=lambda m: None)
+
+
+# ---------------------------------------------------------------- résolution de l'écran virtuel
+PILOTE = replace(VIRTUEL, virtuel=True)
+MODES = [(1920, 1080, 60), (2560, 1440, 60), (2560, 1440, 144), (3840, 2160, 30)]
+
+
+@pytest.fixture()
+def windows(monkeypatch):
+    """Un faux Windows : l'écran virtuel change vraiment de taille, et revient à la sienne avec None."""
+    etat = {"ecran": PILOTE, "modes": MODES, "refus": False, "appels": []}
+
+    def changer(nom, mode):
+        etat["appels"].append((nom, mode))
+        if etat["refus"]:
+            return False
+        w, h, _ = mode or (1920, 1080, 60)
+        etat["ecran"] = replace(etat["ecran"], largeur=w, hauteur=h)
+        return True
+    monkeypatch.setattr(ec, "changer_mode", changer)
+    monkeypatch.setattr(ec, "lister_modes", lambda nom: etat["modes"])
+    return etat
+
+
+def test_structure_de_windows():
+    assert ctypes.sizeof(ec.DEVMODEW) == 220 and ec.DEVMODEW.dmPelsWidth.offset == 172
+
+
+def test_choix_du_mode():
+    assert ec.choisir_mode(MODES, 1440) == (2560, 1440, 60)
+    assert ec.choisir_mode(MODES, 2160) == (3840, 2160, 30)
+    assert ec.choisir_mode([(1920, 1440, 60)], 1440) is None        # pas du 16/9
+
+
+def filmer_en(tmp_path, monkeypatch, windows, resolution):
+    ir = iracing(tmp_path, monkeypatch, COUPEE, [])
+    monkeypatch.setattr(ec, "lister_ecrans", lambda: [PRINCIPAL, windows["ecran"]])
+    messages = []
+    assert ec.preparer("auto", say=messages.append, resolution=resolution)
+    return ir, " ".join(messages)
+
+
+@pytest.mark.parametrize("resolution, taille", [(1440, (2560, 1440)), (2160, (3840, 2160))])
+def test_ecran_virtuel_mis_dans_la_resolution_puis_remis(tmp_path, monkeypatch, windows, resolution, taille):
+    ir, _ = filmer_en(tmp_path, monkeypatch, windows, resolution)
+    rendu, app = (ir / ec.RENDERER_INI).read_text(), (ir / ec.APP_INI).read_text()
+    assert f"windowedWidth={taille[0]}" in rendu and f"windowedHeight={taille[1]}" in rendu and "videoImgSize=0" in app
+    assert (windows["ecran"].largeur, windows["ecran"].hauteur) == taille
+    assert ec.restaurer(ir, say=lambda m: None)
+    assert windows["ecran"] == PILOTE and (ir / ec.APP_INI).read_bytes() == COUPEE
+    assert not ec.restaurer(ir, say=lambda m: None) and len(windows["appels"]) == 2
+
+
+def test_1080p_par_defaut_ne_touche_pas_a_l_ecran(tmp_path, monkeypatch, windows):
+    ir, _ = filmer_en(tmp_path, monkeypatch, windows, None)
+    assert "videoImgSize=1" in (ir / ec.APP_INI).read_text()
+    ec.restaurer(ir, say=lambda m: None)
+    assert windows["appels"] == []
+
+
+@pytest.mark.parametrize("cas, message", [("absent", "vdd_settings.xml"), ("refus", "n'a pas pu passer"), ("physique", "pas virtuel")])
+def test_resolution_impossible_l_ecran_reste_tel_quel(tmp_path, monkeypatch, windows, cas, message):
+    if cas == "absent":
+        windows["modes"] = MODES[:1]
+    elif cas == "refus":
+        windows["refus"] = True
+    else:
+        windows["ecran"] = VIRTUEL
+    ir, dit = filmer_en(tmp_path, monkeypatch, windows, 1440)
+    assert message in dit and "windowedWidth=1920" in (ir / ec.RENDERER_INI).read_text()
+    windows["appels"].clear()
+    ec.restaurer(ir, say=lambda m: None)
+    assert windows["appels"] == []
+
+
+def test_traitement_interrompu_l_ecran_est_remis_au_suivant(tmp_path, monkeypatch, windows):
+    ir, _ = filmer_en(tmp_path, monkeypatch, windows, 2160)
+    assert ec.preparer("auto", say=lambda m: None, resolution=1080)
+    assert windows["ecran"] == PILOTE and "windowedWidth=1920" in (ir / ec.RENDERER_INI).read_text()
+
+
+def test_sans_fichiers_d_iracing_l_ecran_est_remis_tout_de_suite(tmp_path, monkeypatch, windows):
+    ir = iracing(tmp_path, monkeypatch, COUPEE, [])
+    monkeypatch.setattr(ec, "lister_ecrans", lambda: [PRINCIPAL, windows["ecran"]])
+    (ir / ec.APP_INI).unlink()
+    assert not ec.preparer("auto", say=lambda m: None, resolution=1440)
+    assert windows["ecran"] == PILOTE
+
+
+@pytest.mark.windows
+def test_ecrans_et_modes_lus_sous_windows():
+    ecrans = ec.lister_ecrans()
+    for e in ecrans:
+        assert (e.largeur > 0) and all(w > 0 and h > 0 for w, h, _ in ec.lister_modes(e.nom))
+    assert not ec.changer_mode(r"\\.\DISPLAY_ABSENT", None)

@@ -14,10 +14,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import batch_state
-from .config import Config, ErreurConfig, config, write_setting
+from .config import RESOLUTIONS, Config, ErreurConfig, config, write_setting
 
 FORMAT = "iretro.settings-view"
-VERSION = "1.0"
+VERSION = "1.1"
 
 
 class SettingError(Exception):
@@ -56,6 +56,7 @@ PATHS = {
 }
 VALUES = {
     "frame_rate": ValueSetting("capture", "images_par_s", choices={60: 60, 30: 30}),
+    "resolution": ValueSetting("capture", "resolution", choices={h: h for h in RESOLUTIONS}),
     "sound": ValueSetting("capture", "son", choices={"virtual": "virtuel", "speakers": "enceintes"}),
     "max_tries": ValueSetting("lot", "max_essais", 1, 20, integer=True),
     "max_race_hours": ValueSetting("lot", "duree_max_course_h", 0.5, 24),
