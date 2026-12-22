@@ -9,7 +9,8 @@ de l'analyse de performance (`iretro.perf`). Écrit dans le dossier de la course
                        le .ibt d'origine peut disparaître) ;
   pilotage.json        chaque passage dans chaque virage avec ses indicateurs
                        (point de freinage, pression, vitesse mini, remise des
-                       gaz...) et, par virage, mon meilleur passage comparé au pire.
+                       gaz...), par virage mon meilleur passage comparé au pire, et mes
+                       techniques de pilotage détectées, datées (`techniques`).
 
 Ne dépend pas d'iRacing ; bibliothèque standard seulement (PyYAML s'il est là) :
 tourne sous Windows et Linux. Formats (clés en anglais) : docs/format-telemetrie.md,
@@ -28,7 +29,7 @@ import time
 from pathlib import Path
 
 from ..formats import ANALYSE, COURSE, DECOUPAGE, DRIVING, video_sources, videos_covering
-from . import extraction, pilotage
+from . import extraction, pilotage, techniques
 from .comparaison import comparer as comparer_passages
 
 FORMAT, VERSION, FICHIER = DRIVING.name, DRIVING.version, DRIVING.filename
@@ -158,6 +159,7 @@ def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: 
              "apex_pct": x.get("apex_pct")} for x in virages]},
         "corners": resume,
         "passes": ps,
+        "techniques": techniques.detect(ch, longueur, tours, virages),
     }
 
 
@@ -169,6 +171,32 @@ def _mes_tours(manifeste: dict) -> list[dict]:
     return []
 
 
+def _extraire(manifeste: dict, dossier: Path, dossier_ibt: Path | None, garde: dict | None, ecrire: bool) -> dict:
+    """La télémétrie tirée des .ibt. `garde` : celle déjà extraite par une version plus ancienne, sans les
+    voies ajoutées depuis. C'est une donnée durable : elle n'est remplacée que si tous les .ibt d'où elle
+    vient sont encore là et lisibles, et rendue telle quelle sinon."""
+    fichiers = extraction.trouver(manifeste, dossier_ibt)
+    if garde and not {s["file"] for s in garde["sources"]} <= {f.name for f in fichiers}:
+        return garde
+    if not fichiers:
+        raise AucuneTelemetrie(f"aucun .ibt pour {dossier.name} dans {dossier_ibt or extraction.dossier_ibt_defaut()}")
+    try:
+        telem = extraction.extraire(fichiers, (manifeste.get("session") or {}).get("num_session_course"),
+                                    manifeste.get("id") or dossier.name)
+    except (OSError, ValueError):
+        if garde:
+            return garde
+        raise
+    lus = len(telem["channels"].get("t") or [])
+    if garde and lus < len(garde["channels"]["t"]):
+        return garde
+    if not lus:
+        raise AucuneTelemetrie(f"les .ibt de {dossier.name} ne contiennent pas la session de course")
+    if ecrire:
+        extraction.ecrire(dossier, telem)
+    return telem
+
+
 def analyser_dossier(dossier: Path, dossier_ibt: Path | None = None, racine: Path | None = None,
                      reextraire: bool = False, ecrire: bool = True) -> dict:
     """Rattache la télémétrie à la course, la découpe par virage et écrit
@@ -177,16 +205,8 @@ def analyser_dossier(dossier: Path, dossier_ibt: Path | None = None, racine: Pat
     racine = Path(racine) if racine else _racine_de(dossier)
     manifeste = COURSE.load(dossier)
     telem = None if reextraire else extraction.charger(dossier)
-    if telem is None:
-        fichiers = extraction.trouver(manifeste, dossier_ibt)
-        if not fichiers:
-            raise AucuneTelemetrie(f"aucun .ibt pour {dossier.name} dans {dossier_ibt or extraction.dossier_ibt_defaut()}")
-        telem = extraction.extraire(fichiers, (manifeste.get("session") or {}).get("num_session_course"),
-                                    manifeste.get("id") or dossier.name)
-        if not telem["channels"].get("t"):
-            raise AucuneTelemetrie(f"les .ibt de {dossier.name} ne contiennent pas la session de course")
-        if ecrire:
-            extraction.ecrire(dossier, telem)
+    if telem is None or not extraction.complete(telem):
+        telem = _extraire(manifeste, dossier, dossier_ibt, garde=telem, ecrire=ecrire)
     tours = _mes_tours(manifeste) or pilotage.tours_depuis_telemetrie(telem["channels"])
     longueur = (telem.get("track") or {}).get("length_m") or (manifeste.get("circuit") or {}).get("longueur_m")
     virages, info = virages_de(dossier, racine, (manifeste.get("circuit") or {}).get("id"), telem["channels"],
@@ -221,14 +241,16 @@ def charger(dossier: Path) -> dict | None:
 
 
 def a_jour(dossier: Path, racine: Path | None = None) -> bool:
-    """pilotage.json existe et est plus récent que tout ce dont il est tiré."""
+    """pilotage.json existe, à la version courante, et est plus récent que tout ce dont il est tiré."""
     dossier = Path(dossier)
     out = DRIVING.path(dossier)
     if not out.exists():
         return False
     t = out.stat().st_mtime
     entrees = [COURSE.path(dossier), extraction.TELEMETRY.path(dossier), ANALYSE.path(dossier)]
-    return all(not e.exists() or e.stat().st_mtime <= t for e in entrees)
+    if any(e.exists() and e.stat().st_mtime > t for e in entrees):
+        return False
+    return (charger(dossier) or {}).get("version") == DRIVING.version
 
 
 def comparer(dossier: Path, a: str, b: str) -> dict:
