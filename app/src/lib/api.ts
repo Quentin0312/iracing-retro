@@ -3,7 +3,7 @@
 // construite, l'interface est servie par lui, y compris dans la fenêtre de l'appli : même adresse,
 // donc des chemins relatifs.
 import { useEffect, useState } from 'react';
-import type { AnalysesViewDoc, IndexDoc, RaceViewDoc, SemaineDoc, WeekListDoc, WeekViewDoc } from '@/formats/generated';
+import type { AnalysesViewDoc, IndexDoc, RaceViewDoc, SemaineDoc, SettingsViewDoc, WeekListDoc, WeekViewDoc } from '@/formats/generated';
 
 /** Adresse d'une vidéo, d'après son chemin relatif à iRacingRetro/. */
 export function mediaUrl(path: string): string {
@@ -84,15 +84,22 @@ export function useAnalyses(): { resource: Resource<AnalysesViewDoc>; reload: ()
   return { resource: useResource<AnalysesViewDoc>('/api/analyses', token), reload: () => setToken((value) => value + 1) };
 }
 
-/** Une action de la page Analyses (lancer, arrêter, régler) ; répond le message du serveur en cas de refus. */
-export async function postAction(path: '/api/analyses/run' | '/api/analyses/stop' | '/api/analyses/settings' | '/api/analyses/reset', body: Record<string, unknown>): Promise<{ ok: true } | { ok: false; message: string }> {
+export type ActionPath =
+  | `/api/analyses/${'run' | 'stop' | 'settings' | 'reset'}`
+  | '/api/settings'
+  | `/api/settings/move${'' | '/check' | '/cancel'}`;
+
+export type ActionResult<T> = { ok: true; data: T } | { ok: false; message: string };
+
+/** Une action demandée au serveur (lancer, arrêter, régler, déplacer) ; répond son message en cas de refus. */
+export async function postAction<T = unknown>(path: ActionPath, body: Record<string, unknown>): Promise<ActionResult<T>> {
   try {
     const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    if (response.ok) return { ok: true };
+    if (response.ok) return { ok: true, data: (await response.json()) as T };
     const error = (await response.json().catch(() => null)) as { error?: string } | null;
     return { ok: false, message: error?.error ?? `réponse ${response.status}` };
-  } catch (error) {
-    return { ok: false, message: error instanceof Error ? error.message : String(error) };
+  } catch {
+    return { ok: false, message: 'L’appli ne répond pas : ferme-la et relance-la.' };
   }
 }
 
@@ -115,4 +122,25 @@ export function useWeeks(): Resource<WeekListDoc> {
 /** La vue « La semaine » d'une semaine. */
 export function useWeek(key: string | null): Resource<WeekView> {
   return useResource<WeekView>(key === null ? null : `/api/weeks/${encodeURIComponent(key)}`);
+}
+
+/** Quand la page Réglages redemande l'état : souvent pendant un déplacement (la barre avance), sinon comme Analyses. */
+const MOVE_REFRESH_MS = 1000;
+
+/** La vue « Réglages », et `reload()` après un changement. */
+export function useSettings(): { resource: Resource<SettingsViewDoc>; reload: () => void } {
+  const [token, setToken] = useState(0);
+  const resource = useResource<SettingsViewDoc>('/api/settings', token);
+  const moving = resource.status === 'ready' && resource.data.move !== null;
+  useEffect(() => {
+    const timer = window.setInterval(() => setToken((value) => value + 1), moving ? MOVE_REFRESH_MS : ANALYSES_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [moving]);
+  return { resource, reload: () => setToken((value) => value + 1) };
+}
+
+/** Le délai réglé avant l'événement cliqué (page Réglages) ; `undefined` tant qu'il n'est pas lu. */
+export function useVideoLead(): number | undefined {
+  const resource = useResource<SettingsViewDoc>('/api/settings');
+  return resource.status === 'ready' ? resource.data.values.video_lead_s : undefined;
 }

@@ -2,7 +2,8 @@
 
 L'interface (Electron ou navigateur) ne lit jamais `iRacingRetro/` elle-même : elle demande ses
 données au serveur local, qui les lit par `iretro.formats`. Il n'écoute que sur `127.0.0.1`,
-n'ouvre aucune fenêtre et ne modifie aucun fichier.
+n'ouvre aucune fenêtre et ne modifie aucun fichier de lui-même : seules les actions des pages
+Analyses et Réglages (les `POST` ci-dessous) écrivent.
 
 ```
 python -m iretro.server              # http://127.0.0.1:8765 (réglage [appli] port de config.toml)
@@ -24,6 +25,11 @@ En développement, `npm run dev` (dans `app/`) relaie `/api` et `/media` vers ce
 | `POST /api/analyses/stop` | Demande l'arrêt de l'analyse en cours (`{}`) : le lot interrompt proprement l'étape en cours (iRacing refermé, son et écran remis), remet la course comme avant (elle repart en attente, sans compter d'essai) et s'arrête sans éteindre le PC. 409 si rien ne tourne |
 | `POST /api/analyses/reset` | Supprime toutes les données de l'appli (`{"answer": "Hamilton"}` : la réponse tapée dans la fenêtre de confirmation, sans tenir compte de la casse ni des espaces ; 422 sinon). Efface `courses/` (sauf le verdict d'iRacing de chaque course, `iracing_laps.json`), `videos/`, `semaines/`, `circuits/` (découpage en virages, recalculé), `diagnostics/`, `logs/`, `traces/`, `demo/` et tout `lot/` sauf `analysis_settings.json` ; les courses déjà analysées reviennent dans « À analyser » (entrée neuve dans `lot/etat.json`, celles dont iRacing a encore le replay). **Gardés** : les réglages, `etat/` (réglages d'origine d'iRacing et du son, à remettre) les copies des replays (`replays/`) et le verdict d'iRacing (`courses/<course>/iracing_laps.json`, que l'appli ne sait pas retélécharger). Ne touche que ces dossiers connus, jamais le reste de la racine. Prend le verrou du lot le temps de la suppression ; ne lance rien. 409 si une analyse tourne ; 500 si un fichier ouvert ailleurs n'a pas pu être supprimé |
 | `POST /api/analyses/settings` | Règle l'analyse de chaque nuit (`{"nightly": true, "time": "00:00", "shutdown": false}`), la programme sous Windows, répond la vue à jour |
+| `GET /api/settings` | La vue « Réglages » (ci-dessous) |
+| `POST /api/settings` | Change un réglage dans `config.toml`, tout de suite (`{"id": "frame_rate", "value": 30}`), et répond la vue à jour. `id` : un de `values` ou de `paths` ; pour un chemin, `null` revient à celui trouvé tout seul. 422 avec la raison si la valeur est refusée, ou pendant une analyse (sauf `video_lead_s`) |
+| `POST /api/settings/move/check` | Vérifie un déplacement du dossier des données sans rien changer (`{"folder": "D:\\Courses"}`) : `{"target", "size_gb", "same_disk"}` ; 422 avec la raison (pas assez de place, dossier déjà rempli…) |
+| `POST /api/settings/move` | Lance le déplacement (même corps) ; l'avancement se lit dans la vue (`move`). 422 pendant une analyse. Tant qu'il dure, tout autre `POST` répond 409 |
+| `POST /api/settings/move/cancel` | Annule la copie en cours (`{}`) : la copie est effacée, l'ancien dossier sert toujours |
 | `GET /api/weeks` | Mes semaines de course (même circuit, même voiture), la plus récente d'abord : clé, circuit, voiture, catégorie, dates, nombre de courses. Schéma [week-list.schema.json](schemas/week-list.schema.json) |
 | `GET /api/weeks/<clé>` | La vue « La semaine » (ci-dessous) ; 404 si aucune course n'en fait partie, 422 si un fichier est d'une version illisible |
 | `GET /media/<chemin>` | Une vidéo (`.mp4`, `.mkv`, `.webm`, `.mov`), chemin relatif à `iRacingRetro/`. Lecture par morceaux (`Range`) : le lecteur avance directement à un instant |
@@ -66,6 +72,37 @@ Tous les temps sont en secondes de session, l'horloge de `course.json` et des vi
 | `winner` | Le vainqueur de ma classe (`null` si c'est moi ou si le classement est inconnu) : tour moyen, et chaque tour avec le même contexte de pression que les miens |
 
 Une vidéo absente du disque n'est pas listée.
+
+## Vue « Réglages » (`iretro.settings-view`)
+
+Calculée par `iretro/settings_view.py` à partir de `config.toml`. Schéma :
+[settings-view.schema.json](schemas/settings-view.schema.json), version **1.0**.
+
+| Champ | Contenu |
+|---|---|
+| `values` | `frame_rate`, `sound` (`virtual` : seulement dans la vidéo ; `speakers`), `max_tries`, `max_race_hours`, `max_wait_hours`, `min_free_gb`, `video_lead_s` (La semaine : la vidéo démarre ce temps avant l'événement cliqué) |
+| `paths` | Dossiers et programmes : `path` utilisé (`null` si introuvable), `exists`, `custom` (choisi par l'utilisateur), `locked` (imposé par une variable `IRETRO_*`) |
+| `data` | Le dossier des données ; `locked` quand le serveur en sert un autre que celui des réglages (`--dossier`) |
+| `move`, `move_error` | Le déplacement en cours (`phase` : `copy`, `check`, `finish` ; `progress` ; `can_cancel`), et pourquoi le dernier n'a pas abouti |
+| `analysis_running` | Une analyse tourne : seul `video_lead_s` se change |
+
+### Déplacer le dossier des données
+
+`iretro/data_move.py`. Les données vont toujours dans un `iRacingRetro` à elles, créé dans le dossier
+choisi. Même disque : un renommage. Autre disque : place vérifiée (1 Go de marge), copie, relecture de
+chaque fichier copié (empreinte), changement du réglage `[dossiers] sorties`, puis seulement suppression
+de l'ancien dossier. Le verrou du lot est tenu pendant ce temps : aucune analyse ne démarre.
+
+Coupé en route (appli fermée, courant), le serveur termine ou annule au démarrage suivant, d'après la
+note `deplacement.json` posée à côté de `config.toml` ; `tests/test_data_move.py` coupe le processus à
+chaque opération sur les fichiers. Un second serveur lancé pendant une copie n'y touche pas : le
+processus qui déplace tient un verrou du système (`deplacement.verrou`). Seul instant où le réglage peut désigner un dossier absent : sur le
+même disque, entre le renommage et l'écriture du réglage ; les données sont alors entières dans le
+nouveau dossier et le serveur corrige le réglage à son démarrage.
+
+Sous Windows, un fichier ouvert empêche de renommer son dossier : le serveur ferme son journal le temps
+du déplacement. Lancée par `lancer-appli.bat`, l'appli garde d'autres journaux ouverts dans ce dossier :
+le déplacement sur le même disque y est refusé avec un message clair, rien ne change.
 
 ## Vue « La semaine » (`iretro.week-view`)
 
