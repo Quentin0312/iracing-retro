@@ -18,11 +18,14 @@ const src = (path: string) => `/media/${path}`;
 
 describe('cornerTone', () => {
   it('vert plus rapide, rouge plus lent, gris en dessous de 0,1 s', () => {
-    expect(cornerTone(-0.31)).toBe('gain');
-    expect(cornerTone(0.11)).toBe('loss');
-    expect(cornerTone(0.09)).toBe('neutral');
-    expect(cornerTone(-0.049)).toBe('neutral');
-    expect(cornerTone(null)).toBe('neutral');
+    expect(cornerTone(-0.31, 8)).toBe('gain');
+    expect(cornerTone(0.11, 8)).toBe('loss');
+    expect(cornerTone(0.09, 8)).toBe('neutral');
+    expect(cornerTone(-0.049, 8)).toBe('neutral');
+    expect(cornerTone(null, 8)).toBe('neutral');
+    // Une seule course comparée : la couleur d'Une course.
+    expect(cornerTone(0.11, 1)).toBe('neutral');
+    expect(cornerTone(0.15, 1)).toBe('loss');
   });
 });
 

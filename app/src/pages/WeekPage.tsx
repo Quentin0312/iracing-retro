@@ -170,6 +170,7 @@ function WeekContent({
     setPlaying({ title, ...(subtitle ? { subtitle } : {}), segments: [momentSegment(video, mediaUrl, videoLead)] });
   };
 
+  const compared = new Map((doc.comparaison?.virages ?? []).map((v) => [v.virage, v.courses ?? 0]));
   const mapCorners: TrackMapCorner[] = corners.map((c) => {
     const gap = c.ecart_a_rythme_egal_s ?? null;
     return {
@@ -177,7 +178,7 @@ function WeekContent({
       progress: c.apex_pct,
       span: [c.debut_pct, c.fin_pct],
       value: formatGap(gap),
-      tone: cornerTone(gap),
+      tone: cornerTone(gap, compared.get(c.id) ?? 0),
       selected: c.id === corner,
       description:
         gap == null

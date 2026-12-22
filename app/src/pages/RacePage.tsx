@@ -607,7 +607,13 @@ function RaceView({
                 />
               </Stack>
             ) : (
-              <EmptyState title="Les virages de cette course ne sont pas encore analysés." />
+              <EmptyState
+                title={
+                  race.map && race.corners.length > 0
+                    ? 'Aucun pilote de mon niveau dans cette course.'
+                    : 'Les virages de cette course ne sont pas encore analysés.'
+                }
+              />
             )}
           </Card>
         </Grid>
