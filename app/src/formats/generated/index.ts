@@ -19,6 +19,7 @@ export type { RaceViewDoc } from './race-view.schema';
 export type { ReferenceGapDoc } from './reference-gap.schema';
 export type { ReplayArchiveDoc } from './replay-archive.schema';
 export type { SemaineDoc } from './semaine.schema';
+export type { SettingsViewDoc } from './settings-view.schema';
 export type { TelemetrieDoc } from './telemetrie.schema';
 export type { TraceDoc } from './trace.schema';
 export type { WeekListDoc } from './week-list.schema';

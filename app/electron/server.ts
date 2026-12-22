@@ -130,7 +130,9 @@ export function stopServerAndWait(server: RunningServer | null, timeoutMs = 5000
   });
 }
 
-/** Vrai si la vue « Analyses » du serveur (GET /api/analyses) montre une analyse en cours. */
+/** Vrai si la vue « Analyses » du serveur (GET /api/analyses) montre une analyse ou un déplacement des données en cours. */
 export function analysisRunning(view: unknown): boolean {
-  return typeof view === 'object' && view !== null && (view as { running?: unknown }).running != null;
+  if (typeof view !== 'object' || view === null) return false;
+  const { running, moving } = view as { running?: unknown; moving?: unknown };
+  return running != null || moving === true;
 }

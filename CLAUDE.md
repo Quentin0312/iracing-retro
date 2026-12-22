@@ -114,6 +114,8 @@ En attendant, chaque besoin a un seul endroit :
 | Télémétrie de ma voiture (.ibt) : lecture, rattachement à la course, pilotage par virage | `telemetrie/` (`ibt.py` seul lecteur du format .ibt) |
 | Chaîne complète, lot du soir, tâche planifiée | `retro.py`, `lot.py`, `planification.py` |
 | État du lot, verrou, demande d'arrêt, choix des courses à analyser (interface publique du lot : le serveur n'importe jamais `lot`) | `batch_state.py` (`load_state`, `read_lock`, `select`), formats `BATCH_STATE`, `REPLAY_ARCHIVE` |
+| Page Réglages : réglages montrés, valeurs permises, enregistrement (`config.write_setting`) | `settings_view.py` ; un réglage n'y entre que s'il est à l'utilisateur (jamais un seuil de détection, une caméra ni un choix technique) |
+| Déplacer le dossier des données (copie contrôlée, reprise après coupure) | `data_move.py` ; principe : `docs/api.md` |
 | Serveur local de l'appli (données par `iretro.formats`, vidéos par morceaux) ; vue « Une course » | `server.py` (`python -m iretro.server`), `race_view.py` ; contrat `docs/api.md` |
 | Appli graphique : composants, design tokens, mise en forme des valeurs, types des formats | `app/` (voir « Appli graphique » plus bas) |
 | Appli installée : Python embarqué, ffmpeg, installateur, mises à jour ; version du code qui tourne | `installer/` (`build_runtime.py`), `iretro/version.py` ; conception et raisons : `docs/installation.md` |
@@ -195,6 +197,7 @@ l'exemple à suivre, et le catalogue (`#/catalogue`) montre chaque composant.
 | Écriture d'un chrono, d'un écart, d'une date | `src/lib/format.ts` (`formatLapTime`, `formatGap`, `formatDate`…) |
 | Période d'un graphique, graduations | `src/lib/period.ts`, `src/lib/scales.ts` |
 | Types des fichiers de données | `src/formats/generated/` (`CourseDoc`, `AnalyseDoc`…, `RaceViewDoc` pour la réponse du serveur), générés par `npm run gen:types` |
+| Choisir un dossier ou un programme (fenêtre de Windows dans l'appli) | `src/lib/choosePath.ts`, pont `electron/preload.cts` |
 | Données du serveur local, valeurs d'une course à un instant | `src/lib/api.ts` (`useRaces`, `useRace`, `mediaUrl`), `src/lib/race.ts` |
 
 Règles, vérifiées par la CI quand c'est possible :

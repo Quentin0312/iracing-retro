@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retro/docs/schemas/settings-view.schema.json",
+  "title": "Vue « Réglages » servie à l'appli (GET /api/settings)",
+  "description": "Réponse du serveur local (iretro.server), calculée par iretro.settings_view à partir de config.toml. Pas un fichier : une réponse d'API, versionnée comme les formats. Voir docs/api.md.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "iretro.settings-view"
+    },
+    "version": {
+      "type": "string"
+    },
+    "analysis_running": {
+      "type": "boolean",
+      "description": "Une analyse tourne : seul video_lead_s se change."
+    },
+    "data": {
+      "type": "object",
+      "description": "Le dossier des données.",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "locked": {
+          "type": "boolean",
+          "description": "Imposé au lancement (option ou variable) : il ne se déplace pas d'ici."
+        }
+      },
+      "required": [
+        "path",
+        "locked"
+      ]
+    },
+    "move": {
+      "description": "Le déplacement en cours.",
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "target": {
+              "type": "string"
+            },
+            "phase": {
+              "enum": [
+                "copy",
+                "check",
+                "finish"
+              ]
+            },
+            "progress": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "can_cancel": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "target",
+            "phase",
+            "progress",
+            "can_cancel"
+          ]
+        }
+      ]
+    },
+    "move_error": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pourquoi le dernier déplacement n'a pas abouti, en clair."
+    },
+    "paths": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "enum": [
+              "iracing",
+              "replays",
+              "videos",
+              "telemetry",
+              "app_settings",
+              "simulator",
+              "app",
+              "ffmpeg"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "folder",
+              "file"
+            ]
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "L'emplacement utilisé ; null s'il n'a pas été trouvé."
+          },
+          "exists": {
+            "type": "boolean"
+          },
+          "custom": {
+            "type": "boolean",
+            "description": "Choisi par l'utilisateur ; sinon trouvé tout seul."
+          },
+          "locked": {
+            "type": "boolean",
+            "description": "Imposé par une variable d'environnement."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "path",
+          "exists",
+          "custom",
+          "locked"
+        ]
+      }
+    },
+    "values": {
+      "type": "object",
+      "properties": {
+        "frame_rate": {
+          "type": "integer",
+          "enum": [
+            30,
+            60
+          ]
+        },
+        "sound": {
+          "enum": [
+            "virtual",
+            "speakers"
+          ]
+        },
+        "max_tries": {
+          "type": "integer"
+        },
+        "max_race_hours": {
+          "type": "number"
+        },
+        "max_wait_hours": {
+          "type": "number"
+        },
+        "min_free_gb": {
+          "type": "number"
+        },
+        "video_lead_s": {
+          "type": "number",
+          "description": "La semaine : la vidéo démarre ce temps avant l'événement cliqué."
+        }
+      },
+      "required": [
+        "frame_rate",
+        "sound",
+        "max_tries",
+        "max_race_hours",
+        "max_wait_hours",
+        "min_free_gb",
+        "video_lead_s"
+      ]
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "analysis_running",
+    "data",
+    "move",
+    "move_error",
+    "paths",
+    "values"
+  ]
+}

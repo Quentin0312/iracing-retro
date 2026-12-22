@@ -110,6 +110,20 @@ ipcMain.handle('updates:install', (event) => {
     },
   });
 });
+
+// Page Réglages : la fenêtre de Windows pour choisir un dossier ou un programme. Elle ne fait que rendre
+// le chemin choisi ; c'est le serveur qui le vérifie et l'enregistre.
+ipcMain.handle('paths:choose', async (event, kind: unknown, current: unknown) => {
+  const window = BrowserWindow.fromWebContents(event.sender);
+  if (!fromApp(event) || !window) throw new Error('refusé');
+  const result = await dialog.showOpenDialog(window, {
+    properties: kind === 'file' ? ['openFile'] : ['openDirectory', 'createDirectory'],
+    ...(kind === 'file' ? { filters: [{ name: 'Programmes', extensions: ['exe'] }] } : {}),
+    ...(typeof current === 'string' ? { defaultPath: current } : {}),
+  });
+  return result.canceled ? null : (result.filePaths[0] ?? null);
+});
+
 updates.onChange((state) => {
   for (const window of BrowserWindow.getAllWindows()) window.webContents.send('updates:changed', state);
 });
