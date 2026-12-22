@@ -16,7 +16,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from iretro import course_data, events, highlights, perf, race_view, server, trace as tr
-from iretro.formats import COURSE, MOMENTS, SCHEMAS_DIR, write_json
+from iretro.formats import ANALYSE, COURSE, MOMENTS, SCHEMAS_DIR, write_json
 
 DONNEES = Path(__file__).resolve().parent / "donnees" / "oulton_park"
 RACE = "rf_1600_oulton_park8"
@@ -119,15 +119,12 @@ def test_contexte_de_chaque_tour(view):
     assert laps[4]["contested"] == []
 
 
-def test_virages_face_aux_pilotes_de_mon_niveau(view):
-    assert sorted(view["level"]["drivers"]) == [0, 4, 6, 7]
+def test_virages_face_aux_pilotes_de_mon_niveau(view, root):
     corners = {c["id"]: c for c in view["corners"]}
-    assert len(corners) == 7 and all(c["level_drivers"] == 4 for c in corners.values())
-    worst = max(corners.values(), key=lambda c: c["gap_s"])
-    # médiane contre médiane : V3 (+0,21 s) puis V2 (+0,18 s), que la sortie de piste ne gonfle pas
-    assert worst["id"] == "V3" and worst["gap_s"] > 0.15 and corners["V2"]["gap_s"] > 0.15
+    even_pace = {v["virage"]: v["ecart_a_rythme_egal_s"] for v in ANALYSE.read(root / "courses" / RACE)["comparaison"]["virages"]}
+    # un seul calcul pour Une course et La semaine : l'écart à rythme égal de l'analyse
+    assert len(corners) == 7 and {i: c["gap_s"] for i, c in corners.items()} == even_pace
     assert corners["V4"]["gap_s"] < 0   # le point fort de cette course (tests/test_oulton_park.py)
-    # médiane contre médiane : mon temps est celui de analyse.json, pas la moyenne
     assert all("my_median_s" in c for c in corners.values())
 
 

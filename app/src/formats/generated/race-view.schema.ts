@@ -216,16 +216,6 @@ export interface RaceViewDoc {
     [k: string]: unknown | undefined;
   };
   /**
-   * pilotes de mon niveau : ma classe, tour moyen à moins de max_gap_s du mien
-   */
-  level: {
-    /**
-     * car_idx
-     */
-    drivers: number[];
-    max_gap_s: number;
-  };
-  /**
    * virages de analyse.json (vide sans analyse) et mon écart aux pilotes de mon niveau
    */
   corners: {
@@ -239,15 +229,7 @@ export interface RaceViewDoc {
      */
     my_median_s: number | null;
     /**
-     * médiane des temps médians des pilotes de mon niveau, passages propres
-     */
-    level_median_s: number | null;
-    /**
-     * pilotes de mon niveau comptés dans ce virage
-     */
-    level_drivers: number;
-    /**
-     * my_median_s - level_median_s ; positif : plus lent
+     * mon écart aux pilotes de mon niveau, à rythme égal (ma classe ramenée à mon rythme : ecart_a_rythme_egal_s de analyse.json, comme La semaine) ; positif : plus lent
      */
     gap_s: number | null;
   }[];

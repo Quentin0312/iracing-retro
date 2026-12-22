@@ -3,7 +3,7 @@ import type { RaceViewDoc } from '@/formats/generated';
 // eslint-disable-next-line no-restricted-imports -- la fixture vit hors de src/, avec les tests visuels qui la partagent
 import raceJson from '../../tests/visual/fixtures/race.json?raw';
 import { stackDots, valuesFit } from '@/components/LapSpread';
-import { contextBand, cornerTone, exclusionReason, steadyLaps, winnerComparison, worstCorner } from './raceLaps';
+import { contextBand, cornerTone, exclusionReason, steadyLaps, winnerComparison } from './raceLaps';
 
 // La vraie course d'Oulton Park, telle que le serveur la sert (fixture des tests visuels).
 const race = JSON.parse(raceJson) as RaceViewDoc;
@@ -17,13 +17,12 @@ describe('mes tours sur cette course', () => {
     expect(why).toEqual(['départ', null, null, 'sortie de piste', 'incident', null]);   // tour 5 : la perte de contrôle l'emporte, comme sur la frise
   });
 
-  it('colore un virage selon son écart, gris en dessous de 0,05 s', () => {
+  it('colore un virage selon son écart, gris en dessous de 0,15 s', () => {
     expect(cornerTone(0.6)).toBe('loss');
     expect(cornerTone(-0.37)).toBe('gain');
-    expect(cornerTone(0.047)).toBe('neutral');
+    expect(cornerTone(0.144)).toBe('neutral');
+    expect(cornerTone(0.145)).toBe('loss'); // écrit « +0,15 s » : même couleur que tout « +0,15 s »
     expect(cornerTone(null)).toBe('neutral');
-    expect(worstCorner(race.corners)?.id).toBe('V3');
-    expect(worstCorner(race.corners.map((c) => ({ ...c, gap_s: -0.1 })))).toBeNull();
   });
 
   it('empile les tours trop proches', () => {
