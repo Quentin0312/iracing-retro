@@ -6,7 +6,8 @@ règle des nouveaux formats) :
   courses/<course>/pilotage.json        DRIVING    passages par virage, techniques
 
 Versions : 1.0 = première version ; 1.1 = voies de mouvement et de roues (télémétrie), techniques
-détectées (pilotage).
+détectées (pilotage) ; pilotage 1.2 = une perte de contrôle restée sur la piste n'est plus un passage
+propre.
 """
 from __future__ import annotations
 
@@ -20,5 +21,5 @@ def _upgrade_driving(doc: dict) -> dict:
 
 TELEMETRY = Format(name="iretro.telemetrie", version="1.1", filename="telemetrie.json.gz",
                    page="format-telemetrie.md#telemetriejsongz--les-voies-de-la-session-de-course", compact=True)
-DRIVING = Format(name="iretro.pilotage", version="1.1", filename="pilotage.json",
+DRIVING = Format(name="iretro.pilotage", version="1.2", filename="pilotage.json",
                  page="format-telemetrie.md#pilotagejson--virage-par-virage", compact=True, upgrade=_upgrade_driving)

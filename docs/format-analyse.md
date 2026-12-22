@@ -42,13 +42,13 @@ Chaque virage est un **tronçon** du tour : du point le plus rapide avant son fr
 
 Celles de `course.json` : temps en secondes de session (la même horloge que les vidéos), avancement sur le tour de 0 à 1, chemins relatifs à `iRacingRetro/`, `null` pour une valeur inconnue. Versions : `"format": "iretro.analyse"`, `"version": "majeur.mineur"` (mineur = champs ajoutés ; majeur = changement incompatible, `perf.charger` refuse alors l'ancien fichier, qu'on recalcule avec `--tout`). Après une version mineure, `perf.a_jour` dit qu'un ancien fichier est à refaire : le lot suivant le recalcule. 1.1 : `enchainements`. 1.2 : `iracing`, la version du simulateur qui a produit les données (reprise de `course.json`, voir [format-course.md](format-course.md#version-diracing-et-lecture-tolérante)). Toute modification du format met à jour ce document, son schéma ([schemas/analyse.schema.json](schemas/analyse.schema.json)) et la version dans `iretro/formats/analyse.py` (règles communes : [formats.md](formats.md)). `decoupage.json` ([schéma](schemas/decoupage.schema.json)) notait `"version": 1` (nombre) : il passe à `"1.0"`, lu de la même façon.
 
-**Passage propre** : ni premier tour (départ), ni sortie de piste, ni voie des stands **dans ce virage**. Une sortie de piste n'écarte que le virage où elle a lieu, pas tout le tour. Seuls les passages propres entrent dans les meilleurs temps, les médianes, la régularité et le tour théorique.
+**Passage propre** : ni premier tour (départ), ni sortie de piste, ni voie des stands, ni perte de contrôle restée sur la piste (vitesse mini sous la moitié de l'habituelle dans ce virage : tête-à-queue, contact ; depuis la 1.3) **dans ce virage**. Une sortie de piste n'écarte que le virage où elle a lieu, pas tout le tour. Seuls les passages propres entrent dans les meilleurs temps, les médianes, la régularité et le tour théorique.
 
 ## Contenu
 
 ```json
 {
- "format": "iretro.analyse", "version": "1.2", "course": "spa_course",
+ "format": "iretro.analyse", "version": "1.3", "course": "spa_course",
  "iracing": {"version": "2026.12.16.02", "source": "installation", "build": "Release", "sdk": 2},
  "calcul": {"le": "...", "outil": "69454cb", "course_version": "1.1", "carte": true},
  "decoupage": {"source": "référence du circuit", "reference": "circuits/341/decoupage.json",

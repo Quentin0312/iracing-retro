@@ -75,6 +75,17 @@ def test_passages_drapeaux_et_videos(synth):
     assert [v["source"] for v in tard["videos"]] == ["course_entiere"]
 
 
+def test_perte_de_controle_restee_sur_la_piste():
+    def p(corner, speed, clean=True):
+        return {"virage": corner, "vitesse_min_kmh": speed, "propre": clean}
+    spin, contact, slow = p("V1", 1.2), p("V1", 48.0), p("V1", 90.0)
+    unknown, off = p("V1", None), p("V1", 3.0, clean=False)
+    others = [p("V1", 130.0) for _ in range(4)] + [p("V2", 40.0) for _ in range(3)]   # V2 : une épingle
+    analyse.drop_lost_control([spin, contact, slow, unknown, off, *others], "virage", "vitesse_min_kmh", "propre")
+    assert not spin["propre"] and not contact["propre"] and not off["propre"]
+    assert slow["propre"] and unknown["propre"] and all(x["propre"] for x in others)
+
+
 def test_comparaison_aux_autres(synth):
     _, _, _, doc = synth
     c = doc["comparaison"]
