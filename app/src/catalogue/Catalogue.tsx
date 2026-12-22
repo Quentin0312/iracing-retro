@@ -20,6 +20,8 @@ import {
   Inline,
   LapTimeText,
   Legend,
+  MomentCard,
+  MomentsFeed,
   MomentsTimeline,
   PageHeader,
   PeriodSelect,
@@ -38,6 +40,7 @@ import {
   VideoOverlay,
   VideoPlayer,
   Weather,
+  type FeedItem,
   type Column,
 } from '@/components';
 import { formatDate, formatDateTime, formatGap, formatLapTime, formatNumber, formatSeconds, gapTone } from '@/lib/format';
@@ -85,6 +88,7 @@ const cleanAverage = cleanLaps.reduce((sum, lap) => sum + lap.y, 0) / cleanLaps.
 export function Catalogue() {
   const [period, setPeriod] = useState<Period>('month');
   const [combo, setCombo] = useState<(typeof COMBOS)[number]['id']>('all');
+  const [starred, setStarred] = useState(false);
   const [shutdown, setShutdown] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [confirmingPlain, setConfirmingPlain] = useState(false);
@@ -241,6 +245,45 @@ export function Catalogue() {
             />
           ))}
         </RaceCardGrid>
+      </Section>
+
+      <Section title="Un moment" subtitle="MomentCard : la marque de la frise, la place gagnée, le petit plus sur l'image">
+        <RaceCardGrid>
+          <MomentCard
+            kind="overtake"
+            name="Keller"
+            sentence="Je dépasse Keller, P6 à P5"
+            places={{ before: 6, after: 5 }}
+            corner="Druids"
+            lap={7}
+            when="19 déc."
+            whenDetail="ven. 19 déc., 21 h 12"
+            highlight={{ icon: 'battle', text: '3 tours', sentence: '3 tours de bataille' }}
+            thumbnail={null}
+            favorite={starred}
+            onFavorite={setStarred}
+            onOpen={() => setOpened('Je dépasse Keller, P6 à P5')}
+          />
+          <MomentCard
+            kind="battle"
+            name="Lindqvist"
+            sentence="Bataille avec Lindqvist"
+            places={null}
+            corner="4"
+            lap={3}
+            when="12 déc."
+            whenDetail="ven. 12 déc., 21 h 40"
+            highlight={{ icon: 'side-by-side', text: '6\u00a0s', sentence: 'Côte à côte pendant 6\u00a0s' }}
+            thumbnail={null}
+            favorite
+            onFavorite={() => undefined}
+            onOpen={() => setOpened('Bataille avec Lindqvist')}
+          />
+        </RaceCardGrid>
+      </Section>
+
+      <Section title="Mes moments, en grand" subtitle="MomentsFeed : une action à la fois, en boucle ; seul sur sa page, il en prend toute la hauteur">
+        <FeedExample />
       </Section>
 
       <Section title="Une course" subtitle="VideoPlayer, MomentsTimeline, TrackMap, Weather, PositionChart, Legend">
@@ -539,5 +582,48 @@ export function Catalogue() {
         </Grid>
       </Section>
     </AppShell>
+  );
+}
+
+// Deux actions d'exemple sans fichier vidéo : l'image reste noire, le défilement et l'habillage se voient.
+const FEED_ITEMS: readonly FeedItem[] = [
+  {
+    id: 'a',
+    kind: 'overtake',
+    name: 'Keller',
+    sentence: 'Je dépasse Keller, P6 à P5',
+    places: { before: 6, after: 5 },
+    track: 'Oulton Park',
+    corner: 'Druids',
+    highlight: { icon: 'battle', text: '3 tours', sentence: '3 tours de bataille' },
+    clip: { src: 'about:blank', from: 0, to: 12 },
+    favorite: true,
+  },
+  {
+    id: 'b',
+    kind: 'battle',
+    name: 'Lindqvist',
+    sentence: 'Bataille avec Lindqvist',
+    places: null,
+    track: 'Oulton Park',
+    corner: '4',
+    highlight: { icon: 'side-by-side', text: '6\u00a0s', sentence: 'Côte à côte pendant 6\u00a0s' },
+    clip: { src: 'about:blank', from: 0, to: 12 },
+    favorite: false,
+  },
+];
+
+function FeedExample() {
+  const [index, setIndex] = useState(0);
+  const [stars, setStars] = useState<ReadonlySet<string>>(new Set(['a']));
+  return (
+    <MomentsFeed
+      framed
+      items={FEED_ITEMS.map((item) => ({ ...item, favorite: stars.has(item.id) }))}
+      index={index}
+      onIndex={setIndex}
+      onFavorite={(id, on) => setStars((previous) => new Set(on ? [...previous, id] : [...previous].filter((s) => s !== id)))}
+      onGrid={() => undefined}
+    />
   );
 }

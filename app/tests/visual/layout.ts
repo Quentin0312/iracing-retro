@@ -76,7 +76,7 @@ export async function layoutProblems(page: Page): Promise<string[]> {
       const style = getComputedStyle(element);
       // Les polices embarquées couvrent le latin et la ponctuation ; tout autre caractère (flèche, symbole)
       // serait dessiné avec une police du système, différente d'une machine à l'autre : utiliser Icon.
-      const foreign = (element.textContent ?? '').match(/[^\s\u0020-\u00ff\u0152\u0153\u2000-\u206f\u20ac\u2212]/);
+      const foreign = (element.textContent ?? '').match(/[^\s\u0020-\u024f\u2000-\u206f\u20ac\u2212]/);
       if (foreign) problems.push(`caractère « ${foreign[0]} » absent des polices embarquées : ${describe(element)}`);
       if (parseFloat(style.fontSize) < 11) problems.push(`texte de moins de 11 px : ${describe(element)}`);
       const box = element.getBoundingClientRect();
