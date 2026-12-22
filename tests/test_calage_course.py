@@ -97,7 +97,7 @@ def filmer(tmp_path, monkeypatch):
             self.prise = types.SimpleNamespace(wav=self.wav)
 
     monkeypatch.setattr("iretro.enregistreur_son.Enregistreur", Micro)
-    monkeypatch.setattr("iretro.enregistreur_son.remettre_son", lambda f, prise, t, **k: son.append(t))
+    monkeypatch.setattr("iretro.enregistreur_son.remettre_son", lambda f, prise, t, retard_s, **k: son.append(t + retard_s))
 
     def lancer(plan, retard_image_s, fige_s, **options):
         sim = Simulateur(temps, fige_s)
@@ -134,7 +134,7 @@ def test_course_calee_par_les_reperes_de_la_grille(filmer, retard, fige):
     r = filmer(plan, retard, fige, fin_course_s=45.0)
     assert r.m["segments"][0]["synchro"] == "coupe", r.journal
     assert abs(r.m["debut_s"] - r.vrai) < 0.05
-    assert r.son == [pytest.approx(r.image0_pc, abs=0.05)]              # le son suit l'image, même après le gel
+    assert r.son == [pytest.approx(r.image0_pc + ce.RETARD_SON_S, abs=0.05)]              # le son suit l'image, même après le gel
     assert r.m["sync_check"]["checked"] == r.m["sync_check"]["found"] == 1
     assert {c["group"] for c in r.m["camera_changes"]} == {"Chase", "Far Chase"}   # jamais de Rear Chase
     assert abs(r.m["fin_s"] - 50.0) < 0.6                                # 5 s après l'arrivée

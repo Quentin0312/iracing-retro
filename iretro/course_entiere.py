@@ -28,7 +28,7 @@ contrôler la synchro sur toute la course, et pour la dater quand les repères d
 Son : enregistré à l'horloge du PC, pas à celle du replay. iRacing se fige parfois un instant au
 lancement de la capture : le replay prend alors du retard sur l'horloge du PC, et le son était remis
 en retard d'autant (1,1 s sur la course 10 du 21/12). L'écart entre les deux horloges est donc relevé
-tout au long de la capture (`synchro.EcartHorloges`).
+tout au long de la capture (`synchro.EcartHorloges`). S'y ajoute le retard propre au son (`RETARD_SON_S`).
 
 Prérequis : iRacing ouvert sur le replay, capture vidéo activée.
 
@@ -53,6 +53,9 @@ ARRET_SI_FIGE_S = 5.0        # le temps n'avance plus : fin du replay
 VERIF_CAMERA_S = 2.0         # remet la caméra sur ma voiture si elle a bougé
 # Entre l'ordre de capture et la 1re image, au lancement de la course : 0,5 à 1,15 s sur les 10 courses du 21/12.
 RETARD_CAPTURE_COURSE_S = 0.85
+# iRacing fait entendre le moteur un peu après l'avoir montré (tampon audio, VB-CABLE). Régime entendu comparé à
+# la télémétrie, constant du début à la fin : 0,15 s le 21/12 (course 9), 0,16 s le 22/12 (course 10 refilmée).
+RETARD_SON_S = 0.15
 MARGE_ESTIMEE_S = 0.6        # erreur possible du début quand aucune coupe n'est retrouvée
 REPERE_ATTENTE_S = 2.0       # ma voiture vient d'apparaître sur la grille : la vue se pose
 REPERE_ECART_S = 3.5         # entre deux coupes de repère : une seule par fenêtre de recherche
@@ -472,7 +475,7 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
         t = t_image0
         for f, d in zip(chemins, durees):
             try:
-                remettre_son(f, enreg.prise, t, retard_s=0.0, garder_wav=True)
+                remettre_son(f, enreg.prise, t, retard_s=RETARD_SON_S, garder_wav=True)
             except RuntimeError as e:
                 say(f"Course entière : {e}")
             if d is None:
