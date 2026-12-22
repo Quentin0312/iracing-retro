@@ -19,6 +19,8 @@ en perdition, dégâts après un contact, réaction inconnue) et nouveaux régla
 seulement là où elle a perdu le contrôle ; rien à compléter dans un fichier 1.6.
 1.8 = contact probable jugé à la distance réelle (moins d'une longueur, vrai ralentissement, voiture
 pas seulement croisée) et ses réglages ; rien à compléter dans un fichier 1.7.
+1.9 = une faute à 0,0 s perdue dans un tour où iRacing n'a rien noté n'est plus un événement ; rien à
+compléter dans un fichier 1.8.
 """
 from __future__ import annotations
 
@@ -43,7 +45,7 @@ def _upgrade(doc: dict) -> dict:
     return doc
 
 
-EVENTS = Format(name="iretro.events", version="1.8", filename="events.json", page="format-events.md",
+EVENTS = Format(name="iretro.events", version="1.9", filename="events.json", page="format-events.md",
                 upgrade=_upgrade)
 
 

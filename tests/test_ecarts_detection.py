@@ -9,12 +9,15 @@
 - N°19 : les dégâts sont notés aussi après un contact, la faute suivante en est la suite ;
 - N°20 : réaction inconnue traitée comme une réaction, partout ;
 - N°12 : ma réaction se mesure jusqu'à ce que je passe la voiture, pas seulement là où elle a perdu le
-  contrôle (course 9 du 21/12, tour 7 : gros freinage en ligne droite, jugé « sans réaction »).
+  contrôle (course 9 du 21/12, tour 7 : gros freinage en ligne droite, jugé « sans réaction ») ;
+- N°22 (décision du 22/12) : une faute à 0,0 s perdue que iRacing n'a pas notée n'est pas un événement.
 
 Lancer : python -m pytest tests/test_ecarts_detection.py
 """
+import pytest
+
 from iretro import events, simulate, trace as tr
-from iretro.events import reaction
+from iretro.events import reaction, verdict
 from iretro.events.detection import Event, Settings, follows_damage, link_causes
 
 S = 30.0
@@ -216,7 +219,7 @@ def test_events_json_1_5_lu_tel_quel_et_a_refaire():
     doc = EVENTS.check({"format": "iretro.events", "version": "1.5", "sources": ["replay"], "laps": [],
                         "settings": {"start_grace_s": 20.0},
                         "events": [{"id": "e01", "kind": "overtake", "counted": False, "my_reaction": None}]})
-    assert doc["events"][0]["counted"] is False and EVENTS.version == "1.8"
+    assert doc["events"][0]["counted"] is False and EVENTS.version == "1.9"
 
 
 # ---------------------------------------------------------------- N°12 : ma réaction, jusqu'au passage
@@ -300,3 +303,64 @@ def test_contact_ne_d_un_autre_incident_contredit_par_le_verdict(monkeypatch):
     verdict.qualify_contacts(t, [contact, passe], {"any": "doc"})
     link_causes([contact, passe])
     assert contact.my_reaction is None and passe.caused_by is None
+
+
+# ---------------------------------------------------------------- N°22 : faute sans coût
+
+def wide(monkeypatch, noted, me=((S, 2.0), (1000, 2.0)), others=()):
+    """Je mets les roues dehors à 400 s ; `noted` : ce qu'iRacing a noté dans ce tour (None : pas de verdict)."""
+    laps = [] if noted is None else [(0.0, 10_000.0, {"n": 1, "events": noted})]
+    monkeypatch.setattr(verdict, "laps_of_car", lambda trace, doc, car: laps if car == trace.player else [])
+    return events.document(course(list(me), list(others), me_off=[(400, 401)]))
+
+
+def test_faute_sans_cout_ni_note_d_iracing_n_est_pas_un_evenement(monkeypatch):
+    assert [e["kind"] for e in wide(monkeypatch, [])["events"]] == ["start"]
+
+
+@pytest.mark.parametrize("noted", [["off_track"], None])
+def test_faute_sans_cout_notee_ou_sans_verdict_reste(monkeypatch, noted):
+    (off,) = of(wide(monkeypatch, noted), "off_track")
+    assert off["details"]["time_lost_s"] == 0
+
+
+def test_faute_qui_coute_reste_une_erreur_meme_non_notee(monkeypatch):
+    doc = wide(monkeypatch, [], me=[(S, 2.0), (400, 2.0), (402, 3.0), (1000, 3.0)])
+    (e,) = of(doc, "mistake")
+    assert e["details"]["time_lost_s"] > 0
+
+
+def test_place_perdue_pendant_une_faute_retiree_est_un_vrai_depassement(monkeypatch):
+    remi = [("Rémi Gros", [(S, 2.3), (399, 2.3), (402, 1.8), (1000, 1.8)], [])]
+    (over,) = of(wide(monkeypatch, [], others=remi), "overtaken", 2)
+    assert over["counted"] is True and over["caused_by"] is None and "during_my_incident" not in over["tags"]
+    (over,) = of(wide(monkeypatch, ["off_track"], others=remi), "overtaken", 2)
+    assert over["counted"] is False        # la faute reste : la place en fait partie
+
+
+def test_faute_retiree_ne_renumerote_pas_les_autres(monkeypatch):
+    # un dépassement après la faute : même id avec et sans elle, moments.json y renvoie
+    remi = [("Rémi Gros", [(S, 1.5), (600, 1.5), (604, 2.6), (1000, 2.6)], [])]
+    kept, dropped = (wide(monkeypatch, noted, others=remi) for noted in (["off_track"], []))
+    assert len(dropped["events"]) == len(kept["events"]) - 1
+    (a,), (b,) = of(kept, "overtake", 2), of(dropped, "overtake", 2)
+    assert a["id"] == b["id"] and b["id"] > of(kept, "off_track")[0]["id"]
+
+
+def test_incident_evite_cache_par_une_faute_retiree(monkeypatch):
+    # je mets les roues dehors, sans rien perdre, quand Rémi part en tête-à-queue 2 s devant moi
+    remi = [("Rémi Gros", [(S, 0.5), (398, 0.5), (402, 8.0), (1000, 8.0)], [(398, 402)])]
+    around = ("avoidance", "nearby_incident")
+    kept, dropped = (wide(monkeypatch, noted, others=remi) for noted in (["off_track"], []))
+    assert not [e for e in kept["events"] if e["kind"] in around]
+    (e,) = [e for e in dropped["events"] if e["kind"] in around]
+    assert e["opponent"]["car_idx"] == 2
+    assert e["id"] not in {x["id"] for x in kept["events"] if x["kind"] not in ("attack", "defense", "side_by_side")}
+
+
+def test_numero_d_une_faute_retiree_n_est_pas_repris(monkeypatch):
+    # la faute a le dernier numéro du montage ; le côte à côte qui suit ne le prend pas
+    remi = [("Rémi Gros", [(S, 2.3), (598, 2.3), (600, 2.05), (620, 2.05), (660, 9.0), (1000, 9.0)], [])]
+    kept, dropped = (wide(monkeypatch, noted, others=remi) for noted in (["off_track"], []))
+    gone = of(kept, "off_track")[0]["id"]
+    assert of(dropped, "side_by_side") and gone not in {e["id"] for e in dropped["events"]}

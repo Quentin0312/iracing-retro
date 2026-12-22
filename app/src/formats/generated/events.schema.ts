@@ -15,7 +15,7 @@ export type Car = {
 export interface EventsDoc {
   format: 'iretro.events';
   /**
-   * « majeur.mineur » ; version courante 1.8
+   * « majeur.mineur » ; version courante 1.9
    */
   version: string;
   iracing: Iracing;

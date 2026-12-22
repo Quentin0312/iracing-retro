@@ -106,6 +106,7 @@ class Event:
     confidence: str = "measured"     # "measured", ou "probable" (attaque ou défense, déduites et non mesurées)
     children: list[Event] = field(default_factory=list, repr=False, compare=False)  # moments d'une bataille
     counted: bool | None = None      # dépassement fait ou subi qui compte comme tel (règles 2 et 5, `link_causes`)
+    number: int | None = None        # rang dans le replay seul, dont vient l'`id` d'events.json (e07 : 7)
     # incident (le mien ou celui de l'adversaire) : de la perte de contrôle au retour à un rythme normal
     incident_window: tuple[float, float] | None = field(default=None, repr=False, compare=False)
 
@@ -1028,6 +1029,11 @@ def link_causes(events: list[Event]) -> None:
             e.counted = e.caused_by is None and e.incident_window is None
 
 
+def _identity(e: Event) -> tuple:
+    """Le même événement d'une lecture de la scène à l'autre (`detect_events`)."""
+    return e.type, e.opponent, e.peak_s
+
+
 def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dict | None = None,
                   iracing_laps: dict | None = None, analyse: dict | None = None) -> Detection:
     """Tous les événements de ma course. `telemetry` : les voies de telemetrie.json.gz
@@ -1039,21 +1045,39 @@ def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dic
     `moments` : les autres (attaque, défense, côte à côte), que seul events.json écrit."""
     s = settings or Settings()
     race = find_race(trace)
+    me = trace.player
     incidents = {c: anomalies(trace, race, c, s) for c in trace.cars}
-    events: list[Event] = []
     near = neighbour_gaps(trace, race, race.start_s + 5)
-    events += detect_start(trace, race, s)
-    events += detect_overtakes(trace, race, s, incidents, telemetry)
-    events += detect_battles(trace, race, s, near)
-    events += detect_my_incidents(trace, race, s, incidents)
-    events += detect_avoided(trace, race, s, incidents, telemetry)
-    events += detect_finish(trace, race, s)
+    faults = detect_my_incidents(trace, race, s, incidents)
     stops = pit_stops(trace, lambda c, k: gap_s(trace, race, c, k), race.start_s, race.standing, s.stands)
     pit_exits = detect_pit_exits(trace, race, s, stops)
-    # Un dépassement déjà raconté par l'action en sortie de stand n'est pas répété
-    events = [e for e in events if not (e.type in ("overtake", "overtaken") and any(
-        p.opponent == e.opponent and p.details["exchange"] and p.start_s <= e.peak_s <= p.end_s for p in pit_exits))]
-    events += pit_exits
+    others = (detect_start(trace, race, s) + detect_battles(trace, race, s, near) + detect_finish(trace, race, s)
+              + pit_exits)
+
+    def scene(faults: list[Event], incidents: dict[int, list[dict]]) -> list[Event]:
+        passes = detect_overtakes(trace, race, s, incidents, telemetry)
+        # Un dépassement déjà raconté par l'action en sortie de stand n'est pas répété
+        passes = [e for e in passes if not any(p.opponent == e.opponent and p.details["exchange"]
+                                               and p.start_s <= e.peak_s <= p.end_s for p in pit_exits)]
+        avoided = detect_avoided(trace, race, s, incidents, telemetry)
+        return sorted(others + passes + faults + avoided, key=lambda e: (e.start_s, -e.score))
+
+    events = scene(faults, incidents)
+    for i, e in enumerate(events):
+        e.number = i + 1
+    # Une faute sans coût ni note d'iRacing n'est pas un événement (écart N°22) : la scène se lit comme si
+    # elle n'avait pas eu lieu. La numérotation reste celle du replay seul, avec un trou à sa place.
+    added = len(events)
+    costless = {id(e) for e in verdict.costless_faults(trace, faults, iracing_laps)}
+    if costless:
+        numbers = {_identity(e): e.number for e in events}
+        own = [inc for inc, e in zip(incidents[me], faults) if id(e) not in costless]
+        events = scene([e for e in faults if id(e) not in costless], {**incidents, me: own})
+        for e in events:
+            e.number = numbers.get(_identity(e))
+            if e.number is None:   # un incident évité que ma faute cachait
+                added += 1
+                e.number = added
     apply_last_lap(trace, race, s, events)
     used_verdict = verdict.qualify_contacts(trace, events, iracing_laps)
     link_causes(events)
@@ -1062,6 +1086,8 @@ def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dic
     gaps = racing_gaps(trace, race)
     moments = detect_contested(trace, race, s, events, analyse, gaps) + detect_side_by_side(trace, race, s, near)
     moments.sort(key=lambda e: (e.start_s, -e.score))
+    for i, e in enumerate(moments):   # après tous les numéros donnés, même celui d'une faute retirée
+        e.number = added + i + 1
     group_battles(events, moments)
     laps = lap_view.laps_context(trace, race, gaps, s)
     return Detection(race=race, events=events, pit_stops=stops, used_verdict=used_verdict, moments=moments,
