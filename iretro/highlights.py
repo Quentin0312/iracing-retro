@@ -465,29 +465,38 @@ def overlay(trace: Trace, race: Race, start: float, end: float, step_s: float = 
     me, t = trace.player, trace.t
     out: list[dict] = []
     last_t = None
-    for k in range(trace.index_at(start), trace.index_at(end) + 1):
-        if not (start - 0.5 <= t[k] <= end + 0.5):
+    grid = trace.index_at(race.start_s)
+    for sample in range(trace.index_at(start), trace.index_at(end) + 1):
+        if not (start - 0.5 <= t[sample] <= end + 0.5):
             continue
-        if trace.dist[me][k] is None:
+        if trace.dist[me][sample] is None:
             continue
+        # Avant le départ, des voitures ne sont pas encore posées sur la grille (place fausse de
+        # quelques secondes) : la place et les écarts sont ceux du départ.
+        k = max(sample, grid)
         pos = race.standing.position(me, k)
         lap = race.standing.lap(me, k)
         if race.laps and lap and lap > race.laps:
             lap = race.laps  # après le damier : on reste sur le dernier tour
-        if last_t is not None and t[k] - last_t < step_s and out and out[-1]["position"] == pos:
+        if last_t is not None and t[sample] - last_t < step_s and out and out[-1]["position"] == pos:
             continue
         ahead, behind = race.standing.neighbours(me, k)
         ga = standing_gap_s(race.standing, trace.reach(ahead), ahead, me, k, race.ref_lap_s) if ahead is not None else None
         gb = standing_gap_s(race.standing, trace.reach(me), me, behind, k, race.ref_lap_s) if behind is not None else None
         out.append({
-            "t": round(t[k], 2), "position": pos, "lap": lap,
+            "t": round(t[sample], 2), "position": pos, "lap": lap,
             "gap_ahead_s": round(ga, 2) if ga is not None else None,
             "ahead": trace.name(ahead) if ahead is not None else None,
             "gap_behind_s": round(gb, 2) if gb is not None else None,
             "behind": trace.name(behind) if behind is not None else None,
         })
-        last_t = t[k]
+        last_t = t[sample]
     return out
+
+
+def _number(value: float, decimals: int = 1) -> str:
+    """Un nombre à la française : virgule."""
+    return f"{value:.{decimals}f}".replace(".", ",")
 
 
 def describe(trace: Trace, m: Moment) -> str:
@@ -509,15 +518,16 @@ def describe(trace: Trace, m: Moment) -> str:
         return txt + (" Pendant mon incident." if "pendant_mon_incident" in m.tags else "")
     if m.type == "bataille":
         what = {"defense": "Défense face à", "attaque": "Attaque sur"}.get(d.get("role"), "Bataille avec")
-        return (f"{what} {opp}, {tour}, pendant {d['duree_s']:.0f} s "
-                f"(écart minimum {d['ecart_min_s']:.2f} s, {d['changements_de_position']} changement(s) de position).")
+        n = d["changements_de_position"]
+        swaps = f", {n} changement{'s' if n > 1 else ''} de position" if n else ""
+        return f"{what} {opp}, {tour}, pendant {d['duree_s']:.0f} s (écart minimum {_number(d['ecart_min_s'], 2)} s{swaps})."
     if m.type in ("incident", "sortie_piste", "erreur"):
         base = {"incident": "Incident", "sortie_piste": "Sortie de piste", "erreur": "Erreur de pilotage"}[m.type]
         txt = f"{base}, {tour}"
-        if "temps_perdu_s" in d:
-            txt += f" : environ {d['temps_perdu_s']:.1f} s perdues"
+        if d.get("temps_perdu_s", 0) >= 0.05:   # le temps perdu s'écrit avec son signe, sans « perdues »
+            txt += f" : +{_number(d['temps_perdu_s'])} s"
         if d.get("points"):
-            txt += f" : +{d['points']}x"
+            txt += f"{',' if ' : ' in txt else ' :'} +{d['points']}x"
         if "perte_de_controle" in m.tags:
             txt = f"Perte de contrôle, {tour}" + txt[len(f"{base}, {tour}"):]
         if "contact_probable" in m.tags and opp:
@@ -533,17 +543,17 @@ def describe(trace: Trace, m: Moment) -> str:
             txt += f", conséquence du choc du tour {d['choc_lap']}" if d.get("choc_lap") else ", conséquence du choc précédent"
         return txt + "."
     if m.type == "incident_evite":
-        return f"{opp} part en incident {d['ecart_s']:.1f} s devant moi, {tour} : je l'évite."
+        return f"{opp} part en incident {_number(d['ecart_s'])} s devant moi, {tour} : je l'évite."
     if m.type == "sortie_stand":
         if "mon_arret" in m.tags:
             txt = f"Sortie des stands, {tour}"
             if d.get("places_arret") is not None and m.position_before:
                 txt += f" (P{m.position_before} avant l'arrêt)"
             sens = "derrière" if "attaque" in m.tags else "devant"
-            txt += f" : je ressors {d['ecart_sortie_s']:.1f} s {sens} {opp}"
+            txt += f" : je ressors {_number(d['ecart_sortie_s'])} s {sens} {opp}"
         else:
             sens = "devant" if "attaque" in m.tags else "derrière"
-            txt = f"{opp} ressort des stands {d['ecart_sortie_s']:.1f} s {sens} moi, {tour}"
+            txt = f"{opp} ressort des stands {_number(d['ecart_sortie_s'])} s {sens} moi, {tour}"
         if d["echange"] == "gagne":
             txt += " et je passe devant"
         elif d["echange"] == "perdu":
@@ -555,7 +565,7 @@ def describe(trace: Trace, m: Moment) -> str:
         return txt + "."
     if m.type == "arrivee":
         sens = "devant" if d["devant"] else "derrière"
-        return f"Arrivée serrée : je finis {d['ecart_s']:.3f} s {sens} {opp}, P{m.position_after}."
+        return f"Arrivée serrée : je finis {_number(d['ecart_s'], 3)} s {sens} {opp}, P{m.position_after}."
     return LABELS.get(m.type, m.type)
 
 
