@@ -263,8 +263,8 @@ def test_un_marqueur_seul_n_est_pas_un_incident_evite():
     """Une voiture proche devant moi, marquée par iRacing mais qui n'a rien perdu : je n'ai rien évité."""
     sc = simulate.clean_scenario()
     sc.cars[1].gaps = [(30.0, 10.0), (1000, 10.0)]     # à 2 s devant moi toute la course
-    r = run(sc, markers=[(300.0, 1)])
-    assert {m["type"] for m in r["moments"]} == {"depart"}
+    found = events.detect_events(tr.from_rows(*simulate.generate(sc), [(300.0, 1)]))
+    assert [e.type for e in found.events] == ["start"]
 
 
 def test_compteur_incidents_en_direct():
