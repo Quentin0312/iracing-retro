@@ -20,9 +20,10 @@ from pathlib import Path
 import statistics
 
 from .events import Settings
-from .events.gaps import NeighbourGaps, Reach, chrono_gap_s, lap_context
+from .events.gaps import NeighbourGaps, Reach, lap_context, standing_gap_s
 from .formats import ANALYSE, CIRCUIT, COURSE, EVENTS, POSITIONS
 from .formats.events import shown_events
+from .trace import Standing
 
 VERSION = "2.0"
 TIMELINE_STEP_S = 1.0   # un échantillon par seconde ; l'appli interpole entre deux
@@ -36,9 +37,10 @@ def _round(x, nd=3):
 
 
 def timeline(positions: dict, me: int, start_s: float, end_s: float, laps: int | None, ref_lap_s: float,
-             step_s: float = TIMELINE_STEP_S) -> dict:
+             finish_s: dict[int, float], step_s: float = TIMELINE_STEP_S) -> dict:
     """Ma position, mon tour et mes écarts avec les voitures devant et derrière, et l'avancement de
-    chaque voiture sur le tour (pour la carte), une fois par `step_s` entre start_s et end_s."""
+    chaque voiture sur le tour (pour la carte), une fois par `step_s` entre start_s et end_s.
+    `finish_s` : l'arrivée de chaque voiture (`damier_s`), après laquelle sa place ne bouge plus."""
     t = positions.get("t") or []
     cars = {int(k): v.get("distance") or [] for k, v in (positions.get("voitures") or {}).items()}
     out = {"start_s": _round(start_s, 2), "step_s": step_s, "position": [], "lap": [],
@@ -47,6 +49,7 @@ def timeline(positions: dict, me: int, start_s: float, end_s: float, laps: int |
     if not t or me not in cars:
         return out
     reach = {c: Reach(t, d) for c, d in cars.items()}
+    standing = Standing(t, cars, finish_s)
     n = int((end_s - start_s) / step_s) + 1
     for i in range(max(0, n)):
         ts = start_s + i * step_s
@@ -57,20 +60,19 @@ def timeline(positions: dict, me: int, start_s: float, end_s: float, laps: int |
         for c in cars:
             v = here.get(c)
             out["cars"][str(c)].append(None if v is None else round(v % 1.0, 4))
-        dm = here.get(me)
-        if dm is None:
+        position = standing.position(me, k)
+        if position is None:
             for key in ("position", "lap", "ahead", "gap_ahead_s", "behind", "gap_behind_s"):
                 out[key].append(None)
             continue
-        out["position"].append(1 + sum(1 for c, v in here.items() if c != me and v > dm))
-        lap = int(dm) + 1 if dm >= 0 else 1
+        out["position"].append(position)
+        lap = standing.lap(me, k)
         out["lap"].append(min(lap, laps) if laps else lap)
-        ahead = min((c for c, v in here.items() if c != me and v > dm), key=lambda c: here[c], default=None)
-        behind = max((c for c, v in here.items() if c != me and v < dm), key=lambda c: here[c], default=None)
+        ahead, behind = standing.neighbours(me, k)
         out["ahead"].append(ahead)
-        out["gap_ahead_s"].append(None if ahead is None else _round(chrono_gap_s(reach, t[k], ahead, here[ahead], dm, ref_lap_s), 2))
+        out["gap_ahead_s"].append(None if ahead is None else _round(standing_gap_s(standing, reach[ahead], ahead, me, k, ref_lap_s), 2))
         out["behind"].append(behind)
-        out["gap_behind_s"].append(None if behind is None else _round(chrono_gap_s(reach, t[k], me, dm, here[behind], ref_lap_s), 2))
+        out["gap_behind_s"].append(None if behind is None else _round(standing_gap_s(standing, reach[me], me, behind, k, ref_lap_s), 2))
     return out
 
 
@@ -335,7 +337,7 @@ def build(folder: Path, root: Path) -> dict:
         "incidents": result.get("incidents"),
         "grid": result.get("grille"),
         "finish": result.get("arrivee"),
-        "finish_on_track": mine.get("arrivee"),
+        "finish_on_track": mine.get("arrivee") if mine.get("damier_s") is not None else None,   # ligne non vue : inconnue
         "laps_total": result.get("tours_course") or len(laps),
         "race": {"start_s": _round(start, 2), "end_s": _round(end, 2), "checkered_s": _round(chrono.get("damier_s"), 2)},
         "me": me,
@@ -344,7 +346,8 @@ def build(folder: Path, root: Path) -> dict:
         "moments": shown,
         "map": {"points": circuit["points"], "sectors": (course.get("secteurs") or {}).get("debuts_pct") or []}
         if circuit and circuit.get("points") else None,
-        "timeline": timeline(positions, me, start - 10.0, end, result.get("tours_course"), ref_lap_s),
+        "timeline": timeline(positions, me, start - 10.0, end, result.get("tours_course"), ref_lap_s,
+                             {v["car_idx"]: v["damier_s"] for v in course.get("voitures") or [] if v.get("damier_s") is not None}),
         "videos": videos(course, root),
         "level": {"drivers": peers, "max_gap_s": LEVEL_GAP_S},
         "corners": cut,
