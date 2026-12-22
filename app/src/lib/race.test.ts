@@ -96,15 +96,15 @@ describe('moments', () => {
     expect(momentLabel(moment({ kind: 'battle' }))).toBe('Bataille avec Søren Holm');
     expect(momentLabel(moment({ kind: 'incident', tags: ['damage'], opponent: null }))).toBe('Incident avec dégâts');
     // Un contact qui abîme ma voiture reste un contact (écart N°19 : les dégâts sont notés en plus).
-    expect(momentLabel(moment({ kind: 'incident', tags: ['probable_contact', 'damage'], opponent: 'João' }))).toBe(
-      'Contact avec João',
+    expect(momentLabel(moment({ kind: 'incident', tags: ['probable_contact', 'damage'], opponent: 'Gonçalo' }))).toBe(
+      'Contact avec Gonçalo',
     );
-    expect(momentLabel(moment({ counted: false, my_reaction: null, opponent: 'João' }))).toBe(
-      'J’évite l’incident de João, P3 à P2',
+    expect(momentLabel(moment({ counted: false, my_reaction: null, opponent: 'Gonçalo' }))).toBe(
+      'J’évite l’incident de Gonçalo, P3 à P2',
     );
     expect(momentLabel(moment({ kind: 'start', position_before: 3 }))).toBe('Départ en P3');
     expect(momentLabel(moment({ kind: 'incident', tags: ['lost_control'], opponent: null }))).toBe('Incident');
-    expect(momentLabel(moment({ kind: 'avoidance', opponent: 'João' }))).toBe('J’évite l’incident de João, P3 à P2');
+    expect(momentLabel(moment({ kind: 'avoidance', opponent: 'Gonçalo' }))).toBe('J’évite l’incident de Gonçalo, P3 à P2');
     expect(momentLabel(moment({ counted: false, my_reaction: 'none' }))).toBe('Je passe Søren Holm, en difficulté, P3 à P2');
   });
 
@@ -228,8 +228,8 @@ describe('tableau des tours', () => {
   });
 
   it('choisit le fait marquant de chaque tour', () => {
-    const moments = [moment({ start_s: 160, peak_s: 168 }), moment({ id: 'e02', kind: 'overtaken', start_s: 300, peak_s: 308, opponent: 'Hans' }),
-      moment({ id: 'e03', kind: 'overtaken', start_s: 301, peak_s: 309, opponent: 'Paul' })];
+    const moments = [moment({ start_s: 160, peak_s: 168 }), moment({ id: 'e02', kind: 'overtaken', start_s: 300, peak_s: 308, opponent: 'Jan' }),
+      moment({ id: 'e03', kind: 'overtaken', start_s: 301, peak_s: 309, opponent: 'Mark' })];
     expect(lapNote(lap(2, 150, 255), moments)).toBe('Je dépasse Søren Holm');
     expect(lapNote(lap(3, 255, 360), moments)).toBe('2 pilotes me dépassent');
     // Les pilotes qui me passent pendant mon erreur en sont la conséquence (part_of, d'events.json) :
@@ -243,15 +243,15 @@ describe('tableau des tours', () => {
     const slow = moment({ id: 'e07', kind: 'incident', start_s: 299, end_s: 302, peak_s: 300, opponent: null, position_before: 2, position_after: 2 });
     expect(lapNote(lap(3, 255, 360), [...moments, slow])).toBe('Incident, 2 pilotes me dépassent');
     const pass = moment({ start_s: 300, peak_s: 308 });
-    const both = [pass, moment({ id: 'e05', kind: 'overtaken', start_s: 310, peak_s: 318, opponent: 'Paul' })];
+    const both = [pass, moment({ id: 'e05', kind: 'overtaken', start_s: 310, peak_s: 318, opponent: 'Mark' })];
     expect(lapNote(lap(3, 255, 360), both)).toBe('Je dépasse 1 pilote, 1 me dépasse');
-    const contact = moment({ id: 'e06', kind: 'incident', start_s: 299, end_s: 304, peak_s: 300, opponent: 'Gianluca Tinti', tags: ['probable_contact'], position_before: 3, position_after: 3 });
-    expect(lapNote(lap(3, 255, 360), [contact])).toBe('Contact avec Gianluca Tinti');
+    const contact = moment({ id: 'e06', kind: 'incident', start_s: 299, end_s: 304, peak_s: 300, opponent: 'Matteo Conti', tags: ['probable_contact'], position_before: 3, position_after: 3 });
+    expect(lapNote(lap(3, 255, 360), [contact])).toBe('Contact avec Matteo Conti');
     expect(lapNote(lap(3, 255, 360), [contact, pass])).toBe('Contact, je dépasse 1 pilote');
     // L'incident évité dit la place qu'il me fait gagner ; une voiture en perdition passée sans réaction est nommée.
-    const avoid = moment({ id: 'e08', kind: 'avoidance', start_s: 300, peak_s: 304, opponent: 'João' });
-    expect(lapNote(lap(3, 255, 360), [avoid, { ...pass, part_of: 'e08', counted: false, my_reaction: 'reaction' }])).toBe('J’évite l’incident de João');
-    expect(lapNote(lap(3, 255, 360), [{ ...avoid, position_before: null, position_after: null }])).toBe('J’évite l’incident de João');
+    const avoid = moment({ id: 'e08', kind: 'avoidance', start_s: 300, peak_s: 304, opponent: 'Gonçalo' });
+    expect(lapNote(lap(3, 255, 360), [avoid, { ...pass, part_of: 'e08', counted: false, my_reaction: 'reaction' }])).toBe('J’évite l’incident de Gonçalo');
+    expect(lapNote(lap(3, 255, 360), [{ ...avoid, position_before: null, position_after: null }])).toBe('J’évite l’incident de Gonçalo');
     expect(lapNote(lap(3, 255, 360), [moment({ start_s: 300, counted: false, my_reaction: 'none' })])).toBe('Je passe Søren Holm, en difficulté');
     expect(lapNote(lap(4, 360, 465, { best: true }), moments)).toBe('Meilleur tour');
     expect(lapNote(lap(1, 40, 150), [])).toBe('Départ');

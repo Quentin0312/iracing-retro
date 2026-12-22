@@ -94,7 +94,7 @@ def _spin_scenario(other_gap: float, other_spins: bool):
 
 
 def test_voiture_qui_arrive_pendant_mon_tete_a_queue_pas_un_contact():
-    """Remarque de Quentin (Oulton Park, David Pagan) : je perds le contrôle seul, la voiture
+    """Remarque de Quentin (Oulton Park, Simon Fowler) : je perds le contrôle seul, la voiture
     qui me suivait à 1,5 s me rattrape et me passe pendant que je suis arrêté. Ce n'est pas
     un contact, et le moment commence à la perte de contrôle. Le tête-à-queue est un incident
     (écart N°5), sans adversaire."""
