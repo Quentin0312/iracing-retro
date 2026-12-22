@@ -13,6 +13,7 @@ import {
   Grid,
   DataTable,
   EmptyState,
+  OfflineState,
   LapSpread,
   LapTimeText,
   Legend,
@@ -156,9 +157,7 @@ export function RacePage({ raceId, onOpenRace, onBack, onShown }: RacePageProps)
       <>
         <PageHeader title="Une course" />
         {kind === 'offline' ? (
-          <EmptyState title="L’appli ne trouve pas ses données.">
-            Le serveur des données ne répond pas : le lancer avec python -m iretro.server.
-          </EmptyState>
+          <OfflineState />
         ) : kind === 'missing' ? (
           <EmptyState title="Cette course n’est pas encore analysée.">
             {latest !== null && latest !== id && (
@@ -408,7 +407,7 @@ function RaceView({
   const knownSectors = bestSectors.filter((v): v is number => v != null);
   const theoretical = knownSectors.length > 0 && knownSectors.length === bestSectors.length ? knownSectors.reduce((a, v) => a + v, 0) : null;
   const steadyInfo =
-    'Chaque point est un tour, placé selon son temps (sans le départ ni un arrêt au stand). En rouge : pas propre selon iRacing (sortie de piste ou incident, même à 0x) ; le détail au survol. La moyenne et sa zone ne comptent que les tours propres. Un tour bien plus lent que les autres est écrit sous le graphique, pour garder l’échelle lisible. Le losange : mon tour théorique (mes meilleurs secteurs réunis).';
+    'Chaque point est un tour, placé selon son temps (sans le départ ni un arrêt au stand). En rouge : pas propre (sortie de piste ou incident, même à 0x) ; le détail au survol. La moyenne et sa zone ne comptent que les tours propres. Un tour bien plus lent que les autres est écrit sous le graphique, pour garder l’échelle lisible. Le losange : mon tour théorique (mes meilleurs secteurs réunis).';
   const levelInfo = `Mon temps médian dans chaque virage comparé à celui des pilotes de ma classe, ramenés à mon rythme sur le tour. Passages propres seulement. Gris : moins de ${formatSeconds(SAME_GAP_S)} d’écart.`;
   const comparison = winnerComparison(race);
   const winnerLegend = WINNER_LEGEND.filter((item) => item.shown(comparison)).map(({ label, marker, tone }) => ({ label, marker, tone }));
@@ -535,7 +534,7 @@ function RaceView({
         <Card
           title={`Mes ${formatNumber(laps.length)} tours`}
           level={3}
-          info="Violet : mon meilleur tour. Bleu : mon meilleur temps dans chaque secteur. Ne comptent que les tours propres (sans départ, arrêt au stand, sortie de piste ni incident selon iRacing)."
+          info="Violet : mon meilleur tour. Bleu : mon meilleur temps dans chaque secteur. Ne comptent que les tours propres (sans départ, arrêt au stand, sortie de piste ni incident)."
           action={<Legend items={LAPS_LEGEND} label="Légende du tableau" />}>
           <DataTable
             caption="Mes tours : chrono, secteurs, places gagnées ou perdues"

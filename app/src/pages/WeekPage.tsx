@@ -10,6 +10,7 @@ import {
   CornerPlace,
   Chart,
   EmptyState,
+  OfflineState,
   Grid,
   Legend,
   PageHeader,
@@ -92,9 +93,7 @@ export function WeekPage({ weekKey, onOpenWeek }: WeekPageProps) {
       <>
         <PageHeader title="La semaine" />
         {kind === 'offline' ? (
-          <EmptyState title="L’appli ne trouve pas ses données.">
-            Le serveur des données ne répond pas : le lancer avec python -m iretro.server.
-          </EmptyState>
+          <OfflineState />
         ) : kind === 'missing' ? (
           <EmptyState title="Cette semaine n’est pas encore analysée.">
             {latest !== null && latest !== key && <Button onClick={() => onOpenWeek(latest)}>Voir ma dernière semaine</Button>}
@@ -329,7 +328,7 @@ function WeekContent({
       </Grid>
       <Card
         title="Mes chronos, course par course"
-        info="Un point par course. Tour moyen : la moyenne de mes tours propres (le verdict d’iRacing : pas d’incident ni de sortie de piste). Sous chaque course, le vent : la flèche montre où il va, le nord en haut, plus longue quand il souffle fort. À droite, les températures de la piste et de l’air sur ces courses."
+        info="Un point par course. Tour moyen : la moyenne de mes tours propres (sans incident ni sortie de piste). Sous chaque course, le vent : la flèche montre où il va, le nord en haut, plus longue quand il souffle fort. À droite, les températures de la piste et de l’air sur ces courses."
         action={<Temperatures weathers={weathers.map(({ weather }) => weather)} />}
       >
         <Chart
