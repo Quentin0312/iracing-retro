@@ -85,6 +85,8 @@ def qualify_contacts(trace: Trace, events: list, doc: dict | None) -> bool:
         lap = lap_at(mine, f.peak_s)
         if "probable_contact" in f.tags and lap is not None:
             _judged(f, lap)
+            if "car_contact" not in noted(lap):   # contredit : ni la faute ni la place gagnée ne sont un contact
+                f.my_reaction = None
     for e in events:
         if e.my_reaction == reaction.CONTACT or e.opponent is None or not e.incident_window:
             continue

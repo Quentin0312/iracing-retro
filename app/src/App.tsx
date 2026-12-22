@@ -4,6 +4,7 @@ import { useHashRoute } from '@/lib/useHashRoute';
 import { Catalogue } from '@/catalogue/Catalogue';
 import { AnalysesPage } from '@/pages/AnalysesPage';
 import { ComingSoon } from '@/pages/ComingSoon';
+import { MomentsPage } from '@/pages/MomentsPage';
 import { RacePage } from '@/pages/RacePage';
 import { RacesPage } from '@/pages/RacesPage';
 import { SettingsPage } from '@/pages/SettingsPage';
@@ -12,7 +13,7 @@ import { WeekPage } from '@/pages/WeekPage';
 // Les pages de l'appli, dans l'ordre du menu (maquette validée). « catalogue » n'est pas dans le menu :
 // c'est la page des développeurs, à l'adresse #/catalogue, qui sert aussi aux tests visuels.
 // « course/<id> » : la page Une course (sans id : la dernière ouverte, sinon la plus récente).
-const ROUTES = ['accueil', 'courses', 'course', 'semaine', 'progression', 'analyses', 'reglages', 'catalogue'] as const;
+const ROUTES = ['accueil', 'courses', 'course', 'semaine', 'moments', 'progression', 'analyses', 'reglages', 'catalogue'] as const;
 type Route = (typeof ROUTES)[number];
 type Page = Exclude<Route, 'catalogue'>;
 
@@ -22,10 +23,14 @@ const NAV: readonly NavItem<Page>[] = [
   { id: 'courses', label: 'Mes courses' },
   { id: 'course', label: 'Une course' },
   { id: 'semaine', label: 'La semaine' },
+  { id: 'moments', label: 'Mes moments' },
   { id: 'progression', label: 'Progression' },
   { id: 'analyses', label: 'Analyses' },
   { id: 'reglages', label: 'Réglages', end: true },
 ];
+
+// « moments/toutes » : la grille de Mes moments ; sans paramètre, une action à la fois.
+const MOMENTS_GRID = 'toutes';
 
 const LAST_RACE_KEY = 'iretro.derniere-course';
 
@@ -70,6 +75,8 @@ export function App() {
         <RacesPage onOpenRace={openRace} />
       ) : route === 'course' ? (
         <RacePage raceId={param} onOpenRace={openRace} onBack={() => navigate('courses')} onShown={rememberRace} />
+      ) : route === 'moments' ? (
+        <MomentsPage grid={param === MOMENTS_GRID} onGrid={(grid) => navigate('moments', grid ? MOMENTS_GRID : undefined)} />
       ) : route === 'analyses' ? (
         <AnalysesPage />
       ) : route === 'reglages' ? (

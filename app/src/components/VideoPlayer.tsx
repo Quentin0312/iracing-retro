@@ -14,12 +14,13 @@ import {
   type VideoSegment,
 } from '@/lib/race';
 import { usePlayerKeys } from '@/lib/usePlayerKeys';
+import { useVideoSound } from '@/lib/videoSound';
 import { EmptyState } from './EmptyState';
 import { Icon } from './Icon';
 import { MomentsStrip } from './MomentsStrip';
 import type { TimelineItem } from './MomentsTimeline';
 import styles from './VideoPlayer.module.css';
-import { SpeedMenu, VolumeControl, type VideoRate, type VideoSound } from './VideoTools';
+import { SpeedMenu, VolumeControl, type VideoRate } from './VideoTools';
 
 export interface VideoSeek {
   /** Instant à montrer, en secondes de session. */
@@ -66,27 +67,13 @@ const readStripChoice = () => {
   }
 };
 
-// Le volume est retenu d'une course et d'une séance à l'autre ; la vitesse, elle, repart à x1.
-const SOUND_KEY = 'iretro.video.sound';
-const readSound = (): { volume: number; muted: boolean } => {
-  try {
-    const stored = JSON.parse(window.localStorage.getItem(SOUND_KEY) ?? 'null') as { volume?: unknown; muted?: unknown } | null;
-    if (stored && typeof stored.volume === 'number' && stored.volume >= 0 && stored.volume <= 1) {
-      return { volume: stored.volume, muted: stored.muted === true };
-    }
-  } catch {
-    // réglage illisible : le son par défaut
-  }
-  return { volume: 1, muted: false };
-};
-
 /** Saut des flèches du clavier, en secondes de vidéo. */
 const KEY_STEP_S = 5;
 
 export function VideoPlayer({ label, segments, seek = null, onTime, overlay, controls, empty, onPlayingChange, moments }: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [rate, setRate] = useState<VideoRate>('1');
-  const [sound, setSound] = useState(readSound);
+  const [sound, changeSound] = useVideoSound();
   const playerRef = useRef<HTMLDivElement | null>(null);
   const [wantedIndex, setIndex] = useState(0);
   // Une liste plus courte vient d'arriver (Course entière) : on reste sur un morceau qui existe, sans démonter la vidéo.
@@ -264,15 +251,6 @@ export function VideoPlayer({ label, segments, seek = null, onTime, overlay, con
     video.volume = sound.volume;
     video.muted = sound.muted;
   }, [rate, sound, source]);
-
-  const changeSound = (next: VideoSound) => {
-    setSound(next);
-    try {
-      window.localStorage.setItem(SOUND_KEY, JSON.stringify(next));
-    } catch {
-      // sans stockage, le réglage vaut pour la séance
-    }
-  };
 
   /** La position dans la liste, au plus juste : celle de l'affichage peut avoir une image de retard. */
   const currentPosition = () => playlistTime(segments, index, lastT.current ?? segment?.from ?? 0);

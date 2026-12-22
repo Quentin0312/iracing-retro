@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retro/docs/schemas/favorites.schema.json",
+  "title": "Mes moments préférés (favorites.json)",
+  "description": "Écrit par le serveur local quand je pose ou retire une étoile sur la page Mes moments. Voir docs/format-favoris.md.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "iretro.favorites"
+    },
+    "version": {
+      "type": "string"
+    },
+    "favorites": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "race": {
+            "type": "string",
+            "description": "L'id de la course."
+          },
+          "type": {
+            "type": "string",
+            "description": "Le genre d'action au moment de l'étoile."
+          },
+          "peak_s": {
+            "type": "number",
+            "description": "L'instant fort, en secondes de session."
+          },
+          "opponent_car_idx": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "La voiture concernée ; null sans adversaire."
+          }
+        },
+        "required": [
+          "race",
+          "type",
+          "peak_s",
+          "opponent_car_idx"
+        ]
+      }
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "favorites"
+  ]
+}

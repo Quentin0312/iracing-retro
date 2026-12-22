@@ -6,7 +6,7 @@ import { EmptyState, GapText, PageHeader, PeriodSelect, RaceCard, RaceCardGrid, 
 import { mediaUrl, useRaces } from '@/lib/api';
 import { formatDateTime, formatLapTime, formatNumber } from '@/lib/format';
 import type { Period } from '@/lib/period';
-import { ALL, carName, categoryName, filterOptions, filterRaces, groupByWeek, seriesName, trackName, type RaceEntry } from '@/lib/races';
+import { ALL, carName, categoryName, filterOptions, filterRaces, groupByWeek, raceTime, seriesName, trackName, type RaceEntry } from '@/lib/races';
 
 const GAP_INFO = 'Mon meilleur tour comparé au meilleur tour de la course, pilotes de ma classe (tours propres).';
 
@@ -31,7 +31,7 @@ export function RacesPage({ onOpenRace }: RacesPageProps) {
   const [now] = useState(() => Date.now());
 
   const all = useMemo(() => (races.status === 'ready' ? races.data.courses : []), [races]);
-  const groups = useMemo(() => groupByWeek(filterRaces(all, { track, car, category, series, period }, now), now), [all, track, car, category, series, period, now]);
+  const groups = useMemo(() => groupByWeek(filterRaces(all, { track, car, category, series, period }, now), raceTime, now), [all, track, car, category, series, period, now]);
 
   if (races.status === 'error') {
     return (
@@ -82,9 +82,9 @@ export function RacesPage({ onOpenRace }: RacesPageProps) {
         <EmptyState title="Aucune course pour ces filtres." />
       ) : (
         groups.map((group) => (
-          <Section key={group.start ?? 'none'} title={group.label} subtitle={`${formatNumber(group.races.length)} ${group.races.length > 1 ? 'courses' : 'course'}`}>
+          <Section key={group.start ?? 'none'} title={group.label} subtitle={`${formatNumber(group.items.length)} ${group.items.length > 1 ? 'courses' : 'course'}`}>
             <RaceCardGrid>
-              {group.races.map((race) => (
+              {group.items.map((race) => (
                 <RaceCard
                   key={race.id}
                   track={trackName(race)}

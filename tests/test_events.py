@@ -165,8 +165,10 @@ def test_je_leve_le_pied_incident_evite():
 
 
 def test_je_le_touche_contact():
-    me = [(S, 1.2), (400.6, 1.2), (404, 7.0), (1000, 7.0)]
-    doc = events.document(scene(me, [(S, 1.0), (400, 1.0), (404, 8.0), (1000, 8.0)], (400, 404), me_off=[(400.6, 404)]))
+    # il ralentit devant moi puis part en tête-à-queue ; je suis contre lui et j'y pars aussi
+    me = [(S, 1.2), (400.9, 1.2), (404, 7.9), (1000, 7.9)]
+    remi_spins = [(S, 1.0), (400, 1.0), (401, 1.15), (404, 8.0), (1000, 8.0)]
+    doc = events.document(scene(me, remi_spins, (400, 404), me_off=[(401, 404)]))
     (inc,) = [e for e in doc["events"] if e["kind"] == "incident"]
     assert (inc["opponent"] or {}).get("car_idx") == 2 and inc["my_reaction"] == "contact"
     assert "probable_contact" in inc["tags"]
