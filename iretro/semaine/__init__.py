@@ -23,7 +23,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..formats import SEMAINE
-from .calculs import FORMAT, VERSION, bilan
+from .document import FORMAT, VERSION, bilan
 from .donnees import cle_semaine, lire_course, lire_semaine, lister_semaines, reference_virages
 
 FICHIER = SEMAINE.filename

@@ -30,18 +30,6 @@ export function steadyLaps(laps: readonly RaceLap[]): (RaceLap & { time_s: numbe
   return laps.filter((lap): lap is RaceLap & { time_s: number } => lap.clean && lap.time_s != null);
 }
 
-/**
- * Mon tour théorique : mes meilleurs secteurs réunis (les cases bleues du tableau). `null` s'il en manque un, ou
- * s'ils viennent tous du même tour : ce serait ce tour-là, dessiné deux fois au même endroit.
- */
-export function theoreticalLap(laps: readonly RaceLap[]): number | null {
-  const count = Math.max(0, ...laps.map((lap) => lap.sectors_s.length));
-  const owners = Array.from({ length: count }, (_, k) => laps.find((lap) => lap.best_sectors[k]));
-  const best = owners.flatMap((lap, k) => lap?.sectors_s[k] ?? []);
-  if (count === 0 || best.length < count || new Set(owners).size === 1) return null;
-  return best.reduce((sum, v) => sum + v, 0);
-}
-
 /** Ce qui écarte un tour de la régularité, en mots courts (« tour 5 : sortie de piste »). */
 export function exclusionReason(lap: RaceLap, moments: readonly RaceMoment[]): string | null {
   if (lap.clean) return null;

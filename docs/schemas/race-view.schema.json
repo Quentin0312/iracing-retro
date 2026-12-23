@@ -712,6 +712,13 @@
           ],
           "description": "mon tour moyen, tours propres (course.json)"
         },
+        "my_theoretical_lap_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "mon tour théorique, mes meilleurs secteurs réunis (course.json) ; null s'ils viennent tous du même tour (3.2)"
+        },
         "won": {
           "type": [
             "boolean",
@@ -725,6 +732,7 @@
         "my_best_rank",
         "cars",
         "my_mean_lap_s",
+        "my_theoretical_lap_s",
         "won"
       ],
       "additionalProperties": false
