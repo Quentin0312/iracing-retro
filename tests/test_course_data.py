@@ -373,6 +373,55 @@ def test_remorquage_a_travers_la_ligne_compte_son_tour(tmp_path):
     assert tours[3]["n"] == 4 and abs(tours[3]["temps_s"] - lap_s) < 1.0
 
 
+def depart_lance(sc):
+    """Tour de formation avant le feu vert ; compteurs d'iRacing à -1, puis à 0 un peu avant le feu vert
+    pour tout le monde, ligne passée ou non (relevé sur les courses du Red Bull Ring du 22/12)."""
+    def transform(header, rows):
+        n = len(sc.cars)
+        waiting = [r for r in rows if r["SessionTime"] < sc.start_s]
+        grid = next(r for r in rows if r["SessionTime"] >= sc.start_s)["CarIdxLapDistPct"]
+        for r in waiting:
+            left = (sc.start_s - r["SessionTime"]) / sc.start_s * 0.95   # part du tour de formation à faire
+            started = sc.start_s - r["SessionTime"] < 1.0
+            r["CarIdxLapDistPct"] = [(p - left) % 1.0 for p in grid]
+            r["CarIdxLap"], r["CarIdxLapCompleted"] = [1 if started else 0] * n, [0 if started else -1] * n
+        return header, rows
+    return transform
+
+
+def test_le_tour_de_formation_ne_compte_pas(tmp_path):
+    """Départ lancé : au feu vert, certaines voitures ont déjà passé la ligne, d'autres pas encore. Le tour
+    de formation comptait comme un tour : premier tour de 0,481 s, numéros décalés, arrivée 12e au lieu
+    de 14e (Red Bull Ring du 22/12, course 4)."""
+    sc = simulate.clean_scenario()
+    for i, car in enumerate(sc.cars):
+        car.gaps = [(sc.start_s, 1.5 * i - 2.0), (1000, 1.5 * i - 2.0)]   # deux voitures ont déjà passé la ligne
+    _, attendu = course_de(tmp_path / "arrete", sc)
+    course, cars = course_de(tmp_path / "lance", sc, depart_lance(sc))
+    assert course["resultat"]["tours_course"] == sc.laps
+    for c, car in cars.items():
+        assert [lap["n"] for lap in car["tours"]] == list(range(1, sc.laps + 1))
+        assert car["tours"][0]["premier_tour"] and not car["tours"][0]["propre"]
+        assert car["tours"][0]["temps_s"] > 0.8 * sc.lap_s
+        assert car["arrivee"] == attendu[c]["arrivee"] == c + 1
+        assert car["resume"]["tours_propres"] == attendu[c]["resume"]["tours_propres"]
+
+
+@pytest.mark.parametrize("pct, au_stand, distance", [(0.4, False, -0.6), (0.02, True, 0.02), (0.96, True, -0.04)])
+def test_tour_de_formation_voiture_attardee_ou_au_stand(pct, au_stand, distance):
+    """En tête-à-queue pendant le tour de formation, une voiture est loin derrière au feu vert, pas en tête ;
+    restée au stand, elle n'a pas fait ce tour : elle garde sa distance."""
+    sc = simulate.clean_scenario()
+    header, rows = depart_lance(sc)(*simulate.generate(sc))
+    for r in rows:
+        if r["SessionTime"] < sc.start_s + 1.0:
+            r["CarIdxLapDistPct"][3], r["CarIdxOnPitRoad"][3] = pct, au_stand
+    trace = tr.from_rows(header, rows)
+    k = trace.index_at(sc.start_s)
+    assert trace.dist[3][k] == pytest.approx(distance)
+    assert trace.dist[2][k] == pytest.approx(-12 / sc.lap_s, abs=0.01)
+
+
 @pytest.mark.parametrize("avance_s, sessionlaps", [(30, None), (88.5, "unlimited")])
 def test_course_au_temps_le_dernier_tour_du_vainqueur_compte(tmp_path, avance_s, sessionlaps):
     """Course au temps (Oulton Park : 12 min) : le damier sort à la fin du temps,
