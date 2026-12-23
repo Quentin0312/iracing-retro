@@ -313,6 +313,84 @@
     "fichier": "courses/rf_1600_oulton_park/clips/c03.mp4",
     "instant_s": 6.0
    }
+  },
+  {
+   "id": "gr86_redbullring2",
+   "date": "2026-12-05T21:18:40",
+   "season_week": {
+    "year": 2026,
+    "season": 4,
+    "week": 12,
+    "start": "2026-12-01",
+    "end": "2026-12-07"
+   },
+   "version": "1.1",
+   "iracing": {
+    "version": "2026.12.16.02",
+    "source": "installation",
+    "build": "Release",
+    "sdk": 2
+   },
+   "circuit": "Red Bull Ring",
+   "configuration": "Grand Prix",
+   "voiture": "Toyota GR86",
+   "serie_id": 430,
+   "cles": {
+    "week_end": "6500-11",
+    "combo": "403-160"
+   },
+   "grille": 11,
+   "arrivee": 6,
+   "meilleur_tour_s": 112.418,
+   "ecart_meilleur_tour_s": 0.842,
+   "ecart_meilleur_tour_pct": 1.59,
+   "moments": 7,
+   "retrospective": "videos/rf_1600_oulton_park.mp4",
+   "course_entiere": "courses/rf_1600_oulton_park/course_entiere-hevc-2.mp4",
+   "categorie": "SportsCar",
+   "vignette": {
+    "fichier": "courses/rf_1600_oulton_park/clips/c03.mp4",
+    "instant_s": 6.0
+   }
+  },
+  {
+   "id": "gr86_redbullring",
+   "date": "2026-12-05T20:31:12",
+   "season_week": {
+    "year": 2026,
+    "season": 4,
+    "week": 12,
+    "start": "2026-12-01",
+    "end": "2026-12-07"
+   },
+   "version": "1.1",
+   "iracing": {
+    "version": "2026.12.16.02",
+    "source": "installation",
+    "build": "Release",
+    "sdk": 2
+   },
+   "circuit": "Red Bull Ring",
+   "configuration": "Grand Prix",
+   "voiture": "Toyota GR86",
+   "serie_id": 430,
+   "cles": {
+    "week_end": "6500-11",
+    "combo": "403-160"
+   },
+   "grille": 9,
+   "arrivee": 12,
+   "meilleur_tour_s": 113.077,
+   "ecart_meilleur_tour_s": 1.306,
+   "ecart_meilleur_tour_pct": 1.59,
+   "moments": 6,
+   "retrospective": "videos/rf_1600_oulton_park.mp4",
+   "course_entiere": "courses/rf_1600_oulton_park/course_entiere-hevc-2.mp4",
+   "categorie": "SportsCar",
+   "vignette": {
+    "fichier": "courses/rf_1600_oulton_park/clips/c03.mp4",
+    "instant_s": 6.0
+   }
   }
  ]
 }

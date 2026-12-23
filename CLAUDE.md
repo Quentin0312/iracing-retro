@@ -198,7 +198,7 @@ l'exemple à suivre, et le catalogue (`#/catalogue`) montre chaque composant.
 | Besoin | Où |
 | --- | --- |
 | Couleurs, tailles de texte, espacements, rayons | `src/design/tokens.css`, seule source. Ailleurs : `var(--…)` |
-| Cadre, barre de navigation en haut, en-tête de page, groupe de cartes, grille | `AppShell`, `PageHeader`, `Section`, `Grid`, `Stack`, `Inline` |
+| Cadre, barre de navigation en haut, en-tête de page, groupe de cartes (qui se plie : `fold`), grille | `AppShell`, `PageHeader`, `Section`, `Grid`, `Stack`, `Inline` |
 | Bloc avec titre | `Card` (titre obligatoire, `info` pour l'icône i, `level={3}` dans une `Section`) |
 | Chiffre clé, écart de temps | `Stat`, `GapText`, `PositionChange` |
 | Graphique | `Chart`, le seul composant graphique en courbe ; `PositionChart` pour une place en course (P1 en haut) |
@@ -210,6 +210,7 @@ l'exemple à suivre, et le catalogue (`#/catalogue`) montre chaque composant.
 | Avancement, rien à montrer | `ProgressBar`, `EmptyState` |
 | Bouton, liste, période ; filtre replié avec un détail en gris par choix (semaine de course : `seasonWeekOptions`) | `Button`, `Select`, `SegmentedControl`, `PeriodSelect` ; `FilterMenu` |
 | Écriture d'un chrono, d'un écart, d'une date | `src/lib/format.ts` (`formatLapTime`, `formatGap`, `formatDate`…) |
+| Nom affiché d'un circuit, partout le nom court (« Oulton Park ») | `trackLabel` (`src/lib/format.ts`) |
 | Période d'un graphique, graduations | `src/lib/period.ts`, `src/lib/scales.ts` |
 | Textes, filtres et extraits vidéo de mes belles actions ; son retenu d'une vidéo à l'autre | `src/lib/moments.ts`, `src/lib/player/videoSound.ts` |
 | Types des fichiers de données | `src/formats/generated/` (`CourseDoc`, `AnalyseDoc`…, `RaceViewDoc` pour la réponse du serveur), générés par `npm run gen:types` |
