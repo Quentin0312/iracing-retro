@@ -77,13 +77,10 @@ def charger(racine: Path, cle: str) -> dict | None:
 
 def a_jour(racine: Path, cle: str) -> bool:
     """semaine.json existe, couvre les mêmes courses et est plus récent que tout ce dont il est tiré."""
-    out = chemin(racine, cle)
     doc = charger(racine, cle)
-    if doc is None or doc.get("version") != SEMAINE.version:   # écrit par un outil plus ancien : à recalculer
+    if doc is None:
         return False
     courses, ref, chemin_ref = _entrees(racine, cle)
     if [c["id"] for c in doc["calcul"]["courses"]] != [c.id for c in courses]:
         return False
-    t = out.stat().st_mtime
-    entrees = [f for c in courses for f in c.fichiers] + ([chemin_ref] if ref else [])
-    return all(not f.exists() or f.stat().st_mtime <= t for f in entrees)
+    return SEMAINE.up_to_date(chemin(racine, cle), [f for c in courses for f in c.fichiers] + ([chemin_ref] if ref else []))

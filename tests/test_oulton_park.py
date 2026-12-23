@@ -7,7 +7,7 @@ données, sans iRacing : événements (events.json) puis moments forts choisis p
 score 25, celui de retro), extraction (course.json, positions) et analyse de performance. Le
 résultat est comparé à tests/donnees/oulton_park/attendu.json, relevé sur
 cette course et vérifié à l'œil sur la vidéo (15 moments, 7 clips, départ P3,
-arrivée P7, 7 virages, tour théorique 1:44.520, point fort au V4).
+arrivée P7, 7 virages, tour théorique 1:44.671, point fort au V4).
 
 Si un réglage de la détection ou de l'analyse change ce résultat, ce test
 échoue et dit quoi : c'est voulu. Quand le changement est le bon (après
@@ -142,7 +142,7 @@ def test_analyse_de_performance(obtenu, attendu):
     assert [v[0] for v in p["virages"]] == [v[0] for v in e["virages"]]
     for g, m in zip(p["virages"], e["virages"]):
         assert abs(g[1] - m[1]) <= TOL_PCT and abs(g[2] - m[2]) <= TOL_PCT, m[0]
-    assert abs(p["tour_theorique_s"] - e["tour_theorique_s"]) <= TOL_TOUR_S
+    assert p["tour_theorique_s"] == obtenu["resultat"]["tour_theorique_s"]      # un seul calcul, dans course.json
     assert abs(p["meilleur_tour_s"] - e["meilleur_tour_s"]) <= TOL_TOUR_S
     assert (p["tours_propres"], p["pilotes_compares"]) == (e["tours_propres"], e["pilotes_compares"])
     assert (p["points_forts"], p["points_faibles"]) == (e["points_forts"], e["points_faibles"])

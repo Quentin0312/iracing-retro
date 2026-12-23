@@ -164,7 +164,7 @@ python -m iretro.course_data iRacingRetro\courses\<nom du replay>
 python -m iretro.perf iRacingRetro\courses\<nom du replay>
 ```
 
-Lit les données extraites (sans iRacing) et écrit `analyse.json` : circuit découpé en virages, temps de chaque passage dans chaque virage, tour théorique (somme des meilleurs passages), régularité, et comparaison virage par virage aux autres pilotes de ma classe (points forts, points faibles, rang dans chaque virage). Chaque passage dit où le revoir dans la course entière et les clips. Le lot du soir la lance après l'extraction. Pour essayer sans iRacing : `python -m iretro.perf.synthetique` puis la commande affichée. Format : [docs/format-analyse.md](docs/format-analyse.md).
+Lit les données extraites (sans iRacing) et écrit `analyse.json` : circuit découpé en virages, temps de chaque passage dans chaque virage, régularité, et comparaison virage par virage aux autres pilotes de ma classe (points forts, points faibles, rang dans chaque virage). Chaque passage dit où le revoir dans la course entière et les clips. Le lot du soir la lance après l'extraction. Pour essayer sans iRacing : `python -m iretro.perf.synthetique` puis la commande affichée. Format : [docs/format-analyse.md](docs/format-analyse.md).
 
 ## Temps perdu face à un pilote plus rapide
 

@@ -7,6 +7,7 @@ import json
 import pytest
 
 from iretro import cameras, events, highlights, simulate, trace as tr
+from iretro.highlights.__main__ import main
 from iretro.simulate import Car
 
 
@@ -289,7 +290,7 @@ def test_fichier_et_ligne_de_commande(tmp_path, capsys):
     header, rows = simulate.generate(simulate.demo_scenario())
     simulate.write(str(path), header, rows, markers=[{"SessionTime": 330.0, "CarIdx": None}])
     out = tmp_path / "moments.json"
-    highlights.main([str(path), "-o", str(out)])
+    main([str(path), "-o", str(out)])
     data = json.loads(out.read_text(encoding="utf-8"))
     assert data["format"] == "iretro.moments" and data["version"] == "1.3" and data["moments"] and data["clips"]
     spin = near(of_type(data, "incident"), 330, tol=5)
@@ -325,7 +326,7 @@ def gap_plan(me: list, other: list, start: float, end: float) -> list[tuple[floa
     header, rows = simulate.generate(simulate.Scenario(cars=cars, player=1, start_s=S))
     t = tr.from_rows(header, rows)
     s = highlights.Settings()
-    cams = highlights.GapCameras(t, highlights.find_race(t), s)
+    cams = highlights.GapCameras(t, events.find_race(t), s)
     plan = highlights.smooth_plan(cams.segments(start, end), s.cam_min_shot_s)
     return [(p["from_s"], p["to_s"], p["role"]) for p in plan]
 
