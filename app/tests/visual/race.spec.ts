@@ -80,6 +80,7 @@ test('une course avec sa vidéo correspond à sa capture de référence', async 
   await openRace(page, { full: 'from-start' });
   await page.getByRole('slider', { name: 'Avancer dans la vidéo' }).fill('14');
   await expect(page.locator('video')).toHaveJSProperty('seeking', false);
+  await expect(page.locator('[data-video-player]')).toContainText('0:14 /'); // l'instant demandé, pas la seconde d'avant
   await expect(page.locator('[data-video-player]')).toContainText('Départ en P3');
   await expectCapture(page, 'une-course-lecteur.png', test.info());
 });
