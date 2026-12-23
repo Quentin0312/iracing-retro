@@ -10,104 +10,44 @@ Réglages
 Mes courses
 sam. 19 déc., 20 h 41
 Oulton Park Circuit · Ray Formula 1600
-Course
-Départ
 P3
-Arrivée
 P7
-Tours
-7
-Mon meilleur tour
-1:44.926
-Partants
+/
 12
-Niveau du plateau (SOF)
+1:44.926
 1 541
-Points d’incident
-7
-Vidéo
-Pas encore de vidéo pour cette course.
-Position sur le circuit
-moi
-autres voitures
-ligne d’arrivée
+7x
+7 tours
 18 km/h
 20°
 19°
-S1
-S2
-S3
-Mes moments
-je dépasse
-erreur, sortie de piste, incident
-départ, arrivée
-bataille
-Mes actions
-Søren Holm
-Luka Novak
+Pas encore de vidéo pour cette course.
+P2
 Gonçalo Ferreira Costa
-Ma position
-P1
+0,22
 P3
-P5
-P7
-P9
-P11
-Départ
-Tour 2
-Tour 3
-Tour 4
-Tour 5
-Tour 6
-Arrivée
-Mes tours sur cette course
-Mes 6 tours
-meilleur tour
-meilleur secteur
-Mes tours : chrono, secteurs, places gagnées ou perdues
-Tour
-Temps
+Moi
+P4
+Søren Holm
+0,23
 S1
 S2
 S3
-Places
-Note
-1
-1:52.040
-35.078
-40.237
-33.532
-Départ
 2
-1:45.189
-31.727
-40.115
-33.356
-3
-1:44.926
-31.343
-40.079
-33.500
-Meilleur tour
 4
-1:47.891
-33.594
-40.471
-33.828
-+1
-J’évite l’incident de Gonçalo Ferreira Costa
-5
-1:54.098
-40.351
-39.978
-33.766
-−5
-Incident, je perds 5 places
 6
-1:45.640
-31.649
-39.972
-34.019
+8
+Luka Novak
+Søren Holm
+Gonçalo Ferreira Costa
+Luka Novak
+−1
++1
+0:00
+/
+12:30
+x1
+Mes tours sur cette course
 Régularité : mes 5 tours, dont 3 propres
 tour propre
 tour pas propre
