@@ -72,6 +72,14 @@ test('une course sans chrono garde sa colonne, avec sa météo', async ({ page }
   expect(value?.x ?? 0).toBeGreaterThan((icons?.x ?? 0) + (icons?.width ?? 0));
 });
 
+test('les barres de mes passages se comparent malgré un tête-à-queue', async ({ page }) => {
+  await openWeek(page);
+  const rows = page.getByRole('list', { name: /^Mes passages/ }).getByRole('listitem');
+  const bars = await rows.evaluateAll((items) => items.map((item) => (item.querySelector('[class*="bar"]') as HTMLElement).style.width));
+  expect(bars.slice(0, 3)).toEqual(['0%', '9.1%', '14.5%']);
+  expect(bars.at(-1)).toBe('100%'); // 5,42 s perdues : barre pleine, son écart est écrit à côté
+});
+
 test('le choix de la semaine dit la saison, la semaine et le circuit, sans croix', async ({ page }) => {
   await openWeek(page);
   await expect(page.getByRole('button', { name: /^Enlever le filtre/ })).toHaveCount(0);
