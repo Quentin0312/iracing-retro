@@ -23,6 +23,8 @@ pas seulement croisée) et ses réglages ; rien à compléter dans un fichier 1.
 compléter dans un fichier 1.8.
 1.10 = côte à côte jugé à une longueur de voiture en mètres (`settings.side_by_side_m`, au lieu de
 `side_by_side_s`) ; rien à compléter dans un fichier 1.9.
+1.11 = contacts comptés par iRacing dans la télémétrie (détail `incident_points`) ; rien à compléter dans
+un fichier 1.10.
 """
 from __future__ import annotations
 
@@ -47,7 +49,7 @@ def _upgrade(doc: dict) -> dict:
     return doc
 
 
-EVENTS = Format(name="iretro.events", version="1.10", filename="events.json", page="format-events.md",
+EVENTS = Format(name="iretro.events", version="1.11", filename="events.json", page="format-events.md",
                 upgrade=_upgrade)
 
 
