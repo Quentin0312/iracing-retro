@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   adjacentMoment,
   clipSegments,
-  elapsedInRanges,
   formatClock,
   inRanges,
   locatePlaylist,
@@ -32,13 +31,6 @@ describe('vidéo', () => {
       const range = { from, to: from + 10 };
       expect(inRanges([range], sessionTime(segment, readBack(from - segment.videoStart)))).toBe(true);
     }
-  });
-
-  it('avec les moments forts seuls, le temps ne compte que les passages', () => {
-    const ranges = [{ from: 10, to: 20 }, { from: 50, to: 55 }];
-    expect(elapsedInRanges(ranges, 12)).toBe(2);
-    expect(elapsedInRanges(ranges, 30)).toBe(10);
-    expect(elapsedInRanges(ranges, Infinity)).toBe(15);
   });
 
   it('enchaîne les clips du résumé sur une seule ligne de temps', () => {

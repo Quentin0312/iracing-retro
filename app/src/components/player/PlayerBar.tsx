@@ -1,10 +1,9 @@
 // La rangée de commandes du lecteur : une seule ligne, sous la barre de lecture. Elle n'a aucun état : le
 // lecteur lui dit où en est la lecture et reçoit chaque geste.
 import { usePlayer, usePlayerTime, type PlayerStop } from '@/lib/player/playerContext';
-import { adjacentMoment, elapsedInRanges, formatClock } from '@/lib/player/playlist';
+import { adjacentMoment, formatClock } from '@/lib/player/playlist';
 import type { LayerChoice } from '@/lib/player/layerChoice';
 import type { VideoSound } from '@/lib/player/videoSound';
-import { SegmentedControl } from '../Controls';
 import { Icon } from '../Icon';
 import { LayersMenu, SpeedMenu, VolumeControl, type VideoRate } from './PlayerMenus';
 import styles from './PlayerBar.module.css';
@@ -18,18 +17,16 @@ export interface PlayerBarProps {
   rate: VideoRate;
   onRate: (rate: VideoRate) => void;
   onFullscreen: () => void;
-  /** Lire la course entière, ou seulement ses moments forts ; absent quand la vidéo n'en distingue pas. */
-  highlights?: { on: boolean; onChange: (on: boolean) => void };
+  /** Ne lire que les moments forts ; absent quand la vidéo n'en distingue pas. */
+  highlights?: { on: boolean; duration: number; onToggle: () => void };
   /** Les calques que l'on peut montrer ou cacher. */
   layers: readonly { id: string; label: string }[];
   layerChoice: LayerChoice;
 }
 
 export function PlayerBar({ playing, stops, sound, onSound, rate, onRate, onFullscreen, highlights, layers, layerChoice }: PlayerBarProps) {
-  const { segments, duration, only, controls, playMoment } = usePlayer();
-  const { now, position } = usePlayerTime();
-  // Avec les moments forts seuls, le temps est le leur : on voit que la vidéo est devenue courte.
-  const [seen, total] = only ? [elapsedInRanges(only, now ?? 0), elapsedInRanges(only, Infinity)] : [position, duration];
+  const { segments, duration, controls, playMoment } = usePlayer();
+  const { position } = usePlayerTime();
   const frameStep = (direction: -1 | 1) => {
     const name = direction === -1 ? 'Image précédente' : 'Image suivante';
     return (
@@ -68,19 +65,20 @@ export function PlayerBar({ playing, stops, sound, onSound, rate, onRate, onFull
       </div>
       <VolumeControl sound={sound} onSound={onSound} />
       <span className={styles.clock}>
-        {formatClock(seen)} / {formatClock(total)}
+        {formatClock(position)} / {formatClock(duration)}
       </span>
       <span className={styles.spacer} />
       {highlights && (
-        <SegmentedControl
-          label="À regarder"
-          options={[
-            { id: 'race', label: 'Course entière' },
-            { id: 'highlights', label: 'Moments forts' },
-          ]}
-          value={highlights.on ? 'highlights' : 'race'}
-          onChange={(choice) => highlights.onChange(choice === 'highlights')}
-        />
+        <button
+          type="button"
+          className={styles.toggle}
+          aria-pressed={highlights.on}
+          title={`Voir uniquement les moments forts (${formatClock(highlights.duration)})`}
+          onClick={highlights.onToggle}
+        >
+          <Icon name="moments" size={18} />
+          Moments forts
+        </button>
       )}
       {layers.length > 0 && <LayersMenu layers={layers} choice={layerChoice} />}
       <SpeedMenu rate={rate} onRate={onRate} />

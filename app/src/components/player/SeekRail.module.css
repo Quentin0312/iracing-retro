@@ -37,15 +37,6 @@
   height: 8px;
 }
 
-/* On ne lit que les moments forts : le reste de la course s'efface. */
-.track[data-highlights-only='true'] {
-  background: var(--color-surface-raised);
-}
-
-.track[data-highlights-only='true'] .highlight {
-  background: var(--color-text);
-}
-
 .highlight,
 .played,
 .chapter {
