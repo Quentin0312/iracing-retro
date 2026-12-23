@@ -1,12 +1,14 @@
 // Page « La semaine » : de ce que dit le bilan de la semaine (semaine.json, servi par /api/weeks) à ce
 // que la page montre. Aucune mise en forme de composant ici : des valeurs, des libellés et des listes.
 import type { ChartXRow } from '@/components/Chart';
-import { formatPercent, gapToneFrom } from '@/lib/format';
-import type { WeekViewDoc } from '@/formats/generated';
+import { formatPercent, formatTemperature, gapToneFrom } from '@/lib/format';
+import type { FilterOption } from '@/components';
+import type { WeekListDoc, WeekViewDoc } from '@/formats/generated';
 import type { SemaineDoc } from '@/formats/generated';
-import type { Tone } from '@/design/tones';
+import type { MarkTone, Tone } from '@/design/tones';
 import { formatDateTime } from '@/lib/format';
 import { SAME_GAP_S } from '@/lib/raceLaps';
+import { seasonWeekDate, seasonWeekLabel } from '@/lib/seasonWeek';
 import type { VideoSegment } from '@/lib/player/playlist';
 import { mistakeLabel, momentLabel, placesLost } from '@/lib/race';
 
@@ -52,14 +54,15 @@ export function pickVideo(videos: readonly WeekVideo[] | null | undefined): Week
 }
 
 /**
- * Le morceau à lire pour un moment : il démarre quelques secondes avant (`leadIn`, page Réglages),
- * sans reculer avant le début du fichier. Le temps du lecteur est celui du fichier (`videoStart` 0).
+ * Le morceau à lire pour un moment : il démarre `leadIn` secondes (page Réglages) avant l'action, son instant
+ * fort, pas avant le début déjà large du moment ; un passage n'en a pas, c'est son entrée. Sans reculer avant le
+ * début du fichier. Le temps du lecteur est celui du fichier (`videoStart` 0).
  */
-export function momentSegment(video: Pick<WeekVideo, 'fichier' | 'debut_video_s' | 'fin_video_s'>, src: (path: string) => string, leadIn: number = LEAD_IN_S): VideoSegment {
+export function momentSegment(video: Pick<WeekVideo, 'fichier' | 'debut_video_s' | 'fin_video_s' | 'peak_video_s'>, src: (path: string) => string, leadIn: number = LEAD_IN_S): VideoSegment {
   return {
     src: src(video.fichier),
     videoStart: 0,
-    from: Math.max(0, video.debut_video_s - leadIn),
+    from: Math.max(0, (video.peak_video_s ?? video.debut_video_s) - leadIn),
     to: video.fin_video_s + LEAD_OUT_S,
   };
 }
@@ -113,7 +116,7 @@ export function mapEvents(doc: SemaineDoc): WeekMapEvents {
 
 /** Ce que dit une erreur de la carte (« Incident, +5,9 s, je perds 4 places, tour 5 »). */
 export function mistakeTitle(mistake: WeekMistake, placesLost: number): string {
-  return withLap(mistakeLabel(mistake, placesLost, false, mistake.time_lost_s), mistake.lap);
+  return withLap(mistakeLabel(mistake, placesLost, mistake.time_lost_s), mistake.lap);
 }
 
 /** Temps d'un chrono de la semaine, de la plus vieille course à la plus récente. */
@@ -161,20 +164,58 @@ export function overtakeTitle(
   return withLap(momentLabel({ ...facts, kind }), o.tour);
 }
 
+/**
+ * Son repère sur la carte, comme dans Une course : une esquive sans place gagnée au bout du compte (P10 à P11)
+ * n'est pas un triangle vert, c'est le losange gris d'un moment rare.
+ */
+export function overtakeMark(o: Pick<WeekOvertake, 'gagne' | 'position_avant' | 'position_apres' | 'avoided_incident'>): {
+  shape: 'up' | 'down' | 'diamond';
+  tone: MarkTone;
+} {
+  if (!o.gagne) return { shape: 'down', tone: 'loss' };
+  const noPlace = o.avoided_incident && o.position_avant != null && o.position_apres != null && o.position_apres >= o.position_avant;
+  return noPlace ? { shape: 'diamond', tone: 'muted' } : { shape: 'up', tone: 'gain' };
+}
+
 type RaceWeather = NonNullable<WeekViewDoc['weather'][string]>;
 
 const STRONG_WIND_KMH = 40; // à partir de là, la flèche ne grandit plus
 
-/** Ce qui change d'une course à l'autre, sous les graduations : le vent, et la pluie si une course en a eu. */
+/** La météo de chaque course, sous les graduations : le vent, la piste, l'air, et la pluie si une course en a eu. */
 export function weatherRows(weathers: readonly { x: number; weather: RaceWeather }[]): ChartXRow[] {
   const wind = weathers.flatMap(({ x, weather: { wind_kmh: speed, wind_from_deg: from } }) =>
     speed === null
       ? []
       : [{ x, text: String(Math.round(speed)), ...(from !== null ? { arrow: { deg: (from + 180) % 360, strength: Math.min(speed / STRONG_WIND_KMH, 1) } } : {}) }],
   );
+  const track = weathers.flatMap(({ x, weather: { track_c: celsius } }) => (celsius === null ? [] : [{ x, text: formatTemperature(celsius) }]));
+  const air = weathers.flatMap(({ x, weather: { air_c: celsius } }) => (celsius === null ? [] : [{ x, text: formatTemperature(celsius) }]));
   const rain = weathers.flatMap(({ x, weather: { rain_pct: rained } }) => (rained !== null && rained > 0 ? [{ x, text: formatPercent(rained / 100) }] : []));
   return [
     ...(wind.length > 0 ? [{ name: 'Vent', icon: 'wind', tone: 'wind', unit: 'km/h', values: wind } as const] : []),
+    ...(track.length > 0 ? [{ name: 'Piste', icon: 'track', tone: 'track', values: track } as const] : []),
+    ...(air.length > 0 ? [{ name: 'Air', icon: 'air', tone: 'air', values: air } as const] : []),
     ...(rain.length > 0 ? [{ name: 'Pluie', icon: 'rain', tone: 'rain', values: rain } as const] : []),
   ];
+}
+
+export type WeekItem = WeekListDoc['weeks'][number];
+
+/** « Saison 1, semaine 1 » ; une semaine sans date connue garde le nom de son circuit. */
+export const weekLabel = ({ season_week: week, track }: WeekItem): string => (week ? seasonWeekLabel(week) : (track ?? 'Circuit'));
+
+/**
+ * Le choix de la semaine : en gris, le circuit (et la voiture si le même circuit revient dans la semaine) et le premier jour.
+ * Même circuit et même voiture dans deux séries : la dernière course les départage.
+ */
+export function weekChoices(weeks: readonly WeekItem[]): FilterOption[] {
+  return weeks.map((w) => {
+    const alike = weeks.filter((o) => o !== w && o.track === w.track && o.season_week?.start === w.season_week?.start);
+    const sameCar = alike.some((o) => o.car === w.car);
+    return {
+      id: w.key,
+      label: weekLabel(w),
+      detail: [w.season_week ? w.track : null, alike.length > 0 ? w.car : null, sameCar && w.to ? formatDateTime(w.to) : w.season_week ? seasonWeekDate(w.season_week) : null].filter(Boolean).join(' · '),
+    };
+  });
 }

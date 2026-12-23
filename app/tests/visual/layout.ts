@@ -2,19 +2,27 @@ import path from 'node:path';
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 /**
+ * Toutes les polices embarquées, chargées avant une capture ou une mesure : Inter est découpée par plages de
+ * caractères, chargées à la demande ; sans cela un texte était tantôt dans la police de secours, tantôt dans la
+ * bonne, d'un passage à l'autre.
+ */
+async function loadFonts(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await Promise.all([...document.fonts].map((face) => face.load().catch(() => face)));
+    await document.fonts.ready;
+  });
+}
+
+/**
  * Capture comparée à sa référence. Les références sont produites par la CI (le rendu du texte dépend
  * de la machine) : la comparaison ne se fait donc qu'en CI. En local, la capture est seulement écrite
  * dans test-results/captures/ pour être regardée.
  */
 export async function expectCapture(target: Page | Locator, name: string, info: TestInfo): Promise<void> {
   const options = 'goto' in target ? { fullPage: true } : {};
-  // Toutes les polices embarquées chargées avant la capture : Inter est découpée par plages de
-  // caractères, chargées à la demande ; sans cela un texte pouvait être capturé tantôt dans la police
-  // de secours, tantôt dans la bonne, d'un passage de CI à l'autre.
   const page = 'goto' in target ? target : target.page();
+  await loadFonts(page);
   await page.evaluate(async () => {
-    await Promise.all([...document.fonts].map((face) => face.load().catch(() => face)));
-    await document.fonts.ready;
     // Mise en page refaite de zéro une fois les polices là : le texte des listes déroulantes
     // (<select>) gardait parfois sa place calculée avec la police de secours, 1 px plus haut ou plus
     // bas selon la vitesse de la machine (« Mes courses » : 393 pixels de différence d'un passage à l'autre).
@@ -58,6 +66,7 @@ const ACCEPTED_VALUES_IN_WORDS = ['Face aux pilotes de mon niveau', ' depuis le 
 
 /** Contrôles de mise en page valables pour toute page de l'appli. */
 export async function layoutProblems(page: Page): Promise<string[]> {
+  await loadFonts(page);
   return page.evaluate((acceptedValuesInWords) => {
     const problems: string[] = [];
     const describe = (element: Element) =>
@@ -89,6 +98,13 @@ export async function layoutProblems(page: Page): Promise<string[]> {
       if (box.right > window.innerWidth + 1 && !inScroller) problems.push(`texte hors de l'écran : ${describe(element)}`);
       if (element instanceof HTMLElement && element.scrollWidth > element.clientWidth + 1 && style.overflowX !== 'visible' && style.overflowX !== 'auto') {
         problems.push(`texte coupé : ${describe(element)}`);
+      }
+    }
+    // Un tableau plus large que son cadre est coupé à droite, même s'il se fait défiler : rien ne le dit à l'œil.
+    for (const table of document.querySelectorAll('table')) {
+      const frame = table.parentElement;
+      if (frame && !hidden(table) && frame.scrollWidth > frame.clientWidth + 1) {
+        problems.push(`tableau coupé à droite (${frame.scrollWidth} px pour ${frame.clientWidth} px) : ${describe(table)}`);
       }
     }
     // Une information ne s'affiche pas en phrase : une valeur et son unité ne se lisent pas au milieu de mots

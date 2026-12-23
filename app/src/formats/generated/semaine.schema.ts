@@ -8,7 +8,7 @@
 export interface SemaineDoc {
   format: 'iretro.semaine';
   /**
-   * « majeur.mineur » ; version courante 2.1, toute 2.x se lit (une 1.x se recalcule)
+   * « majeur.mineur » ; version courante 2.2, toute 2.x se lit (une 1.x se recalcule)
    */
   version: string | number;
   cle: string;
@@ -265,6 +265,10 @@ export interface Video {
   fichier: string;
   debut_video_s: number;
   fin_video_s: number;
+  /**
+   * l'instant fort du moment dans le fichier ; absent d'un passage ou d'un tour (2.2)
+   */
+  peak_video_s?: number;
   [k: string]: unknown | undefined;
 }
 /**

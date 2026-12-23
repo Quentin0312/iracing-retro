@@ -20,5 +20,9 @@ export interface AnalysisSettingsDoc {
    * Éteindre le PC à la fin de l'analyse de la nuit.
    */
   shutdown: boolean;
+  /**
+   * Depuis 1.1 : depuis quand l'analyse de chaque nuit a ce réglage (heure du PC, sans fuseau) ; les nuits d'avant ne sont jamais dites sautées.
+   */
+  since?: string;
   [k: string]: unknown | undefined;
 }

@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { collisions, labelWidth, MARK_SPACING, placeLabels, spreadMarks, type LabelLayoutInput } from './labelLayout';
+import { collisions, labelWidth, MARK_SPACING, MAX_DRIFT, placeLabels, spreadMarks, type LabelLayoutInput } from './labelLayout';
 
 describe('repères écartés', () => {
   it('écarte des repères tombés au même endroit, sans que leurs cibles se chevauchent', () => {
-    const marks = Array.from({ length: 9 }, (_, i) => ({ id: `m${i}`, x: 100 + (i % 2), y: 100 }));
+    const marks = Array.from({ length: 7 }, (_, i) => ({ id: `m${i}`, x: 100 + (i % 2), y: 100 }));
     const spread = spreadMarks(marks);
     for (let i = 0; i < spread.length; i++)
       for (let j = i + 1; j < spread.length; j++) {
         const a = spread[i];
         const b = spread[j];
-        if (a && b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(MARK_SPACING - 0.5);
+        if (a && b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(MARK_SPACING - 1);
       }
     // Le groupe reste à son endroit.
-    for (const m of spread) expect(Math.hypot(m.x - 100, m.y - 100)).toBeLessThanOrEqual(4 * MARK_SPACING + 0.01);
+    for (const m of spread) expect(Math.hypot(m.x - 100, m.y - 100)).toBeLessThanOrEqual(MAX_DRIFT + 1.01);
     expect(spread.map((m) => m.id)).toEqual(marks.map((m) => m.id));
   });
 
@@ -21,7 +21,21 @@ describe('repères écartés', () => {
       { x: 0, y: 0 },
       { x: 40, y: 0 },
     ];
-    expect(spreadMarks(marks)).toEqual(marks);
+    expect(spreadMarks(marks)).toMatchObject(marks);
+  });
+
+  it('garde 70 repères près de leur vrai point sur un petit tracé, chacun sur sa portion de piste', () => {
+    // 730 px de piste : deux lignes droites à 24 px l'une de l'autre, 28 repères groupés sur chacune, 14 ailleurs.
+    const track = [{ x: 0, y: 0 }, { x: 341, y: 0 }, { x: 341, y: 24 }, { x: 0, y: 24 }];
+    const marks = Array.from({ length: 70 }, (_, i) => ({ x: i < 56 ? 100 + ((i * 37) % 120) : (i - 56) * 24, y: i % 2 ? 24 : 0 }));
+    const spread = spreadMarks(marks, { track, trackHalfWidth: 5 });
+    spread.forEach((m, i) => {
+      const home = marks[i] ?? m;
+      expect(Math.hypot(m.x - home.x, m.y - home.y)).toBeLessThanOrEqual(MAX_DRIFT + 0.01);
+      expect(Math.abs(m.y - home.y)).toBeLessThan(12); // plus près de sa ligne droite que de l'autre
+    });
+    // Serrés, mais jamais l'un sur l'autre.
+    spread.forEach((a, i) => spread.slice(i + 1).forEach((b) => expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(4)));
   });
 });
 

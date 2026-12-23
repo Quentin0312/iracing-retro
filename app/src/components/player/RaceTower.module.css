@@ -1,40 +1,43 @@
-.panel {
-  padding: 6px var(--space-3);
+.tower {
+  overflow: hidden;
   border-radius: var(--radius-md);
   background: var(--color-video-panel);
   color: var(--color-text);
   font-size: var(--font-size-md);
+  font-variant-numeric: tabular-nums;
   line-height: 1.6;
 }
 
-.tower {
-  position: absolute;
-  top: var(--space-3);
-  left: var(--space-3);
-  display: grid;
-  /* Largeur fixe : le cadre ne change pas de taille quand les pilotes changent. */
-  grid-template-columns: auto 14em 4.5em;
-  overflow: hidden;
-  column-gap: var(--space-3);
-  padding: var(--space-1) var(--space-2);
-  font-variant-numeric: tabular-nums;
+.lap {
+  padding: 2px var(--space-2);
+  background: var(--color-video-panel);
+  font-weight: 700;
 }
 
-.towerRow {
+.rows {
+  display: grid;
+  /* Largeur fixe : le cadre ne change pas de taille quand les pilotes changent. */
+  grid-template-columns: auto 13em 4.5em;
+  overflow: hidden;
+  column-gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+}
+
+.row {
   display: contents;
   color: var(--color-text-secondary);
 }
 
-.towerRow > span {
+.row > span {
   padding: 1px 0;
 }
 
 /* Coulissement d'une ligne quand ma place change. */
-.tower[data-slide='down'] .towerRow > span {
+.rows[data-slide='down'] .row > span {
   animation: slideDown 280ms ease-out;
 }
 
-.tower[data-slide='up'] .towerRow > span {
+.rows[data-slide='up'] .row > span {
   animation: slideUp 280ms ease-out;
 }
 
@@ -49,50 +52,28 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tower .towerRow > span {
+  .rows .row > span {
     animation: none;
   }
 }
 
-.towerRow[data-me='true'] {
+.row[data-me='true'] {
   color: var(--color-text);
   font-weight: 700;
 }
 
-.towerPos {
+.position {
   font-family: var(--font-mono);
 }
 
-.towerName {
+.name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.towerGap {
+.gap {
   font-family: var(--font-mono);
   text-align: right;
   white-space: nowrap;
-}
-
-.topRight {
-  position: absolute;
-  top: var(--space-3);
-  right: var(--space-3);
-  font-variant-numeric: tabular-nums;
-}
-
-.bottomLeft {
-  position: absolute;
-  bottom: var(--space-3);
-  left: var(--space-3);
-  font-weight: 600;
-}
-
-.strong {
-  font-weight: 600;
-}
-
-.small {
-  color: var(--color-text-secondary);
 }

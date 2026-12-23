@@ -57,14 +57,16 @@ export function GapText({ seconds, digits = 2 }: GapTextProps) {
 export interface PositionChangeProps {
   start: number | null | undefined;
   finish: number | null | undefined;
+  /** Nombre de partants, écrit après l'arrivée (« / 12 »). */
+  of?: number;
 }
 
 /** Position de départ puis d'arrivée (« P8 puis P5 », avec une flèche dessinée entre les deux). */
-export function PositionChange({ start, finish }: PositionChangeProps) {
+export function PositionChange({ start, finish, of }: PositionChangeProps) {
   // L'arrivée en vert si j'ai gagné des places, en rouge si j'en ai perdu (maquette validée).
   const tone: Tone = start == null || finish == null || start === finish ? 'neutral' : finish < start ? 'gain' : 'loss';
   return (
-    <span className={styles.positions} role="img" aria-label={`Départ ${formatPosition(start)}, arrivée ${formatPosition(finish)}`}>
+    <span className={styles.positions} role="img" aria-label={`Départ ${formatPosition(start)}, arrivée ${formatPosition(finish)}${of !== undefined ? ` sur ${of}` : ''}`}>
       {formatPosition(start)}
       <span className={styles.positionArrow}>
         <Icon name="arrow-right" size={13} />
@@ -72,6 +74,7 @@ export function PositionChange({ start, finish }: PositionChangeProps) {
       <span className={styles.gap} data-tone={tone}>
         {formatPosition(finish)}
       </span>
+      {of !== undefined && <span className={styles.starters}>/{of}</span>}
     </span>
   );
 }

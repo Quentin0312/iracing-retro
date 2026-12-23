@@ -19,25 +19,30 @@ from pathlib import Path
 
 import statistics
 
-from . import weather
+from . import moments_view, weather
 from .events import Settings
 from .events.gaps import NeighbourGaps, Reach, lap_context, standing_gap_s
 from .corner_names import corner_name
 from .formats import ANALYSE, CIRCUIT, COURSE, EVENTS, POSITIONS, TELEMETRY
 from .formats.events import shown_events
+from .semaine.calculs import MOMENT_LONG_S
 from .trace import Standing
 from .values import rounded
 
-VERSION = "3.0"
+VERSION = "3.1"
+HIGHLIGHT_JOIN_S = 2.0  # deux moments forts plus proches que cela s'enchaînent sans coupe
 TIMELINE_STEP_S = 1.0   # un échantillon par seconde ; l'appli interpole entre deux
 VIDEO_SUFFIXES = (".mp4", ".mkv", ".webm", ".mov")
 
 
 def timeline(positions: dict, me: int, start_s: float, end_s: float, laps: int | None, ref_lap_s: float,
-             finish_s: dict[int, float], step_s: float = TIMELINE_STEP_S) -> dict:
+             finish_s: dict[int, float], green_s: float | None = None, grid: dict[int, int] | None = None,
+             step_s: float = TIMELINE_STEP_S) -> dict:
     """Ma position, mon tour et mes écarts avec les voitures devant et derrière, et l'avancement de
     chaque voiture sur le tour (pour la carte), une fois par `step_s` entre start_s et end_s.
-    `finish_s` : l'arrivée de chaque voiture (`damier_s`), après laquelle sa place ne bouge plus."""
+    `finish_s` : l'arrivée de chaque voiture (`damier_s`), après laquelle sa place ne bouge plus.
+    Jusqu'au feu vert (`green_s`), l'ordre est celui de la grille (`grid`) : en départ lancé sur deux
+    files, ma voisine de file peut être quelques mètres devant sans m'avoir pris de place."""
     t = positions.get("t") or []
     cars = {int(k): v.get("distance") or [] for k, v in (positions.get("voitures") or {}).items()}
     out = {"start_s": rounded(start_s, 2), "step_s": step_s, "position": [], "lap": [],
@@ -47,6 +52,8 @@ def timeline(positions: dict, me: int, start_s: float, end_s: float, laps: int |
         return out
     reach = {c: Reach(t, d) for c, d in cars.items()}
     standing = Standing(t, cars, finish_s)
+    on_grid = {place: c for c, place in (grid or {}).items() if c in cars}
+    slot = (grid or {}).get(me)
     n = int((end_s - start_s) / step_s) + 1
     for i in range(max(0, n)):
         ts = start_s + i * step_s
@@ -62,14 +69,19 @@ def timeline(positions: dict, me: int, start_s: float, end_s: float, laps: int |
             for key in ("position", "lap", "ahead", "gap_ahead_s", "behind", "gap_behind_s"):
                 out[key].append(None)
             continue
-        out["position"].append(position)
         lap = standing.lap(me, k)
         out["lap"].append(min(lap, laps) if laps else lap)
-        ahead, behind = standing.neighbours(me, k)
+        ahead, behind = on_road = standing.neighbours(me, k)
+        if slot is not None and green_s is not None and ts <= green_s:
+            position, ahead, behind = slot, on_grid.get(slot - 1), on_grid.get(slot + 1)
+        out["position"].append(position)
         out["ahead"].append(ahead)
-        out["gap_ahead_s"].append(None if ahead is None else rounded(standing_gap_s(standing, reach[ahead], ahead, me, k, ref_lap_s), 2))
         out["behind"].append(behind)
-        out["gap_behind_s"].append(None if behind is None else rounded(standing_gap_s(standing, reach[me], me, behind, k, ref_lap_s), 2))
+        # Un écart n'a de sens qu'avec la voiture qui me précède ou me suit vraiment sur la piste.
+        out["gap_ahead_s"].append(rounded(standing_gap_s(standing, reach[ahead], ahead, me, k, ref_lap_s), 2)
+                                  if ahead is not None and ahead == on_road[0] else None)
+        out["gap_behind_s"].append(rounded(standing_gap_s(standing, reach[me], me, behind, k, ref_lap_s), 2)
+                                   if behind is not None and behind == on_road[1] else None)
     return out
 
 
@@ -120,14 +132,14 @@ def moments(events: dict | None, course: dict) -> list[dict]:
     """Les moments de la frise : tous les événements de ma course (`events.json`), pas seulement ceux
     du résumé (règle 6 de la conception), tels que `formats.events.shown_events` les donne (`part_of`,
     places d'une cause avec ses conséquences). `clip` : le clip du résumé qui montre son instant
-    fort, sinon null."""
-    out = []
+    fort, sinon null. `play_from_s` : où lancer la vidéo pour le voir arriver (`clips`)."""
+    out, windows = [], clips(events)
     for e in shown_events(events):
         opponent = e.get("opponent") or {}
         out.append({
             "id": e["id"], "kind": e.get("kind"), "tags": list(e.get("tags") or []),
             "start_s": rounded(e.get("start_s"), 2), "end_s": rounded(e.get("end_s"), 2),
-            "peak_s": rounded(e.get("peak_s"), 2), "lap": e.get("lap"),
+            "peak_s": rounded(e.get("peak_s"), 2), "play_from_s": rounded(windows.get(e["id"], (None,))[0], 2), "lap": e.get("lap"),
             "opponent": opponent.get("name"), "opponent_car_idx": opponent.get("car_idx"),
             "position_before": e.get("position_before"), "position_after": e.get("position_after"),
             "part_of": e["part_of"], "counted": e.get("counted"), "my_reaction": e.get("my_reaction"),
@@ -167,6 +179,41 @@ def videos(course: dict, root: Path) -> dict:
         full.append({"path": path, "video_start_s": rounded(seg["video_debut_s"], 3),
                      "video_end_s": rounded(seg.get("video_fin_s"), 3)})
     return {"summary": summary, "full": full}
+
+
+def clips(events: dict | None) -> dict[str, tuple[float, float]]:
+    """L'extrait qui montre chaque moment, l'action arrivant vite : mes belles actions comme dans « Mes
+    moments » (`clip_window`) ; mes autres moments (fautes, dépassements subis) avec la même avance ; un
+    départ, des feux à la fin de l'extrait le plus long ; une bataille où il ne se passe rien se montre en entier."""
+    out = {a["id"]: moments_view.clip_window(a) for a in moments_view.actions(events)}
+    for e in shown_events(events):
+        if e["id"] in out or e.get("start_s") is None or e.get("end_s") is None:
+            continue
+        start, end, kind = e["start_s"], e["end_s"], e.get("kind")
+        peak = e["peak_s"] if e.get("peak_s") is not None else start
+        if kind == "start":
+            start, end = max(start, peak - moments_view.START_LEAD_S), min(end, peak + MOMENT_LONG_S)
+        elif kind != "battle":
+            start = max(start, peak - moments_view.PASS_LEAD_S)
+        out[e["id"]] = (start, end)
+    return out
+
+
+def highlights(events: dict | None) -> list[dict]:
+    """Ce que « uniquement les moments forts » enchaîne, dans l'ordre et sans chevauchement : l'extrait de
+    chaque moment que la page montre seul (`clips`). Une bataille où il ne se passe rien reste dans la
+    course entière."""
+    actions = {a["id"] for a in moments_view.actions(events)}
+    windows = clips(events)
+    kept = [windows[e["id"]] for e in shown_events(events)
+            if e["id"] in windows and (e["id"] in actions or (e["part_of"] is None and e.get("kind") != "battle"))]
+    out: list[dict] = []
+    for start, end in sorted(kept):
+        if out and start <= out[-1]["end_s"] + HIGHLIGHT_JOIN_S:
+            out[-1]["end_s"] = max(out[-1]["end_s"], rounded(end, 2))
+        else:
+            out.append({"start_s": rounded(start, 2), "end_s": rounded(end, 2)})
+    return out
 
 
 def _mean(xs) -> float | None:
@@ -334,8 +381,9 @@ def build(folder: Path, root: Path) -> dict:
         "map": {"points": circuit["points"], "sectors": (course.get("secteurs") or {}).get("debuts_pct") or []}
         if circuit and circuit.get("points") else None,
         "timeline": timeline(positions, me, start - 10.0, end, result.get("tours_course"), ref_lap_s,
-                             {v["car_idx"]: v["damier_s"] for v in course.get("voitures") or [] if v.get("damier_s") is not None}),
-        "videos": videos(course, root),
+                             {v["car_idx"]: v["damier_s"] for v in course.get("voitures") or [] if v.get("damier_s") is not None},
+                             start, {v["car_idx"]: v["grille"] for v in course.get("voitures") or [] if v.get("grille") is not None}),
+        "videos": {**videos(course, root), "highlights": highlights(events)},
         "corners": cut,
         "field": field(course),
         "winner": winner(course, positions, ref_lap_s),

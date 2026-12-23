@@ -7,10 +7,13 @@ import {
   mistakeTitle,
   momentSegment,
   momentTitle,
+  overtakeMark,
   overtakeTitle,
   passageLabel,
   pickVideo,
   summarySegments,
+  weatherRows,
+  weekChoices,
 } from './week';
 import type { SemaineDoc } from '@/formats/generated';
 
@@ -44,6 +47,8 @@ describe('vidéo d’un moment', () => {
     expect(momentSegment(full, src)).toEqual({ src: '/media/courses/a/course.mp4', videoStart: 0, from: 73.3 - LEAD_IN_S, to: 87.3 });
     expect(momentSegment(full, src, 8).from).toBeCloseTo(65.3);
     expect(momentSegment({ ...clip, debut_video_s: 1.2 }, src).from).toBe(0);
+    // Le temps choisi se compte depuis l'action, pas depuis le début du moment, 8 s plus tôt.
+    expect(momentSegment({ ...full, peak_video_s: 81.3 }, src, 5).from).toBeCloseTo(76.3);
   });
 });
 
@@ -65,6 +70,42 @@ describe('résumé de la semaine', () => {
     ]);
     // L'instant 20 de l'horloge est l'instant 105 de la vidéo b : videoStart + 105 = 20.
     expect(segments[1] ? segments[1].videoStart + 105 : null).toBe(20);
+  });
+});
+
+describe('choix de la semaine', () => {
+  const season_week = { year: 2027, season: 1, week: 1, start: '2026-12-15', end: '2026-12-21' };
+  const item = { key: 'a', season_week, track: 'Oulton Park Circuit', car: 'Ray Formula 1600', from: '2026-12-16', to: '2026-12-19', races: 8 };
+
+  it('dit la saison et la semaine, le circuit en gris, la voiture seulement si le circuit revient', () => {
+    expect(weekChoices([item, { ...item, key: 'b', track: 'Red Bull Ring', car: 'Toyota GR86' }]).map((o) => o.detail)).toEqual([
+      'Oulton Park Circuit · 15 décembre 2026',
+      'Red Bull Ring · 15 décembre 2026',
+    ]);
+    expect(weekChoices([item, { ...item, key: 'b', car: 'Toyota GR86' }]).map((o) => o.detail)).toEqual([
+      'Oulton Park Circuit · Ray Formula 1600 · 15 décembre 2026',
+      'Oulton Park Circuit · Toyota GR86 · 15 décembre 2026',
+    ]);
+    expect(new Set(weekChoices([item, { ...item, key: 'b', to: '2026-12-18T21:30:00' }]).map((o) => o.detail)).size).toBe(2);
+    expect(weekChoices([{ ...item, season_week: null }])[0]).toEqual({ id: 'a', label: 'Oulton Park Circuit', detail: '' });
+  });
+});
+
+describe('météo de chaque course', () => {
+  const weather = { wind_kmh: 7.0, wind_from_deg: 200, track_c: 19.3, air_c: 18.4, rain_pct: 0 };
+
+  it('donne à chaque course ses propres températures, sans rangée de pluie quand il n’a pas plu', () => {
+    const rows = weatherRows([{ x: 1, weather }, { x: 2, weather: { ...weather, track_c: 21.2, air_c: 18.8 } }]);
+    expect(rows.map((row) => [row.name, row.values.map((v) => v.text)])).toEqual([
+      ['Vent', ['7', '7']],
+      ['Piste', ['19°', '21°']],
+      ['Air', ['18°', '19°']],
+    ]);
+  });
+
+  it('laisse vide la course dont la température manque', () => {
+    const rows = weatherRows([{ x: 1, weather: { ...weather, track_c: null } }, { x: 2, weather }]);
+    expect(rows.find((row) => row.name === 'Piste')?.values).toEqual([{ x: 2, text: '19°' }]);
   });
 });
 
@@ -149,5 +190,14 @@ describe('repères de la carte : dépassements et erreurs', () => {
   it('un bilan sans erreurs relevées garde tous les dépassements placés', () => {
     const old = { depassements: { liste: [overtake('a/e5', 'a', false, 493)] }, mistakes: null } as unknown as SemaineDoc;
     expect(mapEvents(old)).toEqual({ overtakes: [expect.objectContaining({ id: 'a/e5' })], mistakes: [] });
+  });
+});
+
+describe('repère d’un dépassement sur la carte', () => {
+  it('ne montre jamais une place gagnée quand il n’y en a pas', () => {
+    expect(overtakeMark({ gagne: true, position_avant: 6, position_apres: 5 })).toEqual({ shape: 'up', tone: 'gain' });
+    expect(overtakeMark({ gagne: false, position_avant: 5, position_apres: 6 })).toEqual({ shape: 'down', tone: 'loss' });
+    expect(overtakeMark({ gagne: true, position_avant: 8, position_apres: 7, avoided_incident: true })).toEqual({ shape: 'up', tone: 'gain' });
+    expect(overtakeMark({ gagne: true, position_avant: 10, position_apres: 11, avoided_incident: true })).toEqual({ shape: 'diamond', tone: 'muted' });
   });
 });

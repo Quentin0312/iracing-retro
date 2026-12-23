@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Icon } from './Icon';
 import styles from './Layout.module.css';
 
@@ -41,11 +41,32 @@ export interface SectionProps {
   title: string;
   /** Quelques mots qui précisent le sujet (« mes chronos face aux autres »). */
   subtitle?: string;
+  /** Groupe qui se plie : un clic sur son titre cache ou remontre tout son contenu. */
+  fold?: { open: boolean; onToggle: () => void };
   children: ReactNode;
 }
 
 /** Groupe de cartes sur un même sujet : c'est lui qui découpe une page longue. */
-export function Section({ title, subtitle, children }: SectionProps) {
+export function Section({ title, subtitle, fold, children }: SectionProps) {
+  const id = useId();
+  if (fold) {
+    return (
+      <section className={styles.section} data-folded={!fold.open}>
+        <h2 className={styles.sectionTitle}>
+          <button type="button" className={styles.fold} aria-expanded={fold.open} aria-controls={id} onClick={fold.onToggle}>
+            <Icon name="chevron-down" size={20} />
+            <span>
+              {title}
+              {subtitle && <span className={styles.foldSubtitle}>{subtitle}</span>}
+            </span>
+          </button>
+        </h2>
+        <div id={id} hidden={!fold.open}>
+          {children}
+        </div>
+      </section>
+    );
+  }
   return (
     <section className={styles.section}>
       <h2 className={styles.sectionTitle}>
@@ -83,27 +104,20 @@ export function Stack({ children }: { children: ReactNode }) {
 }
 
 /** Rangée d'éléments côte à côte (boutons, filtres), qui passe à la ligne si la place manque. */
-export function Inline({ end = false, children }: { /** Rangée calée à droite (dernière colonne d'un tableau). */ end?: boolean; children: ReactNode }) {
+export function Inline({
+  end = false,
+  spread = false,
+  children,
+}: {
+  /** Rangée calée à droite (dernière colonne d'un tableau). */
+  end?: boolean;
+  /** Le premier élément à gauche, le dernier à droite. */
+  spread?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className={styles.inline} data-end={end}>
+    <div className={styles.inline} data-end={end} data-spread={spread}>
       {children}
-    </div>
-  );
-}
-
-export interface ColumnsProps {
-  /** La colonne principale, large (la vidéo et ce qui s'y rattache). */
-  main: ReactNode;
-  /** La colonne de côté, étroite (carte, petits graphiques) ; elle passe dessous si la place manque. */
-  aside: ReactNode;
-}
-
-/** Deux colonnes, environ trois quarts et un quart de la largeur. */
-export function Columns({ main, aside }: ColumnsProps) {
-  return (
-    <div className={styles.columns}>
-      <div className={styles.main}>{main}</div>
-      <div className={styles.aside}>{aside}</div>
     </div>
   );
 }

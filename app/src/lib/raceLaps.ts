@@ -7,6 +7,7 @@ import type { RaceViewDoc } from '@/formats/generated';
 import { atCorner } from './corners';
 import { formatGap, formatPercent, gapToneFrom } from './format';
 import { happensInLap, mainMistake, momentKind, momentLabel, placesLost, standaloneMoments, type RaceLap, type RaceMoment } from './race';
+import { splitSlowLaps } from './scales';
 
 export type RaceCorner = RaceViewDoc['corners'][number];
 
@@ -29,6 +30,18 @@ export function steadyLaps(laps: readonly RaceLap[]): (RaceLap & { time_s: numbe
   return laps.filter((lap): lap is RaceLap & { time_s: number } => lap.clean && lap.time_s != null);
 }
 
+/**
+ * Mon tour théorique : mes meilleurs secteurs réunis (les cases bleues du tableau). `null` s'il en manque un, ou
+ * s'ils viennent tous du même tour : ce serait ce tour-là, dessiné deux fois au même endroit.
+ */
+export function theoreticalLap(laps: readonly RaceLap[]): number | null {
+  const count = Math.max(0, ...laps.map((lap) => lap.sectors_s.length));
+  const owners = Array.from({ length: count }, (_, k) => laps.find((lap) => lap.best_sectors[k]));
+  const best = owners.flatMap((lap, k) => lap?.sectors_s[k] ?? []);
+  if (count === 0 || best.length < count || new Set(owners).size === 1) return null;
+  return best.reduce((sum, v) => sum + v, 0);
+}
+
 /** Ce qui écarte un tour de la régularité, en mots courts (« tour 5 : sortie de piste »). */
 export function exclusionReason(lap: RaceLap, moments: readonly RaceMoment[]): string | null {
   if (lap.clean) return null;
@@ -42,6 +55,15 @@ export function exclusionReason(lap: RaceLap, moments: readonly RaceMoment[]): s
   return lap.time_s == null ? 'tour non chronométré' : 'incident noté par iRacing';
 }
 
+/**
+ * Pourquoi un tour roulé normalement n'est pas propre (« sortie de piste »), `null` s'il l'est. Son temps ne
+ * compte pas, même plus rapide que mon meilleur tour : il porte partout le point rouge de la régularité. Le
+ * départ et un arrêt au stand se disent déjà d'eux-mêmes.
+ */
+export function notCleanReason(lap: RaceLap, moments: readonly RaceMoment[]): string | null {
+  return lap.n === 1 || lap.pit ? null : exclusionReason(lap, moments);
+}
+
 /** Couleur d'un virage face aux pilotes de mon niveau : gris tant que l'écart, tel qu'il est écrit, est sous SAME_GAP_S. */
 export function cornerTone(gap: number | null | undefined): Tone {
   return gapToneFrom(gap, SAME_GAP_S);
@@ -50,6 +72,11 @@ export function cornerTone(gap: number | null | undefined): Tone {
 export interface LapPoint {
   x: number;
   y: number;
+  /** Bien plus lent que mes autres tours (un arrêt au stand) : il n'étire pas l'échelle. */
+  offScale?: boolean;
+  /** Rouge : tour pas propre, quand aucun losange ne le dit déjà. */
+  tone?: 'loss';
+  note?: string;
 }
 
 export interface LapBand {
@@ -88,6 +115,21 @@ export function contextBand(lap: LapContext, who: 'me' | 'winner'): LapBand | nu
       : [lap.pressing && `met la pression${share(lap.pressing_share)}`, lap.pressed && `sous pression${share(lap.pressed_share)}`];
   return { x: lap.n, above: lap.pressing, below: lap.pressed, description: words.filter(Boolean).join(', ') };
 }
+
+interface TimedLap {
+  n: number;
+  time_s: number;
+}
+
+/**
+ * Le tour le plus lent que l'échelle montre. Chaque pilote est jugé sur ses propres tours, comme sur la
+ * régularité, puis l'échelle est commune : un tour lent du vainqueur qui tient sous les miens y reste.
+ */
+function scaleTop(drivers: readonly (readonly TimedLap[])[]): number {
+  return Math.max(...drivers.flatMap((laps) => splitSlowLaps(laps.map((lap) => ({ time: lap.time_s }))).kept.map((lap) => lap.time)));
+}
+
+const lapPoint = (lap: TimedLap, top: number): LapPoint => ({ x: lap.n, y: lap.time_s, ...(lap.time_s > top ? { offScale: true } : {}) });
 
 export interface WinnerComparison {
   me: { points: LapPoint[]; bands: LapBand[] };
@@ -133,7 +175,7 @@ export function winnerComparison(race: Pick<RaceViewDoc, 'laps' | 'moments' | 'w
           x: lap.n,
           y: lap.time_s,
           shape: 'square',
-          tone: 'neutral',
+          tone: notCleanReason(lap, race.moments) ? 'loss' : 'neutral',
           place: 'on',
           description: `${kind.charAt(0).toUpperCase()}${kind.slice(1)} probable ${atCorner(fight.corner, race.corners.find((c) => c.id === fight.corner)?.name)}, ${formatGap(fight.cost_s)} sur mon temps médian dans ce virage`,
         });
@@ -156,12 +198,21 @@ export function winnerComparison(race: Pick<RaceViewDoc, 'laps' | 'moments' | 'w
       const band = contextBand(lap, who);
       return band ? [band] : [];
     });
-  const winnerLaps = (race.winner?.laps ?? []).filter((lap) => lap.n > 1 && lap.time_s != null);
+  const winnerLaps = (race.winner?.laps ?? []).filter((lap): lap is typeof lap & { time_s: number } => lap.n > 1 && lap.time_s != null);
+  const top = scaleTop([shown, winnerLaps]);
+  const points = shown.map((lap) => {
+    const point = lapPoint(lap, top);
+    if (lap.clean) return point;
+    const why = notCleanReason(lap, race.moments);
+    if (!why) return { ...point, note: exclusionReason(lap, race.moments) ?? '' };
+    const named = marks.some((m) => m.x === lap.n && m.shape === 'diamond');
+    return { ...point, note: `pas propre : ${why}`, ...(named ? {} : { tone: 'loss' as const }) };
+  });
   return {
-    me: { points: shown.map((lap) => ({ x: lap.n, y: lap.time_s })), bands: bandsOf(shown, 'me') },
+    me: { points, bands: bandsOf(shown, 'me') },
     winner: race.winner
       ? {
-          points: winnerLaps.map((lap) => ({ x: lap.n, y: lap.time_s ?? 0 })),
+          points: winnerLaps.map((lap) => lapPoint(lap, top)),
           bands: bandsOf(winnerLaps, 'winner'),
         }
       : null,

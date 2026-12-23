@@ -10,6 +10,22 @@
   max-height: 520px;
 }
 
+/* Posée sur une vidéo : juste la place du tracé, à la taille de l'image. */
+.map[data-size='overlay'] {
+  width: auto;
+  max-width: min(27cqw, 360px);
+  height: min(48cqh, 360px);
+  max-height: min(48cqh, 360px);
+}
+
+/* Avec les écarts des virages autour du tracé, il faut plus de largeur. */
+.map[data-size='overlay'][data-corners='true'] {
+  width: min(34cqw, 420px);
+  max-width: none;
+  height: auto;
+  max-height: min(66cqh, 440px);
+}
+
 .asphalt,
 .sector {
   fill: none;
@@ -27,7 +43,7 @@
 
 .sectorLabel {
   paint-order: stroke;
-  stroke: var(--color-surface);
+  stroke: var(--map-ground, var(--color-surface));
   stroke-width: 8;
   stroke-linejoin: round;
   fill: var(--color-text-secondary);
@@ -37,14 +53,14 @@
   dominant-baseline: middle;
 }
 
-/* Le vent, sous la piste ; un liseré de la couleur du fond détache la piste et les libellés des flèches. */
+/* Le vent, sous la piste ; un liseré de la couleur du fond (`--map-ground`, celle de la carte par défaut) détache la piste et les libellés des flèches. */
 .wind {
   color: var(--color-wind);
 }
 
 .halo {
   fill: none;
-  stroke: var(--color-surface);
+  stroke: var(--map-ground, var(--color-surface));
   stroke-linecap: round;
   stroke-linejoin: round;
   pointer-events: none;
@@ -190,4 +206,10 @@
 
 .mark:hover .markShape {
   stroke: var(--color-text);
+}
+
+.mark[data-selected='true'] .markHit {
+  fill: color-mix(in srgb, var(--color-selected) 25%, transparent);
+  stroke: var(--color-selected);
+  stroke-width: 2;
 }

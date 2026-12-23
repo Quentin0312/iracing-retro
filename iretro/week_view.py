@@ -11,10 +11,11 @@ from pathlib import Path
 from . import semaine, weather
 from .corner_names import corner_name
 from .formats import CIRCUIT
+from .season import season_week
 from .semaine.donnees import lire_course
 
 FORMAT = "iretro.week-view"
-VERSION = "1.1"
+VERSION = "1.2"
 LIST_FORMAT = "iretro.week-list"
 
 
@@ -69,6 +70,7 @@ def listing(root: Path) -> dict:
         weeks.append({
             "key": key,
             "track": (last.get("circuit") or {}).get("nom_affiche"),
+            "season_week": season_week(courses[-1].date, (last.get("cles") or {}).get("week_end")),
             "car": (last.get("voiture") or {}).get("nom"),
             "category": (last.get("serie") or {}).get("categorie"),
             "from": courses[0].date,

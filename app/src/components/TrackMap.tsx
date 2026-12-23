@@ -1,10 +1,10 @@
 // Carte du circuit : le tracé reconstitué (circuit.json) et la place de chaque voiture à un instant.
 // Le nord est en haut, comme sur une carte ; ma voiture est la plus visible.
-import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import type { MarkTone, Tone } from '@/design/tones';
 import { cornerNumber } from '@/lib/corners';
 import { formatWindTo } from '@/lib/format';
-import { BADGE_GAP, CORNER_BADGE_RADIUS, LABEL_PAD, labelWidth, MARK_HIT_RADIUS, placeLabels, spreadMarks } from '@/lib/labelLayout';
+import { BADGE_GAP, CORNER_BADGE_RADIUS, LABEL_PAD, labelWidth, placeLabels, spreadMarks } from '@/lib/labelLayout';
 import { mapPointAt } from '@/lib/race';
 import { windField } from '@/lib/wind';
 import styles from './TrackMap.module.css';
@@ -53,6 +53,8 @@ export interface TrackMapMark {
   tone: MarkTone;
   /** Phrase complète, au survol et pour les lecteurs d'écran (« Je dépasse Keller, tour 6 »). */
   description: string;
+  /** Le repère dont la vidéo est ouverte : cerclé de clair. */
+  selected?: boolean;
   /** Rend le repère cliquable (ouvre la vidéo du moment). */
   onSelect?: () => void;
 }
@@ -69,13 +71,36 @@ export interface TrackMapProps {
   sectors?: readonly number[];
   /** Description pour les lecteurs d'écran (« Carte du circuit, ma voiture en P3 »). */
   label: string;
-  /** `large` : la carte occupe une carte de la page à elle seule (La semaine), plus haute que la carte d'appoint. */
-  size?: 'default' | 'large';
+  /**
+   * `large` : la carte occupe une carte de la page à elle seule (La semaine), plus haute que la carte d'appoint ;
+   * `overlay` : posée sur une vidéo, elle suit la taille de l'image.
+   */
+  size?: 'default' | 'large' | 'overlay';
   /** D'où vient le vent, en degrés depuis le nord : des flèches traversent la carte dans le sens où il souffle. */
   windFromDeg?: number;
 }
 
-export function TrackMap({ points, cars = [], corners = [], marks = [], sectors = [], label, size = 'default', windFromDeg }: TrackMapProps) {
+// Des listes vides toujours les mêmes : le tracé ne se recalcule pas à chaque rendu.
+const NO_CARS: readonly TrackMapCar[] = [];
+const NO_CORNERS: readonly TrackMapCorner[] = [];
+const NO_MARKS: readonly TrackMapMark[] = [];
+const NO_SECTORS: readonly number[] = [];
+
+/** Un élément de la carte qui se clique, comme un bouton. */
+const pressable = (onSelect: () => void) => ({
+  role: 'button',
+  tabIndex: 0,
+  onClick: onSelect,
+  // La souris n'y laisse pas le focus : sur une vidéo, l'espace met ensuite en pause au lieu de recliquer.
+  onMouseDown: (event: MouseEvent) => event.preventDefault(),
+  onKeyDown: (event: KeyboardEvent) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    onSelect();
+  },
+});
+
+export function TrackMap({ points, cars = NO_CARS, corners = NO_CORNERS, marks = NO_MARKS, sectors = NO_SECTORS, label, size = 'default', windFromDeg }: TrackMapProps) {
   const gradientId = useId();
   // Mètres de carte par pixel d'écran, mesurés : les textes (secteurs, virages) gardent la taille de
   // texte de l'appli quelle que soit la taille du circuit ou de la carte.
@@ -163,7 +188,7 @@ export function TrackMap({ points, cars = [], corners = [], marks = [], sectors 
     const labels = placeLabels({
       track: trackPx,
       trackHalfWidth,
-      obstacles: [...spread.map((m) => ({ x: m.x, y: m.y, r: MARK_HIT_RADIUS })), arrowPx, startPx],
+      obstacles: [...spread.map((m) => ({ x: m.x, y: m.y, r: m.hitRadius })), arrowPx, startPx],
       bounds: {
         minX: toPx(minX - pad - extraX),
         minY: toPx(minY - pad - extraY),
@@ -244,7 +269,7 @@ export function TrackMap({ points, cars = [], corners = [], marks = [], sectors 
   const ordered = [...cars].sort((a, b) => Number(a.me ?? false) - Number(b.me ?? false));
   const r = frame.size * 0.014;
   return (
-    <svg ref={svgRef} className={styles.map} data-size={size} viewBox={frame.viewBox} role="img" aria-label={label}>
+    <svg ref={svgRef} className={styles.map} data-size={size} data-corners={corners.length > 0} viewBox={frame.viewBox} role="img" aria-label={label}>
       {wind && windFromDeg !== undefined && (
         // Le vent passe sous la piste : on voit sur chaque ligne droite s'il est de face ou de dos.
         <g className={styles.wind}>
@@ -307,17 +332,9 @@ export function TrackMap({ points, cars = [], corners = [], marks = [], sectors 
             data-clickable={corner.onSelect !== undefined}
             {...(corner.onSelect
               ? {
-                  role: 'button',
-                  tabIndex: 0,
+                  ...pressable(corner.onSelect),
                   'aria-pressed': corner.selected ?? false,
                   'aria-label': corner.description,
-                  onClick: corner.onSelect,
-                  onKeyDown: (event: KeyboardEvent<SVGGElement>) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault();
-                      corner.onSelect?.();
-                    }
-                  },
                 }
               : {})}
           >
@@ -350,25 +367,19 @@ export function TrackMap({ points, cars = [], corners = [], marks = [], sectors 
               className={styles.mark}
               data-tone={mark.tone}
               data-clickable={mark.onSelect !== undefined}
+              data-selected={mark.selected ?? false}
               transform={`translate(${mark.x.toFixed(1)} ${mark.y.toFixed(1)})`}
               {...(mark.onSelect
                 ? {
-                    role: 'button',
-                    tabIndex: 0,
+                    ...pressable(mark.onSelect),
                     'aria-label': `${mark.description} : voir la vidéo`,
-                    onClick: mark.onSelect,
-                    onKeyDown: (event: KeyboardEvent<SVGGElement>) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        mark.onSelect?.();
-                      }
-                    },
+                    'aria-pressed': mark.selected,
                   }
                 : {})}
             >
               <title>{mark.description}</title>
-              {/* Une cible plus large que le repère ; deux cibles ne se chevauchent jamais. */}
-              <circle className={styles.markHit} r={MARK_HIT_RADIUS} />
+              {/* Une cible plus large que le repère, plus petite quand un autre est tout près. */}
+              <circle className={styles.markHit} r={mark.hitRadius} />
               <path className={styles.markShape} d={shape} />
             </g>
           );

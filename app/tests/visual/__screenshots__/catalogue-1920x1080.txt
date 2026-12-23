@@ -9,6 +9,8 @@ Mois
 Année
 Tout
 Semaine
+Saison 1, semaine 1
+15 décembre 2026
 Chiffres clés
 ·
 Stat et GapText dans une carte ; StatRow pour l'en-tête d'une course
@@ -139,8 +141,7 @@ P12
 –
 6
 Mes courses
-·
-RaceCard dans RaceCardGrid ; arrivée en vert si j’ai gagné des places
+RaceCard dans RaceCardGrid, Section qui se plie (fold)
 Pas encore de vidéo
 7 moments
 Oulton Park
@@ -174,26 +175,10 @@ Mon meilleur tour
 2:18.951
 Écart au meilleur tour
 –
-Un moment
-·
-MomentCard : la marque de la frise, la place gagnée, le petit plus sur l'image
-Pas encore de vidéo
-3 tours
-Keller
-P6
-P5
-Druids
-7
-19 déc.
-Pas encore de vidéo
-6 s
-Lindqvist
-4
-3
-12 déc.
 Mes moments, en grand
 ·
-MomentsFeed : une action à la fois, en boucle ; seul sur sa page, il en prend toute la hauteur
+MomentsFeed : une action à la fois, en boucle, filtres au-dessus (FilterMenu) ; seul sur sa page, il en prend toute la hauteur
+Semaine
 Keller
 P6
 P5
@@ -202,58 +187,42 @@ Druids
 3 tours
 Une course
 ·
-VideoPlayer, MomentsTimeline, TrackMap, Weather, PositionChart, Legend
+Facts, Weather, VideoPlayer et ses calques : RaceTower, TrackMap, MomentsLayer
+P8
+P5
+/
+15
+1:31.842
+1x
 18 km/h
 20°
 19°
 12 %
+Tour
+7
+/
+15
 P4
 Lindqvist
-0,42 s
+0,42
 P5
 Moi
 P6
 Keller
-0,30 s
-Tour 7
-/ 15
-Je dépasse Keller, P6 à P5
+0,30
+5
+6
+7
+8
+Ono
+Lindqvist
 −1
 +1
 0:00
 /
 23:45
-Résumé
+Moments forts
 x1
-Mes moments
-je dépasse
-place gagnée sur une voiture en difficulté
-je suis dépassé
-erreur
-départ, arrivée
-bataille
-Mes actions
-Ono
-Lindqvist
-Keller
-Départ
-Tour 2
-Tour 3
-Tour 4
-Tour 5
-Tour 6
-Tour 7
-Tour 8
-Tour 9
-Tour 10
-Tour 11
-Tour 12
-Tour 13
-Tour 14
-Tour 15
-Position sur le circuit
-moi
-autres voitures
 Ma position, tour par tour
 Position
 P1
@@ -265,13 +234,21 @@ P6
 P7
 P8
 Grille
+1
 2
+3
 4
+5
 6
+7
 8
+9
 10
+11
 12
+13
 14
+15
 Tour
 Chronos et places
 meilleur tour
@@ -279,6 +256,7 @@ meilleur secteur
 1:31.842
 33.950
 1:32.115
+1:31.690
 +1
 −2
 Mes tours sur une course
@@ -325,7 +303,9 @@ Temps au tour (min:s)
 13
 14
 15
+16
 Tour
+3:16.240
 défense au virage 1
 +0,25 s
 La semaine
@@ -404,6 +384,14 @@ AppVersion, à droite de la barre du haut (aside d’AppShell)
 À jour
 Version
 0.1.57
+Téléchargement
+Version
+0.1.57
+42 %
+Échec
+Version
+0.1.57
+Mise à jour échouée
 Mise à jour prête
 Version
 0.1.57
