@@ -42,3 +42,8 @@ class Event:
     number: int | None = None        # rang dans le replay seul, dont vient l'`id` d'events.json (e07 : 7)
     # incident (le mien ou celui de l'adversaire) : de la perte de contrôle au retour à un rythme normal
     incident_window: tuple[float, float] | None = field(default=None, repr=False, compare=False)
+
+    @property
+    def bare_shock(self) -> bool:
+        """Un contact qui ne m'a pas ralenti : sa fenêtre se réduit à l'instant du choc (`impacts.py`)."""
+        return self.incident_window is not None and self.incident_window[0] == self.incident_window[1]
