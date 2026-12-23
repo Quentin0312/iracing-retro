@@ -1,6 +1,6 @@
 // Liste « Mes courses » : filtres. Logique pure, testée (races.test.ts).
 import type { IndexDoc } from '@/formats/generated';
-import { trackLabel } from './format';
+import { formatGap, trackLabel } from './format';
 import { seasonWeekKey } from './seasonWeek';
 
 export type RaceEntry = IndexDoc['courses'][number];
@@ -74,4 +74,9 @@ export function filterRaces(races: readonly RaceEntry[], filters: RaceFilters): 
       (filters.series === ALL || seriesName(race) === filters.series) &&
       (filters.week === ALL || (race.season_week != null && seasonWeekKey(race.season_week) === filters.week)),
   );
+}
+
+/** Ce que dit mon meilleur tour au survol : l'écart au meilleur tour de la course, comme dans La semaine. */
+export function bestLapDetail(gap: number | null | undefined): string {
+  return gap == null ? 'Mon meilleur tour' : `Mon meilleur tour. Écart au meilleur tour de la course, pilotes de ma classe : ${formatGap(gap)}`;
 }
