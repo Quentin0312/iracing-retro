@@ -10,7 +10,7 @@ import math
 import statistics
 from dataclasses import dataclass, field
 
-from ..trace import STATE_CHECKERED, STATE_RACING, Standing, Trace
+from ..trace import STATE_CHECKERED, Standing, Trace, green_index
 
 
 @dataclass
@@ -30,9 +30,9 @@ class Race:
 
 
 def find_start(trace: Trace) -> float:
-    for k in range(1, len(trace)):
-        if trace.state[k] == STATE_RACING and trace.state[k - 1] is not None and trace.state[k - 1] < STATE_RACING:
-            return trace.t[k]
+    green = green_index(trace.state)
+    if green is not None:
+        return trace.t[green]
     # Sans SessionState : premier instant où ma voiture roule vraiment
     v = trace.speed(trace.player)
     normal = statistics.median([x for x in v if x and x > 0] or [0.01])
