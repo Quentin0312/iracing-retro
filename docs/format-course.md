@@ -227,8 +227,9 @@ Vérifié le 19/12 sur un vrai replay (Oulton Park) : pendant la lecture, la cam
 `iRacingRetro/courses/index.json`, `"format": "iretro.index"` : une ligne par `course.json` lisible, la plus récente d'abord, reconstruit à chaque extraction.
 
 ```json
-{"format": "iretro.index", "version": "1.2", "courses": [
+{"format": "iretro.index", "version": "1.3", "courses": [
   {"id": "oulton_park8", "date": "2026-12-19T20:41:07", "version": "1.1",
+   "season_week": {"year": 2027, "season": 1, "week": 1, "start": "2026-12-15", "end": "2026-12-21"},
    "iracing": {"version": "2026.12.16.02", "source": "installation", "build": "Release", "sdk": 2},
    "circuit": "Oulton Park Circuit", "configuration": "International", "voiture": "Ford Mustang FR500S", "serie_id": 4, "categorie": "Road",
    "cles": {"week_end": "5600-2", "combo": "180-129"}, "grille": 8, "arrivee": 6,
@@ -237,7 +238,7 @@ Vérifié le 19/12 sur un vrai replay (Oulton Park) : pendant la lecture, la cam
    "vignette": {"fichier": "courses/oulton_park8/clips/c04.mp4", "instant_s": 6.4}}]}
 ```
 
-`iracing` reprend le bloc de `course.json` (`null` pour un index 1.0), pour trier ou filtrer sans ouvrir chaque course. `ecart_meilleur_tour_s` (depuis 1.2, pour la page « Mes courses ») reprend `resultat.ecart_meilleur_tour_s` : mon meilleur tour face au meilleur de la course, pilotes de ma classe ; `null` dans un index 1.1 relu, jusqu'à la prochaine extraction qui reconstruit tout l'index. Depuis 1.2 aussi : `categorie` (catégorie iRacing de la série, `serie.categorie`) pour le filtre de l'appli, et `vignette`, l'image de la carte de la course : un clip brut, sans overlay (`fichier`), et l'instant à y montrer (`instant_s`, secondes depuis le début de ce fichier), celui du moment retenu au plus fort score hors départ et arrivée ; à défaut un autre clip filmé (5 s après son début), puis le milieu de la course entière ; `null` sans aucune vidéo.
+`iracing` reprend le bloc de `course.json` (`null` pour un index 1.0), pour trier ou filtrer sans ouvrir chaque course. `ecart_meilleur_tour_s` (depuis 1.2, pour la page « Mes courses ») reprend `resultat.ecart_meilleur_tour_s` : mon meilleur tour face au meilleur de la course, pilotes de ma classe ; `null` dans un index 1.1 relu, jusqu'à la prochaine extraction qui reconstruit tout l'index. Depuis 1.2 aussi : `categorie` (catégorie iRacing de la série, `serie.categorie`) pour le filtre de l'appli, et `vignette`, l'image de la carte de la course : un clip brut, sans overlay (`fichier`), et l'instant à y montrer (`instant_s`, secondes depuis le début de ce fichier), celui du moment retenu au plus fort score hors départ et arrivée ; à défaut un autre clip filmé (5 s après son début), puis le milieu de la course entière ; `null` sans aucune vidéo. Depuis 1.3 : `season_week`, la saison et la semaine de course d'iRacing (du mardi 0 h UTC au lundi), données par `iretro/season.py` et recalculées à chaque lecture depuis `date` (`cles.week_end` départage une course finie juste après le changement de semaine) ; `null` sans date. Le replay ne nomme pas la saison (`saison_id` est propre à chaque série), d'où ce calendrier, vérifié sur les dates publiées par iRacing.
 
 ## Ce qui n'est pas dans le replay
 

@@ -17,8 +17,10 @@ incomplet, le corriger dans la même PR.
 - Audit du 19/12/2026 (priorités d'architecture) : https://claude.ai/artifact/57Guv4oALeSxrxq74QkekV
 - Tableau des événements détectés (source de vérité de la détection : un type d'événement par ligne, seuils exacts,
   données sources, où c'est affiché, validation) : https://claude.ai/artifact/Txea6JJMyAhQ2ECirP4KMo
-- Base de connaissances du sim racing (pilotage, course, règles iRacing, lecture des chiffres, sources à l'appui) :
-  `docs/connaissances/README.md`. À lire avant de définir, détecter ou expliquer une technique, un événement ou un chiffre.
+- Base de connaissances du sim racing (tous les sujets, sources à l'appui) : `docs/connaissances/README.md`. À lire avant
+  de définir, détecter ou expliquer une technique, un événement ou un chiffre. Elle est neutre : elle ne parle jamais de
+  l'appli (`tests/test_connaissances.py`). Ce que la théorie implique pour nos seuils et nos mots :
+  `docs/connaissances-appliquees.md`, à tenir à jour avec eux.
 - Formats de données : vue d'ensemble `docs/formats.md`, une page `docs/format-*.md` et un schéma
   `docs/schemas/*.schema.json` par format. Moments forts : `docs/moments-forts.md`.
 
@@ -117,6 +119,7 @@ En attendant, chaque besoin a un seul endroit :
 | Déplacer le dossier des données (copie contrôlée, reprise après coupure) | `data_move.py` ; principe : `docs/api.md` |
 | Serveur local de l'appli (données par `iretro.formats`, vidéos par morceaux) ; vue « Une course » | `server.py` (`python -m iretro.server`), `race_view.py` ; contrat `docs/api.md` |
 | Page « Mes moments » : choix de mes belles actions dans `events.json`, petit plus, étoiles (`favorites.json`, seul fichier que l'utilisateur écrit et que rien ne recalcule) | `moments_view.py`, `formats/favorites.py` |
+| Saison et semaine de course d'iRacing d'une date (servies dans `season_week` ; écriture et regroupement côté appli : `app/src/lib/seasonWeek.ts`) | `season.py` ; une saison à rallonge s'y ajoute dans `LONG_SEASONS` |
 | Appli graphique : composants, design tokens, mise en forme des valeurs, types des formats | `app/` (voir « Appli graphique » plus bas) |
 | Appli installée : Python embarqué, ffmpeg, installateur, mises à jour ; version du code qui tourne | `installer/` (`build_runtime.py`), `iretro/version.py` ; conception et raisons : `docs/installation.md` |
 

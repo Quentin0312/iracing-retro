@@ -1,7 +1,7 @@
 // Page « La semaine » : de ce que dit le bilan de la semaine (semaine.json, servi par /api/weeks) à ce
 // que la page montre. Aucune mise en forme de composant ici : des valeurs, des libellés et des listes.
-import type { ChartXNote, ChartXRow } from '@/components/Chart';
-import { formatPercent, formatTemperature, formatWindSpeed, formatWindTo, gapToneFrom } from '@/lib/format';
+import type { ChartXRow } from '@/components/Chart';
+import { formatPercent, gapToneFrom } from '@/lib/format';
 import type { WeekViewDoc } from '@/formats/generated';
 import type { SemaineDoc } from '@/formats/generated';
 import type { Tone } from '@/design/tones';
@@ -173,19 +173,7 @@ export function weatherRows(weathers: readonly { x: number; weather: RaceWeather
   );
   const rain = weathers.flatMap(({ x, weather: { rain_pct: rained } }) => (rained !== null && rained > 0 ? [{ x, text: formatPercent(rained / 100) }] : []));
   return [
-    ...(wind.length > 0 ? [{ icon: 'wind', tone: 'wind', unit: 'km/h', values: wind } as const] : []),
-    ...(rain.length > 0 ? [{ icon: 'rain', tone: 'rain', values: rain } as const] : []),
+    ...(wind.length > 0 ? [{ name: 'Vent', icon: 'wind', tone: 'wind', unit: 'km/h', values: wind } as const] : []),
+    ...(rain.length > 0 ? [{ name: 'Pluie', icon: 'rain', tone: 'rain', values: rain } as const] : []),
   ];
-}
-
-/** Toute la météo d'une course, au survol de son point. */
-export function weatherNote(x: number, weather: RaceWeather): ChartXNote {
-  const { wind_kmh: wind, wind_from_deg: from, track_c: track, air_c: air, rain_pct: rain } = weather;
-  const words = [
-    wind !== null ? `vent ${formatWindSpeed(wind)}${from !== null ? ` ${formatWindTo(from)}` : ''}` : null,
-    track !== null ? `piste ${formatTemperature(track)}` : null,
-    air !== null ? `air ${formatTemperature(air)}` : null,
-    rain !== null && rain > 0 ? `pluie ${formatPercent(rain / 100)}` : null,
-  ];
-  return { x, description: words.filter(Boolean).join(', ') };
 }

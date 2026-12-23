@@ -54,6 +54,61 @@ test('la semaine en chiffres, l’en-tête sur une ligne avec la série', async 
   await expect(page.getByText('1:44.496')).toBeVisible();
 });
 
+test('mes chronos : tout est écrit, rien ne s’ouvre au survol', async ({ page }) => {
+  await openWeek(page);
+  const chart = page.getByRole('figure', { name: 'Mes chronos, course par course' });
+  await expect(chart.getByRole('row').nth(1).getByRole('cell')).toHaveText([/^1:/, /^1:/, '7']);
+  const plot = chart.getByRole('group');
+  await plot.hover();
+  await expect(plot.locator('svg').first()).toHaveCSS('cursor', 'auto');
+  await expect(chart.getByText('Course 4', { exact: true })).toHaveCount(1); // le tableau des lecteurs d'écran, pas d'infobulle
+});
+
+test('la semaine se remet à jour quand je reviens sur l’appli après une nouvelle analyse', async ({ page }) => {
+  await openWeek(page);
+  await page.route('**/api/weeks/*', (route) => {
+    const week = JSON.parse(read('week.json').toString()) as { weather: unknown; week: { action_de_la_semaine: { adversaire: string } } };
+    week.weather = {};
+    week.week.action_de_la_semaine.adversaire = 'Simon Fowler';
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify(week) });
+  });
+  await expect(page.getByText('Bataille avec Peter Harding, tour 6')).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.getByText('Bataille avec Simon Fowler, tour 6')).toBeVisible();
+});
+
+test('au retour sur l’appli, un serveur muet ou une semaine plus récente ne ferment pas la vidéo', async ({ page }) => {
+  await openWeek(page);
+  await page.getByRole('button', { name: /^Voir la vidéo du passage/ }).first().click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  const list = JSON.parse(read('weeks.json').toString()) as { weeks: { key: string }[] };
+  await page.route('**/api/weeks', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...list, weeks: [{ ...list.weeks[0], key: 'plus-recente' }, ...list.weeks] }) }));
+  await page.route('**/api/weeks/*', (route) => route.abort());
+  const answers = Promise.all([page.waitForResponse('**/api/weeks'), page.waitForEvent('requestfailed', (r) => r.url().includes('/api/weeks/'))]);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await answers;
+  await expect(page.locator('select option')).toHaveCount(list.weeks.length + 1);
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Oulton Park Circuit · Ray Formula 1600');
+});
+
+test('les virages arrivés après une analyse choisissent d’eux-mêmes le plus lent', async ({ page }) => {
+  await page.route('**/api/settings', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ values: { video_lead_s: 5 } }) }));
+  await page.route('**/api/weeks', (route) => route.fulfill({ contentType: 'application/json', body: read('weeks.json') }));
+  let analysed = false;
+  await page.route('**/api/weeks/*', (route) => {
+    const week = JSON.parse(read('week.json').toString()) as { weather: unknown; week: { carte: { virages: unknown[] } } };
+    week.weather = {};
+    if (!analysed) week.week.carte.virages = [];
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify(week) });
+  });
+  await page.goto('/#/semaine');
+  await expect(page.getByText('Aucun passage à montrer.')).toBeVisible();
+  analysed = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.getByRole('heading', { name: "Mes passages à Hislop's, du meilleur au pire" })).toBeVisible();
+});
+
 test('un clic sur un virage montre mes passages dans ce virage', async ({ page }) => {
   await openWeek(page);
   await page.getByRole('button', { name: /^Britten's :/ }).locator('rect').click();
