@@ -53,7 +53,7 @@ export function pickVideo(videos: readonly WeekVideo[] | null | undefined): Week
 }
 
 /**
- * Le morceau à lire pour un moment : il démarre `leadIn` secondes (page Réglages) avant l'action, son instant
+ * Le morceau à lire pour un événement ou un passage cliqué : il démarre `leadIn` secondes (page Réglages) avant l'action, son instant
  * fort, pas avant le début déjà large du moment ; un passage n'en a pas, c'est son entrée. Sans reculer avant le
  * début du fichier. Le temps du lecteur est celui du fichier (`videoStart` 0).
  */
@@ -66,7 +66,7 @@ export function momentSegment(video: Pick<WeekVideo, 'fichier' | 'debut_video_s'
   };
 }
 
-/** Le résumé de la semaine : les moments du montage bout à bout, sur une horloge qui avance de morceau en morceau. */
+/** Le résumé de la semaine, ou son meilleur moment seul : les extraits tels que le bilan les a cadrés, bout à bout, sur une horloge qui avance de morceau en morceau. */
 export function summarySegments(moments: readonly WeekMoment[], src: (path: string) => string): VideoSegment[] {
   const segments: VideoSegment[] = [];
   let clock = 0;
@@ -142,9 +142,7 @@ export function volumeOf(doc: SemaineDoc): { laps: number; km: number } | null {
 const withLap = (text: string, lap: number | null | undefined) => (lap != null ? `${text}, tour ${lap}` : text);
 
 /** Ce que dit un moment du montage, comme le dirait le pilote (« Bataille avec Peter Harding, tour 6 »). */
-export function momentTitle(moment: Pick<WeekMoment, 'kind' | 'adversaire' | 'tags' | 'tour' | 'label'>): string {
-  // Sans événement d'events.json au même instant, le nom que la détection donnait au moment.
-  if (!moment.kind) return withLap(moment.label ?? 'Moment', moment.tour);
+export function momentTitle(moment: Pick<WeekMoment, 'kind' | 'adversaire' | 'tags' | 'tour'>): string {
   return withLap(
     momentLabel({ kind: moment.kind, opponent: moment.adversaire ?? null, position_before: null, position_after: null, tags: moment.tags ?? [] }),
     moment.tour,

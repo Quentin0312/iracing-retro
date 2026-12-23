@@ -142,19 +142,32 @@ def test_faits_et_action(sem):
     assert f["meilleur_tour"]["valeurs"]["course"] == "semaine_synth_3" and f["meilleur_tour"]["videos"]
     assert {"progression", "meilleur_enchainement", "virage_en_progres", "places"} <= set(f)
     a = doc["action_de_la_semaine"]
-    assert a["id"] == "semaine_synth_2/m06" and f["action_de_la_semaine"]["videos"]
+    assert a["id"] == "semaine_synth_2/e06" and a["places_won"] == 1 and f["action_de_la_semaine"]["videos"]
 
 
-def test_moment_de_la_semaine_a_note_egale():
-    """À note égale, la bataille la plus longue l'emporte, même si les extraits durent autant ; sinon la plus récente."""
-    def m(id, date, duree, **k):
-        return {"id": id, "date": date, "type": "bataille", "score": 100, "tags": ["last_lap"], "duree_s": 25.0,
-                "full_duration_s": duree, **k}
-    samedi, dimanche = m("a", "2026-12-19T17:12:04", 379.3), m("b", "2026-12-20T20:11:55", 398.3)
-    assert moments.action_de_la_semaine([samedi, dimanche])["id"] == "b"
-    assert moments.action_de_la_semaine([dimanche, samedi])["id"] == "b"
-    assert moments.action_de_la_semaine([m("a", samedi["date"], 398.3), dimanche])["id"] == "b"
-    assert moments.action_de_la_semaine([samedi, m("b", dimanche["date"], 398.3, score=99)])["id"] == "a"
+def moment(id, places, cote, date="2026-12-19", debut=100.0, video=True, course="c1"):
+    return {"id": id, "course": course, "date": date, "type": "overtake", "places_won": places, "side_by_side_s": cote,
+            "debut_s": debut, "fin_s": debut + 10, "duree_s": 10.0, "video": {"fichier": "x"} if video else None}
+
+
+def test_ordre_des_moments_de_la_semaine():
+    """Les places gagnées, puis le temps côte à côte, puis le plus récent ; un moment sans vidéo ne passe devant
+    un moment filmé que s'il n'y a rien d'autre."""
+    def choisi(*ms):
+        return moments.action_de_la_semaine(list(ms))["id"]
+    longue, gagnee = moment("longue", 0, 25.0), moment("gagnee", 1, 0.5)
+    assert choisi(longue, gagnee) == "gagnee"
+    assert choisi(gagnee, moment("disputee", 1, 6.0)) == "disputee"
+    assert choisi(gagnee, moment("recente", 1, 0.5, date="2026-12-20")) == "recente"
+    assert choisi(gagnee, moment("invisible", 2, 9.0, video=False)) == "gagnee"
+    assert choisi(moment("invisible", 2, 9.0, video=False)) == "invisible"
+    assert moments.action_de_la_semaine([]) is None
+
+
+def test_le_montage_garde_les_plus_beaux():
+    ms = [moment(f"m{i}", 0, float(i), debut=100.0 * i) for i in range(5)] + [moment("perdue", -1, 30.0, debut=900.0)]
+    pris = moments.montage_semaine(ms, ms[4])["moments"]
+    assert [m["id"] for m in pris] == ["m2", "m3", "m4"]      # 3 par course, jamais une place perdue
 
 
 def test_meilleur_tour_de_chaque_course(sem):
@@ -174,12 +187,12 @@ def test_montage_de_la_semaine(sem):
     ms = m["moments"]
     assert ms and m["duree_s"] <= moments.MONTAGE_MAX_S and len(ms) <= moments.MONTAGE_MAX_MOMENTS
     assert sum(x["action_de_la_semaine"] for x in ms) == 1
-    assert sum(x["type"] == "depart" for x in ms) == 1
-    for t in {x["type"] for x in ms}:
-        assert sum(x["type"] == t for x in ms) <= 2
+    assert {x["kind"] for x in ms} <= {"start", "overtake", "battle", "close_finish", "avoidance"}
+    for c in {x["course"] for x in ms}:
+        assert sum(x["course"] == c for x in ms) <= moments.MONTAGE_MAX_PAR_COURSE
     assert [(x["date"], x["debut_s"]) for x in ms] == sorted((x["date"], x["debut_s"]) for x in ms)
     for x in ms:
-        assert x["video"] and x["duree_s"] <= moments.MOMENT_LONG_S + 0.01
+        assert x["video"] and x["duree_s"] > 0
         assert x["video"]["fin_video_s"] - x["video"]["debut_video_s"] == pytest.approx(x["duree_s"], abs=0.002)
         # l'instant fort, d'où l'appli compte les secondes d'avant l'action
         assert x["video"]["peak_video_s"] - x["video"]["debut_video_s"] == pytest.approx(x["pic_s"] - x["debut_s"], abs=0.002)

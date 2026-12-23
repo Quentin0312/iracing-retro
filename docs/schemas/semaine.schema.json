@@ -13,7 +13,7 @@
         "string",
         "integer"
       ],
-      "description": "« majeur.mineur » ; version courante 2.3, toute 2.x se lit (une 1.x se recalcule)"
+      "description": "« majeur.mineur » ; version courante 3.0, toute 3.x se lit (une plus ancienne se recalcule)"
     },
     "cle": {
       "type": "string"
@@ -1038,7 +1038,7 @@
     },
     "moment": {
       "type": "object",
-      "description": "Un moment du montage de la semaine (même forme que l'action de la semaine).",
+      "description": "Une de mes belles actions (même forme pour l'action de la semaine et les moments du montage).",
       "properties": {
         "id": {
           "type": "string"
@@ -1056,23 +1056,18 @@
           "type": "string"
         },
         "type": {
-          "type": "string"
+          "enum": [
+            "start",
+            "overtake",
+            "battle",
+            "avoidance",
+            "finish"
+          ],
+          "description": "ce que montre l'extrait (iretro.actions)"
         },
         "kind": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "type de l'événement d'events.json (le moment m07 est l'événement e07), pour le libellé"
-        },
-        "label": {
-          "type": "string"
-        },
-        "score": {
-          "type": [
-            "number",
-            "null"
-          ]
+          "type": "string",
+          "description": "type de l'événement d'events.json, pour le libellé"
         },
         "tour": {
           "type": [
@@ -1086,14 +1081,19 @@
             "type": "string"
           }
         },
-        "description": {
-          "type": "string"
-        },
         "adversaire": {
           "type": [
             "string",
             "null"
           ]
+        },
+        "places_won": {
+          "type": "integer",
+          "description": "places gagnées côte à côte et gardées un tour ou jusqu'à l'arrivée, moins celles perdues dans l'extrait"
+        },
+        "side_by_side_s": {
+          "type": "number",
+          "description": "temps côte à côte avec les voitures passées, ou avec l'adversaire"
         },
         "debut_s": {
           "type": [
@@ -1112,13 +1112,6 @@
             "number",
             "null"
           ]
-        },
-        "full_duration_s": {
-          "type": [
-            "number",
-            "null"
-          ],
-          "description": "durée du moment avant d'être recentré sur son instant fort (2.1)"
         },
         "pic_s": {
           "type": [
@@ -1149,7 +1142,10 @@
       "required": [
         "id",
         "course",
-        "type"
+        "type",
+        "kind",
+        "places_won",
+        "side_by_side_s"
       ]
     }
   }

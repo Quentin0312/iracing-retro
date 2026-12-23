@@ -385,7 +385,7 @@ function WeekContent({
           {action && (
             <Card title="Moment de la semaine">
               <Facts label="Le moment">
-                <Fact icon={{ shape: <MomentShape kind={momentKind({ kind: action.kind ?? '' })} /> }} name={momentTitle(action)}>
+                <Fact icon={{ shape: <MomentShape kind={momentKind({ kind: action.kind })} /> }} name={momentTitle(action)}>
                   {momentTitle({ ...action, tour: null })}
                 </Fact>
                 {action.tour != null && (
@@ -400,7 +400,7 @@ function WeekContent({
                 )}
               </Facts>
               {action.video && (
-                <Button onClick={() => open(momentTitle(action), action.video, action.date ? formatDateTime(action.date) : undefined)}>
+                <Button onClick={() => setPlaying({ title: momentTitle(action), ...(action.date ? { subtitle: formatDateTime(action.date) } : {}), segments: summarySegments([action], mediaUrl) })}>
                   Voir le moment
                 </Button>
               )}

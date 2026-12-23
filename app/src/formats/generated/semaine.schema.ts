@@ -8,7 +8,7 @@
 export interface SemaineDoc {
   format: 'iretro.semaine';
   /**
-   * « majeur.mineur » ; version courante 2.3, toute 2.x se lit (une 1.x se recalcule)
+   * « majeur.mineur » ; version courante 3.0, toute 3.x se lit (une plus ancienne se recalcule)
    */
   version: string | number;
   cle: string;
@@ -272,31 +272,35 @@ export interface Video {
   [k: string]: unknown | undefined;
 }
 /**
- * Un moment du montage de la semaine (même forme que l'action de la semaine).
+ * Une de mes belles actions (même forme pour l'action de la semaine et les moments du montage).
  */
 export interface Moment {
   id: string;
   course: string;
   date?: string | null;
   moment?: string;
-  type: string;
   /**
-   * type de l'événement d'events.json (le moment m07 est l'événement e07), pour le libellé
+   * ce que montre l'extrait (iretro.actions)
    */
-  kind?: string | null;
-  label?: string;
-  score?: number | null;
+  type: 'start' | 'overtake' | 'battle' | 'avoidance' | 'finish';
+  /**
+   * type de l'événement d'events.json, pour le libellé
+   */
+  kind: string;
   tour?: number | null;
   tags?: string[];
-  description?: string;
   adversaire?: string | null;
+  /**
+   * places gagnées côte à côte et gardées un tour ou jusqu'à l'arrivée, moins celles perdues dans l'extrait
+   */
+  places_won: number;
+  /**
+   * temps côte à côte avec les voitures passées, ou avec l'adversaire
+   */
+  side_by_side_s: number;
   debut_s?: number | null;
   fin_s?: number | null;
   duree_s?: number | null;
-  /**
-   * durée du moment avant d'être recentré sur son instant fort (2.1)
-   */
-  full_duration_s?: number | null;
   pic_s?: number | null;
   video?: Video | null;
   ordre?: number | null;

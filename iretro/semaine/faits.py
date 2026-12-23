@@ -169,14 +169,21 @@ def _en_piste(courses: list[CourseSemaine], depassements: dict) -> dict | None:
                         "places_gagnees": sum(places) if places else None}}
 
 
+def _texte_action(m: dict) -> str:
+    face = f" face à {m['adversaire']}" if m["adversaire"] else ""
+    quoi = {"overtake": "Dépassement", "battle": "Bataille", "start": "Départ", "finish": "Arrivée serrée",
+            "avoidance": "Incident évité"}[m["type"]]
+    return f"{quoi}{face}, tour {m['tour']}." if m["tour"] else f"{quoi}{face}."
+
+
 def _action_marquante(action: dict | None) -> dict | None:
     """L'action de la semaine."""
     if not action:
         return None
     return {"id": "action_de_la_semaine", "titre": "L'action de la semaine",
-            "texte": action["description"] or action["label"] or action["type"],
-            "valeurs": {"moment": action["id"], "type": action["type"], "score": action["score"],
-                        "course": action["course"]},
+            "texte": _texte_action(action),
+            "valeurs": {"moment": action["id"], "type": action["type"], "course": action["course"],
+                        "places_won": action["places_won"], "side_by_side_s": action["side_by_side_s"]},
             "videos": [action["video"]] if action["video"] else []}
 
 
