@@ -142,6 +142,7 @@ class Trace:
     incident_count: list[int | None] = field(default_factory=list)
     session_num: int | None = None
     results: dict[int, dict] = field(default_factory=dict)  # ResultsPositions officiels de la course, par voiture
+    qualifying: dict[int, int] = field(default_factory=dict)  # place en qualification, par voiture ; vide si inconnue
     iracing: dict = field(default_factory=dict)  # version d'iRacing qui a produit la trace (compat.iracing_info)
     # course au temps (SessionLaps « unlimited ») : True, au nombre de tours : False, inconnu : None
     timed_race: bool | None = None
@@ -323,6 +324,16 @@ def _race_session_num(session: dict | None) -> int | None:
     return None
 
 
+def _qualifying(session: dict | None) -> dict[int, int]:
+    """Place de chaque voiture en qualification, d'après la session de qualification du replay."""
+    for s in compat.as_list(compat.get(session, "SessionInfo", "Sessions")):
+        if isinstance(s, dict) and "qualify" in str(s.get("SessionType", "")).lower():
+            rows = [r for r in compat.as_list(s.get("ResultsPositions")) if isinstance(r, dict)]
+            return {car: place for r in rows
+                    if (car := compat.to_int(r.get("CarIdx"))) is not None and (place := compat.to_int(r.get("Position")))}
+    return {}
+
+
 def session_drivers(session: dict | None) -> dict[int, dict]:
     out = {}
     for d in compat.as_list(compat.get(session, "DriverInfo", "Drivers")):
@@ -502,7 +513,7 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
         markers=sorted(markers, key=lambda m: m[0]),
         incident_count=[compat.to_int(r.get("PlayerCarMyIncidentCount")) for r in rows],
         session_num=race_num if race_num is not None else header.get("race_session_num"),
-        results=results,
+        results=results, qualifying=_qualifying(session),
         iracing=compat.merge_info(header.get("iracing"), compat.iracing_info(session)),
         timed_race=timed,
         subsession_id=compat.to_int(compat.get(session, "WeekendInfo", "SubSessionID")),

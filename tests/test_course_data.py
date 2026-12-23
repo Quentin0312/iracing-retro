@@ -428,6 +428,23 @@ def test_depart_des_stands_derriere_tout_le_monde(tmp_path):
     assert start["position_before"] == 3
 
 
+def test_place_de_depart_selon_les_qualifications(tmp_path):
+    """Départ lancé sur deux files : ma voisine de file passe devant moi avant le feu vert, ma place de départ
+    reste celle des qualifications (Red Bull Ring, course 1 : 5e au lieu de 4e). Une voiture absente au feu
+    vert ne compte pas, une voiture sans qualification part derrière les autres."""
+    sc = simulate.clean_scenario()
+    sc.cars[0].absent.append((0, sc.start_s + 5))
+
+    def qualifiees(header, rows):
+        header["session"]["SessionInfo"]["Sessions"].insert(0, {
+            "SessionNum": 9, "SessionType": "Lone Qualify",
+            "ResultsPositions": [{"CarIdx": c, "Position": i + 1} for i, c in enumerate((0, 2, 1, 4, 5))]})
+        return header, rows
+
+    _, cars = course_de(tmp_path, sc, qualifiees)
+    assert {c: v["grille"] for c, v in cars.items()} == {0: None, 2: 1, 1: 2, 4: 3, 5: 4, 3: 5}
+
+
 def test_voiture_absente_un_instant_pendant_le_tour_de_formation(tmp_path):
     """Elle revient dans la seconde moitié du tour, compteur à -1 : le tour de formation ne doit lui être
     retiré qu'une fois (Red Bull Ring, course 4 : deux voitures avec un tour de moins qu'iRacing)."""
