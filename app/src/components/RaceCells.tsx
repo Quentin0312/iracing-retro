@@ -8,12 +8,15 @@ export interface LapTimeTextProps {
   value: string;
   /** Couleurs de chrono, comme dans iRacing : violet = mon meilleur tour, bleu = mon meilleur secteur. */
   highlight?: 'best-lap' | 'best-sector' | undefined;
+  /** Pourquoi le tour n'est pas propre (« sortie de piste »), lu au survol du point rouge, celui de la régularité. */
+  notClean?: string | undefined;
 }
 
-/** Un chrono dans un tableau, en chasse fixe, coloré s'il est mon meilleur tour ou secteur. */
-export function LapTimeText({ value, highlight }: LapTimeTextProps) {
+/** Un chrono dans un tableau, en chasse fixe, coloré s'il est mon meilleur tour ou secteur, marqué s'il ne compte pas. */
+export function LapTimeText({ value, highlight, notClean }: LapTimeTextProps) {
   return (
     <span className={styles.time} data-highlight={highlight}>
+      {notClean && <span className={styles.notClean} role="img" aria-label={`Pas propre : ${notClean}`} title={`Pas propre : ${notClean}`} />}
       {value}
     </span>
   );

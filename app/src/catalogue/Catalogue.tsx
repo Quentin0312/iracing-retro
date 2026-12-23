@@ -47,6 +47,7 @@ import {
   type FeedItem,
   type PlayerLayer,
   type Column,
+  type ChartPoint,
 } from '@/components';
 import { formatDate, formatDateTime, formatGap, formatLapTime, formatNumber, formatSeconds, gapTone } from '@/lib/format';
 import type { Period } from '@/lib/period';
@@ -110,6 +111,11 @@ const raceColumns: readonly Column<RaceRow>[] = [
   { id: 'moments', header: 'Moments forts', numeric: true, cell: (race) => formatNumber(race.moments) },
 ];
 
+/** Mes tours face au vainqueur : le 5 n'est pas propre (rouge), le 16 passe par le stand et sort de l'échelle. */
+const myLaps: readonly ChartPoint[] = [
+  ...lapTimes.filter((lap) => lap.x > 1).map((lap) => (lap.x === 5 ? { ...lap, tone: 'loss' as const, note: 'pas propre : sortie de piste' } : lap)),
+  { x: 16, y: 196.24, offScale: true, note: 'arrêt au stand' },
+];
 const cleanLaps = lapTimes.filter((lap) => lap.x !== 1 && lap.x !== 5);
 const cleanAverage = cleanLaps.reduce((sum, lap) => sum + lap.y, 0) / cleanLaps.length;
 
@@ -352,6 +358,7 @@ export function Catalogue() {
               <LapTimeText value="1:31.842" highlight="best-lap" />
               <LapTimeText value="33.950" highlight="best-sector" />
               <LapTimeText value="1:32.115" />
+              <LapTimeText value="1:31.690" notClean="sortie de piste" />
               <PlacesText places={1} />
               <PlacesText places={-2} />
             </Inline>
@@ -396,7 +403,7 @@ export function Catalogue() {
                 id: 'me',
                 name: 'Moi',
                 tone: 'main',
-                points: lapTimes.filter((lap) => lap.x > 1),
+                points: myLaps,
                 bands: [
                   { x: 3, above: true, description: 'je mets la pression 100 % du tour' },
                   { x: 4, above: true, below: true, description: 'dans un train' },

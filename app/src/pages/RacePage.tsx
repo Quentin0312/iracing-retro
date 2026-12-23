@@ -26,7 +26,7 @@ import { cornerHeading, cornerName } from '@/lib/corners';
 import { formatDateTime, formatGap, formatLapTime, formatNumber, formatSeconds, gapTone } from '@/lib/format';
 import type { VideoSeek } from '@/lib/player/usePlayback';
 import { MISTAKE_LEGEND_LABEL, PASSED_LEGEND_LABEL } from '@/lib/race';
-import { cornerTone, exclusionReason, SAME_GAP_S, STEADY_BAND_S, steadyLaps, winnerComparison } from '@/lib/raceLaps';
+import { cornerTone, exclusionReason, SAME_GAP_S, STEADY_BAND_S, steadyLaps, theoreticalLap, winnerComparison } from '@/lib/raceLaps';
 import { LapsDialog } from './race/LapsDialog';
 import { RaceFacts } from './race/RaceFacts';
 import { RacePlayer } from './race/RacePlayer';
@@ -52,6 +52,7 @@ const WINNER_LEGEND: readonly (LegendItem & { shown: (c: ReturnType<typeof winne
   { label: 'au-dessus : je mets la pression', marker: 'band-above', tone: 'neutral', shown: (c) => [c.me, c.winner].some((s) => s?.bands.some((b) => b.above)) },
   { label: 'au-dessous : je suis sous pression', marker: 'band-below', tone: 'neutral', shown: (c) => [c.me, c.winner].some((s) => s?.bands.some((b) => b.below)) },
   { label: 'vainqueur : mêmes traits, en ambre', marker: 'band-above', tone: 'winner', shown: (c) => (c.winner?.bands.length ?? 0) > 0 },
+  { label: 'tour pas propre', marker: 'circle', tone: 'loss', shown: (c) => c.me.points.some((p) => p.tone === 'loss') },
   { label: 'attaque ou défense probable', marker: 'hollow-square', tone: 'neutral', shown: (c) => c.marks.some((m) => m.shape === 'square') },
   { label: 'je dépasse', marker: 'up', tone: 'gain', shown: (c) => c.marks.some((m) => m.shape === 'up' && m.tone === 'gain') },
   { label: PASSED_LEGEND_LABEL, marker: 'up', tone: 'muted', shown: (c) => c.marks.some((m) => m.shape === 'up' && m.tone === 'muted') },
@@ -162,13 +163,7 @@ function RaceView({
   const steadyBest = steadyTimes.length > 0 ? Math.min(...steadyTimes) : null;
   const steadyWorst = steadyTimes.length > 0 ? Math.max(...steadyTimes) : null;
   const steadyMean = steadyTimes.length > 0 ? steadyTimes.reduce((a, v) => a + v, 0) / steadyTimes.length : null;
-  const sectorCount = Math.max(0, ...laps.map((l) => l.sectors_s.length));
-  const bestSectors = Array.from({ length: sectorCount }, (_, k) =>
-    laps.find((lap) => lap.best_sectors[k])?.sectors_s[k] ?? null,
-  );
-  // Tour théorique : mes meilleurs secteurs réunis (les cases bleues du tableau).
-  const knownSectors = bestSectors.filter((v): v is number => v != null);
-  const theoretical = knownSectors.length > 0 && knownSectors.length === bestSectors.length ? knownSectors.reduce((a, v) => a + v, 0) : null;
+  const theoretical = theoreticalLap(laps);
   const steadyInfo =
     'Chaque point est un tour, placé selon son temps (sans le départ ni un arrêt au stand). En rouge : pas propre selon iRacing (sortie de piste ou incident, même à 0x) ; le détail au survol. La moyenne et sa zone ne comptent que les tours propres. Un tour bien plus lent que les autres est écrit sous le graphique, pour garder l’échelle lisible. Le losange : mon tour théorique (mes meilleurs secteurs réunis).';
   const levelInfo = `Mon temps médian dans chaque virage comparé à celui des pilotes de ma classe, ramenés à mon rythme sur le tour. Passages propres seulement. Gris : moins de ${formatSeconds(SAME_GAP_S)} d’écart.`;
@@ -269,7 +264,7 @@ function RaceView({
         <Card
           title="Mon chrono face au vainqueur, tour par tour"
           level={3}
-          info="Le départ n’est pas montré. Trait au-dessus d’un point : une voiture devant à moins de 1 s pendant au moins la moitié du tour (je mets la pression). Trait au-dessous : une voiture derrière à moins de 1 s (je suis sous pression). Les deux : dans un train. Aucun trait : ni pression mise ni subie. Attaque ou défense probable : du temps perdu dans un virage avec une voiture à moins de 0,5 s (à confirmer par la télémétrie), chiffré par rapport à mon temps médian dans ce virage. Une erreur est chiffrée par rapport à ma moyenne des tours propres. Le vainqueur a les mêmes traits, en ambre."
+          info="Le départ n’est pas montré. Un tour bien plus lent que les autres est posé au-dessus de l’échelle, avec son temps. Trait au-dessus d’un point : une voiture devant à moins de 1 s pendant au moins la moitié du tour (je mets la pression). Trait au-dessous : une voiture derrière à moins de 1 s (je suis sous pression). Les deux : dans un train. Aucun trait : ni pression mise ni subie. Attaque ou défense probable : du temps perdu dans un virage avec une voiture à moins de 0,5 s (à confirmer par la télémétrie), chiffré par rapport à mon temps médian dans ce virage. Une erreur est chiffrée par rapport à ma moyenne des tours propres. Le vainqueur a les mêmes traits, en ambre."
           action={<Legend items={winnerLegend} label="Légende du graphique" />}
         >
           {race.winner ? (

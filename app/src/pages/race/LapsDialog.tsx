@@ -5,6 +5,7 @@ import type { RaceViewDoc } from '@/formats/generated';
 import { mediaUrl } from '@/lib/api';
 import { formatLapTime, formatNumber, formatSectorTime } from '@/lib/format';
 import { happensInLap, momentKind, standaloneMoments, type RaceLap } from '@/lib/race';
+import { notCleanReason } from '@/lib/raceLaps';
 import { lapShown, raceMoments, raceSegments } from '@/lib/racePlayer';
 
 export function LapsDialog({ race, onPlay, onClose }: { race: RaceViewDoc; onPlay: (lap: RaceLap) => void; onClose: () => void }) {
@@ -25,7 +26,13 @@ export function LapsDialog({ race, onPlay, onClose }: { race: RaceViewDoc; onPla
       id: 'time',
       header: 'Temps',
       numeric: true,
-      cell: (lap) => <LapTimeText value={formatLapTime(lap.time_s)} highlight={lap.best ? 'best-lap' : undefined} />,
+      cell: (lap) => (
+        <LapTimeText
+          value={formatLapTime(lap.time_s)}
+          highlight={lap.best ? 'best-lap' : undefined}
+          notClean={notCleanReason(lap, race.moments) ?? undefined}
+        />
+      ),
     },
     ...Array.from({ length: sectorCount }, (_, k): Column<RaceLap> => ({
       id: `s${k + 1}`,
