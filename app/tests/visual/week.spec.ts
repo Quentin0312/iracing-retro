@@ -109,7 +109,7 @@ test('le choix de la semaine dit la saison, la semaine et le circuit, sans croix
   await page.getByRole('button', { name: 'Semaine : Saison 1, semaine 1' }).click();
   const list = page.getByRole('group', { name: 'Semaine' });
   await expect(list.getByRole('button')).toHaveText(['Saison 1, semaine 1Oulton Park · 15 décembre 2026', 'Saison 1, semaine 1Red Bull Ring · 15 décembre 2026']);
-  await expectCapture(page, 'la-semaine-choix.png', test.info());
+  await expectCapture(page, 'la-semaine-choix.png', test.info(), { fullPage: false });
   await list.getByRole('button').nth(1).click();
   await expect(page).toHaveURL(/6680-0_444-160/);
 });

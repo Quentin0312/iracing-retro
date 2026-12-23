@@ -5,9 +5,12 @@ import { expect, type Locator, type Page, type TestInfo } from '@playwright/test
  * Capture comparée à sa référence. Les références sont produites par la CI (le rendu du texte dépend
  * de la machine) : la comparaison ne se fait donc qu'en CI. En local, la capture est seulement écrite
  * dans test-results/captures/ pour être regardée.
+ *
+ * Un menu ouvert se capture avec `fullPage: false` : pour prendre toute la page, Playwright agrandit la
+ * fenêtre, et le menu, replacé à ce moment-là, est dessiné une fraction de pixel plus loin une fois sur deux.
  */
-export async function expectCapture(target: Page | Locator, name: string, info: TestInfo): Promise<void> {
-  const options = 'goto' in target ? { fullPage: true } : {};
+export async function expectCapture(target: Page | Locator, name: string, info: TestInfo, { fullPage = true } = {}): Promise<void> {
+  const options = 'goto' in target ? { fullPage } : {};
   // Toutes les polices embarquées chargées avant la capture : Inter est découpée par plages de
   // caractères, chargées à la demande ; sans cela un texte pouvait être capturé tantôt dans la police
   // de secours, tantôt dans la bonne, d'un passage de CI à l'autre.
