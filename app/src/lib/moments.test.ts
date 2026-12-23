@@ -53,10 +53,8 @@ describe('rubriques', () => {
 });
 
 describe('extrait vidéo', () => {
-  it('quelques secondes avant l’action et après, sans passer le début du fichier', () => {
-    const at = (start_s: number, end_s: number) => momentClip(moment('a', { video: { path: 'x.mp4', start_s, end_s } }), (p) => `/${p}`, 5);
-    expect(at(74, 86)).toEqual({ src: '/x.mp4', from: 69, to: 88 });
-    expect(at(2, 12)).toEqual({ src: '/x.mp4', from: 0, to: 14 });
+  it('joue l’extrait choisi par le serveur, tel quel', () => {
+    expect(momentClip(moment('a', { video: { path: 'x.mp4', start_s: 74, end_s: 86 } }), (p) => `/${p}`)).toEqual({ src: '/x.mp4', from: 74, to: 86 });
   });
 
   it('nomme le circuit sans le mot « Circuit »', () => {

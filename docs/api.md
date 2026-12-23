@@ -127,9 +127,16 @@ détecté : elle choisit parmi les événements d'`events.json` ([format-events.
 |---|---|
 | `overtake` | Un dépassement qui compte (`counted`), sauf si le même pilote me repasse avant la fin de l'extrait (c'est alors leur bataille) ou s'il a lieu pendant l'extrait d'un départ montré |
 | `avoidance` | Un incident évité, ou une voiture en perdition passée en évitant son incident, sans faute de ma part à ce moment-là (mordre l'herbe en gagnant la place n'en est pas une) ; un seul par accident ; `peak_s` : juste avant que je la passe, sinon quand j'arrive à sa hauteur |
-| `battle` | Une bataille avec un côte à côte, une place échangée ou mon attaque dans le dernier tour (un pilote resté derrière moi n'est jamais à l'image), sans faute de ma part dans l'extrait ; pas celle qui finit par mon dépassement (ou dont l'extrait le montre), dite avec lui. Deux batailles face au même pilote à moins de 10 s n'en font qu'une. L'extrait : le plus long côte à côte, 5 s avant et après, sinon autour de l'instant fort |
-| `start` | Un départ qui me fait gagner des places (25 s à partir des feux) |
+| `battle` | Une bataille avec un côte à côte, une place échangée ou mon attaque dans le dernier tour (un pilote resté derrière moi n'est jamais à l'image), sans faute de ma part dans l'extrait ; pas celle qui finit par mon dépassement (ou dont l'extrait le montre), dite avec lui. Deux batailles face au même pilote à moins de 10 s n'en font qu'une. Montrée à son plus long côte à côte, sinon autour de son instant fort |
+| `start` | Un départ qui me fait gagner des places |
 | `finish` | Une arrivée serrée |
+
+`start_s`, `end_s` et `video` : l'extrait que l'appli passe en boucle, tel quel (`clip_window`). L'action y arrive
+vite : un dépassement, 4 s avant que je passe, ou 3 s avant le côte à côte qui y mène (8 s au plus) ; une bataille,
+de 3 s avant son côte à côte à 3 s après, sinon 6 s avant son instant fort ; un incident évité, 3 s avant l'ennui de
+l'autre voiture, ou 5 s avant que je la passe si son ennui n'est pas daté ; une arrivée, 5 s avant la ligne ; un
+départ, de 2 s avant les feux à 4 s après la dernière place gagnée dans les 25 s (25 s si aucune n'est relevée). Fin
+des autres : 4 s après l'instant fort.
 
 Jamais mes erreurs, sorties de piste ni incidents : un extrait s'arrête avant ma faute qui suit. Un moment qu'aucune vidéo du disque ne montre n'est pas listé.
 

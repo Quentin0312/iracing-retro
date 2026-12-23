@@ -8,7 +8,6 @@ import { formatGap, formatNumber, formatPosition, formatSeconds, gapTone } from 
 import { filterByPeriod, type Period } from './period';
 import { momentLabel, type MomentKind } from './race';
 import { ALL, groupByWeek } from './races';
-import { LEAD_IN_S, LEAD_OUT_S } from './week';
 
 export type FineMoment = MomentsViewDoc['moments'][number];
 export type Highlight = NonNullable<FineMoment['highlight']>;
@@ -128,7 +127,7 @@ export function momentSections(moments: readonly FineMoment[], now: number): Mom
 /** « Oulton Park Circuit » : le dernier mot n'apprend rien à côté d'une action. */
 export const trackLabel = (track: string | null | undefined): string | null => track?.replace(/ Circuit$/, '') ?? null;
 
-/** La partie de la vidéo à passer en boucle : quelques secondes avant l'action, un peu après. */
-export function momentClip({ video }: Pick<FineMoment, 'video'>, src: (path: string) => string, leadIn: number = LEAD_IN_S): { src: string; from: number; to: number } {
-  return { src: src(video.path), from: Math.max(0, video.start_s - leadIn), to: video.end_s + LEAD_OUT_S };
+/** La partie de la vidéo à passer en boucle, telle que le serveur l'a choisie. */
+export function momentClip({ video }: Pick<FineMoment, 'video'>, src: (path: string) => string): { src: string; from: number; to: number } {
+  return { src: src(video.path), from: video.start_s, to: video.end_s };
 }

@@ -41,7 +41,17 @@ BATTLE_JOIN_S = 10.0         # deux batailles face au même pilote à moins de 1
 SIDE_MARGIN_S = 5.0          # une bataille se montre à son plus long côte à côte, 5 s avant et après
 SIDE_BEFORE_PASS_S = 15.0    # le côte à côte d'un dépassement : dans les 15 s d'avant
 PASS_SEEN_S = 0.5            # la voiture en perdition se voit juste avant que je la passe
-AFTER_PEAK_S, BEFORE_FAULT_S = 2.0, 2.0   # un extrait s'arrête avant ma faute qui suit, mais montre l'action (l'appli ajoute 2 s)
+AFTER_PEAK_S, BEFORE_FAULT_S = 2.0, 2.0   # un extrait s'arrête avant ma faute qui suit, mais montre l'action
+# L'extrait montré (`clip_window`) : l'action arrive vite (Quentin, 22/12 : « il faut attendre longtemps »).
+# L'appli le joue tel quel, sans rien ajouter.
+CLIP_LEAD_S = 3.0            # avant que l'action commence : le côte à côte, l'ennui de la voiture évitée
+PASS_LEAD_S, PASS_LEAD_MAX_S = 4.0, 8.0   # avant l'instant où je passe : au moins, au plus
+DODGE_LEAD_S = 5.0           # une voiture en perdition passée : son ennui commence un peu avant
+START_LEAD_S = 2.0           # les feux s'éteignent
+FINISH_LEAD_S = 5.0
+ATTACK_LEAD_S = 6.0          # bataille sans côte à côte : autour de son instant fort
+CLIP_TAIL_S = 4.0            # après l'instant fort
+SIDE_TAIL_S = 3.0            # après un côte à côte de bataille
 # « Sort du lot » : à partir de quand le petit plus d'un moment vaut d'être dit.
 MIN_SIDE_S = 3.0
 MIN_BATTLE_LAPS = 2
@@ -134,12 +144,15 @@ def actions(events_doc: dict | None) -> list[dict]:
             extra["type"] = "avoidance" if avoided else "overtake"
             extra["battle"] = next((b for b in battles if _rival(b) == _rival(e)
                                     and b["start_s"] <= peak <= b["end_s"] + BATTLE_JOIN_S), None)
-            extra["side"] = _longest_side([s for s in sides.values() if _rival(s) == _rival(e)
-                                           and s["end_s"] >= peak - SIDE_BEFORE_PASS_S and s["start_s"] <= peak])
+            before = [s for s in sides.values() if _rival(s) == _rival(e) and s["end_s"] >= peak - SIDE_BEFORE_PASS_S and s["start_s"] <= peak]
+            extra["side"] = _longest_side(before)
+            # le côte à côte qui mène au dépassement, pas forcément le plus long
+            extra["approach_s"] = min((s["start_s"] for s in before if s["end_s"] >= peak - CLIP_LEAD_S), default=None)
         elif kind == "avoidance":
             extra["type"] = "avoidance"
             # l'instant fort est celui où je passe la voiture en perdition, pas le début de son ennui ;
             # sans place gagnée, celui où j'arrive à sa hauteur (l'écart qui nous séparait)
+            extra["trouble_s"] = peak
             passed = next((c for c in listed if c["part_of"] == e["id"] and c["kind"] == "overtake" and _rival(c) == _rival(e)), None)
             if passed:
                 extra.update(peak_s=max(peak, _peak(passed) - PASS_SEEN_S), to_s=max(e["end_s"], passed["end_s"]))
@@ -150,6 +163,8 @@ def actions(events_doc: dict | None) -> list[dict]:
                 continue
             # l'extrait part des feux (`peak_s`) : la grille immobile d'avant n'a rien à montrer
             extra.update(type="start", from_s=peak, to_s=min(e["end_s"], peak + MOMENT_LONG_S))
+            extra["last_gain_s"] = max((_peak(o) for o in every if o.get("kind") == "overtake" and o.get("counted")
+                                        and peak <= _peak(o) <= extra["to_s"]), default=None)
         elif kind == "close_finish":
             extra["type"] = "finish"
         else:
@@ -203,6 +218,26 @@ def actions(events_doc: dict | None) -> list[dict]:
     return sorted(out, key=lambda m: (m["from_s"], m["id"]))
 
 
+def clip_window(m: dict) -> tuple[float, float]:
+    """L'extrait à montrer d'une action : quelques secondes avant qu'elle commence, un peu après son instant
+    fort. Le choix des actions, lui, se fait sur `from_s` et `to_s`, plus larges."""
+    kind, peak, side = m["type"], _peak(m), m["side"]
+    start, end = peak - PASS_LEAD_S, peak + CLIP_TAIL_S
+    if kind == "start":
+        # jusqu'à la dernière place gagnée ; si aucun dépassement n'a été relevé, tout l'extrait
+        start = max(m["start_s"], peak - START_LEAD_S)
+        end = m["to_s"] if m.get("last_gain_s") is None else m["last_gain_s"] + CLIP_TAIL_S
+    elif kind == "finish":
+        start = peak - FINISH_LEAD_S
+    elif kind == "avoidance":
+        start = m["trouble_s"] - CLIP_LEAD_S if m.get("trouble_s") is not None else peak - DODGE_LEAD_S
+    elif kind == "battle":
+        start, end = (side["start_s"] - CLIP_LEAD_S, side["end_s"] + SIDE_TAIL_S) if side else (peak - ATTACK_LEAD_S, end)
+    elif m.get("approach_s") is not None:
+        start = max(peak - PASS_LEAD_MAX_S, min(start, m["approach_s"] - CLIP_LEAD_S))
+    return start, max(peak, min(end, m["to_s"] + BEFORE_FAULT_S))
+
+
 def highlight(m: dict, irating_gap: int | None, ref_lap_s: float | None) -> dict | None:
     """Le petit plus d'un moment, seulement s'il sort du lot : un seul, le plus fort d'abord."""
     kind = m["type"]
@@ -252,7 +287,9 @@ def race_moments(folder: Path) -> list[dict]:
     out = []
     for m in actions(events):
         peak, rival = _peak(m), _rival(m)
-        videos, start, end = fenetre_video(course, m["from_s"], m["to_s"], peak)
+        # la vidéo se choisit sur l'action, puis l'extrait s'y découpe : ses marges n'écartent aucune vidéo
+        videos, seen, _ = fenetre_video(course, m["from_s"], m["to_s"], peak)
+        start, end = clip_window(m)
         mine, theirs = irating.get(me.get("car_idx")) or me.get("irating"), irating.get(rival)
         out.append({
             "id": f"{race}/{m['id']}", "race": race, "event": m["id"], "date": course.get("date"),
@@ -265,7 +302,8 @@ def race_moments(folder: Path) -> list[dict]:
             "position_before": m.get("position_before"), "position_after": m.get("position_after"),
             "highlight": highlight(m, theirs - mine if mine and theirs else None, ref_lap_s),
             "start_s": round(start, 2), "end_s": round(end, 2), "peak_s": round(peak, 2),
-            "videos": [{"path": v["fichier"], "start_s": v["debut_video_s"], "end_s": v["fin_video_s"]} for v in videos],
+            "videos": [{"path": v["fichier"], "start_s": round(v["debut_video_s"] + start - seen, 3),
+                        "end_s": round(v["debut_video_s"] + end - seen, 3)} for v in videos],
         })
     return out
 
@@ -291,7 +329,10 @@ def _moments(root: Path) -> list[dict]:
         for m in _cached(path.parent):
             video = next((v for v in m["videos"] if (Path(root) / v["path"]).is_file()), None)
             if video:
-                out.append({**{k: v for k, v in m.items() if k != "videos"}, "video": video})
+                # une vidéo qui commence après le début de l'extrait : il part avec elle, des deux côtés
+                late = max(0.0, -video["start_s"])
+                out.append({**{k: v for k, v in m.items() if k != "videos"}, "start_s": round(m["start_s"] + late, 2),
+                            "video": {**video, "start_s": round(video["start_s"] + late, 3)}})
     out.sort(key=lambda m: m["start_s"])
     return sorted(out, key=lambda m: (m["date"] or "", m["race"]), reverse=True)
 

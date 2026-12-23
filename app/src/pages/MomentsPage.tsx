@@ -21,7 +21,7 @@ import {
   StarToggle,
   type MomentFacts,
 } from '@/components';
-import { mediaUrl, postAction, useMoments, useVideoLead } from '@/lib/api';
+import { mediaUrl, postAction, useMoments } from '@/lib/api';
 import { formatDate, formatDateTime } from '@/lib/format';
 import {
   cornerLabel,
@@ -62,7 +62,6 @@ export interface MomentsPageProps {
 
 export function MomentsPage({ grid, onGrid }: MomentsPageProps) {
   const view = useMoments();
-  const videoLead = useVideoLead();
   const [group, setGroup] = useState<MomentGroup | typeof ALL>(ALL);
   const [track, setTrack] = useState<string>(ALL);
   const [car, setCar] = useState<string>(ALL);
@@ -146,7 +145,7 @@ export function MomentsPage({ grid, onGrid }: MomentsPageProps) {
           id: moment.id,
           sentence: momentSentence(moment),
           track: trackLabel(moment.track),
-          clip: momentClip(moment, mediaUrl, videoLead),
+          clip: momentClip(moment, mediaUrl),
           favorite: moment.favorite,
         }))}
         index={Math.min(feed.index, list.length - 1)}
