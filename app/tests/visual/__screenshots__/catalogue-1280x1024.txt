@@ -143,38 +143,29 @@ P12
 Mes courses
 RaceCard dans RaceCardGrid, Section qui se plie (fold)
 Pas encore de vidéo
-7 moments
+7
 Oulton Park
 BMW M4 GT3
 ven. 18 déc., 22 h 00
 P8
 P5
-Mon meilleur tour
 1:31.842
-Écart au meilleur tour
-+0,37 s
 Pas encore de vidéo
-4 moments
+4
 Oulton Park
 BMW M4 GT3
 lun. 14 déc., 22 h 00
 P6
 P6
-Mon meilleur tour
 1:32.117
-Écart au meilleur tour
-+0,52 s
 Pas encore de vidéo
-6 moments
+6
 Spa-Francorchamps
 BMW M4 GT3
 dim. 6 déc., 22 h 00
 P9
 P12
-Mon meilleur tour
 2:18.951
-Écart au meilleur tour
-–
 Mes moments, en grand
 ·
 MomentsFeed : une action à la fois, en boucle, filtres au-dessus (FilterMenu) ; seul sur sa page, il en prend toute la hauteur
