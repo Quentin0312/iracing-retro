@@ -12,6 +12,7 @@ import {
   pickVideo,
   summarySegments,
   weatherRows,
+  weekChoices,
 } from './week';
 import type { SemaineDoc } from '@/formats/generated';
 
@@ -66,6 +67,23 @@ describe('résumé de la semaine', () => {
     ]);
     // L'instant 20 de l'horloge est l'instant 105 de la vidéo b : videoStart + 105 = 20.
     expect(segments[1] ? segments[1].videoStart + 105 : null).toBe(20);
+  });
+});
+
+describe('choix de la semaine', () => {
+  const season_week = { year: 2027, season: 1, week: 1, start: '2026-12-15', end: '2026-12-21' };
+  const item = { key: 'a', season_week, track: 'Oulton Park Circuit', car: 'Ray Formula 1600', from: '2026-12-16', to: '2026-12-19', races: 8 };
+
+  it('dit la saison et la semaine, le circuit en gris, la voiture seulement si le circuit revient', () => {
+    expect(weekChoices([item, { ...item, key: 'b', track: 'Red Bull Ring', car: 'Toyota GR86' }]).map((o) => o.detail)).toEqual([
+      'Oulton Park Circuit · 15 décembre 2026',
+      'Red Bull Ring · 15 décembre 2026',
+    ]);
+    expect(weekChoices([item, { ...item, key: 'b', car: 'Toyota GR86' }]).map((o) => o.detail)).toEqual([
+      'Oulton Park Circuit · Ray Formula 1600 · 15 décembre 2026',
+      'Oulton Park Circuit · Toyota GR86 · 15 décembre 2026',
+    ]);
+    expect(weekChoices([{ ...item, season_week: null }])[0]).toEqual({ id: 'a', label: 'Oulton Park Circuit', detail: '' });
   });
 });
 

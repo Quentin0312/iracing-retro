@@ -2,11 +2,13 @@
 // que la page montre. Aucune mise en forme de composant ici : des valeurs, des libellés et des listes.
 import type { ChartXRow } from '@/components/Chart';
 import { formatPercent, formatTemperature, gapToneFrom } from '@/lib/format';
-import type { WeekViewDoc } from '@/formats/generated';
+import type { FilterOption } from '@/components';
+import type { WeekListDoc, WeekViewDoc } from '@/formats/generated';
 import type { SemaineDoc } from '@/formats/generated';
 import type { Tone } from '@/design/tones';
 import { formatDateTime } from '@/lib/format';
 import { SAME_GAP_S } from '@/lib/raceLaps';
+import { seasonWeekDate, seasonWeekLabel } from '@/lib/seasonWeek';
 import { mistakeLabel, momentLabel, placesLost, type VideoSegment } from '@/lib/race';
 
 export type WeekCorner = NonNullable<NonNullable<SemaineDoc['carte']>['virages']>[number];
@@ -180,4 +182,21 @@ export function weatherRows(weathers: readonly { x: number; weather: RaceWeather
     ...(air.length > 0 ? [{ name: 'Air', icon: 'air', tone: 'air', values: air } as const] : []),
     ...(rain.length > 0 ? [{ name: 'Pluie', icon: 'rain', tone: 'rain', values: rain } as const] : []),
   ];
+}
+
+export type WeekItem = WeekListDoc['weeks'][number];
+
+/** « Saison 1, semaine 1 » ; une semaine sans date connue garde le nom de son circuit. */
+export const weekLabel = ({ season_week: week, track }: WeekItem): string => (week ? seasonWeekLabel(week) : (track ?? 'Circuit'));
+
+/** Le choix de la semaine : en gris, le circuit (et la voiture si le même circuit revient dans la semaine) et le premier jour. */
+export function weekChoices(weeks: readonly WeekItem[]): FilterOption[] {
+  return weeks.map((w) => {
+    const twice = weeks.some((o) => o !== w && o.track === w.track && o.season_week?.start === w.season_week?.start);
+    return {
+      id: w.key,
+      label: weekLabel(w),
+      detail: [w.season_week ? w.track : null, twice ? w.car : null, w.season_week ? seasonWeekDate(w.season_week) : null].filter(Boolean).join(' · '),
+    };
+  });
 }

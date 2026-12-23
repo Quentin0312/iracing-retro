@@ -10,11 +10,11 @@ import {
   CornerPlace,
   Chart,
   EmptyState,
+  FilterMenu,
   Grid,
   Legend,
   PageHeader,
   PassageList,
-  Select,
   Stack,
   Stat,
   StatRow,
@@ -28,7 +28,6 @@ import {
 import { atCorner, cornerHeading } from '@/lib/corners';
 import { mediaUrl, useVideoLead, useWeek, useWeeks, type WeekView } from '@/lib/api';
 import {
-  formatDate,
   formatDateTime,
   formatDuration,
   formatGap,
@@ -36,6 +35,7 @@ import {
   formatNumber,
   gapTone,
 } from '@/lib/format';
+import { seasonWeekDate } from '@/lib/seasonWeek';
 import { MISTAKE_LEGEND_LABEL, type VideoSegment } from '@/lib/race';
 import {
   bestLapOfWeek,
@@ -51,7 +51,10 @@ import {
   racesInOrder,
   summarySegments,
   volumeOf,
+  weekChoices,
+  weekLabel,
   weatherRows,
+  type WeekItem,
   type WeekVideo,
 } from '@/lib/week';
 
@@ -126,21 +129,13 @@ export function WeekPage({ weekKey, onOpenWeek }: WeekPageProps) {
   return <WeekContent key={week.data.key} view={week.data} weeks={weeks.data.weeks} onOpenWeek={onOpenWeek} />;
 }
 
-function rangeLabel(from: string, to: string): string {
-  const a = new Date(from);
-  const b = new Date(to);
-  const day = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric' });
-  const sameDay = a.toDateString() === b.toDateString();
-  return sameDay ? formatDate(a, 'day-month') : `du ${day.format(a)} au ${day.format(b)} ${formatDate(b, 'month')}`;
-}
-
 function WeekContent({
   view,
   weeks,
   onOpenWeek,
 }: {
   view: WeekView;
-  weeks: { key: string; track?: string | null; car?: string | null; from: string; to: string }[];
+  weeks: WeekItem[];
   onOpenWeek: (key: string) => void;
 }) {
   const doc = view.week;
@@ -240,27 +235,32 @@ function WeekContent({
 
   const action = doc.action_de_la_semaine ?? null;
   const summary = useMemo(() => summarySegments(doc.montage?.moments ?? [], mediaUrl), [doc]);
-  const weekOptions = weeks.map((w) => ({
-    id: w.key,
-    label: `${w.track ?? 'Circuit'}, ${rangeLabel(w.from, w.to)}${w.car ? ` · ${w.car}` : ''}`,
-  }));
+  const shownWeek = weeks.find((w) => w.key === view.key);
 
   return (
     <Stack>
       <PageHeader
         title={[track, car].filter(Boolean).join(' · ')}
-        context={[category, rangeLabel(info.du ?? '', info.au ?? '')].filter(Boolean).join(' · ')}
+        {...(category ? { context: category } : {})}
         filters={
           <>
             {summary.length > 0 && (
               <Button
                 variant="primary"
-                onClick={() => setPlaying({ title: 'Résumé de la semaine', subtitle: [track, rangeLabel(info.du ?? '', info.au ?? '')].join(' · '), segments: summary })}
+                onClick={() => setPlaying({ title: 'Résumé de la semaine', subtitle: [track, shownWeek?.season_week ? weekLabel(shownWeek) : null].filter(Boolean).join(' · '), segments: summary })}
               >
                 {`Résumé de la semaine · ${formatDuration(doc.montage?.duree_s)}`}
               </Button>
             )}
-            {weekOptions.length > 0 && <Select label="Semaine" options={weekOptions} value={view.key} onChange={onOpenWeek} />}
+            {shownWeek && (
+              <FilterMenu
+                label="Semaine"
+                options={weekChoices(weeks)}
+                value={view.key}
+                onChange={onOpenWeek}
+                always={{ detail: shownWeek.season_week ? seasonWeekDate(shownWeek.season_week) : undefined }}
+              />
+            )}
           </>
         }
       />

@@ -1,4 +1,5 @@
 // Filtre replié : son nom tant que rien n'est choisi, puis la valeur choisie et une croix pour l'enlever.
+// `always` : il y a toujours un choix (la semaine de la page), donc pas de croix.
 // La liste s'ouvre au clic ; chaque choix a son texte et, en gris, une précision (les dates d'une semaine).
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { ALL } from '@/lib/races';
@@ -19,9 +20,11 @@ export interface FilterMenuProps {
   /** L'identifiant choisi, ou `ALL`. */
   value: string;
   onChange: (value: string) => void;
+  /** Toujours un choix : pas de croix, et cette précision en gris après la valeur choisie (« 15 décembre 2026 »). */
+  always?: { detail?: string | undefined };
 }
 
-export function FilterMenu({ label, options, value, onChange }: FilterMenuProps) {
+export function FilterMenu({ label, options, value, onChange, always }: FilterMenuProps) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -52,9 +55,10 @@ export function FilterMenu({ label, options, value, onChange }: FilterMenuProps)
         title={chosen ? label : undefined}
       >
         {chosen?.label ?? label}
-        {!chosen && <Icon name="chevron-down" size={16} />}
+        {chosen && always?.detail && <span className={styles.detail}>{always.detail}</span>}
+        {(!chosen || always) && <Icon name="chevron-down" size={16} />}
       </button>
-      {chosen && (
+      {chosen && !always && (
         <button
           type="button"
           className={styles.clear}

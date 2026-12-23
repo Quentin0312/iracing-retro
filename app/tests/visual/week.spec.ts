@@ -47,11 +47,22 @@ test('la semaine : rien ne déborde, rien de trop petit, aucun libellé coupé',
   expect(await layoutProblems(page)).toEqual([]);
 });
 
-test('la semaine en chiffres, l’en-tête sur une ligne avec la série', async ({ page }) => {
+test('la semaine en chiffres, avec sa saison et sa semaine', async ({ page }) => {
   await openWeek(page);
-  await expect(page.getByText('Formula · du mer. 16 au sam. 19 déc.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Semaine : Saison 1, semaine 1' })).toHaveText('Saison 1, semaine 115 décembre 2026');
   await expect(page.getByText('Mon meilleur tour', { exact: true })).toBeVisible();
   await expect(page.getByText('1:44.496')).toBeVisible();
+});
+
+test('le choix de la semaine dit la saison, la semaine et le circuit, sans croix', async ({ page }) => {
+  await openWeek(page);
+  await expect(page.getByRole('button', { name: /^Enlever le filtre/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Semaine : Saison 1, semaine 1' }).click();
+  const list = page.getByRole('group', { name: 'Semaine' });
+  await expect(list.getByRole('button')).toHaveText(['Saison 1, semaine 1Oulton Park Circuit · 15 décembre 2026', 'Saison 1, semaine 1Red Bull Ring · 15 décembre 2026']);
+  await expectCapture(page, 'la-semaine-choix.png', test.info());
+  await list.getByRole('button').nth(1).click();
+  await expect(page).toHaveURL(/6680-0_444-160/);
 });
 
 test('mes chronos : la météo de chaque course dessous, rien ne s’ouvre au survol', async ({ page }) => {
@@ -87,7 +98,7 @@ test('au retour sur l’appli, un serveur muet ou une semaine plus récente ne f
   const answers = Promise.all([page.waitForResponse('**/api/weeks'), page.waitForEvent('requestfailed', (r) => r.url().includes('/api/weeks/'))]);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await answers;
-  await expect(page.locator('select option')).toHaveCount(list.weeks.length + 1);
+  await expect(page.locator('[popover][aria-label="Semaine"] button')).toHaveCount(list.weeks.length + 1);
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Oulton Park Circuit · Ray Formula 1600');
 });

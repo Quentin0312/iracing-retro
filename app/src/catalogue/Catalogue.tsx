@@ -99,6 +99,7 @@ export function Catalogue() {
   const [combo, setCombo] = useState<(typeof COMBOS)[number]['id']>('all');
   const [starred, setStarred] = useState(false);
   const [week, setWeek] = useState<string>(ALL);
+  const [pageWeek, setPageWeek] = useState<string>(WEEKS[0]?.id ?? ALL);
   const [shutdown, setShutdown] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [confirmingPlain, setConfirmingPlain] = useState(false);
@@ -123,6 +124,7 @@ export function Catalogue() {
             <Select label="Circuit et voiture" options={COMBOS} value={combo} onChange={setCombo} />
             <PeriodSelect value={period} onChange={setPeriod} />
             <FilterMenu label="Semaine" options={WEEKS} value={week} onChange={setWeek} />
+            <FilterMenu label="Semaine de la page" options={WEEKS} value={pageWeek} onChange={setPageWeek} always={{ detail: WEEKS.find((w) => w.id === pageWeek)?.detail }} />
           </>
         }
       />
