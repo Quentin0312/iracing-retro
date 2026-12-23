@@ -438,6 +438,75 @@ def test_pc_coupe_pendant_la_copie_d_origine_rien_n_est_abime(tmp_path, monkeypa
     assert (ir / ec.APP_INI).read_bytes() == COUPEE and (ir / ec.RENDERER_INI).read_bytes() == RENDERER.encode()
 
 
+# ---------------------------------------------------------------- lancement de l'appli : ce qu'une ancienne version a laissé
+@pytest.fixture()
+def reste(tmp_path, monkeypatch, windows):
+    """L'écran d'une ancienne version : présent en permanence, sans note, l'ini d'origine posé dessus."""
+    ir, _, _ = preparer(tmp_path, monkeypatch, windows)
+    ec.restaurer(say=lambda m: None)
+    (ir / ec.RENDERER_INI).write_bytes(PERIMEE)
+    windows.ecran = Ecran(1280, 0, 1920, 1080, False, NOM, True)
+    windows.gardiens.clear()
+    return ir
+
+
+def test_au_lancement_l_ecran_d_une_ancienne_version_est_retire(reste, windows):
+    assert ec.retirer_reste(say=lambda m: None)
+    assert windows.ecran is None and windows.filets == set() and (reste / ec.APP_INI).read_bytes() == COUPEE
+    repare = (reste / ec.RENDERER_INI).read_bytes()
+    assert b"windowedXPos=0\r\n" in repare
+    (reste / ec.RENDERER_INI).write_bytes(PERIMEE)
+    assert not ec.retirer_reste(say=lambda m: None)         # lancements suivants : ni ini touché, ni gardien
+    assert (reste / ec.RENDERER_INI).read_bytes() == PERIMEE and windows.gardiens == []
+
+
+def test_au_lancement_rien_ne_bouge_si_le_simulateur_est_ouvert(reste, windows):
+    windows.simulateur = True
+    assert not ec.retirer_reste(say=lambda m: None)
+    assert windows.ecran and windows.gardiens == [] and (reste / ec.RENDERER_INI).read_bytes() == PERIMEE
+
+
+def test_au_lancement_rien_ne_bouge_pendant_un_filmage(tmp_path, monkeypatch, windows):
+    ir, _, _ = preparer(tmp_path, monkeypatch, windows)
+    avant = (ir / ec.APP_INI).read_bytes()
+    monkeypatch.setattr(ec.os, "getpid", lambda: 1)
+    monkeypatch.setattr(ec, "pid_vivant", lambda pid: True)
+    assert not ec.retirer_reste(say=lambda m: None)
+    assert windows.ecran and (ir / ec.APP_INI).read_bytes() == avant
+
+
+def test_au_lancement_un_filmage_mort_est_remis(tmp_path, monkeypatch, windows):
+    ir, _, _ = preparer(tmp_path, monkeypatch, windows)
+    mort(monkeypatch)
+    assert ec.retirer_reste(say=lambda m: None)
+    assert windows.ecran is None and windows.filets == set() and (ir / ec.APP_INI).read_bytes() == COUPEE
+
+
+@pytest.mark.parametrize("suite", [ec.retirer_reste, ec._attendre_puis_remettre])
+def test_au_lancement_un_echec_est_repris_au_lancement_ou_a_la_session_suivante(reste, windows, suite):
+    windows.refus = True
+    ec.retirer_reste(say=lambda m: None)
+    assert windows.ecran and windows.filets == {ec.RUNONCE_ECRAN}
+    assert windows.gardiens == [] and not ec.filmage_en_cours()       # l'appli ouverte n'est pas un filmage
+    windows.refus = False
+    suite()
+    assert windows.ecran is None and windows.filets == set()
+    assert b"windowedXPos=0\r\n" in (reste / ec.RENDERER_INI).read_bytes()
+
+
+def test_un_filmage_qui_commence_pendant_le_retrait_garde_son_filet_et_ses_ini(reste, monkeypatch, windows):
+    retirer = ec.retirer_ecran
+
+    def retirer_puis_filmage(say):
+        parti = retirer(say)
+        ec.preparer(say=lambda m: None)         # la chaîne arrive avant la fin du retrait
+        return parti
+    monkeypatch.setattr(ec, "retirer_ecran", retirer_puis_filmage)
+    ec.retirer_reste(say=lambda m: None)
+    assert windows.ecran and windows.filets == {ec.RUNONCE_ECRAN} and ec._lire_note()["pid"] == ec.os.getpid()
+    assert b"windowedXPos=1280\r\n" in (reste / ec.RENDERER_INI).read_bytes()
+
+
 @pytest.mark.windows
 def test_ecrans_lus_sous_windows(monkeypatch):
     monkeypatch.undo()
