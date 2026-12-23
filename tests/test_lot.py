@@ -1,5 +1,7 @@
+import io
 import json
 import os
+import subprocess
 import sys
 import time
 from datetime import datetime
@@ -1074,3 +1076,35 @@ def test_place_de_l_appli_remise_plus_tard_par_un_gardien(monkeypatch):
     assert gardiens == [("fenetres_ui", ["--gardien"])]
     monkeypatch.setattr(fui, "remettre_appli", lambda say=print: True)
     assert fui.remettre_appli_plus_tard(say=lambda m: None) is True and len(gardiens) == 1
+
+
+def test_caractere_refuse_par_l_ecran_n_arrete_ni_le_journal_ni_l_etape(tmp_path, monkeypatch):
+    """Lancé par l'appli, le lot a une sortie en cp1252 : « → » coupait le journal (23/12), et l'étape
+    pouvait rester bloquée sur son tuyau plein."""
+    monkeypatch.setattr(lot, "dossier_lot", lambda: tmp_path)
+    ecran = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    journal = io.StringIO()
+    monkeypatch.setattr(sys, "stdout", lot.Double(journal, ecran))
+    # bien plus que la taille d'un tuyau (64 Ko)
+    code = lot.lancer([sys.executable, "-c", "for i in range(3000): print('P5 → P4', 'x' * 50, i)"], 60)
+    assert code == 0
+    assert journal.getvalue().count("P5 → P4") == 3000
+
+
+def test_ecran_ferme_n_arrete_pas_le_journal():
+    ecran, journal = io.StringIO(), io.StringIO()
+    ecran.close()
+    double = lot.Double(journal, ecran)
+    double.write("suite")
+    double.flush()
+    assert journal.getvalue() == "suite"
+
+
+@pytest.mark.windows
+def test_lot_lance_par_l_appli_ecrit_en_utf8():
+    """Sortie vers NUL, comme analyses_actions.spawn : isatty() y répond oui, l'encodage restait cp1252."""
+    code = "import sys, iretro; sys.exit(0 if sys.stdout.encoding.lower() == 'utf-8' else 1)"
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+    fini = subprocess.run([sys.executable, "-c", code], cwd=Path(lot.__file__).parent.parent, env=env,
+                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    assert fini.returncode == 0
