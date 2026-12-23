@@ -24,14 +24,13 @@ from . import weather
 from .events import Settings
 from .events.gaps import NeighbourGaps, Reach, lap_context, standing_gap_s
 from .corner_names import corner_name
-from .actions import MOMENT_LONG_S, START_LEAD_S, actions, clip_window
+from .actions import MOMENT_LONG_S, PASS_LEAD_S, START_LEAD_S, actions, clip_window
 from .formats import ANALYSE, CIRCUIT, COURSE, EVENTS, POSITIONS, TELEMETRY
 from .formats.events import shown_events
 from .trace import Standing
 from .values import rounded
 
 VERSION = "3.1"
-OTHER_LEAD_S = 4.0      # mes autres moments (fautes, dépassements subis) : avant l'instant fort
 HIGHLIGHT_JOIN_S = 2.0  # deux moments forts plus proches que cela s'enchaînent sans coupe
 TIMELINE_STEP_S = 1.0   # un échantillon par seconde ; l'appli interpole entre deux
 STEADY_S = 3.0          # une place tenue moins longtemps que cela ne se montre pas
@@ -206,7 +205,7 @@ def videos(course: dict, root: Path) -> dict:
 
 def clips(events: dict | None) -> dict[str, tuple[float, float]]:
     """L'extrait qui montre chaque moment, l'action arrivant vite : mes belles actions comme dans « Mes
-    moments » (`clip_window`) ; mes autres moments (fautes, dépassements subis) arrivent vite (OTHER_LEAD_S) ; un
+    moments » (`clip_window`) ; mes autres moments (fautes, dépassements subis) avec la même avance ; un
     départ, des feux à la fin de l'extrait le plus long ; une bataille où il ne se passe rien se montre en entier."""
     out = {a["id"]: clip_window(a) for a in actions(events)}
     for e in shown_events(events):
@@ -217,7 +216,7 @@ def clips(events: dict | None) -> dict[str, tuple[float, float]]:
         if kind == "start":
             start, end = max(start, peak - START_LEAD_S), min(end, peak + MOMENT_LONG_S)
         elif kind != "battle":
-            start = max(start, peak - OTHER_LEAD_S)
+            start = max(start, peak - PASS_LEAD_S)
         out[e["id"]] = (start, end)
     return out
 

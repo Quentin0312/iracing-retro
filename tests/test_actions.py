@@ -79,3 +79,17 @@ def test_a_places_egales_le_plus_long_cote_a_cote():
 
 def test_sans_evenement():
     assert actions.rank(None) == [] and actions.rank({"events": []}) == []
+
+
+def test_l_extrait_de_la_semaine_montre_la_preparation_et_la_fin():
+    """Le virage d'avant, puis la voiture passée rangée derrière moi (Quentin, 23/12)."""
+    def clip(*events):
+        return ranked(*events)["e01"]["clip"]
+    me = passed(1, 200, 1)
+    assert clip(me) == (193.0, 204.0)                                      # passée d'un coup
+    assert clip(me, side(2, 197, 203, 1)) == (190.0, 209.0)                # 7 s avant le côte à côte, 6 s après
+    assert clip(me, side(2, 180, 220, 1)) == (188.0, 210.0)                # 12 s avant de passer et 10 s après au plus
+    assert clip(me, side(2, 197, 199, 1), side(3, 202, 203, 1)) == (190.0, 209.0)   # la même passe d'armes
+    assert clip(me, side(2, 170, 185, 1)) == (193.0, 204.0)                # un côte à côte d'avant, sans lien
+    assert clip(me, side(2, 197, 203, 1), event(4, "off_track", 211)) == (190.0, 207.0)   # avant ma faute
+    assert clip(me, side(2, 197, 203, 2)) == (193.0, 204.0)                # une autre voiture
