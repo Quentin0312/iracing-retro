@@ -19,6 +19,7 @@ export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
 export { CornerPlace, type CornerPlaceProps } from './CornerPlace';
 export { DataTable, type Column, type DataTableProps } from './DataTable';
 export { EmptyState } from './EmptyState';
+export { FilterMenu, type FilterMenuProps, type FilterOption } from './FilterMenu';
 export { Icon, type IconName } from './Icon';
 export { InfoTip } from './InfoTip';
 export { LapSpread, type LapSpreadLap, type LapSpreadProps } from './LapSpread';
