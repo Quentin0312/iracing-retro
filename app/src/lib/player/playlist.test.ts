@@ -12,6 +12,7 @@ import {
   playlistPosition,
   playlistTime,
   segmentFor,
+  sessionTime,
   skipInRanges,
   type VideoSegment,
 } from './playlist';
@@ -21,6 +22,16 @@ describe('vidéo', () => {
     { src: 'a.mp4', videoStart: 38, from: 40, to: 100 },
     { src: 'b.mp4', videoStart: 370, from: 374, to: 404 },
   ];
+
+  it('un saut au début d’un passage se relit dans ce passage, malgré l’arrondi du navigateur', () => {
+    // Ce que rend Chromium après `video.currentTime = x` : la microseconde du dessous.
+    const readBack = (x: number) => Math.floor(x * 1e6 - 1e-3) / 1e6;
+    const segment: VideoSegment = { src: 'a.mp4', videoStart: 1.258, from: 1.258, to: 1302.258 };
+    for (let from = 5; from < 1300; from += 0.37) {
+      const range = { from, to: from + 10 };
+      expect(inRanges([range], sessionTime(segment, readBack(from - segment.videoStart)))).toBe(true);
+    }
+  });
 
   it('enchaîne les clips du résumé sur une seule ligne de temps', () => {
     expect(playlistDuration(segments)).toBe(90);
