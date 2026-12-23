@@ -240,6 +240,30 @@ test('l’action tourne en boucle', async ({ page }) => {
   await expect(current(page).locator('video')).toHaveJSProperty('paused', false);
 });
 
+test('appli réduite avant la fin du chargement : la vidéo attend le retour pour partir', async ({ page }) => {
+  const hide = (hidden: boolean) =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => value });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await openMoments(page);
+  await page.route('**/media/**', async (route) => {
+    await held;
+    await fulfillVideo(route, read('clip.webm'));
+  });
+  await page.reload();
+  const video = current(page).locator('video');
+  await expect(video).toHaveJSProperty('readyState', 0);
+  await hide(true);
+  release();
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(1);
+  await expect(video).toHaveJSProperty('paused', true);
+  await hide(false);
+  await expect(video).toHaveJSProperty('paused', false);
+});
+
 test('étoile et son se règlent sur la vidéo ; le son vaut pour la suivante', async ({ page }) => {
   const { posted } = await openMoments(page);
   const before = await star(page).getAttribute('aria-pressed');
@@ -269,4 +293,11 @@ test('sans action filmée, la page le dit', async ({ page }) => {
   );
   await page.goto('/#/moments');
   await expect(page.getByText('Aucune belle action filmée pour l’instant.')).toBeVisible();
+});
+
+test('une vidéo absente du disque reste en pause au lieu de sembler se lire', async ({ page }) => {
+  await openMoments(page);
+  await page.route('**/media/**', (route) => route.fulfill({ status: 404 }));
+  await page.reload();
+  await expect(page.locator('article[data-offset="0"] [class*="paused"]')).toBeVisible();
 });

@@ -1,9 +1,9 @@
 // Commandes repliées de la barre du lecteur, comme sur les lecteurs courants : le volume s'affiche au
 // survol de son icône, la vitesse et la vidéo se choisissent dans une liste qui s'ouvre au clic.
 import { useEffect, useRef, useState } from 'react';
-import { isSilent, toggledSound, type VideoSound } from '@/lib/videoSound';
-import { Icon } from './Icon';
-import styles from './VideoPlayer.module.css';
+import { isSilent, toggledSound, type VideoSound } from '@/lib/player/videoSound';
+import { Icon } from '../Icon';
+import styles from './PlayerBar.module.css';
 
 const RATES = [
   { id: '0.5', label: 'x0,5' },
