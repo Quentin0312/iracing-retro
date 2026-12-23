@@ -140,6 +140,24 @@ export async function layoutProblems(page: Page): Promise<string[]> {
         });
       }
     }
+    // Sur la carte du circuit, le trait d'un virage ne coupe jamais la piste : on croirait le virage là où il la coupe.
+    for (const track of document.querySelectorAll<SVGPathElement>('svg > [class*="asphalt"]')) {
+      const map = track.ownerSVGElement;
+      const toScreen = track.getScreenCTM();
+      if (!map || !toScreen) continue;
+      const halfWidth = (parseFloat(track.getAttribute('stroke-width') ?? '0') * toScreen.a) / 2;
+      const length = track.getTotalLength();
+      const onTrack = Array.from({ length: 1000 }, (_, i) => track.getPointAtLength((length * i) / 1000).matrixTransform(toScreen));
+      for (const link of map.querySelectorAll<SVGLineElement>('line[class*="cornerLink"]')) {
+        const matrix = link.getScreenCTM();
+        if (!matrix) continue;
+        const a = new DOMPoint(link.x1.baseVal.value, link.y1.baseVal.value).matrixTransform(matrix);
+        const b = new DOMPoint(link.x2.baseVal.value, link.y2.baseVal.value).matrixTransform(matrix);
+        const cut = Array.from({ length: 41 }, (_, i) => ({ x: a.x + ((b.x - a.x) * i) / 40, y: a.y + ((b.y - a.y) * i) / 40 }))
+          .some((p) => onTrack.some((t) => Math.hypot(t.x - p.x, t.y - p.y) < halfWidth));
+        if (cut) problems.push(`trait de virage qui coupe la piste : « ${link.parentElement?.querySelector('title')?.textContent ?? ''} »`);
+      }
+    }
     return problems;
   }, ACCEPTED_VALUES_IN_WORDS);
 }
