@@ -7,7 +7,7 @@ import { cornerNumber } from './corners';
 import { formatDateTime, formatGap, formatNumber, formatPosition, formatSeconds, gapTone } from './format';
 import { momentLabel, type MomentKind } from './race';
 import { ALL } from './races';
-import { seasonWeekDate, seasonWeekKey, seasonWeekLabel } from './seasonWeek';
+import { seasonWeekKey, seasonWeekOptions } from './seasonWeek';
 
 export type FineMoment = MomentsViewDoc['moments'][number];
 export type Highlight = NonNullable<FineMoment['highlight']>;
@@ -68,6 +68,7 @@ export function chooseFilter(moments: readonly FineMoment[], filters: MomentFilt
 
 /** Les choix d'une liste. Semaines et courses dans l'ordre reçu (la plus récente en haut), les autres de A à Z. */
 export function facetOptions(moments: readonly FineMoment[], filters: MomentFilters, facet: MomentFacet): FilterOption[] {
+  if (facet === 'week') return seasonWeekOptions(moments.map((m) => m.season_week));
   // Les courses se comptent par dizaines : seules celles des autres filtres sont proposées.
   const from = facet === 'race' ? filterMoments(moments, { ...filters, race: ALL }) : moments;
   const options = new Map<string, FilterOption>();
@@ -76,13 +77,11 @@ export function facetOptions(moments: readonly FineMoment[], filters: MomentFilt
     if (id !== null && !options.has(id)) options.set(id, { id, ...facetText(m, facet) });
   }
   const list = [...options.values()];
-  return facet === 'week' || facet === 'race' ? list : list.sort((a, b) => a.label.localeCompare(b.label, 'fr'));
+  return facet === 'race' ? list : list.sort((a, b) => a.label.localeCompare(b.label, 'fr'));
 }
 
-function facetText(m: FineMoment, facet: MomentFacet): Omit<FilterOption, 'id'> {
+function facetText(m: FineMoment, facet: Exclude<MomentFacet, 'week'>): Omit<FilterOption, 'id'> {
   switch (facet) {
-    case 'week':
-      return m.season_week ? { label: seasonWeekLabel(m.season_week), detail: seasonWeekDate(m.season_week) } : { label: '' };
     case 'track':
       return { label: trackLabel(m.track) ?? '' };
     case 'car':

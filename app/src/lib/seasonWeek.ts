@@ -1,5 +1,6 @@
 // Saison et semaine de course d'iRacing : écriture, ordre et regroupement. La semaine d'une date est
 // calculée par le serveur (iretro/season.py, champ `season_week`) : rien n'est déduit ici.
+import type { FilterOption } from '@/components';
 import type { MomentsViewDoc } from '@/formats/generated';
 import { formatDate } from './format';
 
@@ -13,6 +14,11 @@ export const seasonWeekDate = ({ start }: SeasonWeek): string => formatDate(new 
 
 /** Ce qui désigne une semaine (valeur d'un filtre, clé d'une liste) : « 2027-1-1 ». */
 export const seasonWeekKey = ({ year, season, week }: SeasonWeek): string => `${year}-${season}-${week}`;
+
+/** Les semaines d'un filtre (`FilterMenu`), chacune une fois, la plus récente en haut, son premier jour en gris. */
+export function seasonWeekOptions(weeks: readonly (SeasonWeek | null | undefined)[]): FilterOption[] {
+  return groupBySeasonWeek(weeks, (week) => week).flatMap(({ key, week }) => (week ? [{ id: key, label: seasonWeekLabel(week), detail: seasonWeekDate(week) }] : []));
+}
 
 export interface SeasonWeekGroup<T> {
   key: string;

@@ -47,6 +47,7 @@ import {
 import { formatDate, formatDateTime, formatGap, formatLapTime, formatNumber, formatSeconds, gapTone } from '@/lib/format';
 import type { Period } from '@/lib/period';
 import { ALL } from '@/lib/races';
+import { seasonWeekOptions } from '@/lib/seasonWeek';
 import { isResetAnswer, RESET_QUESTION } from '@/lib/analyses';
 import {
   gapToBest,
@@ -87,9 +88,15 @@ const raceColumns: readonly Column<RaceRow>[] = [
 const cleanLaps = lapTimes.filter((lap) => lap.x !== 1 && lap.x !== 5);
 const cleanAverage = cleanLaps.reduce((sum, lap) => sum + lap.y, 0) / cleanLaps.length;
 
+const WEEKS = seasonWeekOptions([
+  { year: 2027, season: 1, week: 1, start: '2026-12-15', end: '2026-12-21' },
+  { year: 2026, season: 4, week: 13, start: '2026-12-08', end: '2026-12-14' },
+]);
+
 export function Catalogue() {
   const [period, setPeriod] = useState<Period>('month');
   const [combo, setCombo] = useState<(typeof COMBOS)[number]['id']>('all');
+  const [week, setWeek] = useState<string>(ALL);
   const [shutdown, setShutdown] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [confirmingPlain, setConfirmingPlain] = useState(false);
@@ -113,6 +120,7 @@ export function Catalogue() {
           <>
             <Select label="Circuit et voiture" options={COMBOS} value={combo} onChange={setCombo} />
             <PeriodSelect value={period} onChange={setPeriod} />
+            <FilterMenu label="Semaine" options={WEEKS} value={week} onChange={setWeek} />
           </>
         }
       />
@@ -582,15 +590,7 @@ function FeedExample() {
       onIndex={setIndex}
       onFavorite={(id, on) => setStars((previous) => new Set(on ? [...previous, id] : [...previous].filter((s) => s !== id)))}
       filters={
-        <FilterMenu
-          label="Saison"
-          options={[
-            { id: '2027-1-1', label: 'Saison 1, semaine 1', detail: '15 décembre 2026' },
-            { id: '2026-4-13', label: 'Saison 4, semaine 13', detail: '8 décembre 2026' },
-          ]}
-          value={week}
-          onChange={setWeek}
-        />
+        <FilterMenu label="Semaine" options={WEEKS} value={week} onChange={setWeek} />
       }
     />
   );
