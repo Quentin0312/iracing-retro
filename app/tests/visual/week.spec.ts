@@ -60,8 +60,10 @@ test('la semaine en chiffres, avec sa saison et sa semaine', async ({ page }) =>
   await openWeek(page);
   await expect(page.getByRole('button', { name: 'Semaine : Saison 1, semaine 1' })).toHaveText('Saison 1, semaine 115 décembre 2026');
   await expect(page.getByText('Monoplaces', { exact: true })).toBeVisible();
-  await expect(page.getByText('Mon meilleur tour', { exact: true })).toBeVisible();
-  await expect(page.getByText('1:44.496')).toBeVisible();
+  // Une icône et une valeur par chiffre, sans libellé (demande de Quentin du 23/12).
+  const facts = page.getByRole('list', { name: 'Ma semaine' }).getByRole('listitem');
+  await expect(facts).toHaveText(['8', '55', '236 km', '1:44.496']);
+  await expect(facts.last()).toHaveAttribute('title', /\+0,04\s?s$/);
 });
 
 test('une course sans chrono garde sa colonne, avec sa météo', async ({ page }) => {
@@ -136,9 +138,9 @@ test('la semaine se remet à jour quand je reviens sur l’appli après une nouv
     week.week.action_de_la_semaine.adversaire = 'Simon Fowler';
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify(week) });
   });
-  await expect(page.getByText('Bataille avec Peter Harding, tour 6')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Bataille avec Peter Harding, tour 6' })).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await expect(page.getByText('Bataille avec Simon Fowler, tour 6')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Bataille avec Simon Fowler, tour 6' })).toBeVisible();
 });
 
 test('au retour sur l’appli, un serveur muet ou une semaine plus récente ne ferment pas la vidéo', async ({ page }) => {
