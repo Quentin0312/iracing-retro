@@ -274,6 +274,7 @@ def evolution(courses: list[CourseSemaine]) -> dict:
     """Chaque course de la semaine, dans l'ordre, avec le contexte qui explique ses chiffres."""
     lignes = []
     for c in courses:
+        best_n = (_ma_voiture(c.manifeste).get("resume") or {}).get("meilleur_tour_n")
         m, a = c.manifeste, (c.analyse or {}).get("resume") or {}
         r, cond, plateau = m.get("resultat") or {}, m.get("conditions") or {}, m.get("plateau") or {}
         moi = _ma_voiture(m)
@@ -283,6 +284,7 @@ def evolution(courses: list[CourseSemaine]) -> dict:
             "course": c.id, "date": c.date, "grille": r.get("grille"), "arrivee": r.get("arrivee"),
             "tours_propres": (moi.get("resume") or {}).get("tours_propres"),
             "meilleur_tour_s": r.get("meilleur_tour_s"), "tour_moyen_s": moy, "regularite_s": reg,
+            "best_lap_n": best_n, "best_lap_videos": _video_tour(c, best_n) if best_n is not None else [],
             "regularite_pct": rounded(100 * reg / moy, 2) if reg is not None and moy else None,
             "tour_theorique_s": a.get("tour_theorique_s") or r.get("tour_theorique_s"),
             "gain_theorique_s": a.get("gain_theorique_s"),
@@ -476,17 +478,19 @@ def tous_les_moments(courses: list[CourseSemaine]) -> list[dict]:
                 "type": mo.get("type"), "kind": e.get("kind"), "label": mo.get("label"), "score": mo.get("score") or 0,
                 "tour": mo.get("lap"), "tags": e.get("tags") if e else mo.get("tags") or [], "description": mo.get("description"),
                 "adversaire": (mo.get("opponent") or {}).get("name"),
-                "debut_s": rounded(a), "fin_s": rounded(b), "duree_s": rounded(b - a), "pic_s": mo.get("peak_s"),
+                "debut_s": rounded(a), "fin_s": rounded(b), "duree_s": rounded(b - a), "full_duration_s": rounded(mo["end_s"] - mo["start_s"]),
+                "pic_s": mo.get("peak_s"),
                 "video": vids[0] if vids else None})
     return out
 
 
 def action_de_la_semaine(moments: list[dict]) -> dict | None:
     """La plus belle bataille ou le plus beau dépassement de la semaine (plutôt qu'un « rival ») :
-    le moment d'action le mieux noté par la détection ; à égalité, celui du dernier tour, puis le plus long."""
+    le moment d'action le mieux noté par la détection ; à égalité, celui du dernier tour, puis le plus long (durée entière,
+    pas celle de l'extrait, la même pour toutes les longues batailles), puis le plus récent."""
     cands = [m for m in moments if m["type"] in TYPES_ACTION]
     dernier = lambda m: bool({"last_lap", "dernier_tour"} & set(m["tags"]))  # noqa: E731 - tags de l'événement, sinon du moment
-    return max(cands, key=lambda m: (m["score"], dernier(m), m["duree_s"] or 0), default=None)
+    return max(cands, key=lambda m: (m["score"], dernier(m), m["full_duration_s"] or 0, m["date"] or ""), default=None)
 
 
 def montage_semaine(moments: list[dict], action: dict | None) -> dict:

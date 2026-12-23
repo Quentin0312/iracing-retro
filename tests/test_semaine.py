@@ -123,6 +123,29 @@ def test_faits_et_action(sem):
     assert a["id"] == "semaine_synth_2/m06" and f["action_de_la_semaine"]["videos"]
 
 
+def test_moment_de_la_semaine_a_note_egale():
+    """À note égale, la bataille la plus longue l'emporte, même si les extraits durent autant ; sinon la plus récente."""
+    def m(id, date, duree, **k):
+        return {"id": id, "date": date, "type": "bataille", "score": 100, "tags": ["last_lap"], "duree_s": 25.0,
+                "full_duration_s": duree, **k}
+    samedi, dimanche = m("a", "2026-12-19T17:12:04", 379.3), m("b", "2026-12-20T20:11:55", 398.3)
+    assert calculs.action_de_la_semaine([samedi, dimanche])["id"] == "b"
+    assert calculs.action_de_la_semaine([dimanche, samedi])["id"] == "b"
+    assert calculs.action_de_la_semaine([m("a", samedi["date"], 398.3), dimanche])["id"] == "b"
+    assert calculs.action_de_la_semaine([samedi, m("b", dimanche["date"], 398.3, score=99)])["id"] == "a"
+
+
+def test_meilleur_tour_de_chaque_course(sem):
+    """Chaque course dit quel tour est son meilleur, et où le revoir du début à la fin."""
+    racine, doc = sem
+    for e in doc["evolution"]["courses"]:
+        moi = calculs._ma_voiture(donnees.lire_course(racine / "courses" / e["course"]).manifeste)
+        tour = next(t for t in moi["tours"] if t["n"] == e["best_lap_n"])
+        assert (tour.get("temps_officiel_s") or tour["temps_s"]) == pytest.approx(e["meilleur_tour_s"], abs=0.001)
+        v = e["best_lap_videos"][0]
+        assert v["fin_video_s"] - v["debut_video_s"] == pytest.approx(tour["fin_s"] - tour["debut_s"], abs=0.002)
+
+
 def test_montage_de_la_semaine(sem):
     _, doc = sem
     m = doc["montage"]
