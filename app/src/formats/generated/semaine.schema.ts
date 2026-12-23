@@ -8,7 +8,7 @@
 export interface SemaineDoc {
   format: 'iretro.semaine';
   /**
-   * « majeur.mineur » ; version courante 2.0, toute 2.x se lit (une 1.x se recalcule)
+   * « majeur.mineur » ; version courante 2.1, toute 2.x se lit (une 1.x se recalcule)
    */
   version: string | number;
   cle: string;
@@ -129,6 +129,14 @@ export interface SemaineDoc {
       arrivee?: number | null;
       tours_propres?: number | null;
       meilleur_tour_s?: number | null;
+      /**
+       * numéro du tour de `meilleur_tour_s` (2.1)
+       */
+      best_lap_n?: number | null;
+      /**
+       * vidéos qui montrent ce tour en entier, clips d'abord (2.1)
+       */
+      best_lap_videos?: Video[];
       tour_moyen_s?: number | null;
       regularite_s?: number | null;
       tour_theorique_s?: number | null;
@@ -281,6 +289,10 @@ export interface Moment {
   debut_s?: number | null;
   fin_s?: number | null;
   duree_s?: number | null;
+  /**
+   * durée du moment avant d'être recentré sur son instant fort (2.1)
+   */
+  full_duration_s?: number | null;
   pic_s?: number | null;
   video?: Video | null;
   ordre?: number | null;

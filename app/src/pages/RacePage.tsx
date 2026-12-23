@@ -33,7 +33,6 @@ import {
   type Column,
   type LegendItem,
   type TimelineItem,
-  type VideoSeek,
 } from '@/components';
 import type { IndexDoc, RaceViewDoc } from '@/formats/generated';
 import { mediaUrl, useRace, useRaces } from '@/lib/api';
@@ -48,6 +47,8 @@ import {
   gapTone,
 } from '@/lib/format';
 import { cornerHeading, cornerName } from '@/lib/corners';
+import type { VideoSegment } from '@/lib/player/playlist';
+import type { VideoSeek } from '@/lib/player/usePlayback';
 import { cornerTone, exclusionReason, SAME_GAP_S, STEADY_BAND_S, steadyLaps, winnerComparison } from '@/lib/raceLaps';
 import {
   carProgressAt,
@@ -68,7 +69,6 @@ import {
   type MomentKind,
   type RaceLap,
   type RaceMoment,
-  type VideoSegment,
 } from '@/lib/race';
 
 type VideoMode = 'summary' | 'full';

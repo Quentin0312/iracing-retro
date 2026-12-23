@@ -21,7 +21,7 @@ test('mise en page : rien ne déborde, rien de trop petit, aucun libellé coupé
   await openCatalogue(page);
   expect(await layoutProblems(page)).toEqual([]);
   for (const period of ['Semaine', 'Année', 'Tout']) {
-    await page.getByRole('button', { name: period, exact: true }).click();
+    await page.getByRole('group', { name: 'Période' }).getByRole('button', { name: period, exact: true }).click();
     expect(await layoutProblems(page), `période ${period}`).toEqual([]);
   }
 });

@@ -100,6 +100,8 @@ export interface ChartReference {
 
 /** Une rangée de valeurs sous les graduations (le vent de chaque course) : l'icône et l'unité une seule fois, à gauche. */
 export interface ChartXRow {
+  /** Ce que sont ces valeurs : l'icône le montre, ce nom est pour les lecteurs d'écran. */
+  name: string;
   icon: IconName;
   tone: 'wind' | 'rain';
   unit?: string;
@@ -109,12 +111,6 @@ export interface ChartXRow {
     /** Une flèche au-dessus de la valeur : sa direction (degrés depuis le haut, sens horaire) et sa force, de 0 à 1. */
     arrow?: { deg: number; strength: number };
   }[];
-}
-
-/** Le texte complet d'une abscisse, seulement au survol et pour les lecteurs d'écran. */
-export interface ChartXNote {
-  x: number;
-  description: string;
 }
 
 export interface ChartProps {
@@ -137,13 +133,11 @@ export interface ChartProps {
   marks?: readonly ChartMark[];
   /**
    * Écrit la valeur sur chaque point (peu de points, valeurs à lire sans survoler) : au-dessus de la
-   * courbe la plus haute, au-dessous de l'autre. Les graduations restent peu nombreuses.
+   * courbe la plus haute, au-dessous de l'autre. Les graduations restent peu nombreuses. Tout est alors
+   * écrit : ni infobulle ni curseur au survol, qui feraient croire à un clic.
    */
   showValues?: boolean;
-  /** Avec `showValues`, l'infobulle ne répète pas les valeurs : elle dit seulement ce que le graphique ne montre pas (quelle course, quand). */
-  describeX?: (x: number) => string | undefined;
   xRows?: readonly ChartXRow[];
-  xNotes?: readonly ChartXNote[];
 }
 
 type Shape = 'circle' | 'diamond' | 'square' | 'triangle';
@@ -228,9 +222,7 @@ export function Chart({
   empty = 'Pas de données sur cette période.',
   marks = [],
   showValues = false,
-  describeX,
   xRows = [],
-  xNotes = [],
 }: ChartProps) {
   const titleId = useId();
   const [plotRef, width] = useElementWidth<HTMLDivElement>();
@@ -252,6 +244,7 @@ export function Chart({
     [visible],
   );
   const hasData = xValues.length > 0;
+  const hoverable = hasData && !showValues;
 
   const yAxis: Axis = useMemo(
     () =>
@@ -323,7 +316,7 @@ export function Chart({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!hasData) return;
+    if (!hoverable) return;
     if (event.key === 'Escape') {
       setActiveX(null);
       return;
@@ -484,9 +477,9 @@ export function Chart({
       <div
         ref={plotRef}
         className={styles.plot}
-        tabIndex={hasData ? 0 : -1}
+        tabIndex={hoverable ? 0 : -1}
         role="group"
-        aria-label={`${title}. Flèches gauche et droite pour lire les valeurs.`}
+        aria-label={hoverable ? `${title}. Flèches gauche et droite pour lire les valeurs.` : title}
         onKeyDown={onKeyDown}
         onBlur={() => setActiveX(null)}
       >
@@ -536,7 +529,6 @@ export function Chart({
                     )}
                     {row.values.map((value) => (
                       <g key={value.x}>
-                        <title>{xNotes.find((note) => note.x === value.x)?.description}</title>
                         {value.arrow && <path transform={`translate(${px(value.x)} ${rowTop + 24}) rotate(${value.arrow.deg})`} d={strengthArrow(value.arrow.strength)} />}
                         <text x={px(value.x)} y={baseline} textAnchor="middle">
                           {value.text}
@@ -561,7 +553,7 @@ export function Chart({
             {drawn}
             {valueEls}
             {markEls}
-            {hasData && (showValues ? describeX !== undefined : true) && (
+            {hoverable && (
               <rect
                 className={styles.hit}
                 x={marginLeft}
@@ -575,7 +567,7 @@ export function Chart({
           </svg>
         )}
         {!hasData && <p className={styles.empty}>{empty}</p>}
-        {active && active.rows.length > 0 && (!showValues || describeX !== undefined) && (
+        {active && active.rows.length > 0 && (
           <div
             className={styles.tooltip}
             role="status"
@@ -586,15 +578,7 @@ export function Chart({
             }
           >
             <div className={styles.tooltipTitle}>{formatX(active.x)}</div>
-            {showValues && describeX && <div className={styles.tooltipRow}>{describeX(active.x)}</div>}
-            {xNotes
-              .filter((note) => note.x === active.x)
-              .map((note) => (
-                <div key={note.x} className={styles.tooltipRow}>
-                  {note.description}
-                </div>
-              ))}
-            {!showValues && active.rows.map((row) => (
+            {active.rows.map((row) => (
               <div key={row.id} className={styles.tooltipRow}>
                 <Key tone={row.tone} />
                 <strong>{formatY(row.y)}</strong>
@@ -602,7 +586,7 @@ export function Chart({
                 {row.context && <span>· {row.context}</span>}
               </div>
             ))}
-            {!showValues && active.marks.map((mark, i) => (
+            {active.marks.map((mark, i) => (
               <div key={i} className={styles.tooltipRow}>
                 {mark.description}
               </div>
@@ -623,6 +607,11 @@ export function Chart({
                   {item.name}
                 </th>
               ))}
+              {xRows.map((row) => (
+                <th key={row.name} scope="col">
+                  {row.unit ? `${row.name} (${row.unit})` : row.name}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
@@ -633,19 +622,13 @@ export function Chart({
                   const point = item.points.find((p) => p.x === value);
                   return <td key={item.id}>{point ? formatY(point.y) : ''}</td>;
                 })}
+                {xRows.map((row) => (
+                  <td key={row.name}>{row.values.find((v) => v.x === value)?.text}</td>
+                ))}
               </tr>
             ))}
           </tbody>
         </table>
-      )}
-      {hasData && xNotes.length > 0 && (
-        <ul className={styles.srOnly}>
-          {xNotes.map((note) => (
-            <li key={note.x}>
-              {formatX(note.x)} : {note.description}
-            </li>
-          ))}
-        </ul>
       )}
       {hasData && marks.length > 0 && (
         <ul className={styles.srOnly}>

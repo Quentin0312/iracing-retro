@@ -3,9 +3,10 @@
 // C'est la boîte de dialogue native du navigateur : le reste de la page est inactif tant qu'elle est ouverte,
 // le clavier reste dedans et le focus revient sur le bouton qui l'a ouverte.
 import { useEffect, useRef, useState } from 'react';
-import type { VideoSegment } from '@/lib/race';
-import { Icon } from './Icon';
-import { VideoPlayer, type VideoSeek } from './VideoPlayer';
+import type { VideoSeek } from '@/lib/player/usePlayback';
+import type { VideoSegment } from '@/lib/player/playlist';
+import { Icon } from '../Icon';
+import { VideoPlayer } from './VideoPlayer';
 import styles from './VideoDialog.module.css';
 
 export interface VideoDialogProps {
