@@ -98,9 +98,9 @@ export function Grid({ columns = 3, align = 'stretch', children }: GridProps) {
   );
 }
 
-/** Pile verticale : l'espacement standard entre les blocs d'une page. */
-export function Stack({ children }: { children: ReactNode }) {
-  return <div className={styles.stack}>{children}</div>;
+/** Pile verticale : l'espacement standard entre les blocs d'une page. `fill` : ses blocs se partagent toute la hauteur donnée (à côté d'une carte plus haute). */
+export function Stack({ fill = false, children }: { fill?: boolean; children: ReactNode }) {
+  return <div className={styles.stack} data-fill={fill}>{children}</div>;
 }
 
 /** Rangée d'éléments côte à côte (boutons, filtres), qui passe à la ligne si la place manque. */

@@ -269,6 +269,7 @@ Temps au tour (min:s)
 1:32.0
 1:32.5
 1:33.0
+1:32.219
 Plus lent, hors échelle :
 tour
 16
@@ -283,6 +284,9 @@ Mes virages face aux pilotes de mon niveau
 Mon chrono face au vainqueur, tour par tour
 Moi
 Vainqueur
+je mets la pression
+sous pression
+attaque ou défense
 Temps au tour (min:s)
 1:31.0
 1:32.0

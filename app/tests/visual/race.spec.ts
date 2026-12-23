@@ -232,8 +232,8 @@ test('le bas de page : régularité, virages face aux pilotes de mon niveau, chr
   // Tours propres selon iRacing : le départ et les tours 4 et 5 (sorties de piste) sont en rouge.
   await expect(page.getByRole('heading', { name: 'Régularité : mes 5 tours, dont 3 propres' })).toBeVisible();
   await expect(page.getByRole('img', { name: /^Carte des virages/ })).toContainText('4');
-  await expect(page.getByText('Mon tour moyen face au vainqueur')).toBeVisible();
-  await expect(page.getByText('6e meilleur tour sur 12')).toBeVisible();
+  await expect(page.getByText('Face au vainqueur', { exact: true })).toBeVisible();
+  await expect(page.getByText('6e sur 12')).toBeVisible();
   const chart = page.getByRole('group', { name: /Mon chrono face au vainqueur/ });
   // L'attaque probable n'est plus écrite sur le graphe : elle est au survol et dans la liste lue par les lecteurs d'écran.
   await expect(page.getByRole('listitem').filter({ hasText: 'Tour 2 : Attaque probable à Old Hall' })).toHaveCount(1);

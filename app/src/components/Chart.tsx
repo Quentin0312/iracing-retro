@@ -5,7 +5,7 @@
 //   - chaque point est dessiné (on voit combien de données il y a), valeur au survol et au clavier ;
 //   - axe jamais inversé : le plus petit est en bas, aucune option ne le retourne ;
 //   - un seul axe vertical (jamais deux échelles sur le même graphique).
-import { useId, useMemo, useState, type KeyboardEvent, type PointerEvent, type ReactElement } from 'react';
+import { useId, useMemo, useState, type KeyboardEvent, type PointerEvent, type ReactElement, type ReactNode } from 'react';
 import type { MarkTone, SeriesTone } from '@/design/tones';
 import { SERIES_TONES } from '@/design/tones';
 import { formatDate } from '@/lib/format';
@@ -149,6 +149,8 @@ export interface ChartProps {
    */
   showValues?: boolean;
   xRows?: readonly ChartXRow[];
+  /** Légende des signes posés sur les courbes (bandes, repères), sur la même ligne que celle des tracés. */
+  signs?: ReactNode;
 }
 
 type Shape = 'circle' | 'diamond' | 'square' | 'triangle';
@@ -251,6 +253,7 @@ export function Chart({
   marks = [],
   showValues = false,
   xRows = [],
+  signs,
 }: ChartProps) {
   const titleId = useId();
   const [plotRef, width] = useElementWidth<HTMLDivElement>();
@@ -293,17 +296,19 @@ export function Chart({
   const offScaleRows = visible.filter((item) => item.points.some((p) => p.offScale)).map((item) => item.id);
   const offScaleRowOf = (mark: ChartMark) =>
     visible.find((item) => item.points.some((p) => p.offScale && p.x === mark.x && p.y === mark.y))?.id;
-  // Place au-dessus d'un point : la plus haute pile de repères, plus les deux lignes d'un texte.
-  const markRoom = (here: readonly ChartMark[]) => {
-    const maxAbove = Math.max(0, ...here.map((m) => here.filter((o) => o.place === 'above' && o.x === m.x).length));
-    return (here.length > 0 ? BAND_OFFSET + 8 + maxAbove * MARK_STEP : 0) + (here.some((m) => m.label || m.detail) ? 2 * LABEL_LINE : 0);
+  // Hauteur des repères au-dessus de leur point : leur pile, puis les lignes de leur texte.
+  const markRoom = (mark: ChartMark) => {
+    const here = marks.filter((o) => o.x === mark.x && o.y === mark.y);
+    const lines = Math.max(0, ...here.map((o) => Number(Boolean(o.label)) + Number(Boolean(o.detail))));
+    return BAND_OFFSET + 8 + here.filter((o) => o.place === 'above').length * MARK_STEP + (lines > 0 ? 11 + lines * LABEL_LINE : 0);
   };
-  const offScaleTop = MARGIN.top + markRoom(marks.filter((m) => offScaleRowOf(m) !== undefined));
+  const offScaleTop = MARGIN.top + Math.max(0, ...marks.filter((m) => offScaleRowOf(m) !== undefined).map(markRoom));
   const top =
     offScaleTop +
     offScaleRows.length * OFF_SCALE_ROW +
     (showValues ? VALUE_ROOM : 0) +
-    markRoom(marks.filter((m) => offScaleRowOf(m) === undefined));
+    // Seul ce qui dépasse du tracé demande de la place : un point plus bas en a déjà au-dessus de lui.
+    Math.max(0, ...marks.filter((m) => offScaleRowOf(m) === undefined).map((m) => markRoom(m) - position(m.y, yAxis.domain, [height, 0])));
   const marginLeft = Math.ceil(Math.max(...yAxis.ticks.map((tick) => tick.label.length), 2) * Y_TICK_CHAR_WIDTH) + 12;
   const plotWidth = Math.max(0, width - marginLeft - MARGIN.right);
   const plotBottom = top + height;
@@ -579,6 +584,7 @@ export function Chart({
             ))}
           </ul>
         )}
+        {signs}
       </figcaption>
       <div className={styles.axisTitle}>
         {y.label ? `${y.label} (${y.unit})` : y.unit}

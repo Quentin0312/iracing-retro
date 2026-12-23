@@ -395,6 +395,16 @@ export function Catalogue() {
                 description: 'Défense probable au virage 1, +0,25 s',
               },
             ]}
+            signs={
+              <Legend
+                items={[
+                  { label: 'je mets la pression', marker: 'band-above', tone: 'neutral' },
+                  { label: 'sous pression', marker: 'band-below', tone: 'neutral' },
+                  { label: 'attaque ou défense', marker: 'hollow-square', tone: 'neutral' },
+                ]}
+                label="Légende des signes"
+              />
+            }
           />
         </Card>
       </Section>

@@ -31,7 +31,7 @@ export interface LapSpreadProps {
   format: (seconds: number, digits: 1 | 3) => string;
   /** Description pour les lecteurs d'écran. */
   label: string;
-  /** Ce que mesure l'axe, avec son unité (« Temps au tour (min:s) »). Les valeurs clés (moyenne, meilleur tour) vont dans la légende de la carte. */
+  /** Ce que mesure l'axe, avec son unité (« Temps au tour (min:s) »). Les valeurs clés sont écrites sur le tracé. */
   axisLabel: string;
 }
 
@@ -170,7 +170,14 @@ export function LapSpread({ laps, theoretical = null, band = 0.3, format, label,
               </text>
             </g>
           ))}
-          {mean !== null && <line className={styles.mean} x1={px(mean)} x2={px(mean)} y1={MARGIN.top} y2={height - MARGIN.bottom} />}
+          {mean !== null && (
+            <>
+              <line className={styles.mean} x1={px(mean)} x2={px(mean)} y1={MARGIN.top} y2={height - MARGIN.bottom} />
+              <text className={styles.tick} x={px(mean)} y={MARGIN.top - 6} textAnchor="middle">
+                {format(mean, 3)}
+              </text>
+            </>
+          )}
           {theoretical != null && (
             <path
               className={styles.theoretical}
