@@ -1,7 +1,7 @@
 // Liste « Mes courses » : filtres et regroupement par semaine. Logique pure, testée (races.test.ts).
 import { timeMonday } from 'd3-time';
 import type { IndexDoc } from '@/formats/generated';
-import { formatDate } from './format';
+import { formatDate, trackLabel } from './format';
 import { seasonWeekKey } from './seasonWeek';
 
 export type RaceEntry = IndexDoc['courses'][number];
@@ -55,9 +55,9 @@ export function raceTime(race: RaceEntry): number | null {
   return Number.isNaN(t) ? null : t;
 }
 
-/** Nom affiché d'un circuit ou d'une voiture (le fichier peut donner un numéro). */
+/** Nom court d'un circuit, nom d'une voiture (le fichier peut donner un numéro). */
 export function trackName(race: RaceEntry): string {
-  return race.circuit != null ? String(race.circuit) : race.id;
+  return race.circuit != null ? trackLabel(String(race.circuit)) : race.id;
 }
 
 export function carName(race: RaceEntry): string {

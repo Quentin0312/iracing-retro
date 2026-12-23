@@ -169,3 +169,10 @@ export function formatDuration(seconds: number | null | undefined): string {
   const rest = total % 60;
   return rest === 0 ? `${minutes}${NBSP}min` : `${minutes}${NBSP}min${NBSP}${String(rest).padStart(2, '0')}`;
 }
+
+/** Nom affiché d'un circuit, le même sur toutes les pages : « Oulton Park Circuit » → « Oulton Park ». */
+export function trackLabel(track: string): string;
+export function trackLabel(track: string | null | undefined): string | null;
+export function trackLabel(track: string | null | undefined): string | null {
+  return track?.replace(/ Circuit$/, '') ?? null;
+}

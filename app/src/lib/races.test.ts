@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL, filterChoices, filterOptions, filterRaces, groupByWeek, raceTime, type RaceEntry } from './races';
+import { ALL, filterChoices, filterOptions, filterRaces, groupByWeek, raceTime, trackName, type RaceEntry } from './races';
 
 const race = (id: string, date: string | null, circuit = 'Oulton Park', voiture = 'Ray Formula 1600', categorie = 'FormulaCar', serie_id: number | null = 520): RaceEntry => ({
   id,
@@ -47,6 +47,10 @@ describe('filterRaces', () => {
     const week = { year: 2027, season: 1, week: 1, start: '2026-12-15', end: '2026-12-21' };
     const dated = RACES.map((r) => (r.id === 'a' ? { ...r, season_week: week } : r));
     expect(filterRaces(dated, { ...all, week: '2027-1-1' }).map((r) => r.id)).toEqual(['a']);
+  });
+
+  it('nomme le circuit comme les autres pages : « Oulton Park », sans « Circuit »', () => {
+    expect(trackName(race('a', null, 'Oulton Park Circuit'))).toBe('Oulton Park');
   });
 
   it('propose chaque circuit une fois, par ordre alphabétique', () => {
