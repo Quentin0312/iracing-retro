@@ -114,7 +114,7 @@ export interface ChartXRow {
   /** Ce que sont ces valeurs : l'icône le montre, ce nom est pour les lecteurs d'écran. */
   name: string;
   icon: IconName;
-  tone: 'wind' | 'rain';
+  tone: 'wind' | 'track' | 'air' | 'rain';
   unit?: string;
   values: readonly {
     x: number;
@@ -165,7 +165,7 @@ const LABEL_LINE = 14; // hauteur d'une ligne de texte d'un repère
 const VALUE_ROOM = 18; // place gardée au-dessus et au-dessous du tracé pour les valeurs écrites sur les points
 const OFF_SCALE_ROW = 24; // hauteur d'une rangée de points hors échelle, au-dessus du tracé
 const OFF_SCALE_VALUE = 76; // place d'une valeur hors échelle à côté de son point
-const ROW_LINE = 20; // hauteur d'une rangée de valeurs sous les graduations
+const ROW_LINE = 24; // hauteur d'une rangée de valeurs sous les graduations
 const ROW_ARROW = 46; // place des flèches au-dessus des valeurs
 const ROW_ICON = 20;
 
@@ -206,6 +206,7 @@ function MarkShape({ mark, cx, cy }: { mark: ChartMark; cx: number; cy: number }
   }
 }
 const POINT_RADIUS = 4;
+const POINT_ROOM = 2 * POINT_RADIUS + 3; // en dessous, deux points se cachent l'un l'autre
 /** La série de comparaison écarte un peu plus ses bandes : deux courbes proches ne les confondent pas. */
 const bandOffset = (tone: SeriesTone) => (tone === 'reference' ? BAND_OFFSET + 5 : BAND_OFFSET);
 const Y_TICK_CHAR_WIDTH = 7.4; // chasse fixe en --font-size-sm
@@ -271,6 +272,11 @@ export function Chart({
     [visible],
   );
   const hasData = xValues.length > 0;
+  // L'axe et le tableau couvrent aussi une abscisse sans point qui a une valeur dessous (une course sans chrono).
+  const columns = useMemo(
+    () => [...new Set([...xValues, ...xRows.flatMap((row) => row.values.map((v) => v.x))])].sort((a, b) => a - b),
+    [xValues, xRows],
+  );
   const hoverable = hasData && !showValues;
 
   const yAxis: Axis = useMemo(
@@ -322,9 +328,9 @@ export function Chart({
     const maxTicks = Math.max(2, Math.floor(plotWidth / 64));
     if (x.kind === 'time') return timeAxis(xValues, x.period, x.end, maxTicks);
     // Axe numérique : il couvre juste les données (un tour 0 n'existe pas), avec une petite marge.
-    const axis = linearAxis(xValues, (value) => String(value), { tickCount: maxTicks, integer: x.integer ?? true });
-    const first = xValues[0] ?? axis.domain[0];
-    const last = xValues.at(-1) ?? axis.domain[1];
+    const axis = linearAxis(columns, (value) => String(value), { tickCount: maxTicks, integer: x.integer ?? true });
+    const first = columns[0] ?? axis.domain[0];
+    const last = columns.at(-1) ?? axis.domain[1];
     const pad = (last - first) * 0.03 || 0.5;
     const ticks = axis.ticks.filter((tick) => tick.value >= first && tick.value <= last);
     // Le premier point (le tour 1) est gradué lui aussi, s'il ne colle pas à la graduation suivante.
@@ -333,7 +339,7 @@ export function Chart({
       ticks.unshift({ value: first, label: String(first) });
     }
     return { domain: [first - pad, last + pad], ticks };
-  }, [x, xValues, plotWidth]);
+  }, [x, xValues, columns, plotWidth]);
 
   const px = (value: number) => position(value, xAxis.domain, xRange);
   const py = (value: number) => position(value, yAxis.domain, yRange);
@@ -407,6 +413,13 @@ export function Chart({
   };
   const isOn = (p: ChartPoint) => marks.some((m) => (m.place ?? 'on') === 'on' && m.x === p.x && m.y === p.y);
 
+  // Valeurs écrites sur les points : deux points de la même abscisse qui se toucheraient se posent
+  // côte à côte, les deux se voient.
+  const sideBySide = (id: string, p: ChartPoint) => {
+    if (!showValues) return 0;
+    const near = visible.filter((o) => o.points.some((q) => q.x === p.x && Math.abs(py(q.y) - py(p.y)) < POINT_ROOM));
+    return near.length > 1 ? (near.findIndex((o) => o.id === id) - (near.length - 1) / 2) * POINT_ROOM : 0;
+  };
   // La valeur d'un point hors échelle est écrite à sa droite, à sa gauche au bord du tracé, si la place est libre.
   const isLastRoom = (p: ChartPoint) => px(p.x) + OFF_SCALE_VALUE > marginLeft + plotWidth;
   const hasValueRoom = (points: readonly ChartPoint[], p: ChartPoint) =>
@@ -432,14 +445,14 @@ export function Chart({
           <polyline
             key={run[0]?.x}
             className={run.some((p) => p.offScale) ? styles.lineOffScale : styles.line}
-            points={run.map((p) => `${px(p.x)},${pointY(item.id, p)}`).join(' ')}
+            points={run.map((p) => `${px(p.x) + sideBySide(item.id, p)},${pointY(item.id, p)}`).join(' ')}
           />
         ))}
         {item.points.filter((p) => !isOn(p)).map((p) => (
           <Marker
             key={p.x}
             shape={SHAPES[item.tone]}
-            cx={px(p.x)}
+            cx={px(p.x) + sideBySide(item.id, p)}
             cy={pointY(item.id, p)}
             r={p.x === activeX ? POINT_RADIUS + 2 : POINT_RADIUS}
             className={p.tone ? styles.pointLoss : styles.point}
@@ -469,8 +482,9 @@ export function Chart({
   const valueEls = showValues
     ? visible.flatMap((item) =>
         item.points.map((p) => {
-          const others = visible.filter((o) => o.id !== item.id).flatMap((o) => o.points.filter((q) => q.x === p.x));
-          const above = others.every((q) => q.y <= p.y);
+          // À égalité, la première série écrit la sienne au-dessus : jamais deux valeurs l'une sur l'autre.
+          const rank = visible.indexOf(item);
+          const above = visible.every((o, i) => i === rank || o.points.every((q) => q.x !== p.x || q.y < p.y || (q.y === p.y && i > rank)));
           const key = `${item.id}:${p.x}`;
           const baseline = py(p.y) + (above ? -(POINT_RADIUS + 6) : POINT_RADIUS + 14);
           const text = (
@@ -714,7 +728,7 @@ export function Chart({
             </tr>
           </thead>
           <tbody>
-            {xValues.map((value) => (
+            {columns.map((value) => (
               <tr key={value}>
                 <th scope="row">{formatX(value)}</th>
                 {visible.map((item) => {

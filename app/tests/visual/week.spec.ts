@@ -14,11 +14,13 @@ const read = (name: string) => readFileSync(path.join(fixtures, name));
 interface WeekMontage {
   weather?: unknown;
   week: {
-    evolution: { courses: { course: string; best_lap_n?: number; best_lap_videos?: object[] }[] }; montage: { moments: { ordre: number; video: { fichier: string; debut_video_s: number; fin_video_s: number } }[] };
+    depassements: { liste: { gagne: boolean; avoided_incident?: boolean; position_avant: number | null; position_apres: number | null }[] };
+    evolution: { courses: { course: string; meilleur_tour_s: number | null; tour_moyen_s: number | null; best_lap_n?: number; best_lap_videos?: object[] }[] };
+    montage: { moments: { ordre: number; video: { fichier: string; debut_video_s: number; fin_video_s: number } }[] };
   };
 }
 
-async function openWeek(page: Page, { montage, lead = 5 }: { montage?: { file: string; from: number; to: number }[]; lead?: number } = {}): Promise<void> {
+async function openWeek(page: Page, { montage, lead = 5, edit }: { montage?: { file: string; from: number; to: number }[]; lead?: number; edit?: (week: WeekMontage['week']) => void } = {}): Promise<void> {
   await page.route('**/api/settings', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ values: { video_lead_s: lead } }) }));
   await page.route('**/api/weeks', (route) => route.fulfill({ contentType: 'application/json', body: read('weeks.json') }));
   await page.route('**/api/weeks/*', (route) => {
@@ -28,6 +30,7 @@ async function openWeek(page: Page, { montage, lead = 5 }: { montage?: { file: s
     for (const race of week.week.evolution.courses.slice(1)) {
       Object.assign(race, { best_lap_n: 3, best_lap_videos: [{ source: 'course_entiere', id: null, fichier: `courses/${race.course}/course_entiere.webm`, debut_video_s: 6, fin_video_s: 20 }] });
     }
+    edit?.(week.week);
     if (montage) {
       week.week.montage.moments = montage.flatMap(({ file, from, to }, i) => {
         const moment = week.week.montage.moments[i];
@@ -39,7 +42,7 @@ async function openWeek(page: Page, { montage, lead = 5 }: { montage?: { file: s
   await page.route('**/media/**', (route) => fulfillVideo(route, read('clip.webm')));
   await page.goto('/#/semaine');
   await page.evaluate(() => document.fonts.ready);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Oulton Park Circuit · Ray Formula 1600');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Oulton Park · Ray Formula 1600');
   await expect(page.getByRole('img', { name: /^Carte du circuit/ })).toBeVisible();
 }
 
@@ -53,17 +56,72 @@ test('la semaine : rien ne déborde, rien de trop petit, aucun libellé coupé',
   expect(await layoutProblems(page)).toEqual([]);
 });
 
-test('la semaine en chiffres, l’en-tête sur une ligne avec la série', async ({ page }) => {
+test('la semaine en chiffres, avec sa saison et sa semaine', async ({ page }) => {
   await openWeek(page);
-  await expect(page.getByText('Formula · du mer. 16 au sam. 19 déc.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Semaine : Saison 1, semaine 1' })).toHaveText('Saison 1, semaine 115 décembre 2026');
+  await expect(page.getByText('Monoplaces', { exact: true })).toBeVisible();
   await expect(page.getByText('Mon meilleur tour', { exact: true })).toBeVisible();
   await expect(page.getByText('1:44.496')).toBeVisible();
 });
 
-test('mes chronos : tout est écrit, rien ne s’ouvre au survol', async ({ page }) => {
+test('une course sans chrono garde sa colonne, avec sa météo', async ({ page }) => {
+  await openWeek(page, { edit: (week) => Object.assign(week.evolution.courses[0] ?? {}, { meilleur_tour_s: null, tour_moyen_s: null }) });
+  const row = page.getByRole('table', { name: 'Mes chronos, course par course' }).getByRole('row').nth(1);
+  await expect(row).toContainText('19°');
+  expect(await layoutProblems(page)).toEqual([]);
+  const chart = await page.getByRole('group', { name: /^Mes chronos/ }).first().boundingBox();
+  const icons = await page.locator('svg[class*="xRowIcon"]').first().boundingBox();
+  const value = await page.getByRole('group', { name: /^Mes chronos/ }).first().getByText('19°', { exact: true }).first().boundingBox();
+  expect(chart && icons && value).toBeTruthy();
+  expect(value?.x ?? 0).toBeGreaterThan((icons?.x ?? 0) + (icons?.width ?? 0));
+});
+
+test('meilleur tour et tour moyen presque égaux : les deux points et les deux valeurs se voient', async ({ page }) => {
+  await openWeek(page, { edit: (week) => Object.assign(week.evolution.courses.at(-1) ?? {}, { meilleur_tour_s: 105.349, tour_moyen_s: 105.349 }) });
+  const chart = page.getByRole('figure', { name: 'Mes chronos, course par course' });
+  const apart = async (items: ReturnType<typeof chart.locator>) => {
+    const boxes = await items.evaluateAll((all) => all.map((item) => item.getBoundingClientRect().toJSON() as { x: number; y: number; width: number; height: number }));
+    const [a, b] = boxes.sort((m, n) => m.x + m.width / 2 - n.x - n.width / 2).slice(-2);
+    return a && b ? Math.max(Math.abs(a.x - b.x) - (a.width + b.width) / 2, Math.abs(a.y - b.y) - (a.height + b.height) / 2) : -1;
+  };
+  expect(await apart(chart.locator('[class*="_point_"]'))).toBeGreaterThanOrEqual(0);
+  expect(await apart(chart.locator('[class*="_pointValue_"]').filter({ hasText: '1:45.35' }))).toBeGreaterThanOrEqual(0);
+});
+
+test('la légende de la carte montre ce qui s’y voit, rien d’autre', async ({ page }) => {
+  await openWeek(page);
+  const legend = page.getByRole('list', { name: 'Légende de la carte' });
+  await expect(legend).toBeVisible();
+  await expect(legend.getByText('incident évité')).toHaveCount(0);
+  await page.unrouteAll();
+  await openWeek(page, { edit: (week) => Object.assign(week.depassements.liste.find((o) => o.avoided_incident) ?? {}, { position_avant: 10, position_apres: 11 }) });
+  await page.reload();
+  await expect(legend.getByText('incident évité')).toBeVisible();
+});
+
+test('les barres de mes passages se comparent malgré un tête-à-queue', async ({ page }) => {
+  await openWeek(page);
+  const rows = page.getByRole('list', { name: /^Mes passages/ }).getByRole('listitem');
+  const bars = await rows.evaluateAll((items) => items.map((item) => (item.querySelector('[class*="bar"]') as HTMLElement).style.width));
+  expect(bars.slice(0, 3)).toEqual(['0%', '9.1%', '14.5%']);
+  expect(bars.at(-1)).toBe('100%'); // 5,42 s perdues : barre pleine, son écart est écrit à côté
+});
+
+test('le choix de la semaine dit la saison, la semaine et le circuit, sans croix', async ({ page }) => {
+  await openWeek(page);
+  await expect(page.getByRole('button', { name: /^Enlever le filtre/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Semaine : Saison 1, semaine 1' }).click();
+  const list = page.getByRole('group', { name: 'Semaine' });
+  await expect(list.getByRole('button')).toHaveText(['Saison 1, semaine 1Oulton Park · 15 décembre 2026', 'Saison 1, semaine 1Red Bull Ring · 15 décembre 2026']);
+  await expectCapture(page, 'la-semaine-choix.png', test.info(), { fullPage: false });
+  await list.getByRole('button').nth(1).click();
+  await expect(page).toHaveURL(/6680-0_444-160/);
+});
+
+test('mes chronos : la météo de chaque course dessous, rien ne s’ouvre au survol', async ({ page }) => {
   await openWeek(page);
   const chart = page.getByRole('figure', { name: 'Mes chronos, course par course' });
-  await expect(chart.getByRole('row').nth(1).getByRole('cell')).toHaveText([/^1:/, /^1:/, '7']);
+  await expect(chart.getByRole('row').nth(1).getByRole('cell')).toHaveText([/^1:/, /^1:/, '7', '19°', '19°']);
   const plot = chart.getByRole('group').first();
   await plot.hover();
   await expect(plot.locator('svg').first()).toHaveCSS('cursor', 'auto');
@@ -93,9 +151,9 @@ test('au retour sur l’appli, un serveur muet ou une semaine plus récente ne f
   const answers = Promise.all([page.waitForResponse('**/api/weeks'), page.waitForEvent('requestfailed', (r) => r.url().includes('/api/weeks/'))]);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await answers;
-  await expect(page.locator('select option')).toHaveCount(list.weeks.length + 1);
+  await expect(page.locator('[popover][aria-label="Semaine"] button')).toHaveCount(list.weeks.length + 1);
   await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Oulton Park Circuit · Ray Formula 1600');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Oulton Park · Ray Formula 1600');
 });
 
 test('les virages arrivés après une analyse choisissent d’eux-mêmes le plus lent', async ({ page }) => {
@@ -236,6 +294,14 @@ test('dans le lecteur, la carte reste à droite : l’élément ouvert ressort, 
         v.currentTime = 8;
       }),
   );
+  // Rien ne couvre la flèche du sens de la course, et les virages n'y sont qu'un numéro.
+  const arrow = await map.locator('[class*="_direction_"]').boundingBox();
+  const covering = await map.locator('[class*="_markShape_"]').evaluateAll(
+    (shapes, box) => shapes.map((shape) => shape.getBoundingClientRect()).filter((r) => r.right > box.x && r.left < box.x + box.width && r.bottom > box.y && r.top < box.y + box.height).length,
+    arrow ?? { x: 0, y: 0, width: 1e4, height: 1e4 },
+  );
+  expect(covering).toBe(0);
+  await expect(map.getByText(/ s$/)).toHaveCount(0);
   await page.mouse.move(2, 2);
   await expectCapture(page, 'la-semaine-lecteur.png', test.info());
 });

@@ -76,7 +76,7 @@ def course(k: int) -> ps.Synthese:
     m["serie"] = {"id": 1, "saison_id": SAISON, "semaine": SEMAINE, "categorie": "Road"}
     m["cles"] = {"week_end": f"{SAISON}-{SEMAINE}", "combo": "9999-1"}
     m["plateau"] = {"partants": len(pilotes), "sof_estime": 1500, "split": None, "nb_splits": None}
-    m["conditions"] = {"air_c": 18 + k, "piste_c": 25 + 2 * k}
+    m["conditions"] = {"air_c": 18 + k, "piste_c": 33.0, "piste_moyenne_c": 25 + 2 * k}
     for c in m["clips"]:
         c["fichier"] = c["fichier"].replace("perf_synthetique", cid)
     ce = m["videos"]["course_entiere"]

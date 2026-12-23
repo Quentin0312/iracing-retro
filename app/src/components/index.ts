@@ -35,7 +35,7 @@ export { RaceCard, RaceCardGrid, type RaceCardProps } from './RaceCard';
 export { LapTimeText, MomentMarks, PlacesText } from './RaceCells';
 export { TrackMap, type TrackMapCar, type TrackMapCorner, type TrackMapMark, type TrackMapProps } from './TrackMap';
 export { PassageList, type PassageRow } from './PassageList';
-export { Temperatures, Weather, type WeatherValues } from './Weather';
+export { Weather, type WeatherValues } from './Weather';
 export { VideoDialog, type VideoDialogProps } from './player/VideoDialog';
 export { MomentsLayer, type MomentsLayerProps } from './player/MomentsLayer';
 export { RaceTower, type RaceTowerProps, type TowerRow } from './player/RaceTower';

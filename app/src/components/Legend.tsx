@@ -17,7 +17,9 @@ export type LegendMarker =
   /** Carré creux : attaque ou défense probable. */
   | 'hollow-square'
   /** Ligne verticale tiretée : une moyenne. */
-  | 'dashed-line';
+  | 'dashed-line'
+  /** Le numéro d'un virage dans son cercle, comme sur la carte. */
+  | 'corner';
 /** Sens de la couleur : gagné, perdu, neutre, discret, ou les deux couleurs de chrono (meilleur tour, meilleur secteur). */
 export type LegendTone = 'gain' | 'loss' | 'incident' | 'neutral' | 'muted' | 'best-lap' | 'best-sector' | 'me' | 'band' | 'winner';
 
@@ -44,7 +46,9 @@ export function Legend({ items, label = 'Légende' }: { items: readonly LegendIt
               />
             </svg>
           ) : (
-            <span className={styles.marker} data-marker={item.marker} data-tone={item.tone} aria-hidden="true" />
+            <span className={styles.marker} data-marker={item.marker} data-tone={item.tone} aria-hidden="true">
+              {item.marker === 'corner' && '1'}
+            </span>
           )}
           {item.label}
         </li>
