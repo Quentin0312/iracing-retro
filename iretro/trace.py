@@ -6,7 +6,8 @@ Une trace est un fichier .jsonl ou .jsonl.gz au format de l'enregistreur
 replay en accéléré produira le même format.
 
 Toute la suite travaille sur la « distance parcourue » de chaque voiture, en
-tours depuis le départ (2,25 = quart du troisième tour). Elle est
+tours depuis la ligne franchie au départ (2,25 = quart du troisième tour ; négative avant, y compris
+pendant le tour de formation d'un départ lancé). Elle est
 reconstruite à partir de CarIdxLapDistPct, plus fiable que CarIdxLap, qui
 change parfois avec un léger retard sur le passage de la ligne.
 """
@@ -27,6 +28,8 @@ NOT_IN_WORLD, OFF_TRACK, IN_PIT_STALL, APPROACHING_PITS, ON_TRACK = -1, 0, 1, 2,
 STATE_RACING, STATE_CHECKERED, STATE_COOLDOWN = 4, 5, 6
 
 PROFILE_BINS = 100
+MAX_BLINK_S = 5.0       # absence brève (déconnexion d'un instant) : la voiture a continué de rouler…
+BLINK_SPEED = 2.0       # … si elle n'a pas avancé plus de deux fois plus vite qu'avant, sinon elle a été remorquée
 
 
 class Reach:
@@ -139,6 +142,7 @@ class Trace:
     incident_count: list[int | None] = field(default_factory=list)
     session_num: int | None = None
     results: dict[int, dict] = field(default_factory=dict)  # ResultsPositions officiels de la course, par voiture
+    qualifying: dict[int, int] = field(default_factory=dict)  # place en qualification, par voiture ; vide si inconnue
     iracing: dict = field(default_factory=dict)  # version d'iRacing qui a produit la trace (compat.iracing_info)
     # course au temps (SessionLaps « unlimited ») : True, au nombre de tours : False, inconnu : None
     timed_race: bool | None = None
@@ -242,15 +246,36 @@ class Trace:
             self._reach[car] = Reach(self.t, self.dist[car])
         return self._reach[car]
 
+    # ---------- absences brèves ----------
+    def _blinked(self, car: int, a: int, b: int) -> bool:
+        """Absente entre les échantillons a et b, la voiture a-t-elle continué de rouler ?"""
+        d, dt = self.dist[car], self.t[b] - self.t[a]
+        return (dt < MAX_BLINK_S and self.surface[car][b] != IN_PIT_STALL
+                and d[b] - d[a] <= BLINK_SPEED * (self.speed(car)[a] or 0.0) * dt)
+
+    def driven(self, car: int, k: int) -> float | None:
+        """Distance de la voiture à l'échantillon k, interpolée pendant une absence brève ; None si elle
+        est vraiment absente."""
+        d, t = self.dist[car], self.t
+        if d[k] is not None:
+            return d[k]
+        a = next((i for i in range(k, -1, -1) if d[i] is not None), None)
+        b = next((i for i in range(k, len(d)) if d[i] is not None), None)
+        if a is None or b is None or not self._blinked(car, a, b):
+            return None
+        return d[a] + (d[b] - d[a]) * (t[k] - t[a]) / (t[b] - t[a])
+
     # ---------- tours ----------
     def crossing_time(self, car: int, target: float, after_s: float = float("-inf")) -> float | None:
-        """Instant (interpolé) où la voiture atteint la distance target."""
+        """Instant (interpolé) où la voiture atteint la distance target, y compris pendant une absence
+        brève : une voiture qui clignotait sur la ligne d'arrivée n'avait pas d'heure de damier."""
         d, t = self.dist[car], self.t
         prev = None
         for k in range(len(t)):
             if d[k] is None:
-                prev = None
                 continue
+            if prev is not None and prev < k - 1 and not self._blinked(car, prev, k):
+                prev = None
             if prev is not None and t[k] >= after_s and d[prev] < target <= d[k]:
                 span = d[k] - d[prev]
                 return t[prev] + (t[k] - t[prev]) * ((target - d[prev]) / span if span else 0)
@@ -299,6 +324,16 @@ def _race_session_num(session: dict | None) -> int | None:
     return None
 
 
+def _qualifying(session: dict | None) -> dict[int, int]:
+    """Place de chaque voiture en qualification, d'après la session de qualification du replay."""
+    for s in compat.as_list(compat.get(session, "SessionInfo", "Sessions")):
+        if isinstance(s, dict) and "qualify" in str(s.get("SessionType", "")).lower():
+            rows = [r for r in compat.as_list(s.get("ResultsPositions")) if isinstance(r, dict)]
+            return {car: place for r in rows
+                    if (car := compat.to_int(r.get("CarIdx"))) is not None and (place := compat.to_int(r.get("Position")))}
+    return {}
+
+
 def session_drivers(session: dict | None) -> dict[int, dict]:
     out = {}
     for d in compat.as_list(compat.get(session, "DriverInfo", "Drivers")):
@@ -330,6 +365,32 @@ def race_rows(header: dict, rows: list[dict]) -> list[dict]:
             out.append(r)
     out.sort(key=lambda r: r["SessionTime"])
     return out
+
+
+def green_index(state: list[int | None]) -> int | None:
+    """Indice du feu vert : premier échantillon où la session passe en course ; None si l'état manque."""
+    return next((k for k in range(1, len(state))
+                 if state[k] == STATE_RACING and state[k - 1] is not None and state[k - 1] < STATE_RACING), None)
+
+
+def _remove_formation_laps(dist: dict[int, list[float | None]], pit: dict[int, list[bool]], green: int) -> None:
+    """Compte les distances depuis la ligne franchie au départ. Départ lancé : au feu vert, le peloton a
+    bouclé son tour de formation à un cheveu près (0,98 à 1,01 tour, vu au Red Bull Ring), et ce tour ne
+    compte pas, pour toutes les voitures qui l'ont fait, même celle qui traîne loin derrière. N'y ont pas
+    pris part : une voiture restée au stand et une voiture pas encore vue. Le compteur d'iRacing ne permet
+    pas de le voir : selon les replays, il est décalé d'un."""
+    seen = {}   # dernier échantillon de chaque voiture au feu vert
+    for c, d in dist.items():
+        k = next((k for k in range(green, -1, -1) if d[k] is not None), None)
+        if k is not None:
+            seen[c] = k
+    formation = round(statistics.median(dist[c][k] for c, k in seen.items())) if seen else 0
+    if formation <= 0:
+        return
+    for c, k in seen.items():
+        at_green = dist[c][k]
+        if at_green >= 0.5 or (at_green > 0 and not pit[c][k]):
+            dist[c] = [None if d is None else d - formation for d in dist[c]]
 
 
 def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
@@ -374,6 +435,7 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
         lap_offset = None
         reached = float("-inf")  # le plus loin que la voiture soit allée
         prev_lapc = None
+        last_d = None  # dernière distance connue, gardée pendant une absence
         for k, r in enumerate(rows):
             pct = num(r, "CarIdxLapDistPct", c)
             surf = whole(r, "CarIdxTrackSurface", c)
@@ -383,7 +445,7 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
                 dc.append(None)
                 prev_d = None
             else:
-                if prev_d is not None and t[k] - prev_t < 5.0:
+                if prev_d is not None and t[k] - prev_t < MAX_BLINK_S:
                     delta = pct - prev_p
                     if delta < -0.5:
                         delta += 1.0
@@ -397,6 +459,10 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
                         # correspondance qu'avant avec le compteur d'iRacing, sinon la voiture
                         # gagnerait un tour fantôme en réapparaissant
                         d = lapc + lap_offset + pct
+                    elif (lapc or 0) <= 0 and last_d is not None:
+                        # disparue un instant pendant le tour de formation, où le compteur ne dit rien :
+                        # au plus près d'où elle était, sinon ce tour lui serait retiré deux fois
+                        d = pct + round(last_d - pct)
                     elif (lapc or 0) <= 0 and pct > 0.5:
                         d = pct - 1.0  # sur la grille, juste avant la ligne
                     else:
@@ -415,10 +481,16 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
                 if lapc is not None and lapc >= 0 and 0.1 < pct < 0.9:
                     lap_offset = round(d - pct) - lapc
                 prev_d, prev_p, prev_t = d, pct, t[k]
+                last_d = d
             sc.append(surf)
             pc.append(on_pit)
         if any(x is not None for x in dc):
             dist[c], surface[c], pit[c] = dc, sc, pc
+
+    state = [compat.to_int(r.get("SessionState")) for r in rows]
+    green = green_index(state)
+    if green is not None:
+        _remove_formation_laps(dist, pit, green)
 
     if player not in dist:
         raise ValueError(f"aucune donnée pour la voiture du joueur ({player})")
@@ -437,11 +509,11 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
                                      if isinstance(m, dict) and compat.to_float(m.get("SessionTime")) is not None]
     return Trace(
         t=t, player=player, cars=sorted(dist), dist=dist, surface=surface, pit=pit,
-        state=[compat.to_int(r.get("SessionState")) for r in rows], drivers=drivers, cameras=cameras,
+        state=state, drivers=drivers, cameras=cameras,
         markers=sorted(markers, key=lambda m: m[0]),
         incident_count=[compat.to_int(r.get("PlayerCarMyIncidentCount")) for r in rows],
         session_num=race_num if race_num is not None else header.get("race_session_num"),
-        results=results,
+        results=results, qualifying=_qualifying(session),
         iracing=compat.merge_info(header.get("iracing"), compat.iracing_info(session)),
         timed_race=timed,
         subsession_id=compat.to_int(compat.get(session, "WeekendInfo", "SubSessionID")),

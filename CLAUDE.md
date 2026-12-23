@@ -57,7 +57,7 @@ Une PR ne se fusionne qu'avec une CI verte.
    Si l'une touche la même brique (la détection, une page, un format), le dire au coordinateur : attendre sa
    fusion, ou confier le travail à son fil. Jamais de PR bâtie sur la branche d'une autre PR. La chaîne de
    capture n'a qu'un chantier à la fois : `retro.py`, `scan_replay.py`, `course_entiere.py`,
-   `ecran_capture.py`, `launch_replay.py`, `lot.py`, `fermeture.py`.
+   `ecran_capture.py`, `launch_replay.py`, `lot/`, `fermeture.py`.
 3. **Reprendre ce qui existe déjà, toujours** : chercher (`grep -rn`, maquette, spec, tableau) avant d'écrire ou
    de dessiner. Un utilitaire s'améliore à sa place ; un graphe déjà validé se réutilise tel quel sur une autre
    page, adapté à ses données.
@@ -93,27 +93,27 @@ En attendant, chaque besoin a un seul endroit :
 | Connexion au SDK iRacing, voiture du joueur | `common.py` (`connect`, `player_car`) ; groupes de caméras d'un replay : `camera_groups`, `camera_group_nums` |
 | Fichiers vidéo que la capture d'iRacing dépose dans son dossier (lister, nouveaux, attendre la fin d'écriture, jeter une capture interrompue) | `iracing/videos.py` (`snapshot`, `new_files`, `wait_new_file`, `discard_interrupted_capture`), premier morceau de la brique `iracing/` prévue par l'audit |
 | Ouvrir un replay, dossier des replays | `launch_replay.py` |
-| Écran virtuel 16:9, réglages des ini d'iRacing (sauvegarde et remise) | `ecran_capture.py` (`modifier_ini`, `preparer`, `restaurer`) |
-| Processus d'iRacing, fermeture | `fermeture.py` |
+| Écran virtuel 16:9, présent seulement pendant le filmage ; réglages des ini d'iRacing (sauvegarde et remise) | `ecran_capture.py` (`preparer`, `restaurer` ; `retirer_reste` au lancement de l'appli ; `--essai` sans iRacing) |
+| Processus d'iRacing (noms des programmes : `SIM_EXE`, `UI_EXE`), fermeture | `fermeture.py` |
 | Fenêtres de l'appli iRacing hors de l'écran de Quentin (garde, position d'origine remise) | `fenetres_ui.py` |
 | Son d'iRacing capturé sans passer par les enceintes (VB-CABLE, sortie par application) | `son_capture.py` ; routage Windows : `routage_audio.py` ; enregistrement et recalage : `enregistreur_son.py`, `synchro.py` |
 | Remise garantie d'un réglage changé le temps d'un traitement (gardien détaché, RunOnce) ; démarrer un programme qui survit à son lanceur | `filet.py` (`demarrer_detache`) |
 | Lecture du replay en accéléré vers la trace | `scan_replay.py` ; lecture de la trace : `trace.py` |
 | Place en course, voisines au classement, arrivée figée (seule définition : trace, vue d'une course, montage) | `trace.py` (`Standing`), par `Race.standing` dans la détection |
 | Événements de ma course (dépassements, batailles, incidents, pression…) : seul endroit qui les détecte | `events/` → `events.json` (`detect_events`, `events.gaps`) ; conception : https://claude.ai/artifact/UbvuokvqX7QCkfACwhi6RM ; règles et seuils : tableau des événements détectés (Références) |
-| Moments forts (ce qu'on filme), à partir des événements ; caméra selon l'écart (`GapCameras`) | `highlights.py` |
+| Moments forts (ce qu'on filme), à partir des événements ; caméra selon l'écart (`GapCameras`) | `highlights/` |
 | Règle des caméras (jamais de TV), rôles de caméra et leurs groupes iRacing | `cameras.py` (`is_forbidden`, `CAMERA_GROUPS`, `camera_group`) ; liste des groupes d'un replay : `common.camera_groups` |
 | Arrêts au stand de toutes les voitures | `stands.py` |
-| Filmage : course entière filmée une fois avec le plan de caméras de toute la course (prise unique, moments découpés dedans) | `course_entiere.py` (manifeste `course_entiere.json`, format `iretro.full-race`) ; plan : `race_camera_plan` de `highlights.py` |
-| Plan de montage, montage ffmpeg, compression HEVC | `plan_montage.py`, `montage.py`, `compression.py` |
-| Formats de données : noms de fichiers, versions, lecture, écriture, montée de version | `formats/` (`COURSE.load`, `ANALYSE.read`, `MOMENTS.write`…) ; vue d'ensemble `docs/formats.md` |
-| Extraction des données durables d'une course (`course.json`, positions, circuit) | `course_data.py` (`extraire`) ; relecture par `formats/` |
-| Verdict d'iRacing tour par tour (incidents, sorties de piste : source de vérité du « tour propre ») | `iracing_laps.py` → `iracing_laps.json` ; à défaut, meilleur tour d'iRacing puis relevé du replay (`course_data.laps_of`) |
+| Filmage : course entière filmée une fois avec le plan de caméras de toute la course (prise unique, moments découpés dedans) | `course_entiere.py` (manifeste `course_entiere.json`, format `iretro.full-race`) ; plan : `race_camera_plan` de `highlights/` |
+| Plan de montage, montage ffmpeg, compression HEVC | `plan_montage.py`, `montage/` (ffmpeg : `ffmpeg.py`), `compression.py` |
+| Formats de données : noms de fichiers, versions, lecture, écriture, montée de version, « ce fichier est-il à jour ? » | `formats/` (`COURSE.load`, `ANALYSE.read`, `MOMENTS.write`, `EVENTS.up_to_date`…) ; arrondi commun : `values.py` ; vue d'ensemble `docs/formats.md` |
+| Extraction des données durables d'une course (`course.json`, positions, circuit) | `course_data/` (`extraire` ; un module par sujet : tours, moments, index…) ; relecture par `formats/` |
+| Verdict d'iRacing tour par tour (incidents, sorties de piste : source de vérité du « tour propre ») | `iracing_laps.py` → `iracing_laps.json` ; à défaut, meilleur tour d'iRacing puis relevé du replay (`course_data/laps.py`, `laps_of`) |
 | Analyse de performance, bilan de la semaine | `perf/`, `semaine/` |
 | Vrais noms des virages (par circuit et tracé ; « Vn » quand un nom manque) | `corner_names.py` (`name_at`), données `data/corner_names.json` |
 | Temps perdu par virage face à un pilote de ma course environ 1 s plus rapide (choix de la référence) | `reference.py` → `reference_gap.json` |
 | Télémétrie de ma voiture (.ibt) : lecture, rattachement à la course, pilotage par virage | `telemetrie/` (`ibt.py` seul lecteur du format .ibt) |
-| Chaîne complète, lot du soir, tâche planifiée | `retro.py`, `lot.py`, `planification.py` |
+| Chaîne complète, lot du soir, tâche planifiée | `retro.py`, `lot/` (`python -m iretro.lot` ; `race.py` une course, `steps.py` ses étapes, `process.py` chien de garde et arrêt, `recovery.py` remise en ordre après un arrêt net), `planification.py` |
 | État du lot, verrou, demande d'arrêt, choix des courses à analyser (interface publique du lot : le serveur n'importe jamais `lot`) | `batch_state.py` (`load_state`, `read_lock`, `select` ; `identify` : quel replay est quelle course, iRacing réutilise ses noms), formats `BATCH_STATE`, `REPLAY_ARCHIVE` |
 | Page Réglages : réglages montrés, valeurs permises, enregistrement (`config.write_setting`) | `settings_view.py` ; un réglage n'y entre que s'il est à l'utilisateur (jamais un seuil de détection, une caméra ni un choix technique) |
 | Déplacer le dossier des données (copie contrôlée, reprise après coupure) | `data_move.py` ; principe : `docs/api.md` |
@@ -166,7 +166,7 @@ En attendant, chaque besoin a un seul endroit :
   dossier frère du dépôt sur le PC de Quentin (`Documents\workspace\iRacing\`). Rien n'est
   écrit dans le dépôt, aucune copie ne traîne.
 - **Caméras.** Deux caméras stables d'iRacing qui suivent la voiture de Quentin, choisies selon
-  l'écart réel avec ses voisins (`GapCameras` de `highlights.py`, décision du 20/12, détail et
+  l'écart réel avec ses voisins (`GapCameras` de `highlights/`, décision du 20/12, détail et
   essais dans `docs/moments-forts.md`) : Chase par défaut et sur incident ; Chase reculée (Far
   Chase) quand une voiture est collée derrière ou côte à côte. Pas de caméra lointaine ni de
   réglage maison qui tremble. Jamais de TV, Blimp, Chopper, Scenic, Rear Chase ni caméra roue.

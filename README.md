@@ -119,7 +119,7 @@ Ensuite `iretro.retro` s'en sert tout seul : juste avant d'ouvrir le simulateur,
 
 L'application iRacing (celle où l'on clique sur Launch) s'ouvre elle aussi directement sur l'écran virtuel : la position de sa fenêtre (`windowState` de `%APPDATA%\iracing-electron\config.json`) y est réglée avant son démarrage, puis le fichier est remis octet pour octet une fois l'appli fermée (gardien et RunOnce en filet, comme pour le son). En plus, une garde renvoie aussitôt sur l'écran virtuel toute fenêtre d'iRacing qui apparaîtrait ailleurs, et rend le premier plan à ta fenêtre. `python -m iretro.fenetres_ui` vérifie la garde sans iRacing ; `--remettre-appli` remet la position d'origine à la main.
 
-À savoir : la souris peut glisser sur l'écran invisible par le bord droit. Pour désactiver l'écran : Gestionnaire de périphériques, Cartes graphiques, Virtual Display Driver, Désactiver.
+L'écran virtuel n'existe que pendant le filmage : `iretro.retro` le fait apparaître avant d'ouvrir le simulateur et le retire une fois iRacing fermé. Après un plantage ou une coupure, un gardien ou l'ouverture de session suivante le retire. `python -m iretro.ecran_capture --essai` le vérifie sans iRacing ; L'appli le retire aussi à son lancement s'il en reste un d'une ancienne version. `--retirer` le retire à la main. Si le réglage d'origine plaçait la fenêtre d'iRacing hors de tes écrans, elle est ramenée sur l'écran principal (copie d'avant dans `iRacingRetro\etat\ini-avant-reparation\`). Pendant le filmage, la souris peut glisser sur cet écran invisible par le bord droit.
 
 ## Son pendant la capture (sans l'entendre)
 
@@ -164,7 +164,7 @@ python -m iretro.course_data iRacingRetro\courses\<nom du replay>
 python -m iretro.perf iRacingRetro\courses\<nom du replay>
 ```
 
-Lit les données extraites (sans iRacing) et écrit `analyse.json` : circuit découpé en virages, temps de chaque passage dans chaque virage, tour théorique (somme des meilleurs passages), régularité, et comparaison virage par virage aux autres pilotes de ma classe (points forts, points faibles, rang dans chaque virage). Chaque passage dit où le revoir dans la course entière et les clips. Le lot du soir la lance après l'extraction. Pour essayer sans iRacing : `python -m iretro.perf.synthetique` puis la commande affichée. Format : [docs/format-analyse.md](docs/format-analyse.md).
+Lit les données extraites (sans iRacing) et écrit `analyse.json` : circuit découpé en virages, temps de chaque passage dans chaque virage, régularité, et comparaison virage par virage aux autres pilotes de ma classe (points forts, points faibles, rang dans chaque virage). Chaque passage dit où le revoir dans la course entière et les clips. Le lot du soir la lance après l'extraction. Pour essayer sans iRacing : `python -m iretro.perf.synthetique` puis la commande affichée. Format : [docs/format-analyse.md](docs/format-analyse.md).
 
 ## Temps perdu face à un pilote plus rapide
 

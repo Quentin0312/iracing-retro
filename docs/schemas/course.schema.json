@@ -13,7 +13,7 @@
         "string",
         "integer"
       ],
-      "description": "« majeur.mineur » ; version courante 1.5, toute 1.x se lit"
+      "description": "« majeur.mineur » ; version courante 1.7, toute 1.x se lit"
     },
     "id": {
       "type": "string"

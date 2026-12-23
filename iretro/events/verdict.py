@@ -73,7 +73,7 @@ def qualify_contacts(trace: Trace, events: list, doc: dict | None) -> bool:
     """Contact noté par iRacing (heuristique : le verdict est par tour, il ne dit ni avec qui ni
     quand) : quand je passe l'incident d'une voiture, un contact voiture noté dans mon tour et dans
     le sien, sans autre faute de ma part dans mon tour qui l'expliquerait, est un contact entre
-    nous (règle 1). À appliquer avant `detection.link_causes`, qui recopie la réaction de l'incident
+    nous (règle 1). À appliquer avant `causes.link_causes`, qui recopie la réaction de l'incident
     sur ses conséquences. Note aussi le verdict du tour de chacun de mes contacts probables : sans
     contact voiture noté, la place gagnée sur cette voiture ne fait pas partie d'un contact. Vrai si
     le verdict a servi."""
@@ -81,11 +81,11 @@ def qualify_contacts(trace: Trace, events: list, doc: dict | None) -> bool:
     if not mine:
         return False
     faults = [e for e in events if e.type in MY_FAULTS]
-    for f in faults:   # mon contact probable face au verdict de son tour (detection.contact_confirmed)
+    for f in faults:   # mon contact probable face au verdict de son tour (causes.contact_confirmed)
         lap = lap_at(mine, f.peak_s)
         if "probable_contact" in f.tags and lap is not None:
             _judged(f, lap)
-            if "car_contact" not in noted(lap):   # contredit : ni la faute ni la place gagnée ne sont un contact
+            if "car_contact" not in noted(lap) and "incident_points" not in f.evidence:   # contredit : ni la faute ni la place gagnée ne sont un contact
                 f.my_reaction = None
     for e in events:
         if e.my_reaction == reaction.CONTACT or e.opponent is None or not e.incident_window:
@@ -95,8 +95,9 @@ def qualify_contacts(trace: Trace, events: list, doc: dict | None) -> bool:
         theirs = lap_at(laps_of_car(trace, doc, e.opponent), a)
         if lap is None or theirs is None or "car_contact" not in noted(lap) or "car_contact" not in noted(theirs):
             continue
-        if any(lap_at(mine, f.peak_s) is lap and f.opponent not in (None, e.opponent) for f in faults):
-            continue   # mon contact du tour est déjà celui d'une autre de mes fautes, avec une autre voiture
+        if any(lap_at(mine, f.peak_s) is lap and (f.opponent not in (None, e.opponent) or "incident_points" in f.evidence)
+               for f in faults):
+            continue   # mon contact du tour est déjà une autre de mes fautes : avec une autre voiture, ou daté par la télémétrie
         e.my_reaction = reaction.CONTACT
         _judged(e, lap)
     return True
@@ -130,10 +131,13 @@ def qualify_faults(trace: Trace, events: list, doc: dict | None) -> bool:
     for group in groups.values():
         lap = group[0][0]
         v = verdict_of(lap)
-        worst = max(group, key=lambda x: x[1].score)[1]
+        # le contact compté par la télémétrie est celui que le tour note, quelle que soit sa gravité
+        worst = max(group, key=lambda x: ("incident_points" in x[1].evidence, x[1].score))[1]
         for _, e in group:
             if not (e is worst or v == "nothing"):
                 continue   # le verdict du tour qualifie la plus grave ; les autres gardent le replay
+            if "incident_points" in e.evidence and v != "incident":
+                continue   # compté par iRacing juste après la ligne, donc noté au tour suivant : reste un contact
             if TYPE_OF_VERDICT[v] != e.type:
                 e.iracing_type = TYPE_OF_VERDICT[v]
                 e.evidence["replay_kind"] = e.type

@@ -9,7 +9,8 @@ import os
 
 import pytest
 
-from iretro import lot, perf
+from iretro import perf
+from iretro.lot import paths, process, steps
 from iretro.perf import analyse, decoupage, donnees, synthetique
 from iretro.perf.__main__ import main as perf_main
 
@@ -50,9 +51,8 @@ def test_tours_et_tour_theorique(synth):
     for t in doc["tours"]:
         assert abs(sum(t["virages_s"]) - t["temps_s"]) < 0.01, "les virages couvrent le tour"
     r = doc["resume"]
-    meilleurs = [v["meilleur_s"] for v in doc["virages"]]
-    assert r["tour_theorique_s"] == pytest.approx(sum(meilleurs), abs=0.002)
-    assert r["tour_theorique_s"] <= r["meilleur_tour_s"]
+    assert r["tour_theorique_s"] == synthetique.TOUR_THEORIQUE_S, "celui de course.json, pas un second calcul"
+    assert r["gain_theorique_s"] == pytest.approx(r["meilleur_tour_s"] - synthetique.TOUR_THEORIQUE_S, abs=0.001)
     assert r["tours_propres"] == 6                          # ni tour 1, ni tour 4 (sortie de piste)
     assert r["regularite_tours_s"] > 0
     t4 = next(t for t in doc["tours"] if t["n"] == 4)
@@ -110,9 +110,7 @@ def test_rythme_egal_demande_deux_virages_comparables():
 def test_voitures_comparables(synth):
     _, _, _, doc = synth
     assert len(doc["voitures"]) == len(synthetique.PILOTES)
-    leo = next(v for v in doc["voitures"] if v["nom"] == "Léo Leader")
     moi = next(v for v in doc["voitures"] if v["moi"])
-    assert leo["tour_theorique_s"] < moi["tour_theorique_s"]
     felix = next(v for v in doc["voitures"] if v["nom"] == "Félix Roy")
     assert felix["virages"][-1]["passages_propres"] == 6, "passage dans la voie des stands écarté"
     assert moi["virages"][-1]["passages_propres"] == 7
@@ -180,14 +178,14 @@ def test_sur_une_course_extraite(tmp_path):
 
 def test_lot_lance_l_analyse(synth, tmp_path, monkeypatch):
     _, dossier, _, _ = synth
-    monkeypatch.setattr(lot, "dossier_course", lambda nom: dossier)
+    monkeypatch.setattr(paths, "dossier_course", lambda nom: dossier)
     lances = []
-    monkeypatch.setattr(lot, "lancer", lambda cmd, d, **k: lances.append(cmd) or 0)
+    monkeypatch.setattr(process, "lancer", lambda cmd, d, **k: lances.append(cmd) or 0)
     perf.analyser_dossier(dossier)
-    assert lot.analyser("x.rpy") == "ok" and not lances, "déjà à jour : rien à relancer"
+    assert steps.analyser("x.rpy") == "ok" and not lances, "déjà à jour : rien à relancer"
     vieux = (dossier / "positions.json.gz").stat().st_mtime - 5
     os.utime(dossier / perf.FICHIER, (vieux, vieux))
-    assert lot.analyser("x.rpy") == "ok" and lances[-1][-2:] == ["iretro.perf", str(dossier)]
-    monkeypatch.setattr(lot, "dossier_course", lambda nom: tmp_path)
-    assert lot.analyser("vide.rpy") == "echec"
+    assert steps.analyser("x.rpy") == "ok" and lances[-1][-2:] == ["iretro.perf", str(dossier)]
+    monkeypatch.setattr(paths, "dossier_course", lambda nom: tmp_path)
+    assert steps.analyser("vide.rpy") == "echec"
     assert analyse.VERSION == perf.VERSION

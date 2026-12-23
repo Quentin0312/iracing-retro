@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from iretro import compat, course_data, highlights, perf, trace as tr
+from iretro.formats import POSITIONS
 from iretro.perf import donnees
 from tests.test_course_data import ellipse, make_course, with_heading
 
@@ -272,17 +273,17 @@ def test_version_dans_chaque_fichier(tmp_path):
     folder, moments = make_course(tmp_path, transform=both)
     assert moments["iracing"]["version"] == VERSION_IR                    # moments.json
     c = course_data.extraire(folder, say=quiet)
-    assert c["version"] == "1.5"
+    assert c["version"] == "1.7"
     assert c["iracing"] == {"version": VERSION_IR, "source": "WeekendInfo", "build": "Release", "sdk": 2}
     assert c["session"]["version_simulateur"] == VERSION_IR              # champ 1.0 gardé
-    assert course_data.load_positions(folder)["iracing"]["version"] == VERSION_IR
+    assert POSITIONS.load(folder)["iracing"]["version"] == VERSION_IR
     circ = json.loads((folder / "circuit.json").read_text(encoding="utf-8"))
     assert circ["iracing"]["version"] == VERSION_IR
     idx = json.loads((folder.parent / "index.json").read_text(encoding="utf-8"))
     assert idx["version"] == "1.3" and idx["courses"][0]["iracing"]["version"] == VERSION_IR
     # analyse.json reprend la version notée dans course.json
     doc = perf.analyser_dossier(folder, racine=folder.parent.parent)
-    assert doc["version"] == perf.VERSION == "1.3" and doc["iracing"]["version"] == VERSION_IR
+    assert doc["version"] == perf.VERSION == "1.4" and doc["iracing"]["version"] == VERSION_IR
     assert perf.charger(folder)["iracing"]["version"] == VERSION_IR
 
 
@@ -304,7 +305,7 @@ def test_ancien_course_json_lisible(tmp_path):
     lu = course_data.load(folder)
     assert lu["version"] == "1.0"                                          # le fichier n'est pas réécrit
     assert lu["iracing"] == {"version": VERSION_IR, "source": "WeekendInfo", "build": None, "sdk": None}
-    assert course_data.load_positions(folder)["iracing"]["version"] is None
+    assert POSITIONS.load(folder)["iracing"]["version"] is None
     assert donnees.charger(folder).manifeste["iracing"]["version"] == VERSION_IR
     course_data.update_index(folder.parent)
     idx = json.loads((folder.parent / "index.json").read_text(encoding="utf-8"))

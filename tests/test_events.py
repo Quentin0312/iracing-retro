@@ -13,11 +13,15 @@ from pathlib import Path
 import pytest
 
 from iretro import course_data, events, highlights, simulate, trace as tr
-from iretro.events import reaction
-from iretro.formats import EVENTS
+from iretro.events import reaction, verdict as verdict_module
+from iretro.events.causes import contact_confirmed, link_causes
+from iretro.events.event import Event
+from iretro.events.impacts import contacts
+from iretro.events.settings import Settings
+from iretro.formats import COURSE, EVENTS
 
 DONNEES = Path(__file__).resolve().parent / "donnees" / "oulton_park"
-# noms anglais d'events.json pour chaque nom de moments.json (tables du montage, `highlights.legacy`)
+# noms anglais d'events.json pour chaque nom de moments.json (tables du montage, `highlights.names.legacy`)
 KINDS = {v: k for k, v in highlights.MOMENT_TYPES.items()}
 TAGS = {v: k for k, v in highlights.MOMENT_TAGS.items()}
 DETAILS = {v: k for k, v in highlights.MOMENT_DETAILS.items()}
@@ -61,7 +65,7 @@ def test_le_montage_ne_detecte_rien(trace, monkeypatch):
     """Avec events.json, highlights ne relance aucune détection (une seule par course)."""
     doc = events.document(trace)
     monkeypatch.setattr(events.output, "detect_events", lambda *a, **k: pytest.fail("détection relancée"))
-    monkeypatch.setattr(highlights, "events_document", lambda *a, **k: pytest.fail("détection relancée"))
+    monkeypatch.setattr(highlights.document, "events_document", lambda *a, **k: pytest.fail("détection relancée"))
     assert highlights.detect(trace, events=doc)["moments"]
 
 
@@ -108,7 +112,7 @@ def test_events_json_ecrit_par_sa_seule_etape(tmp_path):
     events.build(d, say=lambda *_: None)
     doc = EVENTS.load(d)
     assert (doc["format"], doc["version"]) == (EVENTS.name, EVENTS.version)
-    n = len(course_data.COURSE.load(d)["moments"])
+    n = len(COURSE.load(d)["moments"])
     assert sorted(int(e["id"][1:]) for e in doc["events"])[:n] == list(range(1, n + 1))
     assert events.is_up_to_date(d) and course_data.is_up_to_date(d)
     EVENTS.path(d).unlink()   # seuls les événements sont à refaire
@@ -536,3 +540,86 @@ def test_moments_tires_du_replay_et_du_verdict_seuls(tmp_path):
     apres = events.for_moments(d, trace)
     assert apres["events"] == avant["events"] and "analyse" not in apres["sources"]
     assert "analyse" in events.compute(d, trace)["sources"]
+
+
+# ---------------------------------------------------------------- contacts comptés par iRacing (télémétrie)
+
+def struck(gaps, counts, jolt_s=None, ines=60.0, markers=None):
+    """La scène, avec Rémi à `gaps` secondes et le compteur d'iRacing : [(instant, valeur)…]."""
+    cars = [simulate.Car("Léo Leader", "1", [(S, 0.0), (1000, 0.0)]),
+            simulate.Car("Moi", "42", [(S, 20.0), (1000, 20.0)]),
+            simulate.Car("Rémi Gros", "3", [(S, 20.0 + gaps), (1000, 20.0 + gaps)]),
+            simulate.Car("Inès Faure", "66", [(S, ines), (1000, ines)])]
+    header, rows = simulate.generate(simulate.Scenario(cars=cars, player=1, start_s=S))
+    t = tr.from_rows(header, rows, markers)
+    times = [300 + i / 10 for i in range(3000)]
+    channels = {"t": times, "lap_pct": [None] * len(times),
+                "incident_count": [max([v for a, v in counts if a <= x], default=0) for x in times]}
+    if jolt_s is not None:
+        channels["lat_accel_g"] = [3.0 if abs(x - jolt_s) < 0.01 else 0.0 for x in times]
+        channels["long_accel_g"] = [0.0] * len(times)
+    return [e for e in events.document(t, telemetry=channels)["events"] if e["kind"] == "incident"]
+
+
+def test_contact_compte_par_iracing_sans_ralentissement():
+    (e,) = struck(0.03, [(400.0, 1), (420.4, 5)], jolt_s=420.0)
+    assert e["peak_s"] == 420.0 and e["opponent"]["car_idx"] == 2
+    assert e["tags"] == ["probable_contact"] and e["details"]["incident_points"] == 4
+    assert e["sources"] == ["replay", "telemetry"]
+
+
+def test_contact_apres_une_sortie_de_piste_dans_le_meme_enchainement():
+    (e,) = struck(0.03, [(400.0, 1), (401.0, 4)])   # 1 puis 4 : seul le plus grave compte, le compteur monte de 3
+    assert e["details"]["incident_points"] == 3 and e["peak_s"] == 401.0   # sans accéléromètre : le compteur
+
+
+def test_petites_hausses_du_compteur_pas_un_contact():
+    assert not struck(0.03, [(400.0, 1), (420.0, 3)])
+
+
+def test_contact_a_trois_de_front_ou_sans_voisine_sans_adversaire():
+    assert struck(0.03, [(420.0, 4)], ines=19.97)[0]["opponent"] is None
+    assert struck(5.0, [(420.0, 4)])[0]["opponent"] is None
+
+
+def test_marqueur_du_replay_repete_et_recale_sur_le_choc():
+    markers = [(422.5, 1), (427.6, 1), (432.6, 1)]
+    (e,) = struck(0.03, [(420.4, 4)], jolt_s=420.0, markers=markers)
+    assert e["peak_s"] == 420.0 and e["opponent"]["car_idx"] == 2 and "replay_marker" in e["details"]
+    assert len(struck(0.03, [], markers=markers)) == 1
+
+
+def test_deux_hausses_du_meme_accrochage_un_seul_incident():
+    (e,) = struck(0.03, [(420.4, 4), (421.9, 8)], jolt_s=420.0)
+    assert e["peak_s"] == 420.0 and e["details"]["incident_points"] == 8
+
+
+def test_hausse_pendant_une_coupure_de_l_enregistrement_ignoree():
+    s = Settings()
+    assert not contacts({"t": [400.0, 900.0, 900.1], "incident_count": [0, 4, 4]}, s)
+    assert contacts({"t": [400.0, 400.1], "incident_count": [0, 4]}, s) == [(400.1, 4)]
+
+
+def shocked(peak=420.0, **kw):
+    return Event("incident", peak - 6, peak + 6, peak, 65, opponent=2, tags=["probable_contact"],
+                 evidence={"incident_points": 4}, incident_window=(peak, peak), **kw)
+
+
+def test_place_gagnee_juste_avant_le_choc_reste_un_depassement():
+    before, after = Event("overtake", 414, 424, 419.3, 70, opponent=2), Event("overtake", 416, 426, 421.0, 70, opponent=2)
+    lost = Event("overtaken", 416, 426, 421.0, 70, opponent=3)
+    link_causes([shocked(), before, after, lost])
+    assert before.counted and before.caused_by is None
+    assert after.caused_by is not None and after.my_reaction == reaction.CONTACT
+    assert lost.counted   # le choc ne m'a pas ralenti : la place perdue ensuite est un dépassement subi
+
+
+def test_verdict_du_tour_va_au_contact_date_par_la_telemetrie(monkeypatch):
+    noted = {"events": ["off_track", "car_contact"]}
+    monkeypatch.setattr(verdict_module, "laps_of_car", lambda *_: [(300, 430, noted), (430, 560, {"events": []})])
+    off, hit = Event("off_track", 330, 345, 336, 83), shocked()
+    late = shocked(peak=559.8)   # choc juste avant la ligne : iRacing le note au tour suivant
+    trace = type("T", (), {"player": 1})()
+    assert verdict_module.qualify_faults(trace, [off, hit, late], {})
+    assert off.iracing_type is None and hit.iracing_type is None and late.iracing_type is None
+    assert contact_confirmed(late)

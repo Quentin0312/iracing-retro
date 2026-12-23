@@ -22,6 +22,7 @@ from pathlib import Path
 from .formats import ANALYSE, COURSE, REFERENCE_GAP
 from .perf.analyse import PASSAGES_MIN, SEUIL_POINT_S
 from .version import code_version
+from .values import rounded
 
 TARGET_GAP_S = 1.0     # un pilote environ 1 s plus rapide : assez pour apprendre, assez proche pour l'imiter
 MIN_COVERAGE = 0.75    # part des virages où l'on connaît son temps habituel, pour être pris de préférence
@@ -33,12 +34,8 @@ MIN_LOSS_S = SEUIL_POINT_S
 DRIVER, MY_BEST_LAP = "driver", "my_best_lap"
 
 
-def _r(x, nd=3):
-    return None if x is None else round(float(x), nd)
-
-
 def _diff(mine, ref):
-    return None if mine is None or ref is None else _r(mine - ref)
+    return None if mine is None or ref is None else rounded(mine - ref)
 
 
 def best_clean_lap(car: dict) -> dict | None:
@@ -48,7 +45,7 @@ def best_clean_lap(car: dict) -> dict | None:
     if not laps:
         return None
     seconds, n = min(laps)
-    return {"n": n, "time_s": _r(seconds)}
+    return {"n": n, "time_s": rounded(seconds)}
 
 
 def _same_car(a: dict, b: dict) -> bool:
@@ -77,7 +74,7 @@ def choose_reference(cars: list[dict], me: int, covered: dict[int, float], targe
     for v in cars:
         best = best_clean_lap(v) if v["car_idx"] != me and _same_car(v, mine) else None
         if best and best["time_s"] < my_best["time_s"]:
-            faster.append({"car_idx": v["car_idx"], "gap_s": _r(my_best["time_s"] - best["time_s"]), "best_lap": best})
+            faster.append({"car_idx": v["car_idx"], "gap_s": rounded(my_best["time_s"] - best["time_s"]), "best_lap": best})
     return min(faster, key=lambda x: (covered.get(x["car_idx"], 0.0) < MIN_COVERAGE,
                                           abs(x["gap_s"] - target_s), x["car_idx"]), default=None)
 
@@ -117,8 +114,8 @@ def build(course: dict, analyse: dict) -> dict:
         corners.append({
             "id": c["id"], "name": c.get("nom") or c["id"],
             "my_clean_passes": my_passes, "ref_clean_passes": ref_passes,
-            "my_median_s": _r(my_median), "ref_s": _r(ref_usual), "loss_s": _diff(my_median, ref_usual),
-            "my_best_lap_s": _r(my_best_s), "ref_best_lap_s": _r(ref_best_s),
+            "my_median_s": rounded(my_median), "ref_s": rounded(ref_usual), "loss_s": _diff(my_median, ref_usual),
+            "my_best_lap_s": rounded(my_best_s), "ref_best_lap_s": rounded(ref_best_s),
             "best_lap_loss_s": _diff(my_best_s, ref_best_s),
         })
     costly = [c for c in corners if c["loss_s"] is not None and c["loss_s"] >= MIN_LOSS_S]

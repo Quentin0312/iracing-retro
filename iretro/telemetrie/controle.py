@@ -9,7 +9,7 @@ l'horloge de tous les fichiers. À relancer après chaque réglage de seuil : c'
 pas l'affichage de l'appli.
 
 Lecture du bandeau : « maintenant » est au bord droit, les quatre dernières secondes défilent vers la
-gauche. Dessiné en sous-titres ASS par ffmpeg, comme l'overlay de `montage.py`.
+gauche. Dessiné en sous-titres ASS par ffmpeg, comme l'overlay du montage.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from pathlib import Path
 
 from ..common import DATA_DIR
 from ..formats import DRIVING, FULL_RACE, TELEMETRY
-from ..montage import trouver_outils
+from ..ffmpeg import trouver_outils
 from .techniques import BALANCE, BRAKE, KINDS, THROTTLE
 
 L, H = 1920, 1080
