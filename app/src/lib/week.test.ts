@@ -83,6 +83,7 @@ describe('choix de la semaine', () => {
       'Oulton Park Circuit · Ray Formula 1600 · 15 décembre 2026',
       'Oulton Park Circuit · Toyota GR86 · 15 décembre 2026',
     ]);
+    expect(new Set(weekChoices([item, { ...item, key: 'b', to: '2026-12-18T21:30:00' }]).map((o) => o.detail)).size).toBe(2);
     expect(weekChoices([{ ...item, season_week: null }])[0]).toEqual({ id: 'a', label: 'Oulton Park Circuit', detail: '' });
   });
 });

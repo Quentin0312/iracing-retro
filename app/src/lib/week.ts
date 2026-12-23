@@ -189,14 +189,18 @@ export type WeekItem = WeekListDoc['weeks'][number];
 /** « Saison 1, semaine 1 » ; une semaine sans date connue garde le nom de son circuit. */
 export const weekLabel = ({ season_week: week, track }: WeekItem): string => (week ? seasonWeekLabel(week) : (track ?? 'Circuit'));
 
-/** Le choix de la semaine : en gris, le circuit (et la voiture si le même circuit revient dans la semaine) et le premier jour. */
+/**
+ * Le choix de la semaine : en gris, le circuit (et la voiture si le même circuit revient dans la semaine) et le premier jour.
+ * Même circuit et même voiture dans deux séries : la dernière course les départage.
+ */
 export function weekChoices(weeks: readonly WeekItem[]): FilterOption[] {
   return weeks.map((w) => {
-    const twice = weeks.some((o) => o !== w && o.track === w.track && o.season_week?.start === w.season_week?.start);
+    const alike = weeks.filter((o) => o !== w && o.track === w.track && o.season_week?.start === w.season_week?.start);
+    const sameCar = alike.some((o) => o.car === w.car);
     return {
       id: w.key,
       label: weekLabel(w),
-      detail: [w.season_week ? w.track : null, twice ? w.car : null, w.season_week ? seasonWeekDate(w.season_week) : null].filter(Boolean).join(' · '),
+      detail: [w.season_week ? w.track : null, alike.length > 0 ? w.car : null, sameCar && w.to ? formatDateTime(w.to) : w.season_week ? seasonWeekDate(w.season_week) : null].filter(Boolean).join(' · '),
     };
   });
 }

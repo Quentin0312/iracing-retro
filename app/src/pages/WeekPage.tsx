@@ -252,13 +252,13 @@ function WeekContent({
                 {`Résumé de la semaine · ${formatDuration(doc.montage?.duree_s)}`}
               </Button>
             )}
-            {shownWeek && (
+            {weeks.length > 0 && (
               <FilterMenu
                 label="Semaine"
                 options={weekChoices(weeks)}
                 value={view.key}
                 onChange={onOpenWeek}
-                always={{ detail: shownWeek.season_week ? seasonWeekDate(shownWeek.season_week) : undefined }}
+                always={{ detail: shownWeek?.season_week ? seasonWeekDate(shownWeek.season_week) : undefined }}
               />
             )}
           </>

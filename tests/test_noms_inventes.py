@@ -32,7 +32,7 @@ INVENTED = {
     "Alice Martin", "Bruno Petit", "Carla Rossi", "Emma Durand", "Félix Roy", "Hugo Blanc", "Inès Faure",
     "Jules Noir", "Léo Leader", "Rémi Gros",
 }
-NOT_DRIVERS = {"Oulton Park", "Oulton Park Circuit", "Ray Formula", "BMW M4 GT3", "Pace Car", "Far Chase", "Rear Chase",
+NOT_DRIVERS = {"Oulton Park", "Oulton Park Circuit", "Ray Formula", "BMW M4 GT3", "Red Bull Ring", "Toyota GR86", "Sports Car", "Pace Car", "Far Chase", "Rear Chase",
                "Program Files", "Old Hall", "Shell Oils", "Island Bend", "Deer Leap"}
 
 DATA = [*sorted((ROOT / "app/tests/visual/fixtures").glob("*.json")),

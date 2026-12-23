@@ -244,6 +244,11 @@ export function Chart({
     [visible],
   );
   const hasData = xValues.length > 0;
+  // L'axe et le tableau couvrent aussi une abscisse sans point qui a une valeur dessous (une course sans chrono).
+  const columns = useMemo(
+    () => [...new Set([...xValues, ...xRows.flatMap((row) => row.values.map((v) => v.x))])].sort((a, b) => a - b),
+    [xValues, xRows],
+  );
   const hoverable = hasData && !showValues;
 
   const yAxis: Axis = useMemo(
@@ -288,9 +293,9 @@ export function Chart({
     const maxTicks = Math.max(2, Math.floor(plotWidth / 64));
     if (x.kind === 'time') return timeAxis(xValues, x.period, x.end, maxTicks);
     // Axe numérique : il couvre juste les données (un tour 0 n'existe pas), avec une petite marge.
-    const axis = linearAxis(xValues, (value) => String(value), { tickCount: maxTicks, integer: x.integer ?? true });
-    const first = xValues[0] ?? axis.domain[0];
-    const last = xValues.at(-1) ?? axis.domain[1];
+    const axis = linearAxis(columns, (value) => String(value), { tickCount: maxTicks, integer: x.integer ?? true });
+    const first = columns[0] ?? axis.domain[0];
+    const last = columns.at(-1) ?? axis.domain[1];
     const pad = (last - first) * 0.03 || 0.5;
     const ticks = axis.ticks.filter((tick) => tick.value >= first && tick.value <= last);
     // Le premier point (le tour 1) est gradué lui aussi, s'il ne colle pas à la graduation suivante.
@@ -299,7 +304,7 @@ export function Chart({
       ticks.unshift({ value: first, label: String(first) });
     }
     return { domain: [first - pad, last + pad], ticks };
-  }, [x, xValues, plotWidth]);
+  }, [x, xValues, columns, plotWidth]);
 
   const px = (value: number) => position(value, xAxis.domain, xRange);
   const py = (value: number) => position(value, yAxis.domain, yRange);
@@ -615,7 +620,7 @@ export function Chart({
             </tr>
           </thead>
           <tbody>
-            {xValues.map((value) => (
+            {columns.map((value) => (
               <tr key={value}>
                 <th scope="row">{formatX(value)}</th>
                 {visible.map((item) => {

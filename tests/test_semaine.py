@@ -33,6 +33,10 @@ def test_regroupement_par_semaine(sem, tmp_path):
     # course hors saison : semaine ISO du calendrier
     assert donnees.cle_semaine({"date": "2026-12-19T17:40:18", "circuit": {"id": 1}, "voiture": {"id": 2}}) \
         == "2026-W51_1-2"
+    # iRacing donne la saison 0 et la semaine 0 à toutes les courses hors série, quelle que soit leur date
+    hors_serie = {"cles": {"week_end": "0-0", "combo": "1-2"}}
+    assert [donnees.cle_semaine({**hors_serie, "date": d}) for d in ("2026-10-20T20:00:00", "2026-12-19T17:40:18")] \
+        == ["2026-W43_1-2", "2026-W51_1-2"]
 
 
 def test_carte_des_virages(sem):

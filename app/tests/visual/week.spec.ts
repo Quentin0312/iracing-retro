@@ -13,15 +13,20 @@ const read = (name: string) => readFileSync(path.join(fixtures, name));
 
 interface WeekMontage {
   weather?: unknown;
-  week: { montage: { moments: { ordre: number; video: { fichier: string; debut_video_s: number; fin_video_s: number } }[] } };
+  week: {
+    evolution: { courses: { meilleur_tour_s: number | null; tour_moyen_s: number | null }[] };
+    montage: { moments: { ordre: number; video: { fichier: string; debut_video_s: number; fin_video_s: number } }[] };
+  };
 }
 
-async function openWeek(page: Page, { montage, lead = 5 }: { montage?: { file: string; from: number; to: number }[]; lead?: number } = {}): Promise<void> {
+async function openWeek(page: Page, { montage, lead = 5, noLapTime = false }: { montage?: { file: string; from: number; to: number }[]; lead?: number; noLapTime?: boolean } = {}): Promise<void> {
   await page.route('**/api/settings', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ values: { video_lead_s: lead } }) }));
   await page.route('**/api/weeks', (route) => route.fulfill({ contentType: 'application/json', body: read('weeks.json') }));
   await page.route('**/api/weeks/*', (route) => {
     const week = JSON.parse(read('week.json').toString()) as WeekMontage;
     week.weather = JSON.parse(read('week-weather.json').toString()) as unknown;
+    const first = week.week.evolution.courses[0];
+    if (noLapTime && first) Object.assign(first, { meilleur_tour_s: null, tour_moyen_s: null });
     if (montage) {
       week.week.montage.moments = montage.flatMap(({ file, from, to }, i) => {
         const moment = week.week.montage.moments[i];
@@ -52,6 +57,18 @@ test('la semaine en chiffres, avec sa saison et sa semaine', async ({ page }) =>
   await expect(page.getByRole('button', { name: 'Semaine : Saison 1, semaine 1' })).toHaveText('Saison 1, semaine 115 décembre 2026');
   await expect(page.getByText('Mon meilleur tour', { exact: true })).toBeVisible();
   await expect(page.getByText('1:44.496')).toBeVisible();
+});
+
+test('une course sans chrono garde sa colonne, avec sa météo', async ({ page }) => {
+  await openWeek(page, { noLapTime: true });
+  const row = page.getByRole('table', { name: 'Mes chronos, course par course' }).getByRole('row').nth(1);
+  await expect(row).toContainText('19°');
+  expect(await layoutProblems(page)).toEqual([]);
+  const chart = await page.getByRole('img', { name: /^Mes chronos/ }).boundingBox();
+  const icons = await page.locator('svg[class*="xRowIcon"]').first().boundingBox();
+  const value = await page.getByRole('img', { name: /^Mes chronos/ }).getByText('19°', { exact: true }).first().boundingBox();
+  expect(chart && icons && value).toBeTruthy();
+  expect(value?.x ?? 0).toBeGreaterThan((icons?.x ?? 0) + (icons?.width ?? 0));
 });
 
 test('le choix de la semaine dit la saison, la semaine et le circuit, sans croix', async ({ page }) => {
