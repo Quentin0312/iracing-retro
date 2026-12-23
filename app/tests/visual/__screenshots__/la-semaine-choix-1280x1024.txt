@@ -8,12 +8,12 @@ Progression
 Analyses
 Réglages
 Monoplaces
-Oulton Park Circuit · Ray Formula 1600
+Oulton Park · Ray Formula 1600
 Résumé de la semaine · 2 min 57
 Saison 1, semaine 1
 15 décembre 2026
 Saison 1, semaine 1
-Oulton Park Circuit · 15 décembre 2026
+Oulton Park · 15 décembre 2026
 Saison 1, semaine 1
 Red Bull Ring · 15 décembre 2026
 Courses
@@ -27,9 +27,8 @@ Mon meilleur tour
 Écart au meilleur tour
 +0,04 s
 Ma semaine sur le circuit
-virage plus rapide que mon niveau
-plus lent
-pareil
+1
+écart à mon niveau
 je dépasse
 je suis dépassé
 erreur, sortie de piste, incident
