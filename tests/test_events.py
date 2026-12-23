@@ -536,3 +536,50 @@ def test_moments_tires_du_replay_et_du_verdict_seuls(tmp_path):
     apres = events.for_moments(d, trace)
     assert apres["events"] == avant["events"] and "analyse" not in apres["sources"]
     assert "analyse" in events.compute(d, trace)["sources"]
+
+
+# ---------------------------------------------------------------- contacts comptés par iRacing (télémétrie)
+
+def struck(gaps, counts, jolt_s=None, ines=60.0, markers=None):
+    """La scène, avec Rémi à `gaps` secondes et le compteur d'iRacing : [(instant, valeur)…]."""
+    cars = [simulate.Car("Léo Leader", "1", [(S, 0.0), (1000, 0.0)]),
+            simulate.Car("Moi", "42", [(S, 20.0), (1000, 20.0)]),
+            simulate.Car("Rémi Gros", "3", [(S, 20.0 + gaps), (1000, 20.0 + gaps)]),
+            simulate.Car("Inès Faure", "66", [(S, ines), (1000, ines)])]
+    header, rows = simulate.generate(simulate.Scenario(cars=cars, player=1, start_s=S))
+    t = tr.from_rows(header, rows, markers)
+    times = [300 + i / 10 for i in range(3000)]
+    channels = {"t": times, "lap_pct": [None] * len(times),
+                "incident_count": [max([v for a, v in counts if a <= x], default=0) for x in times]}
+    if jolt_s is not None:
+        channels["lat_accel_g"] = [3.0 if abs(x - jolt_s) < 0.01 else 0.0 for x in times]
+        channels["long_accel_g"] = [0.0] * len(times)
+    return [e for e in events.document(t, telemetry=channels)["events"] if e["kind"] == "incident"]
+
+
+def test_contact_compte_par_iracing_sans_ralentissement():
+    (e,) = struck(0.03, [(400.0, 1), (420.4, 5)], jolt_s=420.0)
+    assert e["peak_s"] == 420.0 and e["opponent"]["car_idx"] == 2
+    assert e["tags"] == ["probable_contact"] and e["details"]["incident_points"] == 4
+    assert e["sources"] == ["replay", "telemetry"]
+
+
+def test_contact_apres_une_sortie_de_piste_dans_le_meme_enchainement():
+    (e,) = struck(0.03, [(400.0, 1), (401.0, 4)])   # 1 puis 4 : seul le plus grave compte, le compteur monte de 3
+    assert e["details"]["incident_points"] == 3 and e["peak_s"] == 401.0   # sans accéléromètre : le compteur
+
+
+def test_petites_hausses_du_compteur_pas_un_contact():
+    assert not struck(0.03, [(400.0, 1), (420.0, 3)])
+
+
+def test_contact_a_trois_de_front_ou_sans_voisine_sans_adversaire():
+    assert struck(0.03, [(420.0, 4)], ines=19.97)[0]["opponent"] is None
+    assert struck(5.0, [(420.0, 4)])[0]["opponent"] is None
+
+
+def test_marqueur_du_replay_repete_et_recale_sur_le_choc():
+    markers = [(422.5, 1), (427.6, 1), (432.6, 1)]
+    (e,) = struck(0.03, [(420.4, 4)], jolt_s=420.0, markers=markers)
+    assert e["peak_s"] == 420.0 and e["opponent"]["car_idx"] == 2 and "replay_marker" in e["details"]
+    assert len(struck(0.03, [], markers=markers)) == 1

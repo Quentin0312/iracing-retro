@@ -52,7 +52,7 @@ Celles des autres formats ([formats.md](formats.md)) : temps en secondes de sess
 Clés en anglais (règle des nouveaux formats, voir [formats.md](formats.md#langue-des-clés)) ; lu et écrit par `iretro.formats.TELEMETRY`.
 
 ```json
-{"format": "iretro.telemetrie", "version": "1.1", "race": "spa_course",
+{"format": "iretro.telemetrie", "version": "1.2", "race": "spa_course",
  "extracted": {"at": "2026-12-19T23:10:02+0100"},
  "iracing": {"version": "2026.12.10.01", "source": "WeekendInfo", "build": "Release", "sdk": null},
  "sources": [{"file": "bmwm4gt3_spa 2026-12-19 21-40-12.ibt", "path": "C:\\Users\\...\\telemetry\\...",
@@ -80,6 +80,7 @@ Une valeur par enregistrement (1/60 s), toutes les listes de `channels` ont la m
 | `lat_accel_g`, `long_accel_g` | `LatAccel`, `LongAccel` | g |
 | `lat`, `lon`, `alt_m` | `Lat`, `Lon`, `Alt` | degrés, m (tracé GPS du circuit) |
 | `fuel_l` | `FuelLevel` | l |
+| `incident_count` | `PlayerCarMyIncidentCount` | points d'incident de la session (1.2) ; en vient le contact de [events.json](format-events.md) |
 | `yaw_rate_deg_s` | `YawRate` | degrés/s (positif à gauche) |
 | `velocity_x_ms`, `velocity_y_ms` | `VelocityX`, `VelocityY` | m/s, vers l'avant et vers la gauche de la voiture |
 | `lf_speed_kmh`, `rf_…`, `lr_…`, `rr_…` | `LFspeed`… | km/h, vitesse de chaque roue |
@@ -183,6 +184,7 @@ Le moteur de détection (`techniques.py`) lit ensemble frein, accélérateur, vo
 ## Historique des versions
 
 - `iretro.pilotage` 1.2 : une perte de contrôle restée sur la piste n'est plus un passage propre (22/12/2026).
+- `iretro.telemetrie` 1.2 : compteur de points d'incident (23/12/2026).
 - `iretro.telemetrie` 1.1 : rotation, vitesses dans l'axe et en travers, vitesse et pression de frein de chaque roue. `iretro.pilotage` 1.1 : `techniques` (21/12/2026).
 - `iretro.telemetrie` 1.0, `iretro.pilotage` 1.0 : premières versions (19/12/2026).
 
