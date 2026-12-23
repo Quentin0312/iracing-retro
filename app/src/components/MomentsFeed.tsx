@@ -1,10 +1,11 @@
 // « Mes moments », une action à la fois (forme choisie par Quentin le 22/12, façon Shorts) : la vidéo démarre
 // seule et tourne en boucle ; molette, flèches haut et bas, ou un clic sur celle qui dépasse, passent à la
 // voisine. La page dit quelles actions et dans quel ordre ; ici, seulement la lecture et le défilement.
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { neighbourFrame } from '@/lib/race';
-import { usePlayerKeys } from '@/lib/usePlayerKeys';
-import { isSilent, toggledSound, useVideoSound, type VideoSound } from '@/lib/videoSound';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFullscreen } from '@/lib/player/useFullscreen';
+import { usePlayback, type Playback } from '@/lib/player/usePlayback';
+import { usePlayerKeys } from '@/lib/player/usePlayerKeys';
+import { isSilent, toggledSound, useVideoSound, type VideoSound } from '@/lib/player/videoSound';
 import { Icon, type IconName } from './Icon';
 import { Highlight, Places, type MomentFacts } from './MomentCard';
 import { MomentShape } from './MomentShape';
@@ -40,7 +41,7 @@ const KEY_STEP_S = 5;
 
 export function MomentsFeed({ items, index, onIndex, onFavorite, onGrid, alert, framed = false }: MomentsFeedProps) {
   const stage = useRef<HTMLDivElement>(null);
-  const active = useRef<HTMLVideoElement | null>(null);
+  const active = useRef<Playback | null>(null);
   const [sound, changeSound] = useVideoSound();
   // Le navigateur refuse le son tant que je n'ai rien cliqué : la vidéo part muette, et le bouton le dit.
   const [refused, setRefused] = useState(false);
@@ -92,25 +93,13 @@ export function MomentsFeed({ items, index, onIndex, onFavorite, onGrid, alert, 
     };
   }, [framed]);
 
-  const move = (to: (t: number) => number) => {
-    const video = active.current;
-    if (video && current) video.currentTime = Math.min(Math.max(to(video.currentTime), current.clip.from), current.clip.to - 0.05);
-  };
   usePlayerKeys(stage, {
-    toggle: () => toggle(active.current),
-    back: () => move((t) => t - KEY_STEP_S),
-    forward: () => move((t) => t + KEY_STEP_S),
-    frame: (direction) => {
-      active.current?.pause();
-      move((t) => neighbourFrame(t, direction));
-    },
+    toggle: () => active.current?.toggle(),
+    back: () => active.current?.skip(-KEY_STEP_S),
+    forward: () => active.current?.skip(KEY_STEP_S),
+    frame: (direction) => active.current?.stepFrame(direction),
   });
-
-  const toggleFullscreen = () => {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void stage.current?.requestFullscreen();
-  };
-
+  const toggleFullscreen = useFullscreen(stage);
   return (
     <div ref={stage} className={styles.stage} data-video-player data-framed={framed} data-full-page={framed ? undefined : ''}>
       {/* Seules les voisines sont montées : la suivante est déjà chargée quand on y passe. */}
@@ -122,8 +111,8 @@ export function MomentsFeed({ items, index, onIndex, onFavorite, onGrid, alert, 
             item={item}
             offset={offset}
             sound={heard}
-            onVideo={(video) => {
-              active.current = video;
+            onPlayback={(playback) => {
+              active.current = playback;
             }}
             onRefused={() => setRefused(true)}
             onPick={() => go(offset < 0 ? -1 : 1)}
@@ -165,109 +154,42 @@ export function MomentsFeed({ items, index, onIndex, onFavorite, onGrid, alert, 
   );
 }
 
-function toggle(video: HTMLVideoElement | null): void {
-  if (!video) return;
-  if (video.paused) void video.play().catch(() => undefined);
-  else video.pause();
-}
-
 interface SlideProps {
   item: FeedItem;
   /** 0 : celle qu'on regarde ; -1 et 1 : ses voisines, qui dépassent. */
   offset: number;
   sound: VideoSound;
-  onVideo: (video: HTMLVideoElement | null) => void;
+  /** Les commandes de celle qu'on regarde, pour le clavier. */
+  onPlayback: (playback: Playback) => void;
   onRefused: () => void;
   onPick: () => void;
 }
 
-function Slide({ item, offset, sound, onVideo, onRefused, onPick }: SlideProps) {
-  const ref = useRef<HTMLVideoElement>(null);
-  const bar = useRef<HTMLSpanElement>(null);
-  const [paused, setPaused] = useState(false);
+function Slide({ item, offset, sound, onPlayback, onRefused, onPick }: SlideProps) {
   const active = offset === 0;
   const { from, to, src } = item.clip;
-
+  const segments = useMemo(() => [{ src, videoStart: 0, from, to }], [src, from, to]);
+  const playback = usePlayback({ segments, sound, autoPlay: active, loop: true, pauseWhenHidden: true, onSoundRefused: onRefused });
+  const { videoRef, videoProps, playing, position, duration, toggle } = playback;
   useEffect(() => {
-    const video = ref.current;
-    if (!video) return;
-    video.volume = sound.volume;
-    video.muted = sound.muted;
-  }, [sound.volume, sound.muted]);
-
-  const callbacks = useRef({ onVideo, onRefused });
-  useEffect(() => {
-    callbacks.current = { onVideo, onRefused };
+    if (active) onPlayback(playback);
   });
-
-  // Celle qu'on regarde part du début ; celle qu'on quitte s'arrête et y revient.
-  useEffect(() => {
-    const video = ref.current;
-    if (!video) return undefined;
-    const rewind = () => {
-      video.currentTime = from;
-    };
-    if (video.readyState >= HTMLMediaElement.HAVE_METADATA) rewind();
-    else video.addEventListener('loadedmetadata', rewind, { once: true });
-    if (!active) return () => video.removeEventListener('loadedmetadata', rewind);
-    callbacks.current.onVideo(video);
-    let frame = 0;
-    const loop = () => {
-      if (bar.current) bar.current.style.transform = `scaleX(${Math.min(1, Math.max(0, (video.currentTime - from) / (to - from)))})`;
-      frame = requestAnimationFrame(loop);
-    };
-    frame = requestAnimationFrame(loop);
-    // Suivi par la vidéo et non par l'affichage, qui s'arrête quand la fenêtre est couverte.
-    const onTime = () => {
-      if (video.currentTime >= to) rewind();
-    };
-    video.addEventListener('timeupdate', onTime);
-    // Appli réduite : silence, et reprise au retour.
-    let resume = false;
-    const onVisibility = () => {
-      if (document.hidden) {
-        resume = !video.paused;
-        video.pause();
-      } else if (resume) void video.play().catch(() => undefined);
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    video.play().catch((error: unknown) => {
-      if (!(error instanceof DOMException && error.name === 'NotAllowedError')) return;
-      callbacks.current.onRefused();
-      video.muted = true;
-      void video.play().catch(() => undefined);
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-      video.removeEventListener('timeupdate', onTime);
-      document.removeEventListener('visibilitychange', onVisibility);
-      video.removeEventListener('loadedmetadata', rewind);
-      video.pause();
-    };
-  }, [active, from, to]);
 
   return (
     <article className={styles.slide} data-offset={offset} aria-hidden={!active} aria-label={active ? item.sentence : undefined}>
       <video
-        ref={ref}
+        ref={videoRef}
+        {...videoProps}
         className={styles.video}
-        src={src}
         preload="auto"
         playsInline
         aria-label={item.sentence}
-        onPlay={() => setPaused(false)}
-        onPause={() => setPaused(true)}
-        // Le fichier s'arrête avant la fin prévue : on boucle quand même.
-        onEnded={(event) => {
-          event.currentTarget.currentTime = from;
-          if (active) void event.currentTarget.play().catch(() => undefined);
-        }}
-        onClick={() => (active ? toggle(ref.current) : onPick())}
+        onClick={() => (active ? toggle() : onPick())}
       />
       {active && (
         <>
           <div className={styles.shade} />
-          {paused && (
+          {!playing && (
             <span className={styles.paused}>
               <Icon name="play" size={40} />
             </span>
@@ -289,7 +211,7 @@ function Slide({ item, offset, sound, onVideo, onRefused, onPick }: SlideProps) 
             </span>
           </div>
           <span className={styles.progress}>
-            <span ref={bar} className={styles.done} />
+            <span className={styles.done} style={{ transform: `scaleX(${Math.min(1, position / duration)})` }} />
           </span>
         </>
       )}

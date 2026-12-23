@@ -36,7 +36,8 @@ import {
   gapTone,
 } from '@/lib/format';
 import { seasonWeekDate } from '@/lib/seasonWeek';
-import { MISTAKE_LEGEND_LABEL, type VideoSegment } from '@/lib/race';
+import type { VideoSegment } from '@/lib/player/playlist';
+import { MISTAKE_LEGEND_LABEL } from '@/lib/race';
 import {
   bestLapOfWeek,
   cornerTone,

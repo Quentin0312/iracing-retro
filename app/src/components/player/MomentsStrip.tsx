@@ -4,10 +4,11 @@
 // marque tombe sur son clip ; en Course entière, à son instant. Les batailles sont une fine ligne
 // grise sous les marques, sans nom (le survol le donne) : le détail reste dans la grande frise.
 import { useMemo } from 'react';
-import { assignLanes, groupMarks, playlistDuration, playlistPosition, playlistTime, type VideoSegment } from '@/lib/race';
+import { playlistDuration, playlistPosition, playlistTime, type VideoSegment } from '@/lib/player/playlist';
+import { assignLanes, groupMarks } from '@/lib/race';
 import { useElementWidth } from '@/lib/useElementWidth';
-import { MomentShape } from './MomentShape';
-import type { TimelineItem } from './MomentsTimeline';
+import { MomentShape } from '../MomentShape';
+import type { TimelineItem } from '../MomentsTimeline';
 import styles from './MomentsStrip.module.css';
 
 export interface MomentsStripProps {
