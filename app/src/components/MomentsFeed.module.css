@@ -1,17 +1,51 @@
 /* La vidéo garde son format 16:9 entier : toute la largeur, sauf s'il ne reste plus de quoi voir dépasser
    la précédente et la suivante (--peek). */
+.screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.screen[data-framed='true'] {
+  height: 640px;
+}
+
+.filters {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-6);
+}
+
+.filters > div {
+  gap: var(--space-2);
+}
+
+/* Toujours deux lignes sur l'écran 5:4, une seule sur le 16:9 : choisir un filtre ne déplace jamais la vidéo. */
+@container (max-width: 1500px) {
+  .filters {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+.empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+
 .stage {
-  --peek: 90px;
+  --peek: 60px;
   --gap: var(--space-3);
   position: relative;
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
   container-type: size;
   background: var(--color-bg);
-}
-
-.stage[data-framed='true'] {
-  height: 640px;
 }
 
 .stage:fullscreen {
@@ -158,22 +192,14 @@
   margin-right: var(--space-1);
 }
 
-.grid,
 .rail {
   position: absolute;
   right: var(--space-5);
+  bottom: var(--space-8);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-3);
-}
-
-.grid {
-  top: var(--space-5);
-}
-
-.rail {
-  bottom: var(--space-8);
 }
 
 .round {

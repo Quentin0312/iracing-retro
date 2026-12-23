@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { cornerLabel, filterMoments, groupOf, highlightOf, momentName, momentClip, momentSections, momentSentence, placesOf, trackLabel, type FineMoment } from './moments';
+import { chooseFilter, cornerLabel, facetOptions, filterMoments, groupOf, highlightOf, momentName, momentClip, NO_FILTER, momentSentence, placesOf, type FineMoment } from './moments';
 import { ALL } from './races';
 
-const NOW = new Date('2026-12-20T10:00:00').getTime();
+const WEEK_1 = { year: 2027, season: 1, week: 1, start: '2026-12-15', end: '2026-12-21' };
+const WEEK_13 = { year: 2026, season: 4, week: 13, start: '2026-12-08', end: '2026-12-14' };
 const moment = (id: string, more: Partial<FineMoment> = {}): FineMoment => ({
-  id, race: 'course', event: id, date: '2026-12-19T17:12:04', season_week: null, track: 'Oulton Park', car: 'Ray', type: 'overtake', kind: 'overtake', tags: [],
+  id, race: 'course', event: id, date: '2026-12-19T17:12:04', season_week: WEEK_1, track: 'Oulton Park', car: 'Ray', type: 'overtake', kind: 'overtake', tags: [],
   counted: true, my_reaction: null, lap: 4, corner: null, opponent: 'Keller', opponent_car_idx: 3, position_before: 6, position_after: 5,
   highlight: null, start_s: 374, end_s: 386, peak_s: 382, video: { path: 'courses/a b/c.mp4', start_s: 74, end_s: 86 }, favorite: false, ...more,
 });
@@ -16,6 +17,8 @@ describe('textes d’un moment', () => {
     expect(momentName(moment('a', { type: 'start', kind: 'start', opponent: null }))).toBe('Départ');
     expect(placesOf(moment('a'))).toEqual({ before: 6, after: 5 });
     expect(placesOf(moment('a', { position_after: 6 }))).toBeNull();
+    expect(placesOf(moment('a', { position_after: 8 }))).toBeNull();       // repassé aussitôt : jamais deux places perdues sous une belle action
+    expect(momentSentence(moment('a', { position_after: 8 }))).toBe('Je dépasse Keller');
     expect(placesOf(moment('a', { type: 'finish', position_before: null }))).toBe('P5');
   });
 
@@ -34,30 +37,39 @@ describe('textes d’un moment', () => {
 });
 
 describe('filtres', () => {
-  it('par circuit, voiture, période et préférés ; sans date, seulement « Tout »', () => {
-    const list = [moment('a', { favorite: true }), moment('b', { track: 'Spa' }), moment('c', { date: '2026-11-01T10:00:00' }), moment('d', { date: null })];
-    const ids = (more: object) => filterMoments(list, { track: ALL, car: ALL, period: 'all', favorites: false, ...more }, NOW).map((m) => m.id);
+  const list = [
+    moment('a', { race: 'r2' }),
+    moment('b', { race: 'r1', date: '2026-12-16T21:00:00' }),
+    moment('c', { race: 'r0', date: '2026-12-10T21:00:00', season_week: WEEK_13, track: 'Spa', car: 'GR86' }),
+    moment('d', { race: 'r', date: null, season_week: null, track: null, car: null }),
+  ];
+
+  it('par semaine, circuit, voiture et course', () => {
+    const ids = (more: object) => filterMoments(list, { ...NO_FILTER, ...more }).map((m) => m.id);
     expect(ids({})).toEqual(['a', 'b', 'c', 'd']);
-    expect(ids({ track: 'Spa' })).toEqual(['b']);
-    expect(ids({ period: 'week' })).toEqual(['a', 'b']);
-    expect(ids({ favorites: true })).toEqual(['a']);
+    expect(ids({ week: '2027-1-1' })).toEqual(['a', 'b']);
+    expect(ids({ track: 'Spa' })).toEqual(['c']);
+    expect(ids({ car: 'Ray', race: 'r1' })).toEqual(['b']);
     expect([groupOf({ type: 'start' }), groupOf({ type: 'finish' }), groupOf({ type: 'battle' })]).toEqual(['line', 'line', 'battle']);
   });
-});
 
-describe('rubriques', () => {
-  it('une par semaine et par circuit, dans l’ordre reçu', () => {
-    const list = [moment('a'), moment('b', { track: 'Spa' }), moment('c'), moment('d', { date: '2026-12-10T10:00:00' })];
-    expect(momentSections(list, NOW).map((s) => [s.track, s.items.map((m) => m.id)])).toEqual([['Oulton Park', ['a', 'c']], ['Spa', ['b']], ['Oulton Park', ['d']]]);
+  it('une liste propose ce qui existe, la semaine avec sa date', () => {
+    expect(facetOptions(list, NO_FILTER, 'week').map((o) => o.id)).toEqual(['2027-1-1', '2026-4-13']);
+    expect(facetOptions(list, NO_FILTER, 'week')[0]?.detail).toBeTruthy();
+    expect(facetOptions(list, NO_FILTER, 'car').map((o) => o.label)).toEqual(['GR86', 'Ray']);
+    expect(facetOptions(list, { ...NO_FILTER, track: 'Oulton Park' }, 'race').map((o) => o.id)).toEqual(['r2', 'r1']);
+  });
+
+  it('un choix efface les filtres qui le contredisent, et garde les autres', () => {
+    const oulton = { ...NO_FILTER, week: '2027-1-1', track: 'Oulton Park', race: 'r2' };
+    expect(chooseFilter(list, oulton, 'track', 'Spa')).toEqual({ ...NO_FILTER, track: 'Spa' });
+    expect(chooseFilter(list, oulton, 'race', 'r1')).toEqual({ ...oulton, race: 'r1' });
+    expect(chooseFilter(list, oulton, 'track', ALL)).toEqual({ ...oulton, track: ALL });
   });
 });
 
 describe('extrait vidéo', () => {
   it('joue l’extrait choisi par le serveur, tel quel', () => {
-    expect(momentClip(moment('a', { video: { path: 'x.mp4', start_s: 74, end_s: 86 } }), (p) => `/${p}`)).toEqual({ src: '/x.mp4', from: 74, to: 86 });
-  });
-
-  it('nomme le circuit sans le mot « Circuit »', () => {
-    expect([trackLabel('Oulton Park Circuit'), trackLabel('Circuit de Spa'), trackLabel(null)]).toEqual(['Oulton Park', 'Circuit de Spa', null]);
+    expect(momentClip(moment('a'), (p) => `/${p}`)).toEqual({ src: '/courses/a b/c.mp4', from: 74, to: 86 });
   });
 });

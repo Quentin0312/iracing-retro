@@ -24,7 +24,6 @@ import {
   Inline,
   LapTimeText,
   Legend,
-  MomentCard,
   MomentsFeed,
   MomentShape,
   MomentsLayer,
@@ -127,7 +126,6 @@ const WEEKS = seasonWeekOptions([
 export function Catalogue() {
   const [period, setPeriod] = useState<Period>('month');
   const [combo, setCombo] = useState<(typeof COMBOS)[number]['id']>('all');
-  const [starred, setStarred] = useState(false);
   const [week, setWeek] = useState<string>(ALL);
   const [racesOpen, setRacesOpen] = useState(true);
   const [shutdown, setShutdown] = useState(false);
@@ -278,42 +276,7 @@ export function Catalogue() {
         </RaceCardGrid>
       </Section>
 
-      <Section title="Un moment" subtitle="MomentCard : la marque de la frise, la place gagnée, le petit plus sur l'image">
-        <RaceCardGrid>
-          <MomentCard
-            kind="overtake"
-            name="Keller"
-            sentence="Je dépasse Keller, P6 à P5"
-            places={{ before: 6, after: 5 }}
-            corner="Druids"
-            lap={7}
-            when="19 déc."
-            whenDetail="ven. 19 déc., 21 h 12"
-            highlight={{ icon: 'battle', text: '3 tours', sentence: '3 tours de bataille' }}
-            thumbnail={null}
-            favorite={starred}
-            onFavorite={setStarred}
-            onOpen={() => setOpened('Je dépasse Keller, P6 à P5')}
-          />
-          <MomentCard
-            kind="battle"
-            name="Lindqvist"
-            sentence="Bataille avec Lindqvist"
-            places={null}
-            corner="4"
-            lap={3}
-            when="12 déc."
-            whenDetail="ven. 12 déc., 21 h 40"
-            highlight={{ icon: 'side-by-side', text: '6\u00a0s', sentence: 'Côte à côte pendant 6\u00a0s' }}
-            thumbnail={null}
-            favorite
-            onFavorite={() => undefined}
-            onOpen={() => setOpened('Bataille avec Lindqvist')}
-          />
-        </RaceCardGrid>
-      </Section>
-
-      <Section title="Mes moments, en grand" subtitle="MomentsFeed : une action à la fois, en boucle ; seul sur sa page, il en prend toute la hauteur">
+      <Section title="Mes moments, en grand" subtitle="MomentsFeed : une action à la fois, en boucle, filtres au-dessus (FilterMenu) ; seul sur sa page, il en prend toute la hauteur">
         <FeedExample />
       </Section>
 
@@ -600,6 +563,7 @@ const FEED_ITEMS: readonly FeedItem[] = [
 
 function FeedExample() {
   const [index, setIndex] = useState(0);
+  const [week, setWeek] = useState<string>(ALL);
   const [stars, setStars] = useState<ReadonlySet<string>>(new Set(['a']));
   return (
     <MomentsFeed
@@ -608,7 +572,9 @@ function FeedExample() {
       index={index}
       onIndex={setIndex}
       onFavorite={(id, on) => setStars((previous) => new Set(on ? [...previous, id] : [...previous].filter((s) => s !== id)))}
-      onGrid={() => undefined}
+      filters={
+        <FilterMenu label="Semaine" options={WEEKS} value={week} onChange={setWeek} />
+      }
     />
   );
 }

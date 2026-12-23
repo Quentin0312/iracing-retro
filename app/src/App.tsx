@@ -29,9 +29,6 @@ const NAV: readonly NavItem<Page>[] = [
   { id: 'reglages', label: 'Réglages', end: true },
 ];
 
-// « moments/toutes » : la grille de Mes moments ; sans paramètre, une action à la fois.
-const MOMENTS_GRID = 'toutes';
-
 const LAST_RACE_KEY = 'iretro.derniere-course';
 
 // La course ouverte est retenue, même d'un lancement de l'appli à l'autre, une fois chargée : une
@@ -76,7 +73,7 @@ export function App() {
       ) : route === 'course' ? (
         <RacePage raceId={param} onOpenRace={openRace} onBack={() => navigate('courses')} onShown={rememberRace} />
       ) : route === 'moments' ? (
-        <MomentsPage grid={param === MOMENTS_GRID} onGrid={(grid) => navigate('moments', grid ? MOMENTS_GRID : undefined)} />
+        <MomentsPage />
       ) : route === 'analyses' ? (
         <AnalysesPage />
       ) : route === 'reglages' ? (

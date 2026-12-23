@@ -206,7 +206,7 @@ l'exemple à suivre, et le catalogue (`#/catalogue`) montre chaque composant.
 | De la vue d'une course à ce que montre son lecteur (vidéo, tours, moments forts, mes moments, ma place) | `src/lib/racePlayer.ts` ; mise en place du calque Mes moments : `src/lib/player/momentsBand.ts` |
 | Forme d'un moment, carte du circuit (dans une carte, ou `overlay` sur la vidéo), légende | `MomentShape`, `TrackMap`, `Legend` |
 | Ligne de données en icône + valeur (haut d'Une course, météo) ; fenêtre par-dessus la page | `Facts`, `Fact`, `Weather` ; `Dialog` |
-| Une belle action : en carte de la grille ; en grand, une à la fois et en boucle (page plein cadre par `data-full-page`) ; étoile d'un préféré, vignette d'une vidéo | `MomentCard`, `MomentsFeed`, `StarToggle`, `VideoThumb` |
+| Une belle action en grand, une à la fois et en boucle, filtres au-dessus (page plein cadre par `data-full-page`) ; filtre des favoris, vignette d'une vidéo | `MomentsFeed`, `StarToggle`, `VideoThumb` |
 | Lecture d'une vidéo, partout dans l'appli : un seul moteur, sans affichage (morceaux bout à bout, sauts, image par image, boucle, son), posé sur l'élément `<video>` du lecteur ; clavier et plein écran à côté. Jamais une autre balise vidéo qui lit avec sa propre logique | `src/lib/player/` (`usePlayback.ts`, `playlist.ts`, `playerContext.ts`, `layerChoice.ts`, `usePlayerKeys.ts`, `useFullscreen.ts`, `videoSound.ts`) ; affichage : `src/components/player/` |
 | Tableau | `DataTable` |
 | Détail d'un libellé | `InfoTip` (icône i) |
@@ -218,7 +218,7 @@ l'exemple à suivre, et le catalogue (`#/catalogue`) montre chaque composant.
 | Textes, filtres et extraits vidéo de mes belles actions ; son retenu d'une vidéo à l'autre | `src/lib/moments.ts`, `src/lib/player/videoSound.ts` |
 | Types des fichiers de données | `src/formats/generated/` (`CourseDoc`, `AnalyseDoc`…, `RaceViewDoc` pour la réponse du serveur), générés par `npm run gen:types` |
 | Choisir un dossier ou un programme (fenêtre de Windows dans l'appli) | `src/lib/choosePath.ts`, pont `electron/preload.cts` |
-| Données du serveur local, valeurs d'une course à un instant | `src/lib/api.ts` (`useRaces`, `useRace`, `mediaUrl`), `src/lib/race.ts` |
+| Données du serveur local, valeurs d'une course à un instant ; place avant et après un moment, jamais écrite si elle contredit l'action (`shownPlaces`) | `src/lib/api.ts` (`useRaces`, `useRace`, `mediaUrl`), `src/lib/race.ts` |
 
 Règles, vérifiées par la CI quand c'est possible :
 
