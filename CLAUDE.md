@@ -57,7 +57,7 @@ Une PR ne se fusionne qu'avec une CI verte.
    Si l'une touche la même brique (la détection, une page, un format), le dire au coordinateur : attendre sa
    fusion, ou confier le travail à son fil. Jamais de PR bâtie sur la branche d'une autre PR. La chaîne de
    capture n'a qu'un chantier à la fois : `retro.py`, `scan_replay.py`, `course_entiere.py`,
-   `ecran_capture.py`, `launch_replay.py`, `lot.py`, `fermeture.py`.
+   `ecran_capture.py`, `launch_replay.py`, `lot/`, `fermeture.py`.
 3. **Reprendre ce qui existe déjà, toujours** : chercher (`grep -rn`, maquette, spec, tableau) avant d'écrire ou
    de dessiner. Un utilitaire s'améliore à sa place ; un graphe déjà validé se réutilise tel quel sur une autre
    page, adapté à ses données.
@@ -94,7 +94,7 @@ En attendant, chaque besoin a un seul endroit :
 | Fichiers vidéo que la capture d'iRacing dépose dans son dossier (lister, nouveaux, attendre la fin d'écriture, jeter une capture interrompue) | `iracing/videos.py` (`snapshot`, `new_files`, `wait_new_file`, `discard_interrupted_capture`), premier morceau de la brique `iracing/` prévue par l'audit |
 | Ouvrir un replay, dossier des replays | `launch_replay.py` |
 | Écran virtuel 16:9, présent seulement pendant le filmage ; réglages des ini d'iRacing (sauvegarde et remise) | `ecran_capture.py` (`preparer`, `restaurer` ; `retirer_reste` au lancement de l'appli ; `--essai` sans iRacing) |
-| Processus d'iRacing, fermeture | `fermeture.py` |
+| Processus d'iRacing (noms des programmes : `SIM_EXE`, `UI_EXE`), fermeture | `fermeture.py` |
 | Fenêtres de l'appli iRacing hors de l'écran de Quentin (garde, position d'origine remise) | `fenetres_ui.py` |
 | Son d'iRacing capturé sans passer par les enceintes (VB-CABLE, sortie par application) | `son_capture.py` ; routage Windows : `routage_audio.py` ; enregistrement et recalage : `enregistreur_son.py`, `synchro.py` |
 | Remise garantie d'un réglage changé le temps d'un traitement (gardien détaché, RunOnce) ; démarrer un programme qui survit à son lanceur | `filet.py` (`demarrer_detache`) |
@@ -113,7 +113,7 @@ En attendant, chaque besoin a un seul endroit :
 | Vrais noms des virages (par circuit et tracé ; « Vn » quand un nom manque) | `corner_names.py` (`name_at`), données `data/corner_names.json` |
 | Temps perdu par virage face à un pilote de ma course environ 1 s plus rapide (choix de la référence) | `reference.py` → `reference_gap.json` |
 | Télémétrie de ma voiture (.ibt) : lecture, rattachement à la course, pilotage par virage | `telemetrie/` (`ibt.py` seul lecteur du format .ibt) |
-| Chaîne complète, lot du soir, tâche planifiée | `retro.py`, `lot.py`, `planification.py` |
+| Chaîne complète, lot du soir, tâche planifiée | `retro.py`, `lot/` (`python -m iretro.lot` ; `race.py` une course, `steps.py` ses étapes, `process.py` chien de garde et arrêt, `recovery.py` remise en ordre après un arrêt net), `planification.py` |
 | État du lot, verrou, demande d'arrêt, choix des courses à analyser (interface publique du lot : le serveur n'importe jamais `lot`) | `batch_state.py` (`load_state`, `read_lock`, `select` ; `identify` : quel replay est quelle course, iRacing réutilise ses noms), formats `BATCH_STATE`, `REPLAY_ARCHIVE` |
 | Page Réglages : réglages montrés, valeurs permises, enregistrement (`config.write_setting`) | `settings_view.py` ; un réglage n'y entre que s'il est à l'utilisateur (jamais un seuil de détection, une caméra ni un choix technique) |
 | Déplacer le dossier des données (copie contrôlée, reprise après coupure) | `data_move.py` ; principe : `docs/api.md` |
@@ -198,7 +198,7 @@ l'exemple à suivre, et le catalogue (`#/catalogue`) montre chaque composant.
 | Besoin | Où |
 | --- | --- |
 | Couleurs, tailles de texte, espacements, rayons | `src/design/tokens.css`, seule source. Ailleurs : `var(--…)` |
-| Cadre, barre de navigation en haut, en-tête de page, groupe de cartes, grille | `AppShell`, `PageHeader`, `Section`, `Grid`, `Stack`, `Inline` |
+| Cadre, barre de navigation en haut, en-tête de page, groupe de cartes (qui se plie : `fold`), grille | `AppShell`, `PageHeader`, `Section`, `Grid`, `Stack`, `Inline` |
 | Bloc avec titre | `Card` (titre obligatoire, `info` pour l'icône i, `level={3}` dans une `Section`) |
 | Chiffre clé, écart de temps | `Stat`, `GapText`, `PositionChange` |
 | Graphique | `Chart`, le seul composant graphique en courbe ; `PositionChart` pour une place en course (P1 en haut) |
@@ -210,6 +210,7 @@ l'exemple à suivre, et le catalogue (`#/catalogue`) montre chaque composant.
 | Avancement, rien à montrer | `ProgressBar`, `EmptyState` |
 | Bouton, liste, période ; filtre replié avec un détail en gris par choix (semaine de course : `seasonWeekOptions`) | `Button`, `Select`, `SegmentedControl`, `PeriodSelect` ; `FilterMenu` |
 | Écriture d'un chrono, d'un écart, d'une date | `src/lib/format.ts` (`formatLapTime`, `formatGap`, `formatDate`…) |
+| Nom affiché d'un circuit, partout le nom court (« Oulton Park ») | `trackLabel` (`src/lib/format.ts`) |
 | Période d'un graphique, graduations | `src/lib/period.ts`, `src/lib/scales.ts` |
 | Textes, filtres et extraits vidéo de mes belles actions ; son retenu d'une vidéo à l'autre | `src/lib/moments.ts`, `src/lib/player/videoSound.ts` |
 | Types des fichiers de données | `src/formats/generated/` (`CourseDoc`, `AnalyseDoc`…, `RaceViewDoc` pour la réponse du serveur), générés par `npm run gen:types` |

@@ -1,8 +1,7 @@
-// Liste « Mes courses » : filtres et regroupement par semaine. Logique pure, testée (races.test.ts).
-import { timeMonday } from 'd3-time';
+// Liste « Mes courses » : filtres. Logique pure, testée (races.test.ts).
 import type { IndexDoc } from '@/formats/generated';
-import { formatDate } from './format';
-import { filterByPeriod, type Period } from './period';
+import { trackLabel } from './format';
+import { seasonWeekKey } from './seasonWeek';
 
 export type RaceEntry = IndexDoc['courses'][number];
 
@@ -14,7 +13,8 @@ export interface RaceFilters {
   car: string;
   category: string;
   series: string;
-  period: Period;
+  /** Une semaine de course (`seasonWeekKey`), ou `ALL`. */
+  week: string;
 }
 
 // Noms des séries d'iRacing par identifiant (`serie_id`) : le replay ne donne que l'identifiant
@@ -47,16 +47,9 @@ export function categoryName(race: RaceEntry): string {
   return CATEGORY_LABELS[race.categorie] ?? race.categorie;
 }
 
-/** Date d'une course en millisecondes ; `null` si elle n'est pas connue. */
-export function raceTime(race: RaceEntry): number | null {
-  if (!race.date) return null;
-  const t = new Date(race.date).getTime();
-  return Number.isNaN(t) ? null : t;
-}
-
-/** Nom affiché d'un circuit ou d'une voiture (le fichier peut donner un numéro). */
+/** Nom court d'un circuit, nom d'une voiture (le fichier peut donner un numéro). */
 export function trackName(race: RaceEntry): string {
-  return race.circuit != null ? String(race.circuit) : race.id;
+  return race.circuit != null ? trackLabel(String(race.circuit)) : race.id;
 }
 
 export function carName(race: RaceEntry): string {
@@ -69,51 +62,17 @@ export function filterOptions(values: readonly string[], all: string): { id: str
   return [{ id: ALL, label: all }, ...unique.map((v) => ({ id: v, label: v }))];
 }
 
-/** Les courses qui passent les filtres. Une course sans date ne compte que pour « Tout ». */
-export function filterRaces(races: readonly RaceEntry[], filters: RaceFilters, now: number): RaceEntry[] {
-  const kept = races.filter(
+/** Les mêmes choix pour `FilterMenu`, qui se passe de « tous » : une croix enlève le filtre. */
+export const filterChoices = (values: readonly string[]): { id: string; label: string }[] => filterOptions(values, '').slice(1);
+
+/** Les courses qui passent les filtres. */
+export function filterRaces(races: readonly RaceEntry[], filters: RaceFilters): RaceEntry[] {
+  return races.filter(
     (race) =>
       (filters.track === ALL || trackName(race) === filters.track) &&
       (filters.car === ALL || carName(race) === filters.car) &&
       (filters.category === ALL || categoryName(race) === filters.category) &&
-      (filters.series === ALL || seriesName(race) === filters.series),
+      (filters.series === ALL || seriesName(race) === filters.series) &&
+      (filters.week === ALL || (race.season_week != null && seasonWeekKey(race.season_week) === filters.week)),
   );
-  if (filters.period === 'all') return kept;
-  return filterByPeriod(
-    kept.filter((race) => raceTime(race) !== null),
-    (race) => raceTime(race) ?? 0,
-    filters.period,
-    now,
-  );
-}
-
-export interface WeekGroup<T> {
-  /** Lundi de la semaine (millisecondes) ; `null` pour ce qui n'a pas de date. */
-  start: number | null;
-  /** « Cette semaine », « Semaine du 7 décembre ». */
-  label: string;
-  items: T[];
-}
-
-/** Des courses, ou ce qui s'y est passé, groupés par semaine (du lundi au dimanche), la plus récente en haut. */
-export function groupByWeek<T>(items: readonly T[], time: (item: T) => number | null, now: number): WeekGroup<T>[] {
-  const thisWeek = timeMonday.floor(new Date(now)).getTime();
-  const thisYear = new Date(now).getFullYear();
-  const groups = new Map<number | null, T[]>();
-  const sorted = [...items].sort((a, b) => (time(b) ?? -Infinity) - (time(a) ?? -Infinity));
-  for (const item of sorted) {
-    const t = time(item);
-    const key = t === null ? null : timeMonday.floor(new Date(t)).getTime();
-    groups.set(key, [...(groups.get(key) ?? []), item]);
-  }
-  return [...groups.entries()].map(([start, list]) => ({
-    start,
-    label:
-      start === null
-        ? 'Date inconnue'
-        : start === thisWeek
-          ? 'Cette semaine'
-          : `Semaine du ${formatDate(start, new Date(start).getFullYear() === thisYear ? 'day-month-long' : 'day-month-year-long')}`,
-    items: list,
-  }));
 }

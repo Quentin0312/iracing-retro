@@ -16,7 +16,6 @@ EXCHANGE = {"gagne": "gained", "perdu": "lost"}
 
 def detect_start(trace: Trace, race: Race, s: Settings) -> list[Event]:
     me = trace.player
-    k0 = trace.index_at(race.start_s)
     end = race.start_s + 25.0
     lap1 = trace.crossing_time(me, 1.0, after_s=race.start_s)
     if lap1 is not None:
@@ -24,7 +23,7 @@ def detect_start(trace: Trace, race: Race, s: Settings) -> list[Event]:
         third = trace.crossing_time(me, 0.35, after_s=race.start_s)
         if third is not None:
             end = min(max(end, third), race.start_s + 40.0)
-    grid = race.standing.position(me, k0)
+    grid = race.grid_position(trace, me)
     after = race.standing.position(me, trace.index_at(lap1)) if lap1 else None
     m = Event("start", race.start_s - 5.0, end, race.start_s, 90, lap=1,
               position_before=grid, position_after=after)

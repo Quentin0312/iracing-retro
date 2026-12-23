@@ -19,12 +19,12 @@ import {
   NO_FILTER,
   placesOf,
   shapeOf,
-  trackLabel,
   type FineMoment,
   type MomentFacet,
   type MomentFilters,
   type MomentGroup,
 } from '@/lib/moments';
+import { trackLabel } from '@/lib/format';
 import { ALL } from '@/lib/races';
 
 const TITLE = 'Mes moments';

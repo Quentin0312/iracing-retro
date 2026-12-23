@@ -1,0 +1,126 @@
+"""Une course traitée de bout en bout : archive, capture, compression, puis les données de l'appli."""
+from __future__ import annotations
+
+import time
+from datetime import datetime
+from pathlib import Path
+
+from .. import batch_state
+from . import archive, paths, process, progress, recovery, steps, stop
+from .journal import log
+from .process import CODE_FIGEE
+from .progress import CODE_COURSE_RATEE, ECHEC, IGNOREE, OK
+
+
+class SansEcran(Exception):
+    """L'écran virtuel n'apparaît pas : aucune course ne peut être filmée, et aucune n'y est pour rien."""
+
+
+def traiter(nom: str, source: Path, etat: dict, a, sauver=None) -> dict:
+    """Traite la course `nom` et rend son entrée d'état. `a` : les options du lot (`main.lire_options`),
+    avec `avant_lot`, ce qui était ouvert avant lui. Lève Arrete si l'arrêt est demandé."""
+    e = etat["replays"].setdefault(nom, {"essais": 0, "etapes": {}})
+    e["essais"] = e.get("essais", 0) + 1
+    e["dernier_essai"] = datetime.now().isoformat(timespec="seconds")
+    e["statut"] = batch_state.RUNNING
+    et = e.setdefault("etapes", {})
+    t0 = time.time()
+    deja_min = e.get("duree_min") if e.get("essais", 0) > 1 and isinstance(e.get("duree_min"), (int, float)) else 0
+    e["progress"] = {"current": None, "current_since": None, "finished": {}}
+    d = paths.dossier_course(nom)
+
+    def note(courante=None, finie=None):
+        progress.noter_avancement(e, courante, finie, sauver)
+        if stop.arret_demande():   # arrêt demandé : aucune étape de plus, et l'étape interrompue ne compte pas
+            raise stop.Arrete()
+
+    note("archive")
+    _archiver(source, d, e)
+    note(finie="archive")
+
+    if _deja_filmee(d, et, essai=bool(getattr(a, "course_max_min", None))):
+        log("Moments forts et course entière déjà faits.")
+    else:
+        note("capture")
+        _capturer(nom, source, e, a)
+        note(finie="capture")
+
+    if et.get("course") == OK and steps.a_compresser(d):
+        note("compression")
+        et["compression"] = steps.compresser(d, getattr(a, "garder_original", False))
+    elif et.get("course") == OK:
+        et["compression"] = OK
+    else:
+        et["compression"] = IGNOREE if et.get("course") == IGNOREE else ECHEC
+    note(finie="compression")
+
+    note("extraction")
+    et["extraction"] = steps.extraire(nom) if et.get("retro") == OK else ECHEC
+    note(finie="extraction")
+    if et["extraction"] == OK:
+        note("analyse")
+        et["analyse"] = steps.analyser(nom)
+        note("telemetrie", finie="analyse")
+        et["telemetrie"] = steps.telemetrie(nom)
+        # quelques secondes, comptées dans la dernière étape de la barre d'avancement de la page Analyses
+        et["evenements"] = steps.evenements(nom)
+        note(finie="telemetrie")
+    note()
+
+    e["statut"] = progress.statut_final(et)
+    if e["statut"] == batch_state.DONE:
+        e.pop("erreur", None)
+    elif e["essais"] >= batch_state.max_tries():
+        e["statut"] = batch_state.ABANDONED
+    # durée totale de la course : les essais précédents comptent aussi, pas seulement la reprise
+    e["duree_min"] = round(deja_min + (time.time() - t0) / 60, 1)
+    return e
+
+
+def _archiver(source: Path, dossier: Path, e: dict) -> None:
+    try:
+        archive.archiver(source, paths.dossier_archives(), dossier)
+        e["etapes"]["archive"] = OK
+    except OSError as err:
+        e["etapes"]["archive"] = ECHEC
+        e["erreur"] = f"archivage : {err}"
+        log(f"Archivage impossible : {err}")
+
+
+def _deja_filmee(dossier: Path, et: dict, essai: bool) -> bool:
+    """Moments forts et course entière faits par un essai précédent : rien à refaire dans le simulateur."""
+    if et.get("course") == OK and not essai and not steps.course_filmee(dossier):
+        # État « fait » mais vidéo absente, illisible ou coupée (simulateur perdu en cours de
+        # capture, essai du 20/12) : la course est à refilmer, pas à compresser.
+        et["course"] = ECHEC
+    return et.get("retro") == OK and et.get("course") in (OK, IGNOREE) and (dossier / "moments.json").exists()
+
+
+def _capturer(nom: str, source: Path, e: dict, a) -> None:
+    """La chaîne `iretro.retro`, retentée une fois si elle se fige. Lève SansEcran sans écran virtuel."""
+    from ..common import IRACING_VIDEOS
+    from ..ecran_capture import CODE_SANS_ECRAN
+    from ..fermeture import fermer_iracing
+    cmd = steps.commande_retro(nom, not a.sans_course_entiere, a.camera_course, a.score_min,
+                               getattr(a, "course_max_min", None), source.name)
+    for essai_capture in (1, 2):
+        debut_capture = time.time()
+        code = process.lancer(cmd, a.duree_max_h * 3600, surveiller=[paths.dossier_course(nom), IRACING_VIDEOS])
+        tuee = code in (-1, CODE_FIGEE)      # arrêtée net : rien de ce que la chaîne remet en finissant
+        if tuee:
+            recovery.lacher_son()            # simulateur rendu à la sortie par défaut avant sa fermeture
+        # filet de sécurité si la chaîne a planté sans refermer iRacing
+        fermer_iracing(a.avant_lot, None, say=log)
+        recovery.remettre_ecran()            # et sans remettre les réglages d'écran d'iRacing (écran virtuel)
+        if tuee:
+            recovery.remettre_apres_capture_tuee(nom, debut_capture)
+        if code != CODE_FIGEE or essai_capture == 2:
+            break
+        log("Nouvel essai de la capture (la reprise garde ce qui est déjà fait).")
+    if code == CODE_SANS_ECRAN:
+        raise SansEcran()
+    e["etapes"].update(progress.etapes_apres_retro(code, not a.sans_course_entiere))
+    if code == CODE_FIGEE:
+        e["erreur"] = "chaîne retro figée (aucun signe de vie), deux fois"
+    elif code not in (0, CODE_COURSE_RATEE):
+        e["erreur"] = f"chaîne retro : code {code}"

@@ -5,26 +5,35 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectCapture, layoutProblems } from './layout';
 
 // Page « Mes courses » sur la vraie liste des courses de Quentin (fixtures/courses.json, son
-// courses/index.json du 20/12). Les vignettes sont toutes le clip de test (fixtures/clip.webm).
-// L'horloge est fixée au dimanche 20 décembre 2026 : « Cette semaine » ne dépend pas du jour du test.
+// courses/index.json du 20/12, plus deux courses inventées une autre semaine). Les vignettes sont toutes le clip de test (fixtures/clip.webm).
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const read = (name: string) => readFileSync(path.join(fixtures, name));
 
 async function openList(page: Page, body: Buffer | string = read('courses.json')): Promise<void> {
-  await page.clock.setFixedTime(new Date('2026-12-20T10:00:00'));
   await page.route('**/api/races', (route) => route.fulfill({ contentType: 'application/json', body }));
   await page.route('**/media/**', (route) => route.fulfill({ contentType: 'video/webm', body: read('clip.webm') }));
   await page.goto('/#/courses');
   await page.evaluate(() => document.fonts.ready);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mes courses');
-  await expect(page.getByRole('heading', { name: /^Cette semaine/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Saison 1, semaine 1/ })).toBeVisible();
+}
+
+/** Toutes les vignettes chargées, celles du bas comprises : la capture ne dépend pas de la vitesse de la machine. */
+async function loadThumbnails(page: Page): Promise<void> {
+  await page.getByRole('article').last().scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => {
+    const videos = [...document.querySelectorAll('video')];
+    return videos.length === document.querySelectorAll('article').length && videos.every((v) => v.readyState >= 2);
+  });
+  await page.evaluate(() => window.scrollTo(0, 0));
 }
 
 test('mes courses correspond à sa capture de référence', async ({ page }) => {
   await openList(page);
-  // Les vignettes chargées : la capture ne dépend pas de la vitesse de la machine.
-  await page.waitForFunction(() => [...document.querySelectorAll('video')].every((v) => v.readyState >= 2));
+  await loadThumbnails(page);
   await expectCapture(page, 'mes-courses.png', test.info());
+  await page.getByRole('button', { name: /^Saison 1, semaine 1/ }).click();
+  await expectCapture(page, 'mes-courses-pliee.png', test.info());
 });
 
 test('mes courses : rien ne déborde, rien de trop petit, aucun libellé coupé', async ({ page }) => {
@@ -56,17 +65,38 @@ test('les filtres réduisent la liste, et le disent quand plus rien ne reste', a
   await openList(page);
   const cards = page.getByRole('button', { name: /^Ouvrir la course/ });
   const total = await cards.count();
-  const car = page.getByRole('combobox', { name: 'Voiture' });
-  const choices = await car.locator('option').allTextContents();
-  await car.selectOption({ label: choices[1] ?? '' });
-  expect(await cards.count()).toBeLessThanOrEqual(total);
-  await page.getByRole('group', { name: 'Période' }).getByRole('button', { name: 'Tout' }).click();
-  await expect(cards.first()).toBeVisible();
+  await page.getByRole('button', { name: 'Semaine', exact: true }).click();
+  await expect(page.getByRole('group', { name: 'Semaine' }).getByRole('button')).toHaveText(['Saison 1, semaine 115 décembre 2026', 'Saison 4, semaine 121er décembre 2026']);
+  await page.getByRole('group', { name: 'Semaine' }).getByRole('button', { name: /^Saison 4/ }).click();
+  await expect(cards).toHaveCount(2);
+  await page.getByRole('button', { name: 'Voiture', exact: true }).click();
+  await page.getByRole('group', { name: 'Voiture' }).getByRole('button', { name: 'Ray Formula 1600' }).click();
+  await expect(page.getByText('Aucune course pour ces filtres.')).toBeVisible();
+  await page.getByRole('button', { name: 'Enlever le filtre Semaine' }).click();
+  await page.getByRole('button', { name: 'Enlever le filtre Voiture' }).click();
+  await expect(cards).toHaveCount(total);
+});
+
+test('un clic sur une semaine la plie, et elle le reste au retour d’une course', async ({ page }) => {
+  await openList(page);
+  const cards = page.getByRole('button', { name: /^Ouvrir la course/ });
+  const total = await cards.count();
+  const week = page.getByRole('button', { name: /^Saison 1, semaine 1/ });
+  await expect(week).toHaveAttribute('aria-expanded', 'true');
+  await week.click();
+  await expect(week).toHaveAttribute('aria-expanded', 'false');
+  await expect(cards).toHaveCount(2);
+  await cards.first().click();
+  await expect(page).toHaveURL(/#\/course\/.+/);
+  await page.goBack();
+  await expect(week).toHaveAttribute('aria-expanded', 'false');
+  await week.click();
+  await expect(cards).toHaveCount(total);
 });
 
 test('sans course analysée, la page le dit', async ({ page }) => {
   await page.route('**/api/races', (route) =>
-    route.fulfill({ contentType: 'application/json', body: JSON.stringify({ format: 'iretro.index', version: '1.2', courses: [] }) }),
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify({ format: 'iretro.index', version: '1.3', courses: [] }) }),
   );
   await page.goto('/#/courses');
   await expect(page.getByText('Aucune course analysée pour l’instant.')).toBeVisible();

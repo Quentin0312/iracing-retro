@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseFilter, cornerLabel, facetOptions, filterMoments, groupOf, highlightOf, momentName, momentClip, NO_FILTER, momentSentence, placesOf, trackLabel, type FineMoment } from './moments';
+import { chooseFilter, cornerLabel, facetOptions, filterMoments, groupOf, highlightOf, momentName, momentClip, NO_FILTER, momentSentence, placesOf, type FineMoment } from './moments';
 import { ALL } from './races';
 
 const WEEK_1 = { year: 2027, season: 1, week: 1, start: '2026-12-15', end: '2026-12-21' };
@@ -71,9 +71,5 @@ describe('filtres', () => {
 describe('extrait vidéo', () => {
   it('joue l’extrait choisi par le serveur, tel quel', () => {
     expect(momentClip(moment('a'), (p) => `/${p}`)).toEqual({ src: '/courses/a b/c.mp4', from: 74, to: 86 });
-  });
-
-  it('nomme le circuit sans le mot « Circuit »', () => {
-    expect([trackLabel('Oulton Park Circuit'), trackLabel('Circuit de Spa'), trackLabel(null)]).toEqual(['Oulton Park', 'Circuit de Spa', null]);
   });
 });

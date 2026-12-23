@@ -4,7 +4,7 @@ import type { FilterOption, IconName } from '@/components';
 import type { Tone } from '@/design/tones';
 import type { MomentsViewDoc } from '@/formats/generated';
 import { cornerNumber } from './corners';
-import { formatDateTime, formatGap, formatNumber, formatPosition, formatSeconds, gapTone } from './format';
+import { formatDateTime, formatGap, formatNumber, formatPosition, formatSeconds, gapTone, trackLabel } from './format';
 import { momentLabel, shownPlaces, type MomentKind } from './race';
 import { ALL } from './races';
 import { seasonWeekKey, seasonWeekOptions } from './seasonWeek';
@@ -136,9 +136,6 @@ export function placesOf(moment: Pick<FineMoment, 'type' | 'kind' | 'position_be
   if (moment.type === 'finish') return moment.position_after != null ? formatPosition(moment.position_after) : null;
   return shownPlaces(moment);
 }
-
-/** « Oulton Park Circuit » : le dernier mot n'apprend rien à côté d'une action. */
-export const trackLabel = (track: string | null | undefined): string | null => track?.replace(/ Circuit$/, '') ?? null;
 
 /** La partie de la vidéo à passer en boucle, telle que le serveur l'a choisie. */
 export function momentClip({ video }: Pick<FineMoment, 'video'>, src: (path: string) => string): { src: string; from: number; to: number } {
