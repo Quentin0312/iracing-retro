@@ -44,7 +44,7 @@ def cle_semaine(manifeste: dict) -> str:
     combo = cles.get("combo") or "{}-{}".format((manifeste.get("circuit") or {}).get("id"),
                                                  (manifeste.get("voiture") or {}).get("id"))
     week_end = cles.get("week_end")
-    if not week_end or str(week_end).startswith("None"):
+    if not week_end or str(week_end).startswith(("None", "0-")):     # hors série : SeasonID 0, RaceWeek toujours 0
         try:
             iso = dt.date.fromisoformat((manifeste.get("date") or "")[:10]).isocalendar()
             week_end = f"{iso[0]}-W{iso[1]:02d}"

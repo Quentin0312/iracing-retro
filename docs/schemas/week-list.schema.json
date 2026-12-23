@@ -13,6 +13,7 @@
         "type": "object",
         "properties": {
           "key": { "type": "string" },
+          "season_week": {"description": "Saison et semaine de course d'iRacing, du mardi au lundi (iretro.season) ; null sans date.", "anyOf": [{"type": "null"}, {"type": "object", "properties": {"year": {"type": "integer"}, "season": {"type": "integer"}, "week": {"type": "integer", "description": "À partir de 1 ; 13 : la semaine sans championnat."}, "start": {"type": "string", "description": "Le mardi, AAAA-MM-JJ."}, "end": {"type": "string", "description": "Le lundi, AAAA-MM-JJ."}}, "required": ["year", "season", "week", "start", "end"]}]},
           "track": { "type": ["string", "null"], "description": "Nom du circuit." },
           "car": { "type": ["string", "null"] },
           "category": { "type": ["string", "null"], "description": "Catégorie iRacing de la série." },
@@ -20,7 +21,7 @@
           "to": { "type": "string", "description": "Date de la dernière course de la semaine." },
           "races": { "type": "integer", "description": "Nombre de courses." }
         },
-        "required": ["key", "from", "to", "races"]
+        "required": ["key", "season_week", "from", "to", "races"]
       }
     }
   },

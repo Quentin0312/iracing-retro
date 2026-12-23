@@ -11,6 +11,26 @@ export interface WeekListDoc {
   weeks: {
     key: string;
     /**
+     * Saison et semaine de course d'iRacing, du mardi au lundi (iretro.season) ; null sans date.
+     */
+    season_week: null | {
+      year: number;
+      season: number;
+      /**
+       * À partir de 1 ; 13 : la semaine sans championnat.
+       */
+      week: number;
+      /**
+       * Le mardi, AAAA-MM-JJ.
+       */
+      start: string;
+      /**
+       * Le lundi, AAAA-MM-JJ.
+       */
+      end: string;
+      [k: string]: unknown | undefined;
+    };
+    /**
      * Nom du circuit.
      */
     track?: string | null;

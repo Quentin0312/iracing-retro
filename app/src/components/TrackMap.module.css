@@ -206,8 +206,9 @@
   stroke: var(--color-text);
 }
 
-.mark[data-selected='true'] .markHit {
+.markRing {
   fill: color-mix(in srgb, var(--color-selected) 25%, transparent);
   stroke: var(--color-selected);
   stroke-width: 2;
+  pointer-events: none;
 }

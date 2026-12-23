@@ -1,12 +1,13 @@
 // Page « La semaine » : de ce que dit le bilan de la semaine (semaine.json, servi par /api/weeks) à ce
 // que la page montre. Aucune mise en forme de composant ici : des valeurs, des libellés et des listes.
 import type { ChartXRow } from '@/components/Chart';
-import { formatPercent, gapToneFrom } from '@/lib/format';
-import type { WeekViewDoc } from '@/formats/generated';
+import { formatDateTime, formatPercent, formatTemperature, gapToneFrom, trackLabel } from '@/lib/format';
+import type { FilterOption } from '@/components';
+import type { WeekListDoc, WeekViewDoc } from '@/formats/generated';
 import type { SemaineDoc } from '@/formats/generated';
 import type { MarkTone, Tone } from '@/design/tones';
-import { formatDateTime } from '@/lib/format';
 import { SAME_GAP_S } from '@/lib/raceLaps';
+import { seasonWeekDate, seasonWeekLabel } from '@/lib/seasonWeek';
 import type { VideoSegment } from '@/lib/player/playlist';
 import { mistakeLabel, momentLabel, placesLost } from '@/lib/race';
 
@@ -179,16 +180,41 @@ type RaceWeather = NonNullable<WeekViewDoc['weather'][string]>;
 
 const STRONG_WIND_KMH = 40; // à partir de là, la flèche ne grandit plus
 
-/** Ce qui change d'une course à l'autre, sous les graduations : le vent, et la pluie si une course en a eu. */
+/** La météo de chaque course, sous les graduations : le vent, la piste, l'air, et la pluie si une course en a eu. */
 export function weatherRows(weathers: readonly { x: number; weather: RaceWeather }[]): ChartXRow[] {
   const wind = weathers.flatMap(({ x, weather: { wind_kmh: speed, wind_from_deg: from } }) =>
     speed === null
       ? []
       : [{ x, text: String(Math.round(speed)), ...(from !== null ? { arrow: { deg: (from + 180) % 360, strength: Math.min(speed / STRONG_WIND_KMH, 1) } } : {}) }],
   );
+  const track = weathers.flatMap(({ x, weather: { track_c: celsius } }) => (celsius === null ? [] : [{ x, text: formatTemperature(celsius) }]));
+  const air = weathers.flatMap(({ x, weather: { air_c: celsius } }) => (celsius === null ? [] : [{ x, text: formatTemperature(celsius) }]));
   const rain = weathers.flatMap(({ x, weather: { rain_pct: rained } }) => (rained !== null && rained > 0 ? [{ x, text: formatPercent(rained / 100) }] : []));
   return [
     ...(wind.length > 0 ? [{ name: 'Vent', icon: 'wind', tone: 'wind', unit: 'km/h', values: wind } as const] : []),
+    ...(track.length > 0 ? [{ name: 'Piste', icon: 'track', tone: 'track', values: track } as const] : []),
+    ...(air.length > 0 ? [{ name: 'Air', icon: 'air', tone: 'air', values: air } as const] : []),
     ...(rain.length > 0 ? [{ name: 'Pluie', icon: 'rain', tone: 'rain', values: rain } as const] : []),
   ];
+}
+
+export type WeekItem = WeekListDoc['weeks'][number];
+
+/** « Saison 1, semaine 1 » ; une semaine sans date connue garde le nom de son circuit. */
+export const weekLabel = ({ season_week: week, track }: WeekItem): string => (week ? seasonWeekLabel(week) : (trackLabel(track) ?? 'Circuit'));
+
+/**
+ * Le choix de la semaine : en gris, le circuit (et la voiture si le même circuit revient dans la semaine) et le premier jour.
+ * Même circuit et même voiture dans deux séries : la dernière course les départage.
+ */
+export function weekChoices(weeks: readonly WeekItem[]): FilterOption[] {
+  return weeks.map((w) => {
+    const alike = weeks.filter((o) => o !== w && o.track === w.track && o.season_week?.start === w.season_week?.start);
+    const sameCar = alike.some((o) => o.car === w.car);
+    return {
+      id: w.key,
+      label: weekLabel(w),
+      detail: [w.season_week ? trackLabel(w.track) : null, alike.length > 0 ? w.car : null, sameCar && w.to ? formatDateTime(w.to) : w.season_week ? seasonWeekDate(w.season_week) : null].filter(Boolean).join(' · '),
+    };
+  });
 }

@@ -1,7 +1,8 @@
 // Placement de ce qui est posé sur une carte du circuit, sans que rien ne se recouvre :
 // 1. les repères cliquables (dépassements) passent en premier : quand plusieurs tombent au même
 //    endroit (un départ, un virage disputé), ils s'écartent juste assez pour que chacun garde sa
-//    propre cible, sans quitter leur coin de piste ;
+//    propre cible, sans quitter leur coin de piste ; quand la place manque, ils se serrent plutôt que
+//    de s'éloigner : l'endroit du repère passe avant la taille de sa cible ;
 // 2. les libellés des virages (le numéro dans un cercle, puis « −0,06 s ») se posent ensuite là où il reste
 //    de la place : jamais sur la piste, jamais sur un repère, jamais sur un autre libellé, et le plus
 //    près possible de leur virage, à l'extérieur de préférence. Un trait relie le virage au libellé.
@@ -27,30 +28,39 @@ export const BADGE_GAP = 5; // entre le cercle et l'écart
 const GAP = 3; // écart minimal entre un libellé et ce qu'il ne doit pas toucher
 const MAX_REACH = 160;
 const MIN_LEADER = 8; // un trait assez long pour se voir et dire à quel virage va le libellé // distance maximale d'un libellé à son virage
-const MAX_DRIFT = 5 * MARK_SPACING; // un repère ne s'éloigne jamais plus de son vrai point
+/** Un repère ne s'éloigne jamais plus de son vrai point : plus loin, il montrerait un autre endroit du circuit. */
+export const MAX_DRIFT = MARK_SPACING;
+const MIN_HIT_RADIUS = 5; // deux repères forcés de se serrer gardent chacun au moins cette cible
 
-/** Largeur d'un libellé de virage : le cercle du numéro, puis l'écart. */
-export function labelWidth(value: string): number {
-  return 2 * CORNER_BADGE_RADIUS + BADGE_GAP + value.length * LABEL_CHAR_WIDTH + 2 * LABEL_PAD;
+/** Largeur d'un libellé de virage : le cercle du numéro, puis l'écart s'il est écrit. */
+export function labelWidth(value?: string): number {
+  return 2 * CORNER_BADGE_RADIUS + 2 * LABEL_PAD + (value === undefined ? 0 : BADGE_GAP + value.length * LABEL_CHAR_WIDTH);
 }
 
+/** Un repère à sa place finale, avec le rayon de sa cible : elle ne mord jamais sur le centre d'un autre repère. */
+export type SpreadMark<T> = T & { hitRadius: number };
+
 /**
- * Écarte les repères trop proches pour que chacun reste facile à viser. Chacun bouge le moins
- * possible, et jamais de plus de MAX_DRIFT de son vrai point.
+ * Écarte les repères trop proches pour que chacun reste facile à viser. Chacun bouge le moins possible,
+ * jamais de plus de MAX_DRIFT de son vrai point, et reste sur le bord de piste où il s'est passé.
+ * Trop nombreux pour la place, ils se serrent et leurs cibles rétrécissent.
  */
 export function spreadMarks<T extends Point>(
   marks: readonly T[],
-  options: { spacing?: number; track?: readonly Point[]; trackHalfWidth?: number } = {},
-): T[] {
-  const spacing = options.spacing ?? MARK_SPACING;
-  // Avec la piste : un repère écarté glisse le long de la piste au lieu d'en sortir.
+  options: { track?: readonly Point[]; trackHalfWidth?: number } = {},
+): SpreadMark<T>[] {
+  const spacing = MARK_SPACING;
+  // Avec la piste : un repère écarté glisse le long de la piste, ou se pose à cheval sur son bord (deux files).
   const track = options.track ? densify(options.track, 2) : [];
-  const halfWidth = options.trackHalfWidth ?? 0;
+  const halfWidth = Math.max(options.trackHalfWidth ?? 0, spacing / 2);
   // Un décalage infime et fixe par repère : des repères alignés s'étalent en groupe, pas en file.
   const out = marks.map((m, i) => ({ ...m, x: m.x + 0.3 * Math.cos(i * 2.399963), y: m.y + 0.3 * Math.sin(i * 2.399963) }));
   const home = marks.map((m) => ({ x: m.x, y: m.y }));
+  const stretches = home.map((h) => stretchAround(track, h));
   for (let round = 0; round < 300; round++) {
     let moved = false;
+    // Sur la fin, des poussées douces : là où la place manque, l'espace qui reste se partage au lieu d'osciller.
+    const softness = round < 200 ? 1 : 0.2;
     for (let i = 0; i < out.length; i++) {
       const a = out[i];
       if (!a) continue;
@@ -68,7 +78,7 @@ export function spreadMarks<T extends Point>(
           dy = Math.sin(angle);
           d = 1;
         }
-        const push = (spacing - d) / 2 + 0.01;
+        const push = ((spacing - d) / 2) * softness + 0.01;
         const ux = dx / d;
         const uy = dy / d;
         a.x -= ux * push;
@@ -78,42 +88,69 @@ export function spreadMarks<T extends Point>(
         moved = true;
       }
     }
-    // Rappel vers le vrai point : un groupe s'étale autour de son endroit, sans dériver ; et il reste sur la piste.
-    for (let i = 0; i < out.length; i++) {
-      const m = out[i];
+    // Rappel vers le vrai point : un groupe s'étale autour de son endroit, sans dériver ; et il reste sur sa portion de piste.
+    out.forEach((m, i) => {
       const h = home[i];
-      if (!m || !h) continue;
-      if (track.length > 0 && (m.x !== h.x || m.y !== h.y)) {
-        let near = track[0] ?? m;
-        let best = Number.POSITIVE_INFINITY;
-        for (const p of track) {
-          const d = (p.x - m.x) ** 2 + (p.y - m.y) ** 2;
-          if (d < best) {
-            best = d;
-            near = p;
-          }
-        }
-        const off = Math.sqrt(best);
-        if (off > halfWidth) {
-          m.x = near.x + ((m.x - near.x) / off) * halfWidth;
-          m.y = near.y + ((m.y - near.y) / off) * halfWidth;
-        }
-      }
-      const dx = m.x - h.x;
-      const dy = m.y - h.y;
-      const d = Math.hypot(dx, dy);
-      if (d > MAX_DRIFT) {
-        m.x = h.x + (dx / d) * MAX_DRIFT;
-        m.y = h.y + (dy / d) * MAX_DRIFT;
-      }
-    }
+      if (!h) return;
+      const near = nearest(stretches[i] ?? [], m);
+      if (near && (m.x !== h.x || m.y !== h.y)) keepWithin(m, near, halfWidth);
+      keepWithin(m, h, MAX_DRIFT);
+    });
     if (!moved) break;
   }
   // Un repère qui n'a pas eu à bouger garde exactement son point.
-  return out.map((m, i) => {
+  const settled = out.map((m, i) => {
     const h = home[i];
     return h && Math.hypot(m.x - h.x, m.y - h.y) <= 0.31 ? { ...m, x: h.x, y: h.y } : m;
   });
+  return settled.map((m) => {
+    const closest = Math.min(...settled.map((o) => (o === m ? Number.POSITIVE_INFINITY : Math.hypot(o.x - m.x, o.y - m.y))));
+    return { ...m, hitRadius: Math.max(MIN_HIT_RADIUS, Math.min(MARK_HIT_RADIUS, closest / 2)) };
+  });
+}
+
+function nearest(points: readonly Point[], to: Point): Point | null {
+  let near: Point | null = null;
+  let best = Number.POSITIVE_INFINITY;
+  for (const p of points) {
+    const d = (p.x - to.x) ** 2 + (p.y - to.y) ** 2;
+    if (d < best) {
+      best = d;
+      near = p;
+    }
+  }
+  return near;
+}
+
+/** La portion de piste autour d'un repère : la seule où il peut glisser, même si une autre passe tout près. */
+function stretchAround(track: readonly Point[], home: Point): Point[] {
+  const middle = nearest(track, home);
+  if (!middle) return [];
+  const at = track.indexOf(middle);
+  const portion = [middle];
+  for (const way of [1, -1]) {
+    let previous = middle;
+    let length = 0;
+    for (let k = 1; k < track.length; k++) {
+      const p = track[(at + way * k + track.length) % track.length];
+      if (!p) break;
+      length += Math.hypot(p.x - previous.x, p.y - previous.y);
+      if (length > MAX_DRIFT) break;
+      portion.push(p);
+      previous = p;
+    }
+  }
+  return portion;
+}
+
+/** Ramène un point (en place) à `max` d'un autre au plus. */
+function keepWithin(point: Point, center: Point, max: number): void {
+  const dx = point.x - center.x;
+  const dy = point.y - center.y;
+  const d = Math.hypot(dx, dy);
+  if (d <= max) return;
+  point.x = center.x + (dx / d) * max;
+  point.y = center.y + (dy / d) * max;
 }
 
 export interface LabelRequest {

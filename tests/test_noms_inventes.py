@@ -34,7 +34,7 @@ INVENTED = {
 }
 NOT_DRIVERS = {"Oulton Park", "Oulton Park Circuit", "Ray Formula", "BMW M4 GT3", "Pace Car", "Far Chase", "Rear Chase",
                "Program Files", "Old Hall", "Shell Oils", "Island Bend", "Deer Leap", "Red Bull Ring", "Grand Prix",
-               "Toyota GR86"}
+               "Toyota GR86", "Sports Car"}
 
 DATA = [*sorted((ROOT / "app/tests/visual/fixtures").glob("*.json")),
         *sorted((ROOT / "tests/donnees").rglob("*.json")),

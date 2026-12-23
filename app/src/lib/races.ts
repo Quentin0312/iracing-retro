@@ -41,10 +41,9 @@ const CATEGORY_LABELS: Record<string, string> = {
   DirtOval: 'Terre, ovale',
 };
 
-/** Catégorie iRacing de la course, en français ; vide si elle n'est pas connue. */
-export function categoryName(race: RaceEntry): string {
-  if (!race.categorie) return '';
-  return CATEGORY_LABELS[race.categorie] ?? race.categorie;
+/** Catégorie iRacing d'une course ou d'une semaine, en français ; vide si elle n'est pas connue. */
+export function categoryName({ categorie: category }: { categorie?: string | null | undefined }): string {
+  return category ? (CATEGORY_LABELS[category] ?? category) : '';
 }
 
 /** Nom court d'un circuit, nom d'une voiture (le fichier peut donner un numéro). */

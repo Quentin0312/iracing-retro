@@ -10,12 +10,11 @@ import {
   CornerPlace,
   Chart,
   EmptyState,
+  FilterMenu,
   Grid,
   Legend,
   PageHeader,
-  Temperatures,
   PassageList,
-  Select,
   Stack,
   Stat,
   StatRow,
@@ -30,16 +29,18 @@ import {
 import { atCorner, cornerHeading } from '@/lib/corners';
 import { mediaUrl, useVideoLead, useWeek, useWeeks, type WeekView } from '@/lib/api';
 import {
-  formatDate,
   formatDateTime,
   formatDuration,
   formatGap,
   formatLapTime,
   formatNumber,
   gapTone,
+  trackLabel,
 } from '@/lib/format';
+import { seasonWeekDate } from '@/lib/seasonWeek';
 import type { VideoSegment } from '@/lib/player/playlist';
 import { MISTAKE_LEGEND_LABEL } from '@/lib/race';
+import { categoryName } from '@/lib/races';
 import {
   bestLapOfWeek,
   cornerTone,
@@ -55,19 +56,20 @@ import {
   racesInOrder,
   summarySegments,
   volumeOf,
+  weekChoices,
+  weekLabel,
   weatherRows,
+  type WeekItem,
   type WeekVideo,
 } from '@/lib/week';
 
-const MAP_LEGEND: readonly LegendItem[] = [
-  { label: 'virage plus rapide que mon niveau', marker: 'circle', tone: 'gain' },
-  { label: 'plus lent', marker: 'circle', tone: 'loss' },
-  { label: 'pareil', marker: 'circle', tone: 'muted' },
+const CORNER_LEGEND: LegendItem = { label: 'écart à mon niveau', marker: 'corner', tone: 'muted' };
+const MARK_LEGEND: readonly (LegendItem & Pick<TrackMapMark, 'tone'>)[] = [
   { label: 'je dépasse', marker: 'up', tone: 'gain' },
   { label: 'je suis dépassé', marker: 'down', tone: 'loss' },
   { label: MISTAKE_LEGEND_LABEL, marker: 'diamond', tone: 'incident' },
+  { label: 'incident évité', marker: 'diamond', tone: 'muted' },
 ];
-
 
 /** Une vidéo à ouvrir par-dessus la page. */
 interface Playing {
@@ -132,21 +134,13 @@ export function WeekPage({ weekKey, onOpenWeek }: WeekPageProps) {
   return <WeekContent key={week.data.key} view={week.data} weeks={weeks.data.weeks} onOpenWeek={onOpenWeek} />;
 }
 
-function rangeLabel(from: string, to: string): string {
-  const a = new Date(from);
-  const b = new Date(to);
-  const day = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric' });
-  const sameDay = a.toDateString() === b.toDateString();
-  return sameDay ? formatDate(a, 'day-month') : `du ${day.format(a)} au ${day.format(b)} ${formatDate(b, 'month')}`;
-}
-
 function WeekContent({
   view,
   weeks,
   onOpenWeek,
 }: {
   view: WeekView;
-  weeks: { key: string; track?: string | null; car?: string | null; from: string; to: string }[];
+  weeks: WeekItem[];
   onOpenWeek: (key: string) => void;
 }) {
   const doc = view.week;
@@ -180,9 +174,9 @@ function WeekContent({
   };
   const volume = volumeOf(doc);
   const info = doc.semaine;
-  const track = info.circuit?.nom_affiche ?? 'Circuit';
+  const track = trackLabel(info.circuit?.nom_affiche) ?? 'Circuit';
   const car = info.voiture?.nom ?? '';
-  const category = info.categorie ?? '';
+  const category = categoryName(info);
 
   const open = (title: string, video: WeekVideo | null | undefined, subtitle?: string, from?: Playing['from'], lead = videoLead) => {
     if (!video) return;
@@ -238,6 +232,9 @@ function WeekContent({
     }),
   ];
 
+  // Seulement ce qu'on voit sur la carte cette semaine.
+  const mapLegend = [...(mapCorners.length > 0 ? [CORNER_LEGEND] : []), ...MARK_LEGEND.filter((item) => marks.some((mark) => mark.shape === item.marker && mark.tone === item.tone))];
+
   const selected = corners.find((c) => c.id === corner) ?? null;
   const passages = corner ? passagesOf(doc, corner) : [];
   const shown = passages;
@@ -277,7 +274,7 @@ function WeekContent({
                 <TrackMap
                   size="overlay"
                   points={view.map.points}
-                  corners={mapCorners.map(({ id, progress, span, value, tone, description }) => ({ id, progress, ...(span ? { span } : {}), value, tone, description }))}
+                  corners={mapCorners.map(({ id, progress, span, description }) => ({ id, progress, ...(span ? { span } : {}), tone: 'neutral', description }))}
                   marks={marks.map((mark) => ({ ...mark, selected: mark.id === from.id }))}
                   label="Carte de la semaine : le moment ouvert et les autres"
                 />
@@ -288,27 +285,32 @@ function WeekContent({
 
   const action = doc.action_de_la_semaine ?? null;
   const summary = useMemo(() => summarySegments(doc.montage?.moments ?? [], mediaUrl), [doc]);
-  const weekOptions = weeks.map((w) => ({
-    id: w.key,
-    label: `${w.track ?? 'Circuit'}, ${rangeLabel(w.from, w.to)}${w.car ? ` · ${w.car}` : ''}`,
-  }));
+  const shownWeek = weeks.find((w) => w.key === view.key);
 
   return (
     <Stack>
       <PageHeader
         title={[track, car].filter(Boolean).join(' · ')}
-        context={[category, rangeLabel(info.du ?? '', info.au ?? '')].filter(Boolean).join(' · ')}
+        {...(category ? { context: category } : {})}
         filters={
           <>
             {summary.length > 0 && (
               <Button
                 variant="primary"
-                onClick={() => setPlaying({ title: 'Résumé de la semaine', subtitle: [track, rangeLabel(info.du ?? '', info.au ?? '')].join(' · '), segments: summary })}
+                onClick={() => setPlaying({ title: 'Résumé de la semaine', subtitle: [track, shownWeek?.season_week ? weekLabel(shownWeek) : null].filter(Boolean).join(' · '), segments: summary })}
               >
                 {`Résumé de la semaine · ${formatDuration(doc.montage?.duree_s)}`}
               </Button>
             )}
-            {weekOptions.length > 0 && <Select label="Semaine" options={weekOptions} value={view.key} onChange={onOpenWeek} />}
+            {weeks.length > 0 && (
+              <FilterMenu
+                label="Semaine"
+                options={weekChoices(weeks)}
+                value={view.key}
+                onChange={onOpenWeek}
+                always={{ detail: shownWeek?.season_week ? seasonWeekDate(shownWeek.season_week) : undefined }}
+              />
+            )}
           </>
         }
       />
@@ -330,7 +332,7 @@ function WeekContent({
         <Card
           title="Ma semaine sur le circuit"
           info="Zones : mon écart par passage dans chaque virage face aux pilotes de mon niveau (tours propres). Repères : mes dépassements, ceux que je subis et mes erreurs, là où ils ont eu lieu ; un pilote qui me passe pendant mon erreur compte dans l’erreur. Cachés : les sorties de piste sans perte, les voitures en difficulté que je double, sauf si j’évite leur incident. Un clic sur un repère ouvre la vidéo, sur un virage mes passages."
-          action={<Legend items={MAP_LEGEND} label="Légende de la carte" />}
+          action={<Legend items={mapLegend} label="Légende de la carte" />}
         >
           {view.map ? (
             <TrackMap points={view.map.points} corners={mapCorners} marks={marks} size="large" label="Carte du circuit : mes virages face aux pilotes de mon niveau, mes dépassements et mes erreurs de la semaine" />
@@ -349,7 +351,7 @@ function WeekContent({
                 'Mes passages'
               )
             }
-            info="Mon temps dans ce virage à chaque passage de la semaine, comparé à mon meilleur passage. Le bouton ouvre la vidéo du passage."
+            info="Mon temps dans ce virage à chaque passage de la semaine, comparé à mon meilleur passage. Barre pleine : 1 s ou plus. Le bouton ouvre la vidéo du passage."
             action={
               selected?.ecart_a_rythme_egal_s != null ? (
                 <span>
@@ -381,8 +383,7 @@ function WeekContent({
       </Grid>
       <Card
         title="Mes chronos, course par course"
-        info="Un point par course. Tour moyen : la moyenne de mes tours propres (le verdict d’iRacing : pas d’incident ni de sortie de piste). Sous chaque course, le vent : la flèche montre où il va, le nord en haut, plus longue quand il souffle fort. À droite, les températures de la piste et de l’air sur ces courses."
-        action={<Temperatures weathers={weathers.map(({ weather }) => weather)} />}
+        info="Un point par course. Tour moyen : la moyenne de mes tours propres (le verdict d’iRacing : pas d’incident ni de sortie de piste). Sous chaque course, le vent : la flèche montre où il va, le nord en haut, plus longue quand il souffle fort. Dessous, la température de la piste et celle de l’air."
       >
         <Chart
           title="Mes chronos, course par course"

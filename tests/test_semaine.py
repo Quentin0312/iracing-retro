@@ -33,6 +33,10 @@ def test_regroupement_par_semaine(sem, tmp_path):
     # course hors saison : semaine ISO du calendrier
     assert donnees.cle_semaine({"date": "2026-12-19T17:40:18", "circuit": {"id": 1}, "voiture": {"id": 2}}) \
         == "2026-W51_1-2"
+    # iRacing donne la saison 0 et la semaine 0 à toutes les courses hors série, quelle que soit leur date
+    hors_serie = {"cles": {"week_end": "0-0", "combo": "1-2"}}
+    assert [donnees.cle_semaine({**hors_serie, "date": d}) for d in ("2026-10-20T20:00:00", "2026-12-19T17:40:18")] \
+        == ["2026-W43_1-2", "2026-W51_1-2"]
 
 
 def test_carte_des_virages(sem):
@@ -62,6 +66,20 @@ def test_passages_du_meilleur_au_pire(sem):
     v = propres[0]["videos"][0]
     assert v["fichier"].startswith(f"courses/{propres[0]['course']}/")
     assert v["debut_video_s"] == pytest.approx(propres[0]["debut_s"] - 12.0, abs=0.001)
+
+
+def test_un_passage_par_les_stands_ne_compte_pas():
+    def passage(lap, seconds, pit):
+        return {"id": f"V1-T{lap}", "virage": "V1", "tour": lap, "temps_s": seconds, "propre": not pit, "stand": pit}
+
+    race = donnees.CourseSemaine("c1", None, {}, {"passages": [passage(2, 5.2, False), passage(3, 149.6, True)]}, None)
+    assert [p["tour"] for p in calculs.passages_par_virage([race], {"c1"}, [{"id": "V1"}])["V1"]] == [2]
+
+
+def test_la_piste_annoncee_ne_remplace_pas_celle_de_la_course():
+    course = {"conditions": {"piste_c": 33.0, "air_c": 18.0}}   # aucune moyenne mesurée
+    context = calculs.evolution([donnees.CourseSemaine("c1", None, course, None, None)])["courses"][0]["contexte"]
+    assert (context["piste_c"], context["air_c"]) == (None, 18.0)
 
 
 def test_moi_face_aux_autres(sem):
@@ -260,6 +278,7 @@ def test_la_vue_de_la_semaine_et_sa_liste(sem):
         assert not list(erreurs)
     liste = week_view.listing(racine)
     assert Draft202012Validator(schemas["week-list"]).is_valid(liste)
+    assert {k: liste["weeks"][0]["season_week"][k] for k in ("year", "season", "week")} == {"year": 2027, "season": 1, "week": 1}
     assert [w["key"] for w in liste["weeks"]] == [CLE] and liste["weeks"][0]["races"] == 3
     assert week_view.build(racine, "inconnue") is None
 

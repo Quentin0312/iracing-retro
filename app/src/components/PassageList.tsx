@@ -6,6 +6,9 @@ import { formatGap } from '@/lib/format';
 import { Icon } from './Icon';
 import styles from './PassageList.module.css';
 
+/** Temps perdu qui remplit la barre. Fixe : un seul tête-à-queue de plusieurs secondes écraserait toutes les autres. */
+const FULL_BAR_S = 1;
+
 export interface PassageRow {
   id: string;
   /** Où le retrouver (« mer. 16 déc., 21 h 40, tour 6 »). */
@@ -24,7 +27,6 @@ export function PassageList({ rows, label, bars = true }: { rows: readonly Passa
   const showSelected = useCallback((row: HTMLLIElement | null) => {
     requestAnimationFrame(() => row?.scrollIntoView({ block: 'nearest' }));
   }, []);
-  const worst = Math.max(...rows.map((row) => row.lost), 0.001);
   return (
     <ul className={styles.list} aria-label={label} data-bars={bars}>
       {rows.map((row, index) => (
@@ -34,7 +36,7 @@ export function PassageList({ rows, label, bars = true }: { rows: readonly Passa
           </span>
           {bars && (
             <span className={styles.track} aria-hidden="true">
-              <span className={styles.bar} style={{ width: `${Math.max(3, (100 * row.lost) / worst)}%` }} />
+              <span className={styles.bar} style={{ width: `${100 * Math.min(1, Math.max(0, row.lost / FULL_BAR_S))}%` }} />
             </span>
           )}
           <span className={styles.value} data-best={index === 0}>
