@@ -10,14 +10,16 @@ import {
   CornerPlace,
   Chart,
   EmptyState,
+  Fact,
+  Facts,
   FilterMenu,
+  GapText,
   Grid,
   Legend,
+  MomentShape,
   PageHeader,
   PassageList,
   Stack,
-  Stat,
-  StatRow,
   TrackMap,
   VideoDialog,
   type PlayerLayer,
@@ -34,12 +36,11 @@ import {
   formatGap,
   formatLapTime,
   formatNumber,
-  gapTone,
   trackLabel,
 } from '@/lib/format';
 import { seasonWeekDate } from '@/lib/seasonWeek';
 import type { VideoSegment } from '@/lib/player/playlist';
-import { MISTAKE_LEGEND_LABEL } from '@/lib/race';
+import { MISTAKE_LEGEND_LABEL, momentKind } from '@/lib/race';
 import { categoryName } from '@/lib/races';
 import {
   bestLapOfWeek,
@@ -314,20 +315,27 @@ function WeekContent({
           </>
         }
       />
-      <StatRow>
-        <Stat label="Courses" value={formatNumber(info.nb_courses)} />
-        {volume && <Stat label="Tours" value={formatNumber(volume.laps)} />}
-        {volume && <Stat label="Distance" value={`${formatNumber(volume.km)} km`} />}
-        {best && <Stat label="Mon meilleur tour" value={formatLapTime(best.time)} />}
-        {best && best.gap != null && (
-          <Stat
-            label="Écart au meilleur tour"
-            value={formatGap(best.gap)}
-            tone={gapTone(best.gap)}
-            info="Mon meilleur tour de la semaine comparé au meilleur tour de sa course, pilotes de ma classe."
-          />
+      <Facts label="Ma semaine" size="lg">
+        <Fact icon="flag" name="Courses">
+          {formatNumber(info.nb_courses)}
+        </Fact>
+        {volume && (
+          <Fact icon="laps" name="Tours">
+            {formatNumber(volume.laps)}
+          </Fact>
         )}
-      </StatRow>
+        {volume && (
+          <Fact icon="distance" name="Distance">
+            {`${formatNumber(volume.km)} km`}
+          </Fact>
+        )}
+        {best && (
+          <Fact icon="clock" tone="best-lap" name="Mon meilleur tour" detail="Mon meilleur tour de la semaine, et son écart au meilleur tour de sa course (pilotes de ma classe)">
+            {formatLapTime(best.time)}
+            {best.gap != null && <GapText seconds={best.gap} />}
+          </Fact>
+        )}
+      </Facts>
       <Grid columns={2} align="start">
         <Card
           title="Ma semaine sur le circuit"
@@ -370,8 +378,21 @@ function WeekContent({
           </Card>
           {action && (
             <Card title="Moment de la semaine">
-              <p>{momentTitle(action)}</p>
-              {action.date && <p>{formatDateTime(action.date)}</p>}
+              <Facts label="Le moment">
+                <Fact icon={{ shape: <MomentShape kind={momentKind({ kind: action.kind ?? '' })} /> }} name={momentTitle(action)}>
+                  {momentTitle({ ...action, tour: null })}
+                </Fact>
+                {action.tour != null && (
+                  <Fact icon="laps" name="Tour">
+                    {formatNumber(action.tour)}
+                  </Fact>
+                )}
+                {action.date && (
+                  <Fact icon="calendar" name="Course">
+                    {formatDateTime(action.date)}
+                  </Fact>
+                )}
+              </Facts>
               {action.video && (
                 <Button onClick={() => open(momentTitle(action), action.video, action.date ? formatDateTime(action.date) : undefined)}>
                   Voir le moment

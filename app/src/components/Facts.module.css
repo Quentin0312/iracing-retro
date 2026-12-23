@@ -23,6 +23,11 @@
   white-space: nowrap;
 }
 
+/* Un écart à côté d'un chrono : la même écriture que lui, seule sa couleur change. */
+.facts li > [data-tone]:not(.icon) {
+  font-family: inherit;
+}
+
 .icon {
   display: flex;
   flex: none;
