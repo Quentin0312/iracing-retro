@@ -177,7 +177,7 @@ Mon meilleur tour
 Mes moments, en grand
 ·
 MomentsFeed : une action à la fois, en boucle, filtres au-dessus (FilterMenu) ; seul sur sa page, il en prend toute la hauteur
-Saison
+Semaine
 Keller
 P6
 P5
