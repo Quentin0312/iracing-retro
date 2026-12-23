@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import shutil
 import statistics
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -20,9 +21,10 @@ from . import batch_state
 from .formats import ANALYSIS_SETTINGS, INDEX, IRACING_LAPS, is_filmed, needs_compression
 
 FORMAT = "iretro.analyses-view"
-VERSION = "1.3"   # 1.1 : running.step, l'étape réelle du lot ; 1.2 : running.stopping ; 1.3 : moving
+VERSION = "1.4"   # 1.1 : running.step, l'étape réelle du lot ; 1.2 : running.stopping ; 1.3 : moving ; 1.4 : history[].missed, races[].can_retry
 DEFAULT_DURATION_MIN = 35.0    # tant qu'aucune course n'a été analysée sur ce PC
 MAX_NIGHTS = 10                # nuits gardées dans l'historique
+START_GRACE = timedelta(minutes=15)   # le temps laissé à l'analyse de la nuit pour démarrer avant de la dire sautée
 SAMPLE_COURSES = 20            # courses mesurées pour estimer la place d'une course
 DATA_ONLY_MIN = 3.0            # une course déjà filmée et montée : seules les données sont refaites
 COMPRESSION_MIN = 4.0          # compression de la course entière, si elle reste à faire
@@ -42,9 +44,33 @@ def read_settings(root: Path) -> dict:
             "shutdown": bool(doc.get("shutdown", DEFAULT_SETTINGS["shutdown"]))}
 
 
-def write_settings(root: Path, settings: dict) -> dict:
-    ANALYSIS_SETTINGS.write(root / "lot", settings)
+def write_settings(root: Path, settings: dict, now: datetime | None = None) -> dict:
+    """Enregistre les réglages. `since` : depuis quand cette heure-là est programmée ; il ne bouge pas
+    quand seul « Éteindre le PC à la fin » change."""
+    old = read_settings(root)
+    same = all(old[k] == settings[k] for k in ("nightly", "time"))
+    since = scheduled_since(root) if same else None
+    since = since or (now or datetime.now())
+    ANALYSIS_SETTINGS.write(root / "lot", {**settings, "since": since.isoformat(timespec="seconds")})
     return read_settings(root)
+
+
+def restart_schedule(root: Path, now: datetime | None = None) -> None:
+    """L'historique repart de zéro (« Supprimer toutes les données ») : les nuits d'avant ne comptent plus."""
+    if ANALYSIS_SETTINGS.path(root / "lot").exists():
+        ANALYSIS_SETTINGS.write(root / "lot", {**read_settings(root), "since": (now or datetime.now()).isoformat(timespec="seconds")})
+
+
+def scheduled_since(root: Path) -> datetime | None:
+    """Depuis quand l'analyse de chaque nuit est programmée à cette heure ; à défaut (réglages d'avant
+    la 1.1), la date du fichier, écrit à chaque réglage."""
+    try:
+        doc = ANALYSIS_SETTINGS.read(root / "lot") or {}
+        if isinstance(doc.get("since"), str):
+            return datetime.fromisoformat(doc["since"])
+        return datetime.fromtimestamp(ANALYSIS_SETTINGS.path(root / "lot").stat().st_mtime)
+    except (OSError, ValueError):
+        return None
 
 
 # ---------------------------------------------------------------- petites fonctions pures
@@ -74,6 +100,25 @@ def next_run(now: datetime, at: str) -> datetime:
 def night_of(moment: datetime) -> str:
     """La nuit d'un instant : avant midi, c'est encore la nuit commencée la veille."""
     return (moment - timedelta(hours=12)).date().isoformat()
+
+
+def missed_nights(now: datetime, at: str, since: datetime, runs: list[tuple[datetime, datetime]],
+                  waiting: Callable[[datetime], bool]) -> list[str]:
+    """Les nuits où l'analyse prévue à `at` n'a pas démarré alors qu'une course attendait : le PC était
+    éteint ou en veille, et la tâche ne se rattrape pas (voir planification.task_xml). Une nuit sans
+    course en attente n'a rien manqué. Une analyse lancée à la main avant midi rattrape la nuit."""
+    missed = []
+    run = next_run(now, at) - timedelta(days=1)
+    for _ in range(MAX_NIGHTS):
+        if run < since:
+            break
+        night = night_of(run)
+        end = datetime.fromisoformat(night) + timedelta(hours=36)     # midi, le lendemain
+        done = any(start < end and last >= run for start, last in runs)
+        if now - run >= START_GRACE and not done and waiting(run):
+            missed.append(night)
+        run -= timedelta(days=1)
+    return missed
 
 
 def guess_track(stem: str, tracks: list[str]) -> str | None:
@@ -229,8 +274,30 @@ def build(root: Path, now: datetime | None = None, *, replays: list[tuple[str, f
         if status != "ready":
             race["reason"] = failure_reason(e)
             race["will_retry"] = batch_state.will_retry(e)
+            race["can_retry"] = name in stamps and e["statut"] == batch_state.ABANDONED   # sinon elle est dans la file
         nights.setdefault(night_of(datetime.fromisoformat(e["dernier_essai"])), []).append(race)
-    history = [{"night": n, "races": sorted(r, key=lambda x: str(x["date"]))} for n, r in sorted(nights.items(), reverse=True)[:MAX_NIGHTS]]
+    missed = set()
+    since = scheduled_since(root) if settings["nightly"] else None
+    runs = batch_state.runs(root / "lot")
+    if since is not None:
+        def waiting_at(run: datetime) -> bool:
+            """Une course, déjà courue, attendait à cette heure. Seul son dernier essai est connu : s'il
+            est d'après, elle n'attendait à coup sûr que si aucun lot n'avait tourné depuis la course
+            (sinon elle a pu être finie ou abandonnée avant, puis relancée à la main)."""
+            for name, mtime in stamps.items():
+                if mtime > run.timestamp():
+                    continue
+                last_try = str(state["replays"].get(name, {}).get("dernier_essai") or "")
+                if last_try <= run.isoformat():
+                    if name in picked:
+                        return True
+                elif not any(mtime <= start.timestamp() < run.timestamp() for start, _ in runs):
+                    return True
+            return False
+        missed = set(missed_nights(now, settings["time"], since, runs, waiting_at))
+    for night in missed:
+        nights.setdefault(night, [])
+    history = [{"night": n, "missed": n in missed, "races": sorted(r, key=lambda x: str(x["date"]))} for n, r in sorted(nights.items(), reverse=True)[:MAX_NIGHTS]]
 
     free_gb = round(free / 1e9, 1)
     return {"format": FORMAT, "version": VERSION, "generated_at": now.isoformat(timespec="seconds"), "can_run": can_run and not moving,

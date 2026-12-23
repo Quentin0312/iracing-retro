@@ -14,6 +14,7 @@ const RULES = [
   { test: /fontSize\s*[:=]/, only: /\.tsx$/, message: 'taille de texte dans le code : passer par un composant ou une classe CSS' },
   { test: /font-family:(?!\s*var\()[^;]+;/, only: /\.css$/, message: 'police en dur : utiliser var(--font-sans) ou var(--font-mono)' },
   { test: /\b(color|background|fill|stroke)\s*:\s*['"](?!var\(|none|transparent|currentColor)/, only: /\.tsx$/, message: 'couleur dans le code : passer par un jeton' },
+  { test: /name="info"/, only: /(?<!InfoTip)\.tsx$/, message: "icône d'aide sans aide au survol : utiliser InfoTip, ou retirer l'icône" },
 ];
 
 async function* walk(dir) {

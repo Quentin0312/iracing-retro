@@ -138,8 +138,9 @@ redescend pas).
 
 **Dans l'appli** (`app/electron/updates.ts`, electron-updater, releases lues sans jeton) :
 
-- elle cherche une nouvelle version au démarrage puis toutes les 4 h, et la télécharge en
-  arrière-plan (seulement les morceaux changés, grâce au `.blockmap`) ; une fois une version prête,
+- elle cherche une nouvelle version au démarrage, toutes les 4 h et quand la fenêtre revient au premier
+  plan (10 min au moins entre deux recherches, 1 min après un échec), et la télécharge en
+  arrière-plan, son avancement ou son échec montré à la place du bouton (seulement les morceaux changés, grâce au `.blockmap`) ; une fois une version prête,
   elle ne cherche plus jusqu'à son installation (un nouveau téléchargement effacerait l'installateur
   prêt) : la suivante est proposée après le redémarrage ;
 - elle **ne l'installe que sur demande** (`autoInstallOnAppQuit: false`) : l'interface lit l'état

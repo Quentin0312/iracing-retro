@@ -96,6 +96,9 @@ def task_xml(heure: str, options: list[str], *, user: str | None = None, workdir
     sub(principal, "LogonType", "InteractiveToken")   # seulement session ouverte : l'appli iRacing a besoin de l'écran
     sub(principal, "RunLevel", "LeastPrivilege")
     settings = sub(task, "Settings")
+    # StartWhenAvailable reste à false : la tâche manquée partirait dès le réveil du PC, donc quand
+    # Quentin s'installe pour courir (iRacing s'ouvrirait, puis le PC s'éteindrait). La nuit sautée est
+    # dite dans l'historique (analyses_view.missed_nights) et la course reste dans « À analyser ».
     for tag, value in (("MultipleInstancesPolicy", "IgnoreNew"), ("DisallowStartIfOnBatteries", "true"),
                        ("StopIfGoingOnBatteries", "true"), ("AllowHardTerminate", "true"),
                        ("StartWhenAvailable", "false"), ("AllowStartOnDemand", "true"), ("Enabled", "true"),

@@ -9,7 +9,7 @@ import { contextBand, cornerTone, exclusionReason, steadyLaps, winnerComparison 
 const race = JSON.parse(raceJson) as RaceViewDoc;
 
 describe('mes tours sur cette course', () => {
-  it('ne garde pour la régularité que les tours propres selon iRacing', () => {
+  it('ne garde pour la régularité que les tours propres', () => {
     // Le tour 4 a une sortie notée par iRacing (invisible dans le replay) ; l'attaque probable du tour 2
     // ne retire plus le « propre ».
     expect(steadyLaps(race.laps).map((lap) => lap.n)).toEqual([2, 3, 6]);
@@ -109,7 +109,7 @@ describe('mon chrono face au vainqueur', () => {
     const { points } = winnerComparison(pitRace).me;
     expect(points.filter((p) => p.tone === 'loss').map((p) => [p.x, p.note])).toEqual([
       [6, 'pas propre : sortie de piste'],
-      [7, 'pas propre : incident noté par iRacing'],
+      [7, 'pas propre : incident'],
     ]);
     // Le losange d'une erreur le dit déjà : pas de deuxième signe, le survol garde la raison.
     expect(comparison.me.points.find((p) => p.x === 5)).toMatchObject({ note: 'pas propre : incident' });
