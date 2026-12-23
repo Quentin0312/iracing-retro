@@ -372,8 +372,8 @@ for (const [name, files] of [
     // Ni l'entre-deux, ni la suite du fichier (quelques images de marge, le temps que le saut se fasse).
     expect(shown.filter((t) => t < 370.9 || (t > 373.3 && t < 375.9) || t > 380.3)).toEqual([]);
     await page.getByRole('button', { name: 'Lecture', exact: true }).click();
-    await expect.poll(() => session(page)).toBeLessThan(373);
-    expect(await session(page)).toBeGreaterThan(370.9);
+    // Le temps que le premier fichier se recharge, la vidéo est à 0 : elle n'a rien montré.
+    await expect.poll(async () => { const t = await session(page); return t > 370.9 && t < 373; }).toBe(true);
     expect(await paused(page)).toBe(false);
   });
 

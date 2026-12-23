@@ -84,6 +84,13 @@
   filter: drop-shadow(0 0 2px var(--color-overlay)) drop-shadow(0 0 1px var(--color-overlay));
 }
 
+/* Le nombre a son fond : la courbe qui passe derrière ne le barre pas (« −2 »). */
+.count {
+  padding: 1px 3px;
+  border-radius: var(--radius-sm);
+  background: var(--color-overlay);
+}
+
 .mark:hover {
   z-index: 1;
   transform: scale(1.25);

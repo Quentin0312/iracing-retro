@@ -75,6 +75,9 @@ describe('moments', () => {
     expect(momentKind({ kind: 'overtake', counted: false, my_reaction: 'reaction' })).toBe('overtake');
     // Réaction impossible à mesurer : dite comme une esquive, comme l'incident évité (écart N°20).
     expect(momentKind({ kind: 'overtake', counted: false, my_reaction: null })).toBe('overtake');
+    // Une esquive qui me coûte une place au passage : rien de vert (P10 à P11).
+    expect(momentKind({ kind: 'overtake', counted: false, my_reaction: 'reaction', position_before: 10, position_after: 11 })).toBe('other');
+    expect(momentKind({ kind: 'overtake', counted: false, my_reaction: 'reaction', position_before: 8, position_after: 7 })).toBe('overtake');
     // Avec un contact, ce n'est pas une esquive (l'incident est le mien) : rien de vert.
     expect(momentKind({ kind: 'overtake', counted: false, my_reaction: 'contact' })).toBe('passed');
   });

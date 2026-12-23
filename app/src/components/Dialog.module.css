@@ -16,8 +16,9 @@
 
 .dialog[data-size='lg'] {
   /* La vidéo garde sa forme et les commandes restent visibles, quelle que soit la fenêtre. */
-  --player-around: 190px;
-  width: min(1200px, calc(100vw - 2 * var(--space-6)));
+  --player-around: 208px;
+  /* Aussi large que la vidéo peut l'être dans cette hauteur : ni bords noirs, ni place perdue. */
+  width: min(calc((100vh - var(--player-around)) * 16 / 9 + 2 * var(--space-4) + 2px), calc(100vw - 2 * var(--space-6)));
 }
 
 .dialog::backdrop {

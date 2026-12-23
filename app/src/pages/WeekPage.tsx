@@ -45,6 +45,7 @@ import {
   cornerTone,
   momentSegment,
   momentTitle,
+  overtakeMark,
   overtakeTitle,
   passageLabel,
   passagesOf,
@@ -217,8 +218,7 @@ function WeekContent({
         id: o.id,
         x: o.carte.x,
         y: o.carte.y,
-        shape: o.gagne ? 'up' : 'down',
-        tone: o.gagne ? 'gain' : 'loss',
+        ...overtakeMark(o),
         description: [title, when(o.date)].filter(Boolean).join(', '),
         ...(video ? { onSelect: () => open(title, video, when(o.date), { side: 'map', id: o.id }) } : {}),
       };
@@ -263,7 +263,7 @@ function WeekContent({
             id: 'passages',
             label: 'Mes passages',
             place: 'side',
-            content: <PassageList rows={passageRows.map((row) => ({ ...row, selected: row.id === from.id }))} label="Mes passages" />,
+            content: <PassageList rows={passageRows.map((row) => ({ ...row, selected: row.id === from.id }))} bars={false} label="Mes passages" />,
           },
         ]
       : view.map

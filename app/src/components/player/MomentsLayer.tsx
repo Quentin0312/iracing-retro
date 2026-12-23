@@ -91,7 +91,7 @@ const Band = memo(function Band({ layout, laps, width, onHover }: { layout: Band
             {...hover(mark.members.map((m) => m.label).join(' ; '))}
           >
             <MomentShape kind={mark.kind} />
-            {mark.members.length > 1 && mark.members.length}
+            {mark.members.length > 1 && <span className={styles.count}>{mark.members.length}</span>}
           </button>
         );
       })}

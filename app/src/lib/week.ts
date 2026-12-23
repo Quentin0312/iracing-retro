@@ -4,7 +4,7 @@ import type { ChartXRow } from '@/components/Chart';
 import { formatPercent, gapToneFrom } from '@/lib/format';
 import type { WeekViewDoc } from '@/formats/generated';
 import type { SemaineDoc } from '@/formats/generated';
-import type { Tone } from '@/design/tones';
+import type { MarkTone, Tone } from '@/design/tones';
 import { formatDateTime } from '@/lib/format';
 import { SAME_GAP_S } from '@/lib/raceLaps';
 import type { VideoSegment } from '@/lib/player/playlist';
@@ -159,6 +159,19 @@ export function overtakeTitle(
   const facts = { opponent: o.adversaire ?? null, position_before: o.position_avant ?? null, position_after: o.position_apres ?? null, tags: [] };
   const kind = o.gagne && o.avoided_incident ? 'avoidance' : o.gagne ? 'overtake' : 'overtaken';
   return withLap(momentLabel({ ...facts, kind }), o.tour);
+}
+
+/**
+ * Son repère sur la carte, comme dans Une course : une esquive sans place gagnée au bout du compte (P10 à P11)
+ * n'est pas un triangle vert, c'est le losange gris d'un moment rare.
+ */
+export function overtakeMark(o: Pick<WeekOvertake, 'gagne' | 'position_avant' | 'position_apres' | 'avoided_incident'>): {
+  shape: 'up' | 'down' | 'diamond';
+  tone: MarkTone;
+} {
+  if (!o.gagne) return { shape: 'down', tone: 'loss' };
+  const noPlace = o.avoided_incident && o.position_avant != null && o.position_apres != null && o.position_apres >= o.position_avant;
+  return noPlace ? { shape: 'diamond', tone: 'muted' } : { shape: 'up', tone: 'gain' };
 }
 
 type RaceWeather = NonNullable<WeekViewDoc['weather'][string]>;

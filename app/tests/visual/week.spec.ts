@@ -216,6 +216,8 @@ test('dans le lecteur, la carte reste à droite : l’élément ouvert ressort, 
   const map = dialog.getByRole('img', { name: /^Carte de la semaine/ });
   const opened = map.locator('g[role="button"][aria-pressed="true"]');
   await expect(opened).toHaveAttribute('aria-label', /^Je dépasse Simon Fowler/);
+  // La vidéo prend la place qu'elle peut, commandes comprises : rien à faire défiler.
+  expect(await dialog.evaluate((d) => d.scrollHeight - d.clientHeight)).toBeLessThanOrEqual(0);
   expect(await layoutProblems(page)).toEqual([]);
   const video = dialog.locator('video');
   const before = await video.getAttribute('src');
@@ -246,6 +248,12 @@ test('dans le lecteur, mes passages restent à droite et s’enchaînent sans fe
   const opened = list.locator('li[aria-current="true"]');
   await expect(opened).toHaveCount(1);
   await expect(opened).toBeInViewport();
+  // Aucune ligne coupée en haut ni en bas de la liste.
+  const cut = () => list.evaluate((ul) => {
+    const box = ul.getBoundingClientRect();
+    return [...ul.children].map((li) => li.getBoundingClientRect()).filter((r) => (r.top < box.top - 1 && r.bottom > box.top + 5) || (r.bottom > box.bottom + 1 && r.top < box.bottom - 5)).length;
+  });
+  await expect.poll(cut).toBe(0);
   const first = await opened.innerText();
   expect(await layoutProblems(page)).toEqual([]);
   await list.getByRole('button').nth(11).click();

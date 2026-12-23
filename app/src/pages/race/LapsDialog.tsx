@@ -15,10 +15,10 @@ export function LapsDialog({ race, onPlay, onClose }: { race: RaceViewDoc; onPla
   const momentsOf = (lap: RaceLap) =>
     standaloneMoments(race.moments)
       .filter((m) => momentKind(m) !== 'battle' && happensInLap(lap, m))
-      .flatMap((m) => {
-        const moment = named.get(m.id);
-        return moment ? [{ id: m.id, kind: moment.kind, label: moment.title }] : [];
-      });
+      .flatMap((m) => named.get(m.id) ?? [])
+      // Dans l'ordre où je les vis ; le départ dure, mais il vient avant les dépassements qu'il contient.
+      .sort((a, b) => Number(b.kind === 'start') - Number(a.kind === 'start') || a.at - b.at)
+      .map(({ id, kind, title }) => ({ id, kind, label: title }));
   const columns: Column<RaceLap>[] = [
     { id: 'n', header: 'Tour', numeric: true, cell: (lap) => formatNumber(lap.n) },
     {

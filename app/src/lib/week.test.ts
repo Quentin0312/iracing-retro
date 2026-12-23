@@ -7,6 +7,7 @@ import {
   mistakeTitle,
   momentSegment,
   momentTitle,
+  overtakeMark,
   overtakeTitle,
   passageLabel,
   pickVideo,
@@ -149,5 +150,14 @@ describe('repères de la carte : dépassements et erreurs', () => {
   it('un bilan sans erreurs relevées garde tous les dépassements placés', () => {
     const old = { depassements: { liste: [overtake('a/e5', 'a', false, 493)] }, mistakes: null } as unknown as SemaineDoc;
     expect(mapEvents(old)).toEqual({ overtakes: [expect.objectContaining({ id: 'a/e5' })], mistakes: [] });
+  });
+});
+
+describe('repère d’un dépassement sur la carte', () => {
+  it('ne montre jamais une place gagnée quand il n’y en a pas', () => {
+    expect(overtakeMark({ gagne: true, position_avant: 6, position_apres: 5 })).toEqual({ shape: 'up', tone: 'gain' });
+    expect(overtakeMark({ gagne: false, position_avant: 5, position_apres: 6 })).toEqual({ shape: 'down', tone: 'loss' });
+    expect(overtakeMark({ gagne: true, position_avant: 8, position_apres: 7, avoided_incident: true })).toEqual({ shape: 'up', tone: 'gain' });
+    expect(overtakeMark({ gagne: true, position_avant: 10, position_apres: 11, avoided_incident: true })).toEqual({ shape: 'diamond', tone: 'muted' });
   });
 });

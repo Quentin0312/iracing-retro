@@ -48,12 +48,13 @@ function avoided(moment: MomentFacts): boolean {
 /**
  * Catégorie d'un moment. Une esquive qui me fait gagner une place (l'incident évité, avec la voiture
  * passée pendant son incident) est un triangle vert, comme sur la carte de La semaine : la place est
- * gagnée par ma réaction. Sans place gagnée, l'incident évité reste un moment rare (`other`).
+ * gagnée par ma réaction. Sans place gagnée, ou s'il m'en coûte une au passage, l'esquive reste un moment
+ * rare (`other`) : jamais un triangle vert sur une courbe qui descend.
  */
 export function momentKind(moment: MomentFacts & Partial<Pick<RaceMoment, 'position_before' | 'position_after'>>): MomentKind {
-  if (avoided(moment)) return 'overtake';
-  if (passedInTrouble(moment)) return 'passed';
   const { position_before: before, position_after: after } = moment;
+  if (avoided(moment)) return before != null && after != null && after >= before ? 'other' : 'overtake';
+  if (passedInTrouble(moment)) return 'passed';
   if (moment.kind === 'avoidance') return before != null && after != null && after < before ? 'overtake' : 'other';
   return KIND_BY_EVENT[moment.kind] ?? 'other';
 }

@@ -6,8 +6,11 @@
   margin: calc(-1 * var(--space-1));
   padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
   list-style: none;
-  max-height: 22rem;
+  /* Neuf lignes entières : aucune n'est coupée en bas, au repos comme après un défilement. */
+  max-height: calc(9 * 32px + 8 * var(--space-2) + 2 * var(--space-1));
   overflow-y: auto;
+  scroll-padding: var(--space-1);
+  scroll-snap-type: y proximity;
 }
 
 .row {
@@ -15,6 +18,12 @@
   grid-template-columns: minmax(190px, 1.3fr) minmax(48px, 1fr) 64px 32px;
   align-items: center;
   gap: var(--space-3);
+  min-height: 32px;
+  scroll-snap-align: start;
+}
+
+.list[data-bars='false'] .row {
+  grid-template-columns: minmax(0, 1fr) 64px 32px;
 }
 
 .row[aria-current='true'] {
