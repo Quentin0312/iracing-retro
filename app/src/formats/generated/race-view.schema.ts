@@ -260,6 +260,10 @@ export interface RaceViewDoc {
      */
     my_mean_lap_s: number | null;
     /**
+     * mon tour théorique, mes meilleurs secteurs réunis (course.json) ; null s'ils viennent tous du même tour (3.2)
+     */
+    my_theoretical_lap_s: number | null;
+    /**
      * j'ai gagné dans ma classe ; null : classement à l'arrivée inconnu
      */
     won: boolean | null;

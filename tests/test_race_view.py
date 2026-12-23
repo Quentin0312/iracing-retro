@@ -154,7 +154,15 @@ def test_vainqueur_et_meilleurs_tours(view):
     w = view["winner"]
     assert w["name"] == "Luka Novak" and len(w["laps"]) >= 6 and w["mean_lap_s"] < view["field"]["my_mean_lap_s"]
     assert view["field"]["my_best_rank"] == 6 and view["field"]["cars"] == 12
+    assert view["field"]["my_theoretical_lap_s"] == pytest.approx(31.343 + 39.972 + 33.356)   # mes meilleurs secteurs
     assert view["field"]["won"] is False
+
+
+def test_tour_theorique_tu_si_tous_mes_meilleurs_secteurs_sont_du_meme_tour():
+    car = {"resume": {"tour_theorique_s": 104.5}}
+    assert race_view.theoretical_lap(car, [{"best_sectors": [True, False]}, {"best_sectors": [False, True]}]) == 104.5
+    assert race_view.theoretical_lap(car, [{"best_sectors": []}, {"best_sectors": [True, True]}]) is None
+    assert race_view.theoretical_lap({}, []) is None
 
 
 def test_classement_inconnu_ne_dit_pas_que_j_ai_gagne(tmp_path, root):
