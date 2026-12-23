@@ -105,23 +105,23 @@ export function mainMistake(lap: RaceLap, moments: readonly RaceMoment[]): RaceM
     .reduce<RaceMoment | null>((worst, m) => (worst === null || heavier(m, worst) > 0 ? m : worst), null);
 }
 
-type LabelFacts = MomentFacts & Pick<RaceMoment, 'opponent' | 'position_before' | 'position_after' | 'tags'>;
-
 /**
- * Les places d'un moment, quand elles ont changé (« P3 à P2 »). Rien si elles contredisent l'action : elles sont
- * relevées avant et après, et une place gagnée puis reperdue aussitôt donnerait « Je dépasse Keller, P10 à P12 ».
+ * La place avant et après un moment, à écrire à côté de lui ; `null` si elle n'a pas changé, ou si elle contredit
+ * l'action : un dépassement repris aussitôt se lirait « Je dépasse Keller, P10 à P12 ».
  */
-function placesText(moment: LabelFacts): string {
-  const { kind, position_before: before, position_after: after } = moment;
-  if (before == null || after == null || before === after) return '';
-  if ((kind === 'overtake' && after > before && !avoided(moment)) || (kind === 'overtaken' && after < before)) return '';
-  return `, ${formatPosition(before)} à ${formatPosition(after)}`;
+export function shownPlaces({ kind, position_before: before, position_after: after }: Pick<RaceMoment, 'kind' | 'position_before' | 'position_after'>): { before: number; after: number } | null {
+  if (before == null || after == null || before === after) return null;
+  if ((kind === 'overtake' && after > before) || (kind === 'overtaken' && after < before)) return null;
+  return { before, after };
 }
+
+type LabelFacts = MomentFacts & Pick<RaceMoment, 'opponent' | 'position_before' | 'position_after' | 'tags'>;
 
 /** Libellé court d'un moment, comme le dirait le pilote (« Je dépasse Søren Holm, P3 à P2 »). */
 export function momentLabel(moment: LabelFacts): string {
   const who = moment.opponent ?? 'un pilote';
-  const positions = placesText(moment);
+  const places = shownPlaces(moment);
+  const positions = places ? `, ${formatPosition(places.before)} à ${formatPosition(places.after)}` : '';
   const tags = new Set(moment.tags);
   if (avoided(moment)) return `${moment.opponent ? `J’évite l’incident de ${moment.opponent}` : 'Incident évité'}${positions}`;
   if (passedInTrouble(moment)) return `Je passe ${who}, en difficulté${positions}`;
