@@ -94,11 +94,6 @@
   background: var(--color-surface-hover);
 }
 
-.star[data-variant='bare'] {
-  border: 0;
-  background: var(--color-video-panel);
-}
-
 .selectLabel {
   display: flex;
   flex-direction: column;

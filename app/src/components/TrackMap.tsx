@@ -1,14 +1,17 @@
 // Carte du circuit : le tracé reconstitué (circuit.json) et la place de chaque voiture à un instant.
 // Le nord est en haut, comme sur une carte ; ma voiture est la plus visible.
-import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import type { MarkTone, Tone } from '@/design/tones';
 import { cornerNumber } from '@/lib/corners';
 import { formatWindTo } from '@/lib/format';
-import { BADGE_GAP, CORNER_BADGE_RADIUS, LABEL_PAD, labelWidth, MARK_HIT_RADIUS, placeLabels, spreadMarks } from '@/lib/labelLayout';
+import { BADGE_GAP, CORNER_BADGE_RADIUS, LABEL_PAD, labelWidth, placeLabels, spreadMarks } from '@/lib/labelLayout';
 import { mapPointAt } from '@/lib/race';
 import { windField } from '@/lib/wind';
 import styles from './TrackMap.module.css';
 
+const ARROW_HEAD = 0.035; // demi-longueur de la flèche du sens, en part de la taille du circuit
+const MARK_RADIUS = 7; // un repère, avec son liseré
+const SELECTED_RADIUS = 10; // l'anneau du repère ouvert, toujours le même
 const MIN_PLOT_PX = 120; // place laissée au tracé quand la carte est trop étroite pour ses bulles
 
 export interface TrackMapCar {
@@ -25,8 +28,8 @@ export interface TrackMapCorner {
   id: string;
   /** Avancement de l'apex sur le tour, de 0 à 1. */
   progress: number;
-  /** La valeur de la bulle, déjà écrite (« +0,38 s »). */
-  value: string;
+  /** La valeur de la bulle, déjà écrite (« +0,38 s ») ; sans elle, le numéro seul situe le virage. */
+  value?: string;
   /** Vert : plus rapide ; rouge : plus lent ; neutre : pareil. */
   tone: Tone;
   /** Phrase complète, au survol et pour les lecteurs d'écran. */
@@ -53,6 +56,8 @@ export interface TrackMapMark {
   tone: MarkTone;
   /** Phrase complète, au survol et pour les lecteurs d'écran (« Je dépasse Keller, tour 6 »). */
   description: string;
+  /** Le repère dont la vidéo est ouverte : cerclé de clair. */
+  selected?: boolean;
   /** Rend le repère cliquable (ouvre la vidéo du moment). */
   onSelect?: () => void;
 }
@@ -69,13 +74,62 @@ export interface TrackMapProps {
   sectors?: readonly number[];
   /** Description pour les lecteurs d'écran (« Carte du circuit, ma voiture en P3 »). */
   label: string;
-  /** `large` : la carte occupe une carte de la page à elle seule (La semaine), plus haute que la carte d'appoint. */
-  size?: 'default' | 'large';
+  /**
+   * `large` : la carte occupe une carte de la page à elle seule (La semaine), plus haute que la carte d'appoint ;
+   * `overlay` : posée sur une vidéo, elle suit la taille de l'image.
+   */
+  size?: 'default' | 'large' | 'overlay';
   /** D'où vient le vent, en degrés depuis le nord : des flèches traversent la carte dans le sens où il souffle. */
   windFromDeg?: number;
 }
 
-export function TrackMap({ points, cars = [], corners = [], marks = [], sectors = [], label, size = 'default', windFromDeg }: TrackMapProps) {
+// Des listes vides toujours les mêmes : le tracé ne se recalcule pas à chaque rendu.
+const NO_CARS: readonly TrackMapCar[] = [];
+const NO_CORNERS: readonly TrackMapCorner[] = [];
+const NO_MARKS: readonly TrackMapMark[] = [];
+const NO_SECTORS: readonly number[] = [];
+
+/** Un élément de la carte qui se clique, comme un bouton. */
+const pressable = (onSelect: () => void) => ({
+  role: 'button',
+  tabIndex: 0,
+  onClick: onSelect,
+  // La souris n'y laisse pas le focus : sur une vidéo, l'espace met ensuite en pause au lieu de recliquer.
+  onMouseDown: (event: MouseEvent) => event.preventDefault(),
+  onKeyDown: (event: KeyboardEvent) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    onSelect();
+  },
+});
+
+/**
+ * Le sens de la course : une flèche à côté de la piste, juste après la ligne de départ, du côté extérieur.
+ * Si un repère la couvre là, elle avance le long de la piste ou change de côté ; sans place libre, la plus dégagée.
+ * `clearance` : la place libre autour d'un point de la carte, négative quand un repère le couvre.
+ */
+function directionArrow(points: TrackMapProps['points'], size: number, center: { x: number; y: number }, clearance: (at: { x: number; y: number }) => number) {
+  const head = size * ARROW_HEAD;
+  const away = size * 0.06;
+  const spots = [0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08].flatMap((progress) => {
+    const f = mapPointAt(points, progress) ?? { x: 0, y: 0 };
+    const g = mapPointAt(points, progress + 0.006) ?? { x: 1, y: 0 };
+    const length = Math.hypot(g.x - f.x, g.y - f.y) || 1;
+    const ux = (g.x - f.x) / length;
+    const uy = -(g.y - f.y) / length;
+    const outward = -uy * (f.x - center.x) + ux * (-f.y - center.y) >= 0 ? 1 : -1;
+    return [outward, -outward].map((side) => ({ x: f.x - uy * side * away, y: -f.y + ux * side * away, ux, uy }));
+  });
+  const [first = { x: 0, y: 0, ux: 1, uy: 0 }, ...others] = spots;
+  // L'autre côté de la piste peut tomber sur un autre morceau du tracé : jamais dessus.
+  const offTrack = others.filter((spot) => points.every((p) => Math.hypot((p[1] ?? 0) - spot.x, -(p[2] ?? 0) - spot.y) > away * 0.8));
+  const candidates = [first, ...offTrack];
+  const { x, y, ux, uy } = candidates.find((spot) => clearance(spot) >= 0) ?? candidates.reduce((a, b) => (clearance(b) > clearance(a) ? b : a));
+  const at = (along: number, across: number) => `${(x + ux * head * along - uy * head * across).toFixed(1)} ${(y + uy * head * along + ux * head * across).toFixed(1)}`;
+  return { x, y, path: `M${at(-1, 0)}L${at(1, 0)}M${at(0.2, 0.7)}L${at(1, 0)}L${at(0.2, -0.7)}` };
+}
+
+export function TrackMap({ points, cars = NO_CARS, corners = NO_CORNERS, marks = NO_MARKS, sectors = NO_SECTORS, label, size = 'default', windFromDeg }: TrackMapProps) {
   const gradientId = useId();
   // Mètres de carte par pixel d'écran, mesurés : les textes (secteurs, virages) gardent la taille de
   // texte de l'appli quelle que soit la taille du circuit ou de la carte.
@@ -83,6 +137,8 @@ export function TrackMap({ points, cars = [], corners = [], marks = [], sectors 
   // Largeur de la carte à l'écran et sa hauteur maximale (CSS) : elles ne dépendent pas de la vue,
   // donc la mesure ne boucle jamais.
   const [box, setBox] = useState<{ width: number; maxHeight: number } | null>(null);
+  // Marge des noms de secteur, en part de la taille du circuit ; au plus juste quand la carte cache la vidéo.
+  const sectorMargin = size === 'overlay' ? 0.05 : 0.1;
   const frame = useMemo(() => {
     const xs = points.map((p) => p[1] ?? 0);
     const ys = points.map((p) => -(p[2] ?? 0)); // y vers le nord : vers le haut de l'écran
@@ -101,20 +157,6 @@ export function TrackMap({ points, cars = [], corners = [], marks = [], sectors 
     const norm = Math.hypot(dx, dy) || 1;
     const half = size * 0.025;
     const start = { x1: a.x - (dy / norm) * half, y1: -a.y + (dx / norm) * half, x2: a.x + (dy / norm) * half, y2: -a.y - (dx / norm) * half };
-    // Le sens de la course : une flèche posée à côté de la piste, juste après la ligne de départ,
-    // du côté extérieur pour ne pas se mêler aux repères.
-    const f = mapPointAt(points, 0.02) ?? a;
-    const g = mapPointAt(points, 0.026) ?? b;
-    const ax = g.x - f.x;
-    const ay = -(g.y - f.y);
-    const an = Math.hypot(ax, ay) || 1;
-    const ux = ax / an;
-    const uy = ay / an;
-    const outward = (-uy) * (f.x - (minX + maxX) / 2) + ux * (-f.y - (minY + maxY) / 2) >= 0 ? 1 : -1;
-    const ox = f.x + -uy * outward * size * 0.06;
-    const oy = -f.y + ux * outward * size * 0.06;
-    const head = size * 0.035;
-    const arrow = `M${(ox - ux * head).toFixed(1)} ${(oy - uy * head).toFixed(1)}L${(ox + ux * head).toFixed(1)} ${(oy + uy * head).toFixed(1)}M${(ox + ux * head * 0.2 - uy * head * 0.7).toFixed(1)} ${(oy + uy * head * 0.2 + ux * head * 0.7).toFixed(1)}L${(ox + ux * head).toFixed(1)} ${(oy + uy * head).toFixed(1)}L${(ox + ux * head * 0.2 + uy * head * 0.7).toFixed(1)} ${(oy + uy * head * 0.2 - ux * head * 0.7).toFixed(1)}`;
     // Secteurs : un morceau de tracé par secteur, et son nom posé à l'extérieur, au milieu du secteur.
     const cx = (minX + maxX) / 2;
     const cy = (minY + maxY) / 2;
@@ -135,19 +177,20 @@ export function TrackMap({ points, cars = [], corners = [], marks = [], sectors 
       return { d, label: `S${i + 1}`, x: mid.x + (vx / len) * out, y: -mid.y + (vy / len) * out };
     });
     // Une unité de texte (px de l'appli) en mètres de la carte. Avec les bulles des virages, la marge
-    // en dépend elle-même (84 × 46 unités de chaque côté) : l'échelle se calcule d'un coup, sans
+    // en dépend elle-même (84 × 46 unités de chaque côté, moins pour des numéros seuls) : l'échelle se calcule d'un coup, sans
     // mesurer la vue qu'elle produit. W0 + 2·84·m = m·largeur, donc m = W0 / (largeur − 168), et de
     // même en hauteur quand la carte atteint sa hauteur maximale.
-    const fixed = parts.length > 0 ? size * 0.1 : 0; // marge des noms de secteur, fixe
+    const [labelX, labelY] = corners.some((c) => c.value !== undefined) ? [84, 46] : [28, 28];
+    const fixed = parts.length > 0 ? size * sectorMargin : 0; // marge des noms de secteur, fixe
     const solve = (span: number, pixels: number, margin: number) => span / Math.max(pixels - 2 * margin, MIN_PLOT_PX);
     const textScale = box
       ? corners.length > 0 && parts.length === 0
-        ? Math.max(solve(maxX - minX + 2 * pad, box.width, 84), solve(maxY - minY + 2 * pad, box.maxHeight, 46))
+        ? Math.max(solve(maxX - minX + 2 * pad, box.width, labelX), solve(maxY - minY + 2 * pad, box.maxHeight, labelY))
         : Math.max((maxX - minX + 2 * (pad + fixed)) / box.width, (maxY - minY + 2 * (pad + fixed)) / box.maxHeight)
       : size * 0.0035;
     // Marge pour les noms de secteur, ou pour les bulles des virages (plus larges que hautes).
-    const extraX = parts.length > 0 ? size * 0.1 : corners.length > 0 ? textScale * 84 : 0;
-    const extraY = parts.length > 0 ? size * 0.1 : corners.length > 0 ? textScale * 46 : 0;
+    const extraX = parts.length > 0 ? fixed : corners.length > 0 ? textScale * labelX : 0;
+    const extraY = parts.length > 0 ? fixed : corners.length > 0 ? textScale * labelY : 0;
     // Ce qui est posé sur la piste, en pixels de l'appli (le tracé est en mètres) : les repères
     // cliquables d'abord, écartés s'ils tombent au même endroit ; puis les libellés des virages,
     // posés là où ils ne recouvrent ni la piste, ni un repère, ni un autre libellé.
@@ -158,12 +201,16 @@ export function TrackMap({ points, cars = [], corners = [], marks = [], sectors 
       marks.map((m) => ({ ...m, x: toPx(m.x), y: toPx(-m.y) })),
       { track: trackPx, trackHalfWidth },
     );
-    const arrowPx = { x: toPx(ox), y: toPx(oy), r: toPx(head) + 4 };
+    const headPx = toPx(size * ARROW_HEAD);
+    const direction = directionArrow(points, size, { x: (minX + maxX) / 2, y: (minY + maxY) / 2 }, ({ x, y }) =>
+      Math.min(...spread.map((m) => Math.hypot(m.x - toPx(x), m.y - toPx(y)) - MARK_RADIUS - headPx)),
+    );
+    const arrowPx = { x: toPx(direction.x), y: toPx(direction.y), r: headPx + 4 };
     const startPx = { x: toPx(a.x), y: toPx(-a.y), r: toPx(half) + 2 };
     const labels = placeLabels({
       track: trackPx,
       trackHalfWidth,
-      obstacles: [...spread.map((m) => ({ x: m.x, y: m.y, r: MARK_HIT_RADIUS })), arrowPx, startPx],
+      obstacles: [...spread.map((m) => ({ x: m.x, y: m.y, r: m.hitRadius })), arrowPx, startPx],
       bounds: {
         minX: toPx(minX - pad - extraX),
         minY: toPx(minY - pad - extraY),
@@ -203,24 +250,27 @@ export function TrackMap({ points, cars = [], corners = [], marks = [], sectors 
         .join('');
       return [{ id: corner.id, d, alt: rank % 2 === 1, selected: corner.selected ?? false, onSelect: corner.onSelect, description: corner.description }];
     });
+    const width = maxX - minX + 2 * (pad + extraX);
+    const height = maxY - minY + 2 * (pad + extraY);
     return {
       zones,
-      viewBox: `${minX - pad - extraX} ${minY - pad - extraY} ${maxX - minX + 2 * (pad + extraX)} ${maxY - minY + 2 * (pad + extraY)}`,
+      viewBox: `${minX - pad - extraX} ${minY - pad - extraY} ${width} ${height}`,
+      ratio: width / height,
       size,
       path,
       start,
-      arrow,
+      arrow: direction.path,
       parts,
       cornerLabels,
       spread,
       textScale,
       // Ce que les flèches du vent contournent : la flèche du sens de la course et les noms de secteur.
       windObstacles: [
-        { x: ox, y: oy, r: head + 4 * textScale },
+        { x: direction.x, y: direction.y, r: size * ARROW_HEAD + 4 * textScale },
         ...parts.map((part) => ({ x: part.x, y: part.y, r: 12 * textScale, tipOnly: true })),
       ],
     };
-  }, [points, sectors, corners, marks, box]);
+  }, [points, sectors, corners, marks, box, sectorMargin]);
 
   const wind = useMemo(() => (windFromDeg === undefined ? null : windField(points, windFromDeg, frame.textScale, frame.windObstacles)), [points, windFromDeg, frame.textScale, frame.windObstacles]);
 
@@ -244,7 +294,7 @@ export function TrackMap({ points, cars = [], corners = [], marks = [], sectors 
   const ordered = [...cars].sort((a, b) => Number(a.me ?? false) - Number(b.me ?? false));
   const r = frame.size * 0.014;
   return (
-    <svg ref={svgRef} className={styles.map} data-size={size} viewBox={frame.viewBox} role="img" aria-label={label}>
+    <svg ref={svgRef} className={styles.map} data-size={size} data-corners={corners.length > 0} style={{ '--ratio': frame.ratio } as CSSProperties} viewBox={frame.viewBox} role="img" aria-label={label}>
       {wind && windFromDeg !== undefined && (
         // Le vent passe sous la piste : on voit sur chaque ligne droite s'il est de face ou de dos.
         <g className={styles.wind}>
@@ -307,17 +357,9 @@ export function TrackMap({ points, cars = [], corners = [], marks = [], sectors 
             data-clickable={corner.onSelect !== undefined}
             {...(corner.onSelect
               ? {
-                  role: 'button',
-                  tabIndex: 0,
+                  ...pressable(corner.onSelect),
                   'aria-pressed': corner.selected ?? false,
                   'aria-label': corner.description,
-                  onClick: corner.onSelect,
-                  onKeyDown: (event: KeyboardEvent<SVGGElement>) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault();
-                      corner.onSelect?.();
-                    }
-                  },
                 }
               : {})}
           >
@@ -329,14 +371,16 @@ export function TrackMap({ points, cars = [], corners = [], marks = [], sectors 
             <text className={styles.cornerId} x={x - width / 2 + LABEL_PAD + CORNER_BADGE_RADIUS} y={y}>
               {cornerNumber(corner.id)}
             </text>
-            <text className={styles.cornerValue} x={x - width / 2 + LABEL_PAD + 2 * CORNER_BADGE_RADIUS + BADGE_GAP} y={y}>
-              {corner.value}
-            </text>
+            {corner.value !== undefined && (
+              <text className={styles.cornerValue} x={x - width / 2 + LABEL_PAD + 2 * CORNER_BADGE_RADIUS + BADGE_GAP} y={y}>
+                {corner.value}
+              </text>
+            )}
             {corner.selected && <line className={styles.cornerUnderline} x1={x - width / 2 + LABEL_PAD} x2={x + width / 2 - LABEL_PAD} y1={y + height / 2 + 2} y2={y + height / 2 + 2} />}
           </g>
         ))}
-        {/* Les repères en dernier : rien ne passe jamais devant eux. */}
-        {frame.spread.map((mark) => {
+        {/* Les repères en dernier : rien ne passe jamais devant eux ; celui dont la vidéo est ouverte par-dessus les autres. */}
+        {[...frame.spread].sort((a, b) => Number(a.selected ?? false) - Number(b.selected ?? false)).map((mark) => {
           const r = 6;
           const shape =
             mark.shape === 'up'
@@ -350,25 +394,20 @@ export function TrackMap({ points, cars = [], corners = [], marks = [], sectors 
               className={styles.mark}
               data-tone={mark.tone}
               data-clickable={mark.onSelect !== undefined}
+              data-selected={mark.selected ?? false}
               transform={`translate(${mark.x.toFixed(1)} ${mark.y.toFixed(1)})`}
               {...(mark.onSelect
                 ? {
-                    role: 'button',
-                    tabIndex: 0,
+                    ...pressable(mark.onSelect),
                     'aria-label': `${mark.description} : voir la vidéo`,
-                    onClick: mark.onSelect,
-                    onKeyDown: (event: KeyboardEvent<SVGGElement>) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        mark.onSelect?.();
-                      }
-                    },
+                    'aria-pressed': mark.selected,
                   }
                 : {})}
             >
               <title>{mark.description}</title>
-              {/* Une cible plus large que le repère ; deux cibles ne se chevauchent jamais. */}
-              <circle className={styles.markHit} r={MARK_HIT_RADIUS} />
+              {/* Une cible plus large que le repère, plus petite quand un autre est tout près. */}
+              <circle className={styles.markHit} r={mark.hitRadius} />
+              {mark.selected && <circle className={styles.markRing} r={SELECTED_RADIUS} />}
               <path className={styles.markShape} d={shape} />
             </g>
           );

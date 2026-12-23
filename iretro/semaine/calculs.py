@@ -17,6 +17,7 @@ from __future__ import annotations
 import statistics
 import time
 
+from .. import weather
 from ..circuit import position_on_map
 from ..perf.progression import progression as progression_courses
 from ..perf.analyse import point_threshold, version_outil
@@ -104,13 +105,14 @@ def passages_par_virage(courses: list[CourseSemaine], ok: set[str], virages: lis
     """Tous mes passages de la semaine dans chaque virage, du meilleur au pire.
 
     Les passages propres d'abord (triés par temps), puis les autres (départ,
-    sortie de piste, stand), qui ne comptent dans aucune statistique."""
+    sortie de piste), qui ne comptent dans aucune statistique. Un passage par
+    les stands n'en est pas un : son temps est celui de l'arrêt."""
     out: dict[str, list[dict]] = {v["id"]: [] for v in virages}
     for c in courses:
         if c.id not in ok:
             continue
         for p in c.analyse.get("passages") or []:
-            if p.get("virage") not in out or p.get("temps_s") is None:
+            if p.get("virage") not in out or p.get("temps_s") is None or p.get("stand"):
                 continue
             out[p["virage"]].append({
                 "id": f"{c.id}/{p['id']}", "course": c.id, "date": c.date, "tour": p["tour"],
@@ -276,7 +278,7 @@ def evolution(courses: list[CourseSemaine]) -> dict:
     for c in courses:
         best_n = (_ma_voiture(c.manifeste).get("resume") or {}).get("meilleur_tour_n")
         m, a = c.manifeste, (c.analyse or {}).get("resume") or {}
-        r, cond, plateau = m.get("resultat") or {}, m.get("conditions") or {}, m.get("plateau") or {}
+        r, meteo, plateau = m.get("resultat") or {}, weather.of_course(m) or {}, m.get("plateau") or {}
         moi = _ma_voiture(m)
         autres = [v.get("incidents") for v in m.get("voitures") or [] if v is not moi]
         reg, moy = r.get("regularite_s"), r.get("tour_moyen_s")
@@ -293,8 +295,7 @@ def evolution(courses: list[CourseSemaine]) -> dict:
             "contexte": {
                 "meilleur_tour_course_s": r.get("meilleur_tour_course_s"), "partants": plateau.get("partants"),
                 "sof_estime": plateau.get("sof_estime"),
-                "piste_c": cond.get("piste_moyenne_c") if cond.get("piste_moyenne_c") is not None else cond.get("piste_c"),
-                "air_c": cond.get("air_moyen_c") if cond.get("air_moyen_c") is not None else cond.get("air_c"),
+                "piste_c": meteo.get("track_c"), "air_c": meteo.get("air_c"),
                 "mes_incidents": r.get("incidents"),
                 "incidents_autres": sum(x for x in autres if x is not None) if any(x is not None for x in autres) else None,
             },
@@ -322,7 +323,7 @@ def fenetre_video(manifeste: dict, debut: float, fin: float, pic: float | None =
     """Vidéos brutes qui montrent [debut, fin] en entier, clips d'abord (ils ont
     les meilleures caméras). À défaut, celles qui montrent au moins la fenêtre
     autour de l'instant fort `pic` (MARGE_VIDEO_S) : la fenêtre renvoyée est
-    alors réduite à celle-là."""
+    alors réduite à celle-là. `peak_video_s` : où tombe cet instant dans la vidéo."""
     sources = [s for s in video_sources(manifeste) if s["fin"] > s["debut"]]
     vids = videos_covering(sources, debut, fin)
     if not vids and pic is not None:
@@ -330,6 +331,8 @@ def fenetre_video(manifeste: dict, debut: float, fin: float, pic: float | None =
         vids = videos_covering(sources, a, b)
         if vids:
             debut, fin = a, b
+    if pic is not None:
+        vids = [{**v, "peak_video_s": rounded(v["debut_video_s"] + pic - debut)} for v in vids]
     return sorted(vids, key=lambda v: v["source"] != "clip"), debut, fin
 
 

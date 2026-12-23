@@ -49,6 +49,20 @@
   background: repeating-linear-gradient(to bottom, var(--tone) 0 3px, transparent 3px 6px);
 }
 
+.marker[data-marker='corner'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--tone);
+  border-radius: 50%;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
 .band {
   --tone: var(--color-text);
   flex: none;

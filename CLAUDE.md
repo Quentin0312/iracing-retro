@@ -202,13 +202,16 @@ l'exemple à suivre, et le catalogue (`#/catalogue`) montre chaque composant.
 | Bloc avec titre | `Card` (titre obligatoire, `info` pour l'icône i, `level={3}` dans une `Section`) |
 | Chiffre clé, écart de temps | `Stat`, `GapText`, `PositionChange` |
 | Graphique | `Chart`, le seul composant graphique en courbe ; `PositionChart` pour une place en course (P1 en haut) |
-| Vidéo de course calée sur les données, frise des moments, carte du circuit | `VideoPlayer` + `VideoOverlay` (bandeau `MomentsStrip` par `moments`), `MomentsTimeline`, `MomentShape` (forme d’un moment), `TrackMap`, `Legend` |
-| Une belle action : en carte de la grille ; en grand, une à la fois et en boucle (page plein cadre par `data-full-page`) ; étoile d'un préféré, vignette d'une vidéo | `MomentCard`, `MomentsFeed`, `StarToggle`, `VideoThumb` |
-| Lecture d'une vidéo, partout dans l'appli : un seul moteur, sans affichage (morceaux bout à bout, sauts, image par image, boucle, son), posé sur l'élément `<video>` du lecteur ; clavier et plein écran à côté. Jamais une autre balise vidéo qui lit avec sa propre logique | `src/lib/player/` (`usePlayback.ts`, `playlist.ts`, `usePlayerKeys.ts`, `useFullscreen.ts`, `videoSound.ts`) ; affichage : `src/components/player/` |
+| Lecteur vidéo, le même partout : `VideoPlayer` (image, barre de lecture, commandes, bouton « Moments forts », menu d'affichage), dans une fenêtre avec `VideoDialog`. Ce qui se pose sur l'image est un calque donné par la page (`layers` : `corner`, `side` ou `bottom`), avec sa case dans le menu et son choix retenu ; il suit la vidéo par `usePlayer` et `usePlayerTime`, jamais par un état de la page | `src/components/player/` ; exemples de calques : `src/pages/race/RacePlayer.tsx` (`RaceTower`, `TrackMap`, `MomentsLayer`), `WeekPage.tsx` (carte, passages) |
+| De la vue d'une course à ce que montre son lecteur (vidéo, tours, moments forts, mes moments, ma place) | `src/lib/racePlayer.ts` ; mise en place du calque Mes moments : `src/lib/player/momentsBand.ts` |
+| Forme d'un moment, carte du circuit (dans une carte, ou `overlay` sur la vidéo ; un virage sans `value` n'y est qu'un numéro), légende (seulement ce que la carte montre) | `MomentShape`, `TrackMap`, `Legend` |
+| Ligne de données en icône + valeur (haut d'Une course, météo) ; fenêtre par-dessus la page | `Facts`, `Fact`, `Weather` ; `Dialog` |
+| Une belle action en grand, une à la fois et en boucle, filtres au-dessus (page plein cadre par `data-full-page`) ; filtre des favoris, vignette d'une vidéo | `MomentsFeed`, `StarToggle`, `VideoThumb` |
+| Lecture d'une vidéo, partout dans l'appli : un seul moteur, sans affichage (morceaux bout à bout, sauts, image par image, boucle, son), posé sur l'élément `<video>` du lecteur ; clavier et plein écran à côté. Jamais une autre balise vidéo qui lit avec sa propre logique | `src/lib/player/` (`usePlayback.ts`, `playlist.ts`, `playerContext.ts`, `layerChoice.ts`, `usePlayerKeys.ts`, `useFullscreen.ts`, `videoSound.ts`) ; affichage : `src/components/player/` |
 | Tableau | `DataTable` |
 | Détail d'un libellé | `InfoTip` (icône i) |
 | Avancement, rien à montrer, serveur de l'appli qui ne répond plus | `ProgressBar`, `EmptyState`, `OfflineState` |
-| Bouton, liste, période ; filtre replié avec un détail en gris par choix (semaine de course : `seasonWeekOptions`) | `Button`, `Select`, `SegmentedControl`, `PeriodSelect` ; `FilterMenu` |
+| Bouton, liste, période ; filtre replié avec un détail en gris par choix (semaine de course : `seasonWeekOptions`), ou choix toujours fait, sans croix (`always`, la semaine de « La semaine ») | `Button`, `Select`, `SegmentedControl`, `PeriodSelect` ; `FilterMenu` |
 | Écriture d'un chrono, d'un écart, d'une date | `src/lib/format.ts` (`formatLapTime`, `formatGap`, `formatDate`…) |
 | Nom affiché d'un circuit, partout le nom court (« Oulton Park ») | `trackLabel` (`src/lib/format.ts`) |
 | Période d'un graphique, graduations | `src/lib/period.ts`, `src/lib/scales.ts` |
@@ -216,7 +219,7 @@ l'exemple à suivre, et le catalogue (`#/catalogue`) montre chaque composant.
 | Types des fichiers de données | `src/formats/generated/` (`CourseDoc`, `AnalyseDoc`…, `RaceViewDoc` pour la réponse du serveur), générés par `npm run gen:types` |
 | Mise à jour de l'appli : quand elle est cherchée ; ce que la barre du haut en montre | `electron/updates.ts` ; `AppVersion`, `src/lib/updates.ts` |
 | Choisir un dossier ou un programme (fenêtre de Windows dans l'appli) | `src/lib/choosePath.ts`, pont `electron/preload.cts` |
-| Données du serveur local, valeurs d'une course à un instant | `src/lib/api.ts` (`useRaces`, `useRace`, `mediaUrl`), `src/lib/race.ts` |
+| Données du serveur local, valeurs d'une course à un instant ; place avant et après un moment, jamais écrite si elle contredit l'action (`shownPlaces`) | `src/lib/api.ts` (`useRaces`, `useRace`, `mediaUrl`), `src/lib/race.ts` |
 
 Règles, vérifiées par la CI quand c'est possible :
 
@@ -254,7 +257,8 @@ Règles, vérifiées par la CI quand c'est possible :
 - **Noms** en anglais dans le code, textes affichés en français.
 - **Tests visuels** : les captures de référence (`app/tests/visual/__screenshots__/`) sont faites et comparées
   par la CI seulement. En local, `npm run test:visual` lance les contrôles de mise en page et écrit les captures
-  dans `app/test-results/captures/`. Changement d'apparence voulu : pousser la branche, puis **avant d'ouvrir la
+  dans `app/test-results/captures/`. Un menu ouvert se capture avec `fullPage: false` (`expectCapture`), sinon son
+  image varie d'un passage à l'autre. Changement d'apparence voulu : pousser la branche, puis **avant d'ouvrir la
   PR** lancer `gh api -X POST repos/Quentin0312/iracing-retro/actions/workflows/app-captures.yml/dispatches -f ref=<branche>` ;
   la CI committe les captures ; `git pull`, regarder les images, ouvrir la PR, qui lance les tests.
   Sur une PR déjà ouverte : l'étiquette `maj-captures` fait la même chose, mais GitHub ne compte pour la fusion

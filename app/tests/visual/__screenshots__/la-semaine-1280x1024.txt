@@ -5,10 +5,11 @@ La semaine
 Mes moments
 Analyses
 Réglages
-Formula · du mer. 16 au sam. 19 déc.
-Oulton Park Circuit · Ray Formula 1600
+Monoplaces
+Oulton Park · Ray Formula 1600
 Résumé de la semaine · 2 min 57
-Semaine
+Saison 1, semaine 1
+15 décembre 2026
 Courses
 8
 Tours
@@ -20,9 +21,8 @@ Mon meilleur tour
 Écart au meilleur tour
 +0,04 s
 Ma semaine sur le circuit
-virage plus rapide que mon niveau
-plus lent
-pareil
+1
+écart à mon niveau
 je dépasse
 je suis dépassé
 erreur, sortie de piste, incident
@@ -163,8 +163,6 @@ Bataille avec Peter Harding, tour 6
 sam. 19 déc., 17 h 12
 Voir le moment
 Mes chronos, course par course
-19–21°
-18–19°
 Meilleur tour
 Tour moyen
 min:s
@@ -188,6 +186,22 @@ km/h
 9
 25
 14
+19°
+20°
+20°
+21°
+21°
+20°
+20°
+19°
+19°
+18°
+19°
+19°
+19°
+19°
+19°
+18°
 1:47.05
 1:45.23
 1:46.09

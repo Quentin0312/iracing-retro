@@ -1,5 +1,8 @@
 .dialog {
-  width: min(960px, calc(100vw - 2 * var(--space-6)));
+  /* Elle s'élargit à son contenu (un tableau dont une ligne est longue) plutôt que de le couper. */
+  width: max-content;
+  min-width: min(880px, calc(100vw - 2 * var(--space-6)));
+  max-width: calc(100vw - 2 * var(--space-6));
   max-height: calc(100vh - 2 * var(--space-6));
   padding: 0;
   border: 1px solid var(--color-border-strong);
@@ -7,6 +10,19 @@
   background: var(--color-surface);
   color: var(--color-text);
   overflow: auto;
+}
+
+/* Le focus y entre à l'ouverture : la fenêtre se voit assez, sans contour. */
+.dialog:focus-visible {
+  outline: none;
+}
+
+.dialog[data-size='lg'] {
+  /* La vidéo garde sa forme et les commandes restent visibles, quelle que soit la fenêtre. */
+  --player-around: 208px;
+  /* Aussi large que la vidéo peut l'être dans cette hauteur : ni bords noirs, ni place perdue. */
+  min-width: 0;
+  width: min(calc((100vh - var(--player-around)) * 16 / 9 + 2 * var(--space-4) + 2px), calc(100vw - 2 * var(--space-6)));
 }
 
 .dialog::backdrop {

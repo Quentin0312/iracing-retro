@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   formatWindTo,
   formatTemperature,
-  formatTemperatureRange,
   formatWindSpeed,
   formatDate,
   formatDateTime,
+  trackLabel,
   formatGap,
   formatLapTime,
   formatNumber,
@@ -84,11 +84,15 @@ describe('formatDateTime', () => {
 describe('météo', () => {
   it('écrit la température, le vent et sa provenance', () => {
     expect(formatTemperature(20.6)).toBe('21°');
-    expect(formatTemperatureRange([20.1, 19.3, 21.2])).toBe('19–21°');
-    expect(formatTemperatureRange([18.6, 19.4])).toBe('19°');
     expect(formatWindSpeed(18.4)).toBe('18\u00a0km/h');
     expect(formatWindTo(303.7)).toBe('vers le sud-est');
     expect(formatWindTo(350)).toBe('vers le sud');
     expect(formatWindTo(null)).toBe('–');
+  });
+});
+
+describe('nom affiché d’un circuit', () => {
+  it('se passe du mot « Circuit » à la fin', () => {
+    expect([trackLabel('Oulton Park Circuit'), trackLabel('Circuit de Spa'), trackLabel(null)]).toEqual(['Oulton Park', 'Circuit de Spa', null]);
   });
 });

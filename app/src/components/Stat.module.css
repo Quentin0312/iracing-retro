@@ -62,6 +62,11 @@
   color: var(--color-text-muted);
 }
 
+.starters {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
 .row {
   display: flex;
   flex-wrap: wrap;

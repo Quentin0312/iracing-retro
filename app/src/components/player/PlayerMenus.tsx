@@ -1,8 +1,10 @@
-// Commandes repliées de la barre du lecteur, comme sur les lecteurs courants : le volume s'affiche au
-// survol de son icône, la vitesse et la vidéo se choisissent dans une liste qui s'ouvre au clic.
-import { useEffect, useRef, useState } from 'react';
+// Commandes repliées de la barre du lecteur, comme sur les lecteurs courants : le volume s'affiche au survol
+// de son icône ; la vitesse et ce qui s'affiche sur la vidéo se choisissent dans un panneau qui s'ouvre au clic.
+import type { LayerChoice } from '@/lib/player/layerChoice';
 import { isSilent, toggledSound, type VideoSound } from '@/lib/player/videoSound';
+import { Checkbox } from '../Controls';
 import { Icon } from '../Icon';
+import { Flyout } from './Flyout';
 import styles from './PlayerBar.module.css';
 
 const RATES = [
@@ -51,80 +53,27 @@ export function VolumeControl({ sound, onSound }: { sound: VideoSound; onSound: 
   );
 }
 
-export interface VideoMenuProps<Value extends string> {
-  /** Ce que l'on choisit (« Vitesse de lecture ») : lu par les lecteurs d'écran et au survol. */
-  label: string;
-  options: readonly { id: Value; label: string }[];
-  value: Value;
-  onChange: (value: Value) => void;
-}
-
-/** Choix replié de la barre du lecteur : un bouton qui montre la valeur, la liste s'ouvre au clic. */
-export function VideoMenu<Value extends string>({ label, options, value, onChange }: VideoMenuProps<Value>) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const current = options.find((o) => o.id === value)?.label ?? '';
-  const close = () => {
-    setOpen(false);
-    ref.current?.querySelector('button')?.focus();
-  };
-  useEffect(() => {
-    if (!open) return undefined;
-    const outside = (event: Event) => {
-      if (!ref.current?.contains(event.target as Node)) setOpen(false);
-    };
-    // En capture : Échap ferme la liste avant de fermer la fenêtre vidéo ou de quitter la page.
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      setOpen(false);
-      ref.current?.querySelector('button')?.focus();
-    };
-    document.addEventListener('pointerdown', outside, true);
-    document.addEventListener('focusin', outside);
-    document.addEventListener('keydown', escape, true);
-    return () => {
-      document.removeEventListener('pointerdown', outside, true);
-      document.removeEventListener('focusin', outside);
-      document.removeEventListener('keydown', escape, true);
-    };
-  }, [open]);
+/** Vitesse de lecture : le bouton montre celle qui est choisie. */
+export function SpeedMenu({ rate, onRate }: { rate: VideoRate; onRate: (rate: VideoRate) => void }) {
+  const current = RATES.find((r) => r.id === rate)?.label ?? '';
   return (
-    <div ref={ref} className={styles.flyout}>
-      <button
-        type="button"
-        className={`${styles.icon} ${styles.value}`}
-        aria-label={`${label} : ${current}`}
-        aria-expanded={open}
-        title={label}
-        onClick={() => setOpen((o) => !o)}
-      >
-        {current}
-      </button>
-      {open && (
-        <div className={styles.popup}>
-          <div className={`${styles.sheet} ${styles.menu}`} role="group" aria-label={label}>
-            {options.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                className={styles.choice}
-                aria-pressed={option.id === value}
-                onClick={() => {
-                  onChange(option.id);
-                  close();
-                }}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
+    <Flyout label="Vitesse de lecture" buttonLabel={`Vitesse de lecture : ${current}`} button={current} closeOnChoice>
+      {RATES.map(({ id, label }) => (
+        <button key={id} type="button" className={styles.choice} aria-pressed={id === rate} onClick={() => onRate(id)}>
+          {label}
+        </button>
+      ))}
+    </Flyout>
   );
 }
 
-export function SpeedMenu({ rate, onRate }: { rate: VideoRate; onRate: (rate: VideoRate) => void }) {
-  return <VideoMenu label="Vitesse de lecture" options={RATES} value={rate} onChange={onRate} />;
+/** Ce qui est affiché sur la vidéo : une case par calque. Le menu reste ouvert, pour en changer plusieurs. */
+export function LayersMenu({ layers, choice }: { layers: readonly { id: string; label: string }[]; choice: LayerChoice }) {
+  return (
+    <Flyout label="Affichage sur la vidéo" button={<Icon name="layers" size={20} />}>
+      {layers.map(({ id, label }) => (
+        <Checkbox key={id} label={label} checked={choice.shown(id)} onChange={() => choice.toggle(id)} />
+      ))}
+    </Flyout>
+  );
 }

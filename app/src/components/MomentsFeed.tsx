@@ -1,13 +1,14 @@
 // « Mes moments », une action à la fois (forme choisie par Quentin le 22/12, façon Shorts) : la vidéo démarre
 // seule et tourne en boucle ; molette, flèches haut et bas, ou un clic sur celle qui dépasse, passent à la
-// voisine. La page dit quelles actions et dans quel ordre ; ici, seulement la lecture et le défilement.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+// voisine. La page dit quelles actions, dans quel ordre, et donne ses filtres, posés au-dessus ; ici, seulement
+// la lecture et le défilement.
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFullscreen } from '@/lib/player/useFullscreen';
-import { usePlayback, type Playback } from '@/lib/player/usePlayback';
+import { usePlayback, type PlaybackControls } from '@/lib/player/usePlayback';
 import { usePlayerKeys } from '@/lib/player/usePlayerKeys';
 import { isSilent, toggledSound, useVideoSound, type VideoSound } from '@/lib/player/videoSound';
 import { Icon, type IconName } from './Icon';
-import { Highlight, Places, type MomentFacts } from './MomentCard';
+import { Highlight, Places, type MomentFacts } from './MomentFacts';
 import { MomentShape } from './MomentShape';
 import styles from './MomentsFeed.module.css';
 
@@ -26,8 +27,10 @@ export interface MomentsFeedProps {
   index: number;
   onIndex: (index: number) => void;
   onFavorite: (id: string, favorite: boolean) => void;
-  /** Le carré en haut de la vidéo : toutes les actions en grille. */
-  onGrid: () => void;
+  /** Les filtres de la page, sur une ligne au-dessus de la vidéo. */
+  filters?: ReactNode;
+  /** À la place de la vidéo quand la liste est vide. */
+  empty?: ReactNode;
   /** Une étoile que le serveur n'a pas gardée, par exemple. */
   alert?: string | null;
   /** Dans une page parmi d'autres blocs (catalogue) : une hauteur fixe, et les flèches restent à la page. */
@@ -39,9 +42,9 @@ const WHEEL_QUIET_MS = 160;
 const WHEEL_MIN = 4;
 const KEY_STEP_S = 5;
 
-export function MomentsFeed({ items, index, onIndex, onFavorite, onGrid, alert, framed = false }: MomentsFeedProps) {
+export function MomentsFeed({ items, index, onIndex, onFavorite, filters, empty, alert, framed = false }: MomentsFeedProps) {
   const stage = useRef<HTMLDivElement>(null);
-  const active = useRef<Playback | null>(null);
+  const active = useRef<PlaybackControls | null>(null);
   const [sound, changeSound] = useVideoSound();
   // Le navigateur refuse le son tant que je n'ai rien cliqué : la vidéo part muette, et le bouton le dit.
   const [refused, setRefused] = useState(false);
@@ -101,7 +104,10 @@ export function MomentsFeed({ items, index, onIndex, onFavorite, onGrid, alert, 
   });
   const toggleFullscreen = useFullscreen(stage);
   return (
-    <div ref={stage} className={styles.stage} data-video-player data-framed={framed} data-full-page={framed ? undefined : ''}>
+    <div className={styles.screen} data-framed={framed} data-full-page={framed ? undefined : ''}>
+    {filters && <div className={styles.filters}>{filters}</div>}
+    <div ref={stage} className={styles.stage} data-video-player>
+      {!current && <div className={styles.empty}>{empty}</div>}
       {/* Seules les voisines sont montées : la suivante est déjà chargée quand on y passe. */}
       {items.slice(Math.max(0, index - 1), index + 2).map((item) => {
         const offset = items.indexOf(item) - index;
@@ -111,8 +117,8 @@ export function MomentsFeed({ items, index, onIndex, onFavorite, onGrid, alert, 
             item={item}
             offset={offset}
             sound={heard}
-            onPlayback={(playback) => {
-              active.current = playback;
+            onControls={(controls) => {
+              active.current = controls;
             }}
             onRefused={() => setRefused(true)}
             onPick={() => go(offset < 0 ? -1 : 1)}
@@ -122,13 +128,10 @@ export function MomentsFeed({ items, index, onIndex, onFavorite, onGrid, alert, 
       {/* Une seule fois, par-dessus : ils ne bougent pas et gardent le focus d'une action à l'autre. */}
       {current && (
         <div className={styles.controls}>
-        <div className={styles.grid}>
-          <Round icon="grid" label="Toutes les actions" onClick={onGrid} />
-        </div>
         <div className={styles.rail}>
           <Round
             icon={current.favorite ? 'star-filled' : 'star'}
-            label={current.favorite ? 'Retirer de mes préférés' : 'Garder dans mes préférés'}
+            label={current.favorite ? 'Retirer de mes favoris' : 'Garder dans mes favoris'}
             pressed={current.favorite}
             large
             onClick={() => onFavorite(current.id, !current.favorite)}
@@ -151,6 +154,7 @@ export function MomentsFeed({ items, index, onIndex, onFavorite, onGrid, alert, 
         </span>
       )}
     </div>
+    </div>
   );
 }
 
@@ -159,20 +163,21 @@ interface SlideProps {
   /** 0 : celle qu'on regarde ; -1 et 1 : ses voisines, qui dépassent. */
   offset: number;
   sound: VideoSound;
-  /** Les commandes de celle qu'on regarde, pour le clavier. */
-  onPlayback: (playback: Playback) => void;
+  /** Les commandes de celle qu'on regarde, pour le clavier ; `null` quand on la quitte. */
+  onControls: (controls: PlaybackControls | null) => void;
   onRefused: () => void;
   onPick: () => void;
 }
 
-function Slide({ item, offset, sound, onPlayback, onRefused, onPick }: SlideProps) {
+function Slide({ item, offset, sound, onControls, onRefused, onPick }: SlideProps) {
   const active = offset === 0;
   const { from, to, src } = item.clip;
   const segments = useMemo(() => [{ src, videoStart: 0, from, to }], [src, from, to]);
-  const playback = usePlayback({ segments, sound, autoPlay: active, loop: true, pauseWhenHidden: true, onSoundRefused: onRefused });
-  const { videoRef, videoProps, playing, position, duration, toggle } = playback;
+  const { videoRef, videoProps, playing, position, duration, controls } = usePlayback({ segments, sound, autoPlay: active, loop: true, pauseWhenHidden: true, onSoundRefused: onRefused });
   useEffect(() => {
-    if (active) onPlayback(playback);
+    if (!active) return undefined;
+    onControls(controls);
+    return () => onControls(null);
   });
 
   return (
@@ -184,7 +189,7 @@ function Slide({ item, offset, sound, onPlayback, onRefused, onPick }: SlideProp
         preload="auto"
         playsInline
         aria-label={item.sentence}
-        onClick={() => (active ? toggle() : onPick())}
+        onClick={() => (active ? controls.toggle() : onPick())}
       />
       {active && (
         <>
