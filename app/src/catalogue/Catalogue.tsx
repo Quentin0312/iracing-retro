@@ -358,7 +358,7 @@ export function Catalogue() {
               <LapTimeText value="1:31.842" highlight="best-lap" />
               <LapTimeText value="33.950" highlight="best-sector" />
               <LapTimeText value="1:32.115" />
-              <LapTimeText value="1:31.690" notClean="sortie de piste" />
+              <LapTimeText value="1:31.690" muted notClean="sortie de piste" />
               <PlacesText places={1} />
               <PlacesText places={-2} />
             </Inline>

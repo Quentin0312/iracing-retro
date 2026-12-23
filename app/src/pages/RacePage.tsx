@@ -47,12 +47,12 @@ const CORNERS_LEGEND: readonly LegendItem[] = [
   { label: 'ligne d’arrivée', marker: 'line', tone: 'neutral' },
 ];
 
+// Le point rouge (tour pas propre) est légendé une fois pour la page, sur la régularité, juste au-dessus.
 // Chaque entrée dit quand elle sert : seules les marques présentes sur le graphique sont légendées.
 const WINNER_LEGEND: readonly (LegendItem & { shown: (c: ReturnType<typeof winnerComparison>) => boolean })[] = [
   { label: 'au-dessus : je mets la pression', marker: 'band-above', tone: 'neutral', shown: (c) => [c.me, c.winner].some((s) => s?.bands.some((b) => b.above)) },
   { label: 'au-dessous : je suis sous pression', marker: 'band-below', tone: 'neutral', shown: (c) => [c.me, c.winner].some((s) => s?.bands.some((b) => b.below)) },
   { label: 'vainqueur : mêmes traits, en ambre', marker: 'band-above', tone: 'winner', shown: (c) => (c.winner?.bands.length ?? 0) > 0 },
-  { label: 'tour pas propre', marker: 'circle', tone: 'loss', shown: (c) => c.me.points.some((p) => p.tone === 'loss') },
   { label: 'attaque ou défense probable', marker: 'hollow-square', tone: 'neutral', shown: (c) => c.marks.some((m) => m.shape === 'square') },
   { label: 'je dépasse', marker: 'up', tone: 'gain', shown: (c) => c.marks.some((m) => m.shape === 'up' && m.tone === 'gain') },
   { label: PASSED_LEGEND_LABEL, marker: 'up', tone: 'muted', shown: (c) => c.marks.some((m) => m.shape === 'up' && m.tone === 'muted') },

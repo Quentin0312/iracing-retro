@@ -30,6 +30,7 @@ export function LapsDialog({ race, onPlay, onClose }: { race: RaceViewDoc; onPla
         <LapTimeText
           value={formatLapTime(lap.time_s)}
           highlight={lap.best ? 'best-lap' : undefined}
+          muted={!lap.clean}
           notClean={notCleanReason(lap, race.moments) ?? undefined}
         />
       ),
@@ -38,7 +39,7 @@ export function LapsDialog({ race, onPlay, onClose }: { race: RaceViewDoc; onPla
       id: `s${k + 1}`,
       header: `S${k + 1}`,
       numeric: true,
-      cell: (lap) => <LapTimeText value={formatSectorTime(lap.sectors_s[k])} highlight={lap.best_sectors[k] ? 'best-sector' : undefined} />,
+      cell: (lap) => <LapTimeText value={formatSectorTime(lap.sectors_s[k])} highlight={lap.best_sectors[k] ? 'best-sector' : undefined} muted={!lap.clean} />,
     })),
     {
       id: 'places',

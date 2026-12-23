@@ -10,12 +10,14 @@ export interface LapTimeTextProps {
   highlight?: 'best-lap' | 'best-sector' | undefined;
   /** Pourquoi le tour n'est pas propre (« sortie de piste »), lu au survol du point rouge, celui de la régularité. */
   notClean?: string | undefined;
+  /** Le temps ne compte pas pour mes meilleurs (tour pas propre, départ, stand) : en gris, même s'il est plus rapide. */
+  muted?: boolean;
 }
 
 /** Un chrono dans un tableau, en chasse fixe, coloré s'il est mon meilleur tour ou secteur, marqué s'il ne compte pas. */
-export function LapTimeText({ value, highlight, notClean }: LapTimeTextProps) {
+export function LapTimeText({ value, highlight, notClean, muted = false }: LapTimeTextProps) {
   return (
-    <span className={styles.time} data-highlight={highlight}>
+    <span className={styles.time} data-highlight={highlight} data-muted={muted || undefined}>
       {notClean && <span className={styles.notClean} role="img" aria-label={`Pas propre : ${notClean}`} title={`Pas propre : ${notClean}`} />}
       {value}
     </span>
