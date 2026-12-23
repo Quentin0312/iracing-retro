@@ -107,13 +107,21 @@ export function mainMistake(lap: RaceLap, moments: readonly RaceMoment[]): RaceM
 
 type LabelFacts = MomentFacts & Pick<RaceMoment, 'opponent' | 'position_before' | 'position_after' | 'tags'>;
 
+/**
+ * Les places d'un moment, quand elles ont changé (« P3 à P2 »). Rien si elles contredisent l'action : elles sont
+ * relevées avant et après, et une place gagnée puis reperdue aussitôt donnerait « Je dépasse Keller, P10 à P12 ».
+ */
+function placesText(moment: LabelFacts): string {
+  const { kind, position_before: before, position_after: after } = moment;
+  if (before == null || after == null || before === after) return '';
+  if ((kind === 'overtake' && after > before && !avoided(moment)) || (kind === 'overtaken' && after < before)) return '';
+  return `, ${formatPosition(before)} à ${formatPosition(after)}`;
+}
+
 /** Libellé court d'un moment, comme le dirait le pilote (« Je dépasse Søren Holm, P3 à P2 »). */
 export function momentLabel(moment: LabelFacts): string {
   const who = moment.opponent ?? 'un pilote';
-  const positions =
-    moment.position_before != null && moment.position_after != null && moment.position_before !== moment.position_after
-      ? `, ${formatPosition(moment.position_before)} à ${formatPosition(moment.position_after)}`
-      : '';
+  const positions = placesText(moment);
   const tags = new Set(moment.tags);
   if (avoided(moment)) return `${moment.opponent ? `J’évite l’incident de ${moment.opponent}` : 'Incident évité'}${positions}`;
   if (passedInTrouble(moment)) return `Je passe ${who}, en difficulté${positions}`;
