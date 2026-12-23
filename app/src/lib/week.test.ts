@@ -7,6 +7,7 @@ import {
   mistakeTitle,
   momentSegment,
   momentTitle,
+  overtakeMark,
   overtakeTitle,
   passageLabel,
   pickVideo,
@@ -44,6 +45,8 @@ describe('vidéo d’un moment', () => {
     expect(momentSegment(full, src)).toEqual({ src: '/media/courses/a/course.mp4', videoStart: 0, from: 73.3 - LEAD_IN_S, to: 87.3 });
     expect(momentSegment(full, src, 8).from).toBeCloseTo(65.3);
     expect(momentSegment({ ...clip, debut_video_s: 1.2 }, src).from).toBe(0);
+    // Le temps choisi se compte depuis l'action, pas depuis le début du moment, 8 s plus tôt.
+    expect(momentSegment({ ...full, peak_video_s: 81.3 }, src, 5).from).toBeCloseTo(76.3);
   });
 });
 
@@ -149,5 +152,14 @@ describe('repères de la carte : dépassements et erreurs', () => {
   it('un bilan sans erreurs relevées garde tous les dépassements placés', () => {
     const old = { depassements: { liste: [overtake('a/e5', 'a', false, 493)] }, mistakes: null } as unknown as SemaineDoc;
     expect(mapEvents(old)).toEqual({ overtakes: [expect.objectContaining({ id: 'a/e5' })], mistakes: [] });
+  });
+});
+
+describe('repère d’un dépassement sur la carte', () => {
+  it('ne montre jamais une place gagnée quand il n’y en a pas', () => {
+    expect(overtakeMark({ gagne: true, position_avant: 6, position_apres: 5 })).toEqual({ shape: 'up', tone: 'gain' });
+    expect(overtakeMark({ gagne: false, position_avant: 5, position_apres: 6 })).toEqual({ shape: 'down', tone: 'loss' });
+    expect(overtakeMark({ gagne: true, position_avant: 8, position_apres: 7, avoided_incident: true })).toEqual({ shape: 'up', tone: 'gain' });
+    expect(overtakeMark({ gagne: true, position_avant: 10, position_apres: 11, avoided_incident: true })).toEqual({ shape: 'diamond', tone: 'muted' });
   });
 });

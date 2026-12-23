@@ -109,6 +109,10 @@ export interface RaceViewDoc {
     start_s: number | null;
     end_s: number | null;
     peak_s: number | null;
+    /**
+     * où lancer la vidéo pour voir l'action arriver vite (3.1)
+     */
+    play_from_s: number | null;
     lap: number | null;
     opponent: string | null;
     opponent_car_idx: number | null;
@@ -211,6 +215,14 @@ export interface RaceViewDoc {
       path: string;
       video_start_s: number;
       video_end_s: number | null;
+      [k: string]: unknown | undefined;
+    }[];
+    /**
+     * les moments forts, passages de la course dans l'ordre et sans chevauchement : ce que le lecteur enchaîne avec « uniquement les moments forts »
+     */
+    highlights: {
+      start_s: number;
+      end_s: number;
       [k: string]: unknown | undefined;
     }[];
     [k: string]: unknown | undefined;

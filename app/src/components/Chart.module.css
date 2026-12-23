@@ -103,6 +103,20 @@
   stroke-linejoin: round;
 }
 
+.lineOffScale {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 1.5;
+  stroke-opacity: 0.45;
+  stroke-dasharray: 2 5;
+}
+
+.axisBreak {
+  fill: none;
+  stroke: var(--color-text-muted);
+  stroke-width: 1;
+}
+
 /* Un liseré de la couleur du fond détache chaque point de la courbe et des points voisins. */
 .point,
 .keyPoint {
@@ -154,6 +168,12 @@
   stroke-width: 1.5;
 }
 
+.pointLoss {
+  fill: var(--color-loss);
+  stroke: var(--color-surface);
+  stroke-width: 2;
+}
+
 /* Bandes de contexte : pleine au-dessus de la courbe, perlée au-dessous. */
 .bandAbove,
 .bandBelow {
@@ -181,7 +201,7 @@
 
 .markHollow {
   fill: var(--color-surface);
-  stroke: var(--color-text);
+  stroke: var(--tone);
   stroke-width: 2;
 }
 
@@ -321,4 +341,25 @@
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* Une valeur qui se clique : elle prend la couleur du clic sous la souris. */
+.pointAction {
+  outline: none;
+  cursor: pointer;
+}
+
+.pointAction rect {
+  fill: transparent;
+}
+
+.pointAction:hover .pointValue,
+.pointAction:focus-visible .pointValue {
+  fill: var(--color-accent);
+  text-decoration: underline;
+}
+
+.pointAction:focus-visible rect {
+  stroke: var(--color-accent);
+  stroke-width: 2;
 }

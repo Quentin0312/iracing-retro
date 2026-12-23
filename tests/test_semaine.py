@@ -159,6 +159,8 @@ def test_montage_de_la_semaine(sem):
     for x in ms:
         assert x["video"] and x["duree_s"] <= calculs.MOMENT_LONG_S + 0.01
         assert x["video"]["fin_video_s"] - x["video"]["debut_video_s"] == pytest.approx(x["duree_s"], abs=0.002)
+        # l'instant fort, d'où l'appli compte les secondes d'avant l'action
+        assert x["video"]["peak_video_s"] - x["video"]["debut_video_s"] == pytest.approx(x["pic_s"] - x["debut_s"], abs=0.002)
     for a in ms:
         for b in ms:
             if a is not b and a["course"] == b["course"]:

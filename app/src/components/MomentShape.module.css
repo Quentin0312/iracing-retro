@@ -7,7 +7,7 @@
 }
 
 .shape[data-kind='overtake'] { --tone: var(--color-gain); }
-.shape[data-kind='overtaken'],
+.shape[data-kind='overtaken'] { --tone: var(--color-loss); }
 .shape[data-kind='mistake'] { --tone: var(--color-incident); }
 .shape[data-kind='other'],
 .shape[data-kind='passed'] { --tone: var(--color-text-muted); }

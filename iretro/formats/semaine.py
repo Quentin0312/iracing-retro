@@ -13,5 +13,5 @@ from __future__ import annotations
 
 from .core import Format
 
-SEMAINE = Format(name="iretro.semaine", version="2.1", filename="semaine.json", page="format-semaine.md",
+SEMAINE = Format(name="iretro.semaine", version="2.2", filename="semaine.json", page="format-semaine.md",
                  compact=True, oldest_major=2)

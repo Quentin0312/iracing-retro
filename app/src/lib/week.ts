@@ -4,7 +4,7 @@ import type { ChartXRow } from '@/components/Chart';
 import { formatPercent, gapToneFrom } from '@/lib/format';
 import type { WeekViewDoc } from '@/formats/generated';
 import type { SemaineDoc } from '@/formats/generated';
-import type { Tone } from '@/design/tones';
+import type { MarkTone, Tone } from '@/design/tones';
 import { formatDateTime } from '@/lib/format';
 import { SAME_GAP_S } from '@/lib/raceLaps';
 import type { VideoSegment } from '@/lib/player/playlist';
@@ -52,14 +52,15 @@ export function pickVideo(videos: readonly WeekVideo[] | null | undefined): Week
 }
 
 /**
- * Le morceau à lire pour un moment : il démarre quelques secondes avant (`leadIn`, page Réglages),
- * sans reculer avant le début du fichier. Le temps du lecteur est celui du fichier (`videoStart` 0).
+ * Le morceau à lire pour un moment : il démarre `leadIn` secondes (page Réglages) avant l'action, son instant
+ * fort, pas avant le début déjà large du moment ; un passage n'en a pas, c'est son entrée. Sans reculer avant le
+ * début du fichier. Le temps du lecteur est celui du fichier (`videoStart` 0).
  */
-export function momentSegment(video: Pick<WeekVideo, 'fichier' | 'debut_video_s' | 'fin_video_s'>, src: (path: string) => string, leadIn: number = LEAD_IN_S): VideoSegment {
+export function momentSegment(video: Pick<WeekVideo, 'fichier' | 'debut_video_s' | 'fin_video_s' | 'peak_video_s'>, src: (path: string) => string, leadIn: number = LEAD_IN_S): VideoSegment {
   return {
     src: src(video.fichier),
     videoStart: 0,
-    from: Math.max(0, video.debut_video_s - leadIn),
+    from: Math.max(0, (video.peak_video_s ?? video.debut_video_s) - leadIn),
     to: video.fin_video_s + LEAD_OUT_S,
   };
 }
@@ -113,7 +114,7 @@ export function mapEvents(doc: SemaineDoc): WeekMapEvents {
 
 /** Ce que dit une erreur de la carte (« Incident, +5,9 s, je perds 4 places, tour 5 »). */
 export function mistakeTitle(mistake: WeekMistake, placesLost: number): string {
-  return withLap(mistakeLabel(mistake, placesLost, false, mistake.time_lost_s), mistake.lap);
+  return withLap(mistakeLabel(mistake, placesLost, mistake.time_lost_s), mistake.lap);
 }
 
 /** Temps d'un chrono de la semaine, de la plus vieille course à la plus récente. */
@@ -159,6 +160,19 @@ export function overtakeTitle(
   const facts = { opponent: o.adversaire ?? null, position_before: o.position_avant ?? null, position_after: o.position_apres ?? null, tags: [] };
   const kind = o.gagne && o.avoided_incident ? 'avoidance' : o.gagne ? 'overtake' : 'overtaken';
   return withLap(momentLabel({ ...facts, kind }), o.tour);
+}
+
+/**
+ * Son repère sur la carte, comme dans Une course : une esquive sans place gagnée au bout du compte (P10 à P11)
+ * n'est pas un triangle vert, c'est le losange gris d'un moment rare.
+ */
+export function overtakeMark(o: Pick<WeekOvertake, 'gagne' | 'position_avant' | 'position_apres' | 'avoided_incident'>): {
+  shape: 'up' | 'down' | 'diamond';
+  tone: MarkTone;
+} {
+  if (!o.gagne) return { shape: 'down', tone: 'loss' };
+  const noPlace = o.avoided_incident && o.position_avant != null && o.position_apres != null && o.position_apres >= o.position_avant;
+  return noPlace ? { shape: 'diamond', tone: 'muted' } : { shape: 'up', tone: 'gain' };
 }
 
 type RaceWeather = NonNullable<WeekViewDoc['weather'][string]>;

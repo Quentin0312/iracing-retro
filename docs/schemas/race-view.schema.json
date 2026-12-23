@@ -301,6 +301,13 @@
               "null"
             ]
           },
+          "play_from_s": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "où lancer la vidéo pour voir l'action arriver vite (3.1)"
+          },
           "lap": {
             "type": [
               "integer",
@@ -375,6 +382,7 @@
           "start_s",
           "end_s",
           "peak_s",
+          "play_from_s",
           "lap",
           "opponent",
           "opponent_car_idx",
@@ -593,11 +601,31 @@
             ]
           },
           "description": "Course entière, en un ou plusieurs segments"
+        },
+        "highlights": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "start_s": {
+                "type": "number"
+              },
+              "end_s": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "start_s",
+              "end_s"
+            ]
+          },
+          "description": "les moments forts, passages de la course dans l'ordre et sans chevauchement : ce que le lecteur enchaîne avec « uniquement les moments forts »"
         }
       },
       "required": [
         "summary",
-        "full"
+        "full",
+        "highlights"
       ]
     },
     "corners": {

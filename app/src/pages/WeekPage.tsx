@@ -21,6 +21,7 @@ import {
   StatRow,
   TrackMap,
   VideoDialog,
+  type PlayerLayer,
   type LegendItem,
   type PassageRow,
   type TrackMapCorner,
@@ -44,6 +45,7 @@ import {
   cornerTone,
   momentSegment,
   momentTitle,
+  overtakeMark,
   overtakeTitle,
   passageLabel,
   passagesOf,
@@ -72,6 +74,8 @@ interface Playing {
   title: string;
   subtitle?: string;
   segments: VideoSegment[];
+  /** D'où elle vient, montré à droite dans le lecteur pour passer à une autre sans fermer ; `id` : l'élément cliqué. */
+  from?: { side: 'map' | 'passages'; id: string };
 }
 
 export interface WeekPageProps {
@@ -165,15 +169,24 @@ function WeekContent({
     const weather = view.weather[race.course];
     return weather ? [{ x: i + 1, weather }] : [];
   });
+  /** Un clic sur mon meilleur chrono d'une course ouvre la vidéo de ce tour, du début à la fin. */
+  const bestLapAction = ({ x }: { x: number }) => {
+    const race = races[x - 1];
+    const video = pickVideo(race?.best_lap_videos);
+    if (!race || !video) return null;
+    const title = `Mon meilleur tour, ${formatLapTime(race.meilleur_tour_s)}`;
+    const subtitle = [race.date ? formatDateTime(race.date) : null, race.best_lap_n != null ? `tour ${race.best_lap_n}` : null].filter(Boolean).join(', ');
+    return { label: `Voir ce tour, ${subtitle}`, onClick: () => open(title, video, subtitle, undefined, 0) };
+  };
   const volume = volumeOf(doc);
   const info = doc.semaine;
   const track = info.circuit?.nom_affiche ?? 'Circuit';
   const car = info.voiture?.nom ?? '';
   const category = info.categorie ?? '';
 
-  const open = (title: string, video: WeekVideo | null | undefined, subtitle?: string) => {
+  const open = (title: string, video: WeekVideo | null | undefined, subtitle?: string, from?: Playing['from'], lead = videoLead) => {
     if (!video) return;
-    setPlaying({ title, ...(subtitle ? { subtitle } : {}), segments: [momentSegment(video, mediaUrl, videoLead)] });
+    setPlaying({ title, ...(subtitle ? { subtitle } : {}), ...(from ? { from } : {}), segments: [momentSegment(video, mediaUrl, lead)] });
   };
 
   const compared = new Map((doc.comparaison?.virages ?? []).map((v) => [v.virage, v.courses ?? 0]));
@@ -205,10 +218,9 @@ function WeekContent({
         id: o.id,
         x: o.carte.x,
         y: o.carte.y,
-        shape: o.gagne ? 'up' : 'down',
-        tone: o.gagne ? 'gain' : 'loss',
+        ...overtakeMark(o),
         description: [title, when(o.date)].filter(Boolean).join(', '),
-        ...(video ? { onSelect: () => open(title, video, when(o.date)) } : {}),
+        ...(video ? { onSelect: () => open(title, video, when(o.date), { side: 'map', id: o.id }) } : {}),
       };
     }),
     ...events.mistakes.map(({ mistake: m, placesLost }): TrackMapMark => {
@@ -221,7 +233,7 @@ function WeekContent({
         shape: 'diamond',
         tone: 'incident',
         description: [title, when(m.date)].filter(Boolean).join(', '),
-        ...(video ? { onSelect: () => open(title, video, when(m.date)) } : {}),
+        ...(video ? { onSelect: () => open(title, video, when(m.date), { side: 'map', id: m.id }) } : {}),
       };
     }),
   ];
@@ -236,9 +248,43 @@ function WeekContent({
       id: p.id,
       label,
       lost: p.ecart_meilleur_s ?? 0,
-      ...(video ? { onPlay: () => open(`Mon passage ${atCorner(corner ?? '', selected?.nom)}`, video, label) } : {}),
+      // Son jour et son tour : sa ligne, mise en évidence dans la liste à droite, les dit déjà.
+      ...(video ? { onPlay: () => open(`Mon passage ${atCorner(corner ?? '', selected?.nom)}`, video, undefined, { side: 'passages', id: p.id }) } : {}),
     };
   });
+
+  // À droite dans le lecteur : la carte ou la liste d'où vient la vidéo, l'élément ouvert en évidence, les autres
+  // toujours à un clic. Les virages ne font qu'y situer les repères.
+  const from = playing?.from;
+  const playerLayers: PlayerLayer[] = !from
+    ? []
+    : from.side === 'passages'
+      ? [
+          {
+            id: 'passages',
+            label: 'Mes passages',
+            place: 'side',
+            content: <PassageList rows={passageRows.map((row) => ({ ...row, selected: row.id === from.id }))} bars={false} label="Mes passages" />,
+          },
+        ]
+      : view.map
+        ? [
+            {
+              id: 'map',
+              label: 'Carte',
+              place: 'side',
+              content: (
+                <TrackMap
+                  size="overlay"
+                  points={view.map.points}
+                  corners={mapCorners.map(({ id, progress, span, value, tone, description }) => ({ id, progress, ...(span ? { span } : {}), value, tone, description }))}
+                  marks={marks.map((mark) => ({ ...mark, selected: mark.id === from.id }))}
+                  label="Carte de la semaine : le moment ouvert et les autres"
+                />
+              ),
+            },
+          ]
+        : [];
 
   const action = doc.action_de_la_semaine ?? null;
   const summary = useMemo(() => summarySegments(doc.montage?.moments ?? [], mediaUrl), [doc]);
@@ -344,7 +390,7 @@ function WeekContent({
           x={{ kind: 'number', label: 'Course', integer: true, hideLabel: true }}
           y={{ unit: 'min:s', format: (v) => formatLapTime(v, 1), formatPoint: (v) => formatLapTime(v, 2), tickCount: 3 }}
           series={[
-            { id: 'best', name: 'Meilleur tour', tone: 'main', points: races.flatMap((r) => (r.meilleur_tour_s != null ? [{ x: races.indexOf(r) + 1, y: r.meilleur_tour_s }] : [])) },
+            { id: 'best', name: 'Meilleur tour', tone: 'main', action: bestLapAction, points: races.flatMap((r) => (r.meilleur_tour_s != null ? [{ x: races.indexOf(r) + 1, y: r.meilleur_tour_s }] : [])) },
             { id: 'mean', name: 'Tour moyen', tone: 'blue', points: races.flatMap((r) => (r.tour_moyen_s != null ? [{ x: races.indexOf(r) + 1, y: r.tour_moyen_s }] : [])) },
           ]}
           showValues
@@ -352,7 +398,7 @@ function WeekContent({
           xRows={weatherRows(weathers)}
         />
       </Card>
-      {playing && <VideoDialog title={playing.title} {...(playing.subtitle ? { subtitle: playing.subtitle } : {})} segments={playing.segments} onClose={() => setPlaying(null)} />}
+      {playing && <VideoDialog title={playing.title} {...(playing.subtitle ? { subtitle: playing.subtitle } : {})} segments={playing.segments} layers={playerLayers} onClose={() => setPlaying(null)} />}
     </Stack>
   );
 }

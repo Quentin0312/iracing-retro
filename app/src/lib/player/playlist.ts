@@ -4,7 +4,8 @@
 
 /** Morceau de vidéo à lire : le fichier, le temps de session de sa première image, la partie à montrer. */
 export interface VideoSegment {
-  src: string;
+  /** `null` : pas de vidéo pour ce morceau ; les données s'y parcourent quand même. */
+  src: string | null;
   videoStart: number;
   from: number;
   to: number;
@@ -52,6 +53,60 @@ export function segmentFor(segments: readonly VideoSegment[], t: number): number
   if (inside !== -1) return inside;
   const next = segments.findIndex((s) => s.from > t);
   return next !== -1 ? next : segments.length - 1;
+}
+
+/** Marge avant la fin d'un morceau : y sauter montre sa dernière image, pas le morceau suivant. */
+export const END_MARGIN_S = 0.05;
+
+/** Un passage de la course, en secondes de session. */
+export interface TimeRange {
+  from: number;
+  to: number;
+}
+
+/** L'instant t est dans un des passages (sa fin n'en fait plus partie). */
+export function inRanges(ranges: readonly TimeRange[], t: number): boolean {
+  return ranges.some((r) => t >= r.from && t < r.to);
+}
+
+/** Le passage qui suit l'instant t, ou `null` après le dernier. */
+export function nextRange(ranges: readonly TimeRange[], t: number): TimeRange | null {
+  return ranges.find((r) => r.from > t) ?? null;
+}
+
+/** La partie des passages que montrent les morceaux : un moment tombé dans un trou de la capture ne se lit pas. */
+export function rangesShown(ranges: readonly TimeRange[], segments: readonly VideoSegment[]): TimeRange[] {
+  return ranges.flatMap((r) => clipSegments(segments, r).map(({ from, to }) => ({ from, to })));
+}
+
+/**
+ * Les moments montrés par ces passages, avec le début que l'on y verra : d'une longue bataille, le passage ne
+ * garde que le fort.
+ */
+export function momentsInRanges<T extends { at: number; start: number }>(items: readonly T[], ranges: readonly TimeRange[]): T[] {
+  return items.flatMap((item) => {
+    const range = ranges.find((r) => item.at >= r.from && item.at < r.to);
+    return range ? [{ ...item, start: Math.max(item.start, range.from) }] : [];
+  });
+}
+
+/** L'instant à `seconds` de t en ne comptant que les passages : reculer de 5 s peut mener à la fin du précédent. */
+export function skipInRanges(ranges: readonly TimeRange[], t: number, seconds: number): number {
+  const elapsed = ranges.reduce((sum, r) => sum + Math.min(Math.max(t - r.from, 0), r.to - r.from), 0);
+  let left = Math.max(0, elapsed + seconds);
+  for (const r of ranges) {
+    if (left < r.to - r.from) return r.from + left;
+    left -= r.to - r.from;
+  }
+  const last = ranges.at(-1);
+  return last ? last.to - END_MARGIN_S : t;
+}
+
+/** La partie des morceaux entre deux instants : l'attente sur la grille avant le départ ne se regarde pas. */
+export function clipSegments(segments: readonly VideoSegment[], { from, to }: TimeRange): VideoSegment[] {
+  return segments
+    .map((s) => ({ ...s, from: Math.max(s.from, from), to: Math.min(s.to, to) }))
+    .filter((s) => s.to > s.from);
 }
 
 /** Images par seconde des vidéos : la capture d'iRacing est en 60 i/s. */

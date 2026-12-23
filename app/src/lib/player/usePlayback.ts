@@ -5,11 +5,16 @@
 // (useFullscreen) sont à côté.
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import {
+  END_MARGIN_S,
+  inRanges,
   locatePlaylist,
   neighbourFrame,
+  nextRange,
   playlistDuration,
   playlistTime,
   segmentFor,
+  skipInRanges,
+  type TimeRange,
   type VideoSegment,
 } from './playlist';
 import type { VideoSound } from './videoSound';
@@ -24,6 +29,13 @@ export interface VideoSeek {
 export interface PlaybackOptions {
   /** Les morceaux à lire. Une nouvelle liste garde l'instant montré : ne pas la recréer à chaque rendu. */
   segments: readonly VideoSegment[];
+  /**
+   * Ne lire que ces passages, dans l'ordre et sans chevauchement : la lecture saute ce qui les
+   * sépare. La durée et la position restent celles de la liste entière. Ne pas les recréer à chaque rendu.
+   */
+  only?: readonly TimeRange[] | null;
+  /** On demande un instant hors des passages de `only` : au lecteur de les abandonner pour le montrer. */
+  onOutside?: () => void;
   sound: VideoSound;
   /** Vitesse de lecture ; 1 par défaut. */
   rate?: number;
@@ -64,6 +76,11 @@ export interface Playback {
   /** Où en est la lecture dans la liste, et sa durée totale, en secondes. */
   position: number;
   duration: number;
+  /** Les gestes, toujours le même objet : un calque peut les recevoir sans se redessiner à chaque image. */
+  controls: PlaybackControls;
+}
+
+export interface PlaybackControls {
   /** Va à un instant de session ; lecture ou pause ne changent pas, sauf si `play` le dit. */
   goTo: (t: number, play?: boolean) => void;
   /** Va à une position de la liste. */
@@ -75,13 +92,12 @@ export interface Playback {
   stepFrame: (direction: -1 | 1) => void;
 }
 
-/** Marge avant la fin d'un morceau : y sauter montre sa dernière image, pas le morceau suivant. */
-const END_MARGIN_S = 0.05;
-
 const inside = (segment: VideoSegment, t: number) => Math.min(Math.max(t, segment.from), segment.to - END_MARGIN_S);
 
 export function usePlayback({
   segments,
+  only = null,
+  onOutside,
   sound,
   rate = 1,
   seek = null,
@@ -106,9 +122,9 @@ export function usePlayback({
   const [jump, setJump] = useState(0);
 
   // Les fonctions reçues, toujours les dernières : une page peut les recréer à chaque rendu.
-  const callbacks = useRef({ onTime, onPlayingChange, onSoundRefused });
+  const callbacks = useRef({ onTime, onPlayingChange, onSoundRefused, onOutside });
   useEffect(() => {
-    callbacks.current = { onTime, onPlayingChange, onSoundRefused };
+    callbacks.current = { onTime, onPlayingChange, onSoundRefused, onOutside };
   });
 
   const report = useCallback((t: number) => {
@@ -142,6 +158,13 @@ export function usePlayback({
   const applyJump = () => {
     const video = videoRef.current;
     const target = pending.current;
+    if (segment && target && segment.src === null) {
+      // Rien à charger : l'instant est montré par les données seules.
+      pending.current = null;
+      report(target.t);
+      setPlaying(false);
+      return;
+    }
     if (!video || !segment || !target || target.index !== index || video.readyState < HTMLMediaElement.HAVE_METADATA) return;
     pending.current = null;
     video.currentTime = Math.max(0, target.t - segment.videoStart);
@@ -157,10 +180,11 @@ export function usePlayback({
       const s = target === null ? undefined : segments[target];
       if (target === null || !s) return;
       const clamped = inside(s, t);
+      if (only && !inRanges(only, clamped)) callbacks.current.onOutside?.();
       jumpTo(target, clamped, play ?? pending.current?.play ?? playing);
       report(clamped);
     },
-    [segments, playing, jumpTo, report],
+    [segments, only, playing, jumpTo, report],
   );
 
   /** Fin du morceau en cours : le suivant, le premier si la liste tourne en boucle, sinon l'arrêt. */
@@ -182,7 +206,14 @@ export function usePlayback({
     // Un saut en attente : la vidéo montre encore l'instant d'avant, on n'en tire rien.
     if (!video || !segment || video.paused || pending.current !== null) return;
     const t = segment.videoStart + video.currentTime;
-    if (t >= segment.to) finishSegment();
+    if (only && only.length > 0 && !inRanges(only, t)) {
+      const next = nextRange(only, t) ?? (loop ? only[0] : null);
+      if (next) goTo(next.from, true);
+      else {
+        video.pause();
+        report(only.at(-1)?.to ?? t);
+      }
+    } else if (t >= segment.to) finishSegment();
     else report(t);
   };
   const latestFollow = useRef(follow);
@@ -204,6 +235,16 @@ export function usePlayback({
     }
     setPlaying(autoPlay ?? false);
   }, [segments, autoPlay, jumpTo]);
+
+  // On ne garde que des passages : hors d'eux, l'image va au suivant (au premier, après le dernier).
+  useEffect(() => {
+    const t = lastT.current;
+    if (!only || only.length === 0 || t === null || inRanges(only, t)) return;
+    const next = nextRange(only, t) ?? only[0];
+    if (next) goTo(next.from);
+    // seulement quand les passages changent : ensuite, c'est la lecture qui saute de l'un à l'autre
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [only]);
 
   // Demande de saut venue de la page.
   const seekKey = seek?.key;
@@ -235,7 +276,7 @@ export function usePlayback({
   }, [playing]);
 
   // Vitesse et volume sont des réglages de l'élément vidéo, qui les oublie quand son fichier change.
-  const src = segment?.src;
+  const src = segment?.src ?? undefined;
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -282,8 +323,11 @@ export function usePlayback({
       return;
     }
     // À la fin du dernier morceau, la lecture reprend du début.
-    const finished = index === segments.length - 1 && (lastT.current ?? 0) >= segment.to - 2 * END_MARGIN_S;
-    if (finished) goTo(segments[0]?.from ?? 0, true);
+    const t = lastT.current ?? segment.from;
+    const finished = only?.length
+      ? !inRanges(only, t + 2 * END_MARGIN_S) && nextRange(only, t) === null
+      : index === segments.length - 1 && t >= segment.to - 2 * END_MARGIN_S;
+    if (finished) goTo(only?.[0]?.from ?? segments[0]?.from ?? 0, true);
     else start(video);
   };
 
@@ -293,13 +337,22 @@ export function usePlayback({
   };
 
   // La position au plus juste : celle de l'affichage peut avoir une image de retard.
-  const skip = (seconds: number) => goToPosition(playlistTime(segments, index, lastT.current ?? segment?.from ?? 0) + seconds);
+  const skip = (seconds: number) => {
+    const t = lastT.current ?? segment?.from ?? 0;
+    if (only && only.length > 0) goTo(skipInRanges(only, t, seconds));
+    else goToPosition(playlistTime(segments, index, t) + seconds);
+  };
 
   const stepFrame = (direction: -1 | 1) => {
     const video = videoRef.current;
-    if (!video || !segment || pending.current) return;
+    if (!video || !segment) return;
     video.pause();
     setPlaying(false);
+    if (pending.current) {
+      // Un saut est en route : il se fait, mais en pause, sur sa première image.
+      pending.current.play = false;
+      return;
+    }
     const time = neighbourFrame(video.currentTime, direction);
     const t = segment.videoStart + time;
     if (t >= segment.from && t < segment.to) {
@@ -313,6 +366,19 @@ export function usePlayback({
     jumpTo(index + direction, edge, false);
     report(edge);
   };
+
+  const actions: PlaybackControls = { goTo, goToPosition, toggle, skip, stepFrame };
+  const latestActions = useRef(actions);
+  useEffect(() => {
+    latestActions.current = actions;
+  });
+  const [controls] = useState<PlaybackControls>(() => ({
+    goTo: (t, play) => latestActions.current.goTo(t, play),
+    goToPosition: (target, play) => latestActions.current.goToPosition(target, play),
+    toggle: () => latestActions.current.toggle(),
+    skip: (seconds) => latestActions.current.skip(seconds),
+    stepFrame: (direction) => latestActions.current.stepFrame(direction),
+  }));
 
   return {
     videoRef,
@@ -343,10 +409,6 @@ export function usePlayback({
     now,
     position: now === null ? 0 : playlistTime(segments, index, now),
     duration: playlistDuration(segments),
-    goTo,
-    goToPosition,
-    toggle,
-    skip,
-    stepFrame,
+    controls,
   };
 }

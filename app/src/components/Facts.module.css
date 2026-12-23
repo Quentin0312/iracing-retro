@@ -1,0 +1,37 @@
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-lg);
+}
+
+.facts[data-size='lg'] {
+  gap: var(--space-2) var(--space-6);
+  font-size: var(--font-size-xl);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.facts li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  white-space: nowrap;
+}
+
+.icon {
+  display: flex;
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.icon[data-tone='best-lap'] { color: var(--color-series-purple); }
+.icon[data-tone='incident'] { color: var(--color-incident); }
+.icon[data-tone='wind'] { color: var(--color-wind); }
+.icon[data-tone='track'] { color: var(--color-track-temp); }
+.icon[data-tone='air'] { color: var(--color-air); }
+.icon[data-tone='rain'] { color: var(--color-rain); }
