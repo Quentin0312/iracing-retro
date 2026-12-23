@@ -20,13 +20,13 @@ from pathlib import Path
 
 import statistics
 
-from . import moments_view, weather
+from . import weather
 from .events import Settings
 from .events.gaps import NeighbourGaps, Reach, lap_context, standing_gap_s
 from .corner_names import corner_name
+from .actions import MOMENT_LONG_S, PASS_LEAD_S, START_LEAD_S, actions, clip_window
 from .formats import ANALYSE, CIRCUIT, COURSE, EVENTS, POSITIONS, TELEMETRY
 from .formats.events import shown_events
-from .semaine.calculs import MOMENT_LONG_S
 from .trace import Standing
 from .values import rounded
 
@@ -207,16 +207,16 @@ def clips(events: dict | None) -> dict[str, tuple[float, float]]:
     """L'extrait qui montre chaque moment, l'action arrivant vite : mes belles actions comme dans « Mes
     moments » (`clip_window`) ; mes autres moments (fautes, dépassements subis) avec la même avance ; un
     départ, des feux à la fin de l'extrait le plus long ; une bataille où il ne se passe rien se montre en entier."""
-    out = {a["id"]: moments_view.clip_window(a) for a in moments_view.actions(events)}
+    out = {a["id"]: clip_window(a) for a in actions(events)}
     for e in shown_events(events):
         if e["id"] in out or e.get("start_s") is None or e.get("end_s") is None:
             continue
         start, end, kind = e["start_s"], e["end_s"], e.get("kind")
         peak = e["peak_s"] if e.get("peak_s") is not None else start
         if kind == "start":
-            start, end = max(start, peak - moments_view.START_LEAD_S), min(end, peak + MOMENT_LONG_S)
+            start, end = max(start, peak - START_LEAD_S), min(end, peak + MOMENT_LONG_S)
         elif kind != "battle":
-            start = max(start, peak - moments_view.PASS_LEAD_S)
+            start = max(start, peak - PASS_LEAD_S)
         out[e["id"]] = (start, end)
     return out
 
@@ -225,10 +225,10 @@ def highlights(events: dict | None) -> list[dict]:
     """Ce que « uniquement les moments forts » enchaîne, dans l'ordre et sans chevauchement : l'extrait de
     chaque moment que la page montre seul (`clips`). Une bataille où il ne se passe rien reste dans la
     course entière."""
-    actions = {a["id"] for a in moments_view.actions(events)}
+    mine = {a["id"] for a in actions(events)}
     windows = clips(events)
     kept = [windows[e["id"]] for e in shown_events(events)
-            if e["id"] in windows and (e["id"] in actions or (e["part_of"] is None and e.get("kind") != "battle"))]
+            if e["id"] in windows and (e["id"] in mine or (e["part_of"] is None and e.get("kind") != "battle"))]
     out: list[dict] = []
     for start, end in sorted(kept):
         if out and start <= out[-1]["end_s"] + HIGHLIGHT_JOIN_S:
