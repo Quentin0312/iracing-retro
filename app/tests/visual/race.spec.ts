@@ -23,10 +23,11 @@ interface TestRace {
   videos: { summary: object[]; full: object[]; highlights: { start_s: number; end_s: number }[] };
   map: { sectors: number[] };
   weather: { wind_from_deg: number };
+  laps: { n: number; time_s: number | null; pit: boolean; clean: boolean }[];
   winner: { laps: { n: number; time_s: number | null; pressed: boolean }[] };
 }
 
-async function openRace(page: Page, options: { video?: boolean; full?: boolean | 'from-start'; passages?: Passage[]; highlights?: [number, number][]; windFromDeg?: number; sectors?: number[]; winnerPressed?: boolean } = {}): Promise<void> {
+async function openRace(page: Page, options: { video?: boolean; full?: boolean | 'from-start'; passages?: Passage[]; highlights?: [number, number][]; windFromDeg?: number; sectors?: number[]; winnerPressed?: boolean; pitLap?: number } = {}): Promise<void> {
   await page.route('**/api/races', (route) => route.fulfill({ contentType: 'application/json', body: read('races.json') }));
   await page.route('**/api/races/*', (route) => {
     const race = JSON.parse(read('race.json').toString()) as TestRace;
@@ -34,6 +35,7 @@ async function openRace(page: Page, options: { video?: boolean; full?: boolean |
     if (options.windFromDeg !== undefined) race.weather.wind_from_deg = options.windFromDeg;
     if (options.sectors) race.map.sectors = options.sectors;
     if (options.winnerPressed) race.winner.laps = race.winner.laps.map((lap) => ({ ...lap, time_s: lap.n === 3 ? 100 : lap.time_s, pressed: true })); // le tour 3 au ras de l'axe
+    if (options.pitLap) race.laps = race.laps.map((lap) => (lap.n === options.pitLap ? { ...lap, time_s: 231.195, pit: true, clean: false } : lap));
     if (!options.video) race.videos.summary = [];
     // Passages du résumé choisis par le test ; chaque fichier est le clip de test, posé à 370 s de session.
     if (options.passages) {
@@ -165,6 +167,9 @@ test('le tableau des tours s’ouvre au clic ; un clic sur un tour le lance', as
   await expect(table.getByRole('row').nth(4)).toContainText('+1');
   await expect(table.getByRole('row').nth(5)).toContainText('\u22125');
   await expect(table.getByRole('row').nth(4).getByRole('img', { name: AVOIDED })).toBeVisible();
+  // Un tour pas propre porte le point rouge de la régularité à côté de son temps ; un tour propre, rien.
+  await expect(table.getByRole('row').nth(4).getByRole('img', { name: 'Pas propre : sortie de piste' })).toBeVisible();
+  await expect(table.getByRole('img', { name: /^Pas propre/ })).toHaveCount(2);
   expect(await layoutProblems(page)).toEqual([]);
   await table.getByRole('row', { name: 'Voir le tour 4' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -207,6 +212,23 @@ test('un tour très lent est écrit sous la régularité, et se lit au survol et
   await card.getByRole('group', { name: /^Mes 5 tours/ }).focus();
   await page.keyboard.press('ArrowLeft');
   await expect(card.getByRole('status')).toContainText('Tour 5');
+});
+
+test('un tour au stand ne tasse pas mon chrono face au vainqueur : il est posé au-dessus de l’échelle', async ({ page }) => {
+  await openRace(page, { pitLap: 3 });
+  const chart = page.getByRole('group', { name: /Mon chrono face au vainqueur/ });
+  await expect(chart.getByText('3:51.195')).toBeVisible();
+  const ticks = await chart.locator('[class*="yTick"]').allTextContents();
+  expect(ticks.length).toBeGreaterThan(2);
+  expect(ticks.every((tick) => tick.startsWith('1:'))).toBe(true);
+  const above = await chart.getByText('3:51.195').boundingBox();
+  const highest = await chart.locator('[class*="yTick"]').last().boundingBox();
+  expect((above?.y ?? 0) + (above?.height ?? 0)).toBeLessThan(highest?.y ?? 0);
+  expect(await layoutProblems(page)).toEqual([]);
+  await chart.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(chart.getByRole('status')).toContainText('arrêt au stand');
 });
 
 test('un clic sur un moment lance sa vidéo, et la page suit la vidéo', async ({ page }) => {
