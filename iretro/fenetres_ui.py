@@ -508,10 +508,17 @@ def essai() -> bool:
     """Prouve sans iRacing que la garde renvoie aussitôt sur l'écran virtuel une fenêtre
     d'un autre programme qui s'ouvre sur l'écran principal. La fenêtre d'essai est
     transparente et ne prend jamais le clavier : rien ne se voit."""
+    from .ecran_capture import EcranOccupe, EcranVirtuelAbsent, choisir_ecran, ecran_d_essai, lister_ecrans
+    try:
+        with ecran_d_essai() as virtuel:
+            return _essai_sur(virtuel or choisir_ecran(lister_ecrans()), lister_ecrans())
+    except (EcranOccupe, EcranVirtuelAbsent) as e:
+        print(e)
+        return False
+
+
+def _essai_sur(ecran: Ecran | None, ecrans: list[Ecran]) -> bool:
     import subprocess
-    from .ecran_capture import choisir_ecran, lister_ecrans, poser_ecran, retirer_ecran
-    ecran = poser_ecran() or choisir_ecran(lister_ecrans())
-    ecrans = lister_ecrans()
     principal = next((e for e in ecrans if e.principal), None)
     if ecran is None or principal is None:
         print("Pas d'écran virtuel : rien à essayer.")
@@ -525,7 +532,6 @@ def essai() -> bool:
         liberer(attente_s=0)
         _exes.clear()
         _exes.add(UI_EXE.lower())
-        retirer_ecran()
     if len(out) != 4:
         print("Fenêtre d'essai sans réponse.")
         return False

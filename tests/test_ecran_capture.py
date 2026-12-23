@@ -138,10 +138,10 @@ class Windows:
 
     def __init__(self):
         self.modes, self.ecran, self.refus, self.filets, self.gardiens = MODES, None, False, set(), []
-        self.pilote = True
+        self.pilote, self.simulateur, self.lent = True, False, None
 
     def ecrans(self):
-        return [PRINCIPAL] + ([self.ecran] if self.ecran else [])
+        return [PRINCIPAL] + ([self.ecran] if self.ecran and self.ecran is not self.lent else [])
 
     def changer(self, nom, mode, x=0, y=0):
         assert nom == NOM                       # jamais un vrai écran
@@ -160,13 +160,14 @@ def rien_de_vrai(tmp_path, monkeypatch):
     w = Windows()
     w.pilote = False
     monkeypatch.setattr(ec, "DATA_DIR", tmp_path / "retro")
-    monkeypatch.setattr(ec, "DELAI_ECRAN_S", 0)
     monkeypatch.setattr(ec, "_attendre", lambda condition: condition())
     monkeypatch.setattr(ec, "lister_virtuels", lambda: [NOM] if w.pilote else [])
     monkeypatch.setattr(ec, "lister_modes", lambda nom: w.modes)
     monkeypatch.setattr(ec, "lister_ecrans", w.ecrans)
     monkeypatch.setattr(ec, "changer_mode", w.changer)
     monkeypatch.setattr(ec, "runonce", w.runonce)
+    monkeypatch.setattr(ec, "simulateur_ouvert", lambda: w.simulateur)
+    monkeypatch.setattr(ec.time, "sleep", lambda s: None)
     monkeypatch.setattr(ec, "lancer_gardien", lambda module, args, say: w.gardiens.append((module, args)))
     return w
 
@@ -194,7 +195,8 @@ def test_structure_de_windows():
 
 def test_choix_du_mode():
     assert ec.choisir_mode([(1280, 720, 60), (1920, 1080, 144), (1920, 1080, 60), (2560, 1440, 60)]) == (1920, 1080, 60)
-    assert ec.choisir_mode([(1920, 1080, 30)]) == (1920, 1080, 30)
+    assert ec.choisir_mode([(1920, 1080, 30), (3840, 2160, 60)]) == (1920, 1080, 30)
+    assert ec.choisir_mode([(2560, 1440, 60)]) == (2560, 1440, 60)  # faute de 1080p
     assert ec.choisir_mode([(1440, 1080, 60)]) is None              # pas du 16/9
 
 
@@ -233,21 +235,82 @@ def test_ecran_impossible_a_retirer_le_filet_reste(tmp_path, monkeypatch, window
     assert windows.ecran is None and windows.filets == set()
 
 
+def mort(monkeypatch):
+    """La chaîne qui a pris l'écran est morte ; on est maintenant un autre processus."""
+    monkeypatch.setattr(ec, "pid_vivant", lambda pid: False)
+    monkeypatch.setattr(ec.os, "getpid", lambda: 1)
+
+
 @pytest.mark.parametrize("pid", [None, 4321])
 def test_chaine_tuee_le_filet_attend_le_simulateur_puis_remet_tout(tmp_path, monkeypatch, windows, pid):
-    import iretro.launch_replay as lr
     monkeypatch.setattr(ec.os, "getpid", lambda: 4321)
     ir, _, _ = preparer(tmp_path, monkeypatch, windows)
-    vus = [True, False]
+    mort(monkeypatch)
+    vus = [True, True]
 
-    def simulateur(exe):
+    def simulateur():
         assert windows.ecran                    # jamais retiré sous un simulateur ouvert
-        return vus.pop(0)
-    monkeypatch.setattr(lr, "process_running", simulateur)
-    monkeypatch.setattr(ec, "pid_vivant", lambda p: False)
-    monkeypatch.setattr(ec.time, "sleep", lambda s: None)
+        return bool(vus) and vus.pop(0)
+    monkeypatch.setattr(ec, "simulateur_ouvert", simulateur)
     ec._attendre_puis_remettre(pid)
-    assert vus == [] and windows.ecran is None and (ir / ec.APP_INI).read_bytes() == COUPEE
+    assert vus == [] and windows.ecran is None and (ir / ec.APP_INI).read_bytes() == COUPEE and windows.filets == set()
+
+
+def test_simulateur_reste_ouvert_rien_ne_bouge_et_un_gardien_prend_la_suite(tmp_path, monkeypatch, windows):
+    ir, _, _ = preparer(tmp_path, monkeypatch, windows)
+    mort(monkeypatch)
+    windows.simulateur = True
+    assert not ec.restaurer(say=lambda m: None)
+    assert windows.ecran and (ir / ec.APP_INI).read_bytes() != COUPEE and windows.filets and len(windows.gardiens) == 2
+    windows.simulateur = False
+    ec._attendre_puis_remettre(pid=1)
+    assert windows.ecran is None and (ir / ec.APP_INI).read_bytes() == COUPEE
+
+
+def test_ini_verrouille_l_ecran_part_quand_meme_et_le_gardien_reessaie(tmp_path, monkeypatch, windows):
+    ir, _, _ = preparer(tmp_path, monkeypatch, windows)
+    vraie, essais = ec.shutil.copy2, []
+
+    def verrouille(src, dst):
+        essais.append(dst)
+        if len(essais) < 3:
+            raise PermissionError("verrouillé")
+        return vraie(src, dst)
+    monkeypatch.setattr(ec.shutil, "copy2", verrouille)
+    ec.restaurer(say=lambda m: None)
+    assert windows.ecran is None and windows.filets == {ec.RUNONCE_ECRAN}
+    mort(monkeypatch)
+    ec._attendre_puis_remettre()
+    assert (ir / ec.APP_INI).read_bytes() == COUPEE and windows.filets == set()
+
+
+def test_ecran_lent_a_venir_est_retire_quand_meme(tmp_path, monkeypatch, windows):
+    changer = windows.changer
+
+    def lent(nom, mode, x=0, y=0):
+        changer(nom, mode, x, y)
+        windows.lent = windows.ecran            # accepté, mais pas encore visible
+        return True
+    monkeypatch.setattr(ec, "changer_mode", lent)
+    with pytest.raises(ec.EcranVirtuelAbsent):
+        preparer(tmp_path, monkeypatch, windows)
+    assert windows.ecran is None and windows.filets == set()
+
+
+def test_ouverture_de_session_ne_defait_pas_un_filmage_qui_commence(tmp_path, monkeypatch, windows):
+    preparer(tmp_path, monkeypatch, windows)
+    ec._attendre_puis_remettre()                # la chaîne (ce processus) est vivante
+    assert windows.ecran and windows.filets
+
+
+def test_numero_de_processus_reutilise_par_windows(tmp_path, monkeypatch, windows):
+    monkeypatch.setattr(ec, "_debut_processus", lambda pid: 100.0)
+    preparer(tmp_path, monkeypatch, windows)
+    monkeypatch.setattr(ec.os, "getpid", lambda: 1)
+    monkeypatch.setattr(ec, "pid_vivant", lambda pid: True)
+    assert ec.filmage_en_cours()
+    monkeypatch.setattr(ec, "_debut_processus", lambda pid: 200.0)
+    assert not ec.filmage_en_cours()
 
 
 def test_gardien_d_une_chaine_morte_ne_touche_pas_a_la_suivante(tmp_path, monkeypatch, windows):
@@ -289,6 +352,9 @@ def test_a_la_main_jamais_pendant_un_filmage(tmp_path, monkeypatch, windows, opt
     preparer(tmp_path, monkeypatch, windows)
     monkeypatch.setattr(ec.os, "getpid", lambda: 1)
     monkeypatch.setattr(ec, "pid_vivant", lambda pid: True)
+    assert ec.main([option]) == 1 and windows.ecran
+    monkeypatch.setattr(ec, "pid_vivant", lambda pid: False)
+    windows.simulateur = True                   # chaîne finie, iRacing gardé ouvert
     assert ec.main([option]) == 1 and windows.ecran
 
 

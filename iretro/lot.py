@@ -130,6 +130,10 @@ CODE_ARRETE = -2                  # code d'une étape interrompue à la demande
 DELAI_ARRET_PROPRE_S = 120        # temps laissé à l'étape pour refermer iRacing et tout remettre
 
 
+class SansEcran(Exception):
+    """L'écran virtuel n'apparaît pas : aucune course ne peut être filmée, et aucune n'y est pour rien."""
+
+
 class Arrete(Exception):
     """Quentin a demandé l'arrêt de l'analyse : la course est remise comme avant, le lot s'arrête."""
 
@@ -686,6 +690,7 @@ def traiter(nom: str, source: Path, etat: dict, a, sauver=None) -> dict:
     else:
         note("capture")
         from .common import IRACING_VIDEOS
+        from .ecran_capture import CODE_SANS_ECRAN
         for essai_capture in (1, 2):
             debut_capture = time.time()
             code = lancer(commande_retro(nom, not a.sans_course_entiere, a.camera_course, a.score_min,
@@ -708,6 +713,8 @@ def traiter(nom: str, source: Path, etat: dict, a, sauver=None) -> dict:
             if code != CODE_FIGEE or essai_capture == 2:
                 break
             log("Nouvel essai de la capture (la reprise garde ce qui est déjà fait).")
+        if code == CODE_SANS_ECRAN:
+            raise SansEcran()
         et.update(etapes_apres_retro(code, not a.sans_course_entiere))
         if code == CODE_FIGEE:
             e["erreur"] = "chaîne retro figée (aucun signe de vie), deux fois"
@@ -747,6 +754,13 @@ def traiter(nom: str, source: Path, etat: dict, a, sauver=None) -> dict:
     # durée totale de la course : les essais précédents comptent aussi, pas seulement la reprise
     e["duree_min"] = round(deja_min + (time.time() - t0) / 60, 1)
     return e
+
+
+def garder_en_attente(etat: dict, noms: list[str]) -> None:
+    """Courses que ce lot ne traitera pas : une entrée à elles, pour rester à analyser."""
+    for nom in noms:
+        etat["replays"].setdefault(nom, {"essais": 0, "etapes": {}})
+        log(f"  {nom} reprendra à la prochaine analyse.")
 
 
 def rattraper_extractions(etat: dict, deja_vues: Collection[str] = ()) -> None:
@@ -938,9 +952,7 @@ def main(argv=None):
                     log(f"Moins de {espace_min} Go libres : lot arrêté, rien n'est supprimé.")
                     # La date du lot va avancer : sans entrée à elles, ces courses ne seraient plus
                     # « nouvelles » et ne seraient jamais reprises.
-                    for reste in choisis[i - 1:]:
-                        etat["replays"].setdefault(reste, {"essais": 0, "etapes": {}})
-                        log(f"  {reste} reprendra à la prochaine analyse.")
+                    garder_en_attente(etat, choisis[i - 1:])
                     break
                 if arret_demande():
                     arret = True
@@ -958,6 +970,12 @@ def main(argv=None):
                     batch_state.save_state(fichier_etat, etat)
                     log(f"Analyse arrêtée à la demande : {nom} reprendra à la prochaine analyse.")
                     arret = True
+                    break
+                except SansEcran:             # panne du PC : aucun essai compté, et les suivantes rateraient aussi
+                    log("L'écran virtuel n'apparaît pas : plus rien n'est filmé.")
+                    etat["replays"][nom] = avant_lot.get(nom) or {"essais": 0, "etapes": {}}
+                    garder_en_attente(etat, choisis[i - 1:])
+                    batch_state.save_state(fichier_etat, etat)
                     break
                 except Exception as err:  # noqa: BLE001  (une course ne doit jamais arrêter le lot)
                     e = etat["replays"].setdefault(nom, {})

@@ -643,6 +643,27 @@ def test_lot_arrete_remet_la_course_comme_avant_et_n_eteint_pas(tmp_path, monkey
     assert eteint == [] and not lot.fichier_arret().exists() and not (lot.dossier_lot() / "lot.verrou").exists()
 
 
+def test_sans_ecran_virtuel_le_lot_s_arrete_sans_compter_d_essai(tmp_path, monkeypatch):
+    import iretro.ecran_capture as ec
+    import iretro.fermeture as f
+    rdir = tmp_path / "replay"
+    rdir.mkdir()
+    for n in ("a.rpy", "b.rpy"):
+        (rdir / n).write_bytes(b"x")
+    monkeypatch.setenv("IRETRO_REPLAY_DIR", str(rdir))
+    monkeypatch.setattr(lot, "DATA_DIR", tmp_path / "sorties")
+    (tmp_path / "sorties" / "lot").mkdir(parents=True)
+    monkeypatch.setattr(lot, "attendre_sim_ferme", lambda s: True)
+    monkeypatch.setattr(lot, "espace_libre_go", lambda: 1000.0)
+    monkeypatch.setattr(f, "fermer_iracing", lambda *a, **k: [])
+    monkeypatch.setattr(ec, "restaurer", lambda *a, **k: None)
+    lances = []
+    monkeypatch.setattr(lot, "lancer", lambda cmd, delai, **k: lances.append(cmd) or ec.CODE_SANS_ECRAN)
+    assert lot.main(["--replay", "a", "--replay", "b"]) == 0
+    e = batch_state.load_state(lot.dossier_lot() / "etat.json")
+    assert len(lances) == 1 and e["replays"] == {n: {"essais": 0, "etapes": {}} for n in ("a.rpy", "b.rpy")}
+
+
 def test_course_ancienne_arretee_reste_a_analyser(tmp_path, monkeypatch):
     import iretro.ecran_capture as ec
     import iretro.fermeture as f

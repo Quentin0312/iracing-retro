@@ -40,6 +40,7 @@ import os
 import shutil
 import sys
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -90,9 +91,10 @@ def choisir_ecran(ecrans: list[Ecran]) -> Ecran | None:
 
 
 def choisir_mode(modes: list[tuple[int, int, int]], hauteur: int = HAUTEUR) -> tuple[int, int, int] | None:
-    """Le mode 16/9 (largeur, hauteur, Hz) de cette hauteur, au plus près de 60 Hz ; None s'il n'y en a pas."""
-    largeur = hauteur * 16 // 9
-    return min((m for m in modes if m[:2] == (largeur, hauteur)), key=lambda m: (abs(m[2] - 60), m[2]), default=None)
+    """Le mode 16/9 (largeur, hauteur, Hz) de cette hauteur, à défaut le plus proche, au plus près de 60 Hz ;
+    None si l'écran n'a rien en 16/9."""
+    larges = [m for m in modes if m[0] * 9 == m[1] * 16]
+    return min(larges, key=lambda m: (abs(m[1] - hauteur), abs(m[2] - 60), m[2]), default=None)
 
 
 def reglages(ecran: Ecran | None, images_par_s: int = IMAGES_PAR_S) -> dict[str, tuple[str, dict[str, str]]]:
@@ -132,7 +134,7 @@ class DEVMODEW(ctypes.Structure):
 DM_PLACE_ET_TAILLE = 0x00000020 | 0x00080000 | 0x00100000 | 0x00400000
 CDS_NOTER = 0x00000001 | 0x10000000     # CDS_UPDATEREGISTRY | CDS_NORESET : noté, puis appliqué d'un coup
 DELAI_ECRAN_S = 10.0                    # Windows met un instant à faire apparaître ou disparaître un écran
-NOM_PILOTE = "virtual display"          # « Virtual Display Driver »
+NOM_PILOTE = "virtual display driver"   # nom exact : jamais l'écran virtuel d'un autre logiciel (Parsec…)
 
 
 def lister_virtuels() -> list[str]:
@@ -150,7 +152,7 @@ def lister_virtuels() -> list[str]:
         d.cb = ctypes.sizeof(d)
         if not ctypes.windll.user32.EnumDisplayDevicesW(None, i, ctypes.byref(d), 0):
             return noms
-        if NOM_PILOTE in d.DeviceString.lower():
+        if d.DeviceString.strip().lower() == NOM_PILOTE:
             noms.append(d.DeviceName)
         i += 1
 
@@ -219,7 +221,15 @@ def _sauvegarde_dir() -> Path:
     return DATA_DIR / "etat" / "ini-origine"
 
 
+ESSAIS_GARDIEN = 24          # environ 2 min : un ini verrouillé par un antivirus finit par se libérer
 RUNONCE_ECRAN = "iRacingRetroEcran"
+
+
+class EcranOccupe(RuntimeError):
+    """Un filmage ou le simulateur se sert de l'écran virtuel : un essai n'y touche pas."""
+
+
+CODE_SANS_ECRAN = 4          # code de retro : l'écran virtuel n'est pas venu, la course n'y est pour rien
 
 
 class EcranVirtuelAbsent(RuntimeError):
@@ -265,86 +275,140 @@ def poser_ecran(say=print) -> Ecran | None:
 
 
 def retirer_ecran(say=print) -> bool:
-    """Retire l'écran virtuel du bureau de Windows. True s'il n'y en a plus."""
+    """Retire l'écran virtuel du bureau de Windows. True s'il n'y en a plus. Tous les écrans du pilote sont
+    retirés, même pas encore visibles : un écran lent apparaîtrait après coup et resterait."""
     presents = [e.nom for e in lister_ecrans() if e.virtuel]
-    if not presents:
-        return True
-    for nom in presents:
+    for nom in lister_virtuels():
         changer_mode(nom, (0, 0, 0))
-    if _attendre(lambda: not any(e.virtuel for e in lister_ecrans())):
+    if not _attendre(lambda: not any(e.virtuel for e in lister_ecrans())):
+        say("L'écran virtuel n'a pas pu être retiré : nouvel essai plus tard.")
+        return False
+    if presents:
         say("Écran virtuel retiré.")
-        return True
-    say("L'écran virtuel n'a pas pu être retiré : nouvel essai à la prochaine ouverture de session.")
-    return False
+    return True
+
+
+def simulateur_ouvert() -> bool:
+    if sys.platform != "win32":
+        return False
+    from .fermeture import sim_ouvert
+    return sim_ouvert()
 
 
 def _note() -> Path:
-    """Écran virtuel et ini à remettre : {"pid": chaîne en cours}. Écrite avant de toucher à quoi que ce soit."""
+    """Écran virtuel et ini à remettre : {"pid", "started"} de la chaîne. Écrite avant de toucher à quoi que ce soit."""
     return DATA_DIR / "etat" / "ecran-capture.json"
 
 
-def _chaine() -> int | None:
-    """La chaîne qui a pris l'écran ; 0 si la note est illisible, None s'il n'y a rien à remettre."""
+def _debut_processus(pid: int) -> float | None:
+    """Quand le processus a démarré : Windows redonne le même numéro à un autre programme."""
     try:
-        return int(json.loads(_note().read_text(encoding="utf-8"))["pid"])
+        import psutil
+        return round(psutil.Process(pid).create_time(), 1)
+    except Exception:  # noqa: BLE001  (psutil absent, processus fini ou protégé)
+        return None
+
+
+def _lire_note() -> dict | None:
+    """La note ; {} si elle est illisible, None s'il n'y a rien à remettre."""
+    try:
+        note = json.loads(_note().read_text(encoding="utf-8"))
+        return note if isinstance(note, dict) and isinstance(note.get("pid"), int) else {}
     except FileNotFoundError:
         return None
-    except (OSError, ValueError, KeyError, TypeError):
-        return 0
+    except (OSError, ValueError):
+        return {}
+
+
+def _chaine_vivante(note: dict | None) -> bool:
+    if not note or not pid_vivant(note["pid"]):
+        return False
+    return note.get("started") is None or note["started"] == _debut_processus(note["pid"])
+
+
+def _runonce(actif: bool) -> None:
+    runonce(RUNONCE_ECRAN, "ecran_capture", ["--remettre"], actif)
 
 
 def _poser_filet(say=print) -> None:
+    pid = os.getpid()
     _note().parent.mkdir(parents=True, exist_ok=True)
-    _note().write_text(json.dumps({"pid": os.getpid()}), encoding="utf-8")
-    runonce(RUNONCE_ECRAN, "ecran_capture", ["--remettre"], True)    # PC coupé net
-    lancer_gardien("ecran_capture", ["--gardien"], say)              # chaîne tuée
-
-
-def _finir_ecran(say=print) -> bool:
-    """Retire l'écran virtuel si la chaîne l'avait pris, puis enlève le filet. True s'il y avait à faire."""
-    if _chaine() is None:
-        return False
-    if retirer_ecran(say):
-        _note().unlink(missing_ok=True)
-        runonce(RUNONCE_ECRAN, "ecran_capture", ["--remettre"], False)
-    return True
+    _note().write_text(json.dumps({"pid": pid, "started": _debut_processus(pid)}), encoding="utf-8")
+    _runonce(True)                                         # PC coupé net
+    lancer_gardien("ecran_capture", ["--gardien"], say)    # chaîne tuée
 
 
 def filmage_en_cours() -> bool:
     """Une autre chaîne, vivante, se sert de l'écran : ne pas le lui retirer."""
-    pid = _chaine()
-    return bool(pid) and pid != os.getpid() and pid_vivant(pid)
+    note = _lire_note()
+    return _chaine_vivante(note) and note["pid"] != os.getpid()
 
 
 def reparer_filet(say=print) -> None:
     """Entrée RunOnce de l'écran laissée par une chaîne tuée net, dont le script a disparu."""
-    fait = reparer_runonce(RUNONCE_ECRAN, "ecran_capture", ["--remettre"], _chaine() is not None)
+    fait = reparer_runonce(RUNONCE_ECRAN, "ecran_capture", ["--remettre"], _lire_note() is not None)
     if fait:
         say(f"Écran virtuel : remise à l'ouverture de session {fait}.")
 
 
 def _attendre_puis_remettre(pid: int | None = None) -> None:
-    """Gardien (pid : sa chaîne) ou RunOnce : attend la fin de la chaîne puis la fermeture du simulateur, dont
-    la fenêtre passerait sinon sur l'écran de Quentin. Ne touche à rien si une autre chaîne a pris la suite."""
-    from .fermeture import SIM_EXE
-    from .launch_replay import process_running
-
+    """Gardien (pid : sa chaîne) ou RunOnce : attend la fin de la chaîne puis la fermeture du simulateur, et
+    remet tout. Ne touche à rien si une autre chaîne a pris la suite : elle a son propre filet."""
     def a_moi() -> bool:
-        chaine = _chaine()
-        return chaine is not None and (pid is None or chaine == pid)
-    while pid and a_moi() and pid_vivant(pid):
+        note = _lire_note()
+        if note is None:
+            return False
+        return note.get("pid", pid) == pid if pid else not _chaine_vivante(note)
+    if pid is None and a_moi():
+        _runonce(True)               # Windows l'oublie en la lançant : reposée tant que ce n'est pas fini
+    while pid and a_moi() and _chaine_vivante(_lire_note() or {"pid": pid}):
         time.sleep(2.0)
-    while a_moi() and process_running(SIM_EXE):
-        time.sleep(5.0)
-    if a_moi():
+    for _ in range(ESSAIS_GARDIEN):
+        while a_moi() and simulateur_ouvert():
+            time.sleep(5.0)
+        if not a_moi():
+            return
         restaurer(say=lambda _m: None)
+        time.sleep(5.0)
 
 
 def restaurer(dossier_iracing: Path = IRACING_DOCS, say=print) -> bool:
-    """Remet les ini d'origine s'il en reste une copie, et retire l'écran virtuel. Simulateur fermé.
-    True si quelque chose a été remis."""
-    ini = _remettre_ini(dossier_iracing, say)
-    return _finir_ecran(say) or ini
+    """Remet les ini d'origine s'il en reste une copie, et retire l'écran virtuel. True si quelque chose a été
+    remis. Simulateur encore ouvert : rien ne bouge (sa fenêtre passerait sur l'écran de Quentin, et il
+    réécrirait ses ini en se fermant) ; un gardien s'en charge à sa fermeture. Ce qui échoue reste noté : le
+    gardien, puis l'ouverture de session suivante, réessaient."""
+    note = _lire_note()
+    if note is not None and not _attendre(lambda: not simulateur_ouvert()):
+        say("iRacing est encore ouvert : écran virtuel et réglages remis à sa fermeture.")
+        if note.get("pid") != os.getpid():       # le gardien de la chaîne morte a pu mourir avec elle
+            _poser_filet(say)
+        return False
+    try:
+        ini, reste = _remettre_ini(dossier_iracing, say), False
+    except OSError as e:
+        say(f"Réglages d'iRacing pas encore remis ({e}) : nouvel essai plus tard.")
+        ini, reste = False, True
+    if note is None:
+        return ini
+    if retirer_ecran(say) and not reste:
+        _note().unlink(missing_ok=True)
+        _runonce(False)
+    else:
+        _runonce(True)
+    return True
+
+
+@contextmanager
+def ecran_d_essai(say=print):
+    """Pour un essai sans iRacing : l'écran virtuel (None sans pilote), retiré à la fin quoi qu'il arrive."""
+    if filmage_en_cours() or simulateur_ouvert():
+        raise EcranOccupe("Un filmage est en cours, ou iRacing est ouvert : l'écran virtuel n'est pas touché.")
+    restaurer(say=say)                           # reste d'un traitement interrompu
+    _poser_filet(say)
+    try:
+        yield poser_ecran(say)
+    finally:
+        restaurer(say=say)
 
 
 def _remettre_ini(dossier_iracing: Path, say=print) -> bool:
@@ -355,7 +419,7 @@ def _remettre_ini(dossier_iracing: Path, say=print) -> bool:
     for c in copies:
         shutil.copy2(c, dossier_iracing / c.name)
     for c in copies:
-        c.unlink()
+        c.unlink(missing_ok=True)
     say("Réglages d'affichage et de capture d'iRacing remis comme avant.")
     return True
 
@@ -399,7 +463,7 @@ def preparer(mode: str = "auto", sim_deja_ouvert: bool = False, say=print) -> bo
         say("Simulateur déjà ouvert : il garde son affichage actuel.")
         return False
     if mode == "principal":
-        _finir_ecran(say)            # écran laissé par un traitement interrompu
+        restaurer(say=say)           # écran laissé par un traitement interrompu
     _poser_filet(say)
     change = False
     try:
@@ -423,16 +487,15 @@ def essai(say=print) -> bool:
         return False
     avant = [e for e in lister_ecrans() if not e.virtuel]
     bon = False
-    _poser_filet(say)
+    t0 = time.monotonic()
     try:
-        t0 = time.monotonic()
-        ecran = poser_ecran(say=say)
-        bon = ecran.hauteur == HAUTEUR
-        say(f"Écran virtuel : {ecran.largeur}x{ecran.hauteur} en {ecran.x},{ecran.y}, en {time.monotonic() - t0:.1f} s")
-    except EcranVirtuelAbsent as e:
+        with ecran_d_essai(say) as ecran:
+            bon = ecran.hauteur == HAUTEUR
+            say(f"Écran virtuel : {ecran.largeur}x{ecran.hauteur} en {ecran.x},{ecran.y}, "
+                f"en {time.monotonic() - t0:.1f} s")
+    except (EcranOccupe, EcranVirtuelAbsent) as e:
         say(str(e))
-    finally:
-        _finir_ecran(say)
+        return False
     apres = lister_ecrans()
     if apres != avant:
         say(f"Écrans changés : {avant} puis {apres}")
@@ -450,12 +513,12 @@ def main(argv=None) -> int:
     if a.gardien or a.remettre:
         _attendre_puis_remettre(a.gardien)
         return 0
-    if (a.essai or a.retirer) and filmage_en_cours():
-        print("Un filmage est en cours : l'écran virtuel lui sert.")
-        return 1
     if a.essai:
         return 0 if essai() else 1
     if a.retirer:
+        if filmage_en_cours() or simulateur_ouvert():
+            print("Un filmage est en cours, ou iRacing est ouvert : l'écran virtuel lui sert.")
+            return 1
         restaurer()
         return 0 if retirer_ecran() else 1
     ecrans = lister_ecrans()
