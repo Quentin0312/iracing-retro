@@ -99,6 +99,7 @@ export function Catalogue() {
   const [combo, setCombo] = useState<(typeof COMBOS)[number]['id']>('all');
   const [starred, setStarred] = useState(false);
   const [week, setWeek] = useState<string>(ALL);
+  const [racesOpen, setRacesOpen] = useState(true);
   const [shutdown, setShutdown] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [confirmingPlain, setConfirmingPlain] = useState(false);
@@ -223,7 +224,7 @@ export function Catalogue() {
       </Section>
 
 
-      <Section title="Mes courses" subtitle="RaceCard dans RaceCardGrid ; arrivée en vert si j’ai gagné des places">
+      <Section title="Mes courses" subtitle="RaceCard dans RaceCardGrid, Section qui se plie (fold)" fold={{ open: racesOpen, onToggle: () => setRacesOpen(!racesOpen) }}>
         <RaceCardGrid>
           {[races[0], races[2], races[4]].flatMap((race) => (race ? [race] : [])).map((race) => (
             <RaceCard

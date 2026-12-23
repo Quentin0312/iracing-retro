@@ -125,8 +125,7 @@ export function momentSections(moments: readonly FineMoment[], now: number): Mom
   });
 }
 
-/** « Oulton Park Circuit » : le dernier mot n'apprend rien à côté d'une action. */
-export const trackLabel = (track: string | null | undefined): string | null => track?.replace(/ Circuit$/, '') ?? null;
+export { trackLabel } from './format';
 
 /** La partie de la vidéo à passer en boucle : quelques secondes avant l'action, un peu après. */
 export function momentClip({ video }: Pick<FineMoment, 'video'>, src: (path: string) => string, leadIn: number = LEAD_IN_S): { src: string; from: number; to: number } {

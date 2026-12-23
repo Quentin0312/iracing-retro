@@ -139,8 +139,7 @@ P12
 –
 6
 Mes courses
-·
-RaceCard dans RaceCardGrid ; arrivée en vert si j’ai gagné des places
+RaceCard dans RaceCardGrid, Section qui se plie (fold)
 Pas encore de vidéo
 7 moments
 Oulton Park

@@ -1,8 +1,8 @@
 // Liste « Mes courses » : filtres et regroupement par semaine. Logique pure, testée (races.test.ts).
 import { timeMonday } from 'd3-time';
 import type { IndexDoc } from '@/formats/generated';
-import { formatDate } from './format';
-import { filterByPeriod, type Period } from './period';
+import { formatDate, trackLabel } from './format';
+import { seasonWeekKey } from './seasonWeek';
 
 export type RaceEntry = IndexDoc['courses'][number];
 
@@ -14,7 +14,8 @@ export interface RaceFilters {
   car: string;
   category: string;
   series: string;
-  period: Period;
+  /** Une semaine de course (`seasonWeekKey`), ou `ALL`. */
+  week: string;
 }
 
 // Noms des séries d'iRacing par identifiant (`serie_id`) : le replay ne donne que l'identifiant
@@ -54,9 +55,9 @@ export function raceTime(race: RaceEntry): number | null {
   return Number.isNaN(t) ? null : t;
 }
 
-/** Nom affiché d'un circuit ou d'une voiture (le fichier peut donner un numéro). */
+/** Nom court d'un circuit, nom d'une voiture (le fichier peut donner un numéro). */
 export function trackName(race: RaceEntry): string {
-  return race.circuit != null ? String(race.circuit) : race.id;
+  return race.circuit != null ? trackLabel(String(race.circuit)) : race.id;
 }
 
 export function carName(race: RaceEntry): string {
@@ -69,21 +70,18 @@ export function filterOptions(values: readonly string[], all: string): { id: str
   return [{ id: ALL, label: all }, ...unique.map((v) => ({ id: v, label: v }))];
 }
 
-/** Les courses qui passent les filtres. Une course sans date ne compte que pour « Tout ». */
-export function filterRaces(races: readonly RaceEntry[], filters: RaceFilters, now: number): RaceEntry[] {
-  const kept = races.filter(
+/** Les mêmes choix pour `FilterMenu`, qui se passe de « tous » : une croix enlève le filtre. */
+export const filterChoices = (values: readonly string[]): { id: string; label: string }[] => filterOptions(values, '').slice(1);
+
+/** Les courses qui passent les filtres. */
+export function filterRaces(races: readonly RaceEntry[], filters: RaceFilters): RaceEntry[] {
+  return races.filter(
     (race) =>
       (filters.track === ALL || trackName(race) === filters.track) &&
       (filters.car === ALL || carName(race) === filters.car) &&
       (filters.category === ALL || categoryName(race) === filters.category) &&
-      (filters.series === ALL || seriesName(race) === filters.series),
-  );
-  if (filters.period === 'all') return kept;
-  return filterByPeriod(
-    kept.filter((race) => raceTime(race) !== null),
-    (race) => raceTime(race) ?? 0,
-    filters.period,
-    now,
+      (filters.series === ALL || seriesName(race) === filters.series) &&
+      (filters.week === ALL || (race.season_week != null && seasonWeekKey(race.season_week) === filters.week)),
   );
 }
 

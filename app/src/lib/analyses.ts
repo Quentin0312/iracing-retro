@@ -1,8 +1,7 @@
 // Page « Analyses » : les phrases que l'appli écrit à partir de la vue du serveur (iretro.analyses-view).
 // Logique pure, testée (analyses.test.ts). Vocabulaire du pilote : « analyse », « course », jamais « lot » ni « replay ».
 import type { AnalysesViewDoc } from '@/formats/generated';
-import { formatNumber, formatTime, MISSING } from './format';
-import { trackLabel } from './moments';
+import { formatNumber, formatTime, MISSING, trackLabel } from './format';
 
 export type AnalysesView = AnalysesViewDoc;
 type Night = AnalysesView['history'][number];

@@ -1,12 +1,13 @@
 // Page « Mes courses », validée par Quentin le 20/12 sur la maquette (spec de l'appli, section
-// Mes courses) : toutes mes courses, la plus récente en haut, groupées par semaine, une carte par
-// course ; filtres circuit, voiture, série, catégorie (demandée par Quentin le 20/12) et période en haut à droite. Un clic ouvre la course.
+// Mes courses) : toutes mes courses, la plus récente en haut, une carte par course, groupées par saison et
+// semaine de course d'iRacing ; un clic sur une semaine la plie (demande de Quentin du 22/12). Filtres circuit,
+// voiture, série, catégorie et semaine en haut à droite. Un clic sur une carte ouvre la course.
 import { useMemo, useState } from 'react';
-import { EmptyState, GapText, OfflineState, PageHeader, PeriodSelect, RaceCard, RaceCardGrid, Section, Select, Stack } from '@/components';
+import { EmptyState, FilterMenu, GapText, OfflineState, PageHeader, RaceCard, RaceCardGrid, Section, Stack } from '@/components';
 import { mediaUrl, useRaces } from '@/lib/api';
-import { formatDateTime, formatLapTime, formatNumber } from '@/lib/format';
-import type { Period } from '@/lib/period';
-import { ALL, carName, categoryName, filterOptions, filterRaces, groupByWeek, raceTime, seriesName, trackName, type RaceEntry } from '@/lib/races';
+import { formatDateTime, formatLapTime } from '@/lib/format';
+import { ALL, carName, categoryName, filterChoices, filterRaces, seriesName, trackName, type RaceEntry } from '@/lib/races';
+import { groupBySeasonWeek, seasonWeekDate, seasonWeekLabel, seasonWeekOptions, useFoldedWeeks } from '@/lib/seasonWeek';
 
 const GAP_INFO = 'Mon meilleur tour comparé au meilleur tour de la course, pilotes de ma classe (tours propres).';
 
@@ -26,12 +27,11 @@ export function RacesPage({ onOpenRace }: RacesPageProps) {
   const [car, setCar] = useState<string>(ALL);
   const [category, setCategory] = useState<string>(ALL);
   const [series, setSeries] = useState<string>(ALL);
-  const [period, setPeriod] = useState<Period>('all');
-  // L'heure de l'ouverture de la page : « Cette semaine » et les périodes partent d'elle.
-  const [now] = useState(() => Date.now());
+  const [week, setWeek] = useState<string>(ALL);
+  const [folded, setFolded] = useFoldedWeeks();
 
   const all = useMemo(() => (races.status === 'ready' ? races.data.courses : []), [races]);
-  const groups = useMemo(() => groupByWeek(filterRaces(all, { track, car, category, series, period }, now), raceTime, now), [all, track, car, category, series, period, now]);
+  const groups = useMemo(() => groupBySeasonWeek(filterRaces(all, { track, car, category, series, week }), (race) => race.season_week), [all, track, car, category, series, week]);
 
   if (races.status === 'error') {
     return (
@@ -68,11 +68,19 @@ export function RacesPage({ onOpenRace }: RacesPageProps) {
         title="Mes courses"
         filters={
           <>
-            <Select label="Circuit" options={filterOptions(all.map(trackName), 'Tous')} value={track} onChange={setTrack} />
-            <Select label="Voiture" options={filterOptions(all.map(carName), 'Toutes')} value={car} onChange={setCar} />
-            <Select label="Série" options={filterOptions(all.map(seriesName), 'Toutes')} value={series} onChange={setSeries} />
-            <Select label="Catégorie" options={filterOptions(all.map(categoryName), 'Toutes')} value={category} onChange={setCategory} />
-            <PeriodSelect value={period} onChange={setPeriod} />
+            <FilterMenu label="Circuit" options={filterChoices(all.map(trackName))} value={track} onChange={setTrack} />
+            <FilterMenu label="Voiture" options={filterChoices(all.map(carName))} value={car} onChange={setCar} />
+            <FilterMenu label="Série" options={filterChoices(all.map(seriesName))} value={series} onChange={setSeries} />
+            <FilterMenu label="Catégorie" options={filterChoices(all.map(categoryName))} value={category} onChange={setCategory} />
+            <FilterMenu
+              label="Semaine"
+              options={seasonWeekOptions(all.map((race) => race.season_week))}
+              value={week}
+              onChange={(next) => {
+                setWeek(next);
+                setFolded(next, false); // choisie, elle se montre
+              }}
+            />
           </>
         }
       />
@@ -80,7 +88,12 @@ export function RacesPage({ onOpenRace }: RacesPageProps) {
         <EmptyState title="Aucune course pour ces filtres." />
       ) : (
         groups.map((group) => (
-          <Section key={group.start ?? 'none'} title={group.label} subtitle={`${formatNumber(group.items.length)} ${group.items.length > 1 ? 'courses' : 'course'}`}>
+          <Section
+            key={group.key}
+            title={group.week ? seasonWeekLabel(group.week) : 'Date inconnue'}
+            {...(group.week ? { subtitle: seasonWeekDate(group.week) } : {})}
+            fold={{ open: !folded.has(group.key), onToggle: () => setFolded(group.key, !folded.has(group.key)) }}
+          >
             <RaceCardGrid>
               {group.items.map((race) => (
                 <RaceCard
