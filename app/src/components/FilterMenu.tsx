@@ -34,6 +34,8 @@ export function FilterMenu({ label, options, value, onChange, always }: FilterMe
   const choices = () => [...(list.current?.querySelectorAll('button') ?? [])];
   const onKeyDown = (event: KeyboardEvent) => {
     if (!list.current?.matches(':popover-open')) return;
+    // Liste ouverte : espace, flèches et pages sont à elle, pas à la vidéo derrière.
+    event.stopPropagation();
     const all = choices();
     const at = all.findIndex((choice) => choice === document.activeElement);
     const next = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[event.key];

@@ -1,0 +1,14 @@
+.highlight {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.highlight[data-tone='gain'] {
+  color: var(--color-gain);
+}
+
+.highlight[data-tone='loss'] {
+  color: var(--color-loss);
+}

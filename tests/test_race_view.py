@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from iretro import course_data, events, highlights, perf, race_view, server, trace as tr
+from iretro import course_data, events, highlights, moments_view, perf, race_view, server, trace as tr
 from iretro.formats import ANALYSE, COURSE, MOMENTS, SCHEMAS_DIR, write_json
 
 DONNEES = Path(__file__).resolve().parent / "donnees" / "oulton_park"
@@ -105,6 +105,28 @@ def test_timeline_ma_position_et_mes_ecarts(view):
     assert tl["position"][at(600)] == 7
     assert tl["gap_ahead_s"][at(395)] > 0 and tl["gap_behind_s"][at(395)] > 0
     assert all(p is None or 0 <= p < 1 for v in tl["cars"].values() for p in v)
+
+
+def test_jusqu_au_feu_vert_ma_place_est_celle_de_la_grille():
+    """Départ lancé sur deux files : mon voisin de file, 2e sur la grille, roule juste devant moi qui pars 1er."""
+    t = [float(k) for k in range(8)]
+    ahead_of = lambda m: [round(k * 0.01 + m, 4) for k in range(8)]  # noqa: E731
+    positions = {"t": t, "voitures": {"1": {"distance": ahead_of(0.0)}, "2": {"distance": ahead_of(0.001)}, "3": {"distance": ahead_of(-0.01)}}}
+    tl = race_view.timeline(positions, 1, 0.0, 7.0, None, 90.0, {}, green_s=4.0, grid={1: 1, 2: 2, 3: 3})
+    assert tl["position"] == [1] * 5 + [2] * 3
+    assert tl["ahead"] == [None] * 5 + [2] * 3 and tl["behind"] == [2] * 5 + [3] * 3
+    assert tl["gap_behind_s"][:5] == [None] * 5 and tl["gap_ahead_s"][-1] > 0
+
+
+def test_une_place_tenue_moins_de_trois_secondes_ne_se_montre_pas():
+    """Ma place, mes voisins et leurs écarts attendent ensemble : tout l'écran dit la même place."""
+    tl = {"step_s": 1.0, "position": [3, 3, 2, 3, 4, 4, 4, None, 5], "ahead": [1, 1, 7, 1, 8, 8, 8, None, 9],
+          "gap_ahead_s": [.1, .2, .9, .3, .4, .4, .4, None, .5], "behind": [2, 2, 1, 2, 1, 1, 1, None, 1],
+          "gap_behind_s": [.6, .7, .9, .6, .5, .5, .5, None, .5], "lap": [1] * 9}
+    out = race_view.steady(tl)
+    assert out["position"] == [3, 3, 3, 3, 4, 4, 4, None, 5]
+    assert (out["ahead"][2], out["gap_ahead_s"][2], out["behind"][2], out["gap_behind_s"][2]) == (1, .2, 2, .7)
+    assert out["ahead"][3:] == tl["ahead"][3:] and tl["position"][2] == 2
 
 
 def test_contexte_de_chaque_tour(view):
@@ -267,3 +289,32 @@ def test_consequences_suivies_jusqu_a_la_cause():
     assert "e5" not in shown and doc["events"][0]["position_after"] == 6   # le document lu n'est pas modifié
     assert [shown[i]["part_of"] for i in ("e1", "e2", "e3", "e4")] == [None, "e1", "e1", "e1"]
     assert (shown["e1"]["position_before"], shown["e1"]["position_after"], shown["e1"]["time_lost_s"]) == (6, 8, 13.2)
+
+
+def test_les_moments_forts_sont_courts_dans_l_ordre_et_montrent_chaque_action(view):
+    ranges = view["videos"]["highlights"]
+    race = view["race"]
+    assert all(a["end_s"] < b["start_s"] for a, b in zip(ranges, ranges[1:]))
+    assert all(r["start_s"] < r["end_s"] for r in ranges)
+    # Bien moins que la course : les longues batailles n'y sont qu'à leur plus fort.
+    assert sum(r["end_s"] - r["start_s"] for r in ranges) < 0.4 * (race["end_s"] - race["start_s"])
+    # Tout ce que la page montre seul y est, à son instant fort, sauf une bataille où il ne se passe rien.
+    for moment in view["moments"]:
+        if moment["part_of"] is None and moment["kind"] != "battle":
+            assert any(r["start_s"] <= moment["peak_s"] <= r["end_s"] for r in ranges), moment["id"]
+
+
+def test_l_action_arrive_vite_dans_la_video(view):
+    """Chaque moment se lance quelques secondes avant son instant fort, pas 8 ; les moments forts aussi."""
+    starts = {m["id"]: m for m in view["moments"] if m["kind"] != "battle"}
+    for m in starts.values():
+        assert 0 < m["peak_s"] - m["play_from_s"] <= 8, m["id"]
+    # mes fautes et les dépassements que je subis : la même avance qu'un dépassement
+    assert all(m["peak_s"] - m["play_from_s"] <= moments_view.PASS_LEAD_S + 0.01
+               for m in starts.values() if m["kind"] in ("incident", "overtaken"))
+    # les moments forts commencent au même endroit qu'un clic sur leur premier moment
+    assert {r["start_s"] for r in view["videos"]["highlights"]} <= {m["play_from_s"] for m in view["moments"]}
+
+
+def test_sans_evenement_pas_de_moment_fort():
+    assert race_view.highlights(None) == []

@@ -1,6 +1,9 @@
 // Données inventées du catalogue, figées (dates comprises) pour que les captures des tests visuels
 // soient identiques d'un jour à l'autre.
-import type { ChartPoint, PositionPoint, TimelineItem, TimelineTick } from '@/components';
+import type { ChartPoint, PositionPoint } from '@/components';
+import type { BandMoment, BandPlaces } from '@/lib/player/momentsBand';
+import type { Chapter } from '@/lib/player/playerContext';
+import type { TimeRange, VideoSegment } from '@/lib/player/playlist';
 
 const DAY = 24 * 3600 * 1000;
 /** « Aujourd'hui » du catalogue : samedi 19 décembre 2026, 22 h. */
@@ -66,18 +69,53 @@ export const trackCars = [
 export const positions: PositionPoint[] = [8, 7, 8, 8, 8, 7, 6, 5, 5, 5, 5, 5, 5, 5, 5, 5].map((position, lap) => ({ lap, position }));
 
 const LAP = 92.5;
-export const timelineTicks: TimelineTick[] = Array.from({ length: 15 }, (_, i) => ({ at: i * LAP, label: i === 0 ? 'Départ' : `Tour ${i + 1}` }));
+export const raceChapters: Chapter[] = Array.from({ length: 15 }, (_, i) => ({ at: i * LAP, label: `Tour ${i + 1}` }));
 
-export const timelineItems: TimelineItem[] = [
-  { id: 'm1', kind: 'start', at: 2, start: 2, end: 20, label: 'Départ en P8, tour 1' },
-  { id: 'm2', kind: 'overtake', at: 72, start: 66, end: 78, label: 'Je dépasse Brandt, P8 à P7, tour 1' },
-  { id: 'm3', kind: 'overtaken', at: 185, start: 180, end: 192, label: 'Ono me dépasse, P7 à P8, tour 2' },
-  { id: 'm8', kind: 'passed', at: 330, start: 326, end: 336, label: 'Je passe Ito, en difficulté, P8 à P7, tour 4' },
-  { id: 'm4', kind: 'mistake', at: 400, start: 396, end: 410, label: 'Sortie de piste, tour 5' },
-  { id: 'm5', kind: 'overtake', at: 535, start: 530, end: 540, label: 'Je dépasse Rossi, P7 à P6, tour 6' },
-  { id: 'm6', kind: 'overtake', at: 580, start: 575, end: 585, label: 'Je dépasse Keller, P6 à P5, tour 7' },
-  { id: 'm7', kind: 'finish', at: 1400, start: 1395, end: 1410, label: 'Arrivée en P5, tour 15' },
-  { id: 'b1', kind: 'battle', at: 150, start: 150, end: 300, label: 'Bataille avec Ono, tours 2 à 4', opponent: 'Ono' },
-  { id: 'b2', kind: 'battle', at: 700, start: 700, end: 1200, label: 'Bataille avec Lindqvist, tours 8 à 13', opponent: 'Lindqvist' },
-  { id: 'b3', kind: 'battle', at: 1250, start: 1250, end: 1290, label: 'Bataille avec Keller, tour 14', opponent: 'Keller' },
+/** Une vidéo d'exemple sans fichier : l'image reste noire, ce qui est posé dessus se voit. */
+export const raceVideo: VideoSegment[] = [{ src: 'about:blank', videoStart: 0, from: -5, to: 1420 }];
+export const raceHighlights: TimeRange[] = [
+  { from: -5, to: 20 },
+  { from: 60, to: 80 },
+  { from: 390, to: 412 },
+  { from: 525, to: 590 },
+  { from: 1390, to: 1412 },
+];
+
+/** Ma place toutes les dix secondes de la même course. */
+export const racePlaces: BandPlaces = {
+  start: 0,
+  step: 10,
+  values: Array.from({ length: 142 }, (_, i) => {
+    const t = i * 10;
+    if (t < 72) return 8;
+    if (t < 185) return 7;
+    if (t < 330) return 8;
+    if (t < 535) return 7;
+    return t < 580 ? 6 : 5;
+  }),
+};
+
+const moment = (id: string, kind: BandMoment['kind'], start: number, at: number, end: number, title: string, laps: string, more: Partial<BandMoment> = {}): BandMoment => ({
+  id,
+  kind,
+  start,
+  at,
+  end,
+  title,
+  label: `${title}, ${laps}`,
+  ...more,
+});
+
+export const raceMoments: BandMoment[] = [
+  moment('m1', 'start', 2, 2, 20, 'Départ en P8', 'tour 1'),
+  moment('m2', 'overtake', 66, 72, 78, 'Je dépasse Brandt, P8 à P7', 'tour 1', { place: 7.5 }),
+  moment('m3', 'overtaken', 180, 185, 192, 'Ono me dépasse, P7 à P8', 'tour 2', { place: 7.5 }),
+  moment('m8', 'passed', 326, 330, 336, 'Je passe Ito, en difficulté, P8 à P7', 'tour 4', { place: 7.5 }),
+  moment('m4', 'mistake', 396, 400, 410, 'Sortie de piste', 'tour 5'),
+  moment('m5', 'overtake', 530, 535, 540, 'Je dépasse Rossi, P7 à P6', 'tour 6', { place: 6.5 }),
+  moment('m6', 'overtake', 575, 580, 585, 'Je dépasse Keller, P6 à P5', 'tour 7', { place: 5.5 }),
+  moment('m7', 'finish', 1395, 1400, 1410, 'Arrivée en P5', 'tour 15'),
+  moment('b1', 'battle', 150, 150, 300, 'Bataille avec Ono', 'tours 2 à 4', { opponent: 'Ono' }),
+  moment('b2', 'battle', 700, 700, 1200, 'Bataille avec Lindqvist', 'tours 8 à 13', { opponent: 'Lindqvist' }),
+  moment('b3', 'battle', 1250, 1250, 1290, 'Bataille avec Keller', 'tour 14', { opponent: 'Keller' }),
 ];

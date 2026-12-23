@@ -24,6 +24,10 @@ export interface WindObstacle {
   tipOnly?: boolean;
 }
 
+/** Largeur que prend une flèche, en pixels de l'appli : une petite carte (posée sur la vidéo) en a moins, pour respirer. */
+const STREAM_ROOM = 46;
+const MIN_STREAMS = 3;
+const MAX_STREAMS = 5;
 /** Part de l'écart entre deux flèches dont chacune peut se décaler, de chaque côté, pour éviter un obstacle. */
 const MAX_SHIFT = 0.48;
 // La pointe et le corps de la flèche, en pixels de l'appli.
@@ -41,7 +45,7 @@ const HALF_STEM = 2;
  *
  * @param unit un pixel de l'appli, en unités de la carte
  */
-export function windField(points: readonly (readonly number[])[], fromDeg: number, unit: number, obstacles: readonly WindObstacle[] = [], count = 5): WindField {
+export function windField(points: readonly (readonly number[])[], fromDeg: number, unit: number, obstacles: readonly WindObstacle[] = []): WindField {
   const angle = ((fromDeg + 180) * Math.PI) / 180;
   const ux = Math.sin(angle);
   const uy = -Math.cos(angle);
@@ -53,6 +57,7 @@ export function windField(points: readonly (readonly number[])[], fromDeg: numbe
   });
   const low = Math.min(...projected.map((p) => p.across));
   const high = Math.max(...projected.map((p) => p.across));
+  const count = Math.min(MAX_STREAMS, Math.max(MIN_STREAMS, Math.floor((high - low) / (STREAM_ROOM * unit))));
   const gap = (high - low) / count;
   const blocked = obstacles.map((o) => ({ along: o.x * ux + o.y * uy, across: -o.x * uy + o.y * ux, r: o.r, tipOnly: o.tipOnly ?? false }));
   /** La flèche à cette largeur, et de combien elle entre dans l'obstacle le plus gênant (0 : elle passe à côté de tous). */

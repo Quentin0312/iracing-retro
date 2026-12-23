@@ -16,15 +16,17 @@ import {
   ConfirmDialog,
   DataTable,
   EmptyState,
+  Fact,
+  Facts,
   FilterMenu,
   GapText,
   Grid,
   Inline,
   LapTimeText,
   Legend,
-  MomentCard,
   MomentsFeed,
-  MomentsTimeline,
+  MomentShape,
+  MomentsLayer,
   PageHeader,
   PeriodSelect,
   PlacesText,
@@ -33,17 +35,18 @@ import {
   ProgressBar,
   RaceCard,
   RaceCardGrid,
+  RaceTower,
   Section,
   Select,
   Stat,
   StatRow,
   TrackMap,
-  VideoMenu,
-  VideoOverlay,
   VideoPlayer,
   Weather,
   type FeedItem,
+  type PlayerLayer,
   type Column,
+  type ChartPoint,
 } from '@/components';
 import { formatDate, formatDateTime, formatGap, formatLapTime, formatNumber, formatSeconds, gapTone } from '@/lib/format';
 import type { Period } from '@/lib/period';
@@ -56,9 +59,12 @@ import {
   myAverageLap,
   NOW,
   positions,
+  raceChapters,
+  raceHighlights,
+  raceMoments,
+  racePlaces,
   races,
-  timelineItems,
-  timelineTicks,
+  raceVideo,
   trackCars,
   trackPoints,
   winnerAverageLap,
@@ -69,6 +75,24 @@ const COMBOS = [
   { id: 'all', label: 'Toutes mes courses' },
   { id: 'oulton', label: 'Oulton Park · BMW M4 GT3' },
 ] as const;
+
+const RACE_LAYERS: readonly PlayerLayer[] = [
+  {
+    id: 'standing',
+    label: 'Classement',
+    place: 'corner',
+    content: (
+      <RaceTower
+        ahead={{ position: 4, name: 'Lindqvist', gap: 0.42 }}
+        me={{ position: 5, name: 'Moi' }}
+        behind={{ position: 6, name: 'Keller', gap: 0.3 }}
+        lap={{ n: 7, total: 15 }}
+      />
+    ),
+  },
+  { id: 'map', label: 'Carte', place: 'side', content: <TrackMap size="overlay" points={trackPoints} cars={trackCars} windFromDeg={303.7} label="Carte du circuit, ma voiture en P5" /> },
+  { id: 'moments', label: 'Mes moments', place: 'bottom', content: <MomentsLayer moments={raceMoments} places={racePlaces} /> },
+];
 
 const raceColumns: readonly Column<RaceRow>[] = [
   { id: 'date', header: 'Date', cell: (race) => formatDate(race.date) },
@@ -86,6 +110,11 @@ const raceColumns: readonly Column<RaceRow>[] = [
   { id: 'moments', header: 'Moments forts', numeric: true, cell: (race) => formatNumber(race.moments) },
 ];
 
+/** Mes tours face au vainqueur : le 5 n'est pas propre (rouge), le 16 passe par le stand et sort de l'échelle. */
+const myLaps: readonly ChartPoint[] = [
+  ...lapTimes.filter((lap) => lap.x > 1).map((lap) => (lap.x === 5 ? { ...lap, tone: 'loss' as const, note: 'pas propre : sortie de piste' } : lap)),
+  { x: 16, y: 196.24, offScale: true, note: 'arrêt au stand' },
+];
 const cleanLaps = lapTimes.filter((lap) => lap.x !== 1 && lap.x !== 5);
 const cleanAverage = cleanLaps.reduce((sum, lap) => sum + lap.y, 0) / cleanLaps.length;
 
@@ -97,17 +126,15 @@ const WEEKS = seasonWeekOptions([
 export function Catalogue() {
   const [period, setPeriod] = useState<Period>('month');
   const [combo, setCombo] = useState<(typeof COMBOS)[number]['id']>('all');
-  const [starred, setStarred] = useState(false);
   const [week, setWeek] = useState<string>(ALL);
   const [pageWeek, setPageWeek] = useState<string>(WEEKS[0]?.id ?? ALL);
+  const [racesOpen, setRacesOpen] = useState(true);
   const [shutdown, setShutdown] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [confirmingPlain, setConfirmingPlain] = useState(false);
   const [confirmingChallenge, setConfirmingChallenge] = useState(false);
   const [opened, setOpened] = useState<string | null>(null);
   const [dialog, setDialog] = useState(false);
-  const [moment, setMoment] = useState<string>('m6');
-  const [video, setVideo] = useState<'summary' | 'full'>('summary');
 
   return (
     <AppShell
@@ -225,7 +252,7 @@ export function Catalogue() {
       </Section>
 
 
-      <Section title="Mes courses" subtitle="RaceCard dans RaceCardGrid ; arrivée en vert si j’ai gagné des places">
+      <Section title="Mes courses" subtitle="RaceCard dans RaceCardGrid, Section qui se plie (fold)" fold={{ open: racesOpen, onToggle: () => setRacesOpen(!racesOpen) }}>
         <RaceCardGrid>
           {[races[0], races[2], races[4]].flatMap((race) => (race ? [race] : [])).map((race) => (
             <RaceCard
@@ -251,115 +278,33 @@ export function Catalogue() {
         </RaceCardGrid>
       </Section>
 
-      <Section title="Un moment" subtitle="MomentCard : la marque de la frise, la place gagnée, le petit plus sur l'image">
-        <RaceCardGrid>
-          <MomentCard
-            kind="overtake"
-            name="Keller"
-            sentence="Je dépasse Keller, P6 à P5"
-            places={{ before: 6, after: 5 }}
-            corner="Druids"
-            lap={7}
-            when="19 déc."
-            whenDetail="ven. 19 déc., 21 h 12"
-            highlight={{ icon: 'battle', text: '3 tours', sentence: '3 tours de bataille' }}
-            thumbnail={null}
-            favorite={starred}
-            onFavorite={setStarred}
-            onOpen={() => setOpened('Je dépasse Keller, P6 à P5')}
-          />
-          <MomentCard
-            kind="battle"
-            name="Lindqvist"
-            sentence="Bataille avec Lindqvist"
-            places={null}
-            corner="4"
-            lap={3}
-            when="12 déc."
-            whenDetail="ven. 12 déc., 21 h 40"
-            highlight={{ icon: 'side-by-side', text: '6\u00a0s', sentence: 'Côte à côte pendant 6\u00a0s' }}
-            thumbnail={null}
-            favorite
-            onFavorite={() => undefined}
-            onOpen={() => setOpened('Bataille avec Lindqvist')}
-          />
-        </RaceCardGrid>
-      </Section>
-
-      <Section title="Mes moments, en grand" subtitle="MomentsFeed : une action à la fois, en boucle ; seul sur sa page, il en prend toute la hauteur">
+      <Section title="Mes moments, en grand" subtitle="MomentsFeed : une action à la fois, en boucle, filtres au-dessus (FilterMenu) ; seul sur sa page, il en prend toute la hauteur">
         <FeedExample />
       </Section>
 
-      <Section title="Une course" subtitle="VideoPlayer, MomentsTimeline, TrackMap, Weather, PositionChart, Legend">
+      <Section title="Une course" subtitle="Facts, Weather, VideoPlayer et ses calques : RaceTower, TrackMap, MomentsLayer">
+        <Facts label="Ma course" size="lg">
+          <Fact icon="flag" name="Départ, arrivée et partants">
+            <PositionChange start={8} finish={5} of={15} />
+          </Fact>
+          <Fact icon="clock" tone="best-lap" name="Mon meilleur tour">
+            {formatLapTime(91.842)}
+          </Fact>
+          <Fact icon={{ shape: <MomentShape kind="mistake" /> }} name="Points d’incident d’iRacing">
+            1x
+          </Fact>
+        </Facts>
         <Weather weather={{ air_c: 18.6, track_c: 20.1, wind_kmh: 18, wind_from_deg: 303.7, rain_pct: 12 }} />
         <VideoPlayer
-          label="Résumé de la course"
-          // Une vidéo d'exemple sans fichier : l'image reste noire, le bandeau Mes moments se voit.
-          segments={[{ src: 'about:blank', videoStart: 0, from: -5, to: 1420 }]}
-          onTime={() => undefined}
-          moments={{ items: timelineItems, selected: moment, onSelect: (item) => setMoment(item.id) }}
-          empty="Pas de résumé pour cette course."
-          controls={
-            <VideoMenu
-              label="Vidéo"
-              options={[
-                { id: 'summary', label: 'Résumé' },
-                { id: 'full', label: 'Course entière' },
-              ]}
-              value={video}
-              onChange={setVideo}
-            />
-          }
-          overlay={
-            <VideoOverlay
-              ahead={{ position: 'P4', name: 'Lindqvist', gap: '0,42\u00a0s' }}
-              me={{ position: 'P5', name: 'Moi' }}
-              behind={{ position: 'P6', name: 'Keller', gap: '0,30\u00a0s' }}
-              lap={{ value: 'Tour 7', total: '15' }}
-              moment="Je dépasse Keller, P6 à P5"
-            />
-          }
+          label="Vidéo de la course"
+          segments={raceVideo}
+          highlights={raceHighlights}
+          chapters={raceChapters}
+          stops={raceMoments}
+          layers={RACE_LAYERS}
+          empty="Pas encore de vidéo pour cette course."
         />
-        <Card
-          title="Mes moments"
-          level={3}
-          action={
-            <Legend
-              items={[
-                { label: 'je dépasse', marker: 'up', tone: 'gain' },
-                { label: 'place gagnée sur une voiture en difficulté', marker: 'up', tone: 'muted' },
-                { label: 'je suis dépassé', marker: 'down', tone: 'loss' },
-                { label: 'erreur', marker: 'diamond', tone: 'loss' },
-                { label: 'départ, arrivée', marker: 'square', tone: 'neutral' },
-                { label: 'bataille', marker: 'bar', tone: 'neutral' },
-              ]}
-            />
-          }
-        >
-          <MomentsTimeline
-            items={timelineItems}
-            ticks={timelineTicks}
-            range={[-5, 1420]}
-            now={580}
-            selected={moment}
-            onSelect={(item) => setMoment(item.id)}
-          />
-        </Card>
-        <Grid columns={3}>
-          <Card
-            title="Position sur le circuit"
-            level={3}
-            action={
-              <Legend
-                items={[
-                  { label: 'moi', marker: 'circle', tone: 'neutral' },
-                  { label: 'autres voitures', marker: 'dot', tone: 'muted' },
-                ]}
-              />
-            }
-          >
-            <TrackMap points={trackPoints} cars={trackCars} windFromDeg={303.7} label="Carte du circuit, ma voiture en P5" />
-          </Card>
+        <Grid columns={2}>
           <Card title="Ma position, tour par tour" level={3}>
             <PositionChart title="Ma position, tour par tour" points={positions} currentLap={7} />
           </Card>
@@ -379,6 +324,7 @@ export function Catalogue() {
               <LapTimeText value="1:31.842" highlight="best-lap" />
               <LapTimeText value="33.950" highlight="best-sector" />
               <LapTimeText value="1:32.115" />
+              <LapTimeText value="1:31.690" muted notClean="sortie de piste" />
               <PlacesText places={1} />
               <PlacesText places={-2} />
             </Inline>
@@ -423,7 +369,7 @@ export function Catalogue() {
                 id: 'me',
                 name: 'Moi',
                 tone: 'main',
-                points: lapTimes.filter((lap) => lap.x > 1),
+                points: myLaps,
                 bands: [
                   { x: 3, above: true, description: 'je mets la pression 100 % du tour' },
                   { x: 4, above: true, below: true, description: 'dans un train' },
@@ -619,6 +565,7 @@ const FEED_ITEMS: readonly FeedItem[] = [
 
 function FeedExample() {
   const [index, setIndex] = useState(0);
+  const [week, setWeek] = useState<string>(ALL);
   const [stars, setStars] = useState<ReadonlySet<string>>(new Set(['a']));
   return (
     <MomentsFeed
@@ -627,7 +574,9 @@ function FeedExample() {
       index={index}
       onIndex={setIndex}
       onFavorite={(id, on) => setStars((previous) => new Set(on ? [...previous, id] : [...previous].filter((s) => s !== id)))}
-      onGrid={() => undefined}
+      filters={
+        <FilterMenu label="Semaine" options={WEEKS} value={week} onChange={setWeek} />
+      }
     />
   );
 }

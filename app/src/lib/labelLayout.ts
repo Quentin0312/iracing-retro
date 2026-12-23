@@ -32,9 +32,9 @@ const MIN_LEADER = 8; // un trait assez long pour se voir et dire à quel virage
 export const MAX_DRIFT = MARK_SPACING;
 const MIN_HIT_RADIUS = 5; // deux repères forcés de se serrer gardent chacun au moins cette cible
 
-/** Largeur d'un libellé de virage : le cercle du numéro, puis l'écart. */
-export function labelWidth(value: string): number {
-  return 2 * CORNER_BADGE_RADIUS + BADGE_GAP + value.length * LABEL_CHAR_WIDTH + 2 * LABEL_PAD;
+/** Largeur d'un libellé de virage : le cercle du numéro, puis l'écart s'il est écrit. */
+export function labelWidth(value?: string): number {
+  return 2 * CORNER_BADGE_RADIUS + 2 * LABEL_PAD + (value === undefined ? 0 : BADGE_GAP + value.length * LABEL_CHAR_WIDTH);
 }
 
 /** Un repère à sa place finale, avec le rayon de sa cible : elle ne mord jamais sur le centre d'un autre repère. */

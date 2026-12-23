@@ -5,6 +5,7 @@ import {
   formatWindSpeed,
   formatDate,
   formatDateTime,
+  trackLabel,
   formatGap,
   formatLapTime,
   formatNumber,
@@ -87,5 +88,11 @@ describe('météo', () => {
     expect(formatWindTo(303.7)).toBe('vers le sud-est');
     expect(formatWindTo(350)).toBe('vers le sud');
     expect(formatWindTo(null)).toBe('–');
+  });
+});
+
+describe('nom affiché d’un circuit', () => {
+  it('se passe du mot « Circuit » à la fin', () => {
+    expect([trackLabel('Oulton Park Circuit'), trackLabel('Circuit de Spa'), trackLabel(null)]).toEqual(['Oulton Park', 'Circuit de Spa', null]);
   });
 });
