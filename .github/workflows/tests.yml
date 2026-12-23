@@ -37,7 +37,15 @@ jobs:
 
       - name: ffmpeg (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+        # Un miroir d'Ubuntu qui ne répond plus bloquait le job jusqu'à sa limite (deux fois le 23/12) :
+        # le téléchargement (15 à 25 s d'habitude) est coupé puis repris, l'installation jamais interrompue.
+        run: |
+          download() {
+            sudo timeout -k 5 60 apt-get update -qq &&
+              sudo timeout -k 5 90 apt-get install -y -qq --download-only ffmpeg
+          }
+          download || download || download
+          sudo apt-get install -y -qq ffmpeg
 
       - name: ffmpeg (Windows)
         if: runner.os == 'Windows'
