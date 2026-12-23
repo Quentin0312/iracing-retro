@@ -27,10 +27,13 @@ def _cordes(c: CourseSemaine) -> list[float]:
 
 def tous_les_moments(courses: list[CourseSemaine]) -> list[dict]:
     """Mes belles actions de la semaine (`iretro.actions.rank`, d'après events.json), chacune avec ce
-    qu'elle vaut (`places_won`, `side_by_side_s`), son extrait et la vidéo qui le montre."""
+    qu'elle vaut (`places_won`, `side_by_side_s`), son extrait et la vidéo qui le montre. Un duel qui tourne mal
+    juste après l'extrait (`ends_well`) n'en est pas une."""
     out = []
     for c in courses:
         for m in rank(c.evenements, _cordes(c)):
+            if not m["ends_well"]:
+                continue
             pic, (debut, fin) = peak_of(m), m["clip"]
             vids, a, b = fenetre_video(c.manifeste, debut, fin, pic)
             if not vids:   # une vidéo qui commence avec l'action, sans l'avance

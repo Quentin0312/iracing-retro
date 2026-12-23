@@ -51,6 +51,9 @@ PASS_TAIL_S = 6.0            # après le côte à côte d'un dépassement : la v
 CORNER_WAIT_S = 3.0          # un virage dont la corde suit de si près la fin de l'extrait en fait partie : il pourrait y
                              # reprendre sa place (Quentin, 23/12)…
 CORNER_EXIT_S = 1.5          # … l'extrait va jusqu'à sa sortie, où je suis toujours devant
+WON_SIDE_S = 1.0             # côte à côte moins longtemps que ça, la voiture passée roulait bien plus lentement (seule dans
+                             # le gravier, vu au Red Bull Ring) : la place est donnée
+SPOILED_S = 15.0             # ma faute ou la place reperdue si peu après l'extrait : c'est comme ça que le duel finit
 SIDE_TO_PASS_S = 8.0         # un côte à côte qui finit par ma place gagnée peu après la montre aussi
 
 
@@ -278,8 +281,8 @@ def story_window(m: dict, every: list[dict], apexes: list[float]) -> tuple[float
 
 
 def _won_passes(events_doc: dict) -> list[tuple[float, int | None]]:
-    """(instant, voiture) des places gagnées : un dépassement qui compte, après un côte à côte (dans les
-    SIDE_BEFORE_PASS_S d'avant), et que je garde. Gardée : la voiture ne me repasse pas, même pendant ma
+    """(instant, voiture) des places gagnées : un dépassement qui compte, après un vrai côte à côte
+    (WON_SIDE_S au moins, dans les SIDE_BEFORE_PASS_S d'avant), et que je garde. Gardée : la voiture ne me repasse pas, même pendant ma
     faute ou mon arrêt au stand, avant un tour complet ou l'arrivée."""
     every, race = events_doc.get("events") or [], events_doc.get("race") or {}
     lap_s, finish = race.get("ref_lap_s") or 0.0, race.get("finish_s")
@@ -292,7 +295,9 @@ def _won_passes(events_doc: dict) -> list[tuple[float, int | None]]:
         if e.get("kind") != "overtake" or not e.get("counted"):
             continue
         t, car = peak_of(e), rival_of(e)
-        if not any(rival_of(s) == car and s["end_s"] >= t - SIDE_BEFORE_PASS_S and s["start_s"] <= t for s in sides):
+        duel = [(s["start_s"], s["end_s"]) for s in sides
+                if rival_of(s) == car and s["end_s"] >= t - SIDE_BEFORE_PASS_S and s["start_s"] <= t]
+        if _covered_s(duel) < WON_SIDE_S:
             continue
         repassed = [peak_of(o) for o in every if o.get("kind") == "overtaken" and rival_of(o) == car]
         back = min((b for b in [*repassed, *my_stops] if b > t), default=None)
@@ -310,6 +315,16 @@ def _covered_s(spans: list[tuple[float, float]]) -> float:
     return total
 
 
+def _ends_well(m: dict, every: list[dict], end: float, places: int) -> bool:
+    """Faux quand un duel sans place gardée tourne mal juste après l'extrait : ma faute, ou l'adversaire qui me
+    repasse. Le montrer laisserait croire à une réussite (relecture des vidéos du Red Bull Ring, 23/12)."""
+    if m["type"] not in ("overtake", "battle") or places > 0:
+        return True
+    return not any(e["start_s"] <= end + SPOILED_S and e["end_s"] >= end if e.get("kind") in FAULT_KINDS
+                   else e.get("kind") == "overtaken" and rival_of(e) == rival_of(m) and end < peak_of(e) <= end + SPOILED_S
+                   for e in every)
+
+
 def rank(events_doc: dict | None, apexes: list[float] | None = None) -> list[dict]:
     """Mes belles actions (`actions`), chacune avec ce qui la classe face aux autres (`worth`). `apexes` : les
     instants où je passe à la corde d'un virage, pour finir un dépassement au virage qui le suit.
@@ -319,7 +334,8 @@ def rank(events_doc: dict | None, apexes: list[float] | None = None) -> list[dic
       - `won_s` : l'instant de chaque place gagnée et gardée (`_won_passes`) dans cet extrait ;
       - `places_won` : leur nombre, moins les places que j'y perds, même reprises ; un départ n'est gardé que s'il me
         fait gagner des places, il ne compte donc jamais comme une perte ;
-      - `side_by_side_s` : le temps côte à côte avec les voitures passées, ou avec l'adversaire de l'action."""
+      - `side_by_side_s` : le temps côte à côte avec les voitures passées, ou avec l'adversaire de l'action ;
+      - `ends_well` : faux pour un duel sans place gardée qui tourne mal juste après (`_ends_well`)."""
     doc = events_doc or {}
     every, passes = doc.get("events") or [], _won_passes(doc)
     times = {kind: [(peak_of(e), rival_of(e)) for e in every if e.get("kind") == kind] for kind in ("overtake", "overtaken")}
@@ -338,7 +354,7 @@ def rank(events_doc: dict | None, apexes: list[float] | None = None) -> list[dic
                  and e["start_s"] <= end and e["end_s"] >= start]
         out.append({**m, "clip": (start, end), "won_s": sorted(t for t, _ in won),
                     "places_won": max(0, places) if m["type"] == "start" else places,
-                    "side_by_side_s": round(_covered_s(sides), 1)})
+                    "side_by_side_s": round(_covered_s(sides), 1), "ends_well": _ends_well(m, every, end, places)})
     return out
 
 
