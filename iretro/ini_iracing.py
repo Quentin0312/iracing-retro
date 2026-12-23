@@ -18,6 +18,20 @@ def _cle(brut: str) -> str | None:
     return brut.split("=", 1)[0].strip()
 
 
+def lire_section(texte: str, section: str) -> dict[str, str]:
+    """Les valeurs de la section, sans leur commentaire ; {} si elle est absente."""
+    valeurs, dans = {}, False
+    for ligne in texte.splitlines():
+        brut = ligne.strip()
+        if _est_section(brut):
+            if dans:
+                break
+            dans = brut[1:-1].strip().lower() == section.lower()
+        elif dans and (k := _cle(brut)) is not None:
+            valeurs[k] = brut.split("=", 1)[1].split(";", 1)[0].strip()
+    return valeurs
+
+
 def modifier_ini(texte: str, section: str, valeurs: dict[str, str | None]) -> str:
     """Remplace les valeurs `cle=...` de la section en gardant le commentaire de la
     ligne. Une valeur None retire la ligne. Les clés absentes sont ajoutées à la fin
