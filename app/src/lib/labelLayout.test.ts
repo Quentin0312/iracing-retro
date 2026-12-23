@@ -87,5 +87,6 @@ describe('trait d’un libellé', () => {
       labels: [{ id: 'V2', anchor: { x: 230, y: 200 }, outside: { x: -1, y: 0 }, width: labelWidth('0,00 s') }],
     });
     expect(label?.x).toBeGreaterThan(230);
+    expect(label?.cutsTrack).toBe(false);
   });
 });

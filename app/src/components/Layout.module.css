@@ -127,6 +127,12 @@
   --columns: 4;
 }
 
+@container page (min-width: 1000px) and (max-width: 1400px) {
+  .grid[data-wide-first='true'] {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
 /* Fenêtre étroite (menu déplié sur un petit écran) : une colonne de moins, puis une seule. */
 @container page (max-width: 900px) {
   .grid[data-columns='3'],

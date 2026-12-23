@@ -199,7 +199,7 @@ l'exemple à suivre, et le catalogue (`#/catalogue`) montre chaque composant.
 | Besoin | Où |
 | --- | --- |
 | Couleurs, tailles de texte, espacements, rayons | `src/design/tokens.css`, seule source. Ailleurs : `var(--…)` |
-| Cadre, barre de navigation en haut, en-tête de page, groupe de cartes (qui se plie : `fold`), grille | `AppShell`, `PageHeader`, `Section`, `Grid`, `Stack` (`fill` : mêmes hauteurs que la carte d'à côté), `Inline` |
+| Cadre, barre de navigation en haut, en-tête de page, groupe de cartes (qui se plie : `fold`), grille (`wideFirst` : plus de place à la carte du circuit sur un écran étroit) | `AppShell`, `PageHeader`, `Section`, `Grid`, `Stack` (`fill` : mêmes hauteurs que la carte d'à côté), `Inline` |
 | Bloc avec titre | `Card` (titre obligatoire, `info` pour l'icône i, `level={3}` dans une `Section`) |
 | Chiffre clé, écart de temps | `Stat`, `GapText`, `PositionChange` |
 | Graphique | `Chart`, le seul composant graphique en courbe (légende des signes posés sur les courbes : `signs`, sur la ligne de celle des tracés) ; `PositionChart` pour une place en course (P1 en haut) |
@@ -267,7 +267,7 @@ Règles, vérifiées par la CI quand c'est possible :
   `.txt` liste les textes visibles : son diff montre chaque mot ajouté à l'écran, c'est là que s'applique la règle
   n° 1, mot par mot, avant de montrer l'écran. Les contrôles de `layoutProblems`
   (`tests/visual/layout.ts` : débordement, texte de moins de 11 px, libellé coupé ou sur deux lignes, graduations
-  qui se chevauchent, caractère absent des polices, valeur écrite dans une phrase) s'appliquent à chaque nouvelle
+  qui se chevauchent, trait d'un virage qui coupe la piste, caractère absent des polices, valeur écrite dans une phrase) s'appliquent à chaque nouvelle
   page, aux deux tailles d'écran.
 - **Revue UX** : rien de visible n'est montré à Quentin sans la lecture par un sous-agent neuf, avec la consigne
   mot pour mot de « Revue avant livraison » (spec de l'appli) et rien d'autre : ni ce qui est nouveau, ni pourquoi.

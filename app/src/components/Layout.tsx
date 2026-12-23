@@ -86,13 +86,15 @@ export interface GridProps {
    * (deux cartes de contenus très inégaux côte à côte : pas de grand cadre vide).
    */
   align?: 'stretch' | 'start';
+  /** Deux colonnes : la première (une carte du circuit) prend plus de place quand l'écran est étroit. */
+  wideFirst?: boolean;
   children: ReactNode;
 }
 
 /** Grille de cartes adaptative (1280 × 1024 et 1920 × 1080). */
-export function Grid({ columns = 3, align = 'stretch', children }: GridProps) {
+export function Grid({ columns = 3, align = 'stretch', wideFirst = false, children }: GridProps) {
   return (
-    <div className={styles.grid} data-columns={columns} data-align={align}>
+    <div className={styles.grid} data-columns={columns} data-align={align} data-wide-first={wideFirst}>
       {children}
     </div>
   );

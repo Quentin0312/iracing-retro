@@ -12,6 +12,7 @@ import styles from './TrackMap.module.css';
 const ARROW_HEAD = 0.035; // demi-longueur de la flèche du sens, en part de la taille du circuit
 const MARK_RADIUS = 7; // un repère, avec son liseré
 const SELECTED_RADIUS = 10; // l'anneau du repère ouvert, toujours le même
+const SIDE_MARGINS = [84, 72, 60, 48, 36, 24]; // place des écarts des virages de chaque côté du tracé, la plus large d'abord
 const MIN_PLOT_PX = 120; // place laissée au tracé quand la carte est trop étroite pour ses bulles
 
 export interface TrackMapCar {
@@ -61,6 +62,9 @@ export interface TrackMapMark {
   /** Rend le repère cliquable (ouvre la vidéo du moment). */
   onSelect?: () => void;
 }
+
+/** Ce qui décide de la place d'un libellé de virage. */
+type CornerPlacement = Pick<TrackMapCorner, 'id' | 'progress'> & { value?: string };
 
 export interface TrackMapProps {
   /** Points du tracé : [avancement, x vers l'est, y vers le nord] en mètres. */
@@ -139,7 +143,13 @@ export function TrackMap({ points, cars = NO_CARS, corners = NO_CORNERS, marks =
   const [box, setBox] = useState<{ width: number; maxHeight: number } | null>(null);
   // Marge des noms de secteur, en part de la taille du circuit ; au plus juste quand la carte cache la vidéo.
   const sectorMargin = size === 'overlay' ? 0.05 : 0.1;
+  // Le placement est long à calculer (dizaines de repères) : il n'est refait que si une position change, pas
+  // quand un virage ou un repère est choisi.
+  const cornerPlaces = JSON.stringify(corners.map(({ id, progress, value }): CornerPlacement => ({ id, progress, ...(value === undefined ? {} : { value }) })));
+  const markPlaces = JSON.stringify(marks.map(({ x, y }) => ({ x, y })));
   const frame = useMemo(() => {
+    const corners = JSON.parse(cornerPlaces) as CornerPlacement[];
+    const marks = JSON.parse(markPlaces) as { x: number; y: number }[];
     const xs = points.map((p) => p[1] ?? 0);
     const ys = points.map((p) => -(p[2] ?? 0)); // y vers le nord : vers le haut de l'écran
     const minX = Math.min(...xs);
@@ -180,80 +190,77 @@ export function TrackMap({ points, cars = NO_CARS, corners = NO_CORNERS, marks =
     // en dépend elle-même (84 × 46 unités de chaque côté, moins pour des numéros seuls) : l'échelle se calcule d'un coup, sans
     // mesurer la vue qu'elle produit. W0 + 2·84·m = m·largeur, donc m = W0 / (largeur − 168), et de
     // même en hauteur quand la carte atteint sa hauteur maximale.
-    const [labelX, labelY] = corners.some((c) => c.value !== undefined) ? [84, 46] : [28, 28];
+    const withValues = corners.some((c) => c.value !== undefined);
+    const labelY = withValues ? 46 : 28;
     const fixed = parts.length > 0 ? size * sectorMargin : 0; // marge des noms de secteur, fixe
     const solve = (span: number, pixels: number, margin: number) => span / Math.max(pixels - 2 * margin, MIN_PLOT_PX);
-    const textScale = box
-      ? corners.length > 0 && parts.length === 0
-        ? Math.max(solve(maxX - minX + 2 * pad, box.width, labelX), solve(maxY - minY + 2 * pad, box.maxHeight, labelY))
-        : Math.max((maxX - minX + 2 * (pad + fixed)) / box.width, (maxY - minY + 2 * (pad + fixed)) / box.maxHeight)
-      : size * 0.0035;
-    // Marge pour les noms de secteur, ou pour les bulles des virages (plus larges que hautes).
-    const extraX = parts.length > 0 ? fixed : corners.length > 0 ? textScale * labelX : 0;
-    const extraY = parts.length > 0 ? fixed : corners.length > 0 ? textScale * labelY : 0;
-    // Ce qui est posé sur la piste, en pixels de l'appli (le tracé est en mètres) : les repères
-    // cliquables d'abord, écartés s'ils tombent au même endroit ; puis les libellés des virages,
-    // posés là où ils ne recouvrent ni la piste, ni un repère, ni un autre libellé.
-    const toPx = (v: number) => v / textScale;
-    const trackPx = points.map((pt) => ({ x: toPx(pt[1] ?? 0), y: toPx(-(pt[2] ?? 0)) }));
-    const trackHalfWidth = toPx(size * 0.035) / 2;
-    const spread = spreadMarks(
-      marks.map((m) => ({ ...m, x: toPx(m.x), y: toPx(-m.y) })),
-      { track: trackPx, trackHalfWidth },
-    );
-    const headPx = toPx(size * ARROW_HEAD);
-    const direction = directionArrow(points, size, { x: (minX + maxX) / 2, y: (minY + maxY) / 2 }, ({ x, y }) =>
-      Math.min(...spread.map((m) => Math.hypot(m.x - toPx(x), m.y - toPx(y)) - MARK_RADIUS - headPx)),
-    );
-    const arrowPx = { x: toPx(direction.x), y: toPx(direction.y), r: headPx + 4 };
-    const startPx = { x: toPx(a.x), y: toPx(-a.y), r: toPx(half) + 2 };
-    const labels = placeLabels({
-      track: trackPx,
-      trackHalfWidth,
-      obstacles: [...spread.map((m) => ({ x: m.x, y: m.y, r: m.hitRadius })), arrowPx, startPx],
-      bounds: {
-        minX: toPx(minX - pad - extraX),
-        minY: toPx(minY - pad - extraY),
-        maxX: toPx(maxX + pad + extraX),
-        maxY: toPx(maxY + pad + extraY),
-      },
-      labels: corners.flatMap((corner) => {
-        const apex = mapPointAt(points, corner.progress);
-        if (!apex) return [];
-        // L'extérieur du virage : à l'opposé de là où la piste tourne.
-        const before = mapPointAt(points, (corner.progress + 0.985) % 1);
-        const after = mapPointAt(points, (corner.progress + 0.015) % 1);
-        let outside: { x: number; y: number } | null = null;
-        if (before && after) {
-          const ix = (before.x + after.x) / 2 - apex.x;
-          const iy = -(before.y + after.y) / 2 + apex.y;
-          const len = Math.hypot(ix, iy);
-          if (len > Math.hypot(after.x - before.x, after.y - before.y) * 0.04) outside = { x: -ix / len, y: -iy / len };
-        }
-        return [{ id: corner.id, anchor: { x: toPx(apex.x), y: toPx(-apex.y) }, outside, width: labelWidth(corner.value) }];
-      }),
-    });
-    const byId = new Map(corners.map((c) => [c.id, c]));
-    const cornerLabels = labels.flatMap((l) => {
-      const corner = byId.get(l.id);
-      return corner ? [{ ...l, corner }] : [];
-    });
-    // Zones des virages : le tronçon de piste de chaque virage qui a une étendue.
-    const zones = corners.flatMap((corner, rank) => {
-      if (!corner.span) return [];
-      const [from, to] = corner.span;
-      const end = to >= from ? to : to + 1;
-      const steps = Math.max(2, Math.ceil((end - from) * 300));
-      const d = Array.from({ length: steps + 1 }, (_, k) => mapPointAt(points, (from + ((end - from) * k) / steps) % 1))
-        .filter((p): p is { x: number; y: number } => p !== null)
-        .map((p, k) => `${k === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${(-p.y).toFixed(1)}`)
-        .join('');
-      return [{ id: corner.id, d, alt: rank % 2 === 1, selected: corner.selected ?? false, onSelect: corner.onSelect, description: corner.description }];
-    });
+    const layoutWith = (labelX: number) => {
+      const textScale = box
+        ? corners.length > 0 && parts.length === 0
+          ? Math.max(solve(maxX - minX + 2 * pad, box.width, labelX), solve(maxY - minY + 2 * pad, box.maxHeight, labelY))
+          : Math.max((maxX - minX + 2 * (pad + fixed)) / box.width, (maxY - minY + 2 * (pad + fixed)) / box.maxHeight)
+        : size * 0.0035;
+      // Marge pour les noms de secteur, ou pour les bulles des virages (plus larges que hautes).
+      const extraX = parts.length > 0 ? fixed : corners.length > 0 ? textScale * labelX : 0;
+      const extraY = parts.length > 0 ? fixed : corners.length > 0 ? textScale * labelY : 0;
+      // Ce qui est posé sur la piste, en pixels de l'appli (le tracé est en mètres) : les repères
+      // cliquables d'abord, écartés s'ils tombent au même endroit ; puis les libellés des virages,
+      // posés là où ils ne recouvrent ni la piste, ni un repère, ni un autre libellé.
+      const toPx = (v: number) => v / textScale;
+      const trackPx = points.map((pt) => ({ x: toPx(pt[1] ?? 0), y: toPx(-(pt[2] ?? 0)) }));
+      const trackHalfWidth = toPx(size * 0.035) / 2;
+      const spread = spreadMarks(
+        marks.map((m) => ({ x: toPx(m.x), y: toPx(-m.y) })),
+        { track: trackPx, trackHalfWidth },
+      );
+      const headPx = toPx(size * ARROW_HEAD);
+      const direction = directionArrow(points, size, { x: (minX + maxX) / 2, y: (minY + maxY) / 2 }, ({ x, y }) =>
+        Math.min(...spread.map((m) => Math.hypot(m.x - toPx(x), m.y - toPx(y)) - MARK_RADIUS - headPx)),
+      );
+      const arrowPx = { x: toPx(direction.x), y: toPx(direction.y), r: headPx + 4 };
+      const startPx = { x: toPx(a.x), y: toPx(-a.y), r: toPx(half) + 2 };
+      const labels = placeLabels({
+        track: trackPx,
+        trackHalfWidth,
+        obstacles: [...spread.map((m) => ({ x: m.x, y: m.y, r: m.hitRadius })), arrowPx, startPx],
+        bounds: {
+          minX: toPx(minX - pad - extraX),
+          minY: toPx(minY - pad - extraY),
+          maxX: toPx(maxX + pad + extraX),
+          maxY: toPx(maxY + pad + extraY),
+        },
+        labels: corners.flatMap((corner) => {
+          const apex = mapPointAt(points, corner.progress);
+          if (!apex) return [];
+          // L'extérieur du virage : à l'opposé de là où la piste tourne.
+          const before = mapPointAt(points, (corner.progress + 0.985) % 1);
+          const after = mapPointAt(points, (corner.progress + 0.015) % 1);
+          let outside: { x: number; y: number } | null = null;
+          if (before && after) {
+            const ix = (before.x + after.x) / 2 - apex.x;
+            const iy = -(before.y + after.y) / 2 + apex.y;
+            const len = Math.hypot(ix, iy);
+            if (len > Math.hypot(after.x - before.x, after.y - before.y) * 0.04) outside = { x: -ix / len, y: -iy / len };
+          }
+          return [{ id: corner.id, anchor: { x: toPx(apex.x), y: toPx(-apex.y) }, outside, width: labelWidth(corner.value) }];
+        }),
+      });
+      return { textScale, extraX, extraY, spread, direction, labels };
+    };
+    // Une piste repliée sur elle-même, ou trop de repères, et un numéro ne trouve plus de place sans que son trait
+    // coupe la piste : la marge des côtés se réduit alors juste assez, et le tracé, plus grand, lui en laisse.
+    const attempts = (withValues ? SIDE_MARGINS : [28]).values();
+    let layout = layoutWith(attempts.next().value ?? 28);
+    const cuts = ({ labels }: typeof layout) => labels.filter((l) => l.cutsTrack).length;
+    for (const margin of attempts) {
+      if (!box || cuts(layout) === 0) break; // avant la première mesure, rien n'est encore montré
+      const larger = layoutWith(margin);
+      if (larger.labels.length >= layout.labels.length && cuts(larger) < cuts(layout)) layout = larger;
+    }
+    const { textScale, extraX, extraY, spread, direction, labels } = layout;
     const width = maxX - minX + 2 * (pad + extraX);
     const height = maxY - minY + 2 * (pad + extraY);
     return {
-      zones,
       viewBox: `${minX - pad - extraX} ${minY - pad - extraY} ${width} ${height}`,
       ratio: width / height,
       size,
@@ -261,7 +268,7 @@ export function TrackMap({ points, cars = NO_CARS, corners = NO_CORNERS, marks =
       start,
       arrow: direction.path,
       parts,
-      cornerLabels,
+      labels,
       spread,
       textScale,
       // Ce que les flèches du vent contournent : la flèche du sens de la course et les noms de secteur.
@@ -270,7 +277,29 @@ export function TrackMap({ points, cars = NO_CARS, corners = NO_CORNERS, marks =
         ...parts.map((part) => ({ x: part.x, y: part.y, r: 12 * textScale, tipOnly: true })),
       ],
     };
-  }, [points, sectors, corners, marks, box, sectorMargin]);
+  }, [points, sectors, cornerPlaces, markPlaces, box, sectorMargin]);
+
+  const byId = new Map(corners.map((c) => [c.id, c]));
+  const cornerLabels = frame.labels.flatMap((l) => {
+    const corner = byId.get(l.id);
+    return corner ? [{ ...l, corner }] : [];
+  });
+  // Zones des virages : le tronçon de piste de chaque virage qui a une étendue.
+  const zones = corners.flatMap((corner, rank) => {
+    if (!corner.span) return [];
+    const [from, to] = corner.span;
+    const end = to >= from ? to : to + 1;
+    const steps = Math.max(2, Math.ceil((end - from) * 300));
+    const d = Array.from({ length: steps + 1 }, (_, k) => mapPointAt(points, (from + ((end - from) * k) / steps) % 1))
+      .filter((p): p is { x: number; y: number } => p !== null)
+      .map((p, k) => `${k === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${(-p.y).toFixed(1)}`)
+      .join('');
+    return [{ id: corner.id, d, alt: rank % 2 === 1, selected: corner.selected ?? false, onSelect: corner.onSelect, description: corner.description }];
+  });
+  const placedMarks = frame.spread.flatMap((place, i) => {
+    const mark = marks[i];
+    return mark ? [{ ...mark, ...place }] : [];
+  });
 
   const wind = useMemo(() => (windFromDeg === undefined ? null : windField(points, windFromDeg, frame.textScale, frame.windObstacles)), [points, windFromDeg, frame.textScale, frame.windObstacles]);
 
@@ -325,7 +354,7 @@ export function TrackMap({ points, cars = NO_CARS, corners = NO_CORNERS, marks =
           <text className={styles.sectorLabel}>{part.label}</text>
         </g>
       ))}
-      {frame.zones.map((zone) => (
+      {zones.map((zone) => (
         <path
           key={zone.id}
           className={styles.zone}
@@ -346,7 +375,7 @@ export function TrackMap({ points, cars = NO_CARS, corners = NO_CORNERS, marks =
       </path>
       {/* Libellés et repères en pixels de l'appli : mêmes tailles quelle que soit la taille du circuit. */}
       <g transform={`scale(${frame.textScale.toFixed(4)})`}>
-        {frame.cornerLabels.map(({ corner, x, y, width, height, leader }) => (
+        {cornerLabels.map(({ corner, x, y, width, height, leader }) => (
           // Le libellé du virage, à côté de la piste, relié au virage par un trait : le numéro dans un cercle
           // (demande de Quentin du 22/12 : il ne se confond pas avec l'écart), puis l'écart.
           <g
@@ -380,7 +409,7 @@ export function TrackMap({ points, cars = NO_CARS, corners = NO_CORNERS, marks =
           </g>
         ))}
         {/* Les repères en dernier : rien ne passe jamais devant eux ; celui dont la vidéo est ouverte par-dessus les autres. */}
-        {[...frame.spread].sort((a, b) => Number(a.selected ?? false) - Number(b.selected ?? false)).map((mark) => {
+        {[...placedMarks].sort((a, b) => Number(a.selected ?? false) - Number(b.selected ?? false)).map((mark) => {
           const r = 6;
           const shape =
             mark.shape === 'up'

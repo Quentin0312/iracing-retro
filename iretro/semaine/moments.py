@@ -9,6 +9,7 @@ from .videos import fenetre_video
 MONTAGE_MAX_MOMENTS = 10
 MONTAGE_MAX_S = 180.0
 MONTAGE_MAX_PAR_COURSE = 3
+DUEL_MIN_S = 5.0   # côte à côte d'un duel ou d'un départ sans place gardée : plus court, il ne se passe rien (vu au Red Bull Ring, 23/12)
 
 
 def _cordes(c: CourseSemaine) -> list[float]:
@@ -27,10 +28,13 @@ def _cordes(c: CourseSemaine) -> list[float]:
 
 def tous_les_moments(courses: list[CourseSemaine]) -> list[dict]:
     """Mes belles actions de la semaine (`iretro.actions.rank`, d'après events.json), chacune avec ce
-    qu'elle vaut (`places_won`, `side_by_side_s`), son extrait et la vidéo qui le montre."""
+    qu'elle vaut (`places_won`, `side_by_side_s`), son extrait et la vidéo qui le montre. Un duel qui tourne mal
+    juste après l'extrait (`ends_well`) n'en est pas une."""
     out = []
     for c in courses:
         for m in rank(c.evenements, _cordes(c)):
+            if not m["ends_well"]:
+                continue
             pic, (debut, fin) = peak_of(m), m["clip"]
             vids, a, b = fenetre_video(c.manifeste, debut, fin, pic)
             if not vids:   # une vidéo qui commence avec l'action, sans l'avance
@@ -63,12 +67,15 @@ def montage_semaine(moments: list[dict], action: dict | None) -> dict:
     """Les moments du montage de la semaine, dans l'ordre où les monter : les plus beaux, l'action de la
     semaine en tête, avec au plus MONTAGE_MAX_PAR_COURSE moments par course, pas deux moments qui se
     chevauchent dans la même course, MONTAGE_MAX_MOMENTS et MONTAGE_MAX_S au total. Jamais un moment qui me
-    coûte une place, ni un moment qu'aucune vidéo brute ne montre."""
+    coûte une place, ni un duel ou un départ sans place gardée de moins de DUEL_MIN_S côte à
+    côte, ni un moment qu'aucune vidéo brute ne montre."""
     pris: list[dict] = []
     total = 0.0
     for m in _du_plus_beau(moments):
         if not m["video"] or len(pris) >= MONTAGE_MAX_MOMENTS or (m["places_won"] < 0 and m is not action):
             continue
+        if m["type"] in ("overtake", "battle", "start") and m["places_won"] == 0 and m["side_by_side_s"] < DUEL_MIN_S and m is not action:
+            continue   # un résumé plus court vaut mieux qu'un extrait où il ne se passe rien
         if total + m["duree_s"] > MONTAGE_MAX_S:
             continue
         if sum(1 for p in pris if p["course"] == m["course"]) >= MONTAGE_MAX_PAR_COURSE:

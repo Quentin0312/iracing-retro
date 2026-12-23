@@ -342,7 +342,7 @@ function WeekContent({
           </Fact>
         )}
       </Facts>
-      <Grid columns={2} align="start">
+      <Grid columns={2} wideFirst>
         <Card
           title="Ma semaine sur le circuit"
           info="Zones : mon écart par passage dans chaque virage face aux pilotes de mon niveau (tours propres). Repères : mes dépassements, ceux que je subis et mes erreurs, là où ils ont eu lieu ; un pilote qui me passe pendant mon erreur compte dans l’erreur. Cachés : les sorties de piste sans perte, les voitures en difficulté que je double, sauf si j’évite leur incident. Un clic sur un repère ouvre la vidéo, sur un virage mes passages."
