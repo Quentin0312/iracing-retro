@@ -7,7 +7,8 @@ import type { SemaineDoc } from '@/formats/generated';
 import type { Tone } from '@/design/tones';
 import { formatDateTime } from '@/lib/format';
 import { SAME_GAP_S } from '@/lib/raceLaps';
-import { mistakeLabel, momentLabel, placesLost, type VideoSegment } from '@/lib/race';
+import type { VideoSegment } from '@/lib/player/playlist';
+import { mistakeLabel, momentLabel, placesLost } from '@/lib/race';
 
 export type WeekCorner = NonNullable<NonNullable<SemaineDoc['carte']>['virages']>[number];
 export type WeekPassage = NonNullable<NonNullable<SemaineDoc['passages']>[string]>[number];

@@ -345,8 +345,11 @@ def lancer(cmd: list[str], delai_s: float, surveiller: Collection[Path] = (), si
     def recopier():
         for ligne in p.stdout:
             vie["t"], vie["ligne"] = time.time(), ligne.strip() or vie["ligne"]
-            sys.stdout.write("    " + ligne)
-            sys.stdout.flush()
+            try:
+                sys.stdout.write("    " + ligne)
+                sys.stdout.flush()
+            except (OSError, ValueError):
+                pass      # continuer à lire quoi qu'il arrive : un tuyau plein bloquerait l'étape
 
     t = threading.Thread(target=recopier, daemon=True)
     t.start()
@@ -795,18 +798,26 @@ def eteindre(simulation: bool = False) -> None:
 
 
 class Double:
-    """Écrit à la fois à l'écran et dans le journal."""
+    """Écrit à la fois dans le journal et à l'écran.
+    Le journal passe d'abord, et l'écran ne peut pas l'arrêter : un caractère qu'il refuse ou une
+    console fermée coupait le journal pendant toute la capture (23/12)."""
 
-    def __init__(self, *flux):
-        self.flux = flux
+    def __init__(self, journal, ecran):
+        self.journal, self.ecran = journal, ecran
 
     def write(self, s):
-        for f in self.flux:
-            f.write(s)
+        self.journal.write(s)
+        try:
+            self.ecran.write(s)
+        except (OSError, ValueError):     # UnicodeEncodeError est une ValueError
+            pass
 
     def flush(self):
-        for f in self.flux:
-            f.flush()
+        self.journal.flush()
+        try:
+            self.ecran.flush()
+        except (OSError, ValueError):
+            pass
 
 
 def afficher_etat(etat: dict) -> None:
@@ -914,7 +925,7 @@ def main(argv=None):
     with Verrou(dossier_lot() / "lot.verrou", choisis), \
             (jdir / f"{debut:%Y-%m-%d_%H%M}.log").open("a", encoding="utf-8") as journal:
         ecran = sys.stdout
-        sys.stdout = Double(ecran, journal)
+        sys.stdout = Double(journal, ecran)
         fichier_arret().unlink(missing_ok=True)   # reste d'un arrêt d'avant : il ne vise pas ce lot
         arret = False
         traitees: set[str] = set()

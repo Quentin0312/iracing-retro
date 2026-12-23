@@ -11,15 +11,16 @@ def _console_tolerante() -> None:
     latin y lèvent UnicodeEncodeError et arrêtent le programme. Dans ce cas,
     on passe la sortie en UTF-8 (ce qu'attend déjà le lot du soir) et on
     remplace ce qui resterait impossible à écrire. Une vraie console n'est pas
-    touchée : Python y écrit déjà tout l'Unicode. Fait ici, une fois, pour
-    couvrir tous les points d'entrée, présents et futurs."""
+    touchée : Python y écrit déjà en UTF-8. Ne pas se fier à isatty() : NUL, la
+    sortie du lot lancé par l'appli, répond oui sous Windows et reste en cp1252.
+    Fait ici, une fois, pour couvrir tous les points d'entrée, présents et futurs."""
     for nom in ("stdout", "stderr"):
         flux = getattr(sys, nom, None)
         reconfigure = getattr(flux, "reconfigure", None)
         if reconfigure is None:
             continue
         try:
-            if flux.isatty() or (flux.encoding or "").lower().replace("-", "") == "utf8":
+            if (flux.encoding or "").lower().replace("-", "") == "utf8":
                 continue
             reconfigure(encoding="utf-8", errors="replace")
         except (OSError, ValueError):  # flux fermé ou déjà utilisé de façon incompatible : on laisse tel quel
