@@ -136,7 +136,8 @@ export function formatDate(date: Date | number | null | undefined, style: DateSt
   if (date == null) return MISSING;
   const value = typeof date === 'number' ? new Date(date) : date;
   if (Number.isNaN(value.getTime())) return MISSING;
-  return dateFormats[style].format(value);
+  const written = dateFormats[style].format(value);
+  return style.endsWith('-long') ? written.replace(/^1 /, '1er ') : written;
 }
 
 /** Jour et heure d'une course : « dim. 20 déc., 20 h 41 ». */
