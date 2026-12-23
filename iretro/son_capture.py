@@ -47,10 +47,10 @@ from pathlib import Path
 
 from .config import config
 from .common import DATA_DIR
+from .fermeture import SIM_EXE
 from .ffmpeg import chemin_ffmpeg
 from .filet import lancer_gardien, pid_vivant, reparer_runonce, runonce
 
-SIM_EXE = "iRacingSim64DX11.exe"
 # Noms des sorties virtuelles reconnues, par ordre de préférence. IRETRO_SORTIE_SON
 # (morceau du nom) permet d'en imposer une autre.
 SORTIES_VIRTUELLES = (r"^CABLE Input", r"VB-Audio Virtual Cable", r"Virtual Audio Cable")

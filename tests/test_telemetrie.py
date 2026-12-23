@@ -12,7 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from iretro import lot, perf, telemetrie
+from iretro import perf, telemetrie
+from iretro.lot import paths, process, progress, steps
 from iretro.formats import COURSE, DRIVING, TELEMETRY
 from iretro.telemetrie import extraction, ibt, pilotage, synthetique
 from iretro.telemetrie.__main__ import main as telem_main
@@ -238,20 +239,20 @@ def test_sans_telemetrie(synth, tmp_path):
 
 def test_lot_lance_la_telemetrie(synth, tmp_path, monkeypatch):
     _, r, _, _ = synth
-    monkeypatch.setattr(lot, "dossier_course", lambda nom: r["dossier"])
+    monkeypatch.setattr(paths, "dossier_course", lambda nom: r["dossier"])
     lances = []
     codes = iter([0, 2])
-    monkeypatch.setattr(lot, "lancer", lambda cmd, d, **k: lances.append(cmd) or next(codes))
+    monkeypatch.setattr(process, "lancer", lambda cmd, d, **k: lances.append(cmd) or next(codes))
     telemetrie.analyser_dossier(r["dossier"])
-    assert lot.telemetrie("x.rpy") == "ok" and not lances, "déjà à jour : rien à relancer"
+    assert steps.telemetrie("x.rpy") == "ok" and not lances, "déjà à jour : rien à relancer"
     vieux = (r["dossier"] / "course.json").stat().st_mtime - 5
     os.utime(r["dossier"] / telemetrie.FICHIER, (vieux, vieux))
-    assert lot.telemetrie("x.rpy") == "ok" and lances[-1][-2:] == ["iretro.telemetrie", str(r["dossier"])]
-    assert lot.telemetrie("x.rpy") == "ignoree"                      # code 2 : pas de .ibt
-    assert lot.statut_final({"archive": "ok", "retro": "ok", "course": "ok", "extraction": "ok",
+    assert steps.telemetrie("x.rpy") == "ok" and lances[-1][-2:] == ["iretro.telemetrie", str(r["dossier"])]
+    assert steps.telemetrie("x.rpy") == "ignoree"                      # code 2 : pas de .ibt
+    assert progress.statut_final({"archive": "ok", "retro": "ok", "course": "ok", "extraction": "ok",
                              "telemetrie": "echec"}) == "fait"
-    monkeypatch.setattr(lot, "dossier_course", lambda nom: tmp_path)
-    assert lot.telemetrie("vide.rpy") == "echec"
+    monkeypatch.setattr(paths, "dossier_course", lambda nom: tmp_path)
+    assert steps.telemetrie("vide.rpy") == "echec"
 
 
 def test_ibt_court_un_seul_tour(synth, tmp_path):
@@ -357,16 +358,16 @@ def test_deux_courses_hors_ligne_le_meme_soir(synth, tmp_path):
 
 def test_lot_retente_une_course_sans_telemetrie(synth, tmp_path, monkeypatch):
     _, r, _, _ = synth
-    monkeypatch.setattr(lot, "dossier_course", lambda nom: r["dossier"])
+    monkeypatch.setattr(paths, "dossier_course", lambda nom: r["dossier"])
     vieux = (r["dossier"] / "course.json").stat().st_mtime - 5
     os.utime(r["dossier"] / telemetrie.FICHIER, (vieux, vieux))
     lances = []
-    monkeypatch.setattr(lot, "lancer", lambda cmd, d, **k: lances.append(cmd) or 0)
-    monkeypatch.setattr(lot, "extraction_a_jour", lambda d: True)
-    monkeypatch.setattr(lot, "analyse_a_jour", lambda d: True)
-    monkeypatch.setattr(lot, "evenements_a_jour", lambda d: True)
+    monkeypatch.setattr(process, "lancer", lambda cmd, d, **k: lances.append(cmd) or 0)
+    monkeypatch.setattr(steps, "extraction_a_jour", lambda d: True)
+    monkeypatch.setattr(steps, "analyse_a_jour", lambda d: True)
+    monkeypatch.setattr(steps, "evenements_a_jour", lambda d: True)
     etat = {"replays": {"x.rpy": {"etapes": {"retro": "ok", "extraction": "ok", "telemetrie": "ignoree"}}}}
-    lot.rattraper_extractions(etat)
+    steps.rattraper_extractions(etat)
     assert lances and lances[-1][-2:] == ["iretro.telemetrie", str(r["dossier"])]
     assert etat["replays"]["x.rpy"]["etapes"]["telemetrie"] == "ok"
 
