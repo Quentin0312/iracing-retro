@@ -190,9 +190,9 @@ def highlights(events: dict | None) -> list[dict]:
     out: list[dict] = []
     for start, end in sorted(windows):
         if out and start <= out[-1]["end_s"] + HIGHLIGHT_JOIN_S:
-            out[-1]["end_s"] = max(out[-1]["end_s"], _round(end, 2))
+            out[-1]["end_s"] = max(out[-1]["end_s"], rounded(end, 2))
         else:
-            out.append({"start_s": _round(start, 2), "end_s": _round(end, 2)})
+            out.append({"start_s": rounded(start, 2), "end_s": rounded(end, 2)})
     return out
 
 
