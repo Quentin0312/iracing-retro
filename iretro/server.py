@@ -460,6 +460,22 @@ def watch_parent(server: ThreadingHTTPServer, pid: int, wait=None) -> threading.
     return t
 
 
+def remove_leftover_screen(root: Path) -> threading.Thread:
+    """Au lancement de l'appli : retire l'écran virtuel qu'une ancienne version laissait en permanence. À part,
+    pour ne pas retarder l'appli. Jamais pendant un lot : une ancienne version filme sans le noter ailleurs."""
+    def run():
+        try:
+            if batch_state.read_lock(root / "lot") is None:
+                from .ecran_capture import retirer_reste
+                retirer_reste()
+        except Exception:  # noqa: BLE001  (l'appli marche sans : dit dans le journal, réessayé au lancement suivant)
+            traceback.print_exc()
+
+    t = threading.Thread(target=run, name="leftover-screen", daemon=True)
+    t.start()
+    return t
+
+
 def ready_line(server: ThreadingHTTPServer) -> str:
     """La ligne JSON écrite sur la sortie standard quand le serveur écoute (lue par la fenêtre de l'appli)."""
     port = server.server_address[1]
@@ -505,6 +521,7 @@ def main(argv=None) -> int:
         print(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')} serveur démarré, version {app_version() or code_version()}")
     if a.parent:
         watch_parent(server, a.parent)
+        remove_leftover_screen(a.dossier)
     print(f"Appli : http://127.0.0.1:{server.server_address[1]}  (données : {a.dossier}). Ctrl+C pour arrêter.")
     try:
         server.serve_forever()

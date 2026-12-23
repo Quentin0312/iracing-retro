@@ -6,8 +6,11 @@ from datetime import datetime
 
 import pytest
 
-from iretro import batch_state, lot
+from iretro import batch_state
 from iretro.formats import REPLAY_ARCHIVE
+from iretro.lot import archive, batch, paths, race, steps
+from iretro.lot import pc as lot_pc
+from iretro.lot.main import main
 
 
 @pytest.fixture()
@@ -19,21 +22,21 @@ def pc(tmp_path, monkeypatch):
     rdir.mkdir()
     (root / "lot").mkdir(parents=True)
     monkeypatch.setenv("IRETRO_REPLAY_DIR", str(rdir))
-    monkeypatch.setattr(lot, "DATA_DIR", root)
-    monkeypatch.setattr(lot, "attendre_sim_ferme", lambda s: True)
-    monkeypatch.setattr(lot, "espace_libre_go", lambda: 1000.0)
-    monkeypatch.setattr(lot, "rattraper_extractions", lambda *a: None)
+    monkeypatch.setattr(paths, "DATA_DIR", root)
+    monkeypatch.setattr(lot_pc, "attendre_sim_ferme", lambda s: True)
+    monkeypatch.setattr(paths, "espace_libre_go", lambda: 1000.0)
+    monkeypatch.setattr(steps, "rattraper_extractions", lambda *a: None)
     monkeypatch.setattr(f, "fermer_iracing", lambda *a, **k: [])
     monkeypatch.setattr(ec, "restaurer", lambda *a, **k: None)
     faits = []
 
     def traiter(nom, source, etat, a, sauver=None):
-        lot.archiver(source, lot.dossier_archives(), lot.dossier_course(nom))
+        archive.archiver(source, paths.dossier_archives(), paths.dossier_course(nom))
         faits.append((nom, source.read_bytes()))
         etat["replays"][nom] = {"statut": "fait", "essais": 1, "etapes": {}}
         return etat["replays"][nom]
 
-    monkeypatch.setattr(lot, "traiter", traiter)
+    monkeypatch.setattr(race, "traiter", traiter)
     return rdir, root, faits
 
 
@@ -53,11 +56,11 @@ def test_place_manquante_les_courses_restantes_seront_reprises(pc, monkeypatch):
     for i, n in enumerate("abc"):
         replay(rdir, f"{n}.rpy", n.encode(), i)
     libre = iter([1000.0, 0.0])
-    monkeypatch.setattr(lot, "espace_libre_go", lambda: next(libre))
-    lot.main(DEPUIS)
+    monkeypatch.setattr(paths, "espace_libre_go", lambda: next(libre))
+    main(DEPUIS)
     assert [n for n, _ in faits] == ["a.rpy"]
-    monkeypatch.setattr(lot, "espace_libre_go", lambda: 1000.0)
-    lot.main([])                                                    # reprises sans être « nouvelles »
+    monkeypatch.setattr(paths, "espace_libre_go", lambda: 1000.0)
+    main([])                                                    # reprises sans être « nouvelles »
     assert [n for n, _ in faits] == ["a.rpy", "b.rpy", "c.rpy"]
 
 
@@ -65,19 +68,19 @@ def test_place_manquante_les_courses_restantes_seront_reprises(pc, monkeypatch):
 def test_nom_de_replay_reutilise_est_une_nouvelle_course(pc, nouveau):
     rdir, root, faits = pc
     replay(rdir, "oulton.rpy", b"AAAA")
-    lot.main(DEPUIS)
+    main(DEPUIS)
     f = replay(rdir, "oulton.rpy", nouveau, 86400)
-    lot.main(DEPUIS)
-    lot.main(DEPUIS)                                                    # reconnue ensuite : pas une troisième fois
+    main(DEPUIS)
+    main(DEPUIS)                                                    # reconnue ensuite : pas une troisième fois
     assert [c for _, c in faits] == [b"AAAA", nouveau]
     nom = faits[1][0]
     assert nom == batch_state.dated_name("oulton.rpy", f.stat().st_mtime) != "oulton.rpy"
-    assert REPLAY_ARCHIVE.read(lot.dossier_course("oulton.rpy"))["sha256"] != REPLAY_ARCHIVE.read(lot.dossier_course(nom))["sha256"]
+    assert REPLAY_ARCHIVE.read(paths.dossier_course("oulton.rpy"))["sha256"] != REPLAY_ARCHIVE.read(paths.dossier_course(nom))["sha256"]
     os.utime(f, (T0 + 90000, T0 + 90000))                           # sa date change : toujours la même course
-    lot.main(DEPUIS)
+    main(DEPUIS)
     assert len(faits) == 2
-    lot.main(["--replay", nom])                                     # la page Analyses la relance par son nom de course
-    lot.main(["--replay", "oulton"])                                # ou à la main, par son fichier
+    main(["--replay", nom])                                     # la page Analyses la relance par son nom de course
+    main(["--replay", "oulton"])                                # ou à la main, par son fichier
     assert [n for n, _ in faits[2:]] == [nom, nom]
 
 
@@ -87,9 +90,9 @@ def test_replay_seulement_retouche_ou_non_archive_reste_la_meme_course(pc):
     (root / "courses" / "oulton").mkdir(parents=True)               # dossier sans replay.json
     etat = batch_state.empty_state()
     assert list(batch_state.identify([f], etat, root)) == ["oulton.rpy"]
-    lot.main(DEPUIS)
+    main(DEPUIS)
     os.utime(f, (T0 + 60, T0 + 60))                                 # même contenu, date changée
-    lot.main(DEPUIS)
+    main(DEPUIS)
     assert len(faits) == 1
 
 
@@ -97,7 +100,7 @@ def test_serveur_voit_la_course_au_nom_reutilise(pc):
     from iretro import server
     rdir, root, _ = pc
     replay(rdir, "oulton.rpy", b"AAAA")
-    lot.main(DEPUIS)
+    main(DEPUIS)
     f = replay(rdir, "oulton.rpy", b"BBBBB", 60)
     assert server._replay_files(root) == [(batch_state.dated_name("oulton.rpy", f.stat().st_mtime), f.stat().st_mtime)]
 
@@ -107,7 +110,7 @@ def test_retro_a_la_main_travaille_dans_le_bon_dossier(pc, monkeypatch):
     rdir, root, _ = pc
     monkeypatch.setattr(common, "DATA_DIR", root)
     replay(rdir, "oulton.rpy", b"AAAA")
-    lot.main(DEPUIS)
+    main(DEPUIS)
     assert retro.nom_de_course("oulton.rpy") == "oulton"
     f = replay(rdir, "oulton.rpy", b"BBBBB", 60)
     assert retro.nom_de_course("oulton.rpy") + ".rpy" == batch_state.dated_name("oulton.rpy", f.stat().st_mtime)
@@ -115,9 +118,9 @@ def test_retro_a_la_main_travaille_dans_le_bon_dossier(pc, monkeypatch):
 
 
 def test_retro_range_la_course_sous_son_nom():
-    cmd = lot.commande_retro("oulton-20261221-203000.rpy", True, "Chase", None, fichier="oulton.rpy")
+    cmd = steps.commande_retro("oulton-20261221-203000.rpy", True, "Chase", None, fichier="oulton.rpy")
     assert cmd[3:6] == ["oulton.rpy", "--course", "oulton-20261221-203000"]
-    assert "--course" not in lot.commande_retro("oulton.rpy", True, "Chase", None, fichier="oulton.rpy")
+    assert "--course" not in steps.commande_retro("oulton.rpy", True, "Chase", None, fichier="oulton.rpy")
 
 
 def test_deux_lots_lances_ensemble_un_seul_passe(tmp_path, monkeypatch):
@@ -161,4 +164,4 @@ def test_un_lot_ne_retire_que_son_propre_verrou(tmp_path):
 
 
 def test_duree_d_un_lot_de_plus_d_un_jour():
-    assert lot.duree_min(datetime(2026, 12, 20, 1), datetime(2026, 12, 21, 2)) == 25 * 60
+    assert batch.duree_min(datetime(2026, 12, 20, 1), datetime(2026, 12, 21, 2)) == 25 * 60

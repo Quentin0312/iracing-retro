@@ -12,7 +12,8 @@ invisible : la capture native sort en 16/9 et le PC reste utilisable pendant ce 
 L'écran virtuel n'existe que pendant le filmage (demande de Quentin du 22/12 : un écran de plus en
 permanence n'est pas propre, et peut coûter des images par seconde en VR). `preparer` le rattache au bureau
 de Windows en 1920x1080, à droite des vrais écrans ; `restaurer` le retire. Le pilote reste installé. Un
-vrai écran n'est jamais changé.
+vrai écran n'est jamais changé. S'il en reste un d'une ancienne version, l'appli le retire à son lancement
+(`retirer_reste`).
 
 Sans écran virtuel, l'affichage n'est pas touché : iRacing garde les réglages de Quentin.
 
@@ -407,6 +408,12 @@ def restaurer(dossier_iracing: Path = IRACING_DOCS, say=print) -> bool:
         if note.get("pid") != os.getpid():       # le gardien de la chaîne morte a pu mourir avec elle
             _poser_filet(say)
         return False
+    return _tout_remettre(dossier_iracing, say)
+
+
+def _tout_remettre(dossier_iracing: Path, say=print) -> bool:
+    """`restaurer`, simulateur fermé. Une chaîne qui prend la suite entre-temps garde sa note, son filet et ses ini."""
+    note = _lire_note()
     try:
         ini, reste = _remettre_ini(dossier_iracing, say), False
     except OSError as e:
@@ -414,12 +421,33 @@ def restaurer(dossier_iracing: Path = IRACING_DOCS, say=print) -> bool:
         ini, reste = False, True
     if note is None:
         return ini
-    if retirer_ecran(say) and not reste and ramener_fenetre(dossier_iracing, say):
+    parti = retirer_ecran(say)
+    if _lire_note() != note:
+        return True
+    if parti and not reste and ramener_fenetre(dossier_iracing, say):
         _note().unlink(missing_ok=True)
         _runonce(False)
     else:
         _runonce(True)
     return True
+
+
+def retirer_reste(say=print) -> bool:
+    """Au lancement de l'appli : retire l'écran virtuel laissé par une ancienne version (il y restait en
+    permanence) ou par un traitement mort. True s'il y avait quelque chose à remettre. Rien ne bouge pendant un
+    filmage ou si le simulateur est ouvert, ni s'il n'y a pas d'écran virtuel : les ini ne sont alors pas lus."""
+    note = _lire_note()
+    if _chaine_vivante(note) or simulateur_ouvert():
+        return False
+    if note is None:
+        if not any(e.virtuel for e in lister_ecrans()):
+            return False
+        # Échec ou coupure en route : fini au lancement suivant ou à l'ouverture de session. Note sans processus et
+        # sans gardien : celui de l'appli vit des jours, il ferait croire à un filmage et gênerait une mise à jour.
+        _note().parent.mkdir(parents=True, exist_ok=True)
+        _note().write_text("{}", encoding="utf-8")
+        _runonce(True)
+    return _tout_remettre(IRACING_DOCS, say)
 
 
 @contextmanager
