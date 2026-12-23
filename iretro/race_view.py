@@ -18,7 +18,6 @@ import bisect
 from itertools import groupby
 from pathlib import Path
 
-
 from . import moments_view, weather
 from .events import Settings
 from .events.gaps import NeighbourGaps, Reach, lap_context, standing_gap_s
