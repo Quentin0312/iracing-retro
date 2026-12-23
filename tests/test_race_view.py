@@ -267,3 +267,20 @@ def test_consequences_suivies_jusqu_a_la_cause():
     assert "e5" not in shown and doc["events"][0]["position_after"] == 6   # le document lu n'est pas modifié
     assert [shown[i]["part_of"] for i in ("e1", "e2", "e3", "e4")] == [None, "e1", "e1", "e1"]
     assert (shown["e1"]["position_before"], shown["e1"]["position_after"], shown["e1"]["time_lost_s"]) == (6, 8, 13.2)
+
+
+def test_les_moments_forts_sont_courts_dans_l_ordre_et_montrent_chaque_action(view):
+    ranges = view["videos"]["highlights"]
+    race = view["race"]
+    assert all(a["end_s"] < b["start_s"] for a, b in zip(ranges, ranges[1:]))
+    assert all(r["start_s"] < r["end_s"] for r in ranges)
+    # Bien moins que la course : les longues batailles n'y sont qu'à leur plus fort.
+    assert sum(r["end_s"] - r["start_s"] for r in ranges) < 0.4 * (race["end_s"] - race["start_s"])
+    # Tout ce que la page montre seul y est, à son instant fort, sauf une bataille où il ne se passe rien.
+    for moment in view["moments"]:
+        if moment["part_of"] is None and moment["kind"] != "battle":
+            assert any(r["start_s"] <= moment["peak_s"] <= r["end_s"] for r in ranges), moment["id"]
+
+
+def test_sans_evenement_pas_de_moment_fort():
+    assert race_view.highlights(None) == []

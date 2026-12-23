@@ -19,15 +19,17 @@ from pathlib import Path
 
 import statistics
 
-from . import weather
+from . import moments_view, weather
 from .events import Settings
 from .events.gaps import NeighbourGaps, Reach, lap_context, standing_gap_s
 from .corner_names import corner_name
 from .formats import ANALYSE, CIRCUIT, COURSE, EVENTS, POSITIONS
 from .formats.events import shown_events
+from .semaine.calculs import MOMENT_LONG_S
 from .trace import Standing
 
-VERSION = "3.0"
+VERSION = "3.1"
+HIGHLIGHT_JOIN_S = 2.0  # deux moments forts plus proches que cela s'enchaînent sans coupe
 TIMELINE_STEP_S = 1.0   # un échantillon par seconde ; l'appli interpole entre deux
 VIDEO_SUFFIXES = (".mp4", ".mkv", ".webm", ".mov")
 
@@ -170,6 +172,31 @@ def videos(course: dict, root: Path) -> dict:
         full.append({"path": path, "video_start_s": _round(seg["video_debut_s"], 3),
                      "video_end_s": _round(seg.get("video_fin_s"), 3)})
     return {"summary": summary, "full": full}
+
+
+def highlights(events: dict | None) -> list[dict]:
+    """Ce que « uniquement les moments forts » enchaîne, dans l'ordre et sans chevauchement : mes belles
+    actions, à l'extrait que « Mes moments » en montre (une bataille à son plus fort, pas en entier), et mes
+    autres moments (fautes, dépassements subis, départ, arrivée) en entier. Une bataille où il ne se passe
+    rien reste dans la course entière."""
+    actions = moments_view.actions(events)
+    seen = {a["id"] for a in actions}
+    windows = [(a["from_s"], a["to_s"]) for a in actions]
+    for e in shown_events(events):
+        if e["id"] in seen or e["part_of"] is not None or e.get("kind") == "battle":
+            continue
+        if e.get("start_s") is None or e.get("end_s") is None:
+            continue
+        peak = e["peak_s"] if e.get("peak_s") is not None else e["start_s"]
+        # le premier tour entier n'est pas un moment fort : le départ s'arrête comme dans « Mes moments »
+        windows.append((e["start_s"], min(e["end_s"], peak + MOMENT_LONG_S) if e.get("kind") == "start" else e["end_s"]))
+    out: list[dict] = []
+    for start, end in sorted(windows):
+        if out and start <= out[-1]["end_s"] + HIGHLIGHT_JOIN_S:
+            out[-1]["end_s"] = max(out[-1]["end_s"], _round(end, 2))
+        else:
+            out.append({"start_s": _round(start, 2), "end_s": _round(end, 2)})
+    return out
 
 
 def _mean(xs) -> float | None:
@@ -326,7 +353,7 @@ def build(folder: Path, root: Path) -> dict:
         if circuit and circuit.get("points") else None,
         "timeline": timeline(positions, me, start - 10.0, end, result.get("tours_course"), ref_lap_s,
                              {v["car_idx"]: v["damier_s"] for v in course.get("voitures") or [] if v.get("damier_s") is not None}),
-        "videos": videos(course, root),
+        "videos": {**videos(course, root), "highlights": highlights(events)},
         "corners": cut,
         "field": field(course),
         "winner": winner(course, positions, ref_lap_s),

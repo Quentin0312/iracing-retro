@@ -213,6 +213,14 @@ export interface RaceViewDoc {
       video_end_s: number | null;
       [k: string]: unknown | undefined;
     }[];
+    /**
+     * les moments forts, passages de la course dans l'ordre et sans chevauchement : ce que le lecteur enchaîne avec « uniquement les moments forts »
+     */
+    highlights: {
+      start_s: number;
+      end_s: number;
+      [k: string]: unknown | undefined;
+    }[];
     [k: string]: unknown | undefined;
   };
   /**
