@@ -345,9 +345,14 @@ export function usePlayback({
 
   const stepFrame = (direction: -1 | 1) => {
     const video = videoRef.current;
-    if (!video || !segment || pending.current) return;
+    if (!video || !segment) return;
     video.pause();
     setPlaying(false);
+    if (pending.current) {
+      // Un saut est en route : il se fait, mais en pause, sur sa première image.
+      pending.current.play = false;
+      return;
+    }
     const time = neighbourFrame(video.currentTime, direction);
     const t = segment.videoStart + time;
     if (t >= segment.from && t < segment.to) {
