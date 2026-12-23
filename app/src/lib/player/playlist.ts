@@ -11,6 +11,15 @@ export interface VideoSegment {
   to: number;
 }
 
+/**
+ * L'instant de session que montre la vidéo. Le navigateur arrondit au-dessous l'instant demandé (749,15 s relu
+ * 749,149999) : sans cette milliseconde, un saut au début d'un passage se relit juste avant lui, et la lecture y
+ * ressaute sans fin.
+ */
+export function sessionTime(segment: VideoSegment, videoTime: number): number {
+  return segment.videoStart + videoTime + 0.001;
+}
+
 /** Durée totale d'une liste de morceaux lus bout à bout. */
 export function playlistDuration(segments: readonly VideoSegment[]): number {
   return segments.reduce((sum, s) => sum + Math.max(0, s.to - s.from), 0);
