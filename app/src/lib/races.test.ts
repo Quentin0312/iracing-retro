@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL, filterChoices, filterOptions, filterRaces, trackName, type RaceEntry } from './races';
+import { ALL, bestLapDetail, filterChoices, filterOptions, filterRaces, trackName, type RaceEntry } from './races';
 
 const race = (id: string, date: string | null, circuit = 'Oulton Park', voiture = 'Ray Formula 1600', categorie = 'FormulaCar', serie_id: number | null = 520): RaceEntry => ({
   id,
@@ -36,6 +36,11 @@ describe('filterRaces', () => {
 
   it('nomme le circuit comme les autres pages : « Oulton Park », sans « Circuit »', () => {
     expect(trackName(race('a', null, 'Oulton Park Circuit'))).toBe('Oulton Park');
+  });
+
+  it('dit l’écart au survol du chrono, seulement quand il est connu', () => {
+    expect(bestLapDetail(1.08)).toContain('+1,08');
+    expect(bestLapDetail(null)).toBe('Mon meilleur tour');
   });
 
   it('propose chaque circuit une fois, par ordre alphabétique', () => {

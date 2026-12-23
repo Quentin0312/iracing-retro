@@ -50,7 +50,7 @@ import {
 } from '@/components';
 import { formatDate, formatDateTime, formatGap, formatLapTime, formatNumber, formatSeconds, gapTone } from '@/lib/format';
 import type { Period } from '@/lib/period';
-import { ALL } from '@/lib/races';
+import { ALL, bestLapDetail } from '@/lib/races';
 import { seasonWeekOptions } from '@/lib/seasonWeek';
 import { isResetAnswer, RESET_QUESTION } from '@/lib/analyses';
 import {
@@ -264,14 +264,7 @@ export function Catalogue() {
               finish={race.finish}
               moments={race.moments}
               thumbnail={null}
-              figures={[
-                { label: 'Mon meilleur tour', value: formatLapTime(race.bestLap) },
-                {
-                  label: 'Écart au meilleur tour',
-                  value: <GapText seconds={race.gapToBest} />,
-                  info: 'Mon meilleur tour comparé au meilleur tour de la course, pilotes de ma classe.',
-                },
-              ]}
+              bestLap={{ time: formatLapTime(race.bestLap), detail: bestLapDetail(race.gapToBest) }}
               onOpen={() => setOpened(`${race.track}, ${formatDate(race.date)}`)}
             />
           ))}

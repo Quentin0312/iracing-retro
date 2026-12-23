@@ -7,7 +7,7 @@ import styles from './VideoThumb.module.css';
 export interface VideoThumbProps {
   /** Vidéo brute (sans overlay) et instant dont l'image sert de vignette ; `null` : pas encore de vidéo. */
   thumbnail: { src: string; at: number } | null;
-  /** En bas à gauche : ce qu'on dit sur l'image (« 7 moments »). */
+  /** En bas à gauche : ce qu'on dit sur l'image (le nombre de moments). */
   badge?: ReactNode;
 }
 

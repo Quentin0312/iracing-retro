@@ -48,16 +48,19 @@ test('toutes les cartes ont la même taille, quel que soit le format de la vidé
   expect(new Set(heights).size).toBe(1);
 });
 
-test('une carte dit départ, arrivée, meilleur tour et écart, et ouvre la course', async ({ page }) => {
+test('une carte dit départ, arrivée et meilleur tour, l’écart au survol, et ouvre la course', async ({ page }) => {
   await openList(page);
   const card = page.getByRole('article').first();
   await expect(card.getByRole('img', { name: /^Départ P\d+, arrivée P\d+$/ })).toBeVisible();
-  await expect(card).toContainText('Mon meilleur tour');
-  await expect(card).toContainText('Écart au meilleur tour');
-  // L'icône i s'ouvre sans ouvrir la course ; un clic ailleurs sur la carte (la vignette) l'ouvre.
-  await card.getByRole('button', { name: /info|détail|Mon meilleur/i }).first().click();
-  await expect(page).toHaveURL(/#\/courses$/);
+  const bestLap = card.getByTitle(/Écart au meilleur tour .* : \+1,08/);
+  await expect(bestLap).toHaveText('1:44.926');
+  await expect(card.getByTitle('Moments forts')).toHaveText('14');
+  await bestLap.hover(); // rien ne le recouvre : le survol répond
+  // Un clic ouvre la course partout sur la carte : sur la vignette comme sur le chrono.
   await card.locator('video').click({ force: true });
+  await expect(page).toHaveURL(/#\/course\/.+/);
+  await page.goBack();
+  await bestLap.click();
   await expect(page).toHaveURL(/#\/course\/.+/);
 });
 

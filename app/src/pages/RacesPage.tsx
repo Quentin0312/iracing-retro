@@ -3,13 +3,11 @@
 // semaine de course d'iRacing ; un clic sur une semaine la plie (demande de Quentin du 22/12). Filtres circuit,
 // voiture, série, catégorie et semaine en haut à droite. Un clic sur une carte ouvre la course.
 import { useMemo, useState } from 'react';
-import { EmptyState, FilterMenu, GapText, OfflineState, PageHeader, RaceCard, RaceCardGrid, Section, Stack } from '@/components';
+import { EmptyState, FilterMenu, OfflineState, PageHeader, RaceCard, RaceCardGrid, Section, Stack } from '@/components';
 import { mediaUrl, useRaces } from '@/lib/api';
 import { formatDateTime, formatLapTime } from '@/lib/format';
-import { ALL, carName, categoryName, filterChoices, filterRaces, seriesName, trackName, type RaceEntry } from '@/lib/races';
+import { ALL, bestLapDetail, carName, categoryName, filterChoices, filterRaces, seriesName, trackName, type RaceEntry } from '@/lib/races';
 import { groupBySeasonWeek, seasonWeekDate, seasonWeekLabel, seasonWeekOptions, useFoldedWeeks } from '@/lib/seasonWeek';
-
-const GAP_INFO = 'Mon meilleur tour comparé au meilleur tour de la course, pilotes de ma classe (tours propres).';
 
 /** Image de la carte : la vignette de l'index, sinon (index d'avant la 1.2) la course entière, brute. */
 function thumbnailOf(race: RaceEntry): { src: string; at: number } | null {
@@ -105,10 +103,7 @@ export function RacesPage({ onOpenRace }: RacesPageProps) {
                   finish={race.arrivee}
                   moments={race.moments}
                   thumbnail={thumbnailOf(race)}
-                  figures={[
-                    { label: 'Mon meilleur tour', value: formatLapTime(race.meilleur_tour_s) },
-                    { label: 'Écart au meilleur tour', value: <GapText seconds={race.ecart_meilleur_tour_s} />, info: GAP_INFO },
-                  ]}
+                  bestLap={race.meilleur_tour_s != null ? { time: formatLapTime(race.meilleur_tour_s), detail: bestLapDetail(race.ecart_meilleur_tour_s) } : null}
                   onOpen={() => onOpenRace(race.id)}
                 />
               ))}

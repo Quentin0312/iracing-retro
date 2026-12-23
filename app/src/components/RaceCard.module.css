@@ -5,7 +5,6 @@
 }
 
 .card {
-  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -25,7 +24,6 @@
   outline-offset: 2px;
 }
 
-/* Le bouton qui ouvre la course couvre toute la carte. */
 .open {
   min-width: 0;
   max-width: 100%;
@@ -38,28 +36,27 @@
   cursor: pointer;
 }
 
-.open::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-
 .open:focus-visible {
   outline: none;
 }
 
-.body {
+.moments,
+.moments > span {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4) var(--space-4);
+  align-items: center;
 }
 
-.head {
+.moments {
+  gap: var(--space-1);
+  font-size: var(--font-size-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.body {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
   gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-4);
 }
 
 .titles {
@@ -92,50 +89,21 @@
   font-size: var(--font-size-md);
 }
 
-.positions {
+/* Ma place face au circuit, mon chrono face au jour et à l'heure. */
+.results {
+  display: flex;
   flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.positions {
   font-size: var(--font-size-lg);
   font-weight: 700;
 }
 
-.figures {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-.figure {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 6px var(--space-2);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
-}
-
-.figureLabel {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-  white-space: nowrap;
-}
-
-/* L'icône i passe au-dessus du bouton qui couvre la carte. */
-.info {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-}
-
-.figureValue {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-1);
-  font-family: var(--font-mono);
+.bestLap {
   font-variant-numeric: tabular-nums;
-  font-size: var(--font-size-lg);
   font-weight: 600;
-  white-space: nowrap;
 }
