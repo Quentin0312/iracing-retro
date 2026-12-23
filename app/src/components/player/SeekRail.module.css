@@ -37,6 +37,19 @@
   height: 8px;
 }
 
+/* On ne lit que les moments forts : la barre n'est plus faite que d'eux. */
+.track[data-highlights-only='true'] {
+  background: transparent;
+}
+
+.track[data-highlights-only='true'] :is(.chapter, .played) {
+  display: none;
+}
+
+.track[data-highlights-only='true'] .highlight {
+  background: var(--color-text);
+}
+
 .highlight,
 .played,
 .chapter {

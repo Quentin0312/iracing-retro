@@ -62,6 +62,12 @@
   stroke-linejoin: round;
 }
 
+/* Les moments forts seuls : une colonne claire sur chaque passage lu, jusqu'à la barre de lecture. */
+.kept {
+  fill: var(--color-text);
+  opacity: 0.24;
+}
+
 .mark,
 .battle {
   position: absolute;
@@ -89,6 +95,22 @@
   padding: 1px 3px;
   border-radius: var(--radius-sm);
   background: var(--color-overlay);
+}
+
+/* Ce que la vidéo saute : effacé, toujours là, et un clic y va. */
+.line[data-skipped='true'],
+.mark[data-skipped='true']:not(:hover, :focus-visible) {
+  opacity: 0.25;
+}
+
+.graph[data-highlights-only='true'] :is(.grid, .lap) {
+  opacity: 0.07;
+}
+
+/* Un nom trop pâle ne se lirait pas : il revient au survol, avec sa barre. */
+.battle[data-skipped='true']:not(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--color-text-muted) 14%, transparent);
+  color: transparent;
 }
 
 .mark:hover {

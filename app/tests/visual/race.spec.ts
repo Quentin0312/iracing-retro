@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectCapture, layoutProblems } from './layout';
 import { fulfillVideo, playedFrames, recordPlayback } from './media';
 
@@ -83,6 +83,14 @@ test('une course avec sa vidéo correspond à sa capture de référence', async 
   await expect(page.locator('[data-video-player]')).toContainText('0:14 /'); // l'instant demandé, pas la seconde d'avant
   await expect(page.locator('[data-video-player]')).toContainText('Départ en P3');
   await expectCapture(page, 'une-course-lecteur.png', test.info());
+});
+
+test('le lecteur réduit aux moments forts correspond à sa capture de référence', async ({ page }) => {
+  await openRace(page, { full: 'from-start' });
+  await highlightsOnly(page);
+  await expect(page.locator('video')).toHaveJSProperty('seeking', false);
+  await page.mouse.move(2, 2);
+  await expectCapture(page, 'une-course-moments-forts.png', test.info(), { fullPage: false });
 });
 
 test('l’en-tête, l’image et les commandes tiennent dans l’écran', async ({ page }) => {
@@ -329,9 +337,17 @@ test('un clic à côté d’un moment amène la vidéo à cet instant', async ({
 const START = 370;
 const HIGHLIGHTS: [number, number][] = [[371, 373], [376, 380]];
 
+/** Ne garder que les moments forts : la page s'ouvre sur la course entière. */
+async function highlightsOnly(page: Page): Promise<Locator> {
+  const toggle = page.getByRole('button', { name: 'Moments forts' });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
+  return toggle;
+}
+
 test('« Moments forts » enchaîne les moments, et la course entière se retrouve en le relâchant', async ({ page }) => {
   await openRace(page, { full: true, highlights: HIGHLIGHTS });
-  const toggle = page.getByRole('button', { name: 'Moments forts' });
+  const toggle = await highlightsOnly(page);
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expect(toggle).toHaveAttribute('title', 'Voir uniquement les moments forts (0:06)');
   await recordPlayback(page);
@@ -370,6 +386,7 @@ test('un moment au tout début d’un passage fort se lit, même quand la vidéo
     });
   });
   await openRace(page, { full: true, highlights: [[371, 373], [378.13, 389]] });
+  await highlightsOnly(page);
   await loaded(page);
   const seeks = () => page.evaluate(() => (window as unknown as { seeks: number }).seeks);
   const before = await seeks();
@@ -380,6 +397,7 @@ test('un moment au tout début d’un passage fort se lit, même quand la vidéo
 
 test('aller hors des moments forts les relâche, au lieu de renvoyer au suivant', async ({ page }) => {
   await openRace(page, { full: true, highlights: HIGHLIGHTS });
+  await highlightsOnly(page);
   const bar = page.getByRole('slider', { name: 'Avancer dans la vidéo' });
   const session = () => page.locator('video').evaluate((v: HTMLVideoElement) => 370 + v.currentTime);
   await expect.poll(session).toBeCloseTo(371, 1);
@@ -391,7 +409,7 @@ test('aller hors des moments forts les relâche, au lieu de renvoyer au suivant'
 test('un tour ou une bataille se regarde en entier, même s’il commence dans un moment fort', async ({ page }) => {
   // La bataille avec Luka Novak (e06) et le tour 4 commencent avant 382 s, dans le premier passage.
   await openRace(page, { full: true, highlights: [[370.5, 378], [390, 393]] });
-  const toggle = page.getByRole('button', { name: 'Moments forts' });
+  const toggle = await highlightsOnly(page);
   await strip(page).getByRole('button', { name: /^Bataille.*Luka Novak/ }).last().click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await toggle.click();
@@ -401,8 +419,27 @@ test('un tour ou une bataille se regarde en entier, même s’il commence dans u
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 });
 
+test('« Moments forts » : les passages lus s’éclairent, le reste s’efface sans bouger, et la durée est la leur', async ({ page }) => {
+  await openRace(page, { full: true, highlights: [[371, 373], [376, 380]] });
+  const player = page.locator('[data-video-player]');
+  const boxes = () => strip(page).getByRole('button').evaluateAll((items) => items.map((e) => { const { x, y, width } = e.getBoundingClientRect(); return [x, y, width]; }));
+  const skipped = strip(page).locator('button[data-skipped="true"]');
+  await expect(player).toContainText('/ 6:53');
+  await expect(skipped).toHaveCount(0);
+  const before = await boxes();
+  const toggle = await highlightsOnly(page);
+  await expect(player).toContainText('/ 0:06');
+  // L'incident évité (382 s) n'est pas dans ces passages ; les batailles se regardent dans la course entière.
+  await expect(skipped.and(page.getByRole('button', { name: AVOIDED }))).toHaveCount(1);
+  expect(await boxes()).toEqual(before);
+  await toggle.click();
+  await expect(player).toContainText('/ 6:53');
+  await expect(skipped).toHaveCount(0);
+});
+
 test('« Moment suivant » reste dans les moments forts', async ({ page }) => {
   await openRace(page, { full: true, highlights: [[371, 373], [380, 389]] });
+  await highlightsOnly(page);
   await loaded(page);
   await page.getByRole('button', { name: 'Moment suivant' }).click();
   await expect.poll(async () => 370 + (await videoState(page)).t).toBeGreaterThan(379.9);

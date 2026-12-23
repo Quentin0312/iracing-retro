@@ -1,7 +1,7 @@
 // La rangée de commandes du lecteur : une seule ligne, sous la barre de lecture. Elle n'a aucun état : le
 // lecteur lui dit où en est la lecture et reçoit chaque geste.
 import { usePlayer, usePlayerTime, type PlayerStop } from '@/lib/player/playerContext';
-import { adjacentMoment, formatClock } from '@/lib/player/playlist';
+import { adjacentMoment, elapsedInRanges, formatClock } from '@/lib/player/playlist';
 import type { LayerChoice } from '@/lib/player/layerChoice';
 import type { VideoSound } from '@/lib/player/videoSound';
 import { Icon } from '../Icon';
@@ -25,8 +25,10 @@ export interface PlayerBarProps {
 }
 
 export function PlayerBar({ playing, stops, sound, onSound, rate, onRate, onFullscreen, highlights, layers, layerChoice }: PlayerBarProps) {
-  const { segments, duration, controls, playMoment } = usePlayer();
-  const { position } = usePlayerTime();
+  const { segments, duration, only, controls, playMoment } = usePlayer();
+  const { now, position } = usePlayerTime();
+  // Avec les moments forts seuls, le temps est le leur : on voit que la vidéo est devenue courte.
+  const [seen, total] = only ? [elapsedInRanges(only, now ?? 0), elapsedInRanges(only, Infinity)] : [position, duration];
   const frameStep = (direction: -1 | 1) => {
     const name = direction === -1 ? 'Image précédente' : 'Image suivante';
     return (
@@ -65,7 +67,7 @@ export function PlayerBar({ playing, stops, sound, onSound, rate, onRate, onFull
       </div>
       <VolumeControl sound={sound} onSound={onSound} />
       <span className={styles.clock}>
-        {formatClock(position)} / {formatClock(duration)}
+        {formatClock(seen)} / {formatClock(total)}
       </span>
       <span className={styles.spacer} />
       {highlights && (

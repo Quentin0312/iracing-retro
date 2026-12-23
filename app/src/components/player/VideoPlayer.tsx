@@ -69,7 +69,7 @@ export function VideoPlayer({
   const playerRef = useRef<HTMLDivElement | null>(null);
   const [rate, setRate] = useState<VideoRate>('1');
   const [sound, changeSound] = useVideoSound();
-  const [highlightsOnly, setHighlightsOnly] = useState(true);
+  const [highlightsOnly, setHighlightsOnly] = useState(false);
   // Un passage demandé de l'extérieur (un tour) se regarde en entier, pas seulement ses moments forts.
   const [seenSeek, setSeenSeek] = useState(seek?.key);
   if (seek?.key !== seenSeek) {
