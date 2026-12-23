@@ -410,7 +410,7 @@ export function Catalogue() {
       </Section>
 
       <Section title="La semaine" subtitle="TrackMap avec zones de virages et repères, PassageList, VideoDialog, Chart avec valeurs sur les points">
-        <Grid columns={2} align="start">
+        <Grid columns={2} wideFirst>
           <Card
             title="Ma semaine sur le circuit"
             level={3}

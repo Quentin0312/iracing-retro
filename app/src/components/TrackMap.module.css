@@ -8,6 +8,7 @@
 
 .map[data-size='large'] {
   max-height: 520px;
+  margin-block: auto; /* au milieu de sa carte, quand celle d'à côté est plus haute */
 }
 
 /* Posée sur une vidéo : juste la place du tracé (`--ratio`, sa largeur sur sa hauteur), en largeur comme en
