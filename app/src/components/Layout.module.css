@@ -62,6 +62,11 @@
   font-weight: 400;
 }
 
+/* Un groupe plié ne montre que son titre : le suivant se range juste dessous, sans l'écart de la pile. */
+.section[data-folded='true'] + .section {
+  margin-top: calc(-1 * var(--space-5));
+}
+
 /* Toute la ligne se clique, pas seulement les mots. */
 .fold {
   display: flex;

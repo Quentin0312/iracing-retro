@@ -51,7 +51,7 @@ export function Section({ title, subtitle, fold, children }: SectionProps) {
   const id = useId();
   if (fold) {
     return (
-      <section className={styles.section}>
+      <section className={styles.section} data-folded={!fold.open}>
         <h2 className={styles.sectionTitle}>
           <button type="button" className={styles.fold} aria-expanded={fold.open} aria-controls={id} onClick={fold.onToggle}>
             <Icon name="chevron-down" size={20} />
