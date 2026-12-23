@@ -204,13 +204,14 @@ l'exemple à suivre, et le catalogue (`#/catalogue`) montre chaque composant.
 | Graphique | `Chart`, le seul composant graphique en courbe ; `PositionChart` pour une place en course (P1 en haut) |
 | Vidéo de course calée sur les données, frise des moments, carte du circuit | `VideoPlayer` + `VideoOverlay` (bandeau `MomentsStrip` par `moments`), `MomentsTimeline`, `MomentShape` (forme d’un moment), `TrackMap`, `Legend` |
 | Une belle action : en carte de la grille ; en grand, une à la fois et en boucle (page plein cadre par `data-full-page`) ; étoile d'un préféré, vignette d'une vidéo | `MomentCard`, `MomentsFeed`, `StarToggle`, `VideoThumb` |
+| Lecture d'une vidéo, partout dans l'appli : un seul moteur, sans affichage (morceaux bout à bout, sauts, image par image, boucle, son), posé sur l'élément `<video>` du lecteur ; clavier et plein écran à côté. Jamais une autre balise vidéo qui lit avec sa propre logique | `src/lib/player/` (`usePlayback.ts`, `playlist.ts`, `usePlayerKeys.ts`, `useFullscreen.ts`, `videoSound.ts`) ; affichage : `src/components/player/` |
 | Tableau | `DataTable` |
 | Détail d'un libellé | `InfoTip` (icône i) |
 | Avancement, rien à montrer | `ProgressBar`, `EmptyState` |
-| Bouton, liste, période | `Button`, `Select`, `SegmentedControl`, `PeriodSelect` |
+| Bouton, liste, période ; filtre replié avec un détail en gris par choix (semaine de course : `seasonWeekOptions`) | `Button`, `Select`, `SegmentedControl`, `PeriodSelect` ; `FilterMenu` |
 | Écriture d'un chrono, d'un écart, d'une date | `src/lib/format.ts` (`formatLapTime`, `formatGap`, `formatDate`…) |
 | Période d'un graphique, graduations | `src/lib/period.ts`, `src/lib/scales.ts` |
-| Textes, filtres et extraits vidéo de mes belles actions ; son retenu d'une vidéo à l'autre | `src/lib/moments.ts`, `src/lib/videoSound.ts` |
+| Textes, filtres et extraits vidéo de mes belles actions ; son retenu d'une vidéo à l'autre | `src/lib/moments.ts`, `src/lib/player/videoSound.ts` |
 | Types des fichiers de données | `src/formats/generated/` (`CourseDoc`, `AnalyseDoc`…, `RaceViewDoc` pour la réponse du serveur), générés par `npm run gen:types` |
 | Choisir un dossier ou un programme (fenêtre de Windows dans l'appli) | `src/lib/choosePath.ts`, pont `electron/preload.cts` |
 | Données du serveur local, valeurs d'une course à un instant | `src/lib/api.ts` (`useRaces`, `useRace`, `mediaUrl`), `src/lib/race.ts` |
