@@ -84,7 +84,7 @@ Calculée par `iretro/settings_view.py` à partir de `config.toml`. Schéma :
 
 | Champ | Contenu |
 |---|---|
-| `values` | `frame_rate`, `sound` (`virtual` : seulement dans la vidéo ; `speakers`), `max_tries`, `max_race_hours`, `max_wait_hours`, `min_free_gb`, `video_lead_s` (La semaine : la vidéo démarre ce temps avant l'instant fort de l'événement cliqué, ou l'entrée du virage pour un passage) |
+| `values` | `frame_rate`, `sound` (`virtual` : seulement dans la vidéo ; `speakers`), `max_tries`, `max_race_hours`, `max_wait_hours`, `min_free_gb`, `video_lead_s` (La semaine : la vidéo démarre ce temps avant l'instant fort de l'événement cliqué, ou l'entrée du virage pour un passage ; le moment et le résumé de la semaine, déjà cadrés, se jouent tels quels) |
 | `paths` | Dossiers et programmes : `path` utilisé (`null` si introuvable), `exists`, `custom` (choisi par l'utilisateur), `locked` (imposé par une variable `IRETRO_*`) |
 | `data` | Le dossier des données ; `locked` quand le serveur en sert un autre que celui des réglages (`--dossier`) |
 | `move`, `move_error` | Le déplacement en cours (`phase` : `copy`, `check`, `finish` ; `progress` ; `can_cancel`), et pourquoi le dernier n'a pas abouti |

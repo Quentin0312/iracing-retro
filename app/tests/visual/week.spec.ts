@@ -136,9 +136,9 @@ test('la semaine se remet à jour quand je reviens sur l’appli après une nouv
     week.week.action_de_la_semaine.adversaire = 'Simon Fowler';
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify(week) });
   });
-  await expect(page.getByText('Bataille avec Peter Harding, tour 6')).toBeVisible();
+  await expect(page.getByText('Je dépasse Tomáš Dvořák, tour 1', { exact: true })).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await expect(page.getByText('Bataille avec Simon Fowler, tour 6')).toBeVisible();
+  await expect(page.getByText('Je dépasse Simon Fowler, tour 1', { exact: true })).toBeVisible();
 });
 
 test('au retour sur l’appli, un serveur muet ou une semaine plus récente ne ferment pas la vidéo', async ({ page }) => {
@@ -195,6 +195,18 @@ test('un clic sur un dépassement ouvre sa vidéo par-dessus la page, qui démar
   expect(shown).toBeLessThan(expected + 1.5);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+});
+
+test('le moment de la semaine se joue tel que le bilan l’a cadré, sans le délai de Réglages', async ({ page }) => {
+  await openWeek(page, {
+    lead: 0,
+    edit: (week) => Object.assign(week, { action_de_la_semaine: { ...week.montage.moments[0], video: { source: 'course_entiere', id: null, fichier: 'courses/test/course_entiere.webm', debut_video_s: 5, peak_video_s: 15, fin_video_s: 20 } } }),
+  });
+  await page.getByRole('button', { name: 'Voir le moment' }).click();
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  const shown = await page.getByRole('dialog').locator('video').evaluate((v: HTMLVideoElement) => v.currentTime);
+  expect(shown).toBeGreaterThanOrEqual(4.9);
+  expect(shown).toBeLessThan(6.5);
 });
 
 test('sur la carte, chaque dépassement se vise à la souris : rien ne le recouvre, aucun autre repère ne le touche', async ({ page }) => {
