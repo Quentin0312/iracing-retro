@@ -36,10 +36,13 @@ VIDEO_SUFFIXES = (".mp4", ".mkv", ".webm", ".mov")
 
 
 def timeline(positions: dict, me: int, start_s: float, end_s: float, laps: int | None, ref_lap_s: float,
-             finish_s: dict[int, float], step_s: float = TIMELINE_STEP_S) -> dict:
+             finish_s: dict[int, float], green_s: float | None = None, grid: dict[int, int] | None = None,
+             step_s: float = TIMELINE_STEP_S) -> dict:
     """Ma position, mon tour et mes écarts avec les voitures devant et derrière, et l'avancement de
     chaque voiture sur le tour (pour la carte), une fois par `step_s` entre start_s et end_s.
-    `finish_s` : l'arrivée de chaque voiture (`damier_s`), après laquelle sa place ne bouge plus."""
+    `finish_s` : l'arrivée de chaque voiture (`damier_s`), après laquelle sa place ne bouge plus.
+    Jusqu'au feu vert (`green_s`), l'ordre est celui de la grille (`grid`) : en départ lancé sur deux
+    files, ma voisine de file peut être quelques mètres devant sans m'avoir pris de place."""
     t = positions.get("t") or []
     cars = {int(k): v.get("distance") or [] for k, v in (positions.get("voitures") or {}).items()}
     out = {"start_s": rounded(start_s, 2), "step_s": step_s, "position": [], "lap": [],
@@ -49,6 +52,8 @@ def timeline(positions: dict, me: int, start_s: float, end_s: float, laps: int |
         return out
     reach = {c: Reach(t, d) for c, d in cars.items()}
     standing = Standing(t, cars, finish_s)
+    on_grid = {place: c for c, place in (grid or {}).items() if c in cars}
+    slot = (grid or {}).get(me)
     n = int((end_s - start_s) / step_s) + 1
     for i in range(max(0, n)):
         ts = start_s + i * step_s
@@ -64,14 +69,19 @@ def timeline(positions: dict, me: int, start_s: float, end_s: float, laps: int |
             for key in ("position", "lap", "ahead", "gap_ahead_s", "behind", "gap_behind_s"):
                 out[key].append(None)
             continue
-        out["position"].append(position)
         lap = standing.lap(me, k)
         out["lap"].append(min(lap, laps) if laps else lap)
-        ahead, behind = standing.neighbours(me, k)
+        ahead, behind = on_road = standing.neighbours(me, k)
+        if slot is not None and green_s is not None and ts <= green_s:
+            position, ahead, behind = slot, on_grid.get(slot - 1), on_grid.get(slot + 1)
+        out["position"].append(position)
         out["ahead"].append(ahead)
-        out["gap_ahead_s"].append(None if ahead is None else rounded(standing_gap_s(standing, reach[ahead], ahead, me, k, ref_lap_s), 2))
         out["behind"].append(behind)
-        out["gap_behind_s"].append(None if behind is None else rounded(standing_gap_s(standing, reach[me], me, behind, k, ref_lap_s), 2))
+        # Un écart n'a de sens qu'avec la voiture qui me précède ou me suit vraiment sur la piste.
+        out["gap_ahead_s"].append(rounded(standing_gap_s(standing, reach[ahead], ahead, me, k, ref_lap_s), 2)
+                                  if ahead is not None and ahead == on_road[0] else None)
+        out["gap_behind_s"].append(rounded(standing_gap_s(standing, reach[me], me, behind, k, ref_lap_s), 2)
+                                   if behind is not None and behind == on_road[1] else None)
     return out
 
 
@@ -371,7 +381,8 @@ def build(folder: Path, root: Path) -> dict:
         "map": {"points": circuit["points"], "sectors": (course.get("secteurs") or {}).get("debuts_pct") or []}
         if circuit and circuit.get("points") else None,
         "timeline": timeline(positions, me, start - 10.0, end, result.get("tours_course"), ref_lap_s,
-                             {v["car_idx"]: v["damier_s"] for v in course.get("voitures") or [] if v.get("damier_s") is not None}),
+                             {v["car_idx"]: v["damier_s"] for v in course.get("voitures") or [] if v.get("damier_s") is not None},
+                             start, {v["car_idx"]: v["grille"] for v in course.get("voitures") or [] if v.get("grille") is not None}),
         "videos": {**videos(course, root), "highlights": highlights(events)},
         "corners": cut,
         "field": field(course),

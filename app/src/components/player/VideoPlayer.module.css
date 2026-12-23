@@ -1,11 +1,19 @@
 .player {
+  /* Ce que les commandes couvrent du bas de l'image : rien, sauf en plein écran. */
+  --covered: 0px;
   /* Largeur gardée de chaque côté de la barre de lecture (la moitié du curseur) et du bandeau du bas (ses repères). */
   --rail-start: 7px;
   --rail-end: 7px;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
   min-width: 0;
+}
+
+/* L'en-tête de la page, l'image et les commandes tiennent ensemble dans la fenêtre. Le lecteur est aussi large
+   que l'image peut l'être dans cette hauteur : elle remplit son cadre, sans bord noir où un calque déborderait. */
+.player[data-video='true'] {
+  width: min(100%, max(534px, (100vh - var(--player-around, 340px)) * 16 / 9));
+  margin-inline: auto;
 }
 
 .player[data-gutter='true'] {
@@ -13,13 +21,10 @@
   --rail-end: 16px;
 }
 
-/* L'en-tête de la page, l'image et les commandes tiennent ensemble dans la fenêtre : sur un écran large,
-   l'image a des bords noirs sur les côtés, où se posent les calques. */
 .frame {
   position: relative;
+  flex: none;
   width: 100%;
-  min-height: 300px;
-  max-height: calc(100vh - var(--player-around, 340px));
   overflow: hidden;
   aspect-ratio: 16 / 9;
   border-radius: var(--radius-lg);
@@ -46,7 +51,7 @@
 /* Les calques laissent passer les clics vers la vidéo ; ce qui se clique dedans les reprend. */
 .layers {
   position: absolute;
-  inset: 0;
+  inset: 0 0 var(--covered);
   display: flex;
   flex-direction: column;
   pointer-events: none;
@@ -83,15 +88,42 @@
   pointer-events: auto;
 }
 
-/* En plein écran, l'image prend toute la hauteur au-dessus des commandes. */
+.bars {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-1);
+}
+
+/* En plein écran, l'image va d'un bord à l'autre. Les commandes sont dessous s'il reste de la place (écran 5:4),
+   sinon posées sur elle : elles ne couvrent que ce qui manque. */
 .player:fullscreen {
+  --bars: 84px;
+  --image: min(100vh, 100vw * 9 / 16);
+  --covered: max(0px, var(--image) + var(--bars) - 100vh);
+  --bar-inset: var(--space-3);
+  align-items: center;
   justify-content: center;
-  padding: var(--space-3);
-  background: var(--color-bg);
+  width: 100%;
+  margin: 0;
+  background: var(--color-overlay);
+}
+
+.player:fullscreen .frame,
+.player:fullscreen .bars {
+  width: calc(var(--image) * 16 / 9);
 }
 
 .player:fullscreen .frame {
-  flex: 1;
-  max-height: none;
-  aspect-ratio: auto;
+  height: var(--image);
+  border-radius: 0;
+}
+
+.player:fullscreen .bars {
+  flex: none;
+  box-sizing: border-box;
+  height: var(--bars);
+  margin-top: calc(-1 * var(--covered));
+  background: var(--color-video-layer);
 }

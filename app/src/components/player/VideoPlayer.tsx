@@ -121,7 +121,7 @@ export function VideoPlayer({
   return (
     <PlayerContext value={player}>
       <PlayerTimeContext value={time}>
-        <div ref={playerRef} className={styles.player} data-video-player data-gutter={layers.some((l) => l.place === 'bottom')}>
+        <div ref={playerRef} className={styles.player} data-video-player data-video={hasVideo} data-gutter={layers.some((l) => l.place === 'bottom')}>
           <div className={styles.frame} data-empty={!hasVideo}>
             {hasVideo ? (
               <video ref={videoRef} {...videoProps} className={styles.video} preload="metadata" playsInline aria-label={label} onClick={controls.toggle} />
@@ -130,7 +130,7 @@ export function VideoPlayer({
             )}
             <div className={styles.layers}>
               <div className={styles.upper}>
-                <div className={styles.corner}>{shown('corner').map((l) => <div key={l.id}>{l.content}</div>)}</div>
+                <div className={styles.corner}>{shown('corner').map((l) => <div key={l.id} data-layer={l.id}>{l.content}</div>)}</div>
                 {shown('side').map((l) => (
                   <div key={l.id} className={styles.side} data-layer={l.id}>
                     {l.content}
@@ -138,27 +138,29 @@ export function VideoPlayer({
                 ))}
               </div>
               {shown('bottom').map((l) => (
-                <div key={l.id} className={styles.bottom}>
+                <div key={l.id} className={styles.bottom} data-layer={l.id}>
                   {l.content}
                 </div>
               ))}
             </div>
           </div>
-          <SeekRail highlights={highlights} />
-          <PlayerBar
-            playing={playing}
-            stops={reachable}
-            sound={sound}
-            onSound={changeSound}
-            rate={rate}
-            onRate={setRate}
-            onFullscreen={toggleFullscreen}
-            {...(highlights.length > 0
-              ? { highlights: { on: highlightsOnly, duration: highlights.reduce((sum, r) => sum + r.to - r.from, 0), onToggle: () => setHighlightsOnly((on) => !on) } }
-              : {})}
-            layers={layers}
-            layerChoice={layerChoice}
-          />
+          <div className={styles.bars}>
+            <SeekRail highlights={highlights} />
+            <PlayerBar
+              playing={playing}
+              stops={reachable}
+              sound={sound}
+              onSound={changeSound}
+              rate={rate}
+              onRate={setRate}
+              onFullscreen={toggleFullscreen}
+              {...(highlights.length > 0
+                ? { highlights: { on: highlightsOnly, duration: highlights.reduce((sum, r) => sum + r.to - r.from, 0), onToggle: () => setHighlightsOnly((on) => !on) } }
+                : {})}
+              layers={layers}
+              layerChoice={layerChoice}
+            />
+          </div>
         </div>
       </PlayerTimeContext>
     </PlayerContext>

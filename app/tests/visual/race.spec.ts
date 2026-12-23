@@ -90,6 +90,34 @@ test('l’en-tête, l’image et les commandes tiennent dans l’écran', async 
   expect(bottom).toBeLessThanOrEqual(page.viewportSize()?.height ?? 0);
 });
 
+test('l’image va d’un bord à l’autre du lecteur, en fenêtre et en plein écran : aucun calque sur du noir', async ({ page }) => {
+  await openRace(page, { full: true });
+  const player = page.locator('[data-video-player]');
+  const problems = () =>
+    player.evaluate((root) => {
+      const box = (selector: string) => root.querySelector(selector)?.getBoundingClientRect() ?? new DOMRect();
+      const video = box('video');
+      const out: string[] = [];
+      if (Math.abs(video.width / video.height - 16 / 9) > 0.01) out.push(`image de ${video.width}×${video.height}`);
+      for (const layer of root.querySelectorAll('[data-layer]')) {
+        const r = layer.getBoundingClientRect();
+        if (r.left < video.left || r.right > video.right || r.top < video.top || r.bottom > video.bottom) out.push(`calque « ${layer.getAttribute('data-layer')} » hors de l’image`);
+      }
+      const rail = box('input[type="range"]');
+      if (box('[data-layer="moments"]').bottom > rail.top + 1) out.push('mes moments passent sous la barre de lecture');
+      if (rail.bottom > innerHeight) out.push('barre de lecture hors de l’écran');
+      return out;
+    });
+  await expect(player.locator('[data-layer]')).toHaveCount(3);
+  expect(await problems()).toEqual([]);
+  await page.getByRole('button', { name: 'Plein écran' }).click();
+  await expect.poll(() => player.evaluate((e) => document.fullscreenElement === e && e.clientHeight === innerHeight)).toBe(true);
+  expect(await problems()).toEqual([]);
+  const { width, height } = await player.locator('video').evaluate((v) => v.getBoundingClientRect());
+  const screen = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  expect(Math.round(width) === screen.width || Math.round(height) === screen.height).toBe(true);
+});
+
 // Les sept secteurs d'iRacing à Oulton Park, et des vents de tous les côtés.
 for (const windFromDeg of [0, 45, 90, 135, 180, 225, 270, 315]) {
   test(`un vent de ${windFromDeg} degrés ne met sa pointe ni sur un nom de secteur ni sur la flèche du sens de la course`, async ({ page }) => {
@@ -591,11 +619,11 @@ test('image par image en pause, et d’un passage à l’autre', async ({ page }
 
 test('une seule rangée ; les moments et les images autour de Lecture', async ({ page }) => {
   await openRace(page, { video: true });
-  const middles = await page.locator('[data-video-player] > div').last().locator(':scope > :not([popover])').evaluateAll((nodes) =>
+  const middles = await page.locator('[data-video-player] > div:last-child > div:last-child').locator(':scope > :not([popover])').evaluateAll((nodes) =>
     nodes.map((n) => Math.round(n.getBoundingClientRect().y + n.getBoundingClientRect().height / 2)),
   );
   expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(2);
-  const around = await page.locator('[data-video-player] > div').last().locator(':scope > :first-child button').evaluateAll((nodes) =>
+  const around = await page.locator('[data-video-player] > div:last-child > div:last-child').locator(':scope > :first-child button').evaluateAll((nodes) =>
     nodes.map((n) => n.getAttribute('aria-label')),
   );
   expect(around).toEqual(['Moment précédent', 'Image précédente', 'Lecture', 'Image suivante', 'Moment suivant']);
