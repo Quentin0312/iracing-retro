@@ -7,25 +7,19 @@ from pathlib import Path
 from .. import circuit as circuit_mod
 from .. import compat, iracing_laps
 from ..formats import (CIRCUIT, CLIP_CAPTURES, COURSE, FULL_RACE, IRACING_LAPS, MOMENTS, POSITIONS, REPLAY_ARCHIVE, TRACE,
-                       clip_captures, read_json)
+                       clip_captures)
 from ..trace import Trace, from_rows, race_rows, read_raw
 from ..version import code_version
+from ..values import rounded
 from .index import update_index
 from .laps import lap_summary, laps_of, sector_starts, unfinished_lap
 from .metadata import metadata
 from .moments import clip_entries, merge_moments, videos
-from .values import relative, root_of, rounded
+from .paths import relative, root_of
 
 # Fichiers d'entrée : course.json doit être plus récent qu'eux pour être à jour.
 INPUTS = [TRACE.filename, MOMENTS.filename, IRACING_LAPS.filename, f"clips/{CLIP_CAPTURES.filename}", FULL_RACE.filename,
           REPLAY_ARCHIVE.filename]
-
-
-def _version_tuple(v) -> tuple[int, ...]:
-    try:
-        return tuple(int(x) for x in str(v).split("."))
-    except ValueError:
-        return (0,)
 
 
 def is_up_to_date(folder: Path) -> bool:
@@ -33,14 +27,7 @@ def is_up_to_date(folder: Path) -> bool:
     fichiers d'entrée. Un fichier d'une version plus ancienne se réécrit depuis la trace,
     pour gagner les champs ajoutés depuis (ex. 1.2 : tour inachevé). events.json n'en fait pas
     partie : c'est une étape à part du lot, après l'analyse et la télémétrie (`events.is_up_to_date`)."""
-    out = folder / COURSE.filename
-    if not out.exists():
-        return False
-    doc = read_json(out)
-    if not isinstance(doc, dict) or _version_tuple(doc.get("version")) < _version_tuple(COURSE.version):
-        return False
-    t = out.stat().st_mtime
-    return all(not (folder / f).exists() or (folder / f).stat().st_mtime <= t for f in INPUTS)
+    return COURSE.up_to_date(folder, [folder / f for f in INPUTS])
 
 
 def positions_doc(trace: Trace, rows: list[dict], header: dict) -> dict:

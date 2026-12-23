@@ -9,15 +9,13 @@ Clés en anglais (format iretro.pilotage) ; constats en français (affichés à 
 """
 from __future__ import annotations
 
+from ..values import rounded
+
 MIN_BRAKE_M = 5.0
 MIN_SPEED_KMH = 2.0
 MIN_THROTTLE_M = 10.0
 MIN_PRESSURE_PCT = 5.0
 MIN_COAST_S = 0.1
-
-
-def _r(x, nd=3):
-    return None if x is None else round(float(x), nd)
 
 
 def _d(a, b, nd=1):
@@ -48,13 +46,13 @@ def comparer(a: dict, b: dict, trace_a: dict | None = None, trace_b: dict | None
     out = {"a": a["id"], "b": b["id"], "deltas": deltas}
     if trace_a and trace_b:
         n = min(len(trace_a["t_s"]), len(trace_b["t_s"]))
-        courbe = [_r(trace_b["t_s"][i] - trace_a["t_s"][i]) for i in range(n)]
+        courbe = [rounded(trace_b["t_s"][i] - trace_a["t_s"][i]) for i in range(n)]
         out["time_delta_s"] = courbe
         if apex_m is not None and courbe:
             xs = trace_a["x_m"][:n]
             k = min(range(n), key=lambda i: abs(xs[i] - apex_m))
             out["loss_before_apex_s"] = courbe[k]
-            out["loss_after_apex_s"] = _r((deltas["time_s"] or courbe[-1]) - courbe[k])
+            out["loss_after_apex_s"] = rounded((deltas["time_s"] or courbe[-1]) - courbe[k])
         out["traces"] = {"a": trace_a, "b": trace_b}
     out["findings"] = constats(a, b, deltas, out)
     return out

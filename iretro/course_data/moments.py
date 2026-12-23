@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .. import compat
 from ..formats import MY_FAULTS, passage
-from .values import relative
+from .paths import relative
 
 
 def merge_moments(retained: dict | None, full: dict) -> tuple[list[dict], list[dict]]:

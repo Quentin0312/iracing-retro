@@ -6,7 +6,7 @@ import statistics
 
 from .. import compat, iracing_laps
 from ..trace import OFF_TRACK, Standing, Trace
-from .values import rounded
+from ..values import rounded
 
 MIN_UNFINISHED_LAP = 0.02  # part de tour sous laquelle un tour inachevé n'est pas noté
 BEST_LAP_TOL_S = 0.002     # deux temps au tour égaux (iRacing les donne au 1/10 000 s)

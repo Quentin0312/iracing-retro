@@ -1,13 +1,9 @@
-"""Arrondis et chemins tels qu'ils s'écrivent dans course.json."""
+"""Chemins tels qu'ils s'écrivent dans course.json."""
 from __future__ import annotations
 
 from pathlib import Path
 
 from ..common import DATA_DIR
-
-
-def rounded(x, nd=3):
-    return None if x is None else round(float(x), nd)
 
 
 def root_of(folder: Path) -> Path:

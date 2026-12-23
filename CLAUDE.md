@@ -104,7 +104,7 @@ En attendant, chaque besoin a un seul endroit :
 | Arrêts au stand de toutes les voitures | `stands.py` |
 | Filmage : course entière filmée une fois avec le plan de caméras de toute la course (prise unique, moments découpés dedans) | `course_entiere.py` (manifeste `course_entiere.json`, format `iretro.full-race`) ; plan : `race_camera_plan` de `highlights/` |
 | Plan de montage, montage ffmpeg, compression HEVC | `plan_montage.py`, `montage/` (ffmpeg : `ffmpeg.py`), `compression.py` |
-| Formats de données : noms de fichiers, versions, lecture, écriture, montée de version | `formats/` (`COURSE.load`, `ANALYSE.read`, `MOMENTS.write`…) ; vue d'ensemble `docs/formats.md` |
+| Formats de données : noms de fichiers, versions, lecture, écriture, montée de version, « ce fichier est-il à jour ? » | `formats/` (`COURSE.load`, `ANALYSE.read`, `MOMENTS.write`, `EVENTS.up_to_date`…) ; arrondi commun : `values.py` ; vue d'ensemble `docs/formats.md` |
 | Extraction des données durables d'une course (`course.json`, positions, circuit) | `course_data/` (`extraire` ; un module par sujet : tours, moments, index…) ; relecture par `formats/` |
 | Verdict d'iRacing tour par tour (incidents, sorties de piste : source de vérité du « tour propre ») | `iracing_laps.py` → `iracing_laps.json` ; à défaut, meilleur tour d'iRacing puis relevé du replay (`course_data/laps.py`, `laps_of`) |
 | Analyse de performance, bilan de la semaine | `perf/`, `semaine/` |

@@ -20,7 +20,7 @@ Fichiers écrits dans iRacingRetro/courses/<course>/ :
 Et iRacingRetro/courses/index.json, la liste de toutes les courses.
 
 Modules : `extraction` (lit le dossier, écrit les fichiers), `metadata`, `laps` (tours, secteurs, tour
-propre), `moments` (moments, clips, vidéos), `index` (liste des courses), `values` (arrondis, chemins).
+propre), `moments` (moments, clips, vidéos), `index` (liste des courses), `paths` (chemins écrits).
 
 En ligne de commande : python -m iretro.course_data --help
 """

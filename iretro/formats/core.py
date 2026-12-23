@@ -35,7 +35,7 @@ import re
 import time
 import uuid
 import zlib
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -197,6 +197,14 @@ def write_json(path: str | Path, obj, compact: bool = False) -> Path:
 
 # ---------------------------------------------------------------- formats
 
+def _version_key(version) -> tuple[int, ...]:
+    """« 1.10 » → (1, 10), pour comparer deux versions ; (0,) si illisible."""
+    try:
+        return tuple(int(x) for x in str(version).split("."))
+    except ValueError:
+        return (0,)
+
+
 @dataclass(frozen=True)
 class Format:
     name: str                       # valeur du champ « format », ex. "iretro.course"
@@ -269,6 +277,17 @@ class Format:
             return self.load(where)
         except (FileNotFoundError, FormatError):
             return None
+
+    def up_to_date(self, where: str | Path, inputs: Iterable[Path]) -> bool:
+        """Le fichier existe, à la version courante au moins, et n'est pas plus ancien que ce dont il est
+        tiré (`inputs` ; un fichier absent ne compte pas). D'une version plus ancienne, il lui manque des
+        champs : à refaire. D'une version plus récente que l'outil, il est gardé tel quel."""
+        path = self.path(where)
+        doc = read_json(path)
+        if not isinstance(doc, dict) or _version_key(doc.get("version")) < _version_key(self.version):
+            return False
+        written = path.stat().st_mtime
+        return all(not p.exists() or p.stat().st_mtime <= written for p in inputs)
 
     # -------------------------------------------------- écriture
 

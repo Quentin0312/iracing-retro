@@ -13,13 +13,10 @@ import bisect
 from collections.abc import Callable
 
 from ..trace import Reach, Standing
+from ..values import rounded
 
 # Les seuils (pression, attaque ou défense) sont dans `settings.Settings`, seule source, écrits dans
 # l'objet `settings` d'events.json : les fonctions ci-dessous les reçoivent.
-
-
-def _round(x, nd=3):
-    return None if x is None else round(float(x), nd)
 
 
 def chrono_gap(t: float, d_lead: float, d_follow: float, ref_lap_s: float,
@@ -139,7 +136,7 @@ def contested_moments(analyse: dict | None, gaps: NeighbourGaps, gap_s: float, l
         if near:
             g, side, c = min(near, key=lambda x: x[0])
             out.append({"lap": p["tour"], "corner": p["virage"], "start_s": p["debut_s"], "end_s": p["fin_s"],
-                        "cost_s": _round(cost), "close_car": side, "car_idx": c, "gap_s": _round(g)})
+                        "cost_s": rounded(cost), "close_car": side, "car_idx": c, "gap_s": rounded(g)})
     return out
 
 

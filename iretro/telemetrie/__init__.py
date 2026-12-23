@@ -29,6 +29,7 @@ import time
 from pathlib import Path
 
 from ..formats import ANALYSE, COURSE, DECOUPAGE, DRIVING, video_sources, videos_covering
+from ..values import rounded
 from . import extraction, pilotage, techniques
 from .comparaison import comparer as comparer_passages
 
@@ -44,10 +45,6 @@ class AucuneTelemetrie(FileNotFoundError):
 
 def _racine_de(dossier: Path) -> Path:
     return Path(dossier).resolve().parent.parent
-
-
-def _r(x, nd=3):
-    return None if x is None else round(float(x), nd)
 
 
 # ---------------------------------------------------------------- virages
@@ -109,7 +106,7 @@ def _videos(debut: float, fin: float, sources: list[dict]) -> list[dict]:
 
 def _mediane(passes: list[dict], f) -> float | None:
     xs = [x for x in map(f, passes) if x is not None]
-    return _r(statistics.median(xs), 1) if xs else None
+    return rounded(statistics.median(xs), 1) if xs else None
 
 
 def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: dict,
@@ -242,15 +239,7 @@ def charger(dossier: Path) -> dict | None:
 
 def a_jour(dossier: Path, racine: Path | None = None) -> bool:
     """pilotage.json existe, à la version courante, et est plus récent que tout ce dont il est tiré."""
-    dossier = Path(dossier)
-    out = DRIVING.path(dossier)
-    if not out.exists():
-        return False
-    t = out.stat().st_mtime
-    entrees = [COURSE.path(dossier), extraction.TELEMETRY.path(dossier), ANALYSE.path(dossier)]
-    if any(e.exists() and e.stat().st_mtime > t for e in entrees):
-        return False
-    return (charger(dossier) or {}).get("version") == DRIVING.version
+    return DRIVING.up_to_date(dossier, [f.path(dossier) for f in (COURSE, extraction.TELEMETRY, ANALYSE)])
 
 
 def comparer(dossier: Path, a: str, b: str) -> dict:

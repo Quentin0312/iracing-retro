@@ -11,6 +11,7 @@ from pathlib import Path
 from ..formats import ANALYSE, EVENTS, IRACING_LAPS, TELEMETRY, TRACE
 from ..trace import Trace, load
 from . import reaction
+from ..values import rounded
 from .detection import Detection, detect_events
 from .event import Event
 from .milestones import EXCHANGE
@@ -22,7 +23,7 @@ def _car(trace: Trace, c: int | None) -> dict | None:
 
 
 def _r(x, nd=2):
-    return None if x is None else round(x, nd)
+    return rounded(x, nd)
 
 
 def kind_of(e: Event) -> str:
@@ -132,17 +133,4 @@ def is_up_to_date(folder: Path) -> bool:
     est tiré : la trace, le verdict d'iRacing, la télémétrie de ma voiture et l'analyse de
     performance. Sinon l'étape des événements du lot le recalcule (et elle seule : un échec ne
     fait refaire ni l'extraction, ni l'analyse, ni la télémétrie)."""
-    folder = Path(folder)
-    doc = EVENTS.read(folder)   # garde la version écrite dans le fichier
-    if doc is None or _version_tuple(doc.get("version")) < _version_tuple(EVENTS.version):
-        return False
-    t = EVENTS.path(folder).stat().st_mtime
-    return all(not p.exists() or p.stat().st_mtime <= t
-               for p in (TRACE.path(folder), IRACING_LAPS.path(folder), TELEMETRY.path(folder), ANALYSE.path(folder)))
-
-
-def _version_tuple(v) -> tuple[int, ...]:
-    try:
-        return tuple(int(x) for x in str(v).split("."))
-    except ValueError:
-        return (0,)
+    return EVENTS.up_to_date(folder, [f.path(folder) for f in (TRACE, IRACING_LAPS, TELEMETRY, ANALYSE)])

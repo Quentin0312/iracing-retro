@@ -46,13 +46,9 @@ def a_jour(dossier: Path, racine: Path | None = None) -> bool:
     """analyse.json existe, est de la version actuelle du format (sinon des
     champs manquent) et est plus récent que tout ce dont il est tiré."""
     dossier = Path(dossier)
-    doc = charger(dossier)
-    if doc is None or doc.get("version") != VERSION:
-        return False
-    t = ANALYSE.path(dossier).stat().st_mtime
     entrees = [f.path(dossier) for f in (COURSE, POSITIONS, CIRCUIT)]
-    entrees.append(_reference(dossier, racine))
-    return all(e is None or not e.exists() or e.stat().st_mtime <= t for e in entrees)
+    ref = _reference(dossier, racine)
+    return ANALYSE.up_to_date(dossier, entrees + ([ref] if ref else []))
 
 
 def analyser_dossier(dossier: Path, racine: Path | None = None, redecouper: bool = False,

@@ -7,7 +7,7 @@ import statistics
 from .. import circuit as circuit_mod
 from .. import compat
 from ..trace import session_drivers
-from .values import rounded
+from ..values import rounded
 
 SOF_K = 1600 / math.log(2)
 

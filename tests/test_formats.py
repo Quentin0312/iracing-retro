@@ -63,7 +63,24 @@ def test_chaque_format_a_son_schema_et_sa_page(fmt):
     assert page.exists(), f"page de documentation absente : {page}"
     assert re.fullmatch(r"\d+\.\d+", fmt.version)
     overview = (formats.DOCS_DIR / "formats.md").read_text(encoding="utf-8")
-    assert fmt.name in overview and fmt.schema.name in overview and fmt.version in overview
+    row = next((line for line in overview.splitlines() if line.startswith(f"| `{fmt.name}` |")), "")
+    assert fmt.schema.name in row and row.split("|")[3].strip() == fmt.version, f"docs/formats.md, ligne {fmt.name} : à jour ?"
+
+
+def test_a_jour_version_et_fichiers_d_entree(tmp_path):
+    source, later = tmp_path / "source.json", tmp_path / "absent.json"
+    source.write_text("{}")
+    assert not ANALYSE.up_to_date(tmp_path, [source]), "pas encore écrit"
+    out = ANALYSE.write(tmp_path, {})
+    os.utime(source, (1000, 1000))
+    os.utime(out, (2000, 2000))
+    assert ANALYSE.up_to_date(tmp_path, [source, later])
+    os.utime(source, (3000, 3000))
+    assert not ANALYSE.up_to_date(tmp_path, [source])
+    major, minor = map(int, ANALYSE.version.split("."))
+    for version, expected in ((f"{major}.{minor + 10}", True), (f"{major + 1}.0", True), (f"{major}.{minor - 1}", False), (None, False)):
+        write_json(out, {"format": ANALYSE.name, "version": version})
+        assert ANALYSE.up_to_date(tmp_path, []) is expected, version
 
 
 def test_noms_uniques():
