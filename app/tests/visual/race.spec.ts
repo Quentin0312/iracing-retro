@@ -345,6 +345,38 @@ test('« Moments forts » enchaîne les moments, et la course entière se retrou
   await expect.poll(() => page.locator('video').evaluate((v: HTMLVideoElement) => 370 + v.currentTime)).toBeGreaterThan(380.5);
 });
 
+test('un moment au tout début d’un passage fort se lit, même quand la vidéo tarde à venir', async ({ page }) => {
+  // Une vraie vidéo met quelques images à se charger : pendant ce temps, Chromium rend l'instant demandé arrondi à
+  // la microseconde du dessous, soit juste avant le passage. La lecture y ressautait sans fin (course du 22/12).
+  await page.addInitScript(() => {
+    const native = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
+    if (!native?.get || !native.set) throw new Error('currentTime absent');
+    const { get, set } = native;
+    let asked = 0;
+    let until = 0;
+    Object.assign(window, { seeks: 0 });
+    Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', {
+      configurable: true,
+      get(this: HTMLMediaElement) {
+        return performance.now() < until ? asked : (get.call(this) as number);
+      },
+      set(this: HTMLMediaElement, t: number) {
+        asked = Math.max(0, Math.floor(t * 1e6 - 1) / 1e6);
+        until = performance.now() + 300;
+        (window as unknown as { seeks: number }).seeks++;
+        set.call(this, t);
+      },
+    });
+  });
+  await openRace(page, { full: true, highlights: [[371, 373], [378.13, 389]] });
+  await loaded(page);
+  const seeks = () => page.evaluate(() => (window as unknown as { seeks: number }).seeks);
+  const before = await seeks();
+  await strip(page).getByRole('button', { name: AVOIDED }).click();
+  await expect.poll(() => page.locator('video').evaluate((v: HTMLVideoElement) => 370 + v.currentTime)).toBeGreaterThan(378.6);
+  expect((await seeks()) - before).toBeLessThanOrEqual(1);
+});
+
 test('aller hors des moments forts les relâche, au lieu de renvoyer au suivant', async ({ page }) => {
   await openRace(page, { full: true, highlights: HIGHLIGHTS });
   const bar = page.getByRole('slider', { name: 'Avancer dans la vidéo' });
