@@ -118,6 +118,17 @@ def test_jusqu_au_feu_vert_ma_place_est_celle_de_la_grille():
     assert tl["gap_behind_s"][:5] == [None] * 5 and tl["gap_ahead_s"][-1] > 0
 
 
+def test_une_place_tenue_moins_de_trois_secondes_ne_se_montre_pas():
+    """Ma place, mes voisins et leurs écarts attendent ensemble : tout l'écran dit la même place."""
+    tl = {"step_s": 1.0, "position": [3, 3, 2, 3, 4, 4, 4, None, 5], "ahead": [1, 1, 7, 1, 8, 8, 8, None, 9],
+          "gap_ahead_s": [.1, .2, .9, .3, .4, .4, .4, None, .5], "behind": [2, 2, 1, 2, 1, 1, 1, None, 1],
+          "gap_behind_s": [.6, .7, .9, .6, .5, .5, .5, None, .5], "lap": [1] * 9}
+    out = race_view.steady(tl)
+    assert out["position"] == [3, 3, 3, 3, 4, 4, 4, None, 5]
+    assert (out["ahead"][2], out["gap_ahead_s"][2], out["behind"][2], out["gap_behind_s"][2]) == (1, .2, 2, .7)
+    assert out["ahead"][3:] == tl["ahead"][3:] and tl["position"][2] == 2
+
+
 def test_contexte_de_chaque_tour(view):
     laps = {lap["n"]: lap for lap in view["laps"]}
     # spec, « Ce que les données permettent » : aux tours 2 et 3 la voiture devant est à moins de 1 s
