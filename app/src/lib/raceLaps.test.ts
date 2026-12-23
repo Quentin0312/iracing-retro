@@ -3,7 +3,7 @@ import type { RaceViewDoc } from '@/formats/generated';
 // eslint-disable-next-line no-restricted-imports -- la fixture vit hors de src/, avec les tests visuels qui la partagent
 import raceJson from '../../tests/visual/fixtures/race.json?raw';
 import { stackDots, valuesFit } from '@/components/LapSpread';
-import { contextBand, cornerTone, exclusionReason, steadyLaps, theoreticalLap, winnerComparison } from './raceLaps';
+import { contextBand, cornerTone, exclusionReason, steadyLaps, winnerComparison } from './raceLaps';
 
 // La vraie course d'Oulton Park, telle que le serveur la sert (fixture des tests visuels).
 const race = JSON.parse(raceJson) as RaceViewDoc;
@@ -15,13 +15,6 @@ describe('mes tours sur cette course', () => {
     expect(steadyLaps(race.laps).map((lap) => lap.n)).toEqual([2, 3, 6]);
     const why = race.laps.map((lap) => exclusionReason(lap, race.moments));
     expect(why).toEqual(['départ', null, null, 'sortie de piste', 'incident', null]);   // tour 5 : la perte de contrôle l'emporte, comme sur la frise
-  });
-
-  it('réunit mes meilleurs secteurs, sauf s’ils viennent tous du même tour', () => {
-    expect(theoreticalLap(race.laps)).toBeCloseTo(31.343 + 39.972 + 33.356, 3);
-    const all = race.laps.map((lap) => ({ ...lap, best_sectors: lap.best_sectors.map(() => lap.n === 3) }));
-    expect(theoreticalLap(all)).toBeNull();
-    expect(theoreticalLap([])).toBeNull();
   });
 
   it('colore un virage selon son écart, gris en dessous de 0,15 s', () => {

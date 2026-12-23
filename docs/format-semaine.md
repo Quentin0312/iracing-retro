@@ -18,7 +18,9 @@ python -m iretro.semaine.synthetique [RACINE]    semaine synthétique (3 courses
 | Fichier | Rôle |
 |---|---|
 | `donnees.py` | Seule porte d'entrée vers les fichiers des autres briques (`course.json`, `analyse.json`, `circuit.json`, référence des virages). Regroupement des courses par semaine. |
-| `calculs.py` | Fonctions pures, une par bloc de la page : carte, passages, comparaison, évolution, enchaînements, dépassements, faits, action de la semaine, montage. |
+| `virages.py`, `evolution.py`, `evenements.py`, `moments.py`, `faits.py` | Fonctions pures, un module par sujet : carte des virages, passages, comparaison et enchaînements ; course après course ; dépassements et fautes ; action de la semaine et montage ; faits en phrases. |
+| `videos.py`, `valeurs.py` | Où revoir un moment ou un tour ; petites lectures communes. |
+| `document.py` | `bilan` : assemble semaine.json. |
 | `__init__.py`, `__main__.py` | Interface Python et ligne de commande. |
 | `synthetique.py` | Semaine synthétique : 3 courses où je progresse, V3 faible, V5 fort. |
 

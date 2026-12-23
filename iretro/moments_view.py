@@ -22,7 +22,7 @@ from .actions import SAME_MOMENT_S, actions, clip_window, peak_of, rival_of
 from .corner_names import corner_name
 from .formats import ANALYSE, COURSE, EVENTS, FAVORITES, FormatError
 from .season import season_week
-from .semaine.calculs import fenetre_video
+from .semaine.videos import fenetre_video
 
 FORMAT = "iretro.moments-view"
 VERSION = "1.1"
