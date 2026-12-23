@@ -18,6 +18,7 @@ import statistics
 import time
 
 from .. import weather
+from ..actions import peak_of, rank, worth
 from ..circuit import position_on_map
 from ..perf.progression import progression as progression_courses
 from ..perf.analyse import point_threshold, version_outil
@@ -30,15 +31,11 @@ FORMAT, VERSION = SEMAINE.name, SEMAINE.version   # format décrit dans iretro.f
 
 SEUIL_COULEUR_S = 0.1        # en dessous de 0,1 s perdue par tour, un virage est vert quoi qu'il arrive
 ORANGE, ROUGE = 0.3, 0.6     # part de la perte du pire virage à partir de laquelle on passe à l'orange, au rouge
-TYPES_ACTION = ("depassement_gagne", "bataille", "arrivee", "incident_evite")
 TYPES_DEPASSEMENT = {"overtake": True, "overtaken": False}   # types d'events.json
 FAUTES = ("mistake", "off_track", "incident")                # mes fautes (events.json)
 MONTAGE_MAX_MOMENTS = 10
 MONTAGE_MAX_S = 180.0
 MONTAGE_MAX_PAR_COURSE = 3
-MONTAGE_MAX_PAR_TYPE = {"depart": 1}     # et 2 pour les autres types, pour varier
-MOMENT_LONG_S = 25.0         # un moment plus long est recentré sur son instant fort…
-AVANT_PIC_S, APRES_PIC_S = 15.0, 10.0   # … de 15 s avant à 10 s après
 MARGE_VIDEO_S = (8.0, 4.0)   # dépassement : si la vidéo ne couvre pas tout le moment, au moins ça autour du pic
 
 
@@ -380,18 +377,6 @@ def _esquive(e: dict, par_id: dict[str, dict]) -> bool:
         or (e.get("counted") is False and e.get("my_reaction") in ("reaction", None))
 
 
-def _evenement_du_moment(mo: dict, evenements: list[dict]) -> dict:
-    """L'événement d'events.json d'un moment de course.json : même adversaire, instant fort à moins
-    d'une seconde (les numéros des moments du résumé, fixés à la capture, ne suivent pas forcément
-    ceux d'events.json). {} s'il n'y en a pas."""
-    pic, adv = _pic(mo), (mo.get("opponent") or {}).get("car_idx")
-    if pic is None:
-        return {}
-    proches = [e for e in evenements if _pic(e) is not None and abs(_pic(e) - pic) <= 1.0
-               and (e.get("opponent") or {}).get("car_idx") == adv]
-    return min(proches, key=lambda e: abs(_pic(e) - pic), default={})
-
-
 def zones_de_depassement(courses: list[CourseSemaine], ok: set[str], virages: list[dict]) -> dict:
     """Là où j'ai dépassé et été dépassé, placé sur la carte (virage et point du tour), d'après les
     événements de chaque course (`events.json`), seule source : rien n'est détecté ici.
@@ -455,80 +440,69 @@ def mes_erreurs(courses: list[CourseSemaine], ok: set[str], virages: list[dict])
 
 # ---------------------------------------------------------------- moments (action, montage)
 
-def _segment(mo: dict) -> tuple[float, float]:
-    a, b = mo["start_s"], mo["end_s"]
-    pic = mo.get("peak_s") if mo.get("peak_s") is not None else (a + b) / 2
-    if b - a > MOMENT_LONG_S:
-        a, b = max(a, pic - AVANT_PIC_S), min(b, pic + APRES_PIC_S)
-    return a, b
-
-
 def tous_les_moments(courses: list[CourseSemaine]) -> list[dict]:
-    """Tous les moments détectés de la semaine (retenus dans une vidéo ou non). Le montage les
-    choisit d'après course.json (ses noms en français, `type`) ; `kind` et `tags` sont ceux de
-    l'événement d'events.json au même instant, pour que l'appli le dise comme ailleurs (sans
-    événement : `kind` null, l'appli garde le `label` du moment)."""
+    """Mes belles actions de la semaine (`iretro.actions.rank`, d'après events.json), chacune avec ce
+    qu'elle vaut (`places_won`, `side_by_side_s`), son extrait et la vidéo qui le montre."""
     out = []
     for c in courses:
-        evenements = [e for e in (c.evenements or {}).get("events") or [] if isinstance(e, dict)]
-        for mo in c.manifeste.get("moments") or []:
-            if mo.get("start_s") is None or mo.get("end_s") is None:
-                continue
-            vids, a, b = fenetre_video(c.manifeste, *_segment(mo), mo.get("peak_s"))
-            e = _evenement_du_moment(mo, evenements)
+        for m in rank(c.evenements):
+            pic = peak_of(m)
+            vids, a, b = fenetre_video(c.manifeste, *m["clip"], pic)
             out.append({
-                "id": f"{c.id}/{mo['id']}", "course": c.id, "date": c.date, "moment": mo["id"],
-                "type": mo.get("type"), "kind": e.get("kind"), "label": mo.get("label"), "score": mo.get("score") or 0,
-                "tour": mo.get("lap"), "tags": e.get("tags") if e else mo.get("tags") or [], "description": mo.get("description"),
-                "adversaire": (mo.get("opponent") or {}).get("name"),
-                "debut_s": rounded(a), "fin_s": rounded(b), "duree_s": rounded(b - a), "full_duration_s": rounded(mo["end_s"] - mo["start_s"]),
-                "pic_s": mo.get("peak_s"),
+                "id": f"{c.id}/{m['id']}", "course": c.id, "date": c.date, "moment": m["id"],
+                "type": m["type"], "kind": m["kind"], "tour": m.get("lap"), "tags": m.get("tags") or [],
+                "adversaire": (m.get("opponent") or {}).get("name"),
+                "places_won": m["places_won"], "side_by_side_s": m["side_by_side_s"],
+                "debut_s": rounded(a), "fin_s": rounded(b), "duree_s": rounded(b - a), "pic_s": rounded(pic),
                 "video": vids[0] if vids else None})
     return out
 
 
+def _du_plus_beau(moments: list[dict]) -> list[dict]:
+    """Les moments, le plus beau d'abord (`actions.worth`) ; à égalité, le plus récent."""
+    return sorted(moments, key=lambda m: (*worth(m), m["date"] or "", m["debut_s"]), reverse=True)
+
+
 def action_de_la_semaine(moments: list[dict]) -> dict | None:
-    """La plus belle bataille ou le plus beau dépassement de la semaine (plutôt qu'un « rival ») :
-    le moment d'action le mieux noté par la détection ; à égalité, celui du dernier tour, puis le plus long (durée entière,
-    pas celle de l'extrait, la même pour toutes les longues batailles), puis le plus récent."""
-    cands = [m for m in moments if m["type"] in TYPES_ACTION]
-    dernier = lambda m: bool({"last_lap", "dernier_tour"} & set(m["tags"]))  # noqa: E731 - tags de l'événement, sinon du moment
-    return max(cands, key=lambda m: (m["score"], dernier(m), m["full_duration_s"] or 0, m["date"] or ""), default=None)
+    """Mon plus beau moment de la semaine, parmi ceux qu'une vidéo montre (à défaut, tous) : les places
+    gagnées côte à côte et gardées, puis le temps côte à côte (demande de Quentin du 23/12 : une bataille
+    où je reste derrière n'est pas le moment de la semaine)."""
+    return next(iter(_du_plus_beau([m for m in moments if m["video"]] or moments)), None)
 
 
 def montage_semaine(moments: list[dict], action: dict | None) -> dict:
-    """Les moments du montage de la semaine, dans l'ordre où les monter.
-
-    L'action de la semaine d'abord, puis les mieux notés, avec : au plus
-    MONTAGE_MAX_PAR_COURSE moments par course, un seul départ et au plus deux
-    moments de chaque autre type (deux arrivées, deux batailles…), pas deux
-    moments qui se chevauchent dans la même course, MONTAGE_MAX_S au total.
-    Seuls les moments qu'une vidéo brute montre sont retenus."""
+    """Les moments du montage de la semaine, dans l'ordre où les monter : les plus beaux, l'action de la
+    semaine en tête, avec au plus MONTAGE_MAX_PAR_COURSE moments par course, pas deux moments qui se
+    chevauchent dans la même course, MONTAGE_MAX_MOMENTS et MONTAGE_MAX_S au total. Jamais un moment qui me
+    coûte une place, ni un moment qu'aucune vidéo brute ne montre."""
     pris: list[dict] = []
     total = 0.0
-    ordre = ([action] if action else []) + sorted(moments, key=lambda m: -m["score"])
-    for m in ordre:
-        if m in pris or not m["video"] or len(pris) >= MONTAGE_MAX_MOMENTS:
+    for m in _du_plus_beau(moments):
+        if not m["video"] or len(pris) >= MONTAGE_MAX_MOMENTS or (m["places_won"] < 0 and m is not action):
             continue
         if total + m["duree_s"] > MONTAGE_MAX_S:
             continue
         if sum(1 for p in pris if p["course"] == m["course"]) >= MONTAGE_MAX_PAR_COURSE:
-            continue
-        if sum(1 for p in pris if p["type"] == m["type"]) >= MONTAGE_MAX_PAR_TYPE.get(m["type"], 2):
             continue
         if any(p["course"] == m["course"] and p["debut_s"] < m["fin_s"] and m["debut_s"] < p["fin_s"] for p in pris):
             continue
         pris.append(m)
         total += m["duree_s"]
     pris.sort(key=lambda m: (m["date"], m["course"], m["debut_s"]))
-    return {"regles": {"max_moments": MONTAGE_MAX_MOMENTS, "max_s": MONTAGE_MAX_S, "max_par_course": MONTAGE_MAX_PAR_COURSE,
-                       "max_par_type": {"defaut": 2, **MONTAGE_MAX_PAR_TYPE}},
+    return {"regles": {"max_moments": MONTAGE_MAX_MOMENTS, "max_s": MONTAGE_MAX_S, "max_par_course": MONTAGE_MAX_PAR_COURSE},
             "duree_s": rounded(total, 1),
             "moments": [{**m, "ordre": i + 1, "action_de_la_semaine": m is action} for i, m in enumerate(pris)],
             "non_filmes": sum(1 for m in moments if not m["video"])}
 
 
 # ---------------------------------------------------------------- faits de la semaine
+
+def _texte_action(m: dict) -> str:
+    face = f" face à {m['adversaire']}" if m["adversaire"] else ""
+    quoi = {"overtake": "Dépassement", "battle": "Bataille", "start": "Départ", "finish": "Arrivée serrée",
+            "avoidance": "Incident évité"}[m["type"]]
+    return f"{quoi}{face}, tour {m['tour']}." if m["tour"] else f"{quoi}{face}."
+
 
 def _video_tour(c: CourseSemaine, n: int) -> list[dict]:
     tr = next((t for t in _ma_voiture(c.manifeste).get("tours") or [] if t.get("n") == n), None)
@@ -658,9 +632,9 @@ def faits(courses: list[CourseSemaine], carte: list[dict], comparaison: dict, ev
 
     if action:
         out.append({"id": "action_de_la_semaine", "titre": "L'action de la semaine",
-                    "texte": action["description"] or action["label"] or action["type"],
-                    "valeurs": {"moment": action["id"], "type": action["type"], "score": action["score"],
-                                "course": action["course"]},
+                    "texte": _texte_action(action),
+                    "valeurs": {"moment": action["id"], "type": action["type"], "course": action["course"],
+                                "places_won": action["places_won"], "side_by_side_s": action["side_by_side_s"]},
                     "videos": [action["video"]] if action["video"] else []})
     return out
 

@@ -142,9 +142,7 @@ export function volumeOf(doc: SemaineDoc): { laps: number; km: number } | null {
 const withLap = (text: string, lap: number | null | undefined) => (lap != null ? `${text}, tour ${lap}` : text);
 
 /** Ce que dit un moment du montage, comme le dirait le pilote (« Bataille avec Peter Harding, tour 6 »). */
-export function momentTitle(moment: Pick<WeekMoment, 'kind' | 'adversaire' | 'tags' | 'tour' | 'label'>): string {
-  // Sans événement d'events.json au même instant, le nom que la détection donnait au moment.
-  if (!moment.kind) return withLap(moment.label ?? 'Moment', moment.tour);
+export function momentTitle(moment: Pick<WeekMoment, 'kind' | 'adversaire' | 'tags' | 'tour'>): string {
   return withLap(
     momentLabel({ kind: moment.kind, opponent: moment.adversaire ?? null, position_before: null, position_after: null, tags: moment.tags ?? [] }),
     moment.tour,

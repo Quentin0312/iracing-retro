@@ -57,11 +57,19 @@ def evenement(mo: dict, **champs) -> dict:
             **champs}
 
 
+def cote_a_cote(mo: dict) -> dict:
+    """Le côte à côte qui mène à un dépassement synthétique : 3 s dans le dernier tour, 1 s ailleurs."""
+    duree = 3.0 if "dernier_tour" in mo["tags"] else 1.0
+    return {**evenement(mo, id=f"s{mo['id'][1:]}", kind="side_by_side", counted=None, tags=[]),
+            "start_s": round(mo["peak_s"] - duree, 3), "end_s": mo["peak_s"]}
+
+
 def evenements(moments: list[dict]) -> dict:
     """Le document events.json des moments synthétiques d'une course."""
     return {"sources": ["replay"], "settings": {}, "player": {"car_idx": ps.JOUEUR, "name": "Moi", "car_number": "1"},
             "race": {"start_s": ps.DEPART_S, "checkered_s": None, "finish_s": None, "laps": ps.TOURS, "ref_lap_s": None},
-            "events": [evenement(mo) for mo in moments], "pit_stops": [], "laps": None}
+            "events": [evenement(mo) for mo in moments]
+            + [cote_a_cote(mo) for mo in moments if mo["type"] == "depassement_gagne"], "pit_stops": [], "laps": None}
 
 
 def course(k: int) -> ps.Synthese:
