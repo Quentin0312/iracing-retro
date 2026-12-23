@@ -226,7 +226,7 @@ def clip_window(m: dict) -> tuple[float, float]:
     if kind == "start":
         # jusqu'à la dernière place gagnée ; si aucun dépassement n'a été relevé, tout l'extrait
         start = max(m["start_s"], peak - START_LEAD_S)
-        end = m["to_s"] if m.get("last_gain_s") is None else min(m["to_s"], m["last_gain_s"] + CLIP_TAIL_S)
+        end = m["to_s"] if m.get("last_gain_s") is None else m["last_gain_s"] + CLIP_TAIL_S
     elif kind == "finish":
         start = peak - FINISH_LEAD_S
     elif kind == "avoidance":
@@ -302,7 +302,7 @@ def race_moments(folder: Path) -> list[dict]:
             "position_before": m.get("position_before"), "position_after": m.get("position_after"),
             "highlight": highlight(m, theirs - mine if mine and theirs else None, ref_lap_s),
             "start_s": round(start, 2), "end_s": round(end, 2), "peak_s": round(peak, 2),
-            "videos": [{"path": v["fichier"], "start_s": round(max(0.0, v["debut_video_s"] + start - seen), 3),
+            "videos": [{"path": v["fichier"], "start_s": round(v["debut_video_s"] + start - seen, 3),
                         "end_s": round(v["debut_video_s"] + end - seen, 3)} for v in videos],
         })
     return out
@@ -329,7 +329,10 @@ def _moments(root: Path) -> list[dict]:
         for m in _cached(path.parent):
             video = next((v for v in m["videos"] if (Path(root) / v["path"]).is_file()), None)
             if video:
-                out.append({**{k: v for k, v in m.items() if k != "videos"}, "video": video})
+                # une vidéo qui commence après le début de l'extrait : il part avec elle, des deux côtés
+                late = max(0.0, -video["start_s"])
+                out.append({**{k: v for k, v in m.items() if k != "videos"}, "start_s": round(m["start_s"] + late, 2),
+                            "video": {**video, "start_s": round(video["start_s"] + late, 3)}})
     out.sort(key=lambda m: m["start_s"])
     return sorted(out, key=lambda m: (m["date"] or "", m["race"]), reverse=True)
 

@@ -131,10 +131,11 @@ détecté : elle choisit parmi les événements d'`events.json` ([format-events.
 | `finish` | Une arrivée serrée |
 
 `start_s`, `end_s` et `video` : l'extrait que l'appli passe en boucle, tel quel (`clip_window`). L'action y arrive
-vite : 4 s avant que je passe, ou 3 s avant le côte à côte qui y mène (8 s au plus) ; une bataille, de 3 s avant
-son côte à côte à 3 s après ; un incident évité, 3 s avant l'ennui de l'autre voiture ; une arrivée, 5 s avant la
-ligne ; un départ, de 2 s avant les feux à 4 s
-après la dernière place gagnée (25 s au plus). Fin des autres : 4 s après l'instant fort.
+vite : un dépassement, 4 s avant que je passe, ou 3 s avant le côte à côte qui y mène (8 s au plus) ; une bataille,
+de 3 s avant son côte à côte à 3 s après, sinon 6 s avant son instant fort ; un incident évité, 3 s avant l'ennui de
+l'autre voiture, ou 5 s avant que je la passe si son ennui n'est pas daté ; une arrivée, 5 s avant la ligne ; un
+départ, de 2 s avant les feux à 4 s après la dernière place gagnée dans les 25 s (25 s si aucune n'est relevée). Fin
+des autres : 4 s après l'instant fort.
 
 Jamais mes erreurs, sorties de piste ni incidents : un extrait s'arrête avant ma faute qui suit. Un moment qu'aucune vidéo du disque ne montre n'est pas listé.
 

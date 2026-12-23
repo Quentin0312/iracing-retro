@@ -147,6 +147,8 @@ def test_l_extrait_montre_l_action_vite():
     assert window(start) == (98, 125)
     gained = [event(i, "overtake", t - 8, t + 4, t, i, counted=True) for i, t in ((2, 103), (3, 108))]
     assert window(start, *gained) == (98, 112)                             # 4 s après la dernière place gagnée
+    late = event(2, "overtake", 117, 129, 124.5, 2, counted=True)
+    assert window(start, late) == (98, 127)
     assert window(event(1, "close_finish", 800, 815, 810, 2)) == (805, 814)
 
 
@@ -242,6 +244,7 @@ def test_une_video_qui_commence_juste_avant_les_feux_montre_le_depart(tmp_path):
     COURSE.write(d, course)
     [m] = moments_view.build(tmp_path)["moments"]
     assert (m["video"]["start_s"], m["video"]["end_s"]) == (0, 26)
+    assert m["start_s"] == 99                                              # le même instant que le début de la vidéo
 
 
 def test_sans_video_sur_le_disque_pas_de_moment(tmp_path):
