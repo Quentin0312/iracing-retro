@@ -15,6 +15,7 @@ Bibliothèque standard seulement : tourne sous Windows et Linux.
 from __future__ import annotations
 
 import bisect
+from itertools import groupby
 from pathlib import Path
 
 import statistics
@@ -32,6 +33,7 @@ from .values import rounded
 VERSION = "3.1"
 HIGHLIGHT_JOIN_S = 2.0  # deux moments forts plus proches que cela s'enchaînent sans coupe
 TIMELINE_STEP_S = 1.0   # un échantillon par seconde ; l'appli interpole entre deux
+STEADY_S = 3.0          # une place tenue moins longtemps que cela ne se montre pas
 VIDEO_SUFFIXES = (".mp4", ".mkv", ".webm", ".mov")
 
 
@@ -82,6 +84,26 @@ def timeline(positions: dict, me: int, start_s: float, end_s: float, laps: int |
                                   if ahead is not None and ahead == on_road[0] else None)
         out["gap_behind_s"].append(rounded(standing_gap_s(standing, reach[me], me, behind, k, ref_lap_s), 2)
                                    if behind is not None and behind == on_road[1] else None)
+    return steady(out)
+
+
+def steady(timeline: dict) -> dict:
+    """Sans les places tenues moins de `STEADY_S`, que deux voitures collées s'échangent d'une image à
+    l'autre : mes voisins et leurs écarts attendent avec ma place, pour que tout ce qui montre le
+    classement (la courbe, le tableau autour de moi, la carte) dise la même chose au même instant."""
+    kept = ("position", "ahead", "gap_ahead_s", "behind", "gap_behind_s")
+    raw, out = timeline["position"], {**timeline, **{k: list(timeline[k]) for k in kept}}
+    shown = None   # le dernier instant dont la place se montre
+    start = 0
+    for position, run in groupby(raw):
+        end = start + len(list(run))
+        if position is not None:
+            if shown is None or position == raw[shown] or (end - start) * timeline["step_s"] >= STEADY_S or end == len(raw):
+                shown = end - 1
+            else:
+                for k in kept:
+                    out[k][start:end] = [timeline[k][shown]] * (end - start)
+        start = end
     return out
 
 

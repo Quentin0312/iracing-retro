@@ -320,31 +320,6 @@ export function mergeSpans<T extends { start: number; end: number }>(
   return out.map(({ first, start, end }) => ({ first, start, end }));
 }
 
-/**
- * Ma place à chaque instant sans les sautes d'une ou deux secondes (deux voitures côte à côte, le
- * passage de la ligne) : une nouvelle place ne compte que si elle tient au moins `minRun` mesures.
- */
-export function steadyPositions(values: readonly (number | null)[], minRun = 3): (number | null)[] {
-  const out = [...values];
-  let current: number | null = null;
-  for (let i = 0; i < values.length; i++) {
-    const v = values[i] ?? null;
-    if (v === null || current === null || v === current) {
-      if (v !== null) current = v;
-      out[i] = v;
-      continue;
-    }
-    let run = 0;
-    while (i + run < values.length && values[i + run] === v) run++;
-    if (run >= minRun || i + run >= values.length) {
-      current = v;
-    } else {
-      out[i] = current;
-    }
-  }
-  return out;
-}
-
 /** Places gagnées ou perdues sur un tour : « +1 », « −2 » (vrai signe moins), rien si aucune. */
 export function formatPlaces(places: number | null | undefined): string {
   if (places == null || places === 0) return '';

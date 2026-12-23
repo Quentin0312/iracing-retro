@@ -14,7 +14,6 @@ import {
   placesLost,
   raceStateAt,
   standaloneMoments,
-  steadyPositions,
   type MomentKind,
   type RaceLap,
   type RaceMoment,
@@ -64,7 +63,7 @@ export function raceChapters(laps: readonly RaceLap[]): Chapter[] {
 
 /** Ma place à chaque seconde : elle change au moment même du dépassement. */
 export function racePlaces(race: RaceViewDoc): BandPlaces {
-  return { start: race.timeline.start_s ?? 0, step: race.timeline.step_s, values: steadyPositions(race.timeline.position) };
+  return { start: race.timeline.start_s ?? 0, step: race.timeline.step_s, values: race.timeline.position };
 }
 
 /** Ce que je dirais d'un moment ; une erreur dit aussi ce qu'elle m'a coûté. */

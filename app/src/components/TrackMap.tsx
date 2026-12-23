@@ -1,6 +1,6 @@
 // Carte du circuit : le tracé reconstitué (circuit.json) et la place de chaque voiture à un instant.
 // Le nord est en haut, comme sur une carte ; ma voiture est la plus visible.
-import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import type { MarkTone, Tone } from '@/design/tones';
 import { cornerNumber } from '@/lib/corners';
 import { formatWindTo } from '@/lib/format';
@@ -108,6 +108,8 @@ export function TrackMap({ points, cars = NO_CARS, corners = NO_CORNERS, marks =
   // Largeur de la carte à l'écran et sa hauteur maximale (CSS) : elles ne dépendent pas de la vue,
   // donc la mesure ne boucle jamais.
   const [box, setBox] = useState<{ width: number; maxHeight: number } | null>(null);
+  // Marge des noms de secteur, en part de la taille du circuit ; au plus juste quand la carte cache la vidéo.
+  const sectorMargin = size === 'overlay' ? 0.05 : 0.1;
   const frame = useMemo(() => {
     const xs = points.map((p) => p[1] ?? 0);
     const ys = points.map((p) => -(p[2] ?? 0)); // y vers le nord : vers le haut de l'écran
@@ -163,7 +165,7 @@ export function TrackMap({ points, cars = NO_CARS, corners = NO_CORNERS, marks =
     // en dépend elle-même (84 × 46 unités de chaque côté) : l'échelle se calcule d'un coup, sans
     // mesurer la vue qu'elle produit. W0 + 2·84·m = m·largeur, donc m = W0 / (largeur − 168), et de
     // même en hauteur quand la carte atteint sa hauteur maximale.
-    const fixed = parts.length > 0 ? size * 0.1 : 0; // marge des noms de secteur, fixe
+    const fixed = parts.length > 0 ? size * sectorMargin : 0; // marge des noms de secteur, fixe
     const solve = (span: number, pixels: number, margin: number) => span / Math.max(pixels - 2 * margin, MIN_PLOT_PX);
     const textScale = box
       ? corners.length > 0 && parts.length === 0
@@ -171,8 +173,8 @@ export function TrackMap({ points, cars = NO_CARS, corners = NO_CORNERS, marks =
         : Math.max((maxX - minX + 2 * (pad + fixed)) / box.width, (maxY - minY + 2 * (pad + fixed)) / box.maxHeight)
       : size * 0.0035;
     // Marge pour les noms de secteur, ou pour les bulles des virages (plus larges que hautes).
-    const extraX = parts.length > 0 ? size * 0.1 : corners.length > 0 ? textScale * 84 : 0;
-    const extraY = parts.length > 0 ? size * 0.1 : corners.length > 0 ? textScale * 46 : 0;
+    const extraX = parts.length > 0 ? fixed : corners.length > 0 ? textScale * 84 : 0;
+    const extraY = parts.length > 0 ? fixed : corners.length > 0 ? textScale * 46 : 0;
     // Ce qui est posé sur la piste, en pixels de l'appli (le tracé est en mètres) : les repères
     // cliquables d'abord, écartés s'ils tombent au même endroit ; puis les libellés des virages,
     // posés là où ils ne recouvrent ni la piste, ni un repère, ni un autre libellé.
@@ -228,9 +230,12 @@ export function TrackMap({ points, cars = NO_CARS, corners = NO_CORNERS, marks =
         .join('');
       return [{ id: corner.id, d, alt: rank % 2 === 1, selected: corner.selected ?? false, onSelect: corner.onSelect, description: corner.description }];
     });
+    const width = maxX - minX + 2 * (pad + extraX);
+    const height = maxY - minY + 2 * (pad + extraY);
     return {
       zones,
-      viewBox: `${minX - pad - extraX} ${minY - pad - extraY} ${maxX - minX + 2 * (pad + extraX)} ${maxY - minY + 2 * (pad + extraY)}`,
+      viewBox: `${minX - pad - extraX} ${minY - pad - extraY} ${width} ${height}`,
+      ratio: width / height,
       size,
       path,
       start,
@@ -245,7 +250,7 @@ export function TrackMap({ points, cars = NO_CARS, corners = NO_CORNERS, marks =
         ...parts.map((part) => ({ x: part.x, y: part.y, r: 12 * textScale, tipOnly: true })),
       ],
     };
-  }, [points, sectors, corners, marks, box]);
+  }, [points, sectors, corners, marks, box, sectorMargin]);
 
   const wind = useMemo(() => (windFromDeg === undefined ? null : windField(points, windFromDeg, frame.textScale, frame.windObstacles)), [points, windFromDeg, frame.textScale, frame.windObstacles]);
 
@@ -269,7 +274,7 @@ export function TrackMap({ points, cars = NO_CARS, corners = NO_CORNERS, marks =
   const ordered = [...cars].sort((a, b) => Number(a.me ?? false) - Number(b.me ?? false));
   const r = frame.size * 0.014;
   return (
-    <svg ref={svgRef} className={styles.map} data-size={size} data-corners={corners.length > 0} viewBox={frame.viewBox} role="img" aria-label={label}>
+    <svg ref={svgRef} className={styles.map} data-size={size} data-corners={corners.length > 0} style={{ '--ratio': frame.ratio } as CSSProperties} viewBox={frame.viewBox} role="img" aria-label={label}>
       {wind && windFromDeg !== undefined && (
         // Le vent passe sous la piste : on voit sur chaque ligne droite s'il est de face ou de dos.
         <g className={styles.wind}>

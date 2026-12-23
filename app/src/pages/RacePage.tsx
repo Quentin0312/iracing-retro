@@ -26,6 +26,7 @@ import { cornerHeading, cornerName } from '@/lib/corners';
 import { formatDateTime, formatGap, formatLapTime, formatNumber, formatSeconds, gapTone } from '@/lib/format';
 import type { VideoSeek } from '@/lib/player/usePlayback';
 import { MISTAKE_LEGEND_LABEL, PASSED_LEGEND_LABEL } from '@/lib/race';
+import { trackLabel } from '@/lib/moments';
 import { cornerTone, exclusionReason, SAME_GAP_S, STEADY_BAND_S, steadyLaps, theoreticalLap, winnerComparison } from '@/lib/raceLaps';
 import { LapsDialog } from './race/LapsDialog';
 import { RaceFacts } from './race/RaceFacts';
@@ -173,13 +174,13 @@ function RaceView({
     race.field.my_mean_lap_s != null && race.winner?.mean_lap_s != null ? race.field.my_mean_lap_s - race.winner.mean_lap_s : null;
   const behindBest = bestLap?.time_s != null && race.field.best_lap_s != null ? bestLap.time_s - race.field.best_lap_s : null;
 
-  const raceOptions = races.courses.map((c) => ({ id: c.id, label: `${c.circuit ?? c.id}, ${formatDateTime(c.date)}` }));
+  const raceOptions = races.courses.map((c) => ({ id: c.id, label: `${trackLabel(c.circuit == null ? null : String(c.circuit)) ?? c.id}, ${formatDateTime(c.date)}` }));
 
   return (
     <Stack>
       <PageHeader
         back={{ label: 'Mes courses', onClick: onBack }}
-        title={[race.track, race.car].filter(Boolean).join(' · ') || race.id}
+        title={[trackLabel(race.track), race.car].filter(Boolean).join(' · ') || race.id}
         context={formatDateTime(race.date)}
         filters={
           raceOptions.length > 1 ? <Select label="Course" hideLabel options={raceOptions} value={race.id} onChange={onOpenRace} /> : undefined

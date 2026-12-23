@@ -10,19 +10,17 @@
   max-height: 520px;
 }
 
-/* Posée sur une vidéo : juste la place du tracé, à la taille de l'image. */
+/* Posée sur une vidéo : juste la place du tracé (`--ratio`, sa largeur sur sa hauteur), en largeur comme en
+   hauteur : le cadre ne cache pas de voitures pour rien. */
 .map[data-size='overlay'] {
-  width: auto;
-  max-width: min(27cqw, 360px);
-  height: min(48cqh, 360px);
-  max-height: min(48cqh, 360px);
+  --tallest: min(44cqh, 330px);
+  width: min(25cqw, 330px, var(--tallest) * var(--ratio));
+  max-height: var(--tallest);
 }
 
 /* Avec les écarts des virages autour du tracé, il faut plus de largeur. */
 .map[data-size='overlay'][data-corners='true'] {
   width: min(34cqw, 420px);
-  max-width: none;
-  height: auto;
   max-height: min(66cqh, 440px);
 }
 

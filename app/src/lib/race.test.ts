@@ -9,7 +9,6 @@ import {
   mainMistake,
   mapPointAt,
   mergeSpans,
-  steadyPositions,
   momentKind,
   momentLabel,
   raceStateAt,
@@ -215,11 +214,5 @@ describe('mergeSpans', () => {
       ['b', 20, 30],
       ['d', 200, 210],
     ]);
-  });
-});
-
-describe('steadyPositions', () => {
-  it('ignore une place tenue moins de trois secondes', () => {
-    expect(steadyPositions([3, 3, 2, 3, 3, 4, 4, 4, 4, null, 5])).toEqual([3, 3, 3, 3, 3, 4, 4, 4, 4, null, 5]);
   });
 });

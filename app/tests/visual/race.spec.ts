@@ -63,7 +63,7 @@ async function openRace(page: Page, options: { video?: boolean; full?: boolean |
   await page.route('**/media/**', (route) => fulfillVideo(route, read('clip.webm')));
   await page.goto('/#/course');
   await page.evaluate(() => document.fonts.ready);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Oulton Park Circuit · Ray Formula 1600');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Oulton Park · Ray Formula 1600');
   await expect(page.getByRole('img', { name: /^Carte du circuit/ })).toBeVisible();
 }
 
@@ -103,6 +103,10 @@ test('l’image va d’un bord à l’autre du lecteur, en fenêtre et en plein 
         const r = layer.getBoundingClientRect();
         if (r.left < video.left || r.right > video.right || r.top < video.top || r.bottom > video.bottom) out.push(`calque « ${layer.getAttribute('data-layer')} » hors de l’image`);
       }
+      // Le cadre de la carte suit la forme du circuit : pas de vide qui cache des voitures.
+      const map = root.querySelector<SVGSVGElement>('[data-layer="map"] svg');
+      const { width: w = 0, height: h = 1 } = map?.viewBox.baseVal ?? {};
+      if (Math.abs(box('[data-layer="map"] svg').width / box('[data-layer="map"] svg').height - w / h) > 0.02) out.push('du vide autour du circuit');
       const rail = box('input[type="range"]');
       if (box('[data-layer="moments"]').bottom > rail.top + 1) out.push('mes moments passent sous la barre de lecture');
       if (rail.bottom > innerHeight) out.push('barre de lecture hors de l’écran');
@@ -306,7 +310,7 @@ test('on change de course depuis l’en-tête', async ({ page }) => {
   await openRace(page);
   await page.getByRole('combobox', { name: 'Course' }).selectOption('rf_1600_oulton_park7');
   await expect(page).toHaveURL(/#\/course\/rf_1600_oulton_park7$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Oulton Park Circuit · Ray Formula 1600');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Oulton Park · Ray Formula 1600');
 });
 
 test('un clic à côté d’un moment amène la vidéo à cet instant', async ({ page }) => {
