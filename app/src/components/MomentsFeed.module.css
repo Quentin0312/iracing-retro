@@ -249,3 +249,140 @@
   background: var(--color-surface-raised);
   transform: translateX(-50%);
 }
+
+/* Téléphone à l'horizontale : la vidéo seule, sur toute la hauteur. */
+.screen[data-phone='sideways'] .filters {
+  display: none;
+}
+
+.screen[data-phone='sideways'] .stage {
+  --peek: 0px;
+}
+
+.screen[data-phone='sideways'] .slide:not([data-offset='0']) {
+  visibility: hidden;
+}
+
+.screen[data-phone='sideways'] .caption {
+  bottom: var(--space-5);
+}
+
+.screen[data-phone='sideways'] .title {
+  font-size: var(--font-size-value);
+}
+
+.screen[data-phone='sideways'] .places {
+  font-size: var(--font-size-value);
+}
+
+/* Téléphone tenu en hauteur : une liste, celle qui joue en haut, les suivantes dessous ; le texte et les
+   boutons sortent de la vidéo, trop petite pour les porter. */
+.screen[data-phone='upright'] .filters {
+  flex-flow: row nowrap;
+  align-items: center;
+  padding: var(--space-3);
+}
+
+.screen[data-phone='upright'] .stage {
+  --video: calc(100cqw * 9 / 16);
+  --text: 84px;
+  --step: calc(var(--video) + var(--text) + var(--space-2));
+}
+
+.screen[data-phone='upright'] .slide,
+.screen[data-phone='upright'] .controls {
+  top: 0;
+  left: 0;
+  width: 100cqw;
+  height: calc(var(--video) + var(--text));
+  aspect-ratio: auto;
+  transform: none;
+}
+
+.screen[data-phone='upright'] .slide[data-offset='-1'] {
+  transform: translateY(calc(-1 * var(--step)));
+}
+
+.screen[data-phone='upright'] .slide[data-offset='1'] {
+  transform: translateY(var(--step));
+}
+
+.screen[data-phone='upright'] .slide[data-offset='2'] {
+  transform: translateY(calc(2 * var(--step)));
+}
+
+.screen[data-phone='upright'] .slide:not([data-offset='0']) {
+  filter: brightness(0.5);
+}
+
+.screen[data-phone='upright'] .video {
+  height: var(--video);
+}
+
+.screen[data-phone='upright'] .shade {
+  display: none;
+}
+
+.screen[data-phone='upright'] .paused {
+  top: calc(var(--video) / 2);
+}
+
+.screen[data-phone='upright'] .progress {
+  inset: calc(var(--video) - 4px) 0 auto;
+}
+
+.screen[data-phone='upright'] .caption {
+  top: var(--video);
+  right: 120px;
+  bottom: 0;
+  left: var(--space-4);
+  justify-content: center;
+}
+
+.screen[data-phone='upright'] .title {
+  gap: var(--space-2);
+  font-size: var(--font-size-xl);
+  white-space: nowrap;
+}
+
+.screen[data-phone='upright'] .title > :first-child {
+  scale: 1.2;
+  margin: 0;
+}
+
+.screen[data-phone='upright'] .places {
+  margin-left: 0;
+  font-size: var(--font-size-xl);
+}
+
+.screen[data-phone='upright'] .places > span {
+  gap: var(--space-1);
+}
+
+.screen[data-phone='upright'] .where {
+  gap: var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-lg);
+  white-space: nowrap;
+}
+
+.screen[data-phone='upright'] .rail {
+  top: var(--video);
+  right: var(--space-2);
+  bottom: 0;
+  flex-direction: row-reverse;
+  gap: 0;
+}
+
+.screen[data-phone='upright'] .round {
+  background: transparent;
+}
+
+/* Le plein écran reste dans le coin de la vidéo, comme sur tous les lecteurs. */
+.screen[data-phone='upright'] .round:last-child {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-2));
+  background: var(--color-video-panel);
+  scale: 0.8;
+}

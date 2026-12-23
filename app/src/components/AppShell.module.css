@@ -99,3 +99,10 @@
   height: 100%;
   padding: 0;
 }
+
+/* Au téléphone, une seule page : pas de barre pour en changer. */
+@media (max-width: 600px), (max-height: 500px) {
+  .shell:has([data-full-page]) .nav {
+    display: none;
+  }
+}

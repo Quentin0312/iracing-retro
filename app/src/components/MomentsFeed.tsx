@@ -3,6 +3,7 @@
 // voisine. La page dit quelles actions, dans quel ordre, et donne ses filtres, posés au-dessus ; ici, seulement
 // la lecture et le défilement.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { usePhone } from '@/lib/usePhone';
 import { useFullscreen } from '@/lib/player/useFullscreen';
 import { usePlayback, type PlaybackControls } from '@/lib/player/usePlayback';
 import { usePlayerKeys } from '@/lib/player/usePlayerKeys';
@@ -43,6 +44,9 @@ const WHEEL_MIN = 4;
 const KEY_STEP_S = 5;
 
 export function MomentsFeed({ items, index, onIndex, onFavorite, filters, empty, alert, framed = false }: MomentsFeedProps) {
+  const phone = usePhone();
+  // Téléphone tenu en hauteur : la place du dessous montre les deux suivantes, avec leur texte sous la vidéo.
+  const upright = phone === 'upright';
   const stage = useRef<HTMLDivElement>(null);
   const active = useRef<PlaybackControls | null>(null);
   const [sound, changeSound] = useVideoSound();
@@ -104,24 +108,25 @@ export function MomentsFeed({ items, index, onIndex, onFavorite, filters, empty,
   });
   const toggleFullscreen = useFullscreen(stage);
   return (
-    <div className={styles.screen} data-framed={framed} data-full-page={framed ? undefined : ''}>
+    <div className={styles.screen} data-phone={phone ?? undefined} data-framed={framed} data-full-page={framed ? undefined : ''}>
     {filters && <div className={styles.filters}>{filters}</div>}
     <div ref={stage} className={styles.stage} data-video-player>
       {!current && <div className={styles.empty}>{empty}</div>}
       {/* Seules les voisines sont montées : la suivante est déjà chargée quand on y passe. */}
-      {items.slice(Math.max(0, index - 1), index + 2).map((item) => {
+      {items.slice(Math.max(0, index - 1), index + (upright ? 3 : 2)).map((item) => {
         const offset = items.indexOf(item) - index;
         return (
           <Slide
             key={item.id}
             item={item}
             offset={offset}
+            captioned={upright}
             sound={heard}
             onControls={(controls) => {
               active.current = controls;
             }}
             onRefused={() => setRefused(true)}
-            onPick={() => go(offset < 0 ? -1 : 1)}
+            onPick={() => onIndex(index + offset)}
           />
         );
       })}
@@ -162,6 +167,8 @@ interface SlideProps {
   item: FeedItem;
   /** 0 : celle qu'on regarde ; -1 et 1 : ses voisines, qui dépassent. */
   offset: number;
+  /** Le texte reste sous la vidéo, même pour ses voisines. */
+  captioned: boolean;
   sound: VideoSound;
   /** Les commandes de celle qu'on regarde, pour le clavier ; `null` quand on la quitte. */
   onControls: (controls: PlaybackControls | null) => void;
@@ -169,7 +176,7 @@ interface SlideProps {
   onPick: () => void;
 }
 
-function Slide({ item, offset, sound, onControls, onRefused, onPick }: SlideProps) {
+function Slide({ item, offset, captioned, sound, onControls, onRefused, onPick }: SlideProps) {
   const active = offset === 0;
   const { from, to, src } = item.clip;
   const segments = useMemo(() => [{ src, videoStart: 0, from, to }], [src, from, to]);
@@ -199,26 +206,28 @@ function Slide({ item, offset, sound, onControls, onRefused, onPick }: SlideProp
               <Icon name="play" size={40} />
             </span>
           )}
-          <div className={styles.caption} title={[item.sentence, item.highlight?.sentence].filter(Boolean).join('\n')}>
-            <span className={styles.title}>
-              <MomentShape kind={item.kind} />
-              {item.name}
-              {item.places !== null && (
-                <span className={styles.places}>
-                  <Places places={item.places} />
-                </span>
-              )}
-            </span>
-            <span className={styles.where}>
-              {item.track && <span>{item.track}</span>}
-              {item.corner && <Corner name={item.corner} />}
-              {item.highlight && <Highlight highlight={item.highlight} iconSize={26} />}
-            </span>
-          </div>
           <span className={styles.progress}>
             <span className={styles.done} style={{ transform: `scaleX(${Math.min(1, position / duration)})` }} />
           </span>
         </>
+      )}
+      {(active || captioned) && (
+        <div className={styles.caption} title={[item.sentence, item.highlight?.sentence].filter(Boolean).join('\n')}>
+          <span className={styles.title}>
+            <MomentShape kind={item.kind} />
+            {item.name}
+            {item.places !== null && (
+              <span className={styles.places}>
+                <Places places={item.places} />
+              </span>
+            )}
+          </span>
+          <span className={styles.where}>
+            {item.track && <span>{item.track}</span>}
+            {item.corner && <Corner name={item.corner} />}
+            {item.highlight && <Highlight highlight={item.highlight} iconSize={26} />}
+          </span>
+        </div>
       )}
     </article>
   );
