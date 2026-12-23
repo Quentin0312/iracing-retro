@@ -73,7 +73,7 @@ Par virage : `courses` comparées, médianes des écarts de chaque course (`ecar
 
 ### `evolution` : course après course
 
-`courses` : une ligne par course, dans l'ordre : `grille`, `arrivee`, `tours_propres`, `meilleur_tour_s`, `best_lap_n` et `best_lap_videos` (le tour de `meilleur_tour_s`, du début à la fin, et les vidéos qui le montrent en entier ; liste vide sans vidéo), `tour_moyen_s`, `regularite_s` (et `_pct` du tour moyen), `tour_theorique_s`, `gain_theorique_s`, `ecart_meilleur_tour_s`/`_pct`, `ecart_tour_moyen_s`/`_pct`, et `contexte` : `meilleur_tour_course_s`, `partants`, `sof_estime`, `piste_c`, `air_c`, `mes_incidents`, `incidents_autres`. `tendance` : meilleur tour de la première course et de la semaine, `gain_s`, écart au meilleur et régularité de la première et de la dernière course.
+`courses` : une ligne par course, dans l'ordre : `grille`, `arrivee`, `tours_propres`, `meilleur_tour_s`, `best_lap_n` et `best_lap_videos` (le tour de `meilleur_tour_s`, du début à la fin, et les vidéos qui le montrent en entier ; liste vide sans vidéo), `tour_moyen_s`, `regularite_s` (et `_pct` du tour moyen), `tour_theorique_s`, `gain_theorique_s`, `ecart_meilleur_tour_s`/`_pct`, `ecart_tour_moyen_s`/`_pct`, et `contexte` : `meilleur_tour_course_s`, `partants`, `sof_estime`, `piste_c` (moyenne mesurée pendant la course, `null` sans mesure : jamais la valeur annoncée au chargement), `air_c` (moyenne, à défaut la valeur annoncée), `mes_incidents`, `incidents_autres`. `tendance` : meilleur tour de la première course et de la semaine, `gain_s`, écart au meilleur et régularité de la première et de la dernière course.
 
 ### `progression` : mes temps d'une course à l'autre
 
