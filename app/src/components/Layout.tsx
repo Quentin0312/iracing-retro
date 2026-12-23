@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Icon } from './Icon';
 import styles from './Layout.module.css';
 
@@ -41,11 +41,32 @@ export interface SectionProps {
   title: string;
   /** Quelques mots qui précisent le sujet (« mes chronos face aux autres »). */
   subtitle?: string;
+  /** Groupe qui se plie : un clic sur son titre cache ou remontre tout son contenu. */
+  fold?: { open: boolean; onToggle: () => void };
   children: ReactNode;
 }
 
 /** Groupe de cartes sur un même sujet : c'est lui qui découpe une page longue. */
-export function Section({ title, subtitle, children }: SectionProps) {
+export function Section({ title, subtitle, fold, children }: SectionProps) {
+  const id = useId();
+  if (fold) {
+    return (
+      <section className={styles.section} data-folded={!fold.open}>
+        <h2 className={styles.sectionTitle}>
+          <button type="button" className={styles.fold} aria-expanded={fold.open} aria-controls={id} onClick={fold.onToggle}>
+            <Icon name="chevron-down" size={20} />
+            <span>
+              {title}
+              {subtitle && <span className={styles.foldSubtitle}>{subtitle}</span>}
+            </span>
+          </button>
+        </h2>
+        <div id={id} hidden={!fold.open}>
+          {children}
+        </div>
+      </section>
+    );
+  }
   return (
     <section className={styles.section}>
       <h2 className={styles.sectionTitle}>

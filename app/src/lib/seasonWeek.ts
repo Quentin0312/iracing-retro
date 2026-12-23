@@ -1,5 +1,6 @@
 // Saison et semaine de course d'iRacing : écriture, ordre et regroupement. La semaine d'une date est
 // calculée par le serveur (iretro/season.py, champ `season_week`) : rien n'est déduit ici.
+import { useState } from 'react';
 import type { FilterOption } from '@/components';
 import type { MomentsViewDoc } from '@/formats/generated';
 import { formatDate } from './format';
@@ -38,4 +39,33 @@ export function groupBySeasonWeek<T>(items: readonly T[], weekOf: (item: T) => S
     groups.set(key, group);
   }
   return [...groups.values()].sort((a, b) => (b.week?.start ?? '').localeCompare(a.week?.start ?? ''));
+}
+
+const FOLDED_KEY = 'iretro.races.folded';
+
+const readFolded = (): ReadonlySet<string> => {
+  try {
+    const stored: unknown = JSON.parse(window.localStorage.getItem(FOLDED_KEY) ?? '[]');
+    if (Array.isArray(stored)) return new Set(stored.filter((key) => typeof key === 'string'));
+  } catch {
+    // réglage illisible : tout est déplié
+  }
+  return new Set();
+};
+
+/** Les semaines pliées de « Mes courses », retenues quand on ouvre une course puis revient, et d'une séance à l'autre. */
+export function useFoldedWeeks(): [ReadonlySet<string>, (key: string, folded: boolean) => void] {
+  const [folded, setFolded] = useState(readFolded);
+  const change = (key: string, fold: boolean) => {
+    const next = new Set(folded);
+    if (fold) next.add(key);
+    else next.delete(key);
+    setFolded(next);
+    try {
+      window.localStorage.setItem(FOLDED_KEY, JSON.stringify([...next]));
+    } catch {
+      // sans stockage, le pliage vaut pour la séance
+    }
+  };
+  return [folded, change];
 }

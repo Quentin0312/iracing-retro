@@ -23,10 +23,9 @@ import {
 import type { IndexDoc, RaceViewDoc } from '@/formats/generated';
 import { useRace, useRaces } from '@/lib/api';
 import { cornerHeading, cornerName } from '@/lib/corners';
-import { formatDateTime, formatGap, formatLapTime, formatNumber, formatSeconds, gapTone } from '@/lib/format';
+import { formatDateTime, formatGap, formatLapTime, formatNumber, formatSeconds, gapTone, trackLabel } from '@/lib/format';
 import type { VideoSeek } from '@/lib/player/usePlayback';
 import { MISTAKE_LEGEND_LABEL, PASSED_LEGEND_LABEL } from '@/lib/race';
-import { trackLabel } from '@/lib/moments';
 import { cornerTone, exclusionReason, SAME_GAP_S, STEADY_BAND_S, steadyLaps, theoreticalLap, winnerComparison } from '@/lib/raceLaps';
 import { LapsDialog } from './race/LapsDialog';
 import { RaceFacts } from './race/RaceFacts';
