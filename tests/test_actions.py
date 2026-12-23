@@ -22,31 +22,42 @@ def side(n, start, end, car):
     return {**event(n, "side_by_side", end, car), "start_s": start, "end_s": end}
 
 
+def fought(n, peak, car):
+    """Un dépassement après 2 s côte à côte."""
+    return passed(n, peak, car), side(50 + n, peak - 2, peak, car)
+
+
 def ranked(*events, finish_s=900.0):
     doc = {"events": list(events), "race": {"ref_lap_s": LAP, "finish_s": finish_s}}
     return {m["id"]: m for m in actions.rank(doc)}
 
 
 def test_une_place_gardee_un_tour_ou_jusqu_a_l_arrivee_compte():
-    got = ranked(passed(1, 200, 1), repassed(2, 301, 1),      # repris après plus d'un tour : gardée
-                 passed(3, 400, 2), repassed(4, 490, 2),      # repris avant un tour : non
-                 passed(5, 880, 3))                           # à 20 s de l'arrivée, jamais repris : gardée
-    assert {i: m["places_kept"] for i, m in got.items()} == {"e01": 1, "e03": 0, "e05": 1}
+    got = ranked(*fought(1, 200, 1), repassed(2, 301, 1),      # repris après plus d'un tour : gardée
+                 *fought(3, 400, 2), repassed(4, 490, 2),      # repris avant un tour : non
+                 *fought(5, 880, 3))                           # à 20 s de l'arrivée, jamais repris : gardée
+    assert {i: m["places_won"] for i, m in got.items()} == {"e01": 1, "e03": 0, "e05": 1}
 
 
 def test_une_place_rendue_dans_ma_faute_n_est_pas_gardee():
-    got = ranked(passed(1, 200, 1), event(2, "incident", 240), repassed(3, 243, 1, caused_by="e02"))
-    assert got["e01"]["places_kept"] == 0
+    got = ranked(*fought(1, 200, 1), event(2, "incident", 240), repassed(3, 243, 1, caused_by="e02"))
+    assert got["e01"]["places_won"] == 0
 
 
 def test_sans_arrivee_il_faut_voir_un_tour_entier():
-    assert ranked(passed(1, 200, 1), event(2, "incident", 250), finish_s=None)["e01"]["places_kept"] == 0
-    assert ranked(passed(1, 200, 1), event(2, "incident", 350), finish_s=None)["e01"]["places_kept"] == 1
+    assert ranked(*fought(1, 200, 1), event(2, "incident", 250), finish_s=None)["e01"]["places_won"] == 0
+    assert ranked(*fought(1, 200, 1), event(2, "incident", 350), finish_s=None)["e01"]["places_won"] == 1
+
+
+def test_une_place_donnee_ne_compte_pas():
+    """Il a calé sur la grille ou s'est élargi : je le passe sans jamais avoir été à côté de lui."""
+    got = ranked(passed(1, 200, 1), side(2, 150, 160, 1))     # leur côte à côte, 40 s plus tôt, n'y est pour rien
+    assert got["e01"]["places_won"] == 0
 
 
 def test_une_remontee_compte_toutes_ses_places_et_se_montre_en_entier():
-    got = ranked(passed(1, 200, 1), passed(2, 218, 2), passed(3, 245, 3))
-    assert [got[i]["places_kept"] for i in ("e01", "e02", "e03")] == [2, 1, 1]
+    got = ranked(*fought(1, 200, 1), *fought(2, 218, 2), *fought(3, 245, 3))
+    assert [got[i]["places_won"] for i in ("e01", "e02", "e03")] == [2, 1, 1]
     assert got["e01"]["clip"] == (196.0, 222.0)      # jusqu'au 2e dépassement ; le 3e est trop loin
 
 
@@ -54,7 +65,7 @@ def test_une_place_gagnee_vaut_mieux_qu_une_longue_bataille_perdue():
     """Le cas du Red Bull Ring : longue bataille côte à côte, il me repasse ; puis je le passe pour de bon."""
     battle = event(1, "battle", 300, 1, 200, 60, children=["e02"], tags=["last_lap"], score=100, details={"position_changes": 7})
     got = ranked(battle, side(2, 290, 305, 1), repassed(3, 303, 1), passed(4, 420, 1), side(5, 412, 419, 1))
-    assert got["e01"]["places_kept"] == -1 and got["e04"]["places_kept"] == 1
+    assert got["e01"]["places_won"] == -1 and got["e04"]["places_won"] == 1
     assert max(got.values(), key=actions.worth)["id"] == "e04"
 
 

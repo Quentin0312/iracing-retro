@@ -13,9 +13,10 @@ Ce qui est gardé (`actions`) :
   - un départ qui me fait gagner des places ;
   - une arrivée serrée.
 
-Ce que vaut une action (`worth`) : les places qu'elle me fait gagner et garder, puis le temps passé côte à
-côte pour les gagner. Une bataille où je reste derrière ne vaut donc jamais une place gagnée, aussi longue
-soit-elle. Bibliothèque standard seulement.
+Ce que vaut une action (`worth`) : les places gagnées côte à côte et gardées, puis le temps passé côte à
+côte. Une bataille où je reste derrière ne vaut donc jamais une place gagnée, aussi longue soit-elle. Une
+voiture passée sans jamais avoir été à côté d'elle s'est arrêtée, élargie ou a calé : la place est donnée,
+pas gagnée (vérifié sur les vidéos du Red Bull Ring et d'Oulton Park, 23/12). Bibliothèque standard seulement.
 """
 from __future__ import annotations
 
@@ -222,21 +223,25 @@ def clip_window(m: dict) -> tuple[float, float]:
     return start, max(peak, min(end, m["to_s"] + BEFORE_FAULT_S))
 
 
-def _kept_passes(events_doc: dict) -> list[tuple[float, int | None]]:
-    """(instant, voiture) des dépassements qui comptent et que je garde : la voiture ne me repasse pas, même
-    pendant ma faute, avant un tour complet ou l'arrivée."""
+def _won_passes(events_doc: dict) -> list[tuple[float, int | None]]:
+    """(instant, voiture) des places gagnées : un dépassement qui compte, après un côte à côte (dans les
+    SIDE_BEFORE_PASS_S d'avant), et que je garde. Gardée : la voiture ne me repasse pas, même pendant ma
+    faute, avant un tour complet ou l'arrivée."""
     every, race = events_doc.get("events") or [], events_doc.get("race") or {}
     lap_s, finish = race.get("ref_lap_s") or 0.0, race.get("finish_s")
     seen_until = max((e["end_s"] for e in every if e.get("end_s") is not None), default=0.0)
-    kept = []
+    sides = [e for e in every if e.get("kind") == "side_by_side"]
+    won = []
     for e in every:
         if e.get("kind") != "overtake" or not e.get("counted"):
             continue
-        t = peak_of(e)
-        back = min((peak_of(o) for o in every if o.get("kind") == "overtaken" and rival_of(o) == rival_of(e) and peak_of(o) > t), default=None)
-        if back is None and finish is not None or (seen_until if back is None else back) - t >= lap_s:
-            kept.append((t, rival_of(e)))
-    return kept
+        t, car = peak_of(e), rival_of(e)
+        if not any(rival_of(s) == car and s["end_s"] >= t - SIDE_BEFORE_PASS_S and s["start_s"] <= t for s in sides):
+            continue
+        back = min((peak_of(o) for o in every if o.get("kind") == "overtaken" and rival_of(o) == car and peak_of(o) > t), default=None)
+        if (back is None and finish is not None) or (seen_until if back is None else back) - t >= lap_s:
+            won.append((t, car))
+    return won
 
 
 def _covered_s(spans: list[tuple[float, float]]) -> float:
@@ -251,29 +256,29 @@ def _covered_s(spans: list[tuple[float, float]]) -> float:
 def rank(events_doc: dict | None) -> list[dict]:
     """Mes belles actions (`actions`), chacune avec ce qui la classe face aux autres (`worth`) :
 
-      - `clip` : l'extrait à montrer (`clip_window`), prolongé jusqu'à la dernière place gagnée et gardée
-        quand elles s'enchaînent en MOMENT_LONG_S (une remontée) ;
-      - `places_kept` : dans cet extrait, les voitures passées que je garde derrière moi un tour plus tard ou
-        à l'arrivée, moins celles qui me passent sans que je les repasse ;
+      - `clip` : l'extrait à montrer (`clip_window`), prolongé jusqu'à la dernière place gagnée quand
+        elles s'enchaînent en MOMENT_LONG_S (une remontée) ;
+      - `places_won` : dans cet extrait, les places gagnées et gardées (`_won_passes`), moins les voitures qui me
+        passent sans que je les repasse ;
       - `side_by_side_s` : le temps côte à côte avec les voitures passées, ou avec l'adversaire de l'action."""
     doc = events_doc or {}
-    every, kept = doc.get("events") or [], _kept_passes(doc)
+    every, passes = doc.get("events") or [], _won_passes(doc)
     times = {kind: [(peak_of(e), rival_of(e)) for e in every if e.get("kind") == kind] for kind in ("overtake", "overtaken")}
     out = []
     for m in actions(events_doc):
         start, end = clip_window(m)
-        won = [(t, car) for t, car in kept if start <= t <= start + MOMENT_LONG_S]
+        won = [(t, car) for t, car in passes if start <= t <= start + MOMENT_LONG_S]
         end = max([end, *(t + CLIP_TAIL_S for t, _ in won)])
         lost = {car for t, car in times["overtaken"] if start <= t <= end
                 and not any(c == car and t < back <= end for back, c in times["overtake"])}
         rivals = {car for _, car in won} | ({rival_of(m)} - {None})
         sides = [(e["start_s"], e["end_s"]) for e in every if e.get("kind") == "side_by_side" and rival_of(e) in rivals
                  and e["start_s"] <= end and e["end_s"] >= start]
-        out.append({**m, "clip": (start, end), "places_kept": len({car for _, car in won}) - len(lost),
+        out.append({**m, "clip": (start, end), "places_won": len({car for _, car in won}) - len(lost),
                     "side_by_side_s": round(_covered_s(sides), 1)})
     return out
 
 
 def worth(m: dict) -> tuple[int, float]:
-    """Ce qui classe une action de `rank` : les places gagnées et gardées, puis le temps côte à côte."""
-    return m["places_kept"], m["side_by_side_s"]
+    """Ce qui classe une action de `rank` : les places gagnées, puis le temps côte à côte."""
+    return m["places_won"], m["side_by_side_s"]
