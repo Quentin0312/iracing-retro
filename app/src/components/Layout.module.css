@@ -152,6 +152,10 @@
   min-width: 0;
 }
 
+.stack[data-fill='true'] > * {
+  flex-grow: 1;
+}
+
 .inline {
   display: flex;
   flex-wrap: wrap;
