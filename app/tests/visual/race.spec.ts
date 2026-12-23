@@ -112,7 +112,7 @@ test('l’image va d’un bord à l’autre du lecteur, en fenêtre et en plein 
   expect(await problems()).toEqual([]);
   await page.getByRole('button', { name: 'Plein écran' }).click();
   await expect.poll(() => player.evaluate((e) => document.fullscreenElement === e && e.clientHeight === innerHeight)).toBe(true);
-  expect(await problems()).toEqual([]);
+  await expect.poll(problems).toEqual([]); // l’image prend sa nouvelle taille un instant après
   const { width, height } = await player.locator('video').evaluate((v) => v.getBoundingClientRect());
   const screen = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
   expect(Math.round(width) === screen.width || Math.round(height) === screen.height).toBe(true);
