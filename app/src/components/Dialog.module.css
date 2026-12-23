@@ -9,6 +9,11 @@
   overflow: auto;
 }
 
+/* Le focus y entre à l'ouverture : la fenêtre se voit assez, sans contour. */
+.dialog:focus-visible {
+  outline: none;
+}
+
 .dialog[data-size='lg'] {
   /* La vidéo garde sa forme et les commandes restent visibles, quelle que soit la fenêtre. */
   --player-around: 190px;

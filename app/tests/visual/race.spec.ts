@@ -476,9 +476,14 @@ test('clavier : un bouton atteint avec Tab garde l’espace, et la liste des cou
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   expect((await videoState(page)).paused).toBe(true);
   const before = (await videoState(page)).t;
-  await page.getByRole('combobox', { name: 'Course' }).focus();
+  // La liste garde la flèche : elle passe à la course suivante, dont la vidéo se charge puis attend à son début.
+  const races = page.getByRole('combobox', { name: 'Course' });
+  const race = await races.inputValue();
+  await races.focus();
   await page.keyboard.press('ArrowRight');
-  expect((await videoState(page)).t).toBeCloseTo(before, 2);
+  await expect(races).not.toHaveValue(race);
+  await expect.poll(async () => (await videoState(page)).t).toBeCloseTo(before, 2);
+  expect((await videoState(page)).paused).toBe(true);
 });
 
 test('clavier : le volume réglé à la souris rend les flèches, et une vidéo hors de l’écran ne répond pas', async ({ page }) => {
