@@ -13,6 +13,7 @@ const read = (name: string) => readFileSync(path.join(fixtures, name));
 
 interface WeekMontage {
   weather?: unknown;
+  map: { points: number[][] };
   week: {
     depassements: { liste: { gagne: boolean; avoided_incident?: boolean; position_avant: number | null; position_apres: number | null }[] };
     evolution: { courses: { course: string; meilleur_tour_s: number | null; tour_moyen_s: number | null; best_lap_n?: number; best_lap_videos?: object[] }[] };
@@ -20,7 +21,7 @@ interface WeekMontage {
   };
 }
 
-async function openWeek(page: Page, { montage, lead = 5, edit }: { montage?: { file: string; from: number; to: number }[]; lead?: number; edit?: (week: WeekMontage['week']) => void } = {}): Promise<void> {
+async function openWeek(page: Page, { montage, lead = 5, edit }: { montage?: { file: string; from: number; to: number }[]; lead?: number; edit?: (week: WeekMontage['week'], view: WeekMontage) => void } = {}): Promise<void> {
   await page.route('**/api/settings', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ values: { video_lead_s: lead } }) }));
   await page.route('**/api/weeks', (route) => route.fulfill({ contentType: 'application/json', body: read('weeks.json') }));
   await page.route('**/api/weeks/*', (route) => {
@@ -30,7 +31,7 @@ async function openWeek(page: Page, { montage, lead = 5, edit }: { montage?: { f
     for (const race of week.week.evolution.courses.slice(1)) {
       Object.assign(race, { best_lap_n: 3, best_lap_videos: [{ source: 'course_entiere', id: null, fichier: `courses/${race.course}/course_entiere.webm`, debut_video_s: 6, fin_video_s: 20 }] });
     }
-    edit?.(week.week);
+    edit?.(week.week, week);
     if (montage) {
       week.week.montage.moments = montage.flatMap(({ file, from, to }, i) => {
         const moment = week.week.montage.moments[i];
@@ -49,6 +50,32 @@ async function openWeek(page: Page, { montage, lead = 5, edit }: { montage?: { f
 test('la semaine correspond à sa capture de référence', async ({ page }) => {
   await openWeek(page);
   await expectCapture(page, 'la-semaine.png', test.info());
+});
+
+/**
+ * La carte d'une vraie semaine au Red Bull Ring (positions seules) : un circuit replié sur lui-même et 71 repères,
+ * là où les libellés des virages ont le moins de place.
+ */
+function onRedBullRing(week: WeekMontage['week'], view: WeekMontage): void {
+  const map = JSON.parse(read('red-bull-ring-map.json').toString()) as Record<'points' | 'gained' | 'lost' | 'avoided' | 'mistakes', number[][]> & { corners: object[] };
+  const videos = [{ source: 'course_entiere', id: null, fichier: 'courses/test/course_entiere.webm', debut_video_s: 6, fin_video_s: 20 }];
+  const at = (points: number[][], fields: object) => points.map(([x, y], i) => ({ ...fields, id: `${JSON.stringify(fields)}${i}`, adversaire: 'Peter Harding', videos, carte: { x, y }, map: { x, y } }));
+  view.map.points = map.points;
+  Object.assign(week, {
+    carte: { virages: map.corners },
+    depassements: { liste: [...at(map.gained, { gagne: true }), ...at(map.lost, { gagne: false }), ...at(map.avoided, { gagne: true, avoided_incident: true })] },
+    mistakes: { list: at(map.mistakes, { kind: 'incident' }) },
+  });
+}
+
+test('au Red Bull Ring, aucun trait de virage ne coupe la piste', async ({ page }) => {
+  await openWeek(page, { edit: onRedBullRing });
+  await expect(page.locator('line[class*="cornerLink"]')).not.toHaveCount(0);
+  expect(await layoutProblems(page)).toEqual([]);
+  // De même sur la petite carte du lecteur, où les virages ne sont que des numéros.
+  await page.getByRole('button', { name: /^Je dépasse .* : voir la vidéo$/ }).first().click();
+  await expect(page.getByRole('dialog').getByRole('img', { name: /^Carte de la semaine/ })).toBeVisible();
+  expect(await layoutProblems(page)).toEqual([]);
 });
 
 test('la semaine : rien ne déborde, rien de trop petit, aucun libellé coupé', async ({ page }) => {
