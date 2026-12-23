@@ -93,3 +93,41 @@ def test_l_extrait_de_la_semaine_montre_la_preparation_et_la_fin():
     assert clip(me, side(2, 170, 185, 1)) == (193.0, 204.0)                # un côte à côte d'avant, sans lien
     assert clip(me, side(2, 197, 203, 1), event(4, "off_track", 211)) == (190.0, 207.0)   # avant ma faute
     assert clip(me, side(2, 197, 203, 2)) == (193.0, 204.0)                # une autre voiture
+
+
+def test_l_extrait_va_jusqu_a_la_sortie_du_virage_qui_suit():
+    """Au freinage, il pourrait encore reprendre sa place (Quentin, 23/12)."""
+    def end(*apexes):
+        doc = {"events": [passed(1, 200, 1), side(2, 197, 203, 1)], "race": {"ref_lap_s": LAP, "finish_s": 900.0}}
+        return actions.rank(doc, list(apexes))[0]["clip"][1]
+    assert end() == end(201.0) == 209.0          # le virage du côte à côte n'est pas celui d'après
+    assert end(205.0) == 209.0                   # déjà montré
+    assert end(211.8, 230.0) == 213.3
+    assert end(212.5) == 209.0                   # trop loin : on attendrait
+
+
+def test_une_faute_n_est_ni_dans_la_remontee_ni_avant():
+    got = ranked(*fought(1, 200, 1), event(2, "off_track", 208, before=2, after=1), *fought(3, 214, 2))
+    assert got["e01"]["places_won"] == 1 and got["e01"]["clip"] == (191.0, 206.0)
+    assert ranked(event(2, "off_track", 191, before=1, after=2), *fought(1, 200, 1))["e01"]["clip"][0] == 193.0
+
+
+def test_une_place_reprise_a_celui_qui_vient_de_me_passer_n_est_pas_gagnee():
+    assert ranked(repassed(2, 193, 1), *fought(1, 200, 1))["e01"]["places_won"] == 0
+
+
+def test_un_depart_garde_ne_compte_jamais_comme_une_perte():
+    start = event(1, "start", 100, before=5, after=90, details={"places_first_lap": 2})
+    assert ranked(start, repassed(2, 110, 1))["e01"]["places_won"] == 0
+
+
+def test_mon_arret_au_stand_met_fin_a_la_place():
+    doc = {"events": fought(1, 200, 1), "race": {"ref_lap_s": LAP, "finish_s": 900.0}, "player": {"car_idx": 9}}
+    def won(car, entry):
+        return actions.rank(dict(doc, pit_stops=[{"car_idx": car, "entry_s": entry}]))[0]["places_won"]
+    assert (won(9, 240), won(9, 350), won(4, 240)) == (0, 1, 1)
+
+
+def test_un_abandon_ne_fait_pas_oublier_les_tours_sans_evenement():
+    doc = {"events": fought(1, 200, 1), "race": {"ref_lap_s": LAP, "finish_s": None}, "laps": [{"n": 1, "start_s": 100, "end_s": 800}]}
+    assert actions.rank(doc)[0]["places_won"] == 1

@@ -11,19 +11,37 @@ MONTAGE_MAX_S = 180.0
 MONTAGE_MAX_PAR_COURSE = 3
 
 
+def _cordes(c: CourseSemaine) -> list[float]:
+    """Les instants où je passe à la corde d'un virage, d'après l'analyse de performance ; aucun sans elle.
+    Dans un virage, l'avancement est pris proportionnel au temps."""
+    if c.analyse is None:
+        return []
+    part = {}
+    for v in (c.analyse.get("decoupage") or {}).get("virages") or []:
+        largeur = (v["fin_pct"] - v["debut_pct"]) % 1
+        if v.get("apex_pct") is not None and largeur:
+            part[v["id"]] = (v["apex_pct"] - v["debut_pct"]) % 1 / largeur
+    return [p["debut_s"] + part[p["virage"]] * (p["fin_s"] - p["debut_s"]) for p in c.analyse.get("passages") or []
+            if p["virage"] in part and p.get("debut_s") is not None and p.get("fin_s") is not None]
+
+
 def tous_les_moments(courses: list[CourseSemaine]) -> list[dict]:
     """Mes belles actions de la semaine (`iretro.actions.rank`, d'après events.json), chacune avec ce
     qu'elle vaut (`places_won`, `side_by_side_s`), son extrait et la vidéo qui le montre."""
     out = []
     for c in courses:
-        for m in rank(c.evenements):
-            pic = peak_of(m)
-            vids, a, b = fenetre_video(c.manifeste, *m["clip"], pic)
+        for m in rank(c.evenements, _cordes(c)):
+            pic, (debut, fin) = peak_of(m), m["clip"]
+            vids, a, b = fenetre_video(c.manifeste, debut, fin, pic)
+            if not vids:   # une vidéo qui commence avec l'action, sans l'avance
+                vids, a, b = fenetre_video(c.manifeste, max(debut, m["from_s"]), fin, pic)
+            # une vidéo trop courte ne montre pas toute la remontée : seules comptent les places qu'on y voit
+            hors_champ = sum(1 for t in m["won_s"] if not a <= t <= b)
             out.append({
                 "id": f"{c.id}/{m['id']}", "course": c.id, "date": c.date, "moment": m["id"],
                 "type": m["type"], "kind": m["kind"], "tour": m.get("lap"), "tags": m.get("tags") or [],
                 "adversaire": (m.get("opponent") or {}).get("name"),
-                "places_won": m["places_won"], "side_by_side_s": m["side_by_side_s"],
+                "places_won": m["places_won"] - hors_champ, "side_by_side_s": m["side_by_side_s"],
                 "debut_s": rounded(a), "fin_s": rounded(b), "duree_s": rounded(b - a), "pic_s": rounded(pic),
                 "video": vids[0] if vids else None})
     return out

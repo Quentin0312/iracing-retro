@@ -48,6 +48,9 @@ BUILD_LEAD_MAX_S = 12.0      # avant l'instant où je passe, au plus : au-delà,
 SIDE_JOIN_S = 5.0            # deux côte à côte avec la même voiture à moins de 5 s : la même passe d'armes
 PASS_TAIL_S = 6.0            # après le côte à côte d'un dépassement : la voiture se range derrière moi (vu sur 5 vidéos ;
                              # à 3 s, son nez est encore au niveau de mes roues arrière)
+CORNER_WAIT_S = 3.0          # un virage dont la corde suit de si près la fin de l'extrait en fait partie : il pourrait y
+                             # reprendre sa place (Quentin, 23/12)…
+CORNER_EXIT_S = 1.5          # … l'extrait va jusqu'à sa sortie, où je suis toujours devant
 SIDE_TO_PASS_S = 8.0         # un côte à côte qui finit par ma place gagnée peu après la montre aussi
 
 
@@ -245,37 +248,44 @@ def _duel_span(every: list[dict], car: int | None, t: float) -> tuple[float, flo
     return start, end
 
 
-def _pass_end(every: list[dict], car: int | None, t: float) -> float:
-    """Quand un dépassement est fini à l'image : la voiture n'est plus à côté de moi, elle est derrière.
-    Sans aller jusqu'à ma faute qui suit."""
+def _pass_end(every: list[dict], car: int | None, t: float, apexes: list[float]) -> float:
+    """Quand un dépassement est fini à l'image : la voiture n'est plus à côté de moi, elle est derrière,
+    et l'est encore à la sortie du virage qui vient tout de suite. Sans aller jusqu'à ma faute qui suit."""
     start, end = _duel_span(every, car, t)
     if start == end:
         return t + CLIP_TAIL_S
     fault = min((e["start_s"] for e in every if e.get("kind") in FAULT_KINDS and peak_of(e) > t), default=float("inf"))
-    return max(t + CLIP_TAIL_S, min(end + PASS_TAIL_S, t + APRES_PIC_S, fault))
+    shown = min(end + PASS_TAIL_S, t + APRES_PIC_S)
+    corner = max((a for a in apexes if end < a <= shown + CORNER_WAIT_S), default=None)
+    if corner is not None:
+        shown = max(shown, corner + CORNER_EXIT_S)
+    return max(t + CLIP_TAIL_S, min(shown, fault))
 
 
-def story_window(m: dict, every: list[dict]) -> tuple[float, float]:
+def story_window(m: dict, every: list[dict], apexes: list[float]) -> tuple[float, float]:
     """L'extrait de La semaine, plus long que celui de « Mes moments » (`clip_window`), où l'action doit
     arriver vite : le virage où elle se prépare, puis la voiture passée rangée derrière moi. Un
-    départ, une arrivée, un incident évité : le même."""
+    départ, une arrivée, un incident évité : le même. Il ne commence jamais sur ma faute d'avant."""
     start, end = clip_window(m)
+    earliest = max((e["end_s"] for e in every if e.get("kind") in FAULT_KINDS and e["end_s"] <= start), default=float("-inf"))
     if m["type"] == "battle" and m["side"]:
-        return min(start, m["side"]["start_s"] - BUILD_LEAD_S), end
+        return min(start, max(earliest, m["side"]["start_s"] - BUILD_LEAD_S)), end
     if m["type"] != "overtake":
         return start, end
     peak, car = peak_of(m), rival_of(m)
-    start = min(start, max(peak - BUILD_LEAD_MAX_S, _duel_span(every, car, peak)[0] - BUILD_LEAD_S))
-    return start, max(end, _pass_end(every, car, peak))
+    start = min(start, max(earliest, peak - BUILD_LEAD_MAX_S, _duel_span(every, car, peak)[0] - BUILD_LEAD_S))
+    return start, max(end, _pass_end(every, car, peak, apexes))
 
 
 def _won_passes(events_doc: dict) -> list[tuple[float, int | None]]:
     """(instant, voiture) des places gagnées : un dépassement qui compte, après un côte à côte (dans les
     SIDE_BEFORE_PASS_S d'avant), et que je garde. Gardée : la voiture ne me repasse pas, même pendant ma
-    faute, avant un tour complet ou l'arrivée."""
+    faute ou mon arrêt au stand, avant un tour complet ou l'arrivée."""
     every, race = events_doc.get("events") or [], events_doc.get("race") or {}
     lap_s, finish = race.get("ref_lap_s") or 0.0, race.get("finish_s")
-    seen_until = max((e["end_s"] for e in every if e.get("end_s") is not None), default=0.0)
+    seen_until = max((e["end_s"] for e in [*every, *(events_doc.get("laps") or [])] if e.get("end_s") is not None), default=0.0)
+    me = (events_doc.get("player") or {}).get("car_idx")
+    my_stops = [p["entry_s"] for p in events_doc.get("pit_stops") or [] if p.get("car_idx") == me and p.get("entry_s") is not None]
     sides = [e for e in every if e.get("kind") == "side_by_side"]
     won = []
     for e in every:
@@ -284,7 +294,8 @@ def _won_passes(events_doc: dict) -> list[tuple[float, int | None]]:
         t, car = peak_of(e), rival_of(e)
         if not any(rival_of(s) == car and s["end_s"] >= t - SIDE_BEFORE_PASS_S and s["start_s"] <= t for s in sides):
             continue
-        back = min((peak_of(o) for o in every if o.get("kind") == "overtaken" and rival_of(o) == car and peak_of(o) > t), default=None)
+        repassed = [peak_of(o) for o in every if o.get("kind") == "overtaken" and rival_of(o) == car]
+        back = min((b for b in [*repassed, *my_stops] if b > t), default=None)
         if (back is None and finish is not None) or (seen_until if back is None else back) - t >= lap_s:
             won.append((t, car))
     return won
@@ -299,28 +310,34 @@ def _covered_s(spans: list[tuple[float, float]]) -> float:
     return total
 
 
-def rank(events_doc: dict | None) -> list[dict]:
-    """Mes belles actions (`actions`), chacune avec ce qui la classe face aux autres (`worth`) :
+def rank(events_doc: dict | None, apexes: list[float] | None = None) -> list[dict]:
+    """Mes belles actions (`actions`), chacune avec ce qui la classe face aux autres (`worth`). `apexes` : les
+    instants où je passe à la corde d'un virage, pour finir un dépassement au virage qui le suit.
 
       - `clip` : l'extrait à montrer (`story_window`), prolongé jusqu'à la dernière place gagnée quand
-        elles s'enchaînent en MOMENT_LONG_S (une remontée) ;
-      - `places_won` : dans cet extrait, les places gagnées et gardées (`_won_passes`), moins les voitures qui me
-        passent sans que je les repasse ;
+        elles s'enchaînent en MOMENT_LONG_S sans faute de ma part (une remontée) ;
+      - `won_s` : l'instant de chaque place gagnée et gardée (`_won_passes`) dans cet extrait ;
+      - `places_won` : leur nombre, moins les places que j'y perds, même reprises ; un départ n'est gardé que s'il me
+        fait gagner des places, il ne compte donc jamais comme une perte ;
       - `side_by_side_s` : le temps côte à côte avec les voitures passées, ou avec l'adversaire de l'action."""
     doc = events_doc or {}
     every, passes = doc.get("events") or [], _won_passes(doc)
     times = {kind: [(peak_of(e), rival_of(e)) for e in every if e.get("kind") == kind] for kind in ("overtake", "overtaken")}
     out = []
     for m in actions(events_doc):
-        start, end = story_window(m, every)
-        won = [(t, car) for t, car in passes if start <= t <= start + MOMENT_LONG_S]
-        end = max([end, *(_pass_end(every, car, t) for t, car in won)])
+        start, end = story_window(m, every, apexes or [])
+        fault = min((e["start_s"] for e in every if e.get("kind") in FAULT_KINDS and peak_of(e) > peak_of(m)), default=float("inf"))
+        won = [(t, car) for t, car in passes if start <= t <= start + MOMENT_LONG_S and (t <= peak_of(m) or t < fault)]
+        end = max([end, *(_pass_end(every, car, t, apexes or []) for t, car in won)])
+        gained = {car for _, car in won}
         lost = {car for t, car in times["overtaken"] if start <= t <= end
-                and not any(c == car and t < back <= end for back, c in times["overtake"])}
-        rivals = {car for _, car in won} | ({rival_of(m)} - {None})
+                and (car in gained or not any(c == car and t < back <= end for back, c in times["overtake"]))}
+        places = len(gained) - len(lost)
+        rivals = gained | ({rival_of(m)} - {None})
         sides = [(e["start_s"], e["end_s"]) for e in every if e.get("kind") == "side_by_side" and rival_of(e) in rivals
                  and e["start_s"] <= end and e["end_s"] >= start]
-        out.append({**m, "clip": (start, end), "places_won": len({car for _, car in won}) - len(lost),
+        out.append({**m, "clip": (start, end), "won_s": sorted(t for t, _ in won),
+                    "places_won": max(0, places) if m["type"] == "start" else places,
                     "side_by_side_s": round(_covered_s(sides), 1)})
     return out
 

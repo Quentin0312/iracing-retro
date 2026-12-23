@@ -7,19 +7,13 @@ Analyses
 Réglages
 Monoplaces
 Oulton Park · Ray Formula 1600
-Résumé de la semaine · 2 min 55
+Résumé de la semaine · 2 min 57
 Saison 1, semaine 1
 15 décembre 2026
-Courses
 8
-Tours
 55
-Distance
 236 km
-Mon meilleur tour
 1:44.496
-Écart au meilleur tour
-+0,04 s
 Ma semaine sur le circuit
 1
 écart à mon niveau
@@ -159,7 +153,8 @@ sam. 19 déc., 14 h 13, tour 1
 sam. 19 déc., 17 h 12, tour 7
 +5,42 s
 Moment de la semaine
-Je dépasse Tomáš Dvořák, tour 1
+Bataille avec Peter Harding
+6
 sam. 19 déc., 17 h 12
 Voir le moment
 Mes chronos, course par course
