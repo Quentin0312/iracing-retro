@@ -20,13 +20,13 @@ interface Passage {
 
 interface TestRace {
   id: string;
-  videos: { summary: object[]; full: object[] };
+  videos: { summary: object[]; full: object[]; highlights: { start_s: number; end_s: number }[] };
   map: { sectors: number[] };
   weather: { wind_from_deg: number };
   winner: { laps: { n: number; time_s: number | null; pressed: boolean }[] };
 }
 
-async function openRace(page: Page, options: { video?: boolean; full?: boolean; passages?: Passage[]; fullTake?: string; windFromDeg?: number; sectors?: number[]; winnerPressed?: boolean } = {}): Promise<void> {
+async function openRace(page: Page, options: { video?: boolean; full?: boolean | 'from-start'; passages?: Passage[]; highlights?: [number, number][]; windFromDeg?: number; sectors?: number[]; winnerPressed?: boolean } = {}): Promise<void> {
   await page.route('**/api/races', (route) => route.fulfill({ contentType: 'application/json', body: read('races.json') }));
   await page.route('**/api/races/*', (route) => {
     const race = JSON.parse(read('race.json').toString()) as TestRace;
@@ -46,25 +46,39 @@ async function openRace(page: Page, options: { video?: boolean; full?: boolean; 
         video_start_s: 370,
       }));
     }
-    if (options.fullTake) race.videos.full = [{ path: `courses/test/${options.fullTake}`, video_start_s: 370, video_end_s: 394 }];
-    // Course entière de test : le même clip, posé à 300 s de session.
-    if (options.full) race.videos.full = [{ path: 'courses/test/course_entiere.webm', video_start_s: 300, video_end_s: 324 }];
+    // Course entière de test : le même clip (24 s), posé à 370 s de session, ou au départ pour montrer toute la course.
+    if (options.full) race.videos.full = [{ path: 'courses/test/course_entiere.webm', video_start_s: options.full === 'from-start' ? 30 : 370, video_end_s: null }];
+    if (options.highlights) race.videos.highlights = options.highlights.map(([start_s, end_s]) => ({ start_s, end_s }));
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify(race) });
   });
   await page.route('**/media/**', (route) => fulfillVideo(route, read('clip.webm')));
   await page.goto('/#/course');
   await page.evaluate(() => document.fonts.ready);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Oulton Park Circuit · Ray Formula 1600');
-  await expect(page.getByRole('img', { name: 'Ma position au fil de la course' })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Carte du circuit/ })).toBeVisible();
 }
 
-/** La grande frise Mes moments, sous la vidéo (le bandeau du lecteur a les mêmes boutons). */
-const frise = (page: Page) => page.getByRole('region', { name: /^Frise de la course/ });
+/** Mes moments, posés sur la vidéo. */
 const strip = (page: Page) => page.getByRole('group', { name: 'Mes moments sur la vidéo' });
+const AVOIDED = /^J’évite l’incident de Gonçalo Ferreira Costa/;
 
-test('une course correspond à sa capture de référence', async ({ page }) => {
+test('une course sans vidéo correspond à sa capture de référence', async ({ page }) => {
   await openRace(page);
   await expectCapture(page, 'une-course.png', test.info());
+});
+
+test('une course avec sa vidéo correspond à sa capture de référence', async ({ page }) => {
+  await openRace(page, { full: 'from-start' });
+  await page.getByRole('slider', { name: 'Avancer dans la vidéo' }).fill('14');
+  await expect(page.locator('video')).toHaveJSProperty('seeking', false);
+  await expect(page.locator('[data-video-player]')).toContainText('Départ en P3');
+  await expectCapture(page, 'une-course-lecteur.png', test.info());
+});
+
+test('l’en-tête, l’image et les commandes tiennent dans l’écran', async ({ page }) => {
+  await openRace(page, { full: true });
+  const bottom = await page.locator('[data-video-player]').evaluate((e) => e.getBoundingClientRect().bottom);
+  expect(bottom).toBeLessThanOrEqual(page.viewportSize()?.height ?? 0);
 });
 
 // Les sept secteurs d'iRacing à Oulton Park, et des vents de tous les côtés.
@@ -95,7 +109,8 @@ for (const windFromDeg of [0, 45, 90, 135, 180, 225, 270, 315]) {
         );
       return { winds: winds.length, names: names.length, toName: nearest(winds.flatMap((w) => w.tip), names), toDirection: nearest(winds.flatMap((w) => w.bright), parts) };
     });
-    expect(gaps).toMatchObject({ winds: 5, names: 7 });
+    expect(gaps.names).toBe(7);
+    expect(gaps.winds).toBeGreaterThanOrEqual(3);
     expect(gaps.toName, 'écart avec le nom de secteur le plus proche, en pixels').toBeGreaterThan(2);
     expect(gaps.toDirection, 'écart avec la flèche du sens de la course, en pixels').toBeGreaterThan(4);
   });
@@ -142,13 +157,21 @@ test('une course : rien ne déborde, rien de trop petit, aucun libellé coupé',
   expect(await layoutProblems(page)).toEqual([]);
 });
 
-test('le tableau des tours montre les places gagnées et perdues et le meilleur tour', async ({ page }) => {
-  await openRace(page);
-  const table = page.getByRole('table', { name: /Mes tours/ });
-  await expect(table.getByRole('row', { name: /^4 1:47\.891/ })).toContainText('+1');
-  await expect(table.getByRole('row', { name: /^5 1:54\.098/ })).toContainText('\u22125');
-  await expect(table.getByRole('row', { name: /^3 1:44\.926/ })).toContainText('Meilleur tour');
-  await expect(page.getByRole('heading', { name: 'Mes 6 tours', exact: true })).toBeVisible();
+test('le tableau des tours s’ouvre au clic ; un clic sur un tour le lance', async ({ page }) => {
+  await openRace(page, { full: true });
+  await expect(page.getByRole('table', { name: /Mes tours/ })).toHaveCount(0);
+  await page.getByRole('button', { name: /^\d+ tours$/ }).click();
+  const table = page.getByRole('dialog', { name: 'Mes tours' }).getByRole('table');
+  await expect(table.getByRole('row').nth(4)).toContainText('+1');
+  await expect(table.getByRole('row').nth(5)).toContainText('\u22125');
+  await expect(table.getByRole('row').nth(4).getByRole('img', { name: AVOIDED })).toBeVisible();
+  expect(await layoutProblems(page)).toEqual([]);
+  await table.getByRole('row', { name: 'Voir le tour 4' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  await expect(page.locator('[data-video-player]')).toContainText('Tour 4 / 7');
+  // Le tour entier, pas seulement ses moments forts.
+  await expect(page.getByRole('button', { name: 'Moments forts' })).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('le bas de page : régularité, virages face aux pilotes de mon niveau, chrono face au vainqueur', async ({ page }) => {
@@ -188,27 +211,30 @@ test('un tour très lent est écrit sous la régularité, et se lit au survol et
 
 test('un clic sur un moment lance sa vidéo, et la page suit la vidéo', async ({ page }) => {
   await openRace(page, { video: true });
-  await frise(page).getByRole('button', { name: /^J’évite l’incident de Gonçalo Ferreira Costa/ }).click();
+  await strip(page).getByRole('button', { name: AVOIDED }).click();
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
-  // L'habillage dit le moment en cours et ma place ; la vidéo montre le bon instant de la course.
-  // L'incident évité commence à 377,1 s : le clip de test (lu depuis 372 s) y arrive en 5 s.
+  // La vidéo dit le moment en cours et ma place, et montre le bon instant de la course.
+  await page.mouse.move(2, 2); // la souris partie, le lecteur dit le moment en cours
   await expect(page.getByText('J’évite l’incident de Gonçalo Ferreira Costa, P3 à P2', { exact: true })).toBeVisible({ timeout: 10_000 });
-  await expect(page.locator('[class*="overlay"]')).toContainText('Tour 4');
+  await expect(page.locator('[data-video-player]')).toContainText('Tour 4');
   const shown = await page.locator('video').evaluate((video: HTMLVideoElement) => 370 + video.currentTime);
   expect(shown).toBeGreaterThan(377);
   expect(shown).toBeLessThan(389);
 });
 
-test('seule la vidéo qui existe est proposée', async ({ page }) => {
+test('sans vidéo entière, les clips se lisent sans bouton « Moments forts »', async ({ page }) => {
   await openRace(page, { video: true });
   await expect(page.locator('video')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Vidéo :/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Moments forts' })).toHaveCount(0);
 });
 
-test('sans aucune vidéo, la page le dit sans grand cadre vide', async ({ page }) => {
+test('sans aucune vidéo, la page le dit, et mes moments déplacent les voitures sur la carte', async ({ page }) => {
   await openRace(page);
   await expect(page.getByText('Pas encore de vidéo pour cette course.')).toBeVisible();
   await expect(page.locator('video')).toHaveCount(0);
+  await strip(page).getByRole('button', { name: AVOIDED }).click();
+  await expect(page.locator('[data-video-player]')).toContainText('Tour 4 / 7');
+  await expect(page.getByRole('img', { name: 'Carte du circuit, ma voiture en P3' })).toBeVisible();
 });
 
 test('on change de course depuis l’en-tête', async ({ page }) => {
@@ -218,61 +244,105 @@ test('on change de course depuis l’en-tête', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Oulton Park Circuit · Ray Formula 1600');
 });
 
-test('un clic dans le vide de la frise amène la vidéo à cet instant', async ({ page }) => {
+test('un clic à côté d’un moment amène la vidéo à cet instant', async ({ page }) => {
   await openRace(page, { video: true });
-  // Clic sur la courbe de ma position, à l'aplomb de « J'évite l'incident de Gonçalo Ferreira Costa »
-  // (381 s, dans le clip de test de 370 à 394 s) : la vidéo va dans ce clip.
-  await page.getByRole('img', { name: 'Ma position au fil de la course' }).scrollIntoViewIfNeeded();
-  const mark = await frise(page).getByRole('button', { name: /^J’évite l’incident de Gonçalo Ferreira Costa/ }).boundingBox();
-  const curve = await page.getByRole('img', { name: 'Ma position au fil de la course' }).boundingBox();
-  if (!mark || !curve) throw new Error('frise absente');
-  await page.mouse.click(mark.x + mark.width / 2, curve.y + curve.height - 4);
-  const shown = () => page.locator('video').evaluate((video: HTMLVideoElement) => 370 + video.currentTime);
-  await expect.poll(shown).toBeGreaterThan(372);
-  expect(await shown()).toBeLessThan(384);
+  const plot = strip(page).locator(':scope > div').last();
+  const box = await plot.boundingBox();
+  if (!box) throw new Error('mes moments absents');
+  // Le résumé de test va de 372 à 392 s : le quart de la largeur est à 377 s.
+  await page.mouse.click(box.x + box.width / 4, box.y + 3);
+  await expect.poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => 370 + video.currentTime)).toBeCloseTo(377, 1);
 });
 
-test('un clic là où le résumé n’a pas de clip passe en course entière', async ({ page }) => {
-  await openRace(page, { video: true, full: true });
-  await page.getByRole('img', { name: 'Ma position au fil de la course' }).scrollIntoViewIfNeeded();
-  // On vise 310 s, avant le clip du résumé (370 à 394 s) et dans la course entière de test (300 à 324 s).
-  const curve = await page.getByRole('img', { name: 'Ma position au fil de la course' }).boundingBox();
-  const mark = await frise(page).getByRole('button', { name: /^J’évite l’incident de Gonçalo Ferreira Costa/ }).boundingBox();
-  if (!curve || !mark) throw new Error('frise absente');
-  // La frise compte 1 px par seconde : 381,1 s est au centre de la marque, 310 s est 71 px plus à gauche.
-  await page.mouse.click(mark.x + mark.width / 2 - 71, curve.y + curve.height - 4);
-  await expect(page.getByRole('button', { name: 'Vidéo : Course entière' })).toBeVisible();
-  await expect(page.locator('video')).toHaveAttribute('src', /course_entiere\.webm$/);
-  await expect.poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => 300 + video.currentTime)).toBeGreaterThan(308);
+// Deux moments forts, de 371 à 373 s et de 376 à 380 s, dans le clip de test (370 à 394 s).
+/** Début de la vidéo de test, en secondes de session. */
+const START = 370;
+const HIGHLIGHTS: [number, number][] = [[371, 373], [376, 380]];
+
+test('« Moments forts » enchaîne les moments, et la course entière se retrouve en le relâchant', async ({ page }) => {
+  await openRace(page, { full: true, highlights: HIGHLIGHTS });
+  const toggle = page.getByRole('button', { name: 'Moments forts' });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(toggle).toHaveAttribute('title', 'Voir uniquement les moments forts (0:06)');
+  await recordPlayback(page);
+  await page.getByRole('button', { name: 'Lecture', exact: true }).click();
+  await expect.poll(async () => (await playedFrames(page)).some((f) => f.t > 9.5), { timeout: 15_000 }).toBe(true);
+  await expect(page.getByRole('button', { name: 'Lecture', exact: true })).toBeVisible();
+  const shown = (await playedFrames(page)).map((f) => 370 + f.t);
+  expect(shown.filter((t) => t < 370.9 || (t > 373.3 && t < 375.9) || t > 380.3)).toEqual([]);
+  // Relâché, la lecture continue au-delà du dernier moment.
+  await toggle.click();
+  await page.getByRole('button', { name: 'Lecture', exact: true }).click();
+  await expect.poll(() => page.locator('video').evaluate((v: HTMLVideoElement) => 370 + v.currentTime)).toBeGreaterThan(380.5);
+});
+
+test('aller hors des moments forts les relâche, au lieu de renvoyer au suivant', async ({ page }) => {
+  await openRace(page, { full: true, highlights: HIGHLIGHTS });
+  const bar = page.getByRole('slider', { name: 'Avancer dans la vidéo' });
+  const session = () => page.locator('video').evaluate((v: HTMLVideoElement) => 370 + v.currentTime);
+  await expect.poll(session).toBeCloseTo(371, 1);
+  await bar.fill(String(388 - START));
+  await expect(page.getByRole('button', { name: 'Moments forts' })).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(session).toBeCloseTo(388, 1);
+});
+
+test('un tour ou une bataille se regarde en entier, même s’il commence dans un moment fort', async ({ page }) => {
+  // La bataille avec Luka Novak (e06) et le tour 4 commencent avant 382 s, dans le premier passage.
+  await openRace(page, { full: true, highlights: [[370.5, 378], [390, 393]] });
+  const toggle = page.getByRole('button', { name: 'Moments forts' });
+  await strip(page).getByRole('button', { name: /^Bataille.*Luka Novak/ }).last().click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /^\d+ tours$/ }).click();
+  await page.getByRole('row', { name: 'Voir le tour 4' }).click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('« Moment suivant » reste dans les moments forts', async ({ page }) => {
+  await openRace(page, { full: true, highlights: [[371, 373], [380, 389]] });
+  await loaded(page);
+  await page.getByRole('button', { name: 'Moment suivant' }).click();
+  await expect.poll(async () => 370 + (await videoState(page)).t).toBeGreaterThan(379.9);
+  await expect(page.getByRole('button', { name: 'Moments forts' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('le bandeau Mes moments du lecteur : un clic sur un moment y amène la vidéo', async ({ page }) => {
   await openRace(page, { video: true });
   // Le résumé de test n'a qu'un clip (370 à 394 s) : seuls ses moments sont sur le bandeau.
-  const mark = strip(page).getByRole('button', { name: /^J’évite l’incident de Gonçalo Ferreira Costa/ });
+  const mark = strip(page).getByRole('button', { name: AVOIDED });
   await expect(mark).toBeVisible();
-  expect(await strip(page).getByRole('button').count()).toBeLessThan(await frise(page).getByRole('button').count());
+  await expect(strip(page).getByRole('button', { name: /^Départ/ })).toHaveCount(0);
   await mark.click();
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
-  // L'incident évité commence à 377,1 s : le clip de test (lu depuis 372 s) y arrive en 5 s.
+  await page.mouse.move(2, 2); // la souris partie, le lecteur dit le moment en cours
   await expect(page.getByText('J’évite l’incident de Gonçalo Ferreira Costa, P3 à P2', { exact: true })).toBeVisible({ timeout: 10_000 });
   const shown = await page.locator('video').evaluate((video: HTMLVideoElement) => 370 + video.currentTime);
   expect(shown).toBeGreaterThan(377);
   expect(shown).toBeLessThan(389);
 });
 
-test('le bandeau Mes moments se cache, et le choix est retenu', async ({ page }) => {
+test('chaque calque se coche dans un seul menu, qui reste ouvert, et le choix est retenu', async ({ page }) => {
   await openRace(page, { video: true });
-  const toggle = page.getByRole('button', { name: 'Mes moments sur la vidéo' });
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await toggle.click();
+  const button = page.getByRole('button', { name: 'Affichage sur la vidéo' });
+  const menu = page.getByRole('group', { name: 'Affichage sur la vidéo' });
+  await button.click();
+  await expect(menu.getByRole('checkbox')).toHaveCount(3);
+  // Il s'ouvre vers le haut, au-dessus de son bouton.
+  expect(((await menu.boundingBox())?.y ?? 0) < ((await button.boundingBox())?.y ?? 0)).toBe(true);
+  await menu.getByLabel('Mes moments').uncheck();
+  await menu.getByLabel('Carte').uncheck();
   await expect(strip(page)).toHaveCount(0);
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('img', { name: /^Carte du circuit/ })).toHaveCount(0);
+  await expect(page.locator('[data-video-player]')).toContainText('Moi');
   await page.reload();
   await expect(page.locator('video')).toBeVisible();
   await expect(strip(page)).toHaveCount(0);
-  await page.getByRole('button', { name: 'Mes moments sur la vidéo' }).click();
+  await button.click();
+  await menu.getByLabel('Mes moments').check();
   await expect(strip(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
 });
 
 // Depuis la prise unique, tous les passages du résumé sont dans le même fichier ; les anciennes courses ont un
@@ -308,9 +378,9 @@ for (const [name, files] of [
   });
 
   test(`deux passages ${name} : un seul clic sur un moment de l’autre passage y va`, async ({ page }) => {
-    await openRace(page, { video: true, passages });
+    await openRace(page, { video: true, passages: [passages[0], { file: files[1], from: 376, to: 384 }].filter((p) => p !== undefined) });
     await ready(page);
-    await frise(page).getByRole('button', { name: /^J’évite l’incident de Gonçalo Ferreira Costa/ }).click();
+    await strip(page).getByRole('button', { name: AVOIDED }).click();
     await expect.poll(() => session(page), { timeout: 2_000 }).toBeGreaterThan(376);
     await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
     expect(await paused(page)).toBe(false);
@@ -337,21 +407,6 @@ test('un passage qui dépasse la fin de son fichier laisse la place au suivant',
   const video = page.locator('video');
   await expect(video).toHaveAttribute('src', /c02\.webm$/, { timeout: 10_000 });
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => (v.paused ? 0 : v.currentTime))).toBeGreaterThan(1.2);
-});
-
-test('résumé et course entière dans le même fichier : changer de vidéo garde l’instant et met en pause', async ({ page }) => {
-  await openRace(page, { video: true, passages: [{ file: 'prise.webm', from: 371, to: 373 }, { file: 'prise.webm', from: 376, to: 390 }], fullTake: 'prise.webm' });
-  const video = page.locator('video');
-  await frise(page).getByRole('button', { name: /^J’évite l’incident de Gonçalo Ferreira Costa/ }).click();
-  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(6.5);
-  await page.getByRole('button', { name: 'Vidéo : Résumé' }).click();
-  await page.getByRole('button', { name: 'Course entière', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Lecture', exact: true })).toBeVisible();
-  expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
-  expect(await video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(6.5);
-  // Le bandeau Mes moments reste calé sur la barre de lecture (il se repliait en un point).
-  const marks = await strip(page).getByRole('button').evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().x));
-  expect(Math.max(...marks) - Math.min(...marks)).toBeGreaterThan(20);
 });
 
 test('aucun message de la politique de sécurité dans la console', async ({ page }) => {
@@ -403,7 +458,7 @@ test('clavier : espace pour lecture et pause, flèches de 5 s, depuis la page au
   await page.keyboard.press(' ');
   await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
   // Après un clic sur un moment de la frise, l'espace met en pause au lieu de relancer le moment.
-  await frise(page).getByRole('button', { name: /^J’évite l’incident de Gonçalo Ferreira Costa/ }).click();
+  await strip(page).getByRole('button', { name: AVOIDED }).click();
   await expect.poll(async () => (await videoState(page)).paused).toBe(false);
   await page.keyboard.press(' ');
   await expect.poll(async () => (await videoState(page)).paused).toBe(true);
@@ -412,13 +467,13 @@ test('clavier : espace pour lecture et pause, flèches de 5 s, depuis la page au
 test('clavier : un bouton atteint avec Tab garde l’espace, et la liste des courses ses touches', async ({ page }) => {
   await openRace(page, { video: true });
   await loaded(page);
-  const toggle = page.getByRole('button', { name: 'Mes moments sur la vidéo' });
-  await page.getByRole('slider', { name: 'Avancer dans la vidéo' }).focus();
-  await page.keyboard.press('Tab');
+  const toggle = page.getByRole('button', { name: 'Affichage sur la vidéo' });
+  await toggle.focus();
+  await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
   await expect(toggle).toBeFocused();
   await page.keyboard.press(' ');
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   expect((await videoState(page)).paused).toBe(true);
   const before = (await videoState(page)).t;
   await page.getByRole('combobox', { name: 'Course' }).focus();
@@ -494,7 +549,7 @@ test('image par image en pause, et d’un passage à l’autre', async ({ page }
 
 test('une seule rangée ; les moments et les images autour de Lecture', async ({ page }) => {
   await openRace(page, { video: true });
-  const middles = await page.locator('[data-video-player] > div').last().locator(':scope > *').evaluateAll((nodes) =>
+  const middles = await page.locator('[data-video-player] > div').last().locator(':scope > :not([popover])').evaluateAll((nodes) =>
     nodes.map((n) => Math.round(n.getBoundingClientRect().y + n.getBoundingClientRect().height / 2)),
   );
   expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(2);

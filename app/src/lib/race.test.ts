@@ -3,10 +3,8 @@ import {
   assignLanes,
   carProgressAt,
   formatPlaces,
-  groupLabel,
   groupMarks,
   happensInLap,
-  lapNote,
   lapSpan,
   mainMistake,
   mapPointAt,
@@ -174,13 +172,6 @@ describe('frise', () => {
   });
 });
 
-describe('groupes de la frise', () => {
-  it('nomme un groupe de marques réunies', () => {
-    expect(groupLabel('overtaken', 4)).toBe('4 pilotes me dépassent');
-    expect(groupLabel('overtake', 2)).toBe('Je dépasse 2 pilotes');
-  });
-});
-
 describe('tableau des tours', () => {
   it('écrit les places gagnées et perdues avec leur signe', () => {
     expect(formatPlaces(1)).toBe('+1');
@@ -188,48 +179,16 @@ describe('tableau des tours', () => {
     expect(formatPlaces(0)).toBe('');
   });
 
-  it('choisit le fait marquant de chaque tour', () => {
-    const inLap3 = (over: Partial<RaceMoment>) => moment({ lap: 3, ...over });
-    const moments = [moment({ start_s: 160, peak_s: 168 }), inLap3({ id: 'e02', kind: 'overtaken', start_s: 300, peak_s: 308, opponent: 'Jan' }),
-      inLap3({ id: 'e03', kind: 'overtaken', start_s: 301, peak_s: 309, opponent: 'Mark' })];
-    expect(lapNote(lap(2, 150, 255), moments)).toBe('Je dépasse Søren Holm');
-    expect(lapNote(lap(3, 255, 360), moments)).toBe('2 pilotes me dépassent');
-    // Les pilotes qui me passent pendant mon erreur en sont la conséquence (part_of, d'events.json) :
-    // comptés dans ses places perdues, de la place avant à la place après.
-    const spin = inLap3({ id: 'e04', kind: 'off_track', start_s: 299, end_s: 320, peak_s: 300, opponent: null, position_before: 2, position_after: 4 });
-    const during = moments.map((m) => (m.id === 'e01' ? m : { ...m, part_of: 'e04' }));
-    expect(lapNote(lap(3, 255, 360), [...during, spin])).toBe('Sortie de piste, je perds 2 places');
-    expect(lapNote(lap(3, 255, 360), [...during, spin, inLap3({ id: 'e05', start_s: 330, peak_s: 338 })])).toBe(
-      'Sortie de piste, je perds 2 places, je dépasse 1 pilote',
-    );
-    const slow = inLap3({ id: 'e07', kind: 'incident', start_s: 299, end_s: 302, peak_s: 300, opponent: null, position_before: 2, position_after: 2 });
-    expect(lapNote(lap(3, 255, 360), [...moments, slow])).toBe('Incident, 2 pilotes me dépassent');
-    const pass = inLap3({ start_s: 300, peak_s: 308 });
-    const both = [pass, inLap3({ id: 'e05', kind: 'overtaken', start_s: 310, peak_s: 318, opponent: 'Mark' })];
-    expect(lapNote(lap(3, 255, 360), both)).toBe('Je dépasse 1 pilote, 1 me dépasse');
-    const contact = inLap3({ id: 'e06', kind: 'incident', start_s: 299, end_s: 304, peak_s: 300, opponent: 'Matteo Conti', tags: ['probable_contact'], position_before: 3, position_after: 3 });
-    expect(lapNote(lap(3, 255, 360), [contact])).toBe('Contact avec Matteo Conti');
-    expect(lapNote(lap(3, 255, 360), [contact, pass])).toBe('Contact, je dépasse 1 pilote');
-    // L'incident évité dit la place qu'il me fait gagner ; une voiture en perdition passée sans réaction est nommée.
-    const avoid = inLap3({ id: 'e08', kind: 'avoidance', start_s: 300, peak_s: 304, opponent: 'Gonçalo' });
-    expect(lapNote(lap(3, 255, 360), [avoid, { ...pass, part_of: 'e08', counted: false, my_reaction: 'reaction' }])).toBe('J’évite l’incident de Gonçalo');
-    expect(lapNote(lap(3, 255, 360), [{ ...avoid, position_before: null, position_after: null }])).toBe('J’évite l’incident de Gonçalo');
-    expect(lapNote(lap(3, 255, 360), [inLap3({ start_s: 300, counted: false, my_reaction: 'none' })])).toBe('Je passe Søren Holm, en difficulté');
-    expect(lapNote(lap(4, 360, 465, { best: true }), moments)).toBe('Meilleur tour');
-    expect(lapNote(lap(1, 40, 150), [])).toBe('Départ');
-    expect(lapNote(lap(1, 40, 150), [moment({ lap: 1, start_s: 60 })])).toBe('Départ, je dépasse Søren Holm');
-  });
-
   it('nomme la faute la plus grave du tour, dans le tour qu’events.json lui donne', () => {
     const off = moment({ id: 'e10', kind: 'off_track', lap: 4, start_s: 361, peak_s: 367, opponent: null, position_before: 2, position_after: 2, time_lost_s: 0.1 });
     const contact = { ...off, id: 'e11', kind: 'incident', start_s: 400, peak_s: 406, tags: ['probable_contact'], opponent: 'Matteo Conti', position_after: 4, time_lost_s: 4.9 };
-    expect(lapNote(lap(4, 360, 465), [off, contact])).toBe('Contact avec Matteo Conti, je perds 2 places');
+    expect(mainMistake(lap(4, 360, 465), [off, contact])?.id).toBe('e11');
     // À gravité égale, celle qui coûte le plus de temps.
     expect(mainMistake(lap(4, 360, 465), [off, { ...off, id: 'e12', time_lost_s: 2 }])?.id).toBe('e12');
     // Sa fenêtre s'ouvre avant la ligne, dans le tour d'avant : elle reste au tour 4.
     const early = { ...contact, start_s: 356, peak_s: 362 };
-    expect(lapNote(lap(3, 255, 360), [early])).toBe('');
-    expect(lapNote(lap(4, 360, 465), [early])).toContain('Contact');
+    expect(happensInLap(lap(3, 255, 360), early)).toBe(false);
+    expect(happensInLap(lap(4, 360, 465), early)).toBe(true);
     expect(happensInLap(lap(4, 360, 465), { ...early, lap: null })).toBe(true);
   });
 });

@@ -43,6 +43,7 @@
 
   /* Vidéo et carte du circuit */
   --color-video-panel: rgba(10, 12, 16, 0.78); /* encadré posé sur la vidéo */
+  --color-video-layer: rgba(10, 12, 16, 0.62); /* calque plus grand (carte, moments) : la course se devine derrière */
   --color-track: #354150; /* bitume de la carte */
   --color-track-alt: #687a90; /* un secteur sur deux, sur la carte */
   --color-battle: #3a434f; /* barre d'une bataille dans la frise */

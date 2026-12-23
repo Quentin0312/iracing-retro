@@ -1,106 +1,35 @@
-// Page « Une course », haut de page validé avec Quentin le 20/12 (spec de l'appli, section Une course) :
-// la vidéo (Résumé par défaut, Course entière), la position sur le circuit, ma position tour par
-// tour et la frise « Mes moments ». Tout se cale sur l'instant montré par la vidéo.
-// Bas de page validé le 20/12 : « Mes tours sur cette course » (le tableau, puis côte à côte la
-// régularité et mes virages face aux pilotes de mon niveau) et « Face aux autres pilotes de la
-// course » (mon chrono face au vainqueur, tour par tour, avec le contexte de chaque tour).
+// Page « Une course » : l'en-tête en icônes, puis le lecteur, au centre, avec la carte, mes moments et ma place
+// dans l'image (demande de Quentin du 22/12). Dessous, l'analyse : la régularité, mes virages face aux pilotes
+// de mon niveau, et mon chrono face au vainqueur, tour par tour, avec le contexte de chaque tour. Le tableau de
+// mes tours s'ouvre à la demande, depuis l'en-tête.
 import { useEffect, useMemo, useState } from 'react';
 import {
   Button,
   Card,
   Chart,
-  Columns,
-  Grid,
-  DataTable,
   EmptyState,
+  Grid,
   LapSpread,
-  LapTimeText,
   Legend,
-  MomentsTimeline,
   PageHeader,
-  PlacesText,
   Section,
-  Stat,
-  StatRow,
   Select,
   Stack,
+  Stat,
+  StatRow,
   TrackMap,
-  VideoMenu,
-  VideoOverlay,
-  VideoPlayer,
-  Weather,
-  type Column,
   type LegendItem,
-  type TimelineItem,
 } from '@/components';
 import type { IndexDoc, RaceViewDoc } from '@/formats/generated';
-import { mediaUrl, useRace, useRaces } from '@/lib/api';
-import {
-  formatDateTime,
-  formatGap,
-  formatLapTime,
-  formatNumber,
-  formatPosition,
-  formatSeconds,
-  formatSectorTime,
-  gapTone,
-} from '@/lib/format';
+import { useRace, useRaces } from '@/lib/api';
 import { cornerHeading, cornerName } from '@/lib/corners';
-import type { VideoSegment } from '@/lib/player/playlist';
+import { formatDateTime, formatGap, formatLapTime, formatNumber, formatSeconds, gapTone } from '@/lib/format';
 import type { VideoSeek } from '@/lib/player/usePlayback';
+import { MISTAKE_LEGEND_LABEL, PASSED_LEGEND_LABEL } from '@/lib/race';
 import { cornerTone, exclusionReason, SAME_GAP_S, STEADY_BAND_S, steadyLaps, winnerComparison } from '@/lib/raceLaps';
-import {
-  carProgressAt,
-  groupLabel,
-  lapNote,
-  lapSpan,
-  MISTAKE_LEGEND_LABEL,
-  PASSED_LEGEND_LABEL,
-  placesLost,
-  standaloneMoments,
-  mistakeLabel,
-  steadyPositions,
-  mergeSpans,
-  momentKind,
-  momentLabel,
-  otherLabel,
-  raceStateAt,
-  type MomentKind,
-  type RaceLap,
-  type RaceMoment,
-} from '@/lib/race';
-
-type VideoMode = 'summary' | 'full';
-
-const WEATHER_INFO =
-  'Températures : moyenne pendant la course (pour l’air, à défaut la valeur annoncée). Vent : celui qu’iRacing annonce pour la course ; les flèches sur la carte montrent où il va.';
-
-const VIDEO_MODES = [
-  { id: 'summary', label: 'Résumé' },
-  { id: 'full', label: 'Course entière' },
-] as const;
-
-const KIND_LEGEND: Record<MomentKind, LegendItem> = {
-  overtake: { label: 'je dépasse', marker: 'up', tone: 'gain' },
-  passed: { label: PASSED_LEGEND_LABEL, marker: 'up', tone: 'muted' },
-  overtaken: { label: 'je suis dépassé', marker: 'down', tone: 'loss' },
-  mistake: { label: MISTAKE_LEGEND_LABEL, marker: 'diamond', tone: 'incident' },
-  start: { label: 'départ, arrivée', marker: 'square', tone: 'neutral' },
-  finish: { label: 'départ, arrivée', marker: 'square', tone: 'neutral' },
-  battle: { label: 'bataille', marker: 'bar', tone: 'neutral' },
-  other: { label: 'autre moment', marker: 'diamond', tone: 'muted' },
-};
-
-const MAP_LEGEND: readonly LegendItem[] = [
-  { label: 'moi', marker: 'circle', tone: 'me' },
-  { label: 'autres voitures', marker: 'dot', tone: 'muted' },
-  { label: 'ligne d’arrivée', marker: 'line', tone: 'neutral' },
-];
-
-const LAPS_LEGEND: readonly LegendItem[] = [
-  { label: 'meilleur tour', marker: 'square', tone: 'best-lap' },
-  { label: 'meilleur secteur', marker: 'square', tone: 'best-sector' },
-];
+import { LapsDialog } from './race/LapsDialog';
+import { RaceFacts } from './race/RaceFacts';
+import { RacePlayer } from './race/RacePlayer';
 
 const STEADY_LEGEND: readonly LegendItem[] = [
   { label: 'tour propre', marker: 'circle', tone: 'neutral' },
@@ -191,29 +120,6 @@ export function RacePage({ raceId, onOpenRace, onBack, onShown }: RacePageProps)
   return <RaceView key={race.data.id} race={race.data} races={races.data} onOpenRace={onOpenRace} onBack={onBack} />;
 }
 
-function segmentsOf(race: RaceViewDoc, mode: VideoMode): VideoSegment[] {
-  if (mode === 'summary') {
-    return race.videos.summary.map((clip) => ({
-      src: mediaUrl(clip.path),
-      videoStart: clip.video_start_s,
-      from: clip.start_s,
-      to: clip.end_s,
-    }));
-  }
-  return race.videos.full.map((part) => ({
-    src: mediaUrl(part.path),
-    videoStart: part.video_start_s,
-    from: part.video_start_s,
-    to: part.video_end_s ?? race.race.end_s ?? part.video_start_s + 3600,
-  }));
-}
-
-/** Le moment en cours à l'instant t : une action plutôt qu'une bataille, qui dure plus longtemps. */
-function momentAt(moments: readonly RaceMoment[], t: number): RaceMoment | null {
-  const current = moments.filter((m) => m.start_s != null && m.end_s != null && t >= m.start_s && t <= m.end_s);
-  return current.find((m) => momentKind(m) !== 'battle') ?? current[0] ?? null;
-}
-
 function RaceView({
   race,
   races,
@@ -225,173 +131,28 @@ function RaceView({
   onOpenRace: (id: string) => void;
   onBack: () => void;
 }) {
-  const summary = useMemo(() => segmentsOf(race, 'summary'), [race]);
-  const full = useMemo(() => segmentsOf(race, 'full'), [race]);
-  const [mode, setMode] = useState<VideoMode>(summary.length > 0 || full.length === 0 ? 'summary' : 'full');
-  const segments = mode === 'summary' ? summary : full;
-  const raceStart = race.race.start_s ?? 0;
-  const [now, setNow] = useState<number>(segments[0]?.from ?? raceStart);
-  const [seek, setSeek] = useState<VideoSeek | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
-  // Tant que rien n'a été lancé, pas de repère de l'instant de la vidéo sur la frise ni le graphique.
-  const [engaged, setEngaged] = useState(false);
-
-  const laps = race.laps;
-  const lapsTotal = race.laps_total ?? laps.length;
+  const { laps } = race;
   const bestLap = laps.find((lap) => lap.best);
-  const state = raceStateAt(race.timeline, now);
-  const shownMoments = useMemo(() => standaloneMoments(race.moments), [race.moments]);
-  const current = momentAt(shownMoments, now);
+  const [lapsOpen, setLapsOpen] = useState(false);
+  const [seek, setSeek] = useState<VideoSeek | null>(null);
 
-  const items: TimelineItem[] = useMemo(() => {
-    // Les pilotes qui me passent pendant mon erreur en sont la conséquence : comptés dans l'erreur.
-    const all = shownMoments
-      .filter((m) => m.start_s != null && m.end_s != null)
-      .map((m) => {
-        const start = m.start_s ?? 0;
-        const end = m.end_s ?? start;
-        const kind = momentKind(m);
-        const span = lapSpan(start, kind === 'battle' ? end : start, laps);
-        return {
-          id: m.id,
-          kind,
-          type: m.kind,
-          at: m.peak_s ?? start,
-          start,
-          end,
-          label: (() => {
-            const text = kind === 'mistake' ? mistakeLabel(m, placesLost(m)) : momentLabel(m);
-            return span ? `${text}, ${span}` : text;
-          })(),
-          ...(m.opponent ? { opponent: m.opponent } : {}),
-        };
-      });
-    // Les batailles proches contre un même pilote n'en font qu'une, comme dans la maquette.
-    const battles = mergeSpans(
-      all.filter((i) => i.kind === 'battle'),
-      (i) => i.opponent ?? '',
-    ).map(({ first, start, end }) => {
-      const span = lapSpan(start, end, laps);
-      const label = `Bataille avec ${first.opponent ?? 'un pilote'}`;
-      return { ...first, start, end, label: span ? `${label}, ${span}` : label };
-    });
-    return [...all.filter((i) => i.kind !== 'battle'), ...battles];
-  }, [shownMoments, laps]);
-  const legend = useMemo(() => {
-    const seen = new Map<string, LegendItem>();
-    const others = new Set<string>();
-    for (const item of items) {
-      if (item.kind === 'other') others.add(otherLabel(item.type ?? ''));
-      else seen.set(KIND_LEGEND[item.kind].label, KIND_LEGEND[item.kind]);
-    }
-    const order = ['je dépasse', PASSED_LEGEND_LABEL, 'je suis dépassé', KIND_LEGEND.mistake.label, 'départ, arrivée', 'bataille'];
-    const main = [...seen.values()].sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label));
-    // Les moments rares (incident évité, sortie des stands) disent ce qu'ils sont.
-    return others.size > 0 ? [...main, { ...KIND_LEGEND.other, label: [...others].join(', ') }] : main;
-  }, [items]);
-  const range: [number, number] = useMemo(() => {
-    const first = Math.min(raceStart, ...items.map((i) => i.start));
-    return [first - 5, race.race.end_s ?? raceStart + 60];
-  }, [items, raceStart, race.race.end_s]);
-  const ticks = useMemo(
-    () => [
-      ...laps.filter((l) => l.start_s != null).map((l) => ({ at: l.start_s ?? 0, label: l.n === 1 ? 'Départ' : `Tour ${l.n}` })),
-      ...(race.race.checkered_s != null ? [{ at: race.race.checkered_s, label: 'Arrivée' }] : []),
-    ],
-    [laps, race.race.checkered_s],
-  );
-
-  const onSelect = (item: TimelineItem) => {
-    setSelected(item.id);
-    setEngaged(true);
-    // On démarre une seconde avant le moment, pour le voir arriver. Un moment que le résumé ne
-    // montre pas (la frise les montre tous) se voit dans la course entière, comme un clic dans le vide.
-    const t = item.start - 1;
-    if (mode === 'summary' && !summary.some((s) => item.at >= s.from && item.at < s.to) && full.length > 0) setMode('full');
-    setNow(t);
-    setSeek((previous) => ({ t, key: (previous?.key ?? 0) + 1 }));
-  };
-
-  // Clic dans le vide de la frise : la vidéo va à cet instant. Si le résumé n'a pas de clip à cet
-  // instant, on passe à la course entière (accepté par Quentin le 20/12).
-  const onPickTime = (t: number) => {
-    setSelected(null);
-    setEngaged(true);
-    if (mode === 'summary' && !summary.some((s) => t >= s.from && t < s.to) && full.length > 0) setMode('full');
-    setNow(t);
-    setSeek((previous) => ({ t, key: (previous?.key ?? 0) + 1 }));
-  };
-
-  const name = (car: number | null) => (car === null ? null : (race.drivers[String(car)] ?? null));
-  // Comme à la télé : la voiture devant, moi, la voiture derrière, chacune avec son écart au chrono.
-  const myPos = state?.position ?? null;
-  const tower = {
-    ahead:
-      myPos !== null && myPos > 1 && state?.ahead != null
-        ? { position: formatPosition(myPos - 1), name: name(state.ahead) ?? '?', gap: state.gapAhead != null ? formatSeconds(state.gapAhead) : '' }
-        : null,
-    me: myPos !== null ? { position: formatPosition(myPos), name: 'Moi' } : null,
-    behind:
-      myPos !== null && state?.behind != null
-        ? { position: formatPosition(myPos + 1), name: name(state.behind) ?? '?', gap: state.gapBehind != null ? formatSeconds(state.gapBehind) : '' }
-        : null,
-  };
-
-  const cars = Object.keys(race.timeline.cars).flatMap((car) => {
-    const progress = carProgressAt(race.timeline, car, now);
-    if (progress === null) return [];
-    const isMe = car === String(race.me);
-    return [{ id: car, progress, me: isMe, name: isMe ? 'Moi' : (race.drivers[car] ?? `Voiture ${car}`) }];
-  });
-
-  // Ma place à chaque seconde, sur l'axe de la frise : elle change au moment même du dépassement.
-  const positionTrack = useMemo(
-    () => ({
-      start: race.timeline.start_s ?? raceStart,
-      step: race.timeline.step_s,
-      values: steadyPositions(race.timeline.position),
-      total: race.starters ?? Math.max(0, ...race.timeline.position.map((p) => p ?? 0)),
-    }),
-    [race.timeline, race.starters, raceStart],
-  );
-  const lapAt = (t: number) => {
-    const lap = laps.find((l) => l.start_s != null && l.end_s != null && t >= l.start_s && t < l.end_s);
-    return lap ? `tour ${lap.n}` : t < raceStart ? 'avant le départ' : 'après l’arrivée';
-  };
-  const currentLap = state?.lap != null && now >= raceStart ? Math.min(state.lap, laps.at(-1)?.n ?? state.lap) : null;
-  const groupName = (group: readonly TimelineItem[]) => {
-    const first = group[0];
-    if (!first) return '';
-    const span = lapSpan(first.start, group.at(-1)?.start ?? first.start, laps);
-    return span ? `${groupLabel(first.kind, group.length)}, ${span}` : groupLabel(first.kind, group.length);
-  };
-
-  const sectorCount = Math.max(0, ...laps.map((l) => l.sectors_s.length));
-  const lapColumns: Column<RaceLap>[] = [
-    { id: 'n', header: 'Tour', numeric: true, cell: (lap) => formatNumber(lap.n) },
-    {
-      id: 'time',
-      header: 'Temps',
-      numeric: true,
-      cell: (lap) => <LapTimeText value={formatLapTime(lap.time_s)} highlight={lap.best ? 'best-lap' : undefined} />,
-    },
-    ...Array.from({ length: sectorCount }, (_, k): Column<RaceLap> => ({
-      id: `s${k + 1}`,
-      header: `S${k + 1}`,
-      numeric: true,
-      cell: (lap) => (
-        <LapTimeText value={formatSectorTime(lap.sectors_s[k])} highlight={lap.best_sectors[k] ? 'best-sector' : undefined} />
+  const corners = useMemo(
+    () =>
+      race.corners.flatMap((c) =>
+        c.apex_pct == null || c.gap_s == null
+          ? []
+          : [
+              {
+                id: c.id,
+                progress: c.apex_pct,
+                value: formatGap(c.gap_s),
+                tone: cornerTone(c.gap_s),
+                description: `${cornerHeading(c.id, c.name)} : ${formatGap(c.gap_s)} par tour face aux pilotes de mon niveau`,
+              },
+            ],
       ),
-    })),
-    {
-      id: 'places',
-      header: 'Places',
-      info: 'Places gagnées ou perdues pendant le tour (au premier tour : par rapport à la grille de départ).',
-      numeric: true,
-      cell: (lap) => <PlacesText places={lap.places} />,
-    },
-    { id: 'note', header: 'Note', wrap: true, cell: (lap) => lapNote(lap, race.moments) },
-  ];
+    [race.corners],
+  );
 
   // Bas de page : régularité sur mes tours, virages face aux pilotes de mon niveau, vainqueur.
   // Régularité : tous mes tours chronométrés hors départ et stand ; les tours propres font la moyenne.
@@ -401,6 +162,7 @@ function RaceView({
   const steadyBest = steadyTimes.length > 0 ? Math.min(...steadyTimes) : null;
   const steadyWorst = steadyTimes.length > 0 ? Math.max(...steadyTimes) : null;
   const steadyMean = steadyTimes.length > 0 ? steadyTimes.reduce((a, v) => a + v, 0) / steadyTimes.length : null;
+  const sectorCount = Math.max(0, ...laps.map((l) => l.sectors_s.length));
   const bestSectors = Array.from({ length: sectorCount }, (_, k) =>
     laps.find((lap) => lap.best_sectors[k])?.sectors_s[k] ?? null,
   );
@@ -417,8 +179,6 @@ function RaceView({
   const behindBest = bestLap?.time_s != null && race.field.best_lap_s != null ? bestLap.time_s - race.field.best_lap_s : null;
 
   const raceOptions = races.courses.map((c) => ({ id: c.id, label: `${c.circuit ?? c.id}, ${formatDateTime(c.date)}` }));
-  // Une pénalité peut changer la place : celle de la ligne (graphique) et le classement se disent toutes deux.
-  const penalised = race.finish_on_track != null && race.finish != null && race.finish_on_track !== race.finish;
 
   return (
     <Stack>
@@ -427,123 +187,22 @@ function RaceView({
         title={[race.track, race.car].filter(Boolean).join(' · ') || race.id}
         context={formatDateTime(race.date)}
         filters={
-          raceOptions.length > 1 ? <Select label="Course" options={raceOptions} value={race.id} onChange={onOpenRace} /> : undefined
+          raceOptions.length > 1 ? <Select label="Course" hideLabel options={raceOptions} value={race.id} onChange={onOpenRace} /> : undefined
         }
       />
-      <StatRow>
-        <Stat label="Départ" value={formatPosition(race.grid)} />
-        {penalised ? (
-          <Stat
-            label="Arrivée"
-            value={formatPosition(race.finish)}
-            info={`Place au classement officiel, après pénalité : ${formatPosition(race.finish_on_track)} sur la ligne d’arrivée. La courbe de ma position suit la piste.`}
-          />
-        ) : (
-          <Stat label="Arrivée" value={formatPosition(race.finish)} />
-        )}
-        <Stat label="Tours" value={formatNumber(lapsTotal)} />
-        {bestLap?.time_s != null && <Stat label="Mon meilleur tour" value={formatLapTime(bestLap.time_s)} />}
-        {race.starters != null && <Stat label="Partants" value={formatNumber(race.starters)} />}
-        {race.sof != null && <Stat label="Niveau du plateau (SOF)" value={formatNumber(race.sof)} />}
-        {race.incidents != null && <Stat label="Points d’incident" value={formatNumber(race.incidents)} info="Le compteur d’incidents d’iRacing pour ma voiture (1x, 2x, 4x)." />}
-      </StatRow>
-      <Columns
-        main={
-          <>
-            {summary.length === 0 && full.length === 0 ? (
-              <Card title="Vidéo">
-                <EmptyState title="Pas encore de vidéo pour cette course." />
-              </Card>
-            ) : (
-              <VideoPlayer
-                label={mode === 'summary' ? 'Résumé de la course' : 'Course entière'}
-                segments={segments}
-                seek={seek}
-                onTime={setNow}
-                moments={{ items, selected, onSelect, groupLabel: groupName }}
-                onPlayingChange={(playing) => {
-                  if (playing) setEngaged(true);
-                }}
-                empty={mode === 'summary' ? 'Pas de résumé pour cette course.' : 'Pas de vidéo de la course entière.'}
-                controls={
-                  // Le choix n'apparaît que si les deux vidéos existent.
-                  summary.length > 0 && full.length > 0 ? (
-                    <VideoMenu label="Vidéo" options={VIDEO_MODES} value={mode} onChange={setMode} />
-                  ) : undefined
-                }
-                overlay={
-                  <VideoOverlay
-                    ahead={tower.ahead}
-                    me={tower.me}
-                    behind={tower.behind}
-                    lap={currentLap !== null ? { value: `Tour ${currentLap}`, total: formatNumber(lapsTotal) } : null}
-                    moment={current ? (momentKind(current) === 'mistake' ? mistakeLabel(current, placesLost(current)) : momentLabel(current)) : null}
-                  />
-                }
-              />
-            )}
-          </>
-        }
-        aside={
-          <>
-            <Card
-              title="Position sur le circuit"
-              {...(race.weather ? { info: WEATHER_INFO } : {})}
-              action={race.map ? <Legend items={MAP_LEGEND} label="Légende de la carte" /> : undefined}
-            >
-              <Stack>
-                {race.weather && <Weather weather={race.weather} />}
-                {race.map ? (
-                  <TrackMap
-                    points={race.map.points}
-                    sectors={race.map.sectors}
-                    cars={cars}
-                    {...(race.weather?.wind_from_deg != null ? { windFromDeg: race.weather.wind_from_deg } : {})}
-                    label={`Carte du circuit${state?.position != null ? `, ma voiture en ${formatPosition(state.position)}` : ''}`}
-                  />
-                ) : (
-                  <EmptyState title="Le tracé de ce circuit n’a pas pu être dessiné pour cette course." />
-                )}
-              </Stack>
-            </Card>
-          </>
-        }
-      />
-      <Card
-        title="Mes moments"
-        info={
-          summary.length > 0 || full.length > 0
-            ? 'Les moments de ma course, et ma place à chaque instant. Un clic lance la vidéo du moment. Un chiffre à côté d’une marque : plusieurs moments du même genre au même endroit. Le trait blanc suit la vidéo.'
-            : 'Les moments de ma course, et ma place à chaque instant. Un clic place la carte sur le moment. Un chiffre à côté d’une marque : plusieurs moments du même genre au même endroit.'
-        }
-        action={<Legend items={legend} label="Légende de la frise" />}
-      >
-        <MomentsTimeline
-          items={items}
-          ticks={ticks}
-          range={range}
-          now={engaged ? now : null}
-          selected={selected}
-          onSelect={onSelect}
-          groupLabel={groupName}
-          positions={positionTrack}
-          describeTime={lapAt}
-          onPickTime={onPickTime}
+      <RaceFacts race={race} onLaps={() => setLapsOpen(true)} />
+      <RacePlayer race={race} seek={seek} />
+      {lapsOpen && (
+        <LapsDialog
+          race={race}
+          onClose={() => setLapsOpen(false)}
+          onPlay={(lap) => {
+            setLapsOpen(false);
+            setSeek((previous) => ({ t: lap.start_s ?? 0, key: (previous?.key ?? 0) + 1 }));
+          }}
         />
-      </Card>
+      )}
       <Section title="Mes tours sur cette course">
-        <Card
-          title={`Mes ${formatNumber(laps.length)} tours`}
-          level={3}
-          info="Violet : mon meilleur tour. Bleu : mon meilleur temps dans chaque secteur. Ne comptent que les tours propres (sans départ, arrêt au stand, sortie de piste ni incident selon iRacing)."
-          action={<Legend items={LAPS_LEGEND} label="Légende du tableau" />}>
-          <DataTable
-            caption="Mes tours : chrono, secteurs, places gagnées ou perdues"
-            columns={lapColumns}
-            rows={laps}
-            rowKey={(lap) => String(lap.n)}
-          />
-        </Card>
         <Grid columns={2} align="start">
           <Card
             title={`Régularité : mes ${formatNumber(spreadLaps.length)} tours, dont ${formatNumber(steady.length)} propres`}
@@ -588,19 +247,7 @@ function RaceView({
                 <Legend items={CORNERS_LEGEND} label="Légende de la carte des virages" />
                 <TrackMap
                   points={race.map.points}
-                  corners={race.corners.flatMap((c) =>
-                    c.apex_pct == null || c.gap_s == null
-                      ? []
-                      : [
-                          {
-                            id: c.id,
-                            progress: c.apex_pct,
-                            value: formatGap(c.gap_s),
-                            tone: cornerTone(c.gap_s),
-                            description: `${cornerHeading(c.id, c.name)} : ${formatGap(c.gap_s)} par tour face aux pilotes de mon niveau`,
-                          },
-                        ],
-                  )}
+                  corners={corners}
                   label={`Carte des virages, écart par tour face aux pilotes de mon niveau : ${race.corners
                     .map((c) => `${cornerName(c.id, c.name)} ${formatGap(c.gap_s)}`)
                     .join(', ')}`}

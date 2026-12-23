@@ -25,6 +25,8 @@ export interface DataTableProps<Row> {
   rowKey: (row: Row) => string;
   /** Rend chaque ligne cliquable (ouvrir la course, lancer la vidéo du passage). */
   onRowClick?: (row: Row) => void;
+  /** Les lignes qui se cliquent ; toutes par défaut. */
+  canClickRow?: (row: Row) => boolean;
   /** Nom de l'action au clic, pour le clavier et les lecteurs d'écran (« Ouvrir la course »). */
   rowActionLabel?: (row: Row) => string;
   /** Texte affiché quand il n'y a aucune ligne. */
@@ -38,6 +40,7 @@ export function DataTable<Row>({
   rows,
   rowKey,
   onRowClick,
+  canClickRow = () => true,
   rowActionLabel,
   empty = 'Rien à afficher pour l’instant.',
 }: DataTableProps<Row>) {
@@ -62,7 +65,7 @@ export function DataTable<Row>({
           {rows.map((row) => (
             <tr
               key={rowKey(row)}
-              {...(onRowClick
+              {...(onRowClick && canClickRow(row)
                 ? {
                     className: styles.clickable,
                     tabIndex: 0,

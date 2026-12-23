@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   adjacentMoment,
+  clipSegments,
   formatClock,
+  inRanges,
   locatePlaylist,
+  momentsInRanges,
   neighbourFrame,
+  nextRange,
   playlistDuration,
   playlistPosition,
   playlistTime,
   segmentFor,
+  skipInRanges,
   type VideoSegment,
 } from './playlist';
 
@@ -75,5 +80,48 @@ describe('lecteur : image par image et moments voisins', () => {
     expect(go(30, -1)).toBe('b');
     expect(go(23, -1)).toBe('a');
     expect(go(4, -1)).toBeNull();
+  });
+});
+
+describe('uniquement les moments forts', () => {
+  const ranges = [
+    { from: 10, to: 40 },
+    { from: 100, to: 130 },
+  ];
+
+  it('ne garde d’une longue bataille que son passage fort, et oublie les moments sans passage', () => {
+    const battle = { id: 'duel', start: 5, at: 110 };
+    const pass = { id: 'passe', start: 20, at: 25 };
+    const quiet = { id: 'calme', start: 50, at: 60 };
+    // La bataille se lance au début de son passage (une seconde d'avance comprise) : « précédent » sait où elle est.
+    expect(momentsInRanges([battle, pass, quiet], ranges)).toEqual([{ ...battle, start: 101 }, pass]);
+  });
+
+  it('dit si un instant en fait partie, et le passage suivant', () => {
+    expect(inRanges(ranges, 10)).toBe(true);
+    expect(inRanges(ranges, 40)).toBe(false);
+    expect(nextRange(ranges, 40)?.from).toBe(100);
+    expect(nextRange(ranges, 110)).toBeNull();
+  });
+
+  it('recule et avance en ne comptant que les passages', () => {
+    expect(skipInRanges(ranges, 20, 5)).toBe(25);
+    expect(skipInRanges(ranges, 38, 5)).toBe(103);
+    expect(skipInRanges(ranges, 102, -5)).toBe(37);
+    expect(skipInRanges(ranges, 12, -5)).toBe(10);
+    expect(skipInRanges(ranges, 128, 5)).toBeCloseTo(130, 0);
+    expect(skipInRanges(ranges, 128, 5)).toBeLessThan(130);
+  });
+
+  it('coupe les morceaux à ce qui se regarde', () => {
+    const parts = [
+      { src: 'a', videoStart: 0, from: 0, to: 50 },
+      { src: 'b', videoStart: 50, from: 50, to: 100 },
+      { src: 'c', videoStart: 100, from: 100, to: 120 },
+    ];
+    expect(clipSegments(parts, { from: 40, to: 90 }).map((s) => [s.src, s.from, s.to])).toEqual([
+      ['a', 40, 50],
+      ['b', 50, 90],
+    ]);
   });
 });

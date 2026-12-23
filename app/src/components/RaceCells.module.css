@@ -21,3 +21,13 @@
 .places[data-tone='loss'] {
   color: var(--color-loss);
 }
+
+.marks {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.marks > span {
+  display: inline-flex;
+}

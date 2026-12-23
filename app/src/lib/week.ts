@@ -113,7 +113,7 @@ export function mapEvents(doc: SemaineDoc): WeekMapEvents {
 
 /** Ce que dit une erreur de la carte (« Incident, +5,9 s, je perds 4 places, tour 5 »). */
 export function mistakeTitle(mistake: WeekMistake, placesLost: number): string {
-  return withLap(mistakeLabel(mistake, placesLost, false, mistake.time_lost_s), mistake.lap);
+  return withLap(mistakeLabel(mistake, placesLost, mistake.time_lost_s), mistake.lap);
 }
 
 /** Temps d'un chrono de la semaine, de la plus vieille course à la plus récente. */

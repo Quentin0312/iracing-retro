@@ -46,6 +46,8 @@ export interface ChartSeries {
   tone?: SeriesTone;
   points: readonly ChartPoint[];
   bands?: readonly ChartBand[];
+  /** Avec `showValues` : la valeur écrite sur un point se clique (voir la vidéo du tour). `null` : ce point-là, non. */
+  action?: (point: ChartPoint) => { label: string; onClick: () => void } | null;
 }
 
 /**
@@ -235,7 +237,7 @@ export function Chart({
         const tone = item.tone ?? SERIES_TONES[index % SERIES_TONES.length] ?? 'main';
         const inPeriod = x.kind === 'time' ? filterByPeriod(item.points, (p) => p.x, x.period, x.end) : [...item.points];
         const points = inPeriod.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)).sort((a, b) => a.x - b.x);
-        return { id: item.id, name: item.name, tone, points, bands: item.bands ?? [] };
+        return { id: item.id, name: item.name, tone, points, bands: item.bands ?? [], action: item.action };
       }),
     [series, x],
   );
@@ -402,10 +404,35 @@ export function Chart({
         item.points.map((p) => {
           const others = visible.filter((o) => o.id !== item.id).flatMap((o) => o.points.filter((q) => q.x === p.x));
           const above = others.every((q) => q.y <= p.y);
-          return (
-            <text key={`${item.id}:${p.x}`} className={styles.pointValue} data-tone={item.tone} x={px(p.x)} y={py(p.y) + (above ? -(POINT_RADIUS + 6) : POINT_RADIUS + 14)} textAnchor="middle">
+          const key = `${item.id}:${p.x}`;
+          const baseline = py(p.y) + (above ? -(POINT_RADIUS + 6) : POINT_RADIUS + 14);
+          const text = (
+            <text key={key} className={styles.pointValue} data-tone={item.tone} x={px(p.x)} y={baseline} textAnchor="middle">
               {(y.formatPoint ?? y.format)(p.y)}
             </text>
+          );
+          const action = item.action?.(p);
+          if (!action) return text;
+          // La cible couvre la valeur et son point.
+          const [from, to] = above ? [baseline - 14, py(p.y) + 8] : [py(p.y) - 8, baseline + 6];
+          return (
+            <g
+              key={key}
+              className={styles.pointAction}
+              role="button"
+              tabIndex={0}
+              aria-label={action.label}
+              onClick={action.onClick}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' && event.key !== ' ') return;
+                event.preventDefault();
+                action.onClick();
+              }}
+            >
+              <title>{action.label}</title>
+              <rect x={px(p.x) - 32} y={from} width={64} height={to - from} rx={6} />
+              {text}
+            </g>
           );
         }),
       )
@@ -484,7 +511,7 @@ export function Chart({
         onBlur={() => setActiveX(null)}
       >
         {width > 0 && (
-          <svg width={width} height={svgHeight} role="img" aria-labelledby={titleId}>
+          <svg width={width} height={svgHeight} role={visible.some((item) => item.action) ? 'group' : 'img'} aria-labelledby={titleId}>
             {yAxis.ticks.map((tick) => (
               <g key={tick.value}>
                 {hasData && (

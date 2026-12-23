@@ -1,16 +1,38 @@
 .player {
+  /* Largeur gardée de chaque côté de la barre de lecture (la moitié du curseur) et du bandeau du bas (ses repères). */
+  --rail-start: 7px;
+  --rail-end: 7px;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-1);
   min-width: 0;
 }
 
+.player[data-gutter='true'] {
+  --rail-start: 28px;
+  --rail-end: 16px;
+}
+
+/* L'en-tête de la page, l'image et les commandes tiennent ensemble dans la fenêtre : sur un écran large,
+   l'image a des bords noirs sur les côtés, où se posent les calques. */
 .frame {
   position: relative;
+  width: 100%;
+  min-height: 300px;
+  max-height: calc(100vh - var(--player-around, 348px));
   overflow: hidden;
   aspect-ratio: 16 / 9;
   border-radius: var(--radius-lg);
   background: var(--color-overlay);
+  container-type: size;
+}
+
+.frame[data-empty='true'] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 440px;
+  aspect-ratio: auto;
 }
 
 .video {
@@ -21,13 +43,7 @@
   cursor: pointer;
 }
 
-.empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-}
-
+/* Les calques laissent passer les clics vers la vidéo ; ce qui se clique dedans les reprend. */
 .layers {
   position: absolute;
   inset: 0;
@@ -36,13 +52,38 @@
   pointer-events: none;
 }
 
-.overlay {
-  position: relative;
+.upper {
+  display: flex;
   flex: 1;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
   min-height: 0;
+  padding: var(--space-3);
 }
 
-/* En plein écran, la vidéo prend toute la hauteur disponible au-dessus des commandes. */
+.corner {
+  min-width: 0;
+}
+
+.side {
+  max-width: 36cqw;
+  max-height: 100%;
+  padding: var(--space-2);
+  overflow: hidden auto;
+  border-radius: var(--radius-lg);
+  background: var(--color-video-layer);
+  --map-ground: var(--color-overlay);
+  pointer-events: auto;
+}
+
+.bottom {
+  flex: none;
+  background: var(--color-video-layer);
+  pointer-events: auto;
+}
+
+/* En plein écran, l'image prend toute la hauteur au-dessus des commandes. */
 .player:fullscreen {
   justify-content: center;
   padding: var(--space-3);
@@ -51,11 +92,6 @@
 
 .player:fullscreen .frame {
   flex: 1;
-  min-height: 0;
+  max-height: none;
   aspect-ratio: auto;
-}
-
-.player:fullscreen .video {
-  height: 100%;
-  object-fit: contain;
 }

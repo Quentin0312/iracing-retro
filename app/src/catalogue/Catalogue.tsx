@@ -16,6 +16,8 @@ import {
   ConfirmDialog,
   DataTable,
   EmptyState,
+  Fact,
+  Facts,
   FilterMenu,
   GapText,
   Grid,
@@ -24,7 +26,8 @@ import {
   Legend,
   MomentCard,
   MomentsFeed,
-  MomentsTimeline,
+  MomentShape,
+  MomentsLayer,
   PageHeader,
   PeriodSelect,
   PlacesText,
@@ -33,16 +36,16 @@ import {
   ProgressBar,
   RaceCard,
   RaceCardGrid,
+  RaceTower,
   Section,
   Select,
   Stat,
   StatRow,
   TrackMap,
-  VideoMenu,
-  VideoOverlay,
   VideoPlayer,
   Weather,
   type FeedItem,
+  type PlayerLayer,
   type Column,
 } from '@/components';
 import { formatDate, formatDateTime, formatGap, formatLapTime, formatNumber, formatSeconds, gapTone } from '@/lib/format';
@@ -56,9 +59,12 @@ import {
   myAverageLap,
   NOW,
   positions,
+  raceChapters,
+  raceHighlights,
+  raceMoments,
+  racePlaces,
   races,
-  timelineItems,
-  timelineTicks,
+  raceVideo,
   trackCars,
   trackPoints,
   winnerAverageLap,
@@ -69,6 +75,24 @@ const COMBOS = [
   { id: 'all', label: 'Toutes mes courses' },
   { id: 'oulton', label: 'Oulton Park · BMW M4 GT3' },
 ] as const;
+
+const RACE_LAYERS: readonly PlayerLayer[] = [
+  {
+    id: 'standing',
+    label: 'Classement',
+    place: 'corner',
+    content: (
+      <RaceTower
+        ahead={{ position: 4, name: 'Lindqvist', gap: 0.42 }}
+        me={{ position: 5, name: 'Moi' }}
+        behind={{ position: 6, name: 'Keller', gap: 0.3 }}
+        lap={{ n: 7, total: 15 }}
+      />
+    ),
+  },
+  { id: 'map', label: 'Carte', place: 'side', content: <TrackMap size="overlay" points={trackPoints} cars={trackCars} windFromDeg={303.7} label="Carte du circuit, ma voiture en P5" /> },
+  { id: 'moments', label: 'Mes moments', place: 'bottom', content: <MomentsLayer moments={raceMoments} places={racePlaces} /> },
+];
 
 const raceColumns: readonly Column<RaceRow>[] = [
   { id: 'date', header: 'Date', cell: (race) => formatDate(race.date) },
@@ -105,8 +129,6 @@ export function Catalogue() {
   const [confirmingChallenge, setConfirmingChallenge] = useState(false);
   const [opened, setOpened] = useState<string | null>(null);
   const [dialog, setDialog] = useState(false);
-  const [moment, setMoment] = useState<string>('m6');
-  const [video, setVideo] = useState<'summary' | 'full'>('summary');
 
   return (
     <AppShell
@@ -288,76 +310,29 @@ export function Catalogue() {
         <FeedExample />
       </Section>
 
-      <Section title="Une course" subtitle="VideoPlayer, MomentsTimeline, TrackMap, Weather, PositionChart, Legend">
+      <Section title="Une course" subtitle="Facts, Weather, VideoPlayer et ses calques : RaceTower, TrackMap, MomentsLayer">
+        <Facts label="Ma course" size="lg">
+          <Fact icon="flag" name="Départ, arrivée et partants">
+            <PositionChange start={8} finish={5} of={15} />
+          </Fact>
+          <Fact icon="clock" tone="best-lap" name="Mon meilleur tour">
+            {formatLapTime(91.842)}
+          </Fact>
+          <Fact icon={{ shape: <MomentShape kind="mistake" /> }} name="Points d’incident d’iRacing">
+            1x
+          </Fact>
+        </Facts>
         <Weather weather={{ air_c: 18.6, track_c: 20.1, wind_kmh: 18, wind_from_deg: 303.7, rain_pct: 12 }} />
         <VideoPlayer
-          label="Résumé de la course"
-          // Une vidéo d'exemple sans fichier : l'image reste noire, le bandeau Mes moments se voit.
-          segments={[{ src: 'about:blank', videoStart: 0, from: -5, to: 1420 }]}
-          onTime={() => undefined}
-          moments={{ items: timelineItems, selected: moment, onSelect: (item) => setMoment(item.id) }}
-          empty="Pas de résumé pour cette course."
-          controls={
-            <VideoMenu
-              label="Vidéo"
-              options={[
-                { id: 'summary', label: 'Résumé' },
-                { id: 'full', label: 'Course entière' },
-              ]}
-              value={video}
-              onChange={setVideo}
-            />
-          }
-          overlay={
-            <VideoOverlay
-              ahead={{ position: 'P4', name: 'Lindqvist', gap: '0,42\u00a0s' }}
-              me={{ position: 'P5', name: 'Moi' }}
-              behind={{ position: 'P6', name: 'Keller', gap: '0,30\u00a0s' }}
-              lap={{ value: 'Tour 7', total: '15' }}
-              moment="Je dépasse Keller, P6 à P5"
-            />
-          }
+          label="Vidéo de la course"
+          segments={raceVideo}
+          highlights={raceHighlights}
+          chapters={raceChapters}
+          stops={raceMoments}
+          layers={RACE_LAYERS}
+          empty="Pas encore de vidéo pour cette course."
         />
-        <Card
-          title="Mes moments"
-          level={3}
-          action={
-            <Legend
-              items={[
-                { label: 'je dépasse', marker: 'up', tone: 'gain' },
-                { label: 'place gagnée sur une voiture en difficulté', marker: 'up', tone: 'muted' },
-                { label: 'je suis dépassé', marker: 'down', tone: 'loss' },
-                { label: 'erreur', marker: 'diamond', tone: 'loss' },
-                { label: 'départ, arrivée', marker: 'square', tone: 'neutral' },
-                { label: 'bataille', marker: 'bar', tone: 'neutral' },
-              ]}
-            />
-          }
-        >
-          <MomentsTimeline
-            items={timelineItems}
-            ticks={timelineTicks}
-            range={[-5, 1420]}
-            now={580}
-            selected={moment}
-            onSelect={(item) => setMoment(item.id)}
-          />
-        </Card>
-        <Grid columns={3}>
-          <Card
-            title="Position sur le circuit"
-            level={3}
-            action={
-              <Legend
-                items={[
-                  { label: 'moi', marker: 'circle', tone: 'neutral' },
-                  { label: 'autres voitures', marker: 'dot', tone: 'muted' },
-                ]}
-              />
-            }
-          >
-            <TrackMap points={trackPoints} cars={trackCars} windFromDeg={303.7} label="Carte du circuit, ma voiture en P5" />
-          </Card>
+        <Grid columns={2}>
           <Card title="Ma position, tour par tour" level={3}>
             <PositionChart title="Ma position, tour par tour" points={positions} currentLap={7} />
           </Card>

@@ -1,6 +1,6 @@
 // Mes passages dans un virage, du meilleur au pire : une ligne par passage, avec sa barre (plus elle est
 // longue, plus j'y ai perdu de temps face à mon meilleur passage) et un bouton pour revoir la vidéo.
-import type { ReactNode } from 'react';
+import { useCallback, type ReactNode } from 'react';
 import { formatGap } from '@/lib/format';
 import { Icon } from './Icon';
 import styles from './PassageList.module.css';
@@ -13,14 +13,21 @@ export interface PassageRow {
   lost: number;
   /** Pas de vidéo sur le disque : le bouton n'apparaît pas. */
   onPlay?: () => void;
+  /** Le passage dont la vidéo est ouverte : sa ligne ressort. */
+  selected?: boolean;
 }
 
 export function PassageList({ rows, label }: { rows: readonly PassageRow[]; label: string }): ReactNode {
+  // Dans le lecteur, la ligne du passage ouvert est visible d'emblée, même loin dans la liste
+  // (à l'image suivante : la fenêtre du lecteur s'ouvre juste après le premier rendu).
+  const showSelected = useCallback((row: HTMLLIElement | null) => {
+    requestAnimationFrame(() => row?.scrollIntoView({ block: 'nearest' }));
+  }, []);
   const worst = Math.max(...rows.map((row) => row.lost), 0.001);
   return (
     <ul className={styles.list} aria-label={label}>
       {rows.map((row, index) => (
-        <li key={row.id} className={styles.row}>
+        <li key={row.id} className={styles.row} aria-current={row.selected} {...(row.selected ? { ref: showSelected } : {})}>
           <span className={styles.where}>
             {row.label}
           </span>

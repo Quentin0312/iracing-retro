@@ -3,7 +3,7 @@
 // voisine. La page dit quelles actions et dans quel ordre ; ici, seulement la lecture et le défilement.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFullscreen } from '@/lib/player/useFullscreen';
-import { usePlayback, type Playback } from '@/lib/player/usePlayback';
+import { usePlayback, type PlaybackControls } from '@/lib/player/usePlayback';
 import { usePlayerKeys } from '@/lib/player/usePlayerKeys';
 import { isSilent, toggledSound, useVideoSound, type VideoSound } from '@/lib/player/videoSound';
 import { Icon, type IconName } from './Icon';
@@ -41,7 +41,7 @@ const KEY_STEP_S = 5;
 
 export function MomentsFeed({ items, index, onIndex, onFavorite, onGrid, alert, framed = false }: MomentsFeedProps) {
   const stage = useRef<HTMLDivElement>(null);
-  const active = useRef<Playback | null>(null);
+  const active = useRef<PlaybackControls | null>(null);
   const [sound, changeSound] = useVideoSound();
   // Le navigateur refuse le son tant que je n'ai rien cliqué : la vidéo part muette, et le bouton le dit.
   const [refused, setRefused] = useState(false);
@@ -111,8 +111,8 @@ export function MomentsFeed({ items, index, onIndex, onFavorite, onGrid, alert, 
             item={item}
             offset={offset}
             sound={heard}
-            onPlayback={(playback) => {
-              active.current = playback;
+            onControls={(controls) => {
+              active.current = controls;
             }}
             onRefused={() => setRefused(true)}
             onPick={() => go(offset < 0 ? -1 : 1)}
@@ -160,19 +160,18 @@ interface SlideProps {
   offset: number;
   sound: VideoSound;
   /** Les commandes de celle qu'on regarde, pour le clavier. */
-  onPlayback: (playback: Playback) => void;
+  onControls: (controls: PlaybackControls) => void;
   onRefused: () => void;
   onPick: () => void;
 }
 
-function Slide({ item, offset, sound, onPlayback, onRefused, onPick }: SlideProps) {
+function Slide({ item, offset, sound, onControls, onRefused, onPick }: SlideProps) {
   const active = offset === 0;
   const { from, to, src } = item.clip;
   const segments = useMemo(() => [{ src, videoStart: 0, from, to }], [src, from, to]);
-  const playback = usePlayback({ segments, sound, autoPlay: active, loop: true, pauseWhenHidden: true, onSoundRefused: onRefused });
-  const { videoRef, videoProps, playing, position, duration, toggle } = playback;
+  const { videoRef, videoProps, playing, position, duration, controls } = usePlayback({ segments, sound, autoPlay: active, loop: true, pauseWhenHidden: true, onSoundRefused: onRefused });
   useEffect(() => {
-    if (active) onPlayback(playback);
+    if (active) onControls(controls);
   });
 
   return (
@@ -184,7 +183,7 @@ function Slide({ item, offset, sound, onPlayback, onRefused, onPick }: SlideProp
         preload="auto"
         playsInline
         aria-label={item.sentence}
-        onClick={() => (active ? toggle() : onPick())}
+        onClick={() => (active ? controls.toggle() : onPick())}
       />
       {active && (
         <>

@@ -83,27 +83,20 @@ export function Stack({ children }: { children: ReactNode }) {
 }
 
 /** Rangée d'éléments côte à côte (boutons, filtres), qui passe à la ligne si la place manque. */
-export function Inline({ end = false, children }: { /** Rangée calée à droite (dernière colonne d'un tableau). */ end?: boolean; children: ReactNode }) {
+export function Inline({
+  end = false,
+  spread = false,
+  children,
+}: {
+  /** Rangée calée à droite (dernière colonne d'un tableau). */
+  end?: boolean;
+  /** Le premier élément à gauche, le dernier à droite. */
+  spread?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className={styles.inline} data-end={end}>
+    <div className={styles.inline} data-end={end} data-spread={spread}>
       {children}
-    </div>
-  );
-}
-
-export interface ColumnsProps {
-  /** La colonne principale, large (la vidéo et ce qui s'y rattache). */
-  main: ReactNode;
-  /** La colonne de côté, étroite (carte, petits graphiques) ; elle passe dessous si la place manque. */
-  aside: ReactNode;
-}
-
-/** Deux colonnes, environ trois quarts et un quart de la largeur. */
-export function Columns({ main, aside }: ColumnsProps) {
-  return (
-    <div className={styles.columns}>
-      <div className={styles.main}>{main}</div>
-      <div className={styles.aside}>{aside}</div>
     </div>
   );
 }

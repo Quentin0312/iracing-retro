@@ -322,3 +322,24 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+/* Une valeur qui se clique : elle prend la couleur du clic sous la souris. */
+.pointAction {
+  outline: none;
+  cursor: pointer;
+}
+
+.pointAction rect {
+  fill: transparent;
+}
+
+.pointAction:hover .pointValue,
+.pointAction:focus-visible .pointValue {
+  fill: var(--color-accent);
+  text-decoration: underline;
+}
+
+.pointAction:focus-visible rect {
+  stroke: var(--color-accent);
+  stroke-width: 2;
+}

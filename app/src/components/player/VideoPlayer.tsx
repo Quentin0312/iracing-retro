@@ -1,159 +1,166 @@
-// Lecteur vidéo de l'appli : l'image, son habillage et une rangée de commandes. La lecture elle-même est
-// dans usePlayback ; ici, seulement l'affichage. Le lecteur donne à chaque instant le temps de session
-// montré : la carte, la frise et les graphiques se calent dessus. Les vidéos sont brutes ; l'habillage
-// (position, écarts, moment en cours) est dessiné par-dessus par la page (`overlay`).
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+// Le lecteur vidéo de l'appli, le même partout : l'image, la barre de lecture et une rangée de commandes. La
+// lecture est dans usePlayback ; ici, seulement l'affichage. Ce qui se pose sur l'image (classement, carte, mes
+// moments, liste de passages) vient de la page, en calques (`layers`) : chacun a sa case dans le menu
+// d'affichage, et suit la vidéo par `usePlayerTime` sans que la page se redessine.
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFullscreen } from '@/lib/player/useFullscreen';
+import { useLayerChoice } from '@/lib/player/layerChoice';
+import { PlayerContext, PlayerTimeContext, type Chapter, type PlayerStop } from '@/lib/player/playerContext';
+import { MOMENT_LEAD_S, momentsInRanges, type TimeRange, type VideoSegment } from '@/lib/player/playlist';
 import { usePlayback, type VideoSeek } from '@/lib/player/usePlayback';
 import { usePlayerKeys } from '@/lib/player/usePlayerKeys';
 import { useVideoSound } from '@/lib/player/videoSound';
-import type { VideoSegment } from '@/lib/player/playlist';
 import { EmptyState } from '../EmptyState';
-import type { TimelineItem } from '../MomentsTimeline';
-import { MomentsStrip } from './MomentsStrip';
-import { EmptyBar, PlayerBar } from './PlayerBar';
+import { PlayerBar } from './PlayerBar';
 import type { VideoRate } from './PlayerMenus';
+import { SeekRail } from './SeekRail';
 import styles from './VideoPlayer.module.css';
 
-export interface VideoPlayerProps {
-  /** Nom de la vidéo pour les lecteurs d'écran (« Résumé de la course »). */
+/** Quelque chose posé sur l'image, que l'on peut cacher. */
+export interface PlayerLayer {
+  /** Retient le choix de le montrer, d'une page à l'autre. */
+  id: string;
+  /** Son nom dans le menu d'affichage (« Carte »). */
   label: string;
+  /** `corner` : en haut à gauche ; `side` : un panneau à droite ; `bottom` : un bandeau en bas, calé sur la barre de lecture. */
+  place: 'corner' | 'side' | 'bottom';
+  content: ReactNode;
+}
+
+export interface VideoPlayerProps {
+  /** Nom de la vidéo pour les lecteurs d'écran (« Vidéo de la course »). */
+  label: string;
+  /** Les morceaux à lire bout à bout ; une nouvelle liste change la vidéo, donc ne pas la recréer à chaque rendu. */
   segments: readonly VideoSegment[];
-  /** Demande d'aller à un instant (clic sur un moment de la frise) ; la lecture démarre. */
+  layers?: readonly PlayerLayer[];
+  /** Les moments forts : un bouton ne lit qu'eux. Dans l'ordre et sans chevauchement ; liste stable. */
+  highlights?: readonly TimeRange[];
+  /** Les tours, séparés sur la barre de lecture ; liste stable. */
+  chapters?: readonly Chapter[];
+  /** Les moments précédent et suivant des boutons de saut. */
+  stops?: readonly PlayerStop[];
+  /** Demande d'aller à un instant ; la lecture démarre. */
   seek?: VideoSeek | null;
-  /** Appelé pendant la lecture et après chaque saut, avec le temps de session montré. */
-  onTime: (t: number) => void;
-  /** Habillage dessiné sur l'image. */
-  overlay?: ReactNode;
-  /** À droite sous l'image : le choix de la vidéo. */
-  controls?: ReactNode;
-  /** Texte quand il n'y a rien à lire. */
+  /** La lecture part d'elle-même, et de nouveau quand la vidéo change. */
+  autoPlay?: boolean;
+  /** Texte quand il n'y a pas de vidéo. */
   empty: string;
-  /** Appelé quand la lecture démarre ou s'arrête. */
-  onPlayingChange?: (playing: boolean) => void;
-  /** Mes moments, en bandeau en bas de l'image ; un bouton l'affiche ou le cache. */
-  moments?: VideoMoments;
 }
-
-/** Les moments du bandeau : les mêmes que ceux de la frise, et le même clic. */
-export interface VideoMoments {
-  items: readonly TimelineItem[];
-  selected?: string | null;
-  onSelect: (item: TimelineItem) => void;
-  groupLabel?: (items: readonly TimelineItem[]) => string;
-}
-
-// Le choix d'afficher le bandeau est retenu d'une course et d'une séance à l'autre.
-const STRIP_KEY = 'iretro.video.moments';
-const readStripChoice = () => {
-  try {
-    return window.localStorage.getItem(STRIP_KEY) !== 'hidden';
-  } catch {
-    return true;
-  }
-};
 
 /** Saut des flèches du clavier, en secondes de vidéo. */
 const KEY_STEP_S = 5;
 
-export function VideoPlayer({ label, segments, seek = null, onTime, overlay, controls, empty, onPlayingChange, moments }: VideoPlayerProps) {
+const NO_LAYERS: readonly PlayerLayer[] = [];
+const NO_RANGES: readonly TimeRange[] = [];
+const NO_CHAPTERS: readonly Chapter[] = [];
+const NO_STOPS: readonly PlayerStop[] = [];
+
+export function VideoPlayer({
+  label,
+  segments,
+  layers = NO_LAYERS,
+  highlights = NO_RANGES,
+  chapters = NO_CHAPTERS,
+  stops = NO_STOPS,
+  seek = null,
+  autoPlay = false,
+  empty,
+}: VideoPlayerProps) {
   const playerRef = useRef<HTMLDivElement | null>(null);
   const [rate, setRate] = useState<VideoRate>('1');
   const [sound, changeSound] = useVideoSound();
-  const [showStrip, setShowStrip] = useState(readStripChoice);
+  const [highlightsOnly, setHighlightsOnly] = useState(true);
+  // Un passage demandé de l'extérieur (un tour) se regarde en entier, pas seulement ses moments forts.
+  const [seenSeek, setSeenSeek] = useState(seek?.key);
+  if (seek?.key !== seenSeek) {
+    setSeenSeek(seek?.key);
+    if (seek) setHighlightsOnly(false);
+  }
+  const only = highlightsOnly && highlights.length > 0 ? highlights : null;
+  const layerChoice = useLayerChoice();
   const toggleFullscreen = useFullscreen(playerRef);
-  const { videoRef, videoProps, playing, position, duration, goToPosition, toggle, skip, stepFrame } = usePlayback({
+  const { videoRef, videoProps, playing, now, position, duration, controls } = usePlayback({
     segments,
+    only,
+    onOutside: () => setHighlightsOnly(false),
     sound,
     rate: Number(rate),
     seek,
-    onTime,
-    ...(onPlayingChange ? { onPlayingChange } : {}),
+    ...(autoPlay ? { autoPlay } : {}),
   });
-  const hasVideo = segments.length > 0;
-  usePlayerKeys(playerRef, hasVideo ? { toggle, back: () => skip(-KEY_STEP_S), forward: () => skip(KEY_STEP_S), frame: stepFrame } : null);
+  const hasVideo = segments.some((s) => s.src !== null);
+  usePlayerKeys(
+    playerRef,
+    segments.length > 0
+      ? { toggle: controls.toggle, back: () => controls.skip(-KEY_STEP_S), forward: () => controls.skip(KEY_STEP_S), frame: controls.stepFrame }
+      : null,
+  );
 
-  // Le bandeau Mes moments se cale sur la barre de lecture : même début, même largeur.
-  const frameRef = useRef<HTMLDivElement | null>(null);
-  const seekRef = useRef<HTMLInputElement | null>(null);
-  const [track, setTrack] = useState<{ left: number; width: number } | null>(null);
-  useLayoutEffect(() => {
-    const frame = frameRef.current;
-    const bar = seekRef.current;
-    if (!frame || !bar) return undefined;
-    const measure = () => {
-      const f = frame.getBoundingClientRect();
-      const b = bar.getBoundingClientRect();
-      setTrack({ left: b.left - f.left, width: b.width });
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(frame);
-    observer.observe(bar);
-    return () => observer.disconnect();
-  }, [hasVideo]);
+  const playMoment = useCallback(
+    (moment: Pick<PlayerStop, 'start' | 'at'>) => {
+      const [strong] = only ? momentsInRanges([moment], only) : [];
+      // Un moment que les moments forts ne montrent pas : on les quitte, sinon il serait coupé.
+      if (only && !strong) setHighlightsOnly(false);
+      controls.goTo((strong ?? moment).start - MOMENT_LEAD_S, true);
+    },
+    [controls, only],
+  );
+  const reachable = useMemo(() => (only ? momentsInRanges(stops, only) : stops), [only, stops]);
+  const player = useMemo(() => ({ segments, duration, chapters, only, controls, playMoment }), [segments, duration, chapters, only, controls, playMoment]);
+  const time = useMemo(() => ({ now, position }), [now, position]);
 
-  if (!hasVideo) {
+  if (segments.length === 0) {
     return (
-      <div className={styles.player}>
-        <div className={styles.frame}>
-          <div className={styles.empty}>
-            <EmptyState title={empty} />
-          </div>
-        </div>
-        {controls && <EmptyBar>{controls}</EmptyBar>}
+      <div className={styles.frame} data-empty>
+        <EmptyState title={empty} />
       </div>
     );
   }
 
-  const toggleStrip = () => {
-    const next = !showStrip;
-    setShowStrip(next);
-    try {
-      window.localStorage.setItem(STRIP_KEY, next ? 'shown' : 'hidden');
-    } catch {
-      // sans stockage, le choix vaut pour la séance
-    }
-  };
-  const shownMoments = moments && moments.items.length > 0 ? moments : undefined;
+  const shown = (place: PlayerLayer['place']) => layers.filter((l) => l.place === place && layerChoice.shown(l.id));
   return (
-    <div ref={playerRef} className={styles.player} data-video-player>
-      <div ref={frameRef} className={styles.frame}>
-        <video ref={videoRef} {...videoProps} className={styles.video} preload="metadata" playsInline aria-label={label} onClick={toggle} />
-        {/* L'habillage remonte au-dessus du bandeau quand il est affiché. */}
-        <div className={styles.layers}>
-          <div className={styles.overlay}>{overlay}</div>
-          {shownMoments && showStrip && (
-            <MomentsStrip
-              items={shownMoments.items}
-              segments={segments}
-              position={position}
-              track={track}
-              selected={shownMoments.selected ?? null}
-              onSelect={shownMoments.onSelect}
-              onPickPosition={(p) => goToPosition(p, true)}
-              {...(shownMoments.groupLabel ? { groupLabel: shownMoments.groupLabel } : {})}
-            />
-          )}
+    <PlayerContext value={player}>
+      <PlayerTimeContext value={time}>
+        <div ref={playerRef} className={styles.player} data-video-player data-gutter={layers.some((l) => l.place === 'bottom')}>
+          <div className={styles.frame} data-empty={!hasVideo}>
+            {hasVideo ? (
+              <video ref={videoRef} {...videoProps} className={styles.video} preload="metadata" playsInline aria-label={label} onClick={controls.toggle} />
+            ) : (
+              <EmptyState title={empty} />
+            )}
+            <div className={styles.layers}>
+              <div className={styles.upper}>
+                <div className={styles.corner}>{shown('corner').map((l) => <div key={l.id}>{l.content}</div>)}</div>
+                {shown('side').map((l) => (
+                  <div key={l.id} className={styles.side} data-layer={l.id}>
+                    {l.content}
+                  </div>
+                ))}
+              </div>
+              {shown('bottom').map((l) => (
+                <div key={l.id} className={styles.bottom}>
+                  {l.content}
+                </div>
+              ))}
+            </div>
+          </div>
+          <SeekRail highlights={highlights} />
+          <PlayerBar
+            playing={playing}
+            stops={reachable}
+            sound={sound}
+            onSound={changeSound}
+            rate={rate}
+            onRate={setRate}
+            onFullscreen={toggleFullscreen}
+            {...(highlights.length > 0
+              ? { highlights: { on: highlightsOnly, duration: highlights.reduce((sum, r) => sum + r.to - r.from, 0), onToggle: () => setHighlightsOnly((on) => !on) } }
+              : {})}
+            layers={layers}
+            layerChoice={layerChoice}
+          />
         </div>
-      </div>
-      <PlayerBar
-        seekRef={seekRef}
-        segments={segments}
-        playing={playing}
-        position={position}
-        duration={duration}
-        onToggle={toggle}
-        onStepFrame={stepFrame}
-        onSeek={goToPosition}
-        sound={sound}
-        onSound={changeSound}
-        rate={rate}
-        onRate={setRate}
-        onFullscreen={toggleFullscreen}
-        controls={controls}
-        {...(shownMoments ? { moments: { items: shownMoments.items, onSelect: shownMoments.onSelect, shown: showStrip, onShown: toggleStrip } } : {})}
-      />
-    </div>
+      </PlayerTimeContext>
+    </PlayerContext>
   );
 }

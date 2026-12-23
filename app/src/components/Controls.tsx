@@ -93,6 +93,8 @@ export function PeriodSelect({ value, onChange }: PeriodSelectProps) {
 
 export interface SelectProps<Value extends string> {
   label: string;
+  /** Le choix se comprend seul : le libellé ne reste que pour les lecteurs d'écran. */
+  hideLabel?: boolean;
   disabled?: boolean;
   options: readonly { id: Value; label: string }[];
   value: Value;
@@ -100,12 +102,13 @@ export interface SelectProps<Value extends string> {
 }
 
 /** Liste déroulante avec son libellé (filtre par circuit et voiture…). */
-export function Select<Value extends string>({ label, options, value, onChange, disabled = false }: SelectProps<Value>) {
+export function Select<Value extends string>({ label, hideLabel = false, options, value, onChange, disabled = false }: SelectProps<Value>) {
   return (
     <label className={styles.selectLabel}>
-      {label}
+      {!hideLabel && label}
       <select
         className={styles.select}
+        aria-label={hideLabel ? label : undefined}
         value={value}
         disabled={disabled}
         onChange={(event) => {

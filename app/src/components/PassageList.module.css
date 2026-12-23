@@ -2,11 +2,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  margin: 0;
-  padding: 0;
+  /* La marge laisse voir le fond de la ligne choisie, sans décaler le texte. */
+  margin: calc(-1 * var(--space-1));
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
   list-style: none;
   max-height: 22rem;
-  padding-right: var(--space-2);
   overflow-y: auto;
 }
 
@@ -15,6 +15,13 @@
   grid-template-columns: minmax(190px, 1.3fr) minmax(48px, 1fr) 64px 32px;
   align-items: center;
   gap: var(--space-3);
+}
+
+.row[aria-current='true'] {
+  border-radius: var(--radius-sm);
+  background: var(--color-border-strong);
+  scroll-margin: var(--space-1);
+  box-shadow: 0 0 0 var(--space-1) var(--color-border-strong);
 }
 
 .where {
