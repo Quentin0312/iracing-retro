@@ -104,13 +104,14 @@ def passages_par_virage(courses: list[CourseSemaine], ok: set[str], virages: lis
     """Tous mes passages de la semaine dans chaque virage, du meilleur au pire.
 
     Les passages propres d'abord (triés par temps), puis les autres (départ,
-    sortie de piste, stand), qui ne comptent dans aucune statistique."""
+    sortie de piste), qui ne comptent dans aucune statistique. Un passage par
+    les stands n'en est pas un : son temps est celui de l'arrêt."""
     out: dict[str, list[dict]] = {v["id"]: [] for v in virages}
     for c in courses:
         if c.id not in ok:
             continue
         for p in c.analyse.get("passages") or []:
-            if p.get("virage") not in out or p.get("temps_s") is None:
+            if p.get("virage") not in out or p.get("temps_s") is None or p.get("stand"):
                 continue
             out[p["virage"]].append({
                 "id": f"{c.id}/{p['id']}", "course": c.id, "date": c.date, "tour": p["tour"],

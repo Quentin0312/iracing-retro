@@ -38,6 +38,7 @@ import {
 import { seasonWeekDate } from '@/lib/seasonWeek';
 import type { VideoSegment } from '@/lib/player/playlist';
 import { MISTAKE_LEGEND_LABEL } from '@/lib/race';
+import { categoryName } from '@/lib/races';
 import {
   bestLapOfWeek,
   cornerTone,
@@ -163,7 +164,7 @@ function WeekContent({
   const info = doc.semaine;
   const track = info.circuit?.nom_affiche ?? 'Circuit';
   const car = info.voiture?.nom ?? '';
-  const category = info.categorie ?? '';
+  const category = categoryName(info);
 
   const open = (title: string, video: WeekVideo | null | undefined, subtitle?: string) => {
     if (!video) return;

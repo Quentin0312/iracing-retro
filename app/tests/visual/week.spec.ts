@@ -55,6 +55,7 @@ test('la semaine : rien ne déborde, rien de trop petit, aucun libellé coupé',
 test('la semaine en chiffres, avec sa saison et sa semaine', async ({ page }) => {
   await openWeek(page);
   await expect(page.getByRole('button', { name: 'Semaine : Saison 1, semaine 1' })).toHaveText('Saison 1, semaine 115 décembre 2026');
+  await expect(page.getByText('Monoplaces', { exact: true })).toBeVisible();
   await expect(page.getByText('Mon meilleur tour', { exact: true })).toBeVisible();
   await expect(page.getByText('1:44.496')).toBeVisible();
 });

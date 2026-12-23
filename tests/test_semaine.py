@@ -68,6 +68,14 @@ def test_passages_du_meilleur_au_pire(sem):
     assert v["debut_video_s"] == pytest.approx(propres[0]["debut_s"] - 12.0, abs=0.001)
 
 
+def test_un_passage_par_les_stands_ne_compte_pas():
+    def passage(lap, seconds, pit):
+        return {"id": f"V1-T{lap}", "virage": "V1", "tour": lap, "temps_s": seconds, "propre": not pit, "stand": pit}
+
+    race = donnees.CourseSemaine("c1", None, {}, {"passages": [passage(2, 5.2, False), passage(3, 149.6, True)]}, None)
+    assert [p["tour"] for p in calculs.passages_par_virage([race], {"c1"}, [{"id": "V1"}])["V1"]] == [2]
+
+
 def test_moi_face_aux_autres(sem):
     _, doc = sem
     c = doc["comparaison"]
