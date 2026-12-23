@@ -42,12 +42,12 @@ Une semaine = les courses de même `cles.week_end` (saison-semaine iRacing) et m
 
 `"format": "iretro.semaine"`, `"version": "majeur.mineur"` comme les autres fichiers (mineur : champs ajoutés ; majeur : `semaine.charger` refuse l'ancien fichier, à recalculer avec `--tout`). Toute modification met à jour ce document, son schéma ([schemas/semaine.schema.json](schemas/semaine.schema.json)) et la version dans `iretro/formats/semaine.py` (règles communes : [formats.md](formats.md)). Le fichier se recalcule à volonté à partir des courses : il n'est qu'un cache ; un fichier écrit dans une version plus ancienne est recalculé par l'appli (`semaine.a_jour`).
 
-Historique : 1.0, première version ; 1.1, `mistakes` (mes erreurs, sorties de piste et incidents sur la carte) et, sur chaque dépassement, `tags` et `avoided_incident` (null dans un fichier 1.0) ; 2.0, dépassements et fautes lus dans `events.json` (étape 3 de la centralisation des événements) : types et étiquettes d'`events.json`, `kind` à la place de `type` dans `mistakes`, `part_of`, `counted` et `my_reaction` sur chaque dépassement, `part_of` sur chaque faute, `kind` sur les moments du montage ; les totaux ne comptent que les dépassements qui comptent. Une 1.x n'est plus lue : elle se recalcule.
+Historique : 1.0, première version ; 1.1, `mistakes` (mes erreurs, sorties de piste et incidents sur la carte) et, sur chaque dépassement, `tags` et `avoided_incident` (null dans un fichier 1.0) ; 2.0, dépassements et fautes lus dans `events.json` (étape 3 de la centralisation des événements) : types et étiquettes d'`events.json`, `kind` à la place de `type` dans `mistakes`, `part_of`, `counted` et `my_reaction` sur chaque dépassement, `part_of` sur chaque faute, `kind` sur les moments du montage ; les totaux ne comptent que les dépassements qui comptent. 2.1, `best_lap_n` et `best_lap_videos` sur chaque course de `evolution`, `full_duration_s` sur les moments. Une 1.x n'est plus lue : elle se recalcule.
 
 ## Contenu
 
 ```json
-{"format": "iretro.semaine", "version": "2.0", "cle": "6678-0_180-163",
+{"format": "iretro.semaine", "version": "2.1", "cle": "6678-0_180-163",
  "calcul": {"le": "...", "outil": "abc1234", "courses": [{"id": "...", "date": "...", "analyse": true, "virages": true}]},
  "semaine": {"saison_id": 6678, "semaine": 0, "serie_id": 520, "categorie": "Formula",
              "circuit": {"id": 180, "nom_affiche": "Oulton Park Circuit", "configuration": "International", "longueur_m": 4286.5},
@@ -73,7 +73,7 @@ Par virage : `courses` comparées, médianes des écarts de chaque course (`ecar
 
 ### `evolution` : course après course
 
-`courses` : une ligne par course, dans l'ordre : `grille`, `arrivee`, `tours_propres`, `meilleur_tour_s`, `tour_moyen_s`, `regularite_s` (et `_pct` du tour moyen), `tour_theorique_s`, `gain_theorique_s`, `ecart_meilleur_tour_s`/`_pct`, `ecart_tour_moyen_s`/`_pct`, et `contexte` : `meilleur_tour_course_s`, `partants`, `sof_estime`, `piste_c`, `air_c`, `mes_incidents`, `incidents_autres`. `tendance` : meilleur tour de la première course et de la semaine, `gain_s`, écart au meilleur et régularité de la première et de la dernière course.
+`courses` : une ligne par course, dans l'ordre : `grille`, `arrivee`, `tours_propres`, `meilleur_tour_s`, `best_lap_n` et `best_lap_videos` (le tour de `meilleur_tour_s`, du début à la fin, et les vidéos qui le montrent en entier ; liste vide sans vidéo), `tour_moyen_s`, `regularite_s` (et `_pct` du tour moyen), `tour_theorique_s`, `gain_theorique_s`, `ecart_meilleur_tour_s`/`_pct`, `ecart_tour_moyen_s`/`_pct`, et `contexte` : `meilleur_tour_course_s`, `partants`, `sof_estime`, `piste_c`, `air_c`, `mes_incidents`, `incidents_autres`. `tendance` : meilleur tour de la première course et de la semaine, `gain_s`, écart au meilleur et régularité de la première et de la dernière course.
 
 ### `progression` : mes temps d'une course à l'autre
 
@@ -97,11 +97,11 @@ Une liste de `{"id", "titre", "texte", "valeurs", "contexte"?, "videos"?}` : la 
 
 ### `action_de_la_semaine`
 
-La plus belle bataille ou le plus beau dépassement de la semaine, plutôt qu'un « rival » : le moment d'action (dépassement réussi, bataille, arrivée serrée, incident évité) le mieux noté par la détection ; à égalité, celui du dernier tour, puis le plus long. Même forme qu'un moment du montage.
+La plus belle bataille ou le plus beau dépassement de la semaine, plutôt qu'un « rival » : le moment d'action (dépassement réussi, bataille, arrivée serrée, incident évité) le mieux noté par la détection ; à égalité, celui du dernier tour, puis le plus long (`full_duration_s`), puis le plus récent. Recalculée avec le reste du bilan à chaque nouvelle analyse. Même forme qu'un moment du montage.
 
 ### `montage` : les moments du montage de la semaine
 
-`moments`, dans l'ordre où les monter (par course puis par instant) : `id`, `course`, `moment`, `type`, `kind` (type de l'événement d'`events.json`, pour le libellé), `label`, `score`, `tour`, `tags` (ceux de l'événement d'`events.json`), `description`, `adversaire`, `debut_s`, `fin_s`, `duree_s`, `pic_s`, `video` (la vidéo brute à couper : clip d'abord, sinon course entière), `ordre`, `action_de_la_semaine`. Règles (`regles`) : l'action de la semaine d'abord, puis les mieux notés ; au plus 10 moments et 180 s, 3 par course, un seul départ et 2 de chaque autre type, pas deux moments qui se chevauchent. Un moment de plus de 25 s est recentré sur son instant fort (15 s avant, 10 s après) ; si aucune vidéo ne le couvre en entier, il est réduit à ce qu'une vidéo montre autour de l'instant fort (8 s avant, 4 s après). Les moments qu'aucune vidéo ne montre sont écartés (`non_filmes`). Le montage lui-même reste le travail de la brique de montage.
+`moments`, dans l'ordre où les monter (par course puis par instant) : `id`, `course`, `moment`, `type`, `kind` (type de l'événement d'`events.json`, pour le libellé), `label`, `score`, `tour`, `tags` (ceux de l'événement d'`events.json`), `description`, `adversaire`, `debut_s`, `fin_s`, `duree_s`, `full_duration_s` (la durée du moment avant qu'il soit recentré), `pic_s`, `video` (la vidéo brute à couper : clip d'abord, sinon course entière), `ordre`, `action_de_la_semaine`. Règles (`regles`) : l'action de la semaine d'abord, puis les mieux notés ; au plus 10 moments et 180 s, 3 par course, un seul départ et 2 de chaque autre type, pas deux moments qui se chevauchent. Un moment de plus de 25 s est recentré sur son instant fort (15 s avant, 10 s après) ; si aucune vidéo ne le couvre en entier, il est réduit à ce qu'une vidéo montre autour de l'instant fort (8 s avant, 4 s après). Les moments qu'aucune vidéo ne montre sont écartés (`non_filmes`). Le montage lui-même reste le travail de la brique de montage.
 
 ## Limites
 

@@ -13,7 +13,7 @@
         "string",
         "integer"
       ],
-      "description": "« majeur.mineur » ; version courante 2.0, toute 2.x se lit (une 1.x se recalcule)"
+      "description": "« majeur.mineur » ; version courante 2.1, toute 2.x se lit (une 1.x se recalcule)"
     },
     "cle": {
       "type": "string"
@@ -512,6 +512,20 @@
                   "number",
                   "null"
                 ]
+              },
+              "best_lap_n": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "numéro du tour de `meilleur_tour_s` (2.1)"
+              },
+              "best_lap_videos": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/video"
+                },
+                "description": "vidéos qui montrent ce tour en entier, clips d'abord (2.1)"
               },
               "tour_moyen_s": {
                 "type": [
@@ -1094,6 +1108,13 @@
             "number",
             "null"
           ]
+        },
+        "full_duration_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "durée du moment avant d'être recentré sur son instant fort (2.1)"
         },
         "pic_s": {
           "type": [
