@@ -58,7 +58,7 @@ Tous les temps sont en secondes de session, l'horloge de `course.json` et des vi
 
 | Champ | Contenu |
 |---|---|
-| `track`, `track_config`, `car`, `date`, `starters`, `sof`, `incidents`, `grid`, `finish`, `laps_total` | En-tête de la page (`finish` : classement officiel ; `finish_on_track` : place en passant la ligne, avant les pénalités, null si le replay finit avant ; `incidents` : null quand iRacing ne les donne pas) |
+| `track`, `track_config`, `car`, `date`, `starters`, `sof`, `incidents`, `grid`, `finish`, `laps_total` | En-tête de la page (`finish` : classement officiel ; `finish_on_track` : place en passant la ligne, avant les pénalités, null si le replay finit avant ; `incidents` : à défaut des résultats d'iRacing, le compteur de ma télémétrie, null sans elle) |
 | `race` | `start_s` (départ), `checkered_s` (damier), `end_s` (fin de ce qui est montré : damier, dernier tour ou dernier moment, plus 5 s) |
 | `me`, `drivers` | Ma voiture (`car_idx`) et le nom de chaque pilote |
 | `laps` | Mes tours : temps (chrono officiel s'il existe), secteurs, position au passage de la ligne, `places` gagnées (positif) ou perdues sur le tour (tour 1 : par rapport à la grille), `clean` : **tour propre**, jugé une seule fois côté Python (`course_data.is_clean_lap`, `propre` de `course.json`) et que l'appli ne recalcule pas (le tour à l'air libre est une autre notion), `best` et `best_sectors` (sur les tours propres, comme le tour théorique) |

@@ -12,7 +12,7 @@ import math
 
 import pytest
 
-from iretro import circuit, course_data, highlights, simulate, trace as tr
+from iretro import circuit, course_data, events, highlights, simulate, trace as tr
 from iretro.course_data.__main__ import main
 from iretro.formats import COURSE, POSITIONS
 
@@ -405,6 +405,71 @@ def test_le_tour_de_formation_ne_compte_pas(tmp_path):
         assert car["tours"][0]["temps_s"] > 0.8 * sc.lap_s
         assert car["arrivee"] == attendu[c]["arrivee"] == c + 1
         assert car["resume"]["tours_propres"] == attendu[c]["resume"]["tours_propres"]
+
+
+def test_voiture_absente_un_instant_pendant_le_tour_de_formation(tmp_path):
+    """Elle revient dans la seconde moitié du tour, compteur à -1 : le tour de formation ne doit lui être
+    retiré qu'une fois (Red Bull Ring, course 4 : deux voitures avec un tour de moins qu'iRacing)."""
+    sc = simulate.clean_scenario()
+    sc.cars[3].gaps = [(sc.start_s, -0.5), (1000, -0.5)]   # vient de passer la ligne au feu vert
+
+    def clignote(header, rows):
+        header, rows = depart_lance(sc)(header, rows)
+        for r in rows:
+            if 18 <= r["SessionTime"] < 20:   # vers 60 % du tour de formation
+                r["CarIdxLapDistPct"][3], r["CarIdxTrackSurface"][3] = -1.0, -1
+        return header, rows
+
+    _, cars = course_de(tmp_path, sc, clignote)
+    assert [len(c["tours"]) for c in cars.values()] == [sc.laps] * len(sc.cars)
+    assert cars[3]["arrivee"] == 1
+
+
+@pytest.mark.parametrize("absente_s, remorquee", [(1.0, None), (8.0, None), (2.0, 0.6), (2.0, 0.85)])
+def test_absence_sur_la_ligne_d_arrivee(tmp_path, absente_s, remorquee):
+    """Une voiture qui clignote sur la ligne garde son heure de damier et sa place (Red Bull Ring, course 4 :
+    trois voitures classées 1re, 1re et 3e au lieu de 3e, 6e et 9e). Remorquée ou absente plus longtemps, on
+    ne sait pas quand elle a passé la ligne."""
+    sc = simulate.clean_scenario()
+    line = sc.start_s + sc.laps * sc.lap_s + sc.cars[3].gap(1000)
+
+    def clignote(header, rows):
+        for r in rows:
+            t = r["SessionTime"]
+            if abs(t - line) < absente_s / 2 or (remorquee and line - 40 < t < line - absente_s / 2):
+                if remorquee and t < line - absente_s / 2:
+                    r["CarIdxLapDistPct"][3] = remorquee
+                else:
+                    r["CarIdxLapDistPct"][3], r["CarIdxTrackSurface"][3] = -1.0, -1
+        return header, rows
+
+    _, cars = course_de(tmp_path, sc, clignote)
+    if absente_s < 5 and not remorquee:
+        assert cars[3]["damier_s"] == pytest.approx(line, abs=0.3) and cars[3]["arrivee"] == 4
+    else:
+        assert cars[3]["damier_s"] is None
+
+
+@pytest.mark.parametrize("damier_s", [None, 0.5])
+def test_le_premier_absent_un_instant_sur_la_ligne(damier_s):
+    """Le vainqueur clignote sur la ligne, avec le damier au même moment ou non (course au temps) : même
+    vainqueur, même nombre de tours, même arrivée des autres que sans absence."""
+    def race(blink):
+        sc = simulate.clean_scenario()
+        header, rows = simulate.generate(sc)
+        line = sc.start_s + (sc.laps - 1 if damier_s else sc.laps) * sc.lap_s
+        if damier_s:   # course au temps : le damier sort juste après le passage du premier, qui a encore un tour
+            header["session"]["SessionInfo"]["Sessions"][0]["SessionLaps"] = "unlimited"
+        for r in rows:
+            if damier_s:
+                r["SessionState"] = r["SessionState"] if r["SessionTime"] < line else 4 if \
+                    r["SessionTime"] < line + damier_s else 5
+            if blink and abs(r["SessionTime"] - line) < 1.0:
+                r["CarIdxLapDistPct"][0], r["CarIdxTrackSurface"][0] = -1.0, -1
+        return events.find_race(tr.from_rows(header, rows))
+    expected, found = race(False), race(True)
+    assert found.laps == expected.laps == 5
+    assert found.finish_s == pytest.approx(expected.finish_s, abs=0.3)
 
 
 @pytest.mark.parametrize("pct, au_stand, distance", [(0.4, False, -0.6), (0.02, True, 0.02), (0.96, True, -0.04)])

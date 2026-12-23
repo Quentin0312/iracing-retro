@@ -28,6 +28,8 @@ NOT_IN_WORLD, OFF_TRACK, IN_PIT_STALL, APPROACHING_PITS, ON_TRACK = -1, 0, 1, 2,
 STATE_RACING, STATE_CHECKERED, STATE_COOLDOWN = 4, 5, 6
 
 PROFILE_BINS = 100
+MAX_BLINK_S = 5.0       # absence brève (déconnexion d'un instant) : la voiture a continué de rouler…
+BLINK_SPEED = 2.0       # … si elle n'a pas avancé plus de deux fois plus vite qu'avant, sinon elle a été remorquée
 
 
 class Reach:
@@ -243,15 +245,36 @@ class Trace:
             self._reach[car] = Reach(self.t, self.dist[car])
         return self._reach[car]
 
+    # ---------- absences brèves ----------
+    def _blinked(self, car: int, a: int, b: int) -> bool:
+        """Absente entre les échantillons a et b, la voiture a-t-elle continué de rouler ?"""
+        d, dt = self.dist[car], self.t[b] - self.t[a]
+        return (dt < MAX_BLINK_S and self.surface[car][b] != IN_PIT_STALL
+                and d[b] - d[a] <= BLINK_SPEED * (self.speed(car)[a] or 0.0) * dt)
+
+    def driven(self, car: int, k: int) -> float | None:
+        """Distance de la voiture à l'échantillon k, interpolée pendant une absence brève ; None si elle
+        est vraiment absente."""
+        d, t = self.dist[car], self.t
+        if d[k] is not None:
+            return d[k]
+        a = next((i for i in range(k, -1, -1) if d[i] is not None), None)
+        b = next((i for i in range(k, len(d)) if d[i] is not None), None)
+        if a is None or b is None or not self._blinked(car, a, b):
+            return None
+        return d[a] + (d[b] - d[a]) * (t[k] - t[a]) / (t[b] - t[a])
+
     # ---------- tours ----------
     def crossing_time(self, car: int, target: float, after_s: float = float("-inf")) -> float | None:
-        """Instant (interpolé) où la voiture atteint la distance target."""
+        """Instant (interpolé) où la voiture atteint la distance target, y compris pendant une absence
+        brève : une voiture qui clignotait sur la ligne d'arrivée n'avait pas d'heure de damier."""
         d, t = self.dist[car], self.t
         prev = None
         for k in range(len(t)):
             if d[k] is None:
-                prev = None
                 continue
+            if prev is not None and prev < k - 1 and not self._blinked(car, prev, k):
+                prev = None
             if prev is not None and t[k] >= after_s and d[prev] < target <= d[k]:
                 span = d[k] - d[prev]
                 return t[prev] + (t[k] - t[prev]) * ((target - d[prev]) / span if span else 0)
@@ -401,6 +424,7 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
         lap_offset = None
         reached = float("-inf")  # le plus loin que la voiture soit allée
         prev_lapc = None
+        last_d = None  # dernière distance connue, gardée pendant une absence
         for k, r in enumerate(rows):
             pct = num(r, "CarIdxLapDistPct", c)
             surf = whole(r, "CarIdxTrackSurface", c)
@@ -410,7 +434,7 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
                 dc.append(None)
                 prev_d = None
             else:
-                if prev_d is not None and t[k] - prev_t < 5.0:
+                if prev_d is not None and t[k] - prev_t < MAX_BLINK_S:
                     delta = pct - prev_p
                     if delta < -0.5:
                         delta += 1.0
@@ -424,6 +448,10 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
                         # correspondance qu'avant avec le compteur d'iRacing, sinon la voiture
                         # gagnerait un tour fantôme en réapparaissant
                         d = lapc + lap_offset + pct
+                    elif (lapc or 0) <= 0 and last_d is not None:
+                        # disparue un instant pendant le tour de formation, où le compteur ne dit rien :
+                        # au plus près d'où elle était, sinon ce tour lui serait retiré deux fois
+                        d = pct + round(last_d - pct)
                     elif (lapc or 0) <= 0 and pct > 0.5:
                         d = pct - 1.0  # sur la grille, juste avant la ligne
                     else:
@@ -442,6 +470,7 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
                 if lapc is not None and lapc >= 0 and 0.1 < pct < 0.9:
                     lap_offset = round(d - pct) - lapc
                 prev_d, prev_p, prev_t = d, pct, t[k]
+                last_d = d
             sc.append(surf)
             pc.append(on_pit)
         if any(x is not None for x in dc):
