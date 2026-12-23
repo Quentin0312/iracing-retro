@@ -8,7 +8,7 @@
 export interface SemaineDoc {
   format: 'iretro.semaine';
   /**
-   * « majeur.mineur » ; version courante 3.0, toute 3.x se lit (une plus ancienne se recalcule)
+   * « majeur.mineur » ; version courante 3.1, toute 3.x se lit (une plus ancienne se recalcule)
    */
   version: string | number;
   cle: string;
