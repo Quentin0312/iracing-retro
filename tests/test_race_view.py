@@ -107,6 +107,17 @@ def test_timeline_ma_position_et_mes_ecarts(view):
     assert all(p is None or 0 <= p < 1 for v in tl["cars"].values() for p in v)
 
 
+def test_jusqu_au_feu_vert_ma_place_est_celle_de_la_grille():
+    """Départ lancé sur deux files : mon voisin de file, 2e sur la grille, roule juste devant moi qui pars 1er."""
+    t = [float(k) for k in range(8)]
+    ahead_of = lambda m: [round(k * 0.01 + m, 4) for k in range(8)]  # noqa: E731
+    positions = {"t": t, "voitures": {"1": {"distance": ahead_of(0.0)}, "2": {"distance": ahead_of(0.001)}, "3": {"distance": ahead_of(-0.01)}}}
+    tl = race_view.timeline(positions, 1, 0.0, 7.0, None, 90.0, {}, green_s=4.0, grid={1: 1, 2: 2, 3: 3})
+    assert tl["position"] == [1] * 5 + [2] * 3
+    assert tl["ahead"] == [None] * 5 + [2] * 3 and tl["behind"] == [2] * 5 + [3] * 3
+    assert tl["gap_behind_s"][:5] == [None] * 5 and tl["gap_ahead_s"][-1] > 0
+
+
 def test_contexte_de_chaque_tour(view):
     laps = {lap["n"]: lap for lap in view["laps"]}
     # spec, « Ce que les données permettent » : aux tours 2 et 3 la voiture devant est à moins de 1 s
