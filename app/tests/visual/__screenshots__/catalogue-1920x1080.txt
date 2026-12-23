@@ -8,6 +8,7 @@ Semaine
 Mois
 Année
 Tout
+Semaine
 Chiffres clés
 ·
 Stat et GapText dans une carte ; StatRow pour l'en-tête d'une course

@@ -60,6 +60,7 @@ describe('autres formats', () => {
     expect(formatDate(date, 'weekday-day')).toBe('lun. 14');
     expect(formatDate(date, 'month-year')).toBe('déc. 26');
     expect(formatTime(date)).toBe('21\u00a0h\u00a040');
+    expect(formatDate(new Date(2026, 11, 1), 'day-month-year-long')).toBe('1er décembre 2026');
     expect(formatDate(null)).toBe(MISSING);
   });
 });
