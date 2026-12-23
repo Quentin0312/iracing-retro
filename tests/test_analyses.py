@@ -7,7 +7,7 @@ import sys
 import threading
 import urllib.error
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -127,6 +127,107 @@ def test_historique_par_nuit_avec_échecs_dits_en_clair(root):
     assert failed["reason"] == "filming" and failed["will_retry"] is True
     assert second["races"][0]["status"] == "abandoned" and second["races"][0]["reason"] == "data"
     assert second["races"][0]["will_retry"] is False
+
+
+# ---------------------------------------------------------------- nuit sautée
+def nightly(root: Path, since: str = "2026-12-18T20:00:00", time_: str = "00:00") -> None:
+    ANALYSIS_SETTINGS.write(root / "lot", {"nightly": True, "time": time_, "shutdown": False, "since": since})
+
+
+def ran(root: Path, start: datetime, end: datetime) -> None:
+    f = root / "lot" / "journal" / f"{start:%Y-%m-%d_%H%M}.log"
+    f.parent.mkdir(exist_ok=True)
+    f.write_text("x")
+    os.utime(f, (end.timestamp(), end.timestamp()))
+
+
+EVENING_RACE = (("rf_1600_oulton_park8.rpy", stamp(19, 19)),)
+
+
+def missed(root: Path, now: datetime = NOW, replays=EVENING_RACE) -> list[str]:
+    view = valid(analyses_view.build(root, now, replays=list(replays), free_bytes=10**12))
+    return [h["night"] for h in view["history"] if h["missed"]]
+
+
+def test_nuit_sautee_dite_dans_l_historique(root):
+    etat(root)
+    nightly(root)
+    assert missed(root) == ["2026-12-19"]                # course du 19 au soir, rien n'a tourné à minuit
+    view = analyses_view.build(root, NOW, replays=[("rf_1600_oulton_park8.rpy", stamp(19, 19))], free_bytes=10**12)
+    assert view["history"][0]["races"] == [] and len(view["queue"]) == 1
+
+
+def test_nuit_sautee_reste_dite_apres_l_analyse_du_lendemain(root):
+    etat(root, **{"rf_1600_oulton_park8.rpy": {"statut": "fait", "essais": 1, "dernier_essai": "2026-12-20T18:00:00"}})
+    nightly(root)
+    ran(root, datetime(2026, 12, 20, 18), datetime(2026, 12, 20, 18, 40))
+    assert missed(root) == ["2026-12-19"]
+
+
+def test_course_finie_puis_relancee_ne_fait_pas_dire_ses_nuits_sautees(root):
+    etat(root, **{"rf_1600_oulton_park8.rpy": {"statut": "fait", "essais": 1, "dernier_essai": "2026-12-20T18:00:00"}})
+    nightly(root)
+    ran(root, datetime(2026, 12, 19, 20), datetime(2026, 12, 19, 21))     # le premier essai, avant minuit
+    ran(root, datetime(2026, 12, 20, 18), datetime(2026, 12, 20, 18, 40))
+    assert missed(root) == []
+
+
+def test_nuit_faite_ou_sans_course_n_est_pas_sautee(root):
+    etat(root)
+    nightly(root)
+    assert missed(root, replays=()) == []                                         # rien n'attendait
+    assert missed(root, replays=[("rf_1600_oulton_park8.rpy", stamp(20, 19))]) == []   # courue après
+    ran(root, datetime(2026, 12, 19, 22), datetime(2026, 12, 20, 0, 30))               # lancée avant, encore en route
+    assert missed(root) == []
+
+
+def test_nuit_analysee_le_matin_n_est_pas_sautee(root):
+    etat(root)
+    nightly(root)
+    ran(root, datetime(2026, 12, 20, 9), datetime(2026, 12, 20, 9, 40))
+    assert missed(root) == []
+
+
+def test_nuit_d_avant_le_reglage_ou_a_peine_commencee_n_est_pas_sautee(root):
+    etat(root)
+    nightly(root, since="2026-12-20T10:00:00")
+    assert missed(root) == []
+    nightly(root)
+    assert missed(root, now=datetime(2026, 12, 20, 0, 5)) == []        # l'analyse démarre peut-être
+    assert missed(root, now=datetime(2026, 12, 20, 0, 20)) == ["2026-12-19"]
+
+
+def test_depuis_quand_ne_bouge_que_si_l_heure_change(root):
+    on = {"nightly": True, "time": "00:00", "shutdown": False}
+    first, later = datetime(2026, 12, 18, 20), datetime(2026, 12, 20, 9)
+    analyses_view.write_settings(root, on, first)
+    analyses_view.write_settings(root, {**on, "shutdown": True}, later)
+    assert analyses_view.scheduled_since(root) == first
+    analyses_view.write_settings(root, {**on, "time": "01:00"}, later)
+    assert analyses_view.scheduled_since(root) == later
+
+
+def test_reglages_d_avant_prennent_la_date_du_fichier(root):
+    path = ANALYSIS_SETTINGS.path(root / "lot")
+    write_json(path, {"format": ANALYSIS_SETTINGS.name, "version": "1.0", "nightly": True, "time": "00:00", "shutdown": False})
+    os.utime(path, (stamp(18, 20), stamp(18, 20)))
+    etat(root)
+    assert analyses_view.scheduled_since(root) == datetime(2026, 12, 18, 20) and missed(root) == ["2026-12-19"]
+
+
+# ---------------------------------------------------------------- course abandonnée
+def test_course_abandonnee_se_relance_tant_qu_iracing_a_son_replay(root):
+    etat(root, **{"rf_1600_oulton_park8.rpy": {"statut": "abandonne", "essais": 3, "dernier_essai": "2026-12-20T00:10:00"}})
+    def race(replays):
+        return valid(analyses_view.build(root, NOW, replays=replays, free_bytes=10**12))["history"][0]["races"][0]
+    assert race(REPLAYS)["can_retry"] is True and race([])["can_retry"] is False
+    calls = []
+    analyses_actions.run(root, {"id": "rf_1600_oulton_park8"}, replays=REPLAYS, spawn=starter(root, calls), runnable=True, sim_open=closed)
+    assert calls[0][1:] == ["-m", "iretro.lot", "--replay", "rf_1600_oulton_park8.rpy"]
+    (root / "lot" / "lot.verrou").unlink()
+    with pytest.raises(analyses_actions.ActionError) as e:
+        analyses_actions.run(root, {"id": "rf_1600_oulton_park8"}, replays=[], spawn=calls.append, runnable=True, sim_open=closed)
+    assert e.value.status == 404
 
 
 def test_reglages_par_defaut_et_fichier_abime(root):
@@ -349,7 +450,7 @@ def test_avancement_d_apres_les_etapes_reelles(root):
                                                              "finished": {"archive": "2026-12-20T20:50:00"}}}})
     (root / "lot" / "lot.verrou").write_text(str(os.getpid()))
     view = valid(analyses_view.build(root, NOW, replays=REPLAYS, free_bytes=10**12))
-    assert view["version"] == "1.3"
+    assert view["version"] == "1.4"
     assert view["running"]["step"] == {"id": "capture", "index": 2, "count": 6}
     assert view["running"]["progress"] == round(0.03 + 0.70 * 10 / (35 * 0.70), 2)
 
@@ -424,7 +525,8 @@ def test_tout_supprimer_vide_les_donnees_et_garde_reglages_et_replays(root):
     assert (root / "etat" / "son.json").exists() and (root / "autre" / "a-moi.txt").exists()   # pas à l'outil, ou son fonctionnement
     assert ANALYSIS_SETTINGS.read(root / "lot")["nightly"] is True
     view = valid(analyses_view.build(root, NOW, replays=[("rf_1600_oulton_park7.rpy", stamp(18, 19)), *REPLAYS], free_bytes=10**12))
-    assert view["history"] == []
+    assert view["history"] == []                # ni course, ni nuit sautée : ses journaux viennent d'être effacés
+    assert analyses_view.scheduled_since(root) > datetime.now() - timedelta(minutes=5)
     assert [q["id"] for q in view["queue"]] == ["rf_1600_oulton_park7", "rf_1600_oulton_park8", "rf_1600_oulton_park9"]
 
 

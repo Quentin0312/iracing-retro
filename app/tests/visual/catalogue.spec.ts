@@ -77,9 +77,9 @@ test('tableau : une ligne s’ouvre au clic et au clavier', async ({ page }) => 
 
 test('les pages du menu s’ouvrent et retiennent l’adresse', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Accueil');
-  await page.getByRole('button', { name: 'Progression' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Progression');
-  await expect(page).toHaveURL(/#\/progression$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mes courses');
+  await page.getByRole('button', { name: 'Analyses' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Analyses');
+  await expect(page).toHaveURL(/#\/analyses$/);
   expect(await layoutProblems(page)).toEqual([]);
 });

@@ -13,7 +13,7 @@ import {
   Fact,
   Facts,
   FilterMenu,
-  GapText,
+  OfflineState,
   Grid,
   Legend,
   MomentShape,
@@ -102,9 +102,7 @@ export function WeekPage({ weekKey, onOpenWeek }: WeekPageProps) {
       <>
         <PageHeader title="La semaine" />
         {kind === 'offline' ? (
-          <EmptyState title="L’appli ne trouve pas ses données.">
-            Le serveur des données ne répond pas : le lancer avec python -m iretro.server.
-          </EmptyState>
+          <OfflineState />
         ) : kind === 'missing' ? (
           <EmptyState title="Cette semaine n’est pas encore analysée.">
             {latest !== null && latest !== key && <Button onClick={() => onOpenWeek(latest)}>Voir ma dernière semaine</Button>}
@@ -330,9 +328,17 @@ function WeekContent({
           </Fact>
         )}
         {best && (
-          <Fact icon="clock" tone="best-lap" name="Mon meilleur tour" detail="Mon meilleur tour de la semaine, et son écart au meilleur tour de sa course (pilotes de ma classe)">
+          <Fact
+            icon="clock"
+            tone="best-lap"
+            name="Mon meilleur tour"
+            detail={
+              best.gap == null
+                ? 'Mon meilleur tour de la semaine'
+                : `Mon meilleur tour de la semaine. Écart au meilleur tour de cette course, pilotes de ma classe : ${formatGap(best.gap)}`
+            }
+          >
             {formatLapTime(best.time)}
-            {best.gap != null && <GapText seconds={best.gap} />}
           </Fact>
         )}
       </Facts>
@@ -404,7 +410,7 @@ function WeekContent({
       </Grid>
       <Card
         title="Mes chronos, course par course"
-        info="Un point par course. Tour moyen : la moyenne de mes tours propres (le verdict d’iRacing : pas d’incident ni de sortie de piste). Sous chaque course, le vent : la flèche montre où il va, le nord en haut, plus longue quand il souffle fort. Dessous, la température de la piste et celle de l’air."
+        info="Un point par course. Tour moyen : la moyenne de mes tours propres (sans incident ni sortie de piste). Sous chaque course, le vent : la flèche montre où il va, le nord en haut, plus longue quand il souffle fort. Dessous, la température de la piste et celle de l’air."
       >
         <Chart
           title="Mes chronos, course par course"

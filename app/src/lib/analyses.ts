@@ -1,10 +1,10 @@
 // Page « Analyses » : les phrases que l'appli écrit à partir de la vue du serveur (iretro.analyses-view).
 // Logique pure, testée (analyses.test.ts). Vocabulaire du pilote : « analyse », « course », jamais « lot » ni « replay ».
 import type { AnalysesViewDoc } from '@/formats/generated';
-import { formatNumber, formatTime, MISSING } from './format';
+import { formatNumber, formatTime, MISSING, trackLabel } from './format';
 
 export type AnalysesView = AnalysesViewDoc;
-type HistoryRace = AnalysesView['history'][number]['races'][number];
+type Night = AnalysesView['history'][number];
 
 const NBSP = '\u00a0';
 const dayMonth = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' });
@@ -71,7 +71,7 @@ export function formatRaceDay(date: Date, now: Date): string {
 
 /** Une course dans la file : « Oulton Park · aujourd’hui 19 h 20 ». */
 export function raceLabel(race: { track: string | null; date: string | null }, now: Date): string {
-  const name = race.track ?? 'Course';
+  const name = trackLabel(race.track) ?? 'Course';
   if (!race.date) return name;
   const date = new Date(race.date);
   if (Number.isNaN(date.getTime())) return name;
@@ -122,21 +122,23 @@ function joinTimes(times: readonly string[]): string {
 
 export interface NightLine {
   text: string;
-  failed: boolean;
+  /** La course abandonnée que le bouton Réessayer relance ; null sinon. */
+  retry: string | null;
 }
 
 /**
  * Les lignes d'une nuit : les courses prêtes d'un même jour sont dites ensemble
  * (« Oulton Park · ven. 18 déc. 19 h 00 et 21 h 40 : prêtes »), chaque échec en clair avec sa reprise.
+ * Une nuit sautée le dit d'abord : rien n'a démarré à l'heure prévue.
  */
-export function nightLines(races: readonly HistoryRace[]): NightLine[] {
+export function nightLines({ races, missed }: Pick<Night, 'races' | 'missed'>): NightLine[] {
   const ready = new Map<string, { head: string; times: string[] }>();
-  const lines: NightLine[] = [];
+  const lines: NightLine[] = missed ? [{ text: 'PC éteint ou en veille', retry: null }] : [];
   const failures: NightLine[] = [];
   for (const race of races) {
     const date = race.date ? new Date(race.date) : null;
     const valid = date !== null && !Number.isNaN(date.getTime());
-    const name = race.track ?? 'Course';
+    const name = trackLabel(race.track) ?? 'Course';
     const head = valid ? `${name} · ${weekdayDayMonth.format(date)}` : name;
     const time = valid ? formatTime(date) : null;
     if (race.status === 'ready') {
@@ -145,13 +147,14 @@ export function nightLines(races: readonly HistoryRace[]): NightLine[] {
       ready.set(head, group);
     } else {
       const reason = REASONS[race.reason ?? 'unknown'] ?? REASONS['unknown'];
-      const outcome = race.will_retry ? 'reprise la nuit suivante' : 'abandonnée après plusieurs essais';
-      failures.push({ text: `${head}${time ? ` ${time}` : ''} : échec, ${reason} (${outcome})`, failed: true });
+      // Avec le bouton Réessayer à côté, rien à ajouter.
+      const outcome = race.will_retry ? ' (reprise la nuit suivante)' : race.can_retry ? '' : ' (abandonnée après plusieurs essais)';
+      failures.push({ text: `${head}${time ? ` ${time}` : ''} : échec, ${reason}${outcome}`, retry: race.can_retry ? race.id : null });
     }
   }
   for (const group of ready.values()) {
     const plural = group.times.length > 1;
-    lines.push({ text: `${group.head}${group.times.length ? ` ${joinTimes(group.times)}` : ''} : ${plural ? 'prêtes' : 'prête'}`, failed: false });
+    lines.push({ text: `${group.head}${group.times.length ? ` ${joinTimes(group.times)}` : ''} : ${plural ? 'prêtes' : 'prête'}`, retry: null });
   }
   return [...lines, ...failures];
 }
