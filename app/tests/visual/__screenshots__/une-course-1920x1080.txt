@@ -49,20 +49,28 @@ Luka Novak
 x1
 Mes tours sur cette course
 Régularité : mes 5 tours, dont 3 propres
-tour propre
-tour pas propre
-meilleur tour
-tour théorique
-moyenne des tours propres 1:45.252
-à moins de 0,3 s de ma moyenne
+propre
+pas propre
+meilleur
+théorique
+ma moyenne
+à moins de 0,3 s
 Temps au tour (min:s)
 1:44.0
 1:46.0
 1:48.0
+1:45.252
 Plus lent, hors échelle :
 tour
 5
 1:54.098
+Mon rythme
+Face au vainqueur
++0,67 s
+par tour
+Face au meilleur tour
++1,08 s
+6e sur 12
 Mes virages face aux pilotes de mon niveau
 plus rapide
 pareil
@@ -84,20 +92,11 @@ ligne d’arrivée
 −0,03 s
 Face aux autres pilotes de la course
 Mon chrono face au vainqueur, tour par tour
-au-dessus : je mets la pression
-au-dessous : je suis sous pression
-vainqueur : mêmes traits, en ambre
-attaque ou défense probable
-je dépasse
-erreur, sortie de piste, incident
-Mon tour moyen face au vainqueur
-+0,67 s
-par tour
-Mon meilleur tour face au meilleur de la course
-+1,08 s
-6e meilleur tour sur 12
 Moi
 Vainqueur (Luka Novak)
+je mets la pression
+sous pression
+attaque ou défense
 Temps au tour (min:s)
 1:44.0
 1:45.0
