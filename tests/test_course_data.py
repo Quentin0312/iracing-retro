@@ -1,4 +1,4 @@
-"""Tests de l'extraction des données de course (iretro/course_data.py) et du
+"""Tests de l'extraction des données de course (iretro/course_data/) et du
 tracé du circuit (iretro/circuit.py), sur des courses simulées.
 
 Lancer : python -m pytest tests
@@ -13,6 +13,8 @@ import math
 import pytest
 
 from iretro import circuit, course_data, highlights, simulate, trace as tr
+from iretro.course_data.__main__ import main
+from iretro.formats import COURSE, POSITIONS
 
 WEEKEND = {
     "TrackID": 341, "TrackName": "spa 2024 up", "TrackDisplayName": "Circuit de Spa-Francorchamps",
@@ -61,7 +63,7 @@ def demo(tmp_path_factory):
 
 def test_metadonnees(demo):
     _, c = demo
-    assert c["format"] == "iretro.course" and c["version"] == course_data.VERSION
+    assert c["format"] == "iretro.course" and c["version"] == COURSE.version
     assert c["circuit"]["nom_affiche"] == "Circuit de Spa-Francorchamps"
     assert c["circuit"]["longueur_m"] == 7000.0
     assert c["voiture"]["nom"] == "BMW M4 GT3"
@@ -96,7 +98,7 @@ def test_resultat_et_tours(demo):
 
 def test_positions(demo):
     folder, c = demo
-    p = course_data.load_positions(folder)
+    p = POSITIONS.load(folder)
     assert p["format"] == "iretro.positions"
     n = len(p["t"])
     assert len(p["voitures"]) == 10
@@ -231,7 +233,7 @@ def test_resultats_officiels_en_fin_de_trace(tmp_path):
 
 
 def test_main_code_retour(tmp_path):
-    assert course_data.main([str(tmp_path / "absent")]) == 1
+    assert main([str(tmp_path / "absent")]) == 1
 
 
 # ---------------------------------------------------------------- tracé du circuit
@@ -465,7 +467,6 @@ def test_tour_inacheve_s_arrete_quand_la_voiture_disparait(tmp_path):
 
 def test_tour_inacheve_absent_d_un_fichier_1_1():
     """Un course.json 1.1 relu reçoit unfinished_lap = null pour chaque voiture."""
-    from iretro.formats import COURSE
     doc = COURSE.check({"format": "iretro.course", "version": "1.1", "iracing": {},
                         "voitures": [{"car_idx": 0, "tours": [], "resume": {}}]})
     assert doc["voitures"][0]["unfinished_lap"] is None

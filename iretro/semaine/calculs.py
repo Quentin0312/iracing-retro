@@ -22,6 +22,7 @@ from ..perf.progression import progression as progression_courses
 from ..perf.analyse import point_threshold, version_outil
 from ..formats import SEMAINE, video_sources, videos_covering
 from ..formats.events import shown_events
+from ..values import rounded
 from .donnees import CourseSemaine
 
 FORMAT, VERSION = SEMAINE.name, SEMAINE.version   # format décrit dans iretro.formats
@@ -38,10 +39,6 @@ MONTAGE_MAX_PAR_TYPE = {"depart": 1}     # et 2 pour les autres types, pour vari
 MOMENT_LONG_S = 25.0         # un moment plus long est recentré sur son instant fort…
 AVANT_PIC_S, APRES_PIC_S = 15.0, 10.0   # … de 15 s avant à 10 s après
 MARGE_VIDEO_S = (8.0, 4.0)   # dépassement : si la vidéo ne couvre pas tout le moment, au moins ça autour du pic
-
-
-def _r(x, nd=3):
-    return None if x is None else round(float(x), nd)
 
 
 def _fr(x, nd=1) -> str:
@@ -126,7 +123,7 @@ def passages_par_virage(courses: list[CourseSemaine], ok: set[str], virages: lis
         best = propres[0]["temps_s"] if propres else None
         for i, p in enumerate(ps):
             p["rang"] = i + 1 if p["propre"] else None
-            p["ecart_meilleur_s"] = _r(p["temps_s"] - best) if best is not None else None
+            p["ecart_meilleur_s"] = rounded(p["temps_s"] - best) if best is not None else None
     return out
 
 
@@ -156,12 +153,12 @@ def carte_des_virages(virages: list[dict], passages: dict[str, list[dict]],
         perte_moy = statistics.fmean(temps) - min(temps) if temps else None
         perte = perte_moy + max(0.0, rythme or 0.0) if perte_moy is not None else None
         propres = [p for p in passages[v["id"]] if p["propre"]]
-        out.append({**v, "passages_propres": len(temps), "meilleur_s": _r(min(temps)) if temps else None,
-                    "median_s": _r(statistics.median(temps)) if temps else None,
-                    "regularite_s": _r(statistics.stdev(temps)) if len(temps) >= 2 else None,
-                    "vitesse_min_mediane_kmh": _r(statistics.median(vmin), 1) if vmin else None,
-                    "perte_moyenne_s": _r(perte_moy), "ecart_a_rythme_egal_s": _r(rythme),
-                    "perte_par_tour_s": _r(perte),
+        out.append({**v, "passages_propres": len(temps), "meilleur_s": rounded(min(temps)) if temps else None,
+                    "median_s": rounded(statistics.median(temps)) if temps else None,
+                    "regularite_s": rounded(statistics.stdev(temps)) if len(temps) >= 2 else None,
+                    "vitesse_min_mediane_kmh": rounded(statistics.median(vmin), 1) if vmin else None,
+                    "perte_moyenne_s": rounded(perte_moy), "ecart_a_rythme_egal_s": rounded(rythme),
+                    "perte_par_tour_s": rounded(perte),
                     "meilleur_passage": propres[0]["id"] if propres else None,
                     "pire_passage": propres[-1]["id"] if len(propres) >= 2 else None})
     pire = max((e["perte_par_tour_s"] for e in out if e["perte_par_tour_s"] is not None), default=None)
@@ -170,7 +167,7 @@ def carte_des_virages(virages: list[dict], passages: dict[str, list[dict]],
         if p is None or not pire:
             e["intensite"], e["couleur"] = None, None
             continue
-        e["intensite"] = _r(p / pire, 2)
+        e["intensite"] = rounded(p / pire, 2)
         e["couleur"] = ("vert" if p < SEUIL_COULEUR_S or e["intensite"] < ORANGE
                         else "rouge" if e["intensite"] >= ROUGE else "orange")
     return out
@@ -191,10 +188,10 @@ def comparaison_semaine(virages: list[dict], ecarts: dict[str, list[tuple[str, d
         peloton = _mediane(e.get("peloton_median_s") for _, e in ps)
         lignes.append({
             "virage": v["id"], "courses": len(ps),
-            "ecart_s": _r(_mediane(e["ecart_s"] for _, e in ps)),
-            "ecart_a_rythme_egal_s": _r(_mediane(e.get("ecart_a_rythme_egal_s") for _, e in ps)),
-            "peloton_median_s": _r(peloton),
-            "plus_rapide_que": _r(statistics.fmean(e["plus_rapide_que"] for _, e in ps
+            "ecart_s": rounded(_mediane(e["ecart_s"] for _, e in ps)),
+            "ecart_a_rythme_egal_s": rounded(_mediane(e.get("ecart_a_rythme_egal_s") for _, e in ps)),
+            "peloton_median_s": rounded(peloton),
+            "plus_rapide_que": rounded(statistics.fmean(e["plus_rapide_que"] for _, e in ps
                                                    if e.get("plus_rapide_que") is not None), 1)
             if any(e.get("plus_rapide_que") is not None for _, e in ps) else None,
             "meilleur_semaine_s": best[0] if best else None, "meilleur_semaine_pilote": best[1] if best else None,
@@ -238,7 +235,7 @@ def enchainements_semaine(courses: list[CourseSemaine], ok: set[str], carte: lis
         avec = [(cid, e) for cid, e in es if e.get("meilleur_s") is not None]
         best = min(avec, key=lambda x: x[1]["meilleur_s"], default=None)
         somme = [meilleurs_virages.get(v) for v in virs]
-        somme = _r(sum(somme)) if None not in somme else None
+        somme = rounded(sum(somme)) if None not in somme else None
         liste.append({
             "id": eid, "virages": virs, "courses": len(avec),
             "passages_propres": sum(e.get("passages_propres") or 0 for _, e in es),
@@ -246,11 +243,11 @@ def enchainements_semaine(courses: list[CourseSemaine], ok: set[str], carte: lis
             "meilleur_course": best[0] if best else None,
             "meilleur_tour_n": best[1].get("meilleur_tour_n") if best else None,
             "meilleur_passage": best[1].get("meilleur_passage") if best else None,
-            "median_s": _r(_mediane(e.get("median_s") for _, e in es)),
+            "median_s": rounded(_mediane(e.get("median_s") for _, e in es)),
             "somme_meilleurs_s": somme,
-            "perte_enchainement_s": _r(best[1]["meilleur_s"] - somme) if best and somme is not None else None,
-            "ecart_a_rythme_egal_s": _r(_mediane(e.get("ecart_a_rythme_egal_s") for _, e in es)),
-            "ecart_a_rythme_egal_pct": _r(_mediane(e.get("ecart_a_rythme_egal_pct") for _, e in es), 2),
+            "perte_enchainement_s": rounded(best[1]["meilleur_s"] - somme) if best and somme is not None else None,
+            "ecart_a_rythme_egal_s": rounded(_mediane(e.get("ecart_a_rythme_egal_s") for _, e in es)),
+            "ecart_a_rythme_egal_pct": rounded(_mediane(e.get("ecart_a_rythme_egal_pct") for _, e in es), 2),
         })
     compares = [e for e in liste if e["ecart_a_rythme_egal_pct"] is not None]
     if compares:
@@ -288,7 +285,7 @@ def evolution(courses: list[CourseSemaine]) -> dict:
             "tours_propres": (moi.get("resume") or {}).get("tours_propres"),
             "meilleur_tour_s": r.get("meilleur_tour_s"), "tour_moyen_s": moy, "regularite_s": reg,
             "best_lap_n": best_n, "best_lap_videos": _video_tour(c, best_n) if best_n is not None else [],
-            "regularite_pct": _r(100 * reg / moy, 2) if reg is not None and moy else None,
+            "regularite_pct": rounded(100 * reg / moy, 2) if reg is not None and moy else None,
             "tour_theorique_s": a.get("tour_theorique_s") or r.get("tour_theorique_s"),
             "gain_theorique_s": a.get("gain_theorique_s"),
             "ecart_meilleur_tour_s": r.get("ecart_meilleur_tour_s"), "ecart_meilleur_tour_pct": r.get("ecart_meilleur_tour_pct"),
@@ -310,7 +307,7 @@ def evolution(courses: list[CourseSemaine]) -> dict:
         tendance = {
             "meilleur_tour_premiere_s": premier["meilleur_tour_s"], "meilleur_tour_semaine_s": best[0],
             "meilleur_tour_course": best[1],
-            "gain_s": _r(premier["meilleur_tour_s"] - best[0]) if premier["meilleur_tour_s"] else None,
+            "gain_s": rounded(premier["meilleur_tour_s"] - best[0]) if premier["meilleur_tour_s"] else None,
             "ecart_meilleur_pct_premiere": premier["ecart_meilleur_tour_pct"],
             "ecart_meilleur_pct_derniere": lignes[-1]["ecart_meilleur_tour_pct"],
             "regularite_premiere_s": premier["regularite_s"], "regularite_derniere_s": lignes[-1]["regularite_s"],
@@ -351,7 +348,7 @@ def _localiser(c: CourseSemaine, ok: set[str], t: float, virages: list[dict]) ->
         a, b = p.get("debut_s"), p.get("fin_s")
         if a is not None and b is not None and a <= t < b and p["virage"] in bornes:
             d, f = bornes[p["virage"]]
-            return p["virage"], _r(d + (t - a) / (b - a) * (f - d), 4)
+            return p["virage"], rounded(d + (t - a) / (b - a) * (f - d), 4)
     return None, None
 
 
@@ -481,7 +478,8 @@ def tous_les_moments(courses: list[CourseSemaine]) -> list[dict]:
                 "type": mo.get("type"), "kind": e.get("kind"), "label": mo.get("label"), "score": mo.get("score") or 0,
                 "tour": mo.get("lap"), "tags": e.get("tags") if e else mo.get("tags") or [], "description": mo.get("description"),
                 "adversaire": (mo.get("opponent") or {}).get("name"),
-                "debut_s": _r(a), "fin_s": _r(b), "duree_s": _r(b - a), "full_duration_s": _r(mo["end_s"] - mo["start_s"]), "pic_s": mo.get("peak_s"),
+                "debut_s": rounded(a), "fin_s": rounded(b), "duree_s": rounded(b - a), "full_duration_s": rounded(mo["end_s"] - mo["start_s"]),
+                "pic_s": mo.get("peak_s"),
                 "video": vids[0] if vids else None})
     return out
 
@@ -522,7 +520,7 @@ def montage_semaine(moments: list[dict], action: dict | None) -> dict:
     pris.sort(key=lambda m: (m["date"], m["course"], m["debut_s"]))
     return {"regles": {"max_moments": MONTAGE_MAX_MOMENTS, "max_s": MONTAGE_MAX_S, "max_par_course": MONTAGE_MAX_PAR_COURSE,
                        "max_par_type": {"defaut": 2, **MONTAGE_MAX_PAR_TYPE}},
-            "duree_s": _r(total, 1),
+            "duree_s": rounded(total, 1),
             "moments": [{**m, "ordre": i + 1, "action_de_la_semaine": m is action} for i, m in enumerate(pris)],
             "non_filmes": sum(1 for m in moments if not m["video"])}
 
@@ -552,7 +550,7 @@ def faits(courses: list[CourseSemaine], carte: list[dict], comparaison: dict, ev
     texte = f"{tours} tours" + (f", {round(km)} km" if km else "") + \
             f" en {len(courses)} course{'s' if len(courses) > 1 else ''}"
     out.append({"id": "volume", "titre": "La semaine en chiffres", "texte": texte,
-                "valeurs": {"courses": len(courses), "tours": tours, "km": _r(km, 1), "temps_en_piste_s": _r(temps, 1)}})
+                "valeurs": {"courses": len(courses), "tours": tours, "km": rounded(km, 1), "temps_en_piste_s": rounded(temps, 1)}})
 
     # meilleur tour
     best = None

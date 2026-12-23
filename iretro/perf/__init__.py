@@ -3,7 +3,7 @@
 Lit les données déjà extraites d'une course (course.json, positions.json.gz,
 circuit.json, écrits par `iretro.course_data`) et écrit `analyse.json` dans le
 même dossier : découpage du circuit en virages, temps par virage et par tour,
-tour théorique (meilleurs passages), régularité, comparaison virage par virage
+régularité, comparaison virage par virage
 aux autres pilotes de ma classe, et chaque passage dans chaque virage avec
 l'instant où le revoir dans les vidéos brutes. Format : docs/format-analyse.md.
 
@@ -43,16 +43,12 @@ def _reference(dossier: Path, racine: Path | None) -> Path | None:
 
 
 def a_jour(dossier: Path, racine: Path | None = None) -> bool:
-    """analyse.json existe, est de la version actuelle du format (sinon des
+    """analyse.json existe, est au moins de la version actuelle du format (sinon des
     champs manquent) et est plus récent que tout ce dont il est tiré."""
     dossier = Path(dossier)
-    doc = charger(dossier)
-    if doc is None or doc.get("version") != VERSION:
-        return False
-    t = ANALYSE.path(dossier).stat().st_mtime
     entrees = [f.path(dossier) for f in (COURSE, POSITIONS, CIRCUIT)]
-    entrees.append(_reference(dossier, racine))
-    return all(e is None or not e.exists() or e.stat().st_mtime <= t for e in entrees)
+    ref = _reference(dossier, racine)
+    return ANALYSE.up_to_date(dossier, entrees + ([ref] if ref else []))
 
 
 def analyser_dossier(dossier: Path, racine: Path | None = None, redecouper: bool = False,

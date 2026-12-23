@@ -24,6 +24,8 @@ import math
 import statistics
 from dataclasses import dataclass
 
+from ..values import rounded
+
 # types de moments, par famille (`track`) : une famille = une ligne à l'écran
 BRAKE, THROTTLE, BALANCE = "brake", "throttle", "balance"
 
@@ -100,10 +102,6 @@ class Settings:
     drift_min_ms: float = 5.0
     spin_after_s: float = 1.5           # atteint au plus tard 1,5 s après la fin du survirage
     cg_to_rear_m: float = 1.1           # du centre de la voiture à l'essieu arrière (effet faible)
-
-
-def _r(x, nd=3):
-    return None if x is None else round(float(x), nd)
 
 
 def _smooth(xs: list[float], half: int) -> list[float]:
@@ -244,8 +242,8 @@ def _brake(s: Signals) -> list[dict]:
                 if x <= ref - c.reapply:
                     falling, ref = True, x
         decel = _quantile([-s.lon[i] for i in range(a, b + 1)], 0.8) if s.lon else None
-        common = {"peak_pct": _r(100 * s.brake[peak], 1), "time_to_peak_s": _r(s.t[peak] - s.t[a]),
-                  "reapplied": reapplied, "decel_g": _r(decel, 2),
+        common = {"peak_pct": rounded(100 * s.brake[peak], 1), "time_to_peak_s": rounded(s.t[peak] - s.t[a]),
+                  "reapplied": reapplied, "decel_g": rounded(decel, 2),
                   "at_limit": None if decel is None or not s.max_decel else decel >= c.limit_share * s.max_decel}
         turn = _turn_of(s, a, b)
         if turn is None:
@@ -253,9 +251,9 @@ def _brake(s: Signals) -> list[dict]:
             out.append(_moment("light_braking" if light else "straight_braking", a, b, common))
             continue
         turn_in = max(turn[0], a)
-        common["brake_at_turn_in_pct"] = _r(100 * s.brake[turn_in], 1)
+        common["brake_at_turn_in_pct"] = rounded(100 * s.brake[turn_in], 1)
         # où finit le frein par rapport au moment le plus chargé du virage (négatif : avant)
-        common["release_vs_max_load_s"] = _r(s.t[b] - s.t[turn[1]])
+        common["release_vs_max_load_s"] = rounded(s.t[b] - s.t[turn[1]])
         if s.t[turn_in] - s.t[a] >= c.brake_min_s:
             out.append(_moment("straight_braking", a, turn_in, common))
         else:
@@ -298,7 +296,7 @@ def _pick_ups(s: Signals, a: int) -> list[dict]:
         end = max(start, i - (full if reached else 1 + off))
         if drops or reached:
             out.append(_moment("hesitant_throttle" if drops else "clean_throttle", start, end,
-                               {"drops": drops, "first_drop_s": _r(first), "full": reached}))
+                               {"drops": drops, "first_drop_s": rounded(first), "full": reached}))
         if reached or off < pause:
             return out
 
@@ -324,7 +322,7 @@ def _throttle(s: Signals, brakes: list[dict]) -> list[dict]:
         full_before = all(x >= c.full for x in s.throttle[max(0, i - round(c.full_before_s / s.step)):i])
         long = s.t[j] - s.t[i] >= (c.lift_brake_s if braked else c.lift_min_s)
         if low < c.lift_below and long and full_before and not any(a <= i <= b for a, b in taken):
-            out.append(_moment("lift", i, j, {"min_throttle_pct": _r(100 * low, 1)}))
+            out.append(_moment("lift", i, j, {"min_throttle_pct": rounded(100 * low, 1)}))
             taken.append((i, j))
         i = j + 1
     # roue libre : ni frein ni accélérateur, hors d'un lever de pied déjà nommé
@@ -380,7 +378,7 @@ def _balance(s: Signals, brakes: list[dict]) -> list[dict]:
         full = min(slip.values()) <= -c.lock_full
         out.append(_moment("wheel_lock" if full else "partial_wheel_lock", a, b, {
             "wheels": [name for name in wheels if slip[name] <= -c.lock_slip],
-            "max_slip_pct": _r(100 * min(slip.values()), 1)}))
+            "max_slip_pct": rounded(100 * min(slip.values()), 1)}))
     if not (s.lat and s.yaw and s.steer and s.vx and s.vy and s.max_lat):
         return out
     floor = c.turn_min_share * s.max_lat
@@ -420,8 +418,8 @@ def _balance(s: Signals, brakes: list[dict]) -> list[dict]:
             continue            # rattrapé au contre-braquage ou parti en tête-à-queue : c'est un survirage
         drifting[a:b + 1] = [True] * (b + 1 - a)
         out.append(_moment("four_wheel_drift", a, b, {
-            "max_rear_slip_deg": _r(max(rear[a:b + 1]), 1), "usual_rear_slip_deg": _r(usual_rear, 1),
-            "mean_throttle_pct": _r(100 * statistics.fmean(s.throttle[a:b + 1]), 1)}))
+            "max_rear_slip_deg": rounded(max(rear[a:b + 1]), 1), "usual_rear_slip_deg": rounded(usual_rear, 1),
+            "mean_throttle_pct": rounded(100 * statistics.fmean(s.throttle[a:b + 1]), 1)}))
 
     # la voiture pivote pendant que le frein se relâche, avec bien moins de volant que d'habitude pour cette courbe
     rotating = [False] * s.n
@@ -443,15 +441,15 @@ def _balance(s: Signals, brakes: list[dict]) -> list[dict]:
                 continue
             rotating[a:b + 1] = [True] * (b + 1 - a)
             out.append(_moment("brake_release_rotation", a, b, {
-                "max_missing_steering_deg": _r(missing, 1), "max_yaw_rate_deg_s": _r(max(abs(v) for v in s.yaw[a:b + 1]), 1),
-                "max_rear_slip_deg": _r(max(rear[a:b + 1]), 1), "usual_rear_slip_deg": _r(usual_rear, 1)}))
+                "max_missing_steering_deg": rounded(missing, 1), "max_yaw_rate_deg_s": rounded(max(abs(v) for v in s.yaw[a:b + 1]), 1),
+                "max_rear_slip_deg": rounded(max(rear[a:b + 1]), 1), "usual_rear_slip_deg": rounded(usual_rear, 1)}))
 
     def oversteer(i):
         return turning[i] and not drifting[i] and not rotating[i] and (counter(i) or rear[i] >= usual_rear + c.rear_slip_extra_deg)
 
     for a, b in s.spans(oversteer, c.balance_min_s, c.balance_gap_s):
         out.append(_moment("spin" if spins(a, b) else "oversteer", a, b, {
-            "max_rear_slip_deg": _r(max(rear[a:b + 1]), 1), "usual_rear_slip_deg": _r(usual_rear, 1),
+            "max_rear_slip_deg": rounded(max(rear[a:b + 1]), 1), "usual_rear_slip_deg": rounded(usual_rear, 1),
             "counter_steer": any(counter(i) for i in range(a, b + 1))}))
 
     def understeer(i):
@@ -462,7 +460,7 @@ def _balance(s: Signals, brakes: list[dict]) -> list[dict]:
 
     for a, b in s.spans(understeer, c.balance_min_s, c.balance_gap_s):
         out.append(_moment("understeer", a, b,
-                           {"max_extra_steering_deg": _r(max(extra(i) for i in range(a, b + 1)), 1)}))
+                           {"max_extra_steering_deg": rounded(max(extra(i) for i in range(a, b + 1)), 1)}))
     return out
 
 
@@ -485,7 +483,7 @@ def detect(channels: dict, length_m: float, laps: list[dict], corners: list[dict
             continue
         corner = next((v["id"] for v in corners if v["debut_pct"] <= p < v["fin_pct"]), corners[-1]["id"] if corners else None)
         out.append({"kind": x["kind"], "track": KINDS[x["kind"]][0], "lap": lap, "corner": corner,
-                    "start_s": _r(s.t[a]), "end_s": _r(s.t[b]), "start_m": _r(p * length_m, 1),
+                    "start_s": rounded(s.t[a]), "end_s": rounded(s.t[b]), "start_m": rounded(p * length_m, 1),
                     "measures": x["measures"]})
     out.sort(key=lambda e: (e["start_s"], e["track"], e["kind"]))
     return out
