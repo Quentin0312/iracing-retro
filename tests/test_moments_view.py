@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from iretro import moments_view, server
+from iretro import actions, moments_view, server
 from iretro.formats import ANALYSE, COURSE, EVENTS, FAVORITES, SCHEMAS_DIR, FormatError
 
 LAP = 90.0
@@ -23,7 +23,7 @@ def event(i, kind, start, end, peak=None, rival=None, **more):
 
 
 def types(events):
-    return [(m["type"], m["id"]) for m in moments_view.actions({"events": events})]
+    return [(m["type"], m["id"]) for m in actions.actions({"events": events})]
 
 
 def write_race(root: Path, name: str, events: list, date: str, video: bool = True, corners=(("V4", "V4"),)) -> Path:
@@ -75,7 +75,7 @@ def test_un_depart_sans_place_gagnee_n_est_pas_une_belle_action():
 def test_le_depart_part_des_feux_et_montre_ses_depassements():
     start = event(1, "start", 95, 190, 100, details={"places_first_lap": 2})
     grid, later = event(2, "overtake", 94, 106, 102, 1, counted=True), event(3, "overtake", 122, 134, 130, 2, counted=True)
-    shown = moments_view.actions({"events": [start, grid, later]})
+    shown = actions.actions({"events": [start, grid, later]})
     assert [(m["id"], m["from_s"], m["to_s"]) for m in shown] == [("e01", 100, 125), ("e03", 122, 134)]
     assert types([event(1, "start", 95, 190, 100, details={"places_first_lap": 0}), grid]) == [("overtake", "e02")]
 
@@ -90,10 +90,10 @@ def test_un_depassement_aussitot_repris_est_une_bataille():
 
 def test_un_incident_evite_culmine_quand_je_passe():
     avoided, passed = event(1, "avoidance", 200, 212, 204, 5), event(2, "overtake", 202, 214, 210, 5, counted=False, caused_by="e01")
-    [m] = moments_view.actions({"events": [avoided, passed]})
+    [m] = actions.actions({"events": [avoided, passed]})
     assert (m["id"], m["from_s"], m["peak_s"], m["to_s"]) == ("e01", 200, 209.5, 214)
-    assert moments_view.actions({"events": [avoided]})[0]["peak_s"] == 204
-    assert moments_view.actions({"events": [dict(avoided, details={"gap_s": 2.4})]})[0]["peak_s"] == 206.4
+    assert actions.actions({"events": [avoided]})[0]["peak_s"] == 204
+    assert actions.actions({"events": [dict(avoided, details={"gap_s": 2.4})]})[0]["peak_s"] == 206.4
 
 
 def test_un_incident_ou_je_suis_pris_n_est_pas_evite():
@@ -115,17 +115,17 @@ def test_un_accident_a_plusieurs_voitures_est_dit_une_fois():
 
 def test_un_extrait_s_arrete_avant_ma_faute_qui_suit():
     def end(fault):
-        [m] = moments_view.actions({"events": [PASS, event(9, "off_track", fault, fault + 20)]})
+        [m] = actions.actions({"events": [PASS, event(9, "off_track", fault, fault + 20)]})
         return m["to_s"]
     assert (end(400), end(387), end(383)) == (386, 385, 384)   # l'action reste montrée 2 s après son instant fort
-    [m] = moments_view.actions({"events": [PASS, event(9, "off_track", 381, 400, 386)]})
+    [m] = actions.actions({"events": [PASS, event(9, "off_track", 381, 400, 386)]})
     assert m["to_s"] == 384                                    # une faute commencée juste avant et qui culmine après
 
 
 def test_l_extrait_montre_l_action_vite():
     def window(*events):
-        [m] = moments_view.actions({"events": list(events)})
-        return moments_view.clip_window(m)
+        [m] = actions.actions({"events": list(events)})
+        return actions.clip_window(m)
 
     def side(start, end):
         return event(20, "side_by_side", start, end, end, 1)
@@ -142,8 +142,8 @@ def test_l_extrait_montre_l_action_vite():
     assert window(event(1, "battle", 100, 200, 150, 1, details={"position_changes": 1})) == (144, 154)
 
     def battle_clip(*events):
-        found = moments_view.actions({"events": [battle, event(20, "side_by_side", 150, 156, 153, 1), *events]})
-        return moments_view.clip_window(next(m for m in found if m["type"] == "battle"))
+        found = actions.actions({"events": [battle, event(20, "side_by_side", 150, 156, 153, 1), *events]})
+        return actions.clip_window(next(m for m in found if m["type"] == "battle"))
     gain = event(3, "overtake", 156, 166, 162, 1, counted=True)
     lights = event(4, "start", 140, 190, 145, details={"places_first_lap": 1})
     assert battle_clip(gain, lights) == (147, 166)                         # la place gagnée peu après se voit aussi
@@ -164,7 +164,7 @@ def test_batailles_avec_action_seulement():
     side = event(20, "side_by_side", 150, 156, 153, 1)
     follow = event(1, "battle", 100, 200, 150, 1)
     assert types([follow]) == []                                                          # de la pression, pas une action
-    [m] = moments_view.actions({"events": [dict(follow, children=["e20"]), side]})
+    [m] = actions.actions({"events": [dict(follow, children=["e20"]), side]})
     assert (m["type"], m["from_s"], m["to_s"]) == ("battle", 145, 161)                    # l'extrait : le côte à côte
     assert types([dict(follow, details={"position_changes": 1})]) == [("battle", "e01")]
     # ma faute dans l'extrait : la bataille reste dans les pages d'analyse
@@ -176,7 +176,7 @@ def test_dernier_tour_seulement_si_l_extrait_y_est():
         e = event(1, "battle", 300, 811, 400, 1, tags=["last_lap"], children=["e20"] if kind else [])
         inside = [event(20, kind, start, start + 6, start + 3, 1)] if kind else []
         doc = {"events": [e, *inside], "race": {"finish_s": 810, "laps": 9, "ref_lap_s": LAP}, "laps": [{"n": 9, "start_s": 720, "end_s": 810}]}
-        return [(m["peak_s"], m["lap"], m["tags"]) for m in moments_view.actions(doc)]
+        return [(m["peak_s"], m["lap"], m["tags"]) for m in actions.actions(doc)]
     assert shown("attack", 750) == [(753, 9, ["last_lap"])]          # sans côte à côte : mon attaque du dernier tour
     assert shown() == shown("defense", 750) == shown("attack", 500) == []   # il reste derrière moi : rien à voir à l'image
     assert shown("side_by_side", 350)[0][2] == []                    # le côte à côte montré est bien avant
@@ -198,7 +198,7 @@ def test_une_bataille_garde_son_meilleur_passage_loin_de_mon_depassement():
 def test_bataille_gagnee_dite_avec_le_depassement():
     events = [event(1, "battle", 100, 190, 150, 1, details={"position_changes": 1}),
               event(2, "battle", 195, 380, 300, 1, details={"position_changes": 1}), PASS]
-    [m] = moments_view.actions({"events": events})
+    [m] = actions.actions({"events": events})
     assert m["id"] == "e07" and m["battle"]["start_s"] == 100   # deux batailles proches, une seule
     assert moments_view.highlight(m, None, LAP) == {"kind": "battle_laps", "value": 3}
 
@@ -211,20 +211,20 @@ def test_bataille_gagnee_dite_avec_le_depassement():
     ({"position_after": 4, "tags": ["last_lap"]}, 410, {"kind": "last_lap", "value": None}),
 ])
 def test_un_seul_petit_plus_le_plus_fort(more, gap, expected):
-    [m] = moments_view.actions({"events": [{**PASS, **more}]})
+    [m] = actions.actions({"events": [{**PASS, **more}]})
     assert moments_view.highlight(m, gap, LAP) == expected
 
 
 def test_cote_a_cote_avant_le_depassement():
     near, brief = event(20, "side_by_side", 372, 378.4, 375, 1), event(21, "side_by_side", 380, 381, 380, 1)
     old = event(22, "side_by_side", 200, 220, 210, 1)
-    [m] = moments_view.actions({"events": [PASS, near, brief, old]})
+    [m] = actions.actions({"events": [PASS, near, brief, old]})
     assert moments_view.highlight(m, None, LAP) == {"kind": "side_by_side", "value": 6.4}
 
 
 @pytest.mark.parametrize("ahead, kind", [(True, "finish_ahead"), (False, "finish_behind")])
 def test_arrivee_serree(ahead, kind):
-    [m] = moments_view.actions({"events": [event(1, "close_finish", 800, 815, 810, 2, details={"gap_s": 0.08, "ahead": ahead})]})
+    [m] = actions.actions({"events": [event(1, "close_finish", 800, 815, 810, 2, details={"gap_s": 0.08, "ahead": ahead})]})
     assert moments_view.highlight(m, None, LAP) == {"kind": kind, "value": 0.08}
 
 

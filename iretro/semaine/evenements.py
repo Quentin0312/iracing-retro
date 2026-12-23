@@ -50,18 +50,6 @@ def _esquive(e: dict, par_id: dict[str, dict]) -> bool:
         or (e.get("counted") is False and e.get("my_reaction") in ("reaction", None))
 
 
-def evenement_du_moment(mo: dict, evenements: list[dict]) -> dict:
-    """L'événement d'events.json d'un moment de course.json : même adversaire, instant fort à moins
-    d'une seconde (les numéros des moments du résumé, fixés à la capture, ne suivent pas forcément
-    ceux d'events.json). {} s'il n'y en a pas."""
-    pic, adv = _pic(mo), (mo.get("opponent") or {}).get("car_idx")
-    if pic is None:
-        return {}
-    proches = [e for e in evenements if _pic(e) is not None and abs(_pic(e) - pic) <= 1.0
-               and (e.get("opponent") or {}).get("car_idx") == adv]
-    return min(proches, key=lambda e: abs(_pic(e) - pic), default={})
-
-
 def zones_de_depassement(courses: list[CourseSemaine], ok: set[str], virages: list[dict]) -> dict:
     """Là où j'ai dépassé et été dépassé, placé sur la carte (virage et point du tour), d'après les
     événements de chaque course (`events.json`), seule source : rien n'est détecté ici.

@@ -55,7 +55,7 @@ describe('vidéo d’un moment', () => {
 describe('résumé de la semaine', () => {
   it('met les moments bout à bout sur une horloge continue, dans l’ordre du montage', () => {
     const video = (file: string, from: number, to: number) => ({ fichier: file, debut_video_s: from, fin_video_s: to });
-    const base = { course: 'c', type: 'bataille' };
+    const base = { course: 'c', type: 'battle' as const, kind: 'battle', places_won: 0, side_by_side_s: 0 };
     const segments = summarySegments(
       [
         { ...base, id: 'b', ordre: 2, video: video('b.mp4', 100, 110) },

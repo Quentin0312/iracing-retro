@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from iretro import course_data, events, highlights, moments_view, perf, race_view, server, trace as tr
+from iretro import actions, course_data, events, highlights, perf, race_view, server, trace as tr
 from iretro.formats import ANALYSE, COURSE, MOMENTS, SCHEMAS_DIR, write_json
 
 DONNEES = Path(__file__).resolve().parent / "donnees" / "oulton_park"
@@ -318,7 +318,7 @@ def test_l_action_arrive_vite_dans_la_video(view):
     for m in starts.values():
         assert 0 < m["peak_s"] - m["play_from_s"] <= 8, m["id"]
     # mes fautes et les dépassements que je subis : la même avance qu'un dépassement
-    assert all(m["peak_s"] - m["play_from_s"] <= moments_view.PASS_LEAD_S + 0.01
+    assert all(m["peak_s"] - m["play_from_s"] <= actions.PASS_LEAD_S + 0.01
                for m in starts.values() if m["kind"] in ("incident", "overtaken"))
     # les moments forts commencent au même endroit qu'un clic sur leur premier moment
     assert {r["start_s"] for r in view["videos"]["highlights"]} <= {m["play_from_s"] for m in view["moments"]}
