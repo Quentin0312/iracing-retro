@@ -199,7 +199,7 @@ l'exemple à suivre, et le catalogue (`#/catalogue`) montre chaque composant.
 | Besoin | Où |
 | --- | --- |
 | Couleurs, tailles de texte, espacements, rayons | `src/design/tokens.css`, seule source. Ailleurs : `var(--…)` |
-| Cadre, barre de navigation en haut, en-tête de page, groupe de cartes (qui se plie : `fold`), grille | `AppShell`, `PageHeader`, `Section`, `Grid`, `Stack` (`fill` : mêmes hauteurs que la carte d'à côté), `Inline` |
+| Cadre, barre de navigation en haut, en-tête de page, groupe de cartes (qui se plie : `fold`), grille (`wideFirst` : plus de place à la carte du circuit sur un écran étroit) | `AppShell`, `PageHeader`, `Section`, `Grid`, `Stack` (`fill` : mêmes hauteurs que la carte d'à côté), `Inline` |
 | Bloc avec titre | `Card` (titre obligatoire, `info` pour l'icône i, `level={3}` dans une `Section`) |
 | Chiffre clé, écart de temps | `Stat`, `GapText`, `PositionChange` |
 | Graphique | `Chart`, le seul composant graphique en courbe (légende des signes posés sur les courbes : `signs`, sur la ligne de celle des tracés) ; `PositionChart` pour une place en course (P1 en haut) |
