@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 @dataclass
 class Event:
     """Un événement de ma course. `type`, `tags` et `details` portent les noms d'events.json, en
-    anglais ; le montage les traduit dans les noms de moments.json (`highlights.legacy`).
+    anglais ; le montage les traduit dans les noms de moments.json (`highlights.names.legacy`).
 
     Les champs après `key_windows` n'existent que dans events.json (le montage ne les lit pas) :
     ma réaction à l'incident d'une autre voiture, l'événement qui a causé celui-ci (règle 2 : une

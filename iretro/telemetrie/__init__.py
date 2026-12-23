@@ -238,7 +238,7 @@ def charger(dossier: Path) -> dict | None:
 
 
 def a_jour(dossier: Path, racine: Path | None = None) -> bool:
-    """pilotage.json existe, à la version courante, et est plus récent que tout ce dont il est tiré."""
+    """pilotage.json existe, à la version courante au moins, et est plus récent que tout ce dont il est tiré."""
     return DRIVING.up_to_date(dossier, [f.path(dossier) for f in (COURSE, extraction.TELEMETRY, ANALYSE)])
 
 

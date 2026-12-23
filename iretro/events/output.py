@@ -1,7 +1,7 @@
 """Le fichier `events.json` d'une course (format iretro.events, docs/format-events.md).
 
 Clés et valeurs en anglais (règle des nouveaux formats) : celles des détecteurs, écrites telles
-quelles. Le montage, lui, les traduit dans les noms de moments.json (`highlights.legacy`).
+quelles. Le montage, lui, les traduit dans les noms de moments.json (`highlights.names.legacy`).
 """
 from __future__ import annotations
 

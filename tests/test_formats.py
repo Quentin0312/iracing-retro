@@ -78,7 +78,7 @@ def test_a_jour_version_et_fichiers_d_entree(tmp_path):
     os.utime(source, (3000, 3000))
     assert not ANALYSE.up_to_date(tmp_path, [source])
     major, minor = map(int, ANALYSE.version.split("."))
-    for version, expected in ((f"{major}.{minor + 10}", True), (f"{major + 1}.0", True), (f"{major}.{minor - 1}", False), (None, False)):
+    for version, expected in ((f"{major}.{minor + 10}", True), (f"{major + 1}.0", False), (f"{major}.{minor - 1}", False), (None, False)):
         write_json(out, {"format": ANALYSE.name, "version": version})
         assert ANALYSE.up_to_date(tmp_path, []) is expected, version
 

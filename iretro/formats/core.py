@@ -281,10 +281,10 @@ class Format:
     def up_to_date(self, where: str | Path, inputs: Iterable[Path]) -> bool:
         """Le fichier existe, à la version courante au moins, et n'est pas plus ancien que ce dont il est
         tiré (`inputs` ; un fichier absent ne compte pas). D'une version plus ancienne, il lui manque des
-        champs : à refaire. D'une version plus récente que l'outil, il est gardé tel quel."""
+        champs : à refaire. Illisible pour l'outil (abîmé, version majeure plus récente) : à refaire aussi."""
         path = self.path(where)
-        doc = read_json(path)
-        if not isinstance(doc, dict) or _version_key(doc.get("version")) < _version_key(self.version):
+        doc = self.read(path)   # garde la version écrite dans le fichier
+        if doc is None or _version_key(doc.get("version")) < _version_key(self.version):
             return False
         written = path.stat().st_mtime
         return all(not p.exists() or p.stat().st_mtime <= written for p in inputs)

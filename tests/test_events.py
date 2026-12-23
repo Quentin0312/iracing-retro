@@ -17,7 +17,7 @@ from iretro.events import reaction
 from iretro.formats import COURSE, EVENTS
 
 DONNEES = Path(__file__).resolve().parent / "donnees" / "oulton_park"
-# noms anglais d'events.json pour chaque nom de moments.json (tables du montage, `highlights.legacy`)
+# noms anglais d'events.json pour chaque nom de moments.json (tables du montage, `highlights.names.legacy`)
 KINDS = {v: k for k, v in highlights.MOMENT_TYPES.items()}
 TAGS = {v: k for k, v in highlights.MOMENT_TAGS.items()}
 DETAILS = {v: k for k, v in highlights.MOMENT_DETAILS.items()}

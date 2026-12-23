@@ -43,7 +43,7 @@ def _reference(dossier: Path, racine: Path | None) -> Path | None:
 
 
 def a_jour(dossier: Path, racine: Path | None = None) -> bool:
-    """analyse.json existe, est de la version actuelle du format (sinon des
+    """analyse.json existe, est au moins de la version actuelle du format (sinon des
     champs manquent) et est plus récent que tout ce dont il est tiré."""
     dossier = Path(dossier)
     entrees = [f.path(dossier) for f in (COURSE, POSITIONS, CIRCUIT)]
