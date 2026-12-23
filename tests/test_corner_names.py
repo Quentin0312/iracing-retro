@@ -46,10 +46,16 @@ def test_red_bull_ring_corners_have_their_official_number_and_name():
         "Niki Lauda", "Interwetten", "Rauch", "V6", "Graz", "Jochen Rindt", "V10"]
 
 
-def test_numbers_stay_in_order_when_an_official_one_is_missing_or_repeated():
+def test_two_dips_in_the_same_official_corner_are_one_corner():
+    cut = [{"id": "V1", "apex_pct": 0.69, "debut_pct": 0.0, "fin_pct": 0.7, "vitesse_apex_kmh": 126.0, "vitesse_max_avant_kmh": 149.0},
+           {"id": "V2", "apex_pct": 0.72, "debut_pct": 0.7, "fin_pct": 1.0, "vitesse_apex_kmh": 120.0, "vitesse_max_avant_kmh": 131.0}]
+    assert numeroter(cut, RED_BULL_RING) == [
+        {"id": "V7", "nom": "V7", "apex_pct": 0.72, "debut_pct": 0.0, "fin_pct": 1.0, "vitesse_apex_kmh": 120.0, "vitesse_max_avant_kmh": 149.0}]
+
+
+def test_numbers_stay_in_order_when_an_official_one_is_missing():
     cut = [{"id": "V1", "nom": "V1", "apex_pct": 0.1086}, {"id": "V2", "nom": "V2", "apex_pct": 0.2}]
     assert numeroter(cut, RED_BULL_RING) == cut                    # ligne droite : pas de virage saisi
-    assert numeroter([cut[0], cut[1] | {"apex_pct": 0.112}], RED_BULL_RING)[1]["id"] == "V2"
     assert numeroter(cut, OULTON) == cut                           # numéros non saisis
 
 

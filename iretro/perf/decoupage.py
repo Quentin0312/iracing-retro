@@ -141,12 +141,24 @@ def depuis_profil(v: list[float], longueur_m: float | None) -> list[dict]:
 
 
 def numeroter(virages: list[dict], circuit_id) -> list[dict]:
-    """Donne à chaque virage son numéro officiel (« V9 ») quand on les connaît tous et qu'ils se suivent.
-    Une courbe prise à fond n'est pas un virage du découpage : sans cela, le virage 6 s'appellerait V4."""
-    numeros = [official_number(circuit_id, x["apex_pct"]) for x in virages]
-    if None in numeros or numeros != sorted(set(numeros)):
-        return virages
-    return [x | {"id": f"V{n}", "nom": f"V{n}"} for x, n in zip(virages, numeros)]
+    """Donne à chaque virage son numéro officiel (« V9 ») quand on les connaît tous.
+    Une courbe prise à fond n'est pas un virage du découpage : sans cela, le virage 6 s'appellerait V4.
+    Deux creux dans le même virage officiel n'en font qu'un, à l'apex du plus lent."""
+    out: list[dict] = []
+    numeros: list[int] = []
+    for x in virages:
+        n = official_number(circuit_id, x["apex_pct"])
+        if n is None or (numeros and n < numeros[-1]):
+            return virages
+        if numeros and n == numeros[-1]:
+            avant = out[-1]
+            lent = min(avant, x, key=lambda y: y.get("vitesse_apex_kmh") or 0.0)
+            out[-1] = lent | {"debut_pct": avant["debut_pct"], "fin_pct": x["fin_pct"],
+                              "vitesse_max_avant_kmh": avant.get("vitesse_max_avant_kmh")}
+        else:
+            out.append(x)
+            numeros.append(n)
+    return [x | {"id": f"V{n}", "nom": f"V{n}"} for x, n in zip(out, numeros)]
 
 
 def valider(virages: list[dict]) -> list[dict]:
