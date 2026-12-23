@@ -25,7 +25,6 @@ import { useRace, useRaces } from '@/lib/api';
 import { cornerHeading, cornerName } from '@/lib/corners';
 import { formatDateTime, formatGap, formatLapTime, formatNumber, formatSeconds, gapTone, trackLabel } from '@/lib/format';
 import type { VideoSeek } from '@/lib/player/usePlayback';
-import { MISTAKE_LEGEND_LABEL, PASSED_LEGEND_LABEL } from '@/lib/race';
 import { trackName } from '@/lib/races';
 import { cornerTone, exclusionReason, SAME_GAP_S, STEADY_BAND_S, steadyLaps, theoreticalLap, winnerComparison } from '@/lib/raceLaps';
 import { LapsDialog } from './race/LapsDialog';
@@ -33,12 +32,12 @@ import { RaceFacts } from './race/RaceFacts';
 import { RacePlayer } from './race/RacePlayer';
 
 const STEADY_LEGEND: readonly LegendItem[] = [
-  { label: 'tour propre', marker: 'circle', tone: 'neutral' },
-  { label: 'tour pas propre', marker: 'circle', tone: 'loss' },
-  { label: 'meilleur tour', marker: 'circle', tone: 'best-lap' },
-  { label: 'tour théorique', marker: 'diamond', tone: 'best-sector' },
-  { label: 'moyenne des tours propres', marker: 'dashed-line', tone: 'muted' },
-  { label: `à moins de ${formatSeconds(STEADY_BAND_S, 1)} de ma moyenne`, marker: 'square', tone: 'band' },
+  { label: 'propre', marker: 'circle', tone: 'neutral' },
+  { label: 'pas propre', marker: 'circle', tone: 'loss' },
+  { label: 'meilleur', marker: 'circle', tone: 'best-lap' },
+  { label: 'théorique', marker: 'diamond', tone: 'best-sector' },
+  { label: 'ma moyenne', marker: 'dashed-line', tone: 'muted' },
+  { label: `à moins de ${formatSeconds(STEADY_BAND_S, 1)}`, marker: 'square', tone: 'band' },
 ];
 
 const CORNERS_LEGEND: readonly LegendItem[] = [
@@ -48,17 +47,13 @@ const CORNERS_LEGEND: readonly LegendItem[] = [
   { label: 'ligne d’arrivée', marker: 'line', tone: 'neutral' },
 ];
 
-// Le point rouge (tour pas propre) est légendé une fois pour la page, sur la régularité, juste au-dessus.
+// Le point rouge (tour pas propre) est légendé une fois pour la page, sur la régularité, juste au-dessus. Triangles
+// et losanges sont ceux du lecteur et se lisent au survol : seuls les signes propres à ce graphique sont expliqués.
 // Chaque entrée dit quand elle sert : seules les marques présentes sur le graphique sont légendées.
 const WINNER_LEGEND: readonly (LegendItem & { shown: (c: ReturnType<typeof winnerComparison>) => boolean })[] = [
-  { label: 'au-dessus : je mets la pression', marker: 'band-above', tone: 'neutral', shown: (c) => [c.me, c.winner].some((s) => s?.bands.some((b) => b.above)) },
-  { label: 'au-dessous : je suis sous pression', marker: 'band-below', tone: 'neutral', shown: (c) => [c.me, c.winner].some((s) => s?.bands.some((b) => b.below)) },
-  { label: 'vainqueur : mêmes traits, en ambre', marker: 'band-above', tone: 'winner', shown: (c) => (c.winner?.bands.length ?? 0) > 0 },
-  { label: 'attaque ou défense probable', marker: 'hollow-square', tone: 'neutral', shown: (c) => c.marks.some((m) => m.shape === 'square') },
-  { label: 'je dépasse', marker: 'up', tone: 'gain', shown: (c) => c.marks.some((m) => m.shape === 'up' && m.tone === 'gain') },
-  { label: PASSED_LEGEND_LABEL, marker: 'up', tone: 'muted', shown: (c) => c.marks.some((m) => m.shape === 'up' && m.tone === 'muted') },
-  { label: 'je suis dépassé', marker: 'down', tone: 'loss', shown: (c) => c.marks.some((m) => m.shape === 'down') },
-  { label: MISTAKE_LEGEND_LABEL, marker: 'diamond', tone: 'incident', shown: (c) => c.marks.some((m) => m.shape === 'diamond') },
+  { label: 'je mets la pression', marker: 'band-above', tone: 'neutral', shown: (c) => [c.me, c.winner].some((s) => s?.bands.some((b) => b.above)) },
+  { label: 'sous pression', marker: 'band-below', tone: 'neutral', shown: (c) => [c.me, c.winner].some((s) => s?.bands.some((b) => b.below)) },
+  { label: 'attaque ou défense', marker: 'hollow-square', tone: 'neutral', shown: (c) => c.marks.some((m) => m.shape === 'square') },
 ];
 
 export interface RacePageProps {
@@ -163,7 +158,6 @@ function RaceView({
   const steadyTimes = steady.map((lap) => lap.time_s);
   const steadyBest = steadyTimes.length > 0 ? Math.min(...steadyTimes) : null;
   const steadyWorst = steadyTimes.length > 0 ? Math.max(...steadyTimes) : null;
-  const steadyMean = steadyTimes.length > 0 ? steadyTimes.reduce((a, v) => a + v, 0) / steadyTimes.length : null;
   const theoretical = theoreticalLap(laps);
   const steadyInfo =
     'Chaque point est un tour, placé selon son temps (sans le départ ni un arrêt au stand). En rouge : pas propre selon iRacing (sortie de piste ou incident, même à 0x) ; le détail au survol. La moyenne et sa zone ne comptent que les tours propres. Un tour bien plus lent que les autres est écrit sous le graphique, pour garder l’échelle lisible. Le losange : mon tour théorique (mes meilleurs secteurs réunis).';
@@ -199,44 +193,69 @@ function RaceView({
         />
       )}
       <Section title="Mes tours sur cette course">
-        <Grid columns={2} align="start">
-          <Card
-            title={`Régularité : mes ${formatNumber(spreadLaps.length)} tours, dont ${formatNumber(steady.length)} propres`}
-            level={3}
-            info={steadyInfo}
-          >
-            {spreadLaps.length > 0 ? (
-              <Stack>
-                <Legend
-                  items={[
-                    steady.length > 0 ? STEADY_LEGEND[0] : undefined,
-                    spreadLaps.length > steady.length ? STEADY_LEGEND[1] : undefined,
-                    // Violet = mon meilleur tour de la course, comme dans le tableau.
-                    spreadLaps.some((lap) => lap.best) ? STEADY_LEGEND[2] : undefined,
-                    ...(theoretical != null ? [STEADY_LEGEND[3]] : []),
-                    steadyMean != null ? { ...STEADY_LEGEND[4], label: `moyenne des tours propres ${formatLapTime(steadyMean)}` } : undefined,
-                    steadyMean != null ? STEADY_LEGEND[5] : undefined,
-                  ].filter((item): item is LegendItem => item !== undefined)}
-                  label="Légende de la régularité"
-                />
-                <LapSpread
-                  laps={spreadLaps.map((lap) => {
-                    const why = exclusionReason(lap, race.moments);
-                    return { n: lap.n, time: lap.time_s, best: lap.best, clean: lap.clean, ...(why ? { note: why } : {}) };
-                  })}
-                  theoretical={theoretical}
-                  band={STEADY_BAND_S}
-                  format={(v, digits) => formatLapTime(v, digits)}
-                  axisLabel="Temps au tour (min:s)"
-                  label={`Mes ${spreadLaps.length} tours, dont ${steady.length} propres${
-                    steadyBest != null ? `, de ${formatLapTime(steadyBest)} à ${formatLapTime(steadyWorst)}` : ''
-                  }`}
-                />
-              </Stack>
-            ) : (
-              <EmptyState title="Aucun tour chronométré sur cette course." />
+        <Grid columns={2}>
+          <Stack fill>
+            <Card
+              title={`Régularité : mes ${formatNumber(spreadLaps.length)} tours, dont ${formatNumber(steady.length)} propres`}
+              level={3}
+              info={steadyInfo}
+            >
+              {spreadLaps.length > 0 ? (
+                <Stack>
+                  <Legend
+                    items={[
+                      steady.length > 0 ? STEADY_LEGEND[0] : undefined,
+                      spreadLaps.length > steady.length ? STEADY_LEGEND[1] : undefined,
+                      // Violet = mon meilleur tour de la course, comme dans le tableau.
+                      spreadLaps.some((lap) => lap.best) ? STEADY_LEGEND[2] : undefined,
+                      ...(theoretical != null ? [STEADY_LEGEND[3]] : []),
+                      ...(steady.length > 0 ? [STEADY_LEGEND[4], STEADY_LEGEND[5]] : []),
+                    ].filter((item): item is LegendItem => item !== undefined)}
+                    label="Légende de la régularité"
+                  />
+                  <LapSpread
+                    laps={spreadLaps.map((lap) => {
+                      const why = exclusionReason(lap, race.moments);
+                      return { n: lap.n, time: lap.time_s, best: lap.best, clean: lap.clean, ...(why ? { note: why } : {}) };
+                    })}
+                    theoretical={theoretical}
+                    band={STEADY_BAND_S}
+                    format={(v, digits) => formatLapTime(v, digits)}
+                    axisLabel="Temps au tour (min:s)"
+                    label={`Mes ${spreadLaps.length} tours, dont ${steady.length} propres${
+                      steadyBest != null ? `, de ${formatLapTime(steadyBest)} à ${formatLapTime(steadyWorst)}` : ''
+                    }`}
+                  />
+                </Stack>
+              ) : (
+                <EmptyState title="Aucun tour chronométré sur cette course." />
+              )}
+            </Card>
+            {race.winner && (behindWinner != null || behindBest != null) && (
+              <Card title="Mon rythme" level={3}>
+                <StatRow>
+                  <Stat
+                    label="Face au vainqueur"
+                    info="Mon tour moyen comparé au tour moyen du vainqueur, sur nos tours chronométrés sans départ, arrêt au stand ni sortie de piste."
+                    value={formatGap(behindWinner)}
+                    tone={gapTone(behindWinner)}
+                    detail="par tour"
+                  />
+                  <Stat
+                    label="Face au meilleur tour"
+                    info="Mon meilleur tour comparé au meilleur tour de la course, pilotes de ma classe, tours propres."
+                    value={formatGap(behindBest)}
+                    tone={gapTone(behindBest)}
+                    detail={
+                      race.field.my_best_rank != null
+                        ? `${race.field.my_best_rank === 1 ? '1er' : `${race.field.my_best_rank}e`} sur ${race.field.cars}`
+                        : undefined
+                    }
+                  />
+                </StatRow>
+              </Card>
             )}
-          </Card>
+          </Stack>
           <Card title="Mes virages face aux pilotes de mon niveau" level={3} info={levelInfo}>
             {race.map && race.corners.some((c) => c.gap_s != null) ? (
               <Stack>
@@ -266,30 +285,9 @@ function RaceView({
           title="Mon chrono face au vainqueur, tour par tour"
           level={3}
           info="Le départ n’est pas montré. Un tour bien plus lent que les autres est posé au-dessus de l’échelle, avec son temps. Trait au-dessus d’un point : une voiture devant à moins de 1 s pendant au moins la moitié du tour (je mets la pression). Trait au-dessous : une voiture derrière à moins de 1 s (je suis sous pression). Les deux : dans un train. Aucun trait : ni pression mise ni subie. Attaque ou défense probable : du temps perdu dans un virage avec une voiture à moins de 0,5 s (à confirmer par la télémétrie), chiffré par rapport à mon temps médian dans ce virage. Une erreur est chiffrée par rapport à ma moyenne des tours propres. Le vainqueur a les mêmes traits, en ambre."
-          action={<Legend items={winnerLegend} label="Légende du graphique" />}
         >
           {race.winner ? (
             <Stack>
-              <StatRow>
-                <Stat
-                  label="Mon tour moyen face au vainqueur"
-                  info="Mon tour moyen comparé au tour moyen du vainqueur, sur nos tours chronométrés sans départ, arrêt au stand ni sortie de piste."
-                  value={formatGap(behindWinner)}
-                  tone={gapTone(behindWinner)}
-                  detail="par tour"
-                />
-                <Stat
-                  label="Mon meilleur tour face au meilleur de la course"
-                  info="Mon meilleur tour comparé au meilleur tour de la course, pilotes de ma classe, tours propres."
-                  value={formatGap(behindBest)}
-                  tone={gapTone(behindBest)}
-                  detail={
-                    race.field.my_best_rank != null
-                      ? `${race.field.my_best_rank === 1 ? '1er' : `${race.field.my_best_rank}e`} meilleur tour sur ${race.field.cars}`
-                      : undefined
-                  }
-                />
-              </StatRow>
               <Chart
                 title="Mon chrono face au vainqueur, tour par tour"
                 hideTitle
@@ -310,6 +308,7 @@ function RaceView({
                     : []),
                 ]}
                 marks={comparison.marks}
+                signs={winnerLegend.length > 0 && <Legend items={winnerLegend} label="Signes du graphique" />}
                 height={280}
               />
             </Stack>

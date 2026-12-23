@@ -75,32 +75,16 @@
   cursor: default;
 }
 
+/* Petite fenêtre : l'image par image reste au clavier, le reste tient sur la ligne. */
+@container (max-width: 760px) {
+  .step {
+    display: none;
+  }
+}
+
 /* Panneau ouvert : un fond discret. */
 .icon[aria-expanded='true'] {
   background: var(--color-surface-raised);
-}
-
-/* Moments forts : pleine quand elle est active, comme une touche enfoncée. */
-.toggle {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-2);
-  height: 36px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--color-accent);
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-accent);
-  font-size: var(--font-size-md);
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.toggle[aria-pressed='true'] {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
 }
 
 .value {

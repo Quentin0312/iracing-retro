@@ -12,7 +12,7 @@ export interface SeekRailProps {
 }
 
 export function SeekRail({ highlights }: SeekRailProps) {
-  const { segments, duration, chapters, controls } = usePlayer();
+  const { segments, duration, chapters, only, controls } = usePlayer();
   const { position } = usePlayerTime();
   const [hover, setHover] = useState<number | null>(null);
   const total = Math.max(1, duration);
@@ -47,7 +47,7 @@ export function SeekRail({ highlights }: SeekRailProps) {
         aria-valuetext={`${formatClock(position)} sur ${formatClock(duration)}`}
         onChange={(event) => controls.goToPosition(Number(event.target.value))}
       />
-      <div className={styles.track}>
+      <div className={styles.track} data-highlights-only={only !== null}>
         {lit.map(({ p, length }) => (
           <span key={p} className={styles.highlight} style={{ left: percent(p), width: percent(length) }} />
         ))}

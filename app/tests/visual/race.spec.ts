@@ -80,7 +80,7 @@ test('une course avec sa vidéo correspond à sa capture de référence', async 
   await openRace(page, { full: 'from-start' });
   await page.getByRole('slider', { name: 'Avancer dans la vidéo' }).fill('14');
   await expect(page.locator('video')).toHaveJSProperty('seeking', false);
-  await expect(page.locator('[data-video-player]')).toContainText('0:14 /'); // l'instant demandé, pas la seconde d'avant
+  await expect(page.locator('[data-video-player]')).toContainText('0:09 /'); // 14 s de course, 9 s de moments forts
   await expect(page.locator('[data-video-player]')).toContainText('Départ en P3');
   await expectCapture(page, 'une-course-lecteur.png', test.info());
 });
@@ -232,8 +232,8 @@ test('le bas de page : régularité, virages face aux pilotes de mon niveau, chr
   // Tours propres selon iRacing : le départ et les tours 4 et 5 (sorties de piste) sont en rouge.
   await expect(page.getByRole('heading', { name: 'Régularité : mes 5 tours, dont 3 propres' })).toBeVisible();
   await expect(page.getByRole('img', { name: /^Carte des virages/ })).toContainText('4');
-  await expect(page.getByText('Mon tour moyen face au vainqueur')).toBeVisible();
-  await expect(page.getByText('6e meilleur tour sur 12')).toBeVisible();
+  await expect(page.getByText('Face au vainqueur', { exact: true })).toBeVisible();
+  await expect(page.getByText('6e sur 12')).toBeVisible();
   const chart = page.getByRole('group', { name: /Mon chrono face au vainqueur/ });
   // L'attaque probable n'est plus écrite sur le graphe : elle est au survol et dans la liste lue par les lecteurs d'écran.
   await expect(page.getByRole('listitem').filter({ hasText: 'Tour 2 : Attaque probable à Old Hall' })).toHaveCount(1);
@@ -292,7 +292,7 @@ test('un clic sur un moment lance sa vidéo, et la page suit la vidéo', async (
   expect(shown).toBeLessThan(389);
 });
 
-test('sans vidéo entière, les clips se lisent sans bouton « Moments forts »', async ({ page }) => {
+test('sans vidéo entière, les clips se lisent sans choix « Moments forts »', async ({ page }) => {
   await openRace(page, { video: true });
   await expect(page.locator('video')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Moments forts' })).toHaveCount(0);
@@ -329,19 +329,18 @@ test('un clic à côté d’un moment amène la vidéo à cet instant', async ({
 const START = 370;
 const HIGHLIGHTS: [number, number][] = [[371, 373], [376, 380]];
 
-test('« Moments forts » enchaîne les moments, et la course entière se retrouve en le relâchant', async ({ page }) => {
+test('« Moments forts » enchaîne les moments, et la course entière se retrouve d’un clic', async ({ page }) => {
   await openRace(page, { full: true, highlights: HIGHLIGHTS });
   const toggle = page.getByRole('button', { name: 'Moments forts' });
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await expect(toggle).toHaveAttribute('title', 'Voir uniquement les moments forts (0:06)');
   await recordPlayback(page);
   await page.getByRole('button', { name: 'Lecture', exact: true }).click();
   await expect.poll(async () => (await playedFrames(page)).some((f) => f.t > 9.5), { timeout: 15_000 }).toBe(true);
   await expect(page.getByRole('button', { name: 'Lecture', exact: true })).toBeVisible();
   const shown = (await playedFrames(page)).map((f) => 370 + f.t);
   expect(shown.filter((t) => t < 370.9 || (t > 373.3 && t < 375.9) || t > 380.3)).toEqual([]);
-  // Relâché, la lecture continue au-delà du dernier moment.
-  await toggle.click();
+  // Sur la course entière, la lecture continue au-delà du dernier moment.
+  await page.getByRole('button', { name: 'Course entière' }).click();
   await page.getByRole('button', { name: 'Lecture', exact: true }).click();
   await expect.poll(() => page.locator('video').evaluate((v: HTMLVideoElement) => 370 + v.currentTime)).toBeGreaterThan(380.5);
 });

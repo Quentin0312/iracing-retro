@@ -99,10 +99,14 @@ export function momentsInRanges<T extends { at: number; start: number }>(items: 
   });
 }
 
+/** Combien de secondes des passages sont déjà vues à l'instant t. */
+export function elapsedInRanges(ranges: readonly TimeRange[], t: number): number {
+  return ranges.reduce((sum, r) => sum + Math.min(Math.max(t - r.from, 0), r.to - r.from), 0);
+}
+
 /** L'instant à `seconds` de t en ne comptant que les passages : reculer de 5 s peut mener à la fin du précédent. */
 export function skipInRanges(ranges: readonly TimeRange[], t: number, seconds: number): number {
-  const elapsed = ranges.reduce((sum, r) => sum + Math.min(Math.max(t - r.from, 0), r.to - r.from), 0);
-  let left = Math.max(0, elapsed + seconds);
+  let left = Math.max(0, elapsedInRanges(ranges, t) + seconds);
   for (const r of ranges) {
     if (left < r.to - r.from) return r.from + left;
     left -= r.to - r.from;

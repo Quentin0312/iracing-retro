@@ -62,9 +62,6 @@ export function momentKind(moment: MomentFacts & Partial<Pick<RaceMoment, 'posit
 /** Libellé de légende du losange : mes erreurs, sorties de piste et incidents (Une course, La semaine). */
 export const MISTAKE_LEGEND_LABEL = 'erreur, sortie de piste, incident';
 
-/** Libellé de légende du triangle gris : une place gagnée sur une voiture en perdition, sans réaction. */
-export const PASSED_LEGEND_LABEL = 'place gagnée sur une voiture en difficulté';
-
 /**
  * Les moments que la page montre seuls : une conséquence (`part_of` : une place perdue pendant mon
  * incident, une voiture passée pendant l'incident que j'évite) se montre dans sa cause, jamais seule.

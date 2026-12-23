@@ -155,7 +155,7 @@ export function VideoPlayer({
               onRate={setRate}
               onFullscreen={toggleFullscreen}
               {...(highlights.length > 0
-                ? { highlights: { on: highlightsOnly, duration: highlights.reduce((sum, r) => sum + r.to - r.from, 0), onToggle: () => setHighlightsOnly((on) => !on) } }
+                ? { highlights: { on: highlightsOnly, onChange: setHighlightsOnly } }
                 : {})}
               layers={layers}
               layerChoice={layerChoice}
