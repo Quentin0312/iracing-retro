@@ -24,7 +24,7 @@ Depuis Python (l'appli) : `perf.analyser_dossier(dossier)` calcule et écrit, `p
 
 ## Découpage en virages
 
-Le replay ne dit pas où sont les virages. On les retrouve dans le **profil de vitesse** : la vitesse de toutes les voitures, déduite de leur avancement entre deux échantillons, médiane tous les ~10 m du tour sur leurs tours propres, puis lissée. Chaque creux qui fait perdre au moins 6 % de la vitesse maximale est un virage ; son point le plus lent est l'apex. Les courbes passées à fond n'en sont pas.
+Le replay ne dit pas où sont les virages. On les retrouve dans le **profil de vitesse** : la vitesse de toutes les voitures, déduite de leur avancement entre deux échantillons, médiane tous les ~10 m du tour sur leurs tours propres, puis lissée. Chaque creux qui fait perdre au moins 3 % de la vitesse maximale est un virage ; son point le plus lent est l'apex. Les courbes passées à fond n'en sont pas. Quand `iretro/data/corner_names.json` donne les numéros officiels du circuit, les virages les portent (`V9` au Red Bull Ring) ; sinon ils sont numérotés dans l'ordre.
 
 Chaque virage est un **tronçon** du tour : du point le plus rapide avant son freinage au point le plus rapide avant le virage suivant (entrée, apex, sortie et la ligne droite qui suit, là où se paie une mauvaise sortie). Le premier tronçon part de la ligne, le dernier y arrive : les tronçons couvrent exactement le tour, donc la somme des temps par virage est le temps du tour.
 

@@ -26,6 +26,7 @@ import statistics
 import time
 from pathlib import Path
 
+from ..corner_names import official_number
 from ..formats import DECOUPAGE
 from .donnees import EN_PISTE, Course
 
@@ -33,7 +34,8 @@ FORMAT, VERSION = DECOUPAGE.name, DECOUPAGE.version   # format décrit dans iret
 PAS_M = 10.0               # largeur d'une case du profil de vitesse
 CASES_MIN, CASES_MAX = 200, 1500
 LISSAGE_M = 20.0           # demi-largeur de la moyenne glissante (deux passes)
-PROFONDEUR_MIN = 0.06      # un creux doit faire perdre au moins 6 % de la vitesse maximale
+PROFONDEUR_MIN = 0.03      # un creux doit faire perdre au moins 3 % de la vitesse maximale : le lissage gomme
+                           # la moitié d'une courte remontée (Red Bull Ring, 9 et 10 : 20 km/h réels, 9 au profil)
 DOSSIER_REFERENCES = "circuits"
 FICHIER_REFERENCE = DECOUPAGE.filename
 
@@ -138,6 +140,15 @@ def depuis_profil(v: list[float], longueur_m: float | None) -> list[dict]:
     return out
 
 
+def numeroter(virages: list[dict], circuit_id) -> list[dict]:
+    """Donne à chaque virage son numéro officiel (« V9 ») quand on les connaît tous et qu'ils se suivent.
+    Une courbe prise à fond n'est pas un virage du découpage : sans cela, le virage 6 s'appellerait V4."""
+    numeros = [official_number(circuit_id, x["apex_pct"]) for x in virages]
+    if None in numeros or numeros != sorted(set(numeros)):
+        return virages
+    return [x | {"id": f"V{n}", "nom": f"V{n}"} for x, n in zip(virages, numeros)]
+
+
 def valider(virages: list[dict]) -> list[dict]:
     """Vérifie qu'un découpage (référence ou fichier corrigé à la main) couvre le tour."""
     if not virages:
@@ -201,7 +212,7 @@ def decouper(course: Course, racine: Path | None, redecouper: bool = False) -> t
         virages = ref["virages"]
         origine = "référence du circuit"
     else:
-        virages = depuis_profil(profil, course.longueur_m)
+        virages = numeroter(depuis_profil(profil, course.longueur_m), circuit_id)
         origine = "profil de vitesse de cette course"
         if chemin:
             ecrire_reference(chemin, course, virages)

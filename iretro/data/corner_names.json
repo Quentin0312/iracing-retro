@@ -19,5 +19,25 @@
       {"name": "Lodge", "start_pct": 0.906, "end_pct": 0.944},
       {"name": "Deer Leap", "start_pct": 0.960, "end_pct": 0.978}
     ]
+  },
+  "403": {
+    "circuit": "Red Bull Ring",
+    "configuration": "Grand Prix",
+    "sources": [
+      "https://redbullring.com/en/events-tickets/formula-1/formula-1-circuit",
+      "https://www.redbullring.com/en/events-tickets/moto-gp/motogp-circuit"
+    ],
+    "corners": [
+      {"number": 1, "name": "Niki Lauda", "start_pct": 0.090, "end_pct": 0.116},
+      {"number": 2, "name": "Münzer", "start_pct": 0.245, "end_pct": 0.278},
+      {"number": 3, "name": "Interwetten", "start_pct": 0.312, "end_pct": 0.334},
+      {"number": 4, "name": "Rauch", "start_pct": 0.496, "end_pct": 0.530},
+      {"number": 5, "start_pct": 0.535, "end_pct": 0.585},
+      {"number": 6, "start_pct": 0.608, "end_pct": 0.661},
+      {"number": 7, "name": "Graz", "start_pct": 0.681, "end_pct": 0.724},
+      {"number": 8, "start_pct": 0.735, "end_pct": 0.778},
+      {"number": 9, "name": "Jochen Rindt", "start_pct": 0.857, "end_pct": 0.894},
+      {"number": 10, "start_pct": 0.910, "end_pct": 0.955}
+    ]
   }
 }
