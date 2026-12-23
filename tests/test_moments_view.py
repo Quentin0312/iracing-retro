@@ -140,6 +140,14 @@ def test_l_extrait_montre_l_action_vite():
     battle = event(1, "battle", 100, 200, 150, 1, children=["e20"])
     assert window(battle, event(20, "side_by_side", 150, 156, 153, 1)) == (147, 159)
     assert window(event(1, "battle", 100, 200, 150, 1, details={"position_changes": 1})) == (144, 154)
+
+    def battle_clip(*events):
+        found = moments_view.actions({"events": [battle, event(20, "side_by_side", 150, 156, 153, 1), *events]})
+        return moments_view.clip_window(next(m for m in found if m["type"] == "battle"))
+    gain = event(3, "overtake", 156, 166, 162, 1, counted=True)
+    lights = event(4, "start", 140, 190, 145, details={"places_first_lap": 1})
+    assert battle_clip(gain, lights) == (147, 166)                         # la place gagnée peu après se voit aussi
+    assert battle_clip(gain, lights, event(9, "off_track", 164, 170)) == (147, 159)
     avoided, passed = event(1, "avoidance", 200, 212, 204, 5), event(2, "overtake", 202, 214, 210, 5, counted=False, caused_by="e01")
     assert window(avoided, passed) == (201, 213.5)                         # 3 s avant l'ennui de l'autre
     assert window(event(2, "overtake", 160, 172, 168, 3, counted=False, my_reaction="reaction")) == (163, 172)
