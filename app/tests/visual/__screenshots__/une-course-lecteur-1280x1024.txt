@@ -104,10 +104,11 @@ Mon meilleur tour face au meilleur de la course
 Moi
 Vainqueur (Luka Novak)
 Temps au tour (min:s)
-1:40.0
+1:44.0
 1:45.0
-1:50.0
-1:55.0
+1:46.0
+1:47.0
+1:48.0
 2
 3
 4
@@ -115,5 +116,6 @@ Temps au tour (min:s)
 6
 7
 Tour
+1:54.098
 incident
 +8,85 s

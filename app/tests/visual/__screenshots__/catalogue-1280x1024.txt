@@ -271,6 +271,7 @@ meilleur secteur
 1:31.842
 33.950
 1:32.115
+1:31.690
 +1
 −2
 Mes tours sur une course
@@ -317,7 +318,9 @@ Temps au tour (min:s)
 13
 14
 15
+16
 Tour
+3:16.240
 défense au virage 1
 +0,25 s
 La semaine
