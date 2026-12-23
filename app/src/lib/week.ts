@@ -52,14 +52,15 @@ export function pickVideo(videos: readonly WeekVideo[] | null | undefined): Week
 }
 
 /**
- * Le morceau à lire pour un moment : il démarre quelques secondes avant (`leadIn`, page Réglages),
- * sans reculer avant le début du fichier. Le temps du lecteur est celui du fichier (`videoStart` 0).
+ * Le morceau à lire pour un moment : il démarre `leadIn` secondes (page Réglages) avant l'action, son instant
+ * fort, pas avant le début déjà large du moment ; un passage n'en a pas, c'est son entrée. Sans reculer avant le
+ * début du fichier. Le temps du lecteur est celui du fichier (`videoStart` 0).
  */
-export function momentSegment(video: Pick<WeekVideo, 'fichier' | 'debut_video_s' | 'fin_video_s'>, src: (path: string) => string, leadIn: number = LEAD_IN_S): VideoSegment {
+export function momentSegment(video: Pick<WeekVideo, 'fichier' | 'debut_video_s' | 'fin_video_s' | 'peak_video_s'>, src: (path: string) => string, leadIn: number = LEAD_IN_S): VideoSegment {
   return {
     src: src(video.fichier),
     videoStart: 0,
-    from: Math.max(0, video.debut_video_s - leadIn),
+    from: Math.max(0, (video.peak_video_s ?? video.debut_video_s) - leadIn),
     to: video.fin_video_s + LEAD_OUT_S,
   };
 }

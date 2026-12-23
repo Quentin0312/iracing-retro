@@ -322,7 +322,7 @@ def fenetre_video(manifeste: dict, debut: float, fin: float, pic: float | None =
     """Vidéos brutes qui montrent [debut, fin] en entier, clips d'abord (ils ont
     les meilleures caméras). À défaut, celles qui montrent au moins la fenêtre
     autour de l'instant fort `pic` (MARGE_VIDEO_S) : la fenêtre renvoyée est
-    alors réduite à celle-là."""
+    alors réduite à celle-là. `peak_video_s` : où tombe cet instant dans la vidéo."""
     sources = [s for s in video_sources(manifeste) if s["fin"] > s["debut"]]
     vids = videos_covering(sources, debut, fin)
     if not vids and pic is not None:
@@ -330,6 +330,8 @@ def fenetre_video(manifeste: dict, debut: float, fin: float, pic: float | None =
         vids = videos_covering(sources, a, b)
         if vids:
             debut, fin = a, b
+    if pic is not None:
+        vids = [{**v, "peak_video_s": rounded(v["debut_video_s"] + pic - debut)} for v in vids]
     return sorted(vids, key=lambda v: v["source"] != "clip"), debut, fin
 
 
