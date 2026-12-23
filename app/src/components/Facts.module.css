@@ -25,7 +25,7 @@
 
 /* Un écart à côté d'un chrono : la même écriture que lui, seule sa couleur change. */
 .facts li > [data-tone]:not(.icon) {
-  font-family: inherit;
+  font-family: var(--font-sans);
 }
 
 .icon {
