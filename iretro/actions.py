@@ -53,7 +53,7 @@ CORNER_WAIT_S = 3.0          # un virage dont la corde suit de si près la fin d
 CORNER_EXIT_S = 1.5          # … l'extrait va jusqu'à sa sortie, où je suis toujours devant
 WON_SIDE_S = 1.0             # côte à côte moins longtemps que ça, la voiture passée roulait bien plus lentement (seule dans
                              # le gravier, vu au Red Bull Ring) : la place est donnée
-SPOILED_S = 15.0             # ma faute ou la place reperdue si peu après l'extrait : c'est comme ça que le duel finit
+SPOILED_S = 20.0             # ma faute ou la place reperdue si peu après l'extrait : c'est comme ça que le duel finit
 SIDE_TO_PASS_S = 8.0         # un côte à côte qui finit par ma place gagnée peu après la montre aussi
 
 

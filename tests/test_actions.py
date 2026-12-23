@@ -144,7 +144,7 @@ def test_un_duel_qui_tourne_mal_juste_apres_finit_mal():
         return ranked(*events)["e01"]["ends_well"]
     duel = fought(1, 200, 1)                                             # l'extrait finit à 206
     assert well(*duel)
-    assert not well(*duel, repassed(2, 217, 1)) and well(*duel, repassed(2, 225, 1))
+    assert not well(*duel, repassed(2, 217, 1)) and well(*duel, repassed(2, 230, 1))
     assert well(*duel, repassed(2, 217, 5))                              # un autre pilote
     assert not well(*duel, repassed(3, 290, 1), event(2, "off_track", 212))
     assert well(*duel, event(2, "off_track", 212))                       # la place, elle, est gardée
