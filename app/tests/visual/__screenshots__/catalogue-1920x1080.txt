@@ -389,6 +389,14 @@ AppVersion, à droite de la barre du haut (aside d’AppShell)
 À jour
 Version
 0.1.57
+Téléchargement
+Version
+0.1.57
+42 %
+Échec
+Version
+0.1.57
+Mise à jour échouée
 Mise à jour prête
 Version
 0.1.57

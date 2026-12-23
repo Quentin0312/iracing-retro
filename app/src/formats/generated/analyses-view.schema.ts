@@ -93,6 +93,10 @@ export interface AnalysesViewDoc {
      * Jour de la soirée où la nuit commence (AAAA-MM-JJ) ; avant midi, c'est la nuit de la veille.
      */
     night: string;
+    /**
+     * Depuis 1.4 : l'analyse de cette nuit n'a pas démarré alors qu'une course attendait (PC éteint ou en veille).
+     */
+    missed?: boolean;
     races: {
       id: string;
       track: string | null;
@@ -106,6 +110,10 @@ export interface AnalysesViewDoc {
        * Reprise prévue la nuit suivante (absent si la course est prête).
        */
       will_retry?: boolean;
+      /**
+       * Depuis 1.4 : course abandonnée que POST /api/analyses/run peut relancer (iRacing a encore son replay) ; absent si la course est prête.
+       */
+      can_retry?: boolean;
       [k: string]: unknown | undefined;
     }[];
     [k: string]: unknown | undefined;

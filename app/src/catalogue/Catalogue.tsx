@@ -533,6 +533,12 @@ export function Catalogue() {
           <Card title="À jour" level={3}>
             <AppVersion version="0.1.57" onUpdate={() => undefined} />
           </Card>
+          <Card title="Téléchargement" level={3}>
+            <AppVersion version="0.1.57" downloading={{ next: '0.1.58', percent: 42 }} onUpdate={() => undefined} />
+          </Card>
+          <Card title="Échec" level={3}>
+            <AppVersion version="0.1.57" failed onUpdate={() => undefined} />
+          </Card>
           <Card title="Mise à jour prête" level={3}>
             <AppVersion version="0.1.57" next="0.1.58" onUpdate={() => undefined} />
           </Card>

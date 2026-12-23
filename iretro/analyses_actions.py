@@ -89,7 +89,7 @@ def run(root: Path, body: dict, *, replays: list[tuple[str, float]], spawn: Call
     shutdown = bool(body.get("shutdown", False))
     replay = None
     if body.get("id"):
-        replay = next((q["file"] for q in view["queue"] if q["id"] == body["id"]), None)
+        replay = next((q["file"] for q in view["queue"] if q["id"] == body["id"]), None) or abandoned(root, body["id"], replays)
         if replay is None:
             raise ActionError(404, f"Cette course n'attend pas d'analyse : {body['id']}")
     elif not view["queue"]:
@@ -102,6 +102,14 @@ def run(root: Path, body: dict, *, replays: list[tuple[str, float]], spawn: Call
     if not wait_started(root, process, start_timeout_s):
         raise ActionError(500, "L'analyse n'a pas démarré.")
     return {"started": True, "count": 1 if replay else len(view["queue"])}
+
+
+def abandoned(root: Path, race_id: str, replays: list[tuple[str, float]]) -> str | None:
+    """Le replay d'une course abandonnée après plusieurs essais, si iRacing l'a encore : « Réessayer »
+    dans l'historique. Le lot lui rend alors tous ses essais."""
+    entries = batch_state.load_state(root / "lot")["replays"]
+    return next((name for name, _ in replays if Path(name).stem == race_id
+                 and entries.get(name, {}).get("statut") == batch_state.ABANDONED), None)
 
 
 def stop(root: Path) -> dict:
@@ -207,6 +215,7 @@ def reset(root: Path, body: dict) -> dict:
             if path.name not in kept:
                 remove(path)
         batch_state.save_state(lot_dir, batch_state.reset_entries(known))
+        analyses_view.restart_schedule(root)
     finally:
         lock.__exit__(None, None, None)
     if failed:

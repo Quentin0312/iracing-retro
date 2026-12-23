@@ -10,5 +10,5 @@ from __future__ import annotations
 
 from .core import Format
 
-ANALYSIS_SETTINGS = Format(name="iretro.analysis-settings", version="1.0", filename="analysis_settings.json",
+ANALYSIS_SETTINGS = Format(name="iretro.analysis-settings", version="1.1", filename="analysis_settings.json",
                            page="format-analyses.md")

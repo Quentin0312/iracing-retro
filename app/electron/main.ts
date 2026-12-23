@@ -145,6 +145,8 @@ if (!app.requestSingleInstanceLock()) {
     if (app.isPackaged) updates.start(); // depuis le dépôt, pas de release à suivre
   });
 
+  app.on('browser-window-focus', () => updates.checkOnFocus());
+
   app.on('window-all-closed', () => app.quit());
 
   // Le serveur s'arrête avec l'appli (et de lui-même si elle plante : option --parent).

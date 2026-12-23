@@ -78,6 +78,11 @@ Présent tant qu'un lot tourne, lu par `batch_state.read_lock` ; abandonné au-d
 - Il est vérifié puis posé d'un seul tenant (un fichier vide du dossier temporaire, que le système verrouille
   le temps de l'opération) : de deux lots lancés au même moment, un seul démarre.
 
+## Les journaux (`lot/journal/AAAA-MM-JJ_HHMM.log`)
+
+Un par lot, nommé par son heure de départ. `batch_state.runs` en tire quels lots ont tourné et quand (jamais
+leur contenu) : c'est ce qui dit à la page Analyses qu'une nuit a été sautée.
+
 ## La demande d'arrêt (`lot/arret.demande`)
 
 Posé par le bouton Arrêter de la page Analyses (`POST /api/analyses/stop`). Le lot le regarde chaque

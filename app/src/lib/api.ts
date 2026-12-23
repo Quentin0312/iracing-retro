@@ -107,7 +107,7 @@ export async function postAction<T = unknown>(path: ActionPath, body: Record<str
     const error = (await response.json().catch(() => null)) as { error?: string } | null;
     return { ok: false, message: error?.error ?? `réponse ${response.status}` };
   } catch {
-    return { ok: false, message: 'L’appli ne répond pas : ferme-la et relance-la.' };
+    return { ok: false, message: 'L’appli ne répond pas : ferme-la et rouvre-la.' };
   }
 }
 
