@@ -248,7 +248,8 @@ function WeekContent({
       id: p.id,
       label,
       lost: p.ecart_meilleur_s ?? 0,
-      ...(video ? { onPlay: () => open(`Mon passage ${atCorner(corner ?? '', selected?.nom)}`, video, label, { side: 'passages', id: p.id }) } : {}),
+      // Son jour et son tour : sa ligne, mise en évidence dans la liste à droite, les dit déjà.
+      ...(video ? { onPlay: () => open(`Mon passage ${atCorner(corner ?? '', selected?.nom)}`, video, undefined, { side: 'passages', id: p.id }) } : {}),
     };
   });
 
