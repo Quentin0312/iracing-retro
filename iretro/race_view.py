@@ -18,19 +18,17 @@ import bisect
 from itertools import groupby
 from pathlib import Path
 
-import statistics
-
 from . import moments_view, weather
 from .events import Settings
 from .events.gaps import NeighbourGaps, Reach, lap_context, standing_gap_s
 from .corner_names import corner_name
 from .formats import ANALYSE, CIRCUIT, COURSE, EVENTS, POSITIONS, TELEMETRY
 from .formats.events import shown_events
-from .semaine.calculs import MOMENT_LONG_S
+from .semaine.moments import MOMENT_LONG_S
 from .trace import Standing
 from .values import rounded
 
-VERSION = "3.1"
+VERSION = "3.2"
 HIGHLIGHT_JOIN_S = 2.0  # deux moments forts plus proches que cela s'enchaînent sans coupe
 TIMELINE_STEP_S = 1.0   # un échantillon par seconde ; l'appli interpole entre deux
 STEADY_S = 3.0          # une place tenue moins longtemps que cela ne se montre pas
@@ -238,11 +236,6 @@ def highlights(events: dict | None) -> list[dict]:
     return out
 
 
-def _mean(xs) -> float | None:
-    xs = [x for x in xs if x is not None]
-    return statistics.fmean(xs) if xs else None
-
-
 def corners(analyse: dict | None, circuit_id: int | None = None) -> list[dict]:
     """Les virages de l'analyse, avec mon temps médian et mon écart aux pilotes de mon niveau (positif :
     plus lent). `gap_s` est l'écart à rythme égal de perf/analyse.py (`comparaison`), le même que
@@ -325,9 +318,17 @@ def winner(course: dict, positions: dict, ref_lap_s: float) -> dict | None:
             "mean_lap_s": (first.get("resume") or {}).get("tour_moyen_s"), "laps": laps}
 
 
-def field(course: dict) -> dict:
-    """Meilleur tour de la course (ma classe, tours propres), le rang du mien, et si j'ai gagné
-    (None : classement inconnu)."""
+def theoretical_lap(car: dict, laps: list[dict]) -> float | None:
+    """Mon tour théorique, celui de course.json : mes meilleurs secteurs réunis. None s'ils viennent tous
+    du même tour (`laps` : `my_laps`) : ce serait ce tour-là, montré deux fois."""
+    if any(lap["best_sectors"] and all(lap["best_sectors"]) for lap in laps):
+        return None
+    return (car.get("resume") or {}).get("tour_theorique_s")
+
+
+def field(course: dict, my_laps: list[dict]) -> dict:
+    """Meilleur tour de la course (ma classe, tours propres), le rang du mien, mes tours moyen et
+    théorique, et si j'ai gagné (None : classement inconnu)."""
     me = course["pilote"]["car_idx"]
     cars = course.get("voitures") or []
     mine = next((v for v in cars if v.get("car_idx") == me), {})
@@ -340,6 +341,7 @@ def field(course: dict) -> dict:
     return {"best_lap_s": times[0] if times else None,
             "my_best_rank": 1 + sum(1 for t in times if t < my_best) if my_best is not None else None,
             "cars": len(times), "my_mean_lap_s": (mine.get("resume") or {}).get("tour_moyen_s"),
+            "my_theoretical_lap_s": theoretical_lap(mine, my_laps),
             "won": won}
 
 
@@ -407,7 +409,7 @@ def build(folder: Path, root: Path) -> dict:
                              start, {v["car_idx"]: v["grille"] for v in course.get("voitures") or [] if v.get("grille") is not None}),
         "videos": {**videos(course, root), "highlights": highlights(events)},
         "corners": cut,
-        "field": field(course),
+        "field": field(course, laps),
         "winner": winner(course, positions, ref_lap_s),
         "weather": weather.of_course(course),
     }
