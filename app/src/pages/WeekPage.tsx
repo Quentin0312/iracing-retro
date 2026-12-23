@@ -303,7 +303,7 @@ function WeekContent({
                 'Mes passages'
               )
             }
-            info="Mon temps dans ce virage à chaque passage de la semaine, comparé à mon meilleur passage. Le bouton ouvre la vidéo du passage."
+            info="Mon temps dans ce virage à chaque passage de la semaine, comparé à mon meilleur passage. Barre pleine : 1 s ou plus. Le bouton ouvre la vidéo du passage."
             action={
               selected?.ecart_a_rythme_egal_s != null ? (
                 <span>
