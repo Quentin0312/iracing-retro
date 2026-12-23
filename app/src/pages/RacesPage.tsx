@@ -3,7 +3,7 @@
 // semaine de course d'iRacing ; un clic sur une semaine la plie (demande de Quentin du 22/12). Filtres circuit,
 // voiture, série, catégorie et semaine en haut à droite. Un clic sur une carte ouvre la course.
 import { useMemo, useState } from 'react';
-import { EmptyState, GapText, FilterMenu, PageHeader, RaceCard, RaceCardGrid, Section, Stack } from '@/components';
+import { EmptyState, FilterMenu, GapText, OfflineState, PageHeader, RaceCard, RaceCardGrid, Section, Stack } from '@/components';
 import { mediaUrl, useRaces } from '@/lib/api';
 import { formatDateTime, formatLapTime } from '@/lib/format';
 import { ALL, carName, categoryName, filterChoices, filterRaces, seriesName, trackName, type RaceEntry } from '@/lib/races';
@@ -38,9 +38,7 @@ export function RacesPage({ onOpenRace }: RacesPageProps) {
       <>
         <PageHeader title="Mes courses" />
         {races.kind === 'offline' ? (
-          <EmptyState title="L’appli ne trouve pas ses données.">
-            Le serveur des données ne répond pas : le lancer avec python -m iretro.server.
-          </EmptyState>
+          <OfflineState />
         ) : (
           <EmptyState title="La liste de mes courses ne se lit pas." />
         )}

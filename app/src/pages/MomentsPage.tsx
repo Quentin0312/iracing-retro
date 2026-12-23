@@ -3,7 +3,7 @@
 // action à la fois, en grand (MomentsFeed), et les filtres au-dessus. Le filtre par action sert de légende
 // aux marques, celles de la frise.
 import { useMemo, useRef, useState } from 'react';
-import { Button, EmptyState, FilterMenu, Inline, MomentShape, MomentsFeed, PageHeader, SegmentedControl, StarToggle, type FeedItem } from '@/components';
+import { Button, EmptyState, FilterMenu, Inline, MomentShape, MomentsFeed, OfflineState, PageHeader, SegmentedControl, StarToggle, type FeedItem } from '@/components';
 import { mediaUrl, postAction, useMoments } from '@/lib/api';
 import {
   chooseFilter,
@@ -118,7 +118,7 @@ export function MomentsPage() {
         ) : view.status === 'ready' ? (
           <EmptyState title="Aucune belle action filmée pour l’instant." />
         ) : view.kind === 'offline' ? (
-          <EmptyState title="L’appli ne trouve pas ses données.">Le serveur des données ne répond pas : le lancer avec python -m iretro.server.</EmptyState>
+          <OfflineState />
         ) : (
           <EmptyState title="Mes moments ne se lisent pas." />
         )}
