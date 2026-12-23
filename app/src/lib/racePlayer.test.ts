@@ -30,9 +30,9 @@ describe('ce que lit le lecteur', () => {
 
   it('oublie un moment fort tombé dans un trou de la capture', () => {
     const cut = withVideos({ full: [{ ...part, video_end_s: 380 }, { path: 'b.mp4', video_start_s: 500, video_end_s: null }] });
-    // 377–389 s coupé à 380 s, et 485–504 s ramené à ce que montre le second fichier.
+    // 378–386 s coupé à 380 s, et 487–504 s ramené à ce que montre le second fichier.
     expect(raceHighlights(cut, raceSegments(cut, src)).slice(1, 3)).toEqual([
-      { from: expect.closeTo(377.1, 0) as number, to: 380 },
+      { from: expect.closeTo(378.1, 1) as number, to: 380 },
       { from: 500, to: expect.closeTo(504.5, 0) as number },
     ]);
   });

@@ -93,8 +93,8 @@ describe('uniquement les moments forts', () => {
     const battle = { id: 'duel', start: 5, at: 110 };
     const pass = { id: 'passe', start: 20, at: 25 };
     const quiet = { id: 'calme', start: 50, at: 60 };
-    // La bataille se lance au début de son passage (une seconde d'avance comprise) : « précédent » sait où elle est.
-    expect(momentsInRanges([battle, pass, quiet], ranges)).toEqual([{ ...battle, start: 101 }, pass]);
+    // La bataille se lance au début de son passage : « précédent » sait où elle est.
+    expect(momentsInRanges([battle, pass, quiet], ranges)).toEqual([{ ...battle, start: 100 }, pass]);
   });
 
   it('dit si un instant en fait partie, et le passage suivant', () => {

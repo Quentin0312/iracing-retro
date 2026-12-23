@@ -89,7 +89,8 @@ export function raceMoments(moments: readonly RaceMoment[], laps: readonly RaceL
         id: m.id,
         kind,
         at: m.peak_s ?? m.start_s,
-        start: m.start_s,
+        // Une bataille est une barre : elle garde son étendue. Le reste se lance quand l'action arrive.
+        start: kind === 'battle' ? m.start_s : (m.play_from_s ?? m.start_s),
         end: m.end_s,
         title,
         label: withLaps(title, m.start_s, kind === 'battle' ? m.end_s : m.start_s),

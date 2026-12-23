@@ -122,14 +122,14 @@ def moments(events: dict | None, course: dict) -> list[dict]:
     """Les moments de la frise : tous les événements de ma course (`events.json`), pas seulement ceux
     du résumé (règle 6 de la conception), tels que `formats.events.shown_events` les donne (`part_of`,
     places d'une cause avec ses conséquences). `clip` : le clip du résumé qui montre son instant
-    fort, sinon null."""
-    out = []
+    fort, sinon null. `play_from_s` : où lancer la vidéo pour le voir arriver (`clips`)."""
+    out, windows = [], clips(events)
     for e in shown_events(events):
         opponent = e.get("opponent") or {}
         out.append({
             "id": e["id"], "kind": e.get("kind"), "tags": list(e.get("tags") or []),
             "start_s": rounded(e.get("start_s"), 2), "end_s": rounded(e.get("end_s"), 2),
-            "peak_s": rounded(e.get("peak_s"), 2), "lap": e.get("lap"),
+            "peak_s": rounded(e.get("peak_s"), 2), "play_from_s": rounded(windows.get(e["id"], (None,))[0], 2), "lap": e.get("lap"),
             "opponent": opponent.get("name"), "opponent_car_idx": opponent.get("car_idx"),
             "position_before": e.get("position_before"), "position_after": e.get("position_after"),
             "part_of": e["part_of"], "counted": e.get("counted"), "my_reaction": e.get("my_reaction"),
@@ -171,24 +171,34 @@ def videos(course: dict, root: Path) -> dict:
     return {"summary": summary, "full": full}
 
 
-def highlights(events: dict | None) -> list[dict]:
-    """Ce que « uniquement les moments forts » enchaîne, dans l'ordre et sans chevauchement : mes belles
-    actions, à l'extrait que « Mes moments » en montre (une bataille à son plus fort, pas en entier), et mes
-    autres moments (fautes, dépassements subis, départ, arrivée) en entier. Une bataille où il ne se passe
-    rien reste dans la course entière."""
-    actions = moments_view.actions(events)
-    seen = {a["id"] for a in actions}
-    windows = [(a["from_s"], a["to_s"]) for a in actions]
+def clips(events: dict | None) -> dict[str, tuple[float, float]]:
+    """L'extrait qui montre chaque moment, l'action arrivant vite : mes belles actions comme dans « Mes
+    moments » (`clip_window`) ; mes autres moments (fautes, dépassements subis) avec la même avance ; un
+    départ, des feux à la fin de l'extrait le plus long ; une bataille où il ne se passe rien se montre en entier."""
+    out = {a["id"]: moments_view.clip_window(a) for a in moments_view.actions(events)}
     for e in shown_events(events):
-        if e["id"] in seen or e["part_of"] is not None or e.get("kind") == "battle":
+        if e["id"] in out or e.get("start_s") is None or e.get("end_s") is None:
             continue
-        if e.get("start_s") is None or e.get("end_s") is None:
-            continue
-        peak = e["peak_s"] if e.get("peak_s") is not None else e["start_s"]
-        # le premier tour entier n'est pas un moment fort : le départ s'arrête comme dans « Mes moments »
-        windows.append((e["start_s"], min(e["end_s"], peak + MOMENT_LONG_S) if e.get("kind") == "start" else e["end_s"]))
+        start, end, kind = e["start_s"], e["end_s"], e.get("kind")
+        peak = e["peak_s"] if e.get("peak_s") is not None else start
+        if kind == "start":
+            start, end = max(start, peak - moments_view.START_LEAD_S), min(end, peak + MOMENT_LONG_S)
+        elif kind != "battle":
+            start = max(start, peak - moments_view.PASS_LEAD_S)
+        out[e["id"]] = (start, end)
+    return out
+
+
+def highlights(events: dict | None) -> list[dict]:
+    """Ce que « uniquement les moments forts » enchaîne, dans l'ordre et sans chevauchement : l'extrait de
+    chaque moment que la page montre seul (`clips`). Une bataille où il ne se passe rien reste dans la
+    course entière."""
+    actions = {a["id"] for a in moments_view.actions(events)}
+    windows = clips(events)
+    kept = [windows[e["id"]] for e in shown_events(events)
+            if e["id"] in windows and (e["id"] in actions or (e["part_of"] is None and e.get("kind") != "battle"))]
     out: list[dict] = []
-    for start, end in sorted(windows):
+    for start, end in sorted(kept):
         if out and start <= out[-1]["end_s"] + HIGHLIGHT_JOIN_S:
             out[-1]["end_s"] = max(out[-1]["end_s"], rounded(end, 2))
         else:

@@ -6,7 +6,7 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFullscreen } from '@/lib/player/useFullscreen';
 import { useLayerChoice } from '@/lib/player/layerChoice';
 import { PlayerContext, PlayerTimeContext, type Chapter, type PlayerStop } from '@/lib/player/playerContext';
-import { MOMENT_LEAD_S, momentsInRanges, type TimeRange, type VideoSegment } from '@/lib/player/playlist';
+import { momentsInRanges, type TimeRange, type VideoSegment } from '@/lib/player/playlist';
 import { usePlayback, type VideoSeek } from '@/lib/player/usePlayback';
 import { usePlayerKeys } from '@/lib/player/usePlayerKeys';
 import { useVideoSound } from '@/lib/player/videoSound';
@@ -101,7 +101,7 @@ export function VideoPlayer({
       const [strong] = only ? momentsInRanges([moment], only) : [];
       // Un moment que les moments forts ne montrent pas : on les quitte, sinon il serait coupé.
       if (only && !strong) setHighlightsOnly(false);
-      controls.goTo((strong ?? moment).start - MOMENT_LEAD_S, true);
+      controls.goTo((strong ?? moment).start, true);
     },
     [controls, only],
   );

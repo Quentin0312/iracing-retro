@@ -25,6 +25,7 @@ const moment = (over: Partial<RaceMoment>): RaceMoment => ({
   start_s: 100,
   end_s: 112,
   peak_s: 108,
+  play_from_s: 104,
   lap: 2,
   opponent: 'Søren Holm',
   opponent_car_idx: 0,

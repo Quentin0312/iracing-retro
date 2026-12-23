@@ -79,9 +79,6 @@ export function rangesShown(ranges: readonly TimeRange[], segments: readonly Vid
   return ranges.flatMap((r) => clipSegments(segments, r).map(({ from, to }) => ({ from, to })));
 }
 
-/** Un moment se lance un peu avant son début, pour le voir arriver. */
-export const MOMENT_LEAD_S = 1;
-
 /**
  * Les moments montrés par ces passages, avec le début que l'on y verra : d'une longue bataille, le passage ne
  * garde que le fort.
@@ -89,7 +86,7 @@ export const MOMENT_LEAD_S = 1;
 export function momentsInRanges<T extends { at: number; start: number }>(items: readonly T[], ranges: readonly TimeRange[]): T[] {
   return items.flatMap((item) => {
     const range = ranges.find((r) => item.at >= r.from && item.at < r.to);
-    return range ? [{ ...item, start: Math.max(item.start, range.from + MOMENT_LEAD_S) }] : [];
+    return range ? [{ ...item, start: Math.max(item.start, range.from) }] : [];
   });
 }
 

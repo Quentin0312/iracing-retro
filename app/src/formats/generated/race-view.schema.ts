@@ -109,6 +109,10 @@ export interface RaceViewDoc {
     start_s: number | null;
     end_s: number | null;
     peak_s: number | null;
+    /**
+     * où lancer la vidéo pour voir l'action arriver vite (3.1)
+     */
+    play_from_s: number | null;
     lap: number | null;
     opponent: string | null;
     opponent_car_idx: number | null;

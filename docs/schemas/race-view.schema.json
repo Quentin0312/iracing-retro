@@ -301,6 +301,13 @@
               "null"
             ]
           },
+          "play_from_s": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "où lancer la vidéo pour voir l'action arriver vite (3.1)"
+          },
           "lap": {
             "type": [
               "integer",
@@ -375,6 +382,7 @@
           "start_s",
           "end_s",
           "peak_s",
+          "play_from_s",
           "lap",
           "opponent",
           "opponent_car_idx",
