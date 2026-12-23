@@ -9,7 +9,7 @@ import sys
 from collections.abc import Callable, Collection
 from pathlib import Path
 
-from ..formats import is_filmed, needs_compression
+from ..formats import FULL_RACE, MOMENTS, is_filmed, needs_compression
 from . import paths, process, stop
 from .journal import log
 from .progress import ECHEC, IGNOREE, OK
@@ -42,6 +42,12 @@ def commande_retro(nom: str, course_entiere: bool, camera: str, score_min: int |
 def course_filmee(dossier: Path) -> bool:
     """La course entière est bien filmée : manifeste complet, vidéos présentes."""
     return is_filmed(dossier)
+
+
+def analyse_a_garder(dossier: Path) -> bool:
+    """La course a des moments forts que rien ne refera : un essai court les remplacerait par les siens.
+    Capture coupée ou essai précédent (manifeste incomplet) : la vraie analyse les refera de toute façon."""
+    return MOMENTS.path(dossier).exists() and (FULL_RACE.read(dossier) or {}).get("complete") is not False
 
 
 def a_compresser(dossier: Path) -> bool:

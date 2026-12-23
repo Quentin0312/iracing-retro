@@ -278,6 +278,22 @@ def test_essai_court():
         pass
 
 
+def test_essai_court_refuse_une_course_deja_analysee(tmp_path, monkeypatch):
+    """Il réécrirait ses moments forts (les plus forts seulement), puis tout ce qui en est tiré."""
+    monkeypatch.setenv("IRETRO_REPLAY_DIR", str(tmp_path))
+    monkeypatch.setattr(paths, "DATA_DIR", tmp_path / "sorties")
+    (tmp_path / "r.rpy").write_bytes(b"x")
+    d = paths.dossier_course("r.rpy")
+    d.mkdir(parents=True)
+    main(["--essai", "--replay", "r.rpy", "--simulation"])            # jamais analysée : permis
+    (d / "moments.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(SystemExit, match="Essai refusé"):
+        main(["--essai", "--replay", "r.rpy"])
+    # essai précédent (ou capture coupée) : la vraie analyse refera tout, un nouvel essai est permis
+    FULL_RACE.write(d, {"segments": [], "complete": False})
+    main(["--essai", "--replay", "r.rpy", "--simulation"])
+
+
 def test_temps_frais_ignore_la_valeur_d_avant_le_saut():
     from iretro.scan_replay import attendre_temps_frais
     # 491 (périmé) puis la lecture repart de 0 s

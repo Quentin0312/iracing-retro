@@ -65,6 +65,7 @@ Usage :
   python -m iretro.lot --replay "nom.rpy" --essai
                                              essai court : quelques clips seulement et
                                              2 minutes de course entière, sans toucher à l'état
+                                             (refusé si la course est déjà analysée : il l'abîmerait)
 Le déclenchement chaque soir se règle avec `python -m iretro.planification`.
 """
 # Ce paquet, un module par sujet : `main` (options, choix des courses), `batch` (le déroulé d'un lot),

@@ -11,7 +11,7 @@ from pathlib import Path
 from .. import batch_state
 from .. import lot as package
 from ..config import config
-from . import batch, paths, progress, recovery
+from . import batch, paths, progress, recovery, steps
 
 
 def lire_options(argv: list[str]) -> argparse.Namespace:
@@ -119,6 +119,9 @@ def main(argv: list[str] | None = None) -> int:
     replays = batch_state.identify(list_replays(), etat, paths.DATA_DIR)
     avant = copy.deepcopy(etat["replays"])     # remis tel quel pour une course arrêtée à la demande
     choisis = choisir(a, etat, replays)
+    if a.essai and (gardees := [n for n in choisis if steps.analyse_a_garder(paths.dossier_course(n))]):
+        raise SystemExit(f"Essai refusé : il remplacerait l'analyse de {', '.join(gardees)}. Prendre une course "
+                         "jamais analysée, ou un dossier de données à part (variable IRETRO_DIR).")
     if a.simulation:
         simuler(a, etat, choisis)
         return 0
