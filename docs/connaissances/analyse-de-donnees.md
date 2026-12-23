@@ -1,8 +1,8 @@
 # Analyse de données : ce que les chiffres disent vraiment
 
-Lire cette page avant de définir, d'afficher ou d'expliquer un chiffre : tour propre, moyenne, régularité, tour théorique, écart par virage, point faible, progression, choix d'une référence. Certitude : voir [README](README.md#degrés-de-certitude).
+Statistique appliquée aux chronos : quels tours compter, moyenne, régularité, tour théorique, écart par virage, choix d'une référence, progression. Lire les courbes elles-mêmes : [telemetrie.md](telemetrie.md). Certitude : voir [README](README.md#degrés-de-certitude).
 
-Les calculs notés **[déduit]** supposent des temps répartis normalement, avec un écart-type de 0,4 s au tour. Les vrais temps ont une queue vers le lent : ce sont des ordres de grandeur.
+Les calculs notés **[déduit]** supposent des temps répartis normalement et indépendants, avec un écart-type de 0,4 s au tour. Les vrais temps ont une queue vers le lent, et les tours d'un même relais se ressemblent (essence, pneus, trafic) : l'incertitude réelle est plus grande. Ce sont des ordres de grandeur.
 
 ## 1. Quel tour compte
 
@@ -12,10 +12,11 @@ Les calculs notés **[déduit]** supposent des temps répartis normalement, avec
 | Tour à l'air libre | Ce tour montre-t-il mon rythme pur ? | Voiture proche devant ou derrière |
 | Tour représentatif | Est-ce ma façon normale de rouler ? | Tours gâchés par un drapeau, une pénalité ou un évitement |
 
-- Les deux premières sont séparées dans l'appli, et c'est juste : un tour propre peut être ralenti par le trafic, un tour à l'air libre peut être sale. **[projet]**
+- Les deux premières ne se confondent pas : un tour propre peut être ralenti par le trafic, un tour à l'air libre peut être sale.
 - **Le rythme** se juge au mieux sur l'intersection : propre **et** à l'air libre. S'il en reste trop peu, garder les tours propres et le dire.
-- **Sans verdict d'iRacing**, l'appli juge avec le meilleur tour d'iRacing, puis avec la surface relevée dans le replay ; `clean_source` dit laquelle a servi ([format-course.md](../format-course.md)).
-- **Passage propre n'est pas tour propre** : dans l'analyse par virage (`perf/analyse.py`), un passage est propre s'il est hors premier tour, sans sortie relevée, ni stand, ni perte de contrôle restée sur la piste (vitesse mini sous la moitié de l'habituelle). **[projet]**
+- **Qui juge qu'un tour est propre ?** Au mieux, le chronométrage officiel ou le simulateur, seul à connaître les limites de piste appliquées. À défaut, une règle écrite, toujours la même, annoncée avec le chiffre.
+- **Passage propre n'est pas tour propre** : pour étudier un virage, un tour raté ailleurs garde des passages valables.
+- **Tour de sortie, tour de rentrée** : à exclure du rythme, à étudier à part (pneus, stands).
 
 ## 2. Résumer des tours
 
@@ -31,7 +32,7 @@ Les calculs notés **[déduit]** supposent des temps répartis normalement, avec
 
 ## 3. Régularité
 
-- **Mesure de l'appli** : écart-type des tours propres (`regularite_*_s`). Plus c'est petit, plus c'est régulier.
+- **Mesure usuelle** : écart-type des tours propres. Plus c'est petit, plus c'est régulier. En pourcentage du tour, elle se compare un peu mieux d'un circuit à l'autre.
 - **Ordre de grandeur** : la variation d'un tour à l'autre d'un bon amateur se compte en dixièmes. Aucun barème sérieux trouvé : comparer à soi-même et aux pilotes de la même course, pas à un seuil absolu.
 - **Pièges** :
   - *Régulier n'est pas bon* : on peut être très régulier et lent. Toujours montrer la régularité avec le rythme.
@@ -65,11 +66,13 @@ Gain théorique produit **par le seul hasard**, sans rien à améliorer (écart-
 
 - **Où couper** : du freinage à la fin de la ligne droite qui suit. Une coupe à la corde donne raison à celui qui entre trop vite. Le temps d'un virage inclut la qualité de la sortie du précédent. **[admis]**
 - **Temps ou vitesse** : le temps est le juge ; la vitesse mini et la vitesse de sortie expliquent.
-- **Somme** : pour un tour, ou pour des moyennes sur les mêmes tours, les écarts de tous les morceaux redonnent l'écart au tour. **Pas pour des médianes** : la somme des médianes n'est pas la médiane des sommes. Ne pas additionner les écarts affichés par virage.
+- **Somme** : pour un tour, ou pour des moyennes sur les mêmes tours, les écarts de tous les morceaux redonnent l'écart au tour. **Pas pour des médianes** : la somme des médianes n'est pas la médiane des sommes. Ne pas additionner des écarts médians par virage.
 - **Le pire virage existe toujours.** Avec 12 virages et du bruit, l'un sera en tête même entre deux pilotes identiques. Un point faible demande un écart net **et** répété d'une course à l'autre. **[déduit]**
-- **Incertitude** : avec un écart-type de 0,15 s dans un virage et 8 passages, une médiane est connue à ± 0,07 s (un écart-type) ; avec 2 passages, à ± 0,1 s. Entre deux pilotes identiques, un seuil de 0,1 s donne alors au moins un faux virage sur douze dans près de trois courses sur quatre avec 8 passages, et encore une sur deux avec 10. **Une seule course ne prouve pas un point faible : exiger la répétition.** **[déduit]**
-- **Neutraliser le rythme** : *à rythme égal* (`ecart_a_rythme_egal_s`), toute la classe est ramenée à mon rythme par un rapport médian. Les virages se répartissent alors en gains et pertes autour de zéro. **[projet]**
-  - L'écart montre surtout **la forme** de mon pilotage (où je suis relativement fort), pas mon niveau. **[déduit]**
+- **Incertitude** : avec un écart-type de 0,15 s dans un virage et 8 passages, une médiane est connue à ± 0,06 s (un écart-type) ; avec 2 passages, à ± 0,1 s. Entre deux pilotes identiques ayant chacun 8 passages, un seuil de 0,1 s signale à tort au moins une perte sur douze virages dans quatre courses sur cinq ; avec 10 passages, près de trois sur quatre ; avec 16, encore une sur deux. **Une seule course ne prouve pas un point faible : exiger la répétition.** **[déduit]**
+- **Deux façons de neutraliser le niveau**, à ne pas confondre :
+  - *À rythme égal* : ramener les autres au rythme du pilote étudié par un rapport (médian). Les virages se répartissent en gains et pertes autour de zéro.
+  - *Pilotes de même niveau* : ne garder que ceux dont le rythme est proche, sans correction. S'ils sont tous un peu plus rapides, tous les virages peuvent être en perte.
+  - Les deux montrent surtout **la forme** d'un pilotage (où il est relativement fort), pas le niveau. **[déduit]**
 
 ## 6. Choisir une référence
 
@@ -102,18 +105,35 @@ Gain théorique produit **par le seul hasard**, sans rien à améliorer (écart-
 | Corrélation prise pour une cause | « Il freine plus tard, donc il est plus rapide » | Chercher si le gain est là où est la différence |
 | Habitude prise pour une norme | « Plus que d'habitude » ne voit pas un défaut constant | Comparer aussi à un autre pilote |
 | Mesure devenue but | Optimiser la régularité en roulant lentement | Toujours deux chiffres ensemble |
-| Vocabulaire double | Deux calculs sous un même mot | Un mot, un calcul, une fonction |
+| Vocabulaire double | Deux calculs sous un même mot | Un mot, un seul calcul |
 
 ## 9. Ce qui prédit un bon chrono
 
-Sur 174 joueurs et 1 327 tours d'un même circuit (Assetto Corsa Competizione), les données les plus liées au chrono étaient la vitesse moyenne, l'accélération latérale, l'angle de volant et l'écart à la ligne ([université de Limerick](https://pure.ul.ie/en/publications/ai-enabled-prediction-of-sim-racing-performance-using-telemetry-d/), résumé seulement). **[établi]** pour ce jeu et ce groupe. La vitesse moyenne ne fait que répéter le chrono. Hypothèse pour le reste : l'adhérence utilisée en virage et la ligne comptent beaucoup. C'est une corrélation, pas une cause. **[déduit]**
+Sur 174 joueurs et 1 327 tours d'un même circuit (Assetto Corsa Competizione), les données les plus liées au chrono étaient la vitesse moyenne, l'accélération latérale, l'angle de volant et l'écart à la ligne ([université de Limerick](https://pure.ul.ie/en/publications/ai-enabled-prediction-of-sim-racing-performance-using-telemetry-d/), résumé seulement). **[mesuré]** pour ce jeu et ce groupe. La vitesse moyenne ne fait que répéter le chrono. Hypothèse pour le reste : l'adhérence utilisée en virage et la ligne comptent beaucoup. C'est une corrélation, pas une cause. **[déduit]**
 
-## 10. Dans l'appli
+## 10. Rythme de course
 
-- **Tour théorique** : deux calculs portent ce nom, la somme des meilleurs **secteurs** (page Une course) et la somme des meilleurs **virages** (`analyse.json`, `semaine.json`). Le second est bien plus optimiste (tableau du § 4). `semaine/calculs.py` prend le premier quand le second manque : dans une même série, un saut peut ne venir que de là.
-- **Régularité** : écart-type dans les fichiers, points et zone à l'écran. Montrer les points est le bon choix : on voit la tendance et le tour raté.
-- **Mon tour moyen face au vainqueur** : moyennes sur des tours propres, mais pas à l'air libre. Écart réel sur la course, pas mesure pure du niveau.
-- **Mes virages face aux pilotes de mon niveau** : l'écart *à rythme égal* face à toute la classe, le même calcul dans Une course et La semaine.
-- **Couleur d'un virage** : dès 0,15 s sur une course, 0,1 s sur la semaine (médiane de plusieurs courses). Mesuré sur 10 courses d'Oulton Park : le hasard seul colore environ 22 % des virages d'une course, presque aucun sur la semaine. Pas de « pire virage » sur une seule course. **[projet]**
-- **Points forts et faibles** (fichiers d'analyse) : 0,1 s et 2 % du virage. Solide seulement si cela se répète sur plusieurs courses.
-- **Progression** (`perf/progression.py`) : conclut « progrès » ou « recul » dès 0,05 s, bien sous le bruit du § 2. À revoir avant de l'afficher.
+- **Corriger de l'essence et de l'usure** : le rythme brut mélange le pilote, le poids et le pneu. Comparer deux pilotes au même âge de pneu et à la même essence, ou ajuster une droite sur les tours propres d'un relais : sa pente mélange l'usure, l'allègement en essence et l'évolution de la piste ; un pneu qui s'use peut donc donner une pente nulle. Pour isoler le pneu, retirer l'effet de l'essence, mesuré à part avec deux charges et des pneus du même âge. **[admis]**
+- **Relais contre relais** plutôt que course contre course : les conditions changent moins.
+- **Écart en pourcentage** : l'écart au meilleur (1 %, 102 %) se compare d'un circuit à l'autre, les secondes non.
+- **Rythme en trafic** : un pilote bloqué roule au rythme de celui de devant. Ses tours ne disent rien de lui.
+- **Place attendue** : comparer la place finale à celle que donnent le rythme et la grille aide à juger la course, pas seulement le pilotage. Un petit nombre de courses ne prouve rien.
+
+## 11. Lire une course après coup
+
+- **L'ordre des faits est la meilleure preuve** : ce qui arrive en premier est la cause ([confusions courantes](course-et-strategie.md#11-tableau-des-confusions)).
+- **Graphique des écarts** : chaque voiture en ordonnée (retard sur le meneur ou sur une allure constante), les tours en abscisse. Une pente est un rythme, une marche un arrêt ou une faute, deux lignes qui se croisent un changement de place.
+- **Graphique des places** tour par tour : lisible, mais muet sur les écarts.
+- **Séparer** les places gagnées au départ, en piste, aux stands et sur abandon des autres.
+- **Une tentative qui échoue compte** : côte à côte, place reprise aussitôt, pression longue. Les seuls dépassements réussis racontent mal une course.
+
+## 12. Présenter un chiffre
+
+- Dire **quoi, combien de tours, dans quelles conditions**. « 1 min 42,3 s de moyenne sur 9 tours propres. »
+- Montrer les points, pas seulement leur résumé : quatre séries très différentes peuvent avoir la même moyenne et le même écart-type. **[établi]** (quartet d'Anscombe)
+- Une échelle qui ne part pas de zéro grossit les écarts : normal pour des chronos, à condition de l'écrire.
+- Choisir **un** sens pour le signe des écarts et s'y tenir : positif = plus lent est le plus répandu.
+
+## Sources
+
+[Bentley, tour théorique](https://speedsecrets.com/q-how-close-should-my-lap-time-be-to-the-data-systems-theoretical-best/), [université de Limerick, prédiction du chrono](https://pure.ul.ie/en/publications/ai-enabled-prediction-of-sim-racing-performance-using-telemetry-d/), [Data for Drivers](https://speedsecrets.com/wp-content/uploads/2018/01/Data-for-Drivers-PRINT-Full.pdf). Les calculs de hasard sont les nôtres, hypothèses en tête de page.
