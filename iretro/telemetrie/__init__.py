@@ -93,7 +93,7 @@ def virages_de(dossier: Path | None, racine: Path | None, circuit_id, ch: dict, 
         ref = DECOUPAGE.read(chemin) if chemin else None
         if ref and ref.get("virages"):
             return ref["virages"], {"source": "circuit reference", "reference": chemin.relative_to(racine).as_posix()}
-    virages = decoupage.depuis_profil(_profil(ch, longueur, tours), longueur)
+    virages = decoupage.numeroter(decoupage.depuis_profil(_profil(ch, longueur, tours), longueur), circuit_id)
     return virages, {"source": "telemetry speed (provisional)", "reference": None}
 
 
