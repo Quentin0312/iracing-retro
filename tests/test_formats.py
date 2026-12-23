@@ -18,9 +18,10 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from iretro import course_data, events, formats, highlights, perf, semaine, simulate, trace as tr
+from iretro import course_data, events, formats, perf, semaine, simulate, trace as tr
 from iretro.formats import (ALL, ANALYSE, CIRCUIT, COURSE, DECOUPAGE, EVENTS, INDEX, MOMENTS, POSITIONS, SEMAINE, TRACE, FormatError, core,
                             read_json, write_json)
+from iretro.highlights.__main__ import main as highlights_main
 from iretro.perf import synthetique as perf_synth
 
 from .test_course_data import make_course
@@ -366,7 +367,7 @@ def test_chaque_moment_renvoie_a_son_evenement(tmp_path):
 def test_detection_ecrit_le_format(tmp_path):
     folder, _ = make_course(tmp_path)
     out = tmp_path / "m.json"
-    highlights.main([str(folder / "trace.jsonl.gz"), "-o", str(out)])
+    highlights_main([str(folder / "trace.jsonl.gz"), "-o", str(out)])
     doc = MOMENTS.load(out)
     assert doc["format"] == "iretro.moments" and doc["version"] == MOMENTS.version
     validate(MOMENTS, formats.read_json(out))
@@ -406,7 +407,7 @@ def test_reference_des_virages_jamais_ecrasee_sans_prevenir(tmp_path):
 def test_detection_ecrit_le_fichier_demande_quel_que_soit_son_nom(tmp_path):
     folder, _ = make_course(tmp_path)
     out = tmp_path / "sortie.txt"
-    highlights.main([str(folder / "trace.jsonl.gz"), "-o", str(out)])
+    highlights_main([str(folder / "trace.jsonl.gz"), "-o", str(out)])
     assert out.is_file() and formats.read_json(out)["format"] == "iretro.moments"
 
 

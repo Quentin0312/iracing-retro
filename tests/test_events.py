@@ -61,7 +61,7 @@ def test_le_montage_ne_detecte_rien(trace, monkeypatch):
     """Avec events.json, highlights ne relance aucune détection (une seule par course)."""
     doc = events.document(trace)
     monkeypatch.setattr(events.output, "detect_events", lambda *a, **k: pytest.fail("détection relancée"))
-    monkeypatch.setattr(highlights, "events_document", lambda *a, **k: pytest.fail("détection relancée"))
+    monkeypatch.setattr(highlights.document, "events_document", lambda *a, **k: pytest.fail("détection relancée"))
     assert highlights.detect(trace, events=doc)["moments"]
 
 

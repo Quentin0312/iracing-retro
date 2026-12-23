@@ -99,10 +99,10 @@ En attendant, chaque besoin a un seul endroit :
 | Lecture du replay en accéléré vers la trace | `scan_replay.py` ; lecture de la trace : `trace.py` |
 | Place en course, voisines au classement, arrivée figée (seule définition : trace, vue d'une course, montage) | `trace.py` (`Standing`), par `Race.standing` dans la détection |
 | Événements de ma course (dépassements, batailles, incidents, pression…) : seul endroit qui les détecte | `events/` → `events.json` (`detect_events`, `events.gaps`) ; conception : https://claude.ai/artifact/UbvuokvqX7QCkfACwhi6RM ; règles et seuils : tableau des événements détectés (Références) |
-| Moments forts (ce qu'on filme), à partir des événements ; caméra selon l'écart (`GapCameras`) | `highlights.py` |
+| Moments forts (ce qu'on filme), à partir des événements ; caméra selon l'écart (`GapCameras`) | `highlights/` |
 | Règle des caméras (jamais de TV), rôles de caméra et leurs groupes iRacing | `cameras.py` (`is_forbidden`, `CAMERA_GROUPS`, `camera_group`) ; liste des groupes d'un replay : `common.camera_groups` |
 | Arrêts au stand de toutes les voitures | `stands.py` |
-| Filmage : course entière filmée une fois avec le plan de caméras de toute la course (prise unique, moments découpés dedans) | `course_entiere.py` (manifeste `course_entiere.json`, format `iretro.full-race`) ; plan : `race_camera_plan` de `highlights.py` |
+| Filmage : course entière filmée une fois avec le plan de caméras de toute la course (prise unique, moments découpés dedans) | `course_entiere.py` (manifeste `course_entiere.json`, format `iretro.full-race`) ; plan : `race_camera_plan` de `highlights/` |
 | Plan de montage, montage ffmpeg, compression HEVC | `plan_montage.py`, `montage.py`, `compression.py` |
 | Formats de données : noms de fichiers, versions, lecture, écriture, montée de version | `formats/` (`COURSE.load`, `ANALYSE.read`, `MOMENTS.write`…) ; vue d'ensemble `docs/formats.md` |
 | Extraction des données durables d'une course (`course.json`, positions, circuit) | `course_data/` (`extraire` ; un module par sujet : tours, moments, index…) ; relecture par `formats/` |
@@ -164,7 +164,7 @@ En attendant, chaque besoin a un seul endroit :
   dossier frère du dépôt sur le PC de Quentin (`Documents\workspace\iRacing\`). Rien n'est
   écrit dans le dépôt, aucune copie ne traîne.
 - **Caméras.** Deux caméras stables d'iRacing qui suivent la voiture de Quentin, choisies selon
-  l'écart réel avec ses voisins (`GapCameras` de `highlights.py`, décision du 20/12, détail et
+  l'écart réel avec ses voisins (`GapCameras` de `highlights/`, décision du 20/12, détail et
   essais dans `docs/moments-forts.md`) : Chase par défaut et sur incident ; Chase reculée (Far
   Chase) quand une voiture est collée derrière ou côte à côte. Pas de caméra lointaine ni de
   réglage maison qui tremble. Jamais de TV, Blimp, Chopper, Scenic, Rear Chase ni caméra roue.
