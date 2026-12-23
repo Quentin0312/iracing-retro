@@ -3,7 +3,7 @@
 // invisible par-dessus : clavier et lecteurs d'écran marchent sans rien réécrire.
 import { useState } from 'react';
 import { usePlayer, usePlayerTime } from '@/lib/player/playerContext';
-import { formatClock, locatePlaylist, playlistPosition, type TimeRange } from '@/lib/player/playlist';
+import { formatClock, locatePlaylist, playlistPosition, rangesPlaced, type TimeRange } from '@/lib/player/playlist';
 import styles from './SeekRail.module.css';
 
 export interface SeekRailProps {
@@ -12,7 +12,7 @@ export interface SeekRailProps {
 }
 
 export function SeekRail({ highlights }: SeekRailProps) {
-  const { segments, duration, chapters, controls } = usePlayer();
+  const { segments, duration, chapters, only, controls } = usePlayer();
   const { position } = usePlayerTime();
   const [hover, setHover] = useState<number | null>(null);
   const total = Math.max(1, duration);
@@ -21,10 +21,7 @@ export function SeekRail({ highlights }: SeekRailProps) {
     const p = playlistPosition(segments, c.at);
     return p === null || p <= 0 ? [] : [{ p, label: c.label }];
   });
-  const lit = highlights.flatMap(({ from, to }) => {
-    const p = playlistPosition(segments, from);
-    return p === null ? [] : [{ p, length: to - from }];
-  });
+  const lit = rangesPlaced(highlights, segments);
   const hoverTime = hover === null ? null : (locatePlaylist(segments, hover)?.t ?? null);
   const hoverChapter = hoverTime === null ? undefined : chapters.findLast((c) => c.at <= hoverTime);
   return (
@@ -47,9 +44,9 @@ export function SeekRail({ highlights }: SeekRailProps) {
         aria-valuetext={`${formatClock(position)} sur ${formatClock(duration)}`}
         onChange={(event) => controls.goToPosition(Number(event.target.value))}
       />
-      <div className={styles.track}>
-        {lit.map(({ p, length }) => (
-          <span key={p} className={styles.highlight} style={{ left: percent(p), width: percent(length) }} />
+      <div className={styles.track} data-highlights-only={only !== null}>
+        {lit.map(({ start, length }) => (
+          <span key={start} className={styles.highlight} style={{ left: percent(start), width: percent(length) }} />
         ))}
         <span className={styles.played} style={{ width: percent(position) }} />
         {starts.map(({ p }) => (

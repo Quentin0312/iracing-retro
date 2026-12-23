@@ -1,10 +1,10 @@
 // Calque « Mes moments », en bas de l'image : ma place au fil de la course, mes actions posées sur la courbe, mes
 // batailles en barres dessous. Tout tombe à l'aplomb de la barre de lecture ; un clic y amène la vidéo.
 // Il réunit la frise, le graphique de ma position et le bandeau d'avant (demande de Quentin du 22/12).
-import { memo, useMemo, useState, type MouseEvent } from 'react';
+import { memo, useId, useMemo, useState, type MouseEvent } from 'react';
 import { BATTLE_HEIGHT, layoutBand, MARK_SIZE, markWidth, momentAt, placeAt, type BandLayout, type BandMoment, type BandPlaces } from '@/lib/player/momentsBand';
 import { usePlayer, usePlayerTime } from '@/lib/player/playerContext';
-import { playlistPosition } from '@/lib/player/playlist';
+import { momentsInRanges, playlistPosition, rangesPlaced } from '@/lib/player/playlist';
 import { formatNumber } from '@/lib/format';
 import { useElementWidth } from '@/lib/useElementWidth';
 import { MomentShape } from '../MomentShape';
@@ -48,7 +48,12 @@ export function MomentsLayer({ moments, places }: MomentsLayerProps) {
 
 /** Ce qui ne suit pas la vidéo : dessiné une fois, pas à chaque image. */
 const Band = memo(function Band({ layout, laps, width, onHover }: { layout: BandLayout; laps: readonly number[]; width: number; onHover: (label: string | null) => void }) {
-  const { playMoment } = usePlayer();
+  const { segments, duration, only, playMoment } = usePlayer();
+  const clip = useId();
+  // Les moments forts seuls : ce qu'ils montrent reste net, le reste s'efface sans bouger. Une bataille dure plus
+  // longtemps qu'eux : elle se regarde en entier, dans la course entière.
+  const scale = width / Math.max(1, duration);
+  const kept = only && rangesPlaced(only, segments).map(({ start, length }) => ({ x: start * scale, width: length * scale }));
   const hover = (label: string) => ({
     'aria-label': label,
     onPointerEnter: () => onHover(label),
@@ -63,17 +68,26 @@ const Band = memo(function Band({ layout, laps, width, onHover }: { layout: Band
           {formatNumber(r.place)}
         </span>
       ))}
-      <svg className={styles.graph} width={width} height={layout.height} aria-hidden="true">
+      <svg className={styles.graph} data-highlights-only={only !== null} width={width} height={layout.height} aria-hidden="true">
         {layout.rows.map((r) => (
           <line key={r.place} className={styles.grid} x1={0} x2={width} y1={r.y} y2={r.y} />
         ))}
         {laps.map((x, i) => (
           <line key={i} className={styles.lap} x1={x} x2={x} y1={0} y2={layout.height} />
         ))}
-        <path className={styles.line} d={layout.path} />
+        {kept?.map((r) => <rect key={r.x} className={styles.kept} x={r.x} width={r.width} y={0} height={layout.height} />)}
+        <path className={styles.line} d={layout.path} data-skipped={kept !== null} />
+        {kept && (
+          <>
+            <clipPath id={clip}>
+              {kept.map((r) => <rect key={r.x} x={r.x} width={r.width} y={0} height={layout.height} />)}
+            </clipPath>
+            <path className={styles.line} d={layout.path} clipPath={`url(#${clip})`} />
+          </>
+        )}
       </svg>
       {layout.battles.map((b) => (
-        <button key={b.id} type="button" className={styles.battle} style={{ left: b.x, top: b.y, width: b.width, height: BATTLE_HEIGHT }} onClick={() => playMoment(b.moment)} {...hover(b.moment.label)}>
+        <button key={b.id} type="button" className={styles.battle} data-skipped={only !== null} style={{ left: b.x, top: b.y, width: b.width, height: BATTLE_HEIGHT }} onClick={() => playMoment(b.moment)} {...hover(b.moment.label)}>
           {b.named && b.moment.opponent}
         </button>
       ))}
@@ -86,6 +100,7 @@ const Band = memo(function Band({ layout, laps, width, onHover }: { layout: Band
             key={mark.id}
             type="button"
             className={styles.mark}
+            data-skipped={only !== null && momentsInRanges(mark.members, only).length === 0}
             style={{ left: mark.x - size / 2, top: mark.y - MARK_SIZE / 2, width: size, height: MARK_SIZE }}
             onClick={() => playMoment(first)}
             {...hover(mark.members.map((m) => m.label).join(' ; '))}

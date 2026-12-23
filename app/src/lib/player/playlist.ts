@@ -99,16 +99,28 @@ export function momentsInRanges<T extends { at: number; start: number }>(items: 
   });
 }
 
+/** Combien de secondes des passages sont déjà vues à l'instant t. */
+export function elapsedInRanges(ranges: readonly TimeRange[], t: number): number {
+  return ranges.reduce((sum, r) => sum + Math.min(Math.max(t - r.from, 0), r.to - r.from), 0);
+}
+
 /** L'instant à `seconds` de t en ne comptant que les passages : reculer de 5 s peut mener à la fin du précédent. */
 export function skipInRanges(ranges: readonly TimeRange[], t: number, seconds: number): number {
-  const elapsed = ranges.reduce((sum, r) => sum + Math.min(Math.max(t - r.from, 0), r.to - r.from), 0);
-  let left = Math.max(0, elapsed + seconds);
+  let left = Math.max(0, elapsedInRanges(ranges, t) + seconds);
   for (const r of ranges) {
     if (left < r.to - r.from) return r.from + left;
     left -= r.to - r.from;
   }
   const last = ranges.at(-1);
   return last ? last.to - END_MARGIN_S : t;
+}
+
+/** Où tombent des passages sur la barre de lecture : leur début et leur durée, en secondes de vidéo. */
+export function rangesPlaced(ranges: readonly TimeRange[], segments: readonly VideoSegment[]): { start: number; length: number }[] {
+  return ranges.flatMap(({ from, to }) => {
+    const start = playlistPosition(segments, from);
+    return start === null ? [] : [{ start, length: to - from }];
+  });
 }
 
 /** La partie des morceaux entre deux instants : l'attente sur la grille avant le départ ne se regarde pas. */
