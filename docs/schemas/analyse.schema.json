@@ -133,15 +133,10 @@
           "type": [
             "number",
             "null"
-          ]
+          ],
+          "description": "celui de course.json : mes meilleurs secteurs réunis"
         },
         "gain_theorique_s": {
-          "type": [
-            "number",
-            "null"
-          ]
-        },
-        "tour_theorique_secteurs_s": {
           "type": [
             "number",
             "null"
@@ -399,12 +394,6 @@
             ]
           },
           "regularite_s": {
-            "type": [
-              "number",
-              "null"
-            ]
-          },
-          "tour_theorique_s": {
             "type": [
               "number",
               "null"

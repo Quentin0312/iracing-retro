@@ -18,9 +18,10 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from iretro import course_data, events, formats, highlights, perf, semaine, simulate, trace as tr
+from iretro import course_data, events, formats, perf, semaine, simulate, trace as tr
 from iretro.formats import (ALL, ANALYSE, CIRCUIT, COURSE, DECOUPAGE, EVENTS, INDEX, MOMENTS, POSITIONS, SEMAINE, TRACE, FormatError, core,
                             read_json, write_json)
+from iretro.highlights.__main__ import main as highlights_main
 from iretro.perf import synthetique as perf_synth
 
 from .test_course_data import make_course
@@ -62,7 +63,24 @@ def test_chaque_format_a_son_schema_et_sa_page(fmt):
     assert page.exists(), f"page de documentation absente : {page}"
     assert re.fullmatch(r"\d+\.\d+", fmt.version)
     overview = (formats.DOCS_DIR / "formats.md").read_text(encoding="utf-8")
-    assert fmt.name in overview and fmt.schema.name in overview and fmt.version in overview
+    row = next((line for line in overview.splitlines() if line.startswith(f"| `{fmt.name}` |")), "")
+    assert fmt.schema.name in row and row.split("|")[3].strip() == fmt.version, f"docs/formats.md, ligne {fmt.name} : à jour ?"
+
+
+def test_a_jour_version_et_fichiers_d_entree(tmp_path):
+    source, later = tmp_path / "source.json", tmp_path / "absent.json"
+    source.write_text("{}")
+    assert not ANALYSE.up_to_date(tmp_path, [source]), "pas encore écrit"
+    out = ANALYSE.write(tmp_path, {})
+    os.utime(source, (1000, 1000))
+    os.utime(out, (2000, 2000))
+    assert ANALYSE.up_to_date(tmp_path, [source, later])
+    os.utime(source, (3000, 3000))
+    assert not ANALYSE.up_to_date(tmp_path, [source])
+    major, minor = map(int, ANALYSE.version.split("."))
+    for version, expected in ((f"{major}.{minor + 10}", True), (f"{major + 1}.0", False), (f"{major}.{minor - 1}", False), (None, False)):
+        write_json(out, {"format": ANALYSE.name, "version": version})
+        assert ANALYSE.up_to_date(tmp_path, []) is expected, version
 
 
 def test_noms_uniques():
@@ -75,7 +93,6 @@ def test_versions_des_briques_alignees_sur_le_registre():
     from iretro.perf import decoupage
     assert (perf.FORMAT, perf.VERSION, perf.FICHIER) == (ANALYSE.name, ANALYSE.version, ANALYSE.filename)
     assert (semaine.FORMAT, semaine.VERSION, semaine.FICHIER) == (SEMAINE.name, SEMAINE.version, SEMAINE.filename)
-    assert (course_data.FORMAT, course_data.VERSION) == (COURSE.name, COURSE.version)
     assert (circuit.FORMAT, circuit.VERSION) == (CIRCUIT.name, CIRCUIT.version)
     assert (decoupage.FORMAT, decoupage.VERSION) == (DECOUPAGE.name, DECOUPAGE.version)
 
@@ -321,6 +338,15 @@ def test_montees_de_version_en_memoire():
     assert h["iracing"]["version"] == "2025.1"
 
 
+def test_ancien_tour_theorique_par_virages_remplace_par_celui_des_secteurs():
+    old = {"format": "iretro.analyse", "version": "1.3", "voitures": [{"car_idx": 3, "tour_theorique_s": 63.039}],
+           "resume": {"meilleur_tour_s": 63.698, "tour_theorique_s": 63.039, "gain_theorique_s": 0.659, "tour_theorique_secteurs_s": 63.2}}
+    for _ in range(2):     # relu deux fois : converti une seule
+        doc = ANALYSE.check(old)
+        assert doc["resume"] == {"meilleur_tour_s": 63.698, "tour_theorique_s": 63.2, "gain_theorique_s": 0.498}
+        assert doc["voitures"] == [{"car_idx": 3}]
+
+
 def test_ancien_moments_json_lu_par_l_extraction(tmp_path):
     """moments.json écrit avant le champ « format » (version 1) : l'extraction le lit pareil."""
     folder, result = make_course(tmp_path)
@@ -358,7 +384,7 @@ def test_chaque_moment_renvoie_a_son_evenement(tmp_path):
 def test_detection_ecrit_le_format(tmp_path):
     folder, _ = make_course(tmp_path)
     out = tmp_path / "m.json"
-    highlights.main([str(folder / "trace.jsonl.gz"), "-o", str(out)])
+    highlights_main([str(folder / "trace.jsonl.gz"), "-o", str(out)])
     doc = MOMENTS.load(out)
     assert doc["format"] == "iretro.moments" and doc["version"] == MOMENTS.version
     validate(MOMENTS, formats.read_json(out))
@@ -398,7 +424,7 @@ def test_reference_des_virages_jamais_ecrasee_sans_prevenir(tmp_path):
 def test_detection_ecrit_le_fichier_demande_quel_que_soit_son_nom(tmp_path):
     folder, _ = make_course(tmp_path)
     out = tmp_path / "sortie.txt"
-    highlights.main([str(folder / "trace.jsonl.gz"), "-o", str(out)])
+    highlights_main([str(folder / "trace.jsonl.gz"), "-o", str(out)])
     assert out.is_file() and formats.read_json(out)["format"] == "iretro.moments"
 
 

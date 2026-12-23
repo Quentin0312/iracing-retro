@@ -12,7 +12,7 @@ avant son freinage jusqu'au point le plus rapide avant le virage suivant :
 entrée, apex, sortie et la ligne droite qui suit (là où se paie une mauvaise
 sortie). Le premier tronçon part de la ligne, le dernier y arrive, si bien
 que les tronçons couvrent exactement le tour : la somme des temps par virage
-est le temps du tour, et la somme des meilleurs est un vrai tour théorique.
+est le temps du tour.
 
 Pour que les virages restent les mêmes d'une course à l'autre (comparaison
 d'une semaine à l'autre), le premier découpage d'un circuit est gardé comme
