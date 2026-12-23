@@ -29,16 +29,21 @@ SIDE_MARGIN_S = 5.0          # une bataille se montre à son plus long côte à 
 SIDE_BEFORE_PASS_S = 15.0    # le côte à côte d'un dépassement : dans les 15 s d'avant
 PASS_SEEN_S = 0.5            # la voiture en perdition se voit juste avant que je la passe
 AFTER_PEAK_S, BEFORE_FAULT_S = 2.0, 2.0   # un extrait s'arrête avant ma faute qui suit, mais montre l'action
-# L'extrait montré (`clip_window`) : l'action arrive vite (Quentin, 22/12 : « il faut attendre longtemps »).
-# L'appli le joue tel quel, sans rien ajouter.
-CLIP_LEAD_S = 3.0            # avant que l'action commence : le côte à côte, l'ennui de la voiture évitée
-PASS_LEAD_S, PASS_LEAD_MAX_S = 4.0, 8.0   # avant l'instant où je passe : au moins, au plus
+# L'extrait montré (`clip_window`) : comment l'action se construit, un minimum, et comment elle se termine
+# (Quentin, 23/12), sans faire attendre (22/12). L'appli le joue tel quel, sans rien ajouter.
+CLIP_LEAD_S = 3.0            # avant l'ennui de la voiture évitée
+BUILD_LEAD_S = 7.0           # avant le côte à côte, ou l'instant où je passe : le virage d'avant, où l'action se prépare
+                             # (son point de corde est 1 à 8 s avant pour 9 de mes 12 places gagnées, 14 courses)
+PASS_LEAD_MAX_S = 12.0       # avant l'instant où je passe, au plus : au-delà, on attend
+SIDE_JOIN_S = 5.0            # deux côte à côte avec la même voiture à moins de 5 s : la même passe d'armes
 DODGE_LEAD_S = 5.0           # une voiture en perdition passée : son ennui commence un peu avant
 START_LEAD_S = 2.0           # les feux s'éteignent
 FINISH_LEAD_S = 5.0
 ATTACK_LEAD_S = 6.0          # bataille sans côte à côte : autour de son instant fort
 CLIP_TAIL_S = 4.0            # après l'instant fort
 SIDE_TAIL_S = 3.0            # après un côte à côte de bataille
+PASS_TAIL_S = 6.0            # après le côte à côte d'un dépassement : la voiture se range derrière moi (vu sur 5 vidéos ;
+                             # à 3 s, son nez est encore au niveau de mes roues arrière)
 SAME_MOMENT_S = 5.0          # même accident, ou même moment étoilé : à moins de 5 s
 SIDE_TO_PASS_S = 8.0         # un côte à côte qui finit par ma place gagnée peu après la montre aussi
 
@@ -49,6 +54,26 @@ def peak_of(e: dict) -> float:
 
 def rival_of(e: dict) -> int | None:
     return (e.get("opponent") or {}).get("car_idx")
+
+
+def _duel_span(every: list[dict], car: int | None, t: float) -> tuple[float, float]:
+    """Le côte à côte avec cette voiture autour de l'instant où je la passe, du premier au dernier quand
+    ils se suivent de près ; (t, t) quand je l'ai passée d'un coup."""
+    start = end = t
+    sides = sorted((e["start_s"], e["end_s"]) for e in every if e.get("kind") == "side_by_side" and rival_of(e) == car)
+    for a, z in reversed(sides):
+        if a <= t and z >= start - SIDE_JOIN_S:
+            start = min(start, a)
+    for a, z in sides:
+        if z >= t and a <= end + SIDE_JOIN_S:
+            end = max(end, z)
+    return start, end
+
+
+def _pass_end(every: list[dict], car: int | None, t: float) -> float:
+    """La fin de l'extrait d'un dépassement : la voiture n'est plus à côté de moi, elle est derrière."""
+    start, end = _duel_span(every, car, t)
+    return min(end + PASS_TAIL_S, t + APRES_PIC_S) if start < end else t + CLIP_TAIL_S
 
 
 def join_battles(events: list[dict]) -> list[dict]:
@@ -119,15 +144,17 @@ def actions(events_doc: dict | None) -> list[dict]:
             avoided = e.get("counted") is False and e.get("my_reaction") in ("reaction", None)
             if e.get("counted") is False and not avoided:
                 continue
-            if not avoided and any(car == rival_of(e) and peak < t <= e["end_s"] for car, t in lost):
+            if not avoided:
+                extra["pass_end_s"] = _pass_end(every, rival_of(e), peak)
+                extra["duel_s"] = _duel_span(every, rival_of(e), peak)
+                extra["to_s"] = max(e["end_s"], extra["pass_end_s"])
+            if not avoided and any(car == rival_of(e) and peak < t <= extra["to_s"] for car, t in lost):
                 continue   # il me repasse avant la fin de l'extrait
             extra["type"] = "avoidance" if avoided else "overtake"
             extra["battle"] = next((b for b in battles if rival_of(b) == rival_of(e)
                                     and b["start_s"] <= peak <= b["end_s"] + BATTLE_JOIN_S), None)
             before = [s for s in sides.values() if rival_of(s) == rival_of(e) and s["end_s"] >= peak - SIDE_BEFORE_PASS_S and s["start_s"] <= peak]
             extra["side"] = _longest_side(before)
-            # le côte à côte qui mène au dépassement, pas forcément le plus long
-            extra["approach_s"] = min((s["start_s"] for s in before if s["end_s"] >= peak - CLIP_LEAD_S), default=None)
         elif kind == "avoidance":
             extra["type"] = "avoidance"
             # l'instant fort est celui où je passe la voiture en perdition, pas le début de son ennui ;
@@ -143,8 +170,8 @@ def actions(events_doc: dict | None) -> list[dict]:
                 continue
             # l'extrait part des feux (`peak_s`) : la grille immobile d'avant n'a rien à montrer
             extra.update(type="start", from_s=peak, to_s=min(e["end_s"], peak + MOMENT_LONG_S))
-            extra["last_gain_s"] = max((peak_of(o) for o in every if o.get("kind") == "overtake" and o.get("counted")
-                                        and peak <= peak_of(o) <= extra["to_s"]), default=None)
+            extra["gain_end_s"] = max((_pass_end(every, rival_of(o), peak_of(o)) for o in every if o.get("kind") == "overtake"
+                                       and o.get("counted") and peak <= peak_of(o) <= extra["to_s"]), default=None)
         elif kind == "close_finish":
             extra["type"] = "finish"
         else:
@@ -190,36 +217,37 @@ def actions(events_doc: dict | None) -> list[dict]:
         # finie par mon dépassement, ou montrée au même instant que lui : c'est lui qu'on montre
         if any(t >= b["end_s"] - BATTLE_JOIN_S or a <= t <= z for t in passes.get(b["id"], [])):
             continue
-        gain = min((peak_of(o) for o in every if side and o.get("kind") == "overtake" and o.get("counted") and rival_of(o) == rival_of(b)
+        gain = min((_pass_end(every, rival_of(o), peak_of(o)) for o in every if side and o.get("kind") == "overtake" and o.get("counted") and rival_of(o) == rival_of(b)
                     and side["end_s"] < peak_of(o) <= side["end_s"] + SIDE_TO_PASS_S
                     and not any(start <= peak_of(o) + CLIP_TAIL_S and end >= a for start, end in faults)), default=None)
         # « dernier tour » vaut pour l'extrait montré, pas pour toute la bataille
         tags = [t for t in b.get("tags") or [] if t != "last_lap" or (last_lap and peak >= last_lap_s)]
         # la place d'une bataille n'est pas la sienne : elle change avec tout ce qui s'y passe
-        out.append({**b, "type": "battle", "battle": b, "side": side, "gain_s": gain, "from_s": a, "to_s": z, "tags": tags,
+        out.append({**b, "type": "battle", "battle": b, "side": side, "gain_end_s": gain, "from_s": a, "to_s": z, "tags": tags,
                     "peak_s": peak, "lap": _lap_at(events_doc or {}, peak) or (side or b).get("lap"), "position_before": None, "position_after": None})
     return sorted(out, key=lambda m: (m["from_s"], m["id"]))
 
 
 def clip_window(m: dict) -> tuple[float, float]:
-    """L'extrait à montrer d'une action : quelques secondes avant qu'elle commence, un peu après son instant
-    fort. Le choix des actions, lui, se fait sur `from_s` et `to_s`, plus larges."""
+    """L'extrait à montrer d'une action : le virage où elle se prépare, l'action, puis la fin du côte à côte.
+    Le choix des actions, lui, se fait sur `from_s` et `to_s`, plus larges."""
     kind, peak, side = m["type"], peak_of(m), m["side"]
-    start, end = peak - PASS_LEAD_S, peak + CLIP_TAIL_S
+    end = peak + CLIP_TAIL_S
     if kind == "start":
         # jusqu'à la dernière place gagnée ; si aucun dépassement n'a été relevé, tout l'extrait
         start = max(m["start_s"], peak - START_LEAD_S)
-        end = m["to_s"] if m.get("last_gain_s") is None else m["last_gain_s"] + CLIP_TAIL_S
+        end = m["to_s"] if m.get("gain_end_s") is None else m["gain_end_s"]
     elif kind == "finish":
         start = peak - FINISH_LEAD_S
     elif kind == "avoidance":
         start = m["trouble_s"] - CLIP_LEAD_S if m.get("trouble_s") is not None else peak - DODGE_LEAD_S
-    elif kind == "battle" and m.get("gain_s") is not None:
-        return side["start_s"] - CLIP_LEAD_S, m["gain_s"] + CLIP_TAIL_S
+    elif kind == "battle" and m.get("gain_end_s") is not None:
+        return side["start_s"] - BUILD_LEAD_S, m["gain_end_s"]
     elif kind == "battle":
-        start, end = (side["start_s"] - CLIP_LEAD_S, side["end_s"] + SIDE_TAIL_S) if side else (peak - ATTACK_LEAD_S, end)
-    elif m.get("approach_s") is not None:
-        start = max(peak - PASS_LEAD_MAX_S, min(start, m["approach_s"] - CLIP_LEAD_S))
+        start, end = (side["start_s"] - BUILD_LEAD_S, side["end_s"] + SIDE_TAIL_S) if side else (peak - ATTACK_LEAD_S, end)
+    else:
+        duel_start, _ = m["duel_s"]
+        start, end = max(peak - PASS_LEAD_MAX_S, duel_start - BUILD_LEAD_S), m["pass_end_s"]
     return start, max(peak, min(end, m["to_s"] + BEFORE_FAULT_S))
 
 
@@ -268,7 +296,7 @@ def rank(events_doc: dict | None) -> list[dict]:
     for m in actions(events_doc):
         start, end = clip_window(m)
         won = [(t, car) for t, car in passes if start <= t <= start + MOMENT_LONG_S]
-        end = max([end, *(t + CLIP_TAIL_S for t, _ in won)])
+        end = max([end, *(_pass_end(every, car, t) for t, car in won)])
         lost = {car for t, car in times["overtaken"] if start <= t <= end
                 and not any(c == car and t < back <= end for back, c in times["overtake"])}
         rivals = {car for _, car in won} | ({rival_of(m)} - {None})

@@ -56,9 +56,9 @@ def test_une_place_donnee_ne_compte_pas():
 
 
 def test_une_remontee_compte_toutes_ses_places_et_se_montre_en_entier():
-    got = ranked(*fought(1, 200, 1), *fought(2, 218, 2), *fought(3, 245, 3))
+    got = ranked(*fought(1, 200, 1), *fought(2, 214, 2), *fought(3, 245, 3))
     assert [got[i]["places_won"] for i in ("e01", "e02", "e03")] == [2, 1, 1]
-    assert got["e01"]["clip"] == (195.0, 222.0)      # jusqu'au 2e dépassement ; le 3e est trop loin
+    assert got["e01"]["clip"] == (191.0, 220.0)      # jusqu'au 2e dépassement ; le 3e est trop loin
 
 
 def test_une_place_gagnee_vaut_mieux_qu_une_longue_bataille_perdue():

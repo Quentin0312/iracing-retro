@@ -305,12 +305,12 @@ def test_les_moments_forts_sont_courts_dans_l_ordre_et_montrent_chaque_action(vi
 
 
 def test_l_action_arrive_vite_dans_la_video(view):
-    """Chaque moment se lance quelques secondes avant son instant fort, pas 8 ; les moments forts aussi."""
+    """Chaque moment se lance quelques secondes avant son instant fort, 15 au plus ; les moments forts aussi."""
     starts = {m["id"]: m for m in view["moments"] if m["kind"] != "battle"}
     for m in starts.values():
-        assert 0 < m["peak_s"] - m["play_from_s"] <= 8, m["id"]
-    # mes fautes et les dépassements que je subis : la même avance qu'un dépassement
-    assert all(m["peak_s"] - m["play_from_s"] <= actions.PASS_LEAD_S + 0.01
+        assert 0 < m["peak_s"] - m["play_from_s"] <= actions.AVANT_PIC_S, m["id"]
+    # mes fautes et les dépassements que je subis arrivent plus vite
+    assert all(m["peak_s"] - m["play_from_s"] <= race_view.OTHER_LEAD_S + 0.01
                for m in starts.values() if m["kind"] in ("incident", "overtaken"))
     # les moments forts commencent au même endroit qu'un clic sur leur premier moment
     assert {r["start_s"] for r in view["videos"]["highlights"]} <= {m["play_from_s"] for m in view["moments"]}

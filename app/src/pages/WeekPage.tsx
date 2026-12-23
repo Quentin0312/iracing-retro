@@ -372,7 +372,7 @@ function WeekContent({
               <p>{momentTitle(action)}</p>
               {action.date && <p>{formatDateTime(action.date)}</p>}
               {action.video && (
-                <Button onClick={() => open(momentTitle(action), action.video, action.date ? formatDateTime(action.date) : undefined)}>
+                <Button onClick={() => setPlaying({ title: momentTitle(action), ...(action.date ? { subtitle: formatDateTime(action.date) } : {}), segments: summarySegments([action], mediaUrl) })}>
                   Voir le moment
                 </Button>
               )}
