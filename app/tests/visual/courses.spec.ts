@@ -83,7 +83,7 @@ test('le menu « Une course » rouvre la dernière course ouverte', async ({ pag
   });
   const card = page.getByRole('button', { name: /^Ouvrir la course/ }).nth(1);
   await card.click();
-  await expect(page.getByRole('img', { name: 'Ma position au fil de la course' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Mes moments sur la vidéo' })).toBeVisible();
   const url = page.url();
   await page.getByRole('button', { name: 'Mes courses', exact: true }).first().click();
   await expect(page).toHaveURL(/#\/courses$/);
