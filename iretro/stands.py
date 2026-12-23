@@ -2,7 +2,7 @@
 
 Brique d'analyse indépendante : elle lit une trace (voir iretro/trace.py) et
 renvoie des données simples (dictionnaires), sans rien savoir des moments
-forts ni de la vidéo. La détection (iretro/highlights.py) en fait des
+forts ni de la vidéo. La détection (iretro/highlights/) en fait des
 moments « sortie_stand » ; une future analyse stratégique (places gagnées ou
 perdues au stand, déroulé de course) pourra réutiliser les mêmes données.
 

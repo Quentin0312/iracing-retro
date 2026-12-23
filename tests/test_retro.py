@@ -1,5 +1,5 @@
 """Chaîne d'une course : images par seconde d'une vidéo, fin de la capture."""
-from iretro.montage import images_par_s
+from iretro.ffmpeg import images_par_s
 
 
 def test_images_par_s():

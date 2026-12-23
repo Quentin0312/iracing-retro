@@ -17,7 +17,7 @@ import statistics
 import subprocess
 from pathlib import Path
 
-from .config import config
+from .ffmpeg import chemin_ffmpeg
 
 # Délai entre l'ordre de changement de caméra (SDK) et la première image qui la montre.
 # Calibré le 19/12 sur le PC : coupe à +14 ms (écart 19 ms) du son de la vidéo avec 33 ms.
@@ -27,16 +27,12 @@ LATENCE_CAMERA_S = float(os.environ.get("IRETRO_LATENCE_CAMERA_MS", "20")) / 100
 DELAI_SCORES_S = 300.0   # quelques secondes de vidéo décodées : ffmpeg répond en bien moins
 
 
-def _ffmpeg() -> str:
-    return config().outils.ffmpeg or "ffmpeg"
-
-
 def scores_de_coupe(video: Path, jusqu_a_s: float = 5.0, depuis_s: float = 0.0) -> list[tuple[float, float]]:
     """[(instant dans la vidéo, score de changement de plan 0..1)] image par image, de depuis_s
     à jusqu_a_s (en secondes depuis le début de la vidéo)."""
     debut = ["-ss", f"{depuis_s:.3f}"] if depuis_s > 0 else []
     try:
-        r = subprocess.run([_ffmpeg(), "-hide_banner", *debut, "-t", f"{max(jusqu_a_s - depuis_s, 0.1):.2f}",
+        r = subprocess.run([chemin_ffmpeg(), "-hide_banner", *debut, "-t", f"{max(jusqu_a_s - depuis_s, 0.1):.2f}",
                             "-i", str(video), "-an",
                             "-vf", "select='gte(scene,0)',metadata=print", "-f", "null", "-"],
                            capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=DELAI_SCORES_S)

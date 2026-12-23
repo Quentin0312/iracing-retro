@@ -101,14 +101,14 @@ En attendant, chaque besoin a un seul endroit :
 | Lecture du replay en accéléré vers la trace | `scan_replay.py` ; lecture de la trace : `trace.py` |
 | Place en course, voisines au classement, arrivée figée (seule définition : trace, vue d'une course, montage) | `trace.py` (`Standing`), par `Race.standing` dans la détection |
 | Événements de ma course (dépassements, batailles, incidents, pression…) : seul endroit qui les détecte | `events/` → `events.json` (`detect_events`, `events.gaps`) ; conception : https://claude.ai/artifact/UbvuokvqX7QCkfACwhi6RM ; règles et seuils : tableau des événements détectés (Références) |
-| Moments forts (ce qu'on filme), à partir des événements ; caméra selon l'écart (`GapCameras`) | `highlights.py` |
+| Moments forts (ce qu'on filme), à partir des événements ; caméra selon l'écart (`GapCameras`) | `highlights/` |
 | Règle des caméras (jamais de TV), rôles de caméra et leurs groupes iRacing | `cameras.py` (`is_forbidden`, `CAMERA_GROUPS`, `camera_group`) ; liste des groupes d'un replay : `common.camera_groups` |
 | Arrêts au stand de toutes les voitures | `stands.py` |
-| Filmage : course entière filmée une fois avec le plan de caméras de toute la course (prise unique, moments découpés dedans) | `course_entiere.py` (manifeste `course_entiere.json`, format `iretro.full-race`) ; plan : `race_camera_plan` de `highlights.py` |
-| Plan de montage, montage ffmpeg, compression HEVC | `plan_montage.py`, `montage.py`, `compression.py` |
-| Formats de données : noms de fichiers, versions, lecture, écriture, montée de version | `formats/` (`COURSE.load`, `ANALYSE.read`, `MOMENTS.write`…) ; vue d'ensemble `docs/formats.md` |
-| Extraction des données durables d'une course (`course.json`, positions, circuit) | `course_data.py` (`extraire`) ; relecture par `formats/` |
-| Verdict d'iRacing tour par tour (incidents, sorties de piste : source de vérité du « tour propre ») | `iracing_laps.py` → `iracing_laps.json` ; à défaut, meilleur tour d'iRacing puis relevé du replay (`course_data.laps_of`) |
+| Filmage : course entière filmée une fois avec le plan de caméras de toute la course (prise unique, moments découpés dedans) | `course_entiere.py` (manifeste `course_entiere.json`, format `iretro.full-race`) ; plan : `race_camera_plan` de `highlights/` |
+| Plan de montage, montage ffmpeg, compression HEVC | `plan_montage.py`, `montage/` (ffmpeg : `ffmpeg.py`), `compression.py` |
+| Formats de données : noms de fichiers, versions, lecture, écriture, montée de version, « ce fichier est-il à jour ? » | `formats/` (`COURSE.load`, `ANALYSE.read`, `MOMENTS.write`, `EVENTS.up_to_date`…) ; arrondi commun : `values.py` ; vue d'ensemble `docs/formats.md` |
+| Extraction des données durables d'une course (`course.json`, positions, circuit) | `course_data/` (`extraire` ; un module par sujet : tours, moments, index…) ; relecture par `formats/` |
+| Verdict d'iRacing tour par tour (incidents, sorties de piste : source de vérité du « tour propre ») | `iracing_laps.py` → `iracing_laps.json` ; à défaut, meilleur tour d'iRacing puis relevé du replay (`course_data/laps.py`, `laps_of`) |
 | Analyse de performance, bilan de la semaine | `perf/`, `semaine/` |
 | Vrais noms des virages (par circuit et tracé ; « Vn » quand un nom manque) | `corner_names.py` (`name_at`), données `data/corner_names.json` |
 | Temps perdu par virage face à un pilote de ma course environ 1 s plus rapide (choix de la référence) | `reference.py` → `reference_gap.json` |
@@ -166,7 +166,7 @@ En attendant, chaque besoin a un seul endroit :
   dossier frère du dépôt sur le PC de Quentin (`Documents\workspace\iRacing\`). Rien n'est
   écrit dans le dépôt, aucune copie ne traîne.
 - **Caméras.** Deux caméras stables d'iRacing qui suivent la voiture de Quentin, choisies selon
-  l'écart réel avec ses voisins (`GapCameras` de `highlights.py`, décision du 20/12, détail et
+  l'écart réel avec ses voisins (`GapCameras` de `highlights/`, décision du 20/12, détail et
   essais dans `docs/moments-forts.md`) : Chase par défaut et sur incident ; Chase reculée (Far
   Chase) quand une voiture est collée derrière ou côte à côte. Pas de caméra lointaine ni de
   réglage maison qui tremble. Jamais de TV, Blimp, Chopper, Scenic, Rear Chase ni caméra roue.
@@ -204,13 +204,14 @@ l'exemple à suivre, et le catalogue (`#/catalogue`) montre chaque composant.
 | Graphique | `Chart`, le seul composant graphique en courbe ; `PositionChart` pour une place en course (P1 en haut) |
 | Vidéo de course calée sur les données, frise des moments, carte du circuit | `VideoPlayer` + `VideoOverlay` (bandeau `MomentsStrip` par `moments`), `MomentsTimeline`, `MomentShape` (forme d’un moment), `TrackMap`, `Legend` |
 | Une belle action : en carte de la grille ; en grand, une à la fois et en boucle (page plein cadre par `data-full-page`) ; étoile d'un préféré, vignette d'une vidéo | `MomentCard`, `MomentsFeed`, `StarToggle`, `VideoThumb` |
+| Lecture d'une vidéo, partout dans l'appli : un seul moteur, sans affichage (morceaux bout à bout, sauts, image par image, boucle, son), posé sur l'élément `<video>` du lecteur ; clavier et plein écran à côté. Jamais une autre balise vidéo qui lit avec sa propre logique | `src/lib/player/` (`usePlayback.ts`, `playlist.ts`, `usePlayerKeys.ts`, `useFullscreen.ts`, `videoSound.ts`) ; affichage : `src/components/player/` |
 | Tableau | `DataTable` |
 | Détail d'un libellé | `InfoTip` (icône i) |
 | Avancement, rien à montrer | `ProgressBar`, `EmptyState` |
 | Bouton, liste, période ; filtre replié avec un détail en gris par choix (semaine de course : `seasonWeekOptions`) | `Button`, `Select`, `SegmentedControl`, `PeriodSelect` ; `FilterMenu` |
 | Écriture d'un chrono, d'un écart, d'une date | `src/lib/format.ts` (`formatLapTime`, `formatGap`, `formatDate`…) |
 | Période d'un graphique, graduations | `src/lib/period.ts`, `src/lib/scales.ts` |
-| Textes, filtres et extraits vidéo de mes belles actions ; son retenu d'une vidéo à l'autre | `src/lib/moments.ts`, `src/lib/videoSound.ts` |
+| Textes, filtres et extraits vidéo de mes belles actions ; son retenu d'une vidéo à l'autre | `src/lib/moments.ts`, `src/lib/player/videoSound.ts` |
 | Types des fichiers de données | `src/formats/generated/` (`CourseDoc`, `AnalyseDoc`…, `RaceViewDoc` pour la réponse du serveur), générés par `npm run gen:types` |
 | Choisir un dossier ou un programme (fenêtre de Windows dans l'appli) | `src/lib/choosePath.ts`, pont `electron/preload.cts` |
 | Données du serveur local, valeurs d'une course à un instant | `src/lib/api.ts` (`useRaces`, `useRace`, `mediaUrl`), `src/lib/race.ts` |

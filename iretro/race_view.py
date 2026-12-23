@@ -26,14 +26,11 @@ from .corner_names import corner_name
 from .formats import ANALYSE, CIRCUIT, COURSE, EVENTS, POSITIONS
 from .formats.events import shown_events
 from .trace import Standing
+from .values import rounded
 
 VERSION = "3.0"
 TIMELINE_STEP_S = 1.0   # un échantillon par seconde ; l'appli interpole entre deux
 VIDEO_SUFFIXES = (".mp4", ".mkv", ".webm", ".mov")
-
-
-def _round(x, nd=3):
-    return None if x is None else round(float(x), nd)
 
 
 def timeline(positions: dict, me: int, start_s: float, end_s: float, laps: int | None, ref_lap_s: float,
@@ -43,7 +40,7 @@ def timeline(positions: dict, me: int, start_s: float, end_s: float, laps: int |
     `finish_s` : l'arrivée de chaque voiture (`damier_s`), après laquelle sa place ne bouge plus."""
     t = positions.get("t") or []
     cars = {int(k): v.get("distance") or [] for k, v in (positions.get("voitures") or {}).items()}
-    out = {"start_s": _round(start_s, 2), "step_s": step_s, "position": [], "lap": [],
+    out = {"start_s": rounded(start_s, 2), "step_s": step_s, "position": [], "lap": [],
            "ahead": [], "gap_ahead_s": [], "behind": [], "gap_behind_s": [],
            "cars": {str(c): [] for c in cars}}
     if not t or me not in cars:
@@ -70,9 +67,9 @@ def timeline(positions: dict, me: int, start_s: float, end_s: float, laps: int |
         out["lap"].append(min(lap, laps) if laps else lap)
         ahead, behind = standing.neighbours(me, k)
         out["ahead"].append(ahead)
-        out["gap_ahead_s"].append(None if ahead is None else _round(standing_gap_s(standing, reach[ahead], ahead, me, k, ref_lap_s), 2))
+        out["gap_ahead_s"].append(None if ahead is None else rounded(standing_gap_s(standing, reach[ahead], ahead, me, k, ref_lap_s), 2))
         out["behind"].append(behind)
-        out["gap_behind_s"].append(None if behind is None else _round(standing_gap_s(standing, reach[me], me, behind, k, ref_lap_s), 2))
+        out["gap_behind_s"].append(None if behind is None else rounded(standing_gap_s(standing, reach[me], me, behind, k, ref_lap_s), 2))
     return out
 
 
@@ -89,12 +86,12 @@ def my_laps(car: dict, grid: int | None) -> list[dict]:
         sectors = lap.get("secteurs_s") or []
         out.append({
             "n": lap["n"],
-            "time_s": _round(lap.get("temps_officiel_s") or lap.get("temps_s")),
-            "sectors_s": [_round(s) for s in sectors],
+            "time_s": rounded(lap.get("temps_officiel_s") or lap.get("temps_s")),
+            "sectors_s": [rounded(s) for s in sectors],
             "position": pos,
             "places": (previous - pos) if previous is not None and pos is not None else None,
-            "start_s": _round(lap.get("debut_s"), 2),
-            "end_s": _round(lap.get("fin_s"), 2),
+            "start_s": rounded(lap.get("debut_s"), 2),
+            "end_s": rounded(lap.get("fin_s"), 2),
             "clean": bool(lap.get("propre")),
             "pit": bool(lap.get("stand")),
             # sortie de piste notée par iRacing (course.json 1.3), sinon le relevé du replay
@@ -129,12 +126,12 @@ def moments(events: dict | None, course: dict) -> list[dict]:
         opponent = e.get("opponent") or {}
         out.append({
             "id": e["id"], "kind": e.get("kind"), "tags": list(e.get("tags") or []),
-            "start_s": _round(e.get("start_s"), 2), "end_s": _round(e.get("end_s"), 2),
-            "peak_s": _round(e.get("peak_s"), 2), "lap": e.get("lap"),
+            "start_s": rounded(e.get("start_s"), 2), "end_s": rounded(e.get("end_s"), 2),
+            "peak_s": rounded(e.get("peak_s"), 2), "lap": e.get("lap"),
             "opponent": opponent.get("name"), "opponent_car_idx": opponent.get("car_idx"),
             "position_before": e.get("position_before"), "position_after": e.get("position_after"),
             "part_of": e["part_of"], "counted": e.get("counted"), "my_reaction": e.get("my_reaction"),
-            "time_lost_s": _round(e.get("time_lost_s"), 2),
+            "time_lost_s": rounded(e.get("time_lost_s"), 2),
             "clip": clip_of(e, course),
         })
     return out
@@ -157,8 +154,8 @@ def videos(course: dict, root: Path) -> dict:
         if path is None or clip.get("debut_s") is None or clip.get("fin_s") is None:
             continue
         summary.append({"id": clip.get("id"), "path": path, "moments": list(clip.get("moments") or []),
-                        "start_s": _round(clip["debut_s"], 2), "end_s": _round(clip["fin_s"], 2),
-                        "video_start_s": _round(clip.get("video_debut_s") if clip.get("video_debut_s") is not None
+                        "start_s": rounded(clip["debut_s"], 2), "end_s": rounded(clip["fin_s"], 2),
+                        "video_start_s": rounded(clip.get("video_debut_s") if clip.get("video_debut_s") is not None
                                                 else clip["debut_s"], 3)})
     full = []
     whole = (course.get("videos") or {}).get("course_entiere") or {}
@@ -167,8 +164,8 @@ def videos(course: dict, root: Path) -> dict:
         path = _media(seg.get("fichier"), root)
         if path is None or seg.get("video_debut_s") is None:
             continue
-        full.append({"path": path, "video_start_s": _round(seg["video_debut_s"], 3),
-                     "video_end_s": _round(seg.get("video_fin_s"), 3)})
+        full.append({"path": path, "video_start_s": rounded(seg["video_debut_s"], 3),
+                     "video_end_s": rounded(seg.get("video_fin_s"), 3)})
     return {"summary": summary, "full": full}
 
 
@@ -187,10 +184,10 @@ def corners(analyse: dict | None, circuit_id: int | None = None) -> list[dict]:
     mine = {v["virage"]: v for v in analyse.get("virages") or []}
     even_pace = {v["virage"]: v.get("ecart_a_rythme_egal_s") for v in (analyse.get("comparaison") or {}).get("virages") or []}
     return [{"id": c["id"], "name": corner_name(circuit_id, c),
-             "start_pct": _round(c.get("debut_pct"), 4), "end_pct": _round(c.get("fin_pct"), 4),
-             "apex_pct": _round(c.get("apex_pct"), 4),
-             "my_median_s": _round((mine.get(c["id"]) or {}).get("median_s")),
-             "gap_s": _round(even_pace.get(c["id"]))} for c in cut]
+             "start_pct": rounded(c.get("debut_pct"), 4), "end_pct": rounded(c.get("fin_pct"), 4),
+             "apex_pct": rounded(c.get("apex_pct"), 4),
+             "my_median_s": rounded((mine.get(c["id"]) or {}).get("median_s")),
+             "gap_s": rounded(even_pace.get(c["id"]))} for c in cut]
 
 
 CONTEXT_KEYS = ("pressing_share", "pressed_share", "pressing", "pressed")
@@ -248,8 +245,8 @@ def winner(course: dict, positions: dict, ref_lap_s: float) -> dict | None:
     gaps = NeighbourGaps(positions, first["car_idx"], ref_lap_s)
     laps = []
     for lap in first.get("tours") or []:
-        laps.append({"n": lap["n"], "time_s": _round(lap.get("temps_officiel_s") or lap.get("temps_s")),
-                     "start_s": _round(lap.get("debut_s"), 2), "end_s": _round(lap.get("fin_s"), 2),
+        laps.append({"n": lap["n"], "time_s": rounded(lap.get("temps_officiel_s") or lap.get("temps_s")),
+                     "start_s": rounded(lap.get("debut_s"), 2), "end_s": rounded(lap.get("fin_s"), 2),
                      "clean": bool(lap.get("propre"))})
     s = Settings()   # les seuils de la détection (events.json ne parle que de ma voiture)
     lap_context(laps, gaps, s.pressure_gap_s, s.pressure_share)
@@ -317,7 +314,7 @@ def build(folder: Path, root: Path) -> dict:
         "finish": result.get("arrivee"),
         "finish_on_track": mine.get("arrivee") if mine.get("damier_s") is not None else None,   # ligne non vue : inconnue
         "laps_total": result.get("tours_course") or len(laps),
-        "race": {"start_s": _round(start, 2), "end_s": _round(end, 2), "checkered_s": _round(chrono.get("damier_s"), 2)},
+        "race": {"start_s": rounded(start, 2), "end_s": rounded(end, 2), "checkered_s": rounded(chrono.get("damier_s"), 2)},
         "me": me,
         "drivers": {str(v["car_idx"]): v.get("nom") for v in course.get("voitures") or [] if v.get("car_idx") is not None},
         "laps": laps,

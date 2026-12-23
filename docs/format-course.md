@@ -1,6 +1,6 @@
 # Données d'une course (`course.json`)
 
-Module : `iretro/course_data.py`. Le soir même, il transforme ce que la chaîne a produit dans le dossier de la course en un jeu de données **durable** : une fois écrit, plus rien ne dépend du replay, qui devient illisible quand iRacing met à jour le circuit ou la voiture. C'est la base de la future application (bibliothèque de clips, carte du circuit, analyse de performance).
+Module : `iretro/course_data/`. Le soir même, il transforme ce que la chaîne a produit dans le dossier de la course en un jeu de données **durable** : une fois écrit, plus rien ne dépend du replay, qui devient illisible quand iRacing met à jour le circuit ou la voiture. C'est la base de la future application (bibliothèque de clips, carte du circuit, analyse de performance).
 
 ```
 python -m iretro.course_data iRacingRetro\courses\<course>     une course

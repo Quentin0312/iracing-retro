@@ -260,7 +260,7 @@ def compresser_course(dossier: Path, remplacer: bool = True, outils=None, say=pr
         say("Pas de course entière dans ce dossier.")
         return False
     if outils is None:
-        from .montage import trouver_outils
+        from .ffmpeg import trouver_outils
         outils = trouver_outils(None, "x264", False)
     effacer_provisoires(dossier)
     nvenc = _nvenc_hevc(outils.ffmpeg)

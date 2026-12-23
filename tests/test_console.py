@@ -28,10 +28,10 @@ def test_sans_iretro_le_plantage_existe():
 
 
 def test_resume_de_la_detection_redirige(tmp_path):
-    code = ("import sys; from iretro import simulate, highlights;"
+    code = ("import sys; from iretro import simulate; from iretro.highlights.__main__ import main;"
             f"p = r'{tmp_path / 'c.jsonl.gz'}';"
             "h, rows = simulate.generate(simulate.demo_scenario()); simulate.write(p, h, rows);"
-            "highlights.main([p])")
+            "main([p])")
     r = _lancer(code, "cp1252")
     assert r.returncode == 0, r.stderr.decode("utf-8", "replace")
     assert "→" in r.stdout.decode("utf-8")

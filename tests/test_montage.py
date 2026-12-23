@@ -28,7 +28,7 @@ class TestTemps(unittest.TestCase):
         m = moment(ralentis=[montage.Ralenti(105.0, 107.0, 0.5)])
         p = montage.morceaux(m, 102.0, 112.0)
         self.assertEqual(p, [(0.0, 3.0, 1.0), (3.0, 5.0, 0.5), (5.0, 10.0, 1.0)])
-        self.assertAlmostEqual(montage.duree_sortie(p), 12.0)
+        self.assertAlmostEqual(sum((b - a) / f for a, b, f in p), 12.0)
 
     def test_ralenti_deborde_est_borne(self):
         m = moment(ralentis=[montage.Ralenti(110.0, 130.0, 0.25)])
