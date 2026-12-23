@@ -4,7 +4,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent }
 import type { MarkTone, Tone } from '@/design/tones';
 import { cornerNumber } from '@/lib/corners';
 import { formatWindTo } from '@/lib/format';
-import { BADGE_GAP, CORNER_BADGE_RADIUS, LABEL_PAD, labelWidth, MARK_HIT_RADIUS, placeLabels, spreadMarks } from '@/lib/labelLayout';
+import { BADGE_GAP, CORNER_BADGE_RADIUS, LABEL_PAD, labelWidth, placeLabels, spreadMarks } from '@/lib/labelLayout';
 import { mapPointAt } from '@/lib/race';
 import { windField } from '@/lib/wind';
 import styles from './TrackMap.module.css';
@@ -163,7 +163,7 @@ export function TrackMap({ points, cars = [], corners = [], marks = [], sectors 
     const labels = placeLabels({
       track: trackPx,
       trackHalfWidth,
-      obstacles: [...spread.map((m) => ({ x: m.x, y: m.y, r: MARK_HIT_RADIUS })), arrowPx, startPx],
+      obstacles: [...spread.map((m) => ({ x: m.x, y: m.y, r: m.hitRadius })), arrowPx, startPx],
       bounds: {
         minX: toPx(minX - pad - extraX),
         minY: toPx(minY - pad - extraY),
@@ -367,8 +367,8 @@ export function TrackMap({ points, cars = [], corners = [], marks = [], sectors 
                 : {})}
             >
               <title>{mark.description}</title>
-              {/* Une cible plus large que le repère ; deux cibles ne se chevauchent jamais. */}
-              <circle className={styles.markHit} r={MARK_HIT_RADIUS} />
+              {/* Une cible plus large que le repère, plus petite quand un autre est tout près. */}
+              <circle className={styles.markHit} r={mark.hitRadius} />
               <path className={styles.markShape} d={shape} />
             </g>
           );
