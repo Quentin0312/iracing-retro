@@ -32,6 +32,16 @@ const choose = async (page: Page, name: string, choice: RegExp) => {
   await menu(page, name).click();
   await page.getByRole('group', { name, exact: true }).getByRole('button', { name: choice }).click();
 };
+/** Une image toujours la même pour la capture : en pause, à un instant fixe. */
+const freeze = (page: Page) =>
+  current(page).locator('video').evaluate(
+    (v: HTMLVideoElement) =>
+      new Promise<void>((done) => {
+        v.pause();
+        v.addEventListener('seeked', () => requestAnimationFrame(() => requestAnimationFrame(() => done())), { once: true });
+        v.currentTime = 8;
+      }),
+  );
 const count = async (page: Page) => Number((await action(page, /^Toutes/).textContent())?.replace(/\D/g, ''));
 
 test('le filtre par action réduit la liste et repart de la première', async ({ page }) => {
@@ -60,6 +70,7 @@ test('la semaine se choisit par saison, avec sa date en gris, et s’enlève', a
   await menu(page, 'Semaine').click();
   await expect(page.getByRole('group', { name: 'Semaine' }).getByRole('button').first()).toBeFocused();
   expect(await layoutProblems(page)).toEqual([]);
+  await freeze(page);
   await expectCapture(page, 'mes-moments-semaine.png', test.info());
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
@@ -82,6 +93,7 @@ test('un choix qui contredit un autre filtre l’efface : jamais de page vide', 
   await choose(page, 'Circuit', /Oulton/);
   // Les quatre filtres posés à la fois tiennent dans la page.
   expect(await layoutProblems(page)).toEqual([]);
+  await freeze(page);
   await expectCapture(page, 'mes-moments-filtres.png', test.info());
   await action(page, /^Batailles/).click();
   await expect(page.getByText('Aucune action ici.')).toBeVisible();
@@ -180,14 +192,7 @@ test('mes moments s’ouvre sur ma dernière action, en grand, qui joue seule', 
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
   const box = await current(page).boundingBox();
   expect((box?.width ?? 0) / (box?.height ?? 1)).toBeCloseTo(16 / 9, 1);
-  await current(page).locator('video').click({ position: { x: 300, y: 200 } });
-  await current(page).locator('video').evaluate(
-    (v: HTMLVideoElement) =>
-      new Promise((done) => {
-        v.addEventListener('seeked', done, { once: true });
-        v.currentTime = 8;
-      }),
-  );
+  await freeze(page);
   await page.mouse.move(2, 2);
   await expectCapture(page, 'mes-moments.png', test.info());
 });
