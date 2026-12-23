@@ -13,7 +13,11 @@ from pathlib import Path
 import pytest
 
 from iretro import course_data, events, highlights, simulate, trace as tr
-from iretro.events import reaction
+from iretro.events import reaction, verdict as verdict_module
+from iretro.events.causes import contact_confirmed, link_causes
+from iretro.events.event import Event
+from iretro.events.impacts import contacts
+from iretro.events.settings import Settings
 from iretro.formats import COURSE, EVENTS
 
 DONNEES = Path(__file__).resolve().parent / "donnees" / "oulton_park"
@@ -583,3 +587,39 @@ def test_marqueur_du_replay_repete_et_recale_sur_le_choc():
     (e,) = struck(0.03, [(420.4, 4)], jolt_s=420.0, markers=markers)
     assert e["peak_s"] == 420.0 and e["opponent"]["car_idx"] == 2 and "replay_marker" in e["details"]
     assert len(struck(0.03, [], markers=markers)) == 1
+
+
+def test_deux_hausses_du_meme_accrochage_un_seul_incident():
+    (e,) = struck(0.03, [(420.4, 4), (421.9, 8)], jolt_s=420.0)
+    assert e["peak_s"] == 420.0 and e["details"]["incident_points"] == 8
+
+
+def test_hausse_pendant_une_coupure_de_l_enregistrement_ignoree():
+    s = Settings()
+    assert not contacts({"t": [400.0, 900.0, 900.1], "incident_count": [0, 4, 4]}, s)
+    assert contacts({"t": [400.0, 400.1], "incident_count": [0, 4]}, s) == [(400.1, 4)]
+
+
+def shocked(peak=420.0, **kw):
+    return Event("incident", peak - 6, peak + 6, peak, 65, opponent=2, tags=["probable_contact"],
+                 evidence={"incident_points": 4}, incident_window=(peak, peak), **kw)
+
+
+def test_place_gagnee_juste_avant_le_choc_reste_un_depassement():
+    before, after = Event("overtake", 414, 424, 419.3, 70, opponent=2), Event("overtake", 416, 426, 421.0, 70, opponent=2)
+    lost = Event("overtaken", 416, 426, 421.0, 70, opponent=3)
+    link_causes([shocked(), before, after, lost])
+    assert before.counted and before.caused_by is None
+    assert after.caused_by is not None and after.my_reaction == reaction.CONTACT
+    assert lost.counted   # le choc ne m'a pas ralenti : la place perdue ensuite est un dépassement subi
+
+
+def test_verdict_du_tour_va_au_contact_date_par_la_telemetrie(monkeypatch):
+    noted = {"events": ["off_track", "car_contact"]}
+    monkeypatch.setattr(verdict_module, "laps_of_car", lambda *_: [(300, 430, noted), (430, 560, {"events": []})])
+    off, hit = Event("off_track", 330, 345, 336, 83), shocked()
+    late = shocked(peak=559.8)   # choc juste avant la ligne : iRacing le note au tour suivant
+    trace = type("T", (), {"player": 1})()
+    assert verdict_module.qualify_faults(trace, [off, hit, late], {})
+    assert off.iracing_type is None and hit.iracing_type is None and late.iracing_type is None
+    assert contact_confirmed(late)

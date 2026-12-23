@@ -144,7 +144,7 @@ def detect_my_incidents(trace: Trace, race: Race, s: Settings, incidents: dict[i
             extra.append((t[k], {"incident_points": n - prev}))
         if n is not None:
             prev = n
-    for mt in first_markers([mt for mt, car in trace.markers if car == me], s):
+    for mt in first_markers([mt for mt, car in trace.markers if car == me and race.racing(me, mt)], s):
         extra.append((mt, {"replay_marker": True}))
     for tt, det in extra:
         if not race.racing(me, tt) or any(a <= tt <= b for a, b in covered):

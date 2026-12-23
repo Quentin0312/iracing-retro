@@ -37,18 +37,30 @@ def shock_s(channels: dict, counted_s: float, s: Settings) -> float:
 
 
 def contacts(channels: dict | None, s: Settings) -> list[tuple[float, int]]:
-    """Mes contacts forts selon le compteur d'iRacing : (instant du choc, points comptés)."""
+    """Mes contacts forts selon le compteur d'iRacing : (instant du choc, points comptés). Deux hausses à
+    moins d'incident_merge_s l'une de l'autre sont le même accrochage. Une hausse pendant une coupure de
+    l'enregistrement (deux .ibt) n'a pas d'instant : ignorée."""
     t, count = (channels or {}).get("t"), (channels or {}).get("incident_count")
     if not t or not count:
         return []
     known = [(tk, n) for tk, n in zip(t, count) if n is not None]
-    return [(shock_s(channels, tb, s), b - a) for (_, a), (tb, b) in pairwise(known) if b - a >= s.contact_points]
+    out: list[tuple[float, int]] = []
+    last = float("-inf")
+    for (ta, a), (tb, b) in pairwise(known):
+        if b - a < s.contact_points or tb - ta > s.shock_lookback_s:
+            continue
+        if tb - last <= s.incident_merge_s:
+            out[-1] = (out[-1][0], out[-1][1] + b - a)
+        else:
+            out.append((shock_s(channels, tb, s), b - a))
+        last = tb
+    return out
 
 
 def touched_car(trace: Trace, race: Race, s: Settings, time_s: float) -> int | None:
     """La voiture touchée : la seule à moins d'une longueur de la mienne à l'instant du choc. None s'il y
     en a plusieurs (à trois de front, rien ne dit laquelle) ou aucune (positions décalées par le réseau)."""
-    k = trace.index_at(time_s)
+    k = max(0, bisect.bisect_right(trace.t, time_s) - 1)
     around = range(k, min(k + 2, len(trace)))   # les deux relevés qui encadrent le choc
     near = [c for c in trace.cars if c != trace.player and any(
         trace.on_track(c, j) and (d := apart_m(trace, race, c, j)) is not None and abs(d) <= s.contact_length_m
@@ -64,6 +76,17 @@ def _explains(e: Event, shock: float, s: Settings) -> bool:
     return e.incident_window[0] - s.incident_merge_s <= shock <= e.incident_window[1]
 
 
+def _own_cause(fault: Event, events: list[Event]) -> None:
+    """Un contact a sa propre cause : la faute n'est plus la suite de dégâts plus anciens
+    (`faults.follows_damage`), ni une perte de contrôle seul."""
+    if "after_damage" in fault.tags:
+        lap = fault.details.pop("damage_lap", None)
+        for e in events:
+            if e.lap == lap and "damage" in e.tags and e is not fault:
+                e.details.pop("failure_after_s", None)
+    fault.tags = [x for x in fault.tags if x not in ("after_damage", "lost_control")]
+
+
 def qualify_impacts(trace: Trace, race: Race, s: Settings, events: list[Event], channels: dict | None) -> list[Event]:
     """Note chaque contact compté par iRacing sur ma faute qu'il a causée (en place) ; un choc sans
     faute vue par le replay est un nouvel incident, renvoyé à part : son `id` ne doit pas décaler ceux
@@ -76,21 +99,20 @@ def qualify_impacts(trace: Trace, race: Race, s: Settings, events: list[Event], 
         opponent = touched_car(trace, race, s, shock)
         fault = next((e for e in events if e.type in MY_FAULTS and _explains(e, shock, s)), None)
         if fault is None:
-            k = trace.index_at(shock)
-            fault = Event("incident", shock - 6, shock + 6, shock, 65, lap=lap_of(trace, k),
-                          incident_window=(shock, shock),
-                          position_before=race.standing.position(trace.player, trace.index_at(shock - 2)),
-                          position_after=race.standing.position(trace.player, trace.index_at(shock + 4)))
+            fault = Event("incident", shock, shock, shock, 65)
             new.append(fault)
-        elif fault.incident_window is None:   # marqueur du replay, posé jusqu'à 3 s après : le choc donne l'instant
+        if fault.incident_window is None:   # choc que le replay n'a pas vu, ou marqueur posé jusqu'à 3 s après
+            k = trace.index_at(shock)
             fault.start_s, fault.end_s, fault.peak_s = shock - 6, shock + 6, shock
-            fault.incident_window = (shock, shock)
+            fault.lap, fault.incident_window = lap_of(trace, k), (shock, shock)
+            fault.position_before = fault.position_after = race.standing.position(trace.player, k)
         else:
             fault.incident_window = (min(fault.incident_window[0], shock), fault.incident_window[1])
+            _own_cause(fault, events)
             if fault.type != "incident":
                 fault.iracing_type, fault.evidence["replay_kind"] = "incident", fault.type
-        if opponent is not None:   # plusieurs voitures à côté : l'adversaire vu par le replay, s'il existe, reste
-            fault.opponent = opponent
+        if opponent is not None and opponent != fault.opponent:   # à plusieurs, celui que le replay voyait reste
+            fault.opponent, fault.my_reaction = opponent, None
         if "probable_contact" not in fault.tags:
             fault.tags.append("probable_contact")
         fault.evidence["incident_points"] = points
