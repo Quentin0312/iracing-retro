@@ -68,7 +68,6 @@ def car_docs(trace: Trace, race, rows: list[dict], results: dict[int, dict], off
     # Un replay enregistré avant que les compteurs arrivent donne 0 incident à tous les pilotes :
     # l'information manque, ce n'est pas un vrai 0.
     counted = any(compat.to_int(r.get("Incidents")) for r in results.values())
-    k_start = trace.index_at(race.start_s)
     cars = []
     for c in trace.cars:
         d = trace.drivers.get(c, {})
@@ -85,7 +84,7 @@ def car_docs(trace: Trace, race, rows: list[dict], results: dict[int, dict], off
             "equipe": d.get("TeamName"), "voiture": d.get("CarScreenName"), "voiture_id": d.get("CarID"),
             "classe": d.get("CarClassShortName"), "classe_id": d.get("CarClassID"),
             "irating": d.get("IRating"), "licence": d.get("LicString"),
-            "grille": standing.position(c, k_start), "arrivee": standing.position(c, k_end),
+            "grille": race.grid_position(trace, c), "arrivee": standing.position(c, k_end),
             "arrivee_officielle": compat.to_int(res.get("Position")) or None,
             "arrivee_classe_officielle": class_position + 1 if class_position is not None else None,
             # incidents : ceux des résultats officiels d'iRacing, sinon ceux que le replay a gardés,

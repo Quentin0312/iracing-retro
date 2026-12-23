@@ -5,7 +5,7 @@ import threading
 
 import pytest
 
-from iretro import server
+from iretro import batch_state, ecran_capture, server
 from iretro.formats import COURSE, EVENTS, write_json
 
 
@@ -47,6 +47,30 @@ def test_s_arrete_quand_la_fenetre_disparait(tmp_path):
     tourne.join(timeout=5)
     srv.server_close()
     assert not tourne.is_alive()
+
+
+def test_ecran_virtuel_laisse_retire_au_lancement_sauf_pendant_un_lot(tmp_path, monkeypatch, capsys):
+    appels = []
+    monkeypatch.setattr(ecran_capture, "retirer_reste", lambda: appels.append(1))
+    with batch_state.Lock(tmp_path / "lot"):
+        server.remove_leftover_screen(tmp_path).join(timeout=5)
+    assert appels == []
+    server.remove_leftover_screen(tmp_path).join(timeout=5)
+    assert appels == [1]
+    monkeypatch.setattr(ecran_capture, "retirer_reste", lambda: 1 / 0)
+    server.remove_leftover_screen(tmp_path).join(timeout=5)       # l'appli marche quand même, l'erreur est au journal
+    assert "ZeroDivisionError" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("args, attendu", [(["--parent", "1"], 1), ([], 0)])
+def test_seule_la_fenetre_de_l_appli_retire_l_ecran(tmp_path, monkeypatch, args, attendu):
+    appels = []
+    monkeypatch.setattr(server.data_move, "recover", lambda say: None)
+    monkeypatch.setattr(server, "watch_parent", lambda srv, pid: None)
+    monkeypatch.setattr(server, "remove_leftover_screen", appels.append)
+    monkeypatch.setattr(server.LocalServer, "serve_forever", lambda self: None)
+    assert server.main(["--port", "0", "--dossier", str(tmp_path), *args]) == 0
+    assert len(appels) == attendu
 
 
 def test_journal_dans_les_sorties_et_rotation(tmp_path, monkeypatch):

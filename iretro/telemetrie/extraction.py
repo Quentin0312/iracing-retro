@@ -50,6 +50,7 @@ VOIES = {
     "Lon": ("lon", 1.0, 7),
     "Alt": ("alt_m", 1.0, 2),
     "FuelLevel": ("fuel_l", 1.0, 2),
+    "PlayerCarMyIncidentCount": ("incident_count", None, None),   # (1.2) mes contacts : events/impacts.py
     # mouvements de la voiture et roues (1.1) : équilibre et blocages (techniques.py)
     "YawRate": ("yaw_rate_deg_s", 57.29577951308232, 2),
     "VelocityX": ("velocity_x_ms", 1.0, 3),

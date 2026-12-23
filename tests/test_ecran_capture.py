@@ -1,3 +1,5 @@
+import ctypes
+
 import pytest
 
 from iretro import ecran_capture as ec
@@ -124,3 +126,391 @@ def test_rien_a_changer_sans_ecran_virtuel_si_la_capture_est_deja_active(tmp_pat
 def test_simulateur_deja_ouvert_rien_ne_change(monkeypatch):
     monkeypatch.setattr(ec, "appliquer", lambda *a, **k: (_ for _ in ()).throw(AssertionError))
     assert not ec.preparer("auto", sim_deja_ouvert=True, say=lambda m: None)
+
+
+# ---------------------------------------------------------------- écran virtuel présent seulement pendant le filmage
+NOM = VIRTUEL.nom
+MODES = [(1920, 1080, 60)]
+
+
+class Windows:
+    """Un faux Windows : un écran principal, et un écran virtuel rattaché ou non."""
+
+    def __init__(self):
+        self.modes, self.ecran, self.refus, self.filets, self.gardiens = MODES, None, False, set(), []
+        self.pilote, self.simulateur, self.lent = True, False, None
+
+    def ecrans(self):
+        return [PRINCIPAL] + ([self.ecran] if self.ecran and self.ecran is not self.lent else [])
+
+    def changer(self, nom, mode, x=0, y=0):
+        assert nom == NOM                       # jamais un vrai écran
+        if self.refus or (mode[0] and mode not in self.modes):
+            return False
+        self.ecran = Ecran(x, y, mode[0], mode[1], False, nom, True) if mode[0] else None
+        return True
+
+    def runonce(self, nom, module, args, actif):
+        (self.filets.add if actif else self.filets.discard)(nom)
+
+
+@pytest.fixture(autouse=True)
+def rien_de_vrai(tmp_path, monkeypatch):
+    """Aucun test ne touche aux écrans, au registre ni aux processus du PC."""
+    w = Windows()
+    w.pilote = False
+    monkeypatch.setattr(ec, "DATA_DIR", tmp_path / "retro")
+    monkeypatch.setattr(ec, "_attendre", lambda condition: condition())
+    monkeypatch.setattr(ec, "lister_virtuels", lambda: [NOM] if w.pilote else [])
+    monkeypatch.setattr(ec, "lister_modes", lambda nom: w.modes)
+    monkeypatch.setattr(ec, "lister_ecrans", w.ecrans)
+    monkeypatch.setattr(ec, "changer_mode", w.changer)
+    monkeypatch.setattr(ec, "runonce", w.runonce)
+    monkeypatch.setattr(ec, "simulateur_ouvert", lambda: w.simulateur)
+    monkeypatch.setattr(ec.time, "sleep", lambda s: None)
+    monkeypatch.setattr(ec, "lancer_gardien", lambda module, args, say: w.gardiens.append((module, args)))
+    return w
+
+
+@pytest.fixture()
+def windows(rien_de_vrai):
+    rien_de_vrai.pilote = True
+    return rien_de_vrai
+
+
+def preparer(tmp_path, monkeypatch, windows):
+    ir = tmp_path / "iRacing"
+    if not ir.exists():
+        iracing(tmp_path, monkeypatch, COUPEE, [])
+        monkeypatch.setattr(ec, "lister_ecrans", windows.ecrans)
+        origine = ec._remettre_ini
+        monkeypatch.setattr(ec, "_remettre_ini", lambda _dossier, say=print: origine(ir, say))
+        ramener = ec.ramener_fenetre
+        monkeypatch.setattr(ec, "ramener_fenetre", lambda _dossier=None, say=print: ramener(ir, say))
+    messages = []
+    return ir, ec.preparer("auto", say=messages.append), " ".join(messages)
+
+
+def test_structure_de_windows():
+    assert ctypes.sizeof(ec.DEVMODEW) == 220 and ec.DEVMODEW.dmPelsWidth.offset == 172
+
+
+def test_choix_du_mode():
+    assert ec.choisir_mode([(1280, 720, 60), (1920, 1080, 144), (1920, 1080, 60), (2560, 1440, 60)]) == (1920, 1080, 60)
+    assert ec.choisir_mode([(1920, 1080, 30), (3840, 2160, 60)]) == (1920, 1080, 30)
+    assert ec.choisir_mode([(2560, 1440, 60)]) == (2560, 1440, 60)  # faute de 1080p
+    assert ec.choisir_mode([(1440, 1080, 60)]) is None              # pas du 16/9
+
+
+def test_l_ecran_apparait_pour_filmer_puis_disparait(tmp_path, monkeypatch, windows):
+    ir, change, _ = preparer(tmp_path, monkeypatch, windows)
+    assert change and (windows.ecran.largeur, windows.ecran.hauteur) == (1920, 1080) and windows.ecran.x == PRINCIPAL.largeur
+    rendu, app = (ir / ec.RENDERER_INI).read_text(), (ir / ec.APP_INI).read_text()
+    assert "windowedWidth=1920" in rendu and "windowedXPos=1280" in rendu and "videoImgSize=1" in app
+    assert windows.filets == {ec.RUNONCE_ECRAN} and windows.gardiens == [("ecran_capture", ["--gardien"])]
+    assert ec.restaurer(say=lambda m: None)
+    assert windows.ecran is None and windows.filets == set() and (ir / ec.APP_INI).read_bytes() == COUPEE
+    assert not ec.restaurer(say=lambda m: None)
+
+
+def test_ecran_reste_en_permanence_d_avant_est_repris_puis_retire(tmp_path, monkeypatch, windows):
+    windows.ecran = Ecran(1280, 0, 1920, 1080, False, NOM, True)
+    assert preparer(tmp_path, monkeypatch, windows)[1]
+    ec.restaurer(say=lambda m: None)
+    assert windows.ecran is None
+
+
+def test_ecran_qui_ne_vient_pas_rien_ne_s_ouvre_sur_l_ecran_principal(tmp_path, monkeypatch, windows):
+    windows.refus = True
+    with pytest.raises(ec.EcranVirtuelAbsent):
+        preparer(tmp_path, monkeypatch, windows)
+    assert (tmp_path / "iRacing" / ec.APP_INI).read_bytes() == COUPEE and windows.filets == set()
+
+
+def test_ecran_impossible_a_retirer_le_filet_reste(tmp_path, monkeypatch, windows):
+    preparer(tmp_path, monkeypatch, windows)
+    windows.refus = True
+    ec.restaurer(say=lambda m: None)
+    assert windows.ecran and windows.filets == {ec.RUNONCE_ECRAN}
+    windows.refus = False
+    ec.restaurer(say=lambda m: None)
+    assert windows.ecran is None and windows.filets == set()
+
+
+def mort(monkeypatch):
+    """La chaîne qui a pris l'écran est morte ; on est maintenant un autre processus."""
+    monkeypatch.setattr(ec, "pid_vivant", lambda pid: False)
+    monkeypatch.setattr(ec.os, "getpid", lambda: 1)
+
+
+@pytest.mark.parametrize("pid", [None, 4321])
+def test_chaine_tuee_le_filet_attend_le_simulateur_puis_remet_tout(tmp_path, monkeypatch, windows, pid):
+    monkeypatch.setattr(ec.os, "getpid", lambda: 4321)
+    ir, _, _ = preparer(tmp_path, monkeypatch, windows)
+    mort(monkeypatch)
+    vus = [True, True]
+
+    def simulateur():
+        assert windows.ecran                    # jamais retiré sous un simulateur ouvert
+        return bool(vus) and vus.pop(0)
+    monkeypatch.setattr(ec, "simulateur_ouvert", simulateur)
+    ec._attendre_puis_remettre(pid)
+    assert vus == [] and windows.ecran is None and (ir / ec.APP_INI).read_bytes() == COUPEE and windows.filets == set()
+
+
+def test_simulateur_reste_ouvert_rien_ne_bouge_et_un_gardien_prend_la_suite(tmp_path, monkeypatch, windows):
+    ir, _, _ = preparer(tmp_path, monkeypatch, windows)
+    mort(monkeypatch)
+    windows.simulateur = True
+    assert not ec.restaurer(say=lambda m: None)
+    assert windows.ecran and (ir / ec.APP_INI).read_bytes() != COUPEE and windows.filets and len(windows.gardiens) == 2
+    windows.simulateur = False
+    ec._attendre_puis_remettre(pid=1)
+    assert windows.ecran is None and (ir / ec.APP_INI).read_bytes() == COUPEE
+
+
+def test_ini_verrouille_l_ecran_part_quand_meme_et_le_gardien_reessaie(tmp_path, monkeypatch, windows):
+    ir, _, _ = preparer(tmp_path, monkeypatch, windows)
+    vraie, essais = ec.write_bytes_atomic, []
+
+    def verrouille(dst, contenu):
+        essais.append(dst)
+        if len(essais) < 3:
+            raise PermissionError("verrouillé")
+        return vraie(dst, contenu)
+    monkeypatch.setattr(ec, "write_bytes_atomic", verrouille)
+    ec.restaurer(say=lambda m: None)
+    assert windows.ecran is None and windows.filets == {ec.RUNONCE_ECRAN}
+    mort(monkeypatch)
+    ec._attendre_puis_remettre()
+    assert (ir / ec.APP_INI).read_bytes() == COUPEE and windows.filets == set()
+
+
+def test_ecran_lent_a_venir_est_retire_quand_meme(tmp_path, monkeypatch, windows):
+    changer = windows.changer
+
+    def lent(nom, mode, x=0, y=0):
+        changer(nom, mode, x, y)
+        windows.lent = windows.ecran            # accepté, mais pas encore visible
+        return True
+    monkeypatch.setattr(ec, "changer_mode", lent)
+    with pytest.raises(ec.EcranVirtuelAbsent):
+        preparer(tmp_path, monkeypatch, windows)
+    assert windows.ecran is None and windows.filets == set()
+
+
+def test_ouverture_de_session_ne_defait_pas_un_filmage_qui_commence(tmp_path, monkeypatch, windows):
+    preparer(tmp_path, monkeypatch, windows)
+    ec._attendre_puis_remettre()                # la chaîne (ce processus) est vivante
+    assert windows.ecran and windows.filets
+
+
+def test_numero_de_processus_reutilise_par_windows(tmp_path, monkeypatch, windows):
+    monkeypatch.setattr(ec, "_debut_processus", lambda pid: 100.0)
+    preparer(tmp_path, monkeypatch, windows)
+    monkeypatch.setattr(ec.os, "getpid", lambda: 1)
+    monkeypatch.setattr(ec, "pid_vivant", lambda pid: True)
+    assert ec.filmage_en_cours()
+    monkeypatch.setattr(ec, "_debut_processus", lambda pid: 200.0)
+    assert not ec.filmage_en_cours()
+
+
+def test_gardien_d_une_chaine_morte_ne_touche_pas_a_la_suivante(tmp_path, monkeypatch, windows):
+    preparer(tmp_path, monkeypatch, windows)
+    ec._attendre_puis_remettre(pid=1)           # la note est à la chaîne d'après
+    assert windows.ecran and windows.filets
+
+
+def test_sans_fichiers_d_iracing_l_ecran_est_retire_tout_de_suite(tmp_path, monkeypatch, windows):
+    ir, _, _ = preparer(tmp_path, monkeypatch, windows)
+    ec.restaurer(say=lambda m: None)
+    (ir / ec.APP_INI).unlink()
+    assert not preparer(tmp_path, monkeypatch, windows)[1] and windows.ecran is None and windows.filets == set()
+
+
+def test_essai_sans_iracing(windows):
+    assert ec.essai(say=lambda m: None) and windows.ecran is None and windows.filets == set()
+    windows.refus = True
+    assert not ec.essai(say=lambda m: None) and windows.ecran is None
+
+
+def test_ini_a_moitie_ecrits_tout_est_remis(tmp_path, monkeypatch, windows):
+    def coupe(ecran, say=print):
+        ec._sauvegarde_dir().mkdir(parents=True)
+        (ec._sauvegarde_dir() / ec.APP_INI).write_bytes(COUPEE)
+        raise OSError("disque plein")
+    ir, _, _ = preparer(tmp_path, monkeypatch, windows)
+    ec.restaurer(say=lambda m: None)
+    (ir / ec.APP_INI).write_bytes(b"abime")
+    monkeypatch.setattr(ec, "appliquer", coupe)
+    ec._sauvegarde_dir().rmdir()
+    with pytest.raises(OSError, match="disque plein"):
+        ec.preparer(say=lambda m: None)
+    assert (ir / ec.APP_INI).read_bytes() == COUPEE and windows.ecran is None and windows.filets == set()
+
+
+@pytest.mark.parametrize("option", ["--essai", "--retirer"])
+def test_a_la_main_jamais_pendant_un_filmage(tmp_path, monkeypatch, windows, option):
+    preparer(tmp_path, monkeypatch, windows)
+    monkeypatch.setattr(ec.os, "getpid", lambda: 1)
+    monkeypatch.setattr(ec, "pid_vivant", lambda pid: True)
+    assert ec.main([option]) == 1 and windows.ecran
+    monkeypatch.setattr(ec, "pid_vivant", lambda pid: False)
+    windows.simulateur = True                   # chaîne finie, iRacing gardé ouvert
+    assert ec.main([option]) == 1 and windows.ecran
+
+
+# ---------------------------------------------------------------- iRacing sur moniteur ne s'ouvre jamais hors de vue
+PERIMEE = ec.modifier_ini(RENDERER, *ec.reglages(VIRTUEL)[ec.RENDERER_INI]).encode()    # comme sur le PC le 22/12
+
+
+def test_position_perimee_reparee_une_fois_avec_une_copie(tmp_path, monkeypatch, windows):
+    ir, _, _ = preparer(tmp_path, monkeypatch, windows)
+    ec.restaurer(say=lambda m: None)
+    (ir / ec.RENDERER_INI).write_bytes(PERIMEE)
+    ec.preparer(say=lambda m: None)
+    assert ec.lire_section((ir / ec.RENDERER_INI).read_text(), "Display")["windowedXPos"] == "1280"  # pendant : dessus
+    ec.restaurer(say=lambda m: None)
+    repare = (ir / ec.RENDERER_INI).read_bytes()
+    lu = ec.lire_section(repare.decode(), "Display")
+    assert [lu[k] for k in ("windowedXPos", "windowedYPos", "windowedWidth", "windowedHeight", "border")] == \
+        ["0", "0", "1264", "985", "1"]
+    assert lu["fullScreen"] == "0" and b"; 1=fullscreen\r\n" in repare and b"NumMonitors=1\r\n" in repare
+    copie = tmp_path / "retro" / "etat" / "ini-avant-reparation" / ec.RENDERER_INI
+    assert copie.read_bytes() == PERIMEE
+    copie.unlink()
+    ec.preparer(say=lambda m: None)
+    ec.restaurer(say=lambda m: None)
+    assert (ir / ec.RENDERER_INI).read_bytes() == repare and not copie.exists()
+
+
+def test_position_visible_ou_illisible_inchangee():
+    second = Ecran(-1920, 0, 1920, 1080, False)
+    for texte, ecrans in [(RENDERER, [PRINCIPAL]),
+                          (RENDERER.replace("XPos=0", "XPos=-8"), [PRINCIPAL]),          # fenêtre agrandie
+                          (RENDERER.replace("XPos=0", "XPos=-1900"), [PRINCIPAL, second]),
+                          (RENDERER.replace("XPos=0", "XPos="), [PRINCIPAL]),
+                          (PERIMEE.decode(), []), ("[Other]\nx=1\n", [PRINCIPAL])]:
+        assert ec.fenetre_ramenee(texte, ecrans) == texte
+    assert ec.fenetre_ramenee(RENDERER.replace("XPos=0", "XPos=-1900"), [PRINCIPAL]) == RENDERER
+
+
+@pytest.mark.parametrize("ecran_encore_la", [True, False])
+@pytest.mark.parametrize("origine", [RENDERER.encode(), PERIMEE])
+def test_pc_coupe_en_plein_filmage_tout_est_remis_a_l_ouverture_de_session(
+        tmp_path, monkeypatch, windows, origine, ecran_encore_la):
+    ir, _, _ = preparer(tmp_path, monkeypatch, windows)
+    ec.restaurer(say=lambda m: None)
+    (ir / ec.RENDERER_INI).write_bytes(origine)
+    ec.preparer(say=lambda m: None)
+    mort(monkeypatch)                           # ni chaîne, ni gardien, ni simulateur
+    if not ecran_encore_la:
+        windows.ecran = None
+    windows.filets.clear()                      # Windows oublie l'entrée en la lançant
+    assert ec.main(["--remettre"]) == 0
+    rendu = (ir / ec.RENDERER_INI).read_bytes()
+    assert windows.ecran is None and windows.filets == set() and (ir / ec.APP_INI).read_bytes() == COUPEE
+    assert rendu == RENDERER.encode() if origine == RENDERER.encode() else b"windowedXPos=0\r\n" in rendu
+
+
+def test_pc_coupe_pendant_la_copie_d_origine_rien_n_est_abime(tmp_path, monkeypatch, windows):
+    ir, _, _ = preparer(tmp_path, monkeypatch, windows)
+    ec.restaurer(say=lambda m: None)
+
+    class Coupure(BaseException):
+        pass
+
+    vraie = ec.write_bytes_atomic
+
+    def coupe(dst, contenu):
+        if dst.name == ec.APP_INI:              # la première copie est faite, pas la deuxième
+            raise Coupure
+        return vraie(dst, contenu)
+    with monkeypatch.context() as m:
+        m.setattr(ec, "write_bytes_atomic", coupe)
+        m.setattr(ec, "restaurer", lambda **k: None)          # PC éteint : aucun « finally » n'agit
+        with pytest.raises(Coupure):
+            ec.preparer(say=lambda m: None)
+    assert windows.ecran and windows.filets
+    mort(monkeypatch)
+    ec.main(["--remettre"])
+    assert windows.ecran is None and windows.filets == set()
+    assert (ir / ec.APP_INI).read_bytes() == COUPEE and (ir / ec.RENDERER_INI).read_bytes() == RENDERER.encode()
+
+
+# ---------------------------------------------------------------- lancement de l'appli : ce qu'une ancienne version a laissé
+@pytest.fixture()
+def reste(tmp_path, monkeypatch, windows):
+    """L'écran d'une ancienne version : présent en permanence, sans note, l'ini d'origine posé dessus."""
+    ir, _, _ = preparer(tmp_path, monkeypatch, windows)
+    ec.restaurer(say=lambda m: None)
+    (ir / ec.RENDERER_INI).write_bytes(PERIMEE)
+    windows.ecran = Ecran(1280, 0, 1920, 1080, False, NOM, True)
+    windows.gardiens.clear()
+    return ir
+
+
+def test_au_lancement_l_ecran_d_une_ancienne_version_est_retire(reste, windows):
+    assert ec.retirer_reste(say=lambda m: None)
+    assert windows.ecran is None and windows.filets == set() and (reste / ec.APP_INI).read_bytes() == COUPEE
+    repare = (reste / ec.RENDERER_INI).read_bytes()
+    assert b"windowedXPos=0\r\n" in repare
+    (reste / ec.RENDERER_INI).write_bytes(PERIMEE)
+    assert not ec.retirer_reste(say=lambda m: None)         # lancements suivants : ni ini touché, ni gardien
+    assert (reste / ec.RENDERER_INI).read_bytes() == PERIMEE and windows.gardiens == []
+
+
+def test_au_lancement_rien_ne_bouge_si_le_simulateur_est_ouvert(reste, windows):
+    windows.simulateur = True
+    assert not ec.retirer_reste(say=lambda m: None)
+    assert windows.ecran and windows.gardiens == [] and (reste / ec.RENDERER_INI).read_bytes() == PERIMEE
+
+
+def test_au_lancement_rien_ne_bouge_pendant_un_filmage(tmp_path, monkeypatch, windows):
+    ir, _, _ = preparer(tmp_path, monkeypatch, windows)
+    avant = (ir / ec.APP_INI).read_bytes()
+    monkeypatch.setattr(ec.os, "getpid", lambda: 1)
+    monkeypatch.setattr(ec, "pid_vivant", lambda pid: True)
+    assert not ec.retirer_reste(say=lambda m: None)
+    assert windows.ecran and (ir / ec.APP_INI).read_bytes() == avant
+
+
+def test_au_lancement_un_filmage_mort_est_remis(tmp_path, monkeypatch, windows):
+    ir, _, _ = preparer(tmp_path, monkeypatch, windows)
+    mort(monkeypatch)
+    assert ec.retirer_reste(say=lambda m: None)
+    assert windows.ecran is None and windows.filets == set() and (ir / ec.APP_INI).read_bytes() == COUPEE
+
+
+@pytest.mark.parametrize("suite", [ec.retirer_reste, ec._attendre_puis_remettre])
+def test_au_lancement_un_echec_est_repris_au_lancement_ou_a_la_session_suivante(reste, windows, suite):
+    windows.refus = True
+    ec.retirer_reste(say=lambda m: None)
+    assert windows.ecran and windows.filets == {ec.RUNONCE_ECRAN}
+    assert windows.gardiens == [] and not ec.filmage_en_cours()       # l'appli ouverte n'est pas un filmage
+    windows.refus = False
+    suite()
+    assert windows.ecran is None and windows.filets == set()
+    assert b"windowedXPos=0\r\n" in (reste / ec.RENDERER_INI).read_bytes()
+
+
+def test_un_filmage_qui_commence_pendant_le_retrait_garde_son_filet_et_ses_ini(reste, monkeypatch, windows):
+    retirer = ec.retirer_ecran
+
+    def retirer_puis_filmage(say):
+        parti = retirer(say)
+        ec.preparer(say=lambda m: None)         # la chaîne arrive avant la fin du retrait
+        return parti
+    monkeypatch.setattr(ec, "retirer_ecran", retirer_puis_filmage)
+    ec.retirer_reste(say=lambda m: None)
+    assert windows.ecran and windows.filets == {ec.RUNONCE_ECRAN} and ec._lire_note()["pid"] == ec.os.getpid()
+    assert b"windowedXPos=1280\r\n" in (reste / ec.RENDERER_INI).read_bytes()
+
+
+@pytest.mark.windows
+def test_ecrans_lus_sous_windows(monkeypatch):
+    monkeypatch.undo()
+    for e in ec.lister_ecrans():
+        assert e.largeur > 0 and all(w > 0 and h > 0 for w, h, _ in ec.lister_modes(e.nom))
+    assert all(nom.startswith("\\\\.\\") for nom in ec.lister_virtuels())
+    assert not ec.changer_mode("\\\\.\\DISPLAY_ABSENT", (1920, 1080, 60))

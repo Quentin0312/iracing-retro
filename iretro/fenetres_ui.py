@@ -26,11 +26,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .ecran_capture import Ecran
+from .fermeture import SIM_EXE, UI_EXE
 from .filet import lancer_gardien, pid_vivant, reparer_runonce, runonce
 
-UI_EXE = "iRacingUI.exe"
 RUNONCE_APPLI = "iRetroRemettreAppli"
-SIM_EXE = "iRacingSim64DX11.exe"
 _exes = {UI_EXE.lower()}   # programmes dont les fenêtres sont gardées (autre chose : essai)
 SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE = 7, 4
 SWP_NOSIZE, SWP_NOZORDER, SWP_NOACTIVATE = 0x1, 0x4, 0x10
@@ -508,10 +507,17 @@ def essai() -> bool:
     """Prouve sans iRacing que la garde renvoie aussitôt sur l'écran virtuel une fenêtre
     d'un autre programme qui s'ouvre sur l'écran principal. La fenêtre d'essai est
     transparente et ne prend jamais le clavier : rien ne se voit."""
+    from .ecran_capture import EcranOccupe, EcranVirtuelAbsent, choisir_ecran, ecran_d_essai, lister_ecrans
+    try:
+        with ecran_d_essai() as virtuel:
+            return _essai_sur(virtuel or choisir_ecran(lister_ecrans()), lister_ecrans())
+    except (EcranOccupe, EcranVirtuelAbsent) as e:
+        print(e)
+        return False
+
+
+def _essai_sur(ecran: Ecran | None, ecrans: list[Ecran]) -> bool:
     import subprocess
-    from .ecran_capture import choisir_ecran, lister_ecrans
-    ecrans = lister_ecrans()
-    ecran = choisir_ecran(ecrans)
     principal = next((e for e in ecrans if e.principal), None)
     if ecran is None or principal is None:
         print("Pas d'écran virtuel : rien à essayer.")

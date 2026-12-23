@@ -32,7 +32,7 @@ de python.org** (`python.exe` signé par la Python Software Foundation), les dé
 
 Pourquoi pas PyInstaller :
 
-- le code lance partout des sous-processus `python -m iretro.…` (`lot.py`, `filet.py`,
+- le code lance partout des sous-processus `python -m iretro.…` (`lot/`, `filet.py`,
   `planification.lot_command` pour la tâche de nuit, `analyses_actions`) ; avec un vrai
   `python.exe`, ils marchent tels quels, sans couche de traduction ;
 - un `python.exe` signé est bien moins souvent pris pour un virus que l'amorce d'un exécutable
@@ -161,7 +161,7 @@ chemin qui ne change pas d'une version à l'autre.
 
 Limite connue : une analyse de nuit qui démarrerait pendant les quelques secondes de l'installation
 échouerait (son Python est en train d'être remplacé) ; elle repart la nuit suivante. La parer
-demanderait que l'installation prenne le verrou du lot (`lot.py`, chaîne de capture), à faire avec le
+demanderait que l'installation prenne le verrou du lot (`lot/`, chaîne de capture), à faire avec le
 prochain chantier sur le lot.
 
 Choix de Quentin du 21/12 : la version installée et le bouton « Mettre à jour » sont à droite de la

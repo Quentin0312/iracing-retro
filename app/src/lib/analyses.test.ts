@@ -40,7 +40,7 @@ describe('heures', () => {
 describe('raceLabel et formatNight', () => {
   it('nomme la course avec son jour et son heure', () => {
     expect(plain(raceLabel({ track: 'Oulton Park', date: '2026-12-20T19:20:00' }, NOW))).toBe('Oulton Park · aujourd’hui 19 h 20');
-    expect(plain(raceLabel({ track: 'Oulton Park', date: '2026-12-19T19:20:00' }, NOW))).toBe('Oulton Park · hier 19 h 20');
+    expect(plain(raceLabel({ track: 'Oulton Park Circuit', date: '2026-12-19T19:20:00' }, NOW))).toBe('Oulton Park · hier 19 h 20');
     expect(plain(raceLabel({ track: null, date: null }, NOW))).toBe('Course');
   });
   it('écrit la nuit sur deux jours, le mois redit quand il change', () => {
@@ -50,7 +50,7 @@ describe('raceLabel et formatNight', () => {
 });
 
 describe('nightLines', () => {
-  const race = (date: string, status: 'ready' | 'failed' | 'abandoned', extra = {}) => ({ id: date, track: 'Oulton Park', date, status, ...extra });
+  const race = (date: string, status: 'ready' | 'failed' | 'abandoned', extra = {}) => ({ id: date, track: 'Oulton Park Circuit', date, status, ...extra });
   it('groupe les courses prêtes d’un même jour', () => {
     const lines = nightLines({ races: [race('2026-12-18T19:00:00', 'ready'), race('2026-12-18T21:40:00', 'ready')] });
     expect(lines.map((l) => plain(l.text))).toEqual(['Oulton Park · ven. 18 déc. 19 h 00 et 21 h 40 : prêtes']);

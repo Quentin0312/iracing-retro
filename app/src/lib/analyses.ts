@@ -2,6 +2,7 @@
 // Logique pure, testée (analyses.test.ts). Vocabulaire du pilote : « analyse », « course », jamais « lot » ni « replay ».
 import type { AnalysesViewDoc } from '@/formats/generated';
 import { formatNumber, formatTime, MISSING } from './format';
+import { trackLabel } from './moments';
 
 export type AnalysesView = AnalysesViewDoc;
 type Night = AnalysesView['history'][number];
@@ -71,7 +72,7 @@ export function formatRaceDay(date: Date, now: Date): string {
 
 /** Une course dans la file : « Oulton Park · aujourd’hui 19 h 20 ». */
 export function raceLabel(race: { track: string | null; date: string | null }, now: Date): string {
-  const name = race.track ?? 'Course';
+  const name = trackLabel(race.track) ?? 'Course';
   if (!race.date) return name;
   const date = new Date(race.date);
   if (Number.isNaN(date.getTime())) return name;
@@ -138,7 +139,7 @@ export function nightLines({ races, missed }: Pick<Night, 'races' | 'missed'>): 
   for (const race of races) {
     const date = race.date ? new Date(race.date) : null;
     const valid = date !== null && !Number.isNaN(date.getTime());
-    const name = race.track ?? 'Course';
+    const name = trackLabel(race.track) ?? 'Course';
     const head = valid ? `${name} · ${weekdayDayMonth.format(date)}` : name;
     const time = valid ? formatTime(date) : null;
     if (race.status === 'ready') {

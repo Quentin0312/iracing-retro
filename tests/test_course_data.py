@@ -12,7 +12,7 @@ import math
 
 import pytest
 
-from iretro import circuit, course_data, highlights, simulate, trace as tr
+from iretro import circuit, course_data, events, highlights, simulate, trace as tr
 from iretro.course_data.__main__ import main
 from iretro.formats import COURSE, POSITIONS
 
@@ -371,6 +371,158 @@ def test_remorquage_a_travers_la_ligne_compte_son_tour(tmp_path):
     assert abs(tours[1]["fin_s"] - t_count) < 1.0 and tours[1]["stand"] and not tours[1]["propre"]
     assert abs(tours[2]["fin_s"] - (t_go + (1 - stall) * lap_s)) < 1.0
     assert tours[3]["n"] == 4 and abs(tours[3]["temps_s"] - lap_s) < 1.0
+
+
+def depart_lance(sc):
+    """Tour de formation avant le feu vert ; compteurs d'iRacing à -1, puis à 0 un peu avant le feu vert
+    pour tout le monde, ligne passée ou non (relevé sur les courses du Red Bull Ring du 22/12)."""
+    def transform(header, rows):
+        n = len(sc.cars)
+        waiting = [r for r in rows if r["SessionTime"] < sc.start_s]
+        grid = next(r for r in rows if r["SessionTime"] >= sc.start_s)["CarIdxLapDistPct"]
+        for r in waiting:
+            left = (sc.start_s - r["SessionTime"]) / sc.start_s * 0.95   # part du tour de formation à faire
+            started = sc.start_s - r["SessionTime"] < 1.0
+            r["CarIdxLapDistPct"] = [(p - left) % 1.0 for p in grid]
+            r["CarIdxLap"], r["CarIdxLapCompleted"] = [1 if started else 0] * n, [0 if started else -1] * n
+        return header, rows
+    return transform
+
+
+def test_le_tour_de_formation_ne_compte_pas(tmp_path):
+    """Départ lancé : au feu vert, certaines voitures ont déjà passé la ligne, d'autres pas encore. Le tour
+    de formation comptait comme un tour : premier tour de 0,481 s, numéros décalés, arrivée 12e au lieu
+    de 14e (Red Bull Ring du 22/12, course 4)."""
+    sc = simulate.clean_scenario()
+    for i, car in enumerate(sc.cars):
+        car.gaps = [(sc.start_s, 1.5 * i - 2.0), (1000, 1.5 * i - 2.0)]   # deux voitures ont déjà passé la ligne
+    _, attendu = course_de(tmp_path / "arrete", sc)
+    course, cars = course_de(tmp_path / "lance", sc, depart_lance(sc))
+    assert course["resultat"]["tours_course"] == sc.laps
+    for c, car in cars.items():
+        assert [lap["n"] for lap in car["tours"]] == list(range(1, sc.laps + 1))
+        assert car["tours"][0]["premier_tour"] and not car["tours"][0]["propre"]
+        assert car["tours"][0]["temps_s"] > 0.8 * sc.lap_s
+        assert car["arrivee"] == attendu[c]["arrivee"] == c + 1
+        assert car["resume"]["tours_propres"] == attendu[c]["resume"]["tours_propres"]
+
+
+def test_depart_des_stands_derriere_tout_le_monde(tmp_path):
+    """Restée au stand, après la ligne, une voiture était comptée devant tout le peloton : je partais 7e au
+    lieu de 5e (Red Bull Ring, course 4)."""
+    sc = simulate.clean_scenario()
+
+    def au_stand(header, rows):
+        header, rows = depart_lance(sc)(header, rows)
+        for r in rows:
+            if r["SessionTime"] < sc.start_s + 1.0:
+                for c, pct in ((3, 0.034), (4, 0.037)):
+                    r["CarIdxLapDistPct"][c], r["CarIdxOnPitRoad"][c], r["CarIdxTrackSurface"][c] = pct, True, 1
+        return header, rows
+
+    course, cars = course_de(tmp_path, sc, au_stand)
+    assert {c: v["grille"] for c, v in cars.items()} == {0: 1, 1: 2, 2: 3, 5: 4, 4: 5, 3: 6}
+    assert course["resultat"]["grille"] == 3
+    start = next(e for e in events.document(tr.load(tmp_path / "courses" / "course" / "trace.jsonl.gz"))["events"]
+                 if e["kind"] == "start")
+    assert start["position_before"] == 3
+
+
+def test_place_de_depart_selon_les_qualifications(tmp_path):
+    """Départ lancé sur deux files : ma voisine de file passe devant moi avant le feu vert, ma place de départ
+    reste celle des qualifications (Red Bull Ring, course 1 : 5e au lieu de 4e). Une voiture absente au feu
+    vert ne compte pas, une voiture sans qualification part derrière les autres."""
+    sc = simulate.clean_scenario()
+    sc.cars[0].absent.append((0, sc.start_s + 5))
+
+    def qualifiees(header, rows):
+        header["session"]["SessionInfo"]["Sessions"].insert(0, {
+            "SessionNum": 9, "SessionType": "Lone Qualify",
+            "ResultsPositions": [{"CarIdx": c, "Position": i + 1} for i, c in enumerate((0, 2, 1, 4, 5))]})
+        return header, rows
+
+    _, cars = course_de(tmp_path, sc, qualifiees)
+    assert {c: v["grille"] for c, v in cars.items()} == {0: None, 2: 1, 1: 2, 4: 3, 5: 4, 3: 5}
+
+
+def test_voiture_absente_un_instant_pendant_le_tour_de_formation(tmp_path):
+    """Elle revient dans la seconde moitié du tour, compteur à -1 : le tour de formation ne doit lui être
+    retiré qu'une fois (Red Bull Ring, course 4 : deux voitures avec un tour de moins qu'iRacing)."""
+    sc = simulate.clean_scenario()
+    sc.cars[3].gaps = [(sc.start_s, -0.5), (1000, -0.5)]   # vient de passer la ligne au feu vert
+
+    def clignote(header, rows):
+        header, rows = depart_lance(sc)(header, rows)
+        for r in rows:
+            if 18 <= r["SessionTime"] < 20:   # vers 60 % du tour de formation
+                r["CarIdxLapDistPct"][3], r["CarIdxTrackSurface"][3] = -1.0, -1
+        return header, rows
+
+    _, cars = course_de(tmp_path, sc, clignote)
+    assert [len(c["tours"]) for c in cars.values()] == [sc.laps] * len(sc.cars)
+    assert cars[3]["arrivee"] == 1
+
+
+@pytest.mark.parametrize("absente_s, remorquee", [(1.0, None), (8.0, None), (2.0, 0.6), (2.0, 0.85)])
+def test_absence_sur_la_ligne_d_arrivee(tmp_path, absente_s, remorquee):
+    """Une voiture qui clignote sur la ligne garde son heure de damier et sa place (Red Bull Ring, course 4 :
+    trois voitures classées 1re, 1re et 3e au lieu de 3e, 6e et 9e). Remorquée ou absente plus longtemps, on
+    ne sait pas quand elle a passé la ligne."""
+    sc = simulate.clean_scenario()
+    line = sc.start_s + sc.laps * sc.lap_s + sc.cars[3].gap(1000)
+
+    def clignote(header, rows):
+        for r in rows:
+            t = r["SessionTime"]
+            if abs(t - line) < absente_s / 2 or (remorquee and line - 40 < t < line - absente_s / 2):
+                if remorquee and t < line - absente_s / 2:
+                    r["CarIdxLapDistPct"][3] = remorquee
+                else:
+                    r["CarIdxLapDistPct"][3], r["CarIdxTrackSurface"][3] = -1.0, -1
+        return header, rows
+
+    _, cars = course_de(tmp_path, sc, clignote)
+    if absente_s < 5 and not remorquee:
+        assert cars[3]["damier_s"] == pytest.approx(line, abs=0.3) and cars[3]["arrivee"] == 4
+    else:
+        assert cars[3]["damier_s"] is None
+
+
+@pytest.mark.parametrize("damier_s", [None, 0.5])
+def test_le_premier_absent_un_instant_sur_la_ligne(damier_s):
+    """Le vainqueur clignote sur la ligne, avec le damier au même moment ou non (course au temps) : même
+    vainqueur, même nombre de tours, même arrivée des autres que sans absence."""
+    def race(blink):
+        sc = simulate.clean_scenario()
+        header, rows = simulate.generate(sc)
+        line = sc.start_s + (sc.laps - 1 if damier_s else sc.laps) * sc.lap_s
+        if damier_s:   # course au temps : le damier sort juste après le passage du premier, qui a encore un tour
+            header["session"]["SessionInfo"]["Sessions"][0]["SessionLaps"] = "unlimited"
+        for r in rows:
+            if damier_s:
+                r["SessionState"] = r["SessionState"] if r["SessionTime"] < line else 4 if \
+                    r["SessionTime"] < line + damier_s else 5
+            if blink and abs(r["SessionTime"] - line) < 1.0:
+                r["CarIdxLapDistPct"][0], r["CarIdxTrackSurface"][0] = -1.0, -1
+        return events.find_race(tr.from_rows(header, rows))
+    expected, found = race(False), race(True)
+    assert found.laps == expected.laps == 5
+    assert found.finish_s == pytest.approx(expected.finish_s, abs=0.3)
+
+
+@pytest.mark.parametrize("pct, au_stand, distance", [(0.4, False, -0.6), (0.02, True, 0.02), (0.96, True, -0.04)])
+def test_tour_de_formation_voiture_attardee_ou_au_stand(pct, au_stand, distance):
+    """En tête-à-queue pendant le tour de formation, une voiture est loin derrière au feu vert, pas en tête ;
+    restée au stand, elle n'a pas fait ce tour : elle garde sa distance."""
+    sc = simulate.clean_scenario()
+    header, rows = depart_lance(sc)(*simulate.generate(sc))
+    for r in rows:
+        if r["SessionTime"] < sc.start_s + 1.0:
+            r["CarIdxLapDistPct"][3], r["CarIdxOnPitRoad"][3] = pct, au_stand
+    trace = tr.from_rows(header, rows)
+    k = trace.index_at(sc.start_s)
+    assert trace.dist[3][k] == pytest.approx(distance)
+    assert trace.dist[2][k] == pytest.approx(-12 / sc.lap_s, abs=0.01)
 
 
 @pytest.mark.parametrize("avance_s, sessionlaps", [(30, None), (88.5, "unlimited")])

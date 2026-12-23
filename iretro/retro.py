@@ -48,6 +48,7 @@ from pathlib import Path
 
 from .common import arret_propre, connect, data_dir, lower_priority, videos_dir
 from .config import config
+from .fermeture import SIM_EXE
 from .formats import FULL_RACE, MOMENTS, MONTAGE_PLAN, clip_captures, is_filmed
 
 
@@ -145,12 +146,16 @@ def main(argv=None):
         if needs_sim:
             ir = connect(timeout_s=5) if a.deja_ouvert else None
             if ir is None:
-                from .ecran_capture import preparer
+                from .ecran_capture import CODE_SANS_ECRAN, EcranVirtuelAbsent, preparer
                 from .launch_replay import process_running
-                ini_modifies = preparer(a.ecran, sim_deja_ouvert=process_running("iRacingSim64DX11.exe"), say=log)
+                try:
+                    ini_modifies = preparer(a.ecran, sim_deja_ouvert=process_running(SIM_EXE), say=log)
+                except EcranVirtuelAbsent as e:
+                    log(str(e))
+                    raise SystemExit(CODE_SANS_ECRAN) from e
             if ir is None and a.son == "virtuel":
                 from .son_capture import preparer as preparer_son
-                sortie_son = preparer_son(process_running("iRacingSim64DX11.exe"), say=log)
+                sortie_son = preparer_son(process_running(SIM_EXE), say=log)
             elif ir is None:
                 from .son_capture import restaurer as restaurer_son
                 restaurer_son(say=log)  # reste d'un traitement interrompu

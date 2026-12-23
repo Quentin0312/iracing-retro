@@ -194,6 +194,7 @@ def generer_voies(s: course_synth.Synthese) -> tuple[list[tuple[str, int, str, l
         ("RPM", 4, "revs/min", [3000 + 400 * (x % 13) for x in v]),
         ("PlayerTrackSurface", 2, "irsdk_TrkLoc", surf),
         ("OnPitRoad", 1, "", [False] * n),
+        ("PlayerCarMyIncidentCount", 2, "", [0] * n),
         ("BrakeABSactive", 1, "", [f > 0.9 for f in frein]),
         ("LongAccel", 4, "m/s^2", acc),
         ("CarIdxLapDistPct", 4, "%", [[0.0] * 8 for _ in range(n)]),    # un tableau, pour la lecture

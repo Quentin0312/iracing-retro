@@ -11,7 +11,13 @@ def contact_confirmed(m: Event) -> bool:
     """Mon contact probable tient : vu dans le replay, et pas contredit par le verdict d'iRacing de
     son tour quand il existe (prioritaire : sans contact voiture noté, pas de contact)."""
     noted = m.evidence.get("iracing_events")
-    return "probable_contact" in m.tags and (noted is None or "car_contact" in noted)
+    return "probable_contact" in m.tags and (noted is None or "car_contact" in noted or "incident_points" in m.evidence)
+
+
+def _from(m: Event) -> float:
+    """Début de ce que mon incident peut causer : 1 s avant ma perte de contrôle, repérée après coup dans
+    le replay ; l'instant même d'un choc mesuré par la télémétrie."""
+    return m.incident_window[0] - (0.0 if m.bare_shock else 1.0)
 
 
 def link_causes(events: list[Event]) -> None:
@@ -32,7 +38,7 @@ def link_causes(events: list[Event]) -> None:
     others = [e for e in events if e.type == "avoidance" and e.incident_window]
     for e in events:
         if e.type == "overtaken":
-            e.caused_by = next((m for m in mine if m.incident_window[0] - 1.0 <= e.peak_s <= m.incident_window[1]), None)
+            e.caused_by = next((m for m in mine if _from(m) <= e.peak_s <= m.incident_window[1]), None)
             if e.caused_by is None:   # je lève ou je freine pour éviter un incident, une voiture me passe
                 e.caused_by = next((m for m in others if m.my_reaction in (reaction.REACTION, None)
                                     and m.opponent != e.opponent
@@ -41,7 +47,7 @@ def link_causes(events: list[Event]) -> None:
             # je la passe après l'avoir touchée : la place fait partie de mon contact, pas d'esquive
             e.caused_by = next((m for m in mine if m.opponent == e.opponent
                                 and (contact_confirmed(m) or m.my_reaction == reaction.CONTACT)
-                                and m.incident_window[0] - 1.0 <= e.peak_s <= m.incident_window[1] + 4.0), None)
+                                and _from(m) <= e.peak_s <= m.incident_window[1] + 4.0), None)
             if e.caused_by is not None:
                 e.my_reaction, e.cost_s = reaction.CONTACT, None
                 e.evidence, e.sources = dict(e.caused_by.evidence), list(e.caused_by.sources)

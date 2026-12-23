@@ -133,7 +133,7 @@ def _current_user() -> str | None:
 
 
 # Ce que le lot et ses étapes importent d'emblée : un Python sans eux échouerait chaque nuit.
-MODULES_DU_LOT = ("irsdk", "yaml", "iretro.lot")
+MODULES_DU_LOT = ("irsdk", "yaml", "iretro.lot.main")
 
 
 def verifier_python(executable: str | None = None) -> None:
