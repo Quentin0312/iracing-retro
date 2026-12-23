@@ -52,6 +52,7 @@ FINISH_LEAD_S = 5.0
 ATTACK_LEAD_S = 6.0          # bataille sans côte à côte : autour de son instant fort
 CLIP_TAIL_S = 4.0            # après l'instant fort
 SIDE_TAIL_S = 3.0            # après un côte à côte de bataille
+SIDE_TO_PASS_S = 8.0         # un côte à côte qui finit par ma place gagnée peu après la montre aussi
 # « Sort du lot » : à partir de quand le petit plus d'un moment vaut d'être dit.
 MIN_SIDE_S = 3.0
 MIN_BATTLE_LAPS = 2
@@ -210,10 +211,13 @@ def actions(events_doc: dict | None) -> list[dict]:
         # finie par mon dépassement, ou montrée au même instant que lui : c'est lui qu'on montre
         if any(t >= b["end_s"] - BATTLE_JOIN_S or a <= t <= z for t in passes.get(b["id"], [])):
             continue
+        gain = min((_peak(o) for o in every if side and o.get("kind") == "overtake" and o.get("counted") and _rival(o) == _rival(b)
+                    and side["end_s"] < _peak(o) <= side["end_s"] + SIDE_TO_PASS_S
+                    and not any(start <= _peak(o) + CLIP_TAIL_S and end >= a for start, end in faults)), default=None)
         # « dernier tour » vaut pour l'extrait montré, pas pour toute la bataille
         tags = [t for t in b.get("tags") or [] if t != "last_lap" or (last_lap and peak >= last_lap_s)]
         # la place d'une bataille n'est pas la sienne : elle change avec tout ce qui s'y passe
-        out.append({**b, "type": "battle", "battle": b, "side": side, "from_s": a, "to_s": z, "tags": tags,
+        out.append({**b, "type": "battle", "battle": b, "side": side, "gain_s": gain, "from_s": a, "to_s": z, "tags": tags,
                     "peak_s": peak, "lap": _lap_at(events_doc or {}, peak) or (side or b).get("lap"), "position_before": None, "position_after": None})
     return sorted(out, key=lambda m: (m["from_s"], m["id"]))
 
@@ -231,6 +235,8 @@ def clip_window(m: dict) -> tuple[float, float]:
         start = peak - FINISH_LEAD_S
     elif kind == "avoidance":
         start = m["trouble_s"] - CLIP_LEAD_S if m.get("trouble_s") is not None else peak - DODGE_LEAD_S
+    elif kind == "battle" and m.get("gain_s") is not None:
+        return side["start_s"] - CLIP_LEAD_S, m["gain_s"] + CLIP_TAIL_S
     elif kind == "battle":
         start, end = (side["start_s"] - CLIP_LEAD_S, side["end_s"] + SIDE_TAIL_S) if side else (peak - ATTACK_LEAD_S, end)
     elif m.get("approach_s") is not None:
