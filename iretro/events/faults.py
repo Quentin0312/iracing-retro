@@ -63,6 +63,12 @@ def follows_damage(prev: Event, m: Event, ref_lap_s: float, s: Settings) -> bool
             and (before is None or before < s.damage_ratio * 100))
 
 
+def first_markers(times: list[float], s: Settings) -> list[float]:
+    """Les marqueurs d'une voiture sans leurs répétitions : le relevé du replay retombe sur le même incident
+    toutes les 5 s environ (4 courses du Red Bull Ring, 23/12), un choc y donnait deux incidents."""
+    return [b for a, b in zip([float("-inf"), *times], times) if b - a > s.marker_repeat_s]
+
+
 def detect_my_incidents(trace: Trace, race: Race, s: Settings, incidents: dict[int, list[dict]]) -> list[Event]:
     """Mes erreurs, sorties de piste et incidents (vocabulaire validé le 20/12).
 
@@ -138,9 +144,8 @@ def detect_my_incidents(trace: Trace, race: Race, s: Settings, incidents: dict[i
             extra.append((t[k], {"incident_points": n - prev}))
         if n is not None:
             prev = n
-    for mt, car in trace.markers:
-        if car == me:
-            extra.append((mt, {"replay_marker": True}))
+    for mt in first_markers([mt for mt, car in trace.markers if car == me and race.racing(me, mt)], s):
+        extra.append((mt, {"replay_marker": True}))
     for tt, det in extra:
         if not race.racing(me, tt) or any(a <= tt <= b for a, b in covered):
             continue
