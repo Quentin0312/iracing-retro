@@ -17,9 +17,12 @@ async function loadFonts(page: Page): Promise<void> {
  * Capture comparée à sa référence. Les références sont produites par la CI (le rendu du texte dépend
  * de la machine) : la comparaison ne se fait donc qu'en CI. En local, la capture est seulement écrite
  * dans test-results/captures/ pour être regardée.
+ *
+ * Un menu ouvert se capture avec `fullPage: false` : pour prendre toute la page, Playwright agrandit la
+ * fenêtre, et le menu, replacé à ce moment-là, est dessiné une fraction de pixel plus loin une fois sur deux.
  */
-export async function expectCapture(target: Page | Locator, name: string, info: TestInfo): Promise<void> {
-  const options = 'goto' in target ? { fullPage: true } : {};
+export async function expectCapture(target: Page | Locator, name: string, info: TestInfo, { fullPage = true } = {}): Promise<void> {
+  const options = 'goto' in target ? { fullPage } : {};
   const page = 'goto' in target ? target : target.page();
   await loadFonts(page);
   await page.evaluate(async () => {
