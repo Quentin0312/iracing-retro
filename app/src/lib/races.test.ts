@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL, filterChoices, filterOptions, filterRaces, groupByWeek, raceTime, trackName, type RaceEntry } from './races';
+import { ALL, filterChoices, filterOptions, filterRaces, trackName, type RaceEntry } from './races';
 
 const race = (id: string, date: string | null, circuit = 'Oulton Park', voiture = 'Ray Formula 1600', categorie = 'FormulaCar', serie_id: number | null = 520): RaceEntry => ({
   id,
@@ -11,8 +11,6 @@ const race = (id: string, date: string | null, circuit = 'Oulton Park', voiture 
   moments: 3,
 });
 
-// Dimanche 20 décembre 2026, 10 h : la semaine en cours a commencé le lundi 14.
-const NOW = new Date('2026-12-20T10:00:00').getTime();
 const RACES = [
   race('a', '2026-12-19T20:41:07'),
   race('b', '2026-12-14T08:00:00', 'Spa'),
@@ -21,19 +19,6 @@ const RACES = [
   race('e', '2025-12-30T21:00:00'),
   race('f', null),
 ];
-
-describe('groupByWeek', () => {
-  it('groupe du lundi au dimanche, la semaine en cours en premier', () => {
-    const groups = groupByWeek(RACES, raceTime, NOW);
-    expect(groups.map((g) => g.label)).toEqual([
-      'Cette semaine',
-      'Semaine du 7 décembre',
-      'Semaine du 29 décembre 2025',
-      'Date inconnue',
-    ]);
-    expect(groups.map((g) => g.items.map((r) => r.id))).toEqual([['a', 'b'], ['c', 'd'], ['e'], ['f']]);
-  });
-});
 
 describe('filterRaces', () => {
   it('filtre par circuit, voiture, catégorie, série et semaine de course', () => {

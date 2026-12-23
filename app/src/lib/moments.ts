@@ -1,14 +1,13 @@
 // Page « Mes moments » : filtres, textes et extraits vidéo de mes plus belles actions. Le choix des
 // actions et leur petit plus viennent du serveur (iretro.moments_view) : rien n'est jugé ici.
-import type { IconName } from '@/components';
+import type { FilterOption, IconName } from '@/components';
 import type { Tone } from '@/design/tones';
 import type { MomentsViewDoc } from '@/formats/generated';
 import { cornerNumber } from './corners';
-import { formatGap, formatNumber, formatPosition, formatSeconds, gapTone } from './format';
-import { filterByPeriod, type Period } from './period';
-import { momentLabel, type MomentKind } from './race';
-import { ALL, groupByWeek } from './races';
-import { LEAD_IN_S, LEAD_OUT_S } from './week';
+import { formatDateTime, formatGap, formatNumber, formatPosition, formatSeconds, gapTone, trackLabel } from './format';
+import { momentLabel, shownPlaces, type MomentKind } from './race';
+import { ALL } from './races';
+import { seasonWeekKey, seasonWeekOptions } from './seasonWeek';
 
 export type FineMoment = MomentsViewDoc['moments'][number];
 export type Highlight = NonNullable<FineMoment['highlight']>;
@@ -33,30 +32,63 @@ export function shapeOf(moment: Pick<FineMoment, 'type'>): MomentKind {
   return MOMENT_GROUPS.find((g) => g.id === groupOf(moment))?.shape ?? 'other';
 }
 
-export interface MomentFilters {
-  track: string;
-  car: string;
-  period: Period;
-  favorites: boolean;
-}
-
-export const momentTime = (moment: Pick<FineMoment, 'date'>): number | null => {
-  const t = moment.date ? new Date(moment.date).getTime() : Number.NaN;
-  return Number.isNaN(t) ? null : t;
+/** Les listes de filtres de la page : ce que vaut chacune pour un moment, `null` s'il ne le dit pas. */
+const FACETS = {
+  week: (m: FineMoment) => (m.season_week ? seasonWeekKey(m.season_week) : null),
+  track: (m: FineMoment) => m.track ?? null,
+  car: (m: FineMoment) => m.car ?? null,
+  race: (m: FineMoment) => m.race,
 };
 
-/** Les moments qui passent les filtres, hors genre d'action (compté à part pour chaque genre). */
-export function filterMoments(moments: readonly FineMoment[], filters: MomentFilters, now: number): FineMoment[] {
-  const kept = moments.filter(
-    (m) => (filters.track === ALL || m.track === filters.track) && (filters.car === ALL || m.car === filters.car) && (!filters.favorites || m.favorite),
-  );
-  if (filters.period === 'all') return kept;
-  return filterByPeriod(
-    kept.filter((m) => momentTime(m) !== null),
-    (m) => momentTime(m) ?? 0,
-    filters.period,
-    now,
-  );
+export type MomentFacet = keyof typeof FACETS;
+export type MomentFilters = Readonly<Record<MomentFacet, string>>;
+
+const FACET_NAMES = Object.keys(FACETS) as MomentFacet[];
+
+export const NO_FILTER: MomentFilters = { week: ALL, track: ALL, car: ALL, race: ALL };
+
+/** Les moments qui passent les listes ; le genre d'action et les favoris se comptent à part. */
+export function filterMoments(moments: readonly FineMoment[], filters: MomentFilters): FineMoment[] {
+  return moments.filter((m) => FACET_NAMES.every((facet) => filters[facet] === ALL || FACETS[facet](m) === filters[facet]));
+}
+
+/**
+ * Choisir dans une liste ne mène jamais à une page vide : un autre filtre qui contredit ce choix (la semaine
+ * d'un autre circuit) s'efface.
+ */
+export function chooseFilter(moments: readonly FineMoment[], filters: MomentFilters, facet: MomentFacet, value: string): MomentFilters {
+  let next: MomentFilters = { ...NO_FILTER, [facet]: value };
+  for (const other of FACET_NAMES) {
+    if (other === facet || filters[other] === ALL) continue;
+    const candidate = { ...next, [other]: filters[other] };
+    if (filterMoments(moments, candidate).length > 0) next = candidate;
+  }
+  return next;
+}
+
+/** Les choix d'une liste. Semaines et courses dans l'ordre reçu (la plus récente en haut), les autres de A à Z. */
+export function facetOptions(moments: readonly FineMoment[], filters: MomentFilters, facet: MomentFacet): FilterOption[] {
+  if (facet === 'week') return seasonWeekOptions(moments.map((m) => m.season_week));
+  // Les courses se comptent par dizaines : seules celles des autres filtres sont proposées.
+  const from = facet === 'race' ? filterMoments(moments, { ...filters, race: ALL }) : moments;
+  const options = new Map<string, FilterOption>();
+  for (const m of from) {
+    const id = FACETS[facet](m);
+    if (id !== null && !options.has(id)) options.set(id, { id, ...facetText(m, facet) });
+  }
+  const list = [...options.values()];
+  return facet === 'race' ? list : list.sort((a, b) => a.label.localeCompare(b.label, 'fr'));
+}
+
+function facetText(m: FineMoment, facet: Exclude<MomentFacet, 'week'>): Omit<FilterOption, 'id'> {
+  switch (facet) {
+    case 'track':
+      return { label: trackLabel(m.track) ?? '' };
+    case 'car':
+      return { label: m.car ?? '' };
+    case 'race':
+      return { label: formatDateTime(m.date), detail: trackLabel(m.track) ?? undefined };
+  }
 }
 
 /** À côté de la marque : contre qui. Le départ, sans adversaire, porte son nom. */
@@ -100,34 +132,12 @@ export function highlightOf({ kind, value }: Highlight): { icon: IconName | null
 }
 
 /** La place avant et après, quand elle a changé ; sinon celle de l'arrivée. */
-export function placesOf(moment: Pick<FineMoment, 'type' | 'position_before' | 'position_after'>): { before: number; after: number } | string | null {
-  const { position_before: before, position_after: after } = moment;
-  if (moment.type === 'finish') return after != null ? formatPosition(after) : null;
-  return before != null && after != null && before !== after ? { before, after } : null;
+export function placesOf(moment: Pick<FineMoment, 'type' | 'kind' | 'position_before' | 'position_after'>): { before: number; after: number } | string | null {
+  if (moment.type === 'finish') return moment.position_after != null ? formatPosition(moment.position_after) : null;
+  return shownPlaces(moment);
 }
 
-export interface MomentSection {
-  key: string;
-  track: string | null;
-  week: string;
-  items: FineMoment[];
-}
-
-/**
- * Une rubrique par semaine et par circuit, dans l'ordre reçu : le circuit et la semaine se lisent une fois
- * dans son titre au lieu de se répéter sur chaque carte.
- */
-export function momentSections(moments: readonly FineMoment[], now: number): MomentSection[] {
-  return groupByWeek(moments, momentTime, now).flatMap((week) => {
-    const byTrack = new Map<string | null, FineMoment[]>();
-    for (const moment of week.items) byTrack.set(moment.track ?? null, [...(byTrack.get(moment.track ?? null) ?? []), moment]);
-    return [...byTrack].map(([track, items]) => ({ key: `${week.start}/${track}`, track, week: week.label, items }));
-  });
-}
-
-export { trackLabel } from './format';
-
-/** La partie de la vidéo à passer en boucle : quelques secondes avant l'action, un peu après. */
-export function momentClip({ video }: Pick<FineMoment, 'video'>, src: (path: string) => string, leadIn: number = LEAD_IN_S): { src: string; from: number; to: number } {
-  return { src: src(video.path), from: Math.max(0, video.start_s - leadIn), to: video.end_s + LEAD_OUT_S };
+/** La partie de la vidéo à passer en boucle, telle que le serveur l'a choisie. */
+export function momentClip({ video }: Pick<FineMoment, 'video'>, src: (path: string) => string): { src: string; from: number; to: number } {
+  return { src: src(video.path), from: video.start_s, to: video.end_s };
 }

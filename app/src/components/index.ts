@@ -25,7 +25,7 @@ export { InfoTip } from './InfoTip';
 export { LapSpread, type LapSpreadLap, type LapSpreadProps } from './LapSpread';
 export { Columns, Grid, Inline, PageHeader, Section, Stack } from './Layout';
 export { Legend, type LegendItem, type LegendMarker, type LegendTone } from './Legend';
-export { MomentCard, type MomentCardProps, type MomentFacts } from './MomentCard';
+export type { MomentFacts } from './MomentFacts';
 export { MomentsFeed, type FeedItem, type MomentsFeedProps } from './MomentsFeed';
 export { MomentShape } from './MomentShape';
 export { MomentsTimeline, type MomentsTimelineProps, type TimelineItem, type TimelineTick } from './MomentsTimeline';

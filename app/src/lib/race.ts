@@ -104,15 +104,23 @@ export function mainMistake(lap: RaceLap, moments: readonly RaceMoment[]): RaceM
     .reduce<RaceMoment | null>((worst, m) => (worst === null || heavier(m, worst) > 0 ? m : worst), null);
 }
 
+/**
+ * La place avant et après un moment, à écrire à côté de lui ; `null` si elle n'a pas changé, ou si elle contredit
+ * l'action : un dépassement repris aussitôt se lirait « Je dépasse Keller, P10 à P12 ».
+ */
+export function shownPlaces({ kind, position_before: before, position_after: after }: Pick<RaceMoment, 'kind' | 'position_before' | 'position_after'>): { before: number; after: number } | null {
+  if (before == null || after == null || before === after) return null;
+  if ((kind === 'overtake' && after > before) || (kind === 'overtaken' && after < before)) return null;
+  return { before, after };
+}
+
 type LabelFacts = MomentFacts & Pick<RaceMoment, 'opponent' | 'position_before' | 'position_after' | 'tags'>;
 
 /** Libellé court d'un moment, comme le dirait le pilote (« Je dépasse Søren Holm, P3 à P2 »). */
 export function momentLabel(moment: LabelFacts): string {
   const who = moment.opponent ?? 'un pilote';
-  const positions =
-    moment.position_before != null && moment.position_after != null && moment.position_before !== moment.position_after
-      ? `, ${formatPosition(moment.position_before)} à ${formatPosition(moment.position_after)}`
-      : '';
+  const places = shownPlaces(moment);
+  const positions = places ? `, ${formatPosition(places.before)} à ${formatPosition(places.after)}` : '';
   const tags = new Set(moment.tags);
   if (avoided(moment)) return `${moment.opponent ? `J’évite l’incident de ${moment.opponent}` : 'Incident évité'}${positions}`;
   if (passedInTrouble(moment)) return `Je passe ${who}, en difficulté${positions}`;

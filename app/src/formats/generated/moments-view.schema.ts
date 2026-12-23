@@ -78,7 +78,7 @@ export interface MomentsViewDoc {
       [k: string]: unknown | undefined;
     };
     /**
-     * Début de la partie à montrer (secondes de session).
+     * Début de l'extrait à montrer (secondes de session) : quelques secondes avant l'action. L'appli le joue tel quel.
      */
     start_s: number;
     end_s: number;
