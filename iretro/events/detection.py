@@ -20,6 +20,7 @@ from .battles import detect_battles, detect_contested, detect_side_by_side, grou
 from .causes import link_causes
 from .event import Event
 from .faults import detect_my_incidents
+from .impacts import qualify_impacts
 from .milestones import apply_last_lap, detect_finish, detect_pit_exits, detect_start
 from .neighbours import gap_s, neighbour_gaps, racing_gaps
 from .passes import detect_overtakes
@@ -48,7 +49,7 @@ def _identity(e: Event) -> tuple:
 def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dict | None = None,
                   iracing_laps: dict | None = None, analyse: dict | None = None) -> Detection:
     """Tous les événements de ma course. `telemetry` : les voies de telemetrie.json.gz
-    (`channels`) quand un .ibt de la course existe ; elles précisent ma réaction. `iracing_laps` :
+    (`channels`) quand un .ibt de la course existe ; elles précisent ma réaction et donnent mes contacts. `iracing_laps` :
     le verdict d'iRacing tour par tour (iracing_laps.json), qui qualifie mes fautes. `analyse` :
     l'analyse de performance (analyse.json), dont les virages situent l'attaque et la défense.
 
@@ -89,6 +90,8 @@ def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dic
             if e.number is None:   # un incident évité que ma faute cachait
                 added += 1
                 e.number = added
+    struck = qualify_impacts(trace, race, s, events, telemetry)   # chocs que le replay ne montre pas
+    events += struck
     apply_last_lap(trace, race, s, events)
     used_verdict = verdict.qualify_contacts(trace, events, iracing_laps)
     link_causes(events)
@@ -99,6 +102,8 @@ def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dic
     moments.sort(key=lambda e: (e.start_s, -e.score))
     for i, e in enumerate(moments):   # après tous les numéros donnés, même celui d'une faute retirée
         e.number = added + i + 1
+    for i, e in enumerate(struck):
+        e.number = added + len(moments) + i + 1
     group_battles(events, moments)
     laps = lap_view.laps_context(trace, race, gaps, s)
     return Detection(race=race, events=events, pit_stops=stops, used_verdict=used_verdict, moments=moments,

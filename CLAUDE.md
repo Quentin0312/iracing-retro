@@ -93,7 +93,7 @@ En attendant, chaque besoin a un seul endroit :
 | Connexion au SDK iRacing, voiture du joueur | `common.py` (`connect`, `player_car`) ; groupes de caméras d'un replay : `camera_groups`, `camera_group_nums` |
 | Fichiers vidéo que la capture d'iRacing dépose dans son dossier (lister, nouveaux, attendre la fin d'écriture, jeter une capture interrompue) | `iracing/videos.py` (`snapshot`, `new_files`, `wait_new_file`, `discard_interrupted_capture`), premier morceau de la brique `iracing/` prévue par l'audit |
 | Ouvrir un replay, dossier des replays | `launch_replay.py` |
-| Écran virtuel 16:9, présent seulement pendant le filmage ; réglages des ini d'iRacing (sauvegarde et remise) | `ecran_capture.py` (`preparer`, `restaurer` ; `--essai` sans iRacing) |
+| Écran virtuel 16:9, présent seulement pendant le filmage ; réglages des ini d'iRacing (sauvegarde et remise) | `ecran_capture.py` (`preparer`, `restaurer` ; `retirer_reste` au lancement de l'appli ; `--essai` sans iRacing) |
 | Processus d'iRacing, fermeture | `fermeture.py` |
 | Fenêtres de l'appli iRacing hors de l'écran de Quentin (garde, position d'origine remise) | `fenetres_ui.py` |
 | Son d'iRacing capturé sans passer par les enceintes (VB-CABLE, sortie par application) | `son_capture.py` ; routage Windows : `routage_audio.py` ; enregistrement et recalage : `enregistreur_son.py`, `synchro.py` |

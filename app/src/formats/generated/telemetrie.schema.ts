@@ -8,7 +8,7 @@
 export interface TelemetrieDoc {
   format: 'iretro.telemetrie';
   /**
-   * « majeur.mineur » ; version courante 1.1, toute 1.x se lit
+   * « majeur.mineur » ; version courante 1.2, toute 1.x se lit
    */
   version: string | number;
   race: string;
@@ -49,6 +49,10 @@ export interface TelemetrieDoc {
     t: number[];
     lap_pct: (number | null)[];
     lap?: (number | null)[];
+    /**
+     * Points d'incident de ma voiture depuis le début de la session (1.2)
+     */
+    incident_count?: (number | null)[];
     speed_kmh?: (number | null)[];
     throttle?: (number | null)[];
     brake?: (number | null)[];
