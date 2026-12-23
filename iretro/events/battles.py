@@ -1,0 +1,103 @@
+"""Batailles avec ma voisine directe, et leurs moments : attaque et défense probables virage par
+virage, côte à côte (règle 4 : le rôle se dit par moment, pas par bataille).
+
+Bibliothèque standard seulement : tourne sous Windows et Linux, sans iRacing.
+"""
+from __future__ import annotations
+
+from ..trace import Trace
+from . import reaction
+from .event import Event
+from .gaps import NeighbourGaps, contested_moments
+from .neighbours import approach_start, lap_length_m, neighbour_gaps, racing_gaps
+from .race import Race, lap_of, runs
+from .settings import Settings
+from .verdict import MY_FAULTS
+
+
+def detect_battles(trace: Trace, race: Race, s: Settings,
+                   near: dict[int, list[float | None]] | None = None) -> list[Event]:
+    me, t = trace.player, trace.t
+    out = []
+    near = near if near is not None else neighbour_gaps(trace, race, race.start_s + 5)
+    for c, gaps in near.items():
+        flags = [g is not None and abs(g) <= s.battle_gap_s for g in gaps]
+        for a, b in runs(flags, t, s.battle_min_s, s.battle_tolerance_s):
+            seg = [(k, gaps[k]) for k in range(a, b + 1) if gaps[k] is not None]
+            if not seg:
+                continue
+            kmin, gmin = min(seg, key=lambda x: abs(x[1]))
+            swaps = sum(1 for (_, g1), (_, g2) in zip(seg, seg[1:]) if (g1 > 0) != (g2 > 0))
+            dur = t[b] - t[a]
+            role = "attack" if seg[0][1] > 0 else "defense"  # selon qui était devant au début
+            score = int(45 + min(20, dur / 6) + max(0.0, 1 - abs(gmin)) * 15 + min(10, swaps * 3))
+            close = runs([g is not None and abs(g) <= s.close_gap_s for g in gaps[a:b + 1]], t[a:b + 1], 1.0, 1.0)
+            keys = [(t[a + i], t[a + j]) for i, j in close]
+            start = t[a] - 3
+            if role == "defense":
+                start = min(start, approach_start(trace, race, s, c, start) - 1.0)
+            m = Event("battle", start, t[b] + 3, t[kmin], score, lap=lap_of(trace, kmin), opponent=c,
+                      tags=[role],
+                      details={"duration_s": round(dur, 1), "min_gap_s": round(abs(gmin), 2),
+                               "position_changes": swaps, "role": role},
+                      position_before=race.standing.position(me, a), position_after=race.standing.position(me, b),
+                      key_windows=keys)
+            out.append(m)
+    return out
+
+
+def detect_contested(trace: Trace, race: Race, s: Settings, events: list[Event], analyse: dict | None,
+                     gaps: NeighbourGaps | None = None) -> list[Event]:
+    """Attaque et défense probables, virage par virage (règle 4 : par moment, pas par bataille).
+    Règle de `gaps.contested_moments` (virage perdu d'au moins contested_loss_s face à mon temps
+    médian, voiture à moins de contested_gap_s devant ou derrière), sur les virages de l'analyse de performance : sans
+    analyse.json, aucune. Les virages expliqués par une de mes fautes ou un incident évité n'en sont pas."""
+    if not analyse:
+        return []
+    me = trace.player
+    gaps = gaps or racing_gaps(trace, race)
+    # le temps perdu s'explique par une de mes fautes ou un incident évité (pas par un incident proche
+    # sans réaction de ma part) ; tous les événements comptent, pas seulement ceux filmés (règle 6)
+    explained = [(e.start_s, e.end_s) for e in events if e.type in MY_FAULTS or (
+        e.type == "avoidance" and e.my_reaction != reaction.NONE)]
+    out = []
+    for m in contested_moments(analyse, gaps, s.contested_gap_s, s.contested_loss_s, explained):
+        attack = m["close_car"] == "ahead"
+        a, b = m["start_s"], m["end_s"]
+        out.append(Event("attack" if attack else "defense", a, b, (a + b) / 2, int(min(70, 40 + m["cost_s"] * 100)),
+                         lap=m["lap"], opponent=m["car_idx"], details={"gap_s": m["gap_s"]},
+                         position_before=race.standing.position(me, trace.index_at(a)),
+                         position_after=race.standing.position(me, trace.index_at(b)),
+                         cost_s=m["cost_s"], corner=m["corner"], confidence="probable"))
+    return out
+
+
+def detect_side_by_side(trace: Trace, race: Race, s: Settings, near: dict[int, list[float | None]]) -> list[Event]:
+    """Côte à côte : ma voisine directe à moins de side_by_side_m (une longueur : les voitures se
+    chevauchent) pendant au moins side_by_side_min_s, à plus de side_by_side_min_kmh. En mètres et pas en
+    secondes : 4 m font 0,1 s à 150 km/h, mais 0,24 s à 60 km/h (mesuré le 22/12). La caméra « Chase
+    reculée » (`highlights.GapCameras`) garde son propre seuil au chrono (règle 5)."""
+    me, t = trace.player, trace.t
+    lap_m = lap_length_m(trace, race)
+    rolling = [v is not None and v * lap_m * 3.6 >= s.side_by_side_min_kmh for v in trace.speed(me)]
+    out = []
+    for c, gaps in near.items():
+        # au même tour de course : une voiture à un tour n'est pas côte à côte (comme l'écart au chrono)
+        flags = [g is not None and rolling[k] and abs(trace.dist[c][k] - trace.dist[me][k]) * lap_m <= s.side_by_side_m
+                 for k, g in enumerate(gaps)]
+        for a, b in runs(flags, t, s.side_by_side_min_s, 0.3):
+            seg = [abs(gaps[k]) for k in range(a, b + 1) if gaps[k] is not None]
+            kmin = min((k for k in range(a, b + 1) if gaps[k] is not None), key=lambda k: abs(gaps[k]))
+            out.append(Event("side_by_side", t[a], t[b], t[kmin], 50, lap=lap_of(trace, kmin), opponent=c,
+                             details={"duration_s": round(t[b] - t[a], 1), "min_gap_s": round(min(seg), 2)},
+                             position_before=race.standing.position(me, a), position_after=race.standing.position(me, b)))
+    return out
+
+
+def group_battles(events: list[Event], moments: list[Event]) -> None:
+    """Règle 4 : une bataille regroupe les moments (attaque, défense, côte à côte) face au même
+    pilote pendant qu'on reste à moins de 1 s ; son rôle vient de ses moments, pas de qui était devant
+    au début."""
+    for b in events:
+        if b.type == "battle":
+            b.children = [m for m in moments if m.opponent == b.opponent and b.start_s <= m.peak_s <= b.end_s]

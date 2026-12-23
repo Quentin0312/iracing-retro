@@ -107,7 +107,7 @@ def disturbed(trace: Trace, proximity: Proximity, start_s: float, end_s: float, 
 
 def laps_context(trace: Trace, race, gaps: NeighbourGaps, s) -> list[dict]:
     """Chaque tour avec sa pression, sa part gênée et s'il s'est fait à l'air libre ; `s` : les
-    réglages de la détection (`detection.Settings`)."""
+    réglages de la détection (`settings.Settings`)."""
     laps = my_laps(trace, race)
     lap_context(laps, gaps, s.pressure_gap_s, s.pressure_share)
     clear_gap_s = s.clear_air_gap_s
