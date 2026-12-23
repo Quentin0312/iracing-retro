@@ -180,7 +180,7 @@ def compile_all(python: Path, out: Path) -> None:
 
 SMOKE_TEST = r"""
 import json, subprocess, sys
-import iretro.config as config, iretro.lot, iretro.server, iretro.version as version
+import iretro.config as config, iretro.lot.main, iretro.server, iretro.version as version
 import comtypes, irsdk, numpy, pycaw, soundcard, yaml
 assert config.INSTALLED, "build.json non reconnu"
 assert config.bundled_ffmpeg(), "ffmpeg livré non trouvé"

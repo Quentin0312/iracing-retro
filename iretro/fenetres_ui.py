@@ -26,11 +26,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .ecran_capture import Ecran
+from .fermeture import SIM_EXE, UI_EXE
 from .filet import lancer_gardien, pid_vivant, reparer_runonce, runonce
 
-UI_EXE = "iRacingUI.exe"
 RUNONCE_APPLI = "iRetroRemettreAppli"
-SIM_EXE = "iRacingSim64DX11.exe"
 _exes = {UI_EXE.lower()}   # programmes dont les fenêtres sont gardées (autre chose : essai)
 SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE = 7, 4
 SWP_NOSIZE, SWP_NOZORDER, SWP_NOACTIVATE = 0x1, 0x4, 0x10
