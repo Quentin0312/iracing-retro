@@ -16,11 +16,9 @@ from __future__ import annotations
 
 import statistics
 
+from ..values import rounded
+
 SEUIL_PROGRES_S = 0.05      # en dessous, on parle de stabilité
-
-
-def _r(x, nd=3):
-    return None if x is None else round(float(x), nd)
 
 
 def _pente(ys: list[float]) -> float | None:
@@ -34,8 +32,8 @@ def _pente(ys: list[float]) -> float | None:
 def _serie(courses: list[str], medians: list[float | None], meilleurs: list[float | None]) -> dict:
     points = [{"course": c, "median_s": m, "meilleur_s": b} for c, m, b in zip(courses, medians, meilleurs)]
     ys = [m for m in medians if m is not None]
-    gain = _r(ys[0] - ys[-1]) if len(ys) >= 2 else None
-    return {"par_course": points, "gain_s": gain, "tendance_s_par_course": _r(_pente(ys), 4),
+    gain = rounded(ys[0] - ys[-1]) if len(ys) >= 2 else None
+    return {"par_course": points, "gain_s": gain, "tendance_s_par_course": rounded(_pente(ys), 4),
             "sens": None if gain is None else "progres" if gain >= SEUIL_PROGRES_S
             else "recul" if gain <= -SEUIL_PROGRES_S else "stable"}
 
@@ -48,7 +46,7 @@ def progression(analyses: list[dict]) -> dict:
         tp = sorted(t["temps_s"] for t in a.get("tours") or [] if t.get("propre") and t.get("temps_s"))
         tours.append((statistics.median(tp) if tp else None, a["resume"].get("meilleur_tour_s")))
     out = {"courses": courses,
-           "tour": _serie(courses, [_r(m) for m, _ in tours], [b for _, b in tours]),
+           "tour": _serie(courses, [rounded(m) for m, _ in tours], [b for _, b in tours]),
            "tour_theorique": _serie(courses, [a["resume"].get("tour_theorique_s") for a in analyses],
                                     [a["resume"].get("tour_theorique_s") for a in analyses]),
            "virages": [], "enchainements": []}

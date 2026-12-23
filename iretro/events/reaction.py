@@ -10,7 +10,7 @@ contact. Ici, les deux premiers cas, mesurés à l'endroit de l'incident :
   hors de ce que je fais d'habitude au même endroit. Sans elle, un écart sans perte de temps ne se
   voit pas (le replay ne donne pas la place dans la largeur de la piste).
 
-Le contact se juge avec mes propres incidents (`detection.detect_my_incidents`).
+Le contact se juge avec mes propres incidents (`faults.detect_my_incidents`).
 
 Bibliothèque standard seulement : tourne sous Windows et Linux, sans iRacing.
 """
@@ -170,7 +170,7 @@ def telemetry_reaction(channels: dict | None, onset_s: float, until_s: float,
 def measure(trace: Trace, car: int, onset_s: float, until_s: float, excluded: list[tuple[float, float]],
             end_s: float, settings, channels: dict | None = None) -> Reaction:
     """Ma réaction (`car` : ma voiture) à un incident qui commence à onset_s, mesurée jusqu'à
-    until_s (le temps de passer l'endroit). `settings` : les seuils de `detection.Settings`."""
+    until_s (le temps de passer l'endroit). `settings` : les seuils de `settings.Settings`."""
     s = settings
     rep = replay_reaction(trace, car, onset_s, until_s, excluded, end_s, s.reaction_speed_drop, s.onset_ratio)
     measured = bool(rep)

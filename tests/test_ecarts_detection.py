@@ -18,7 +18,9 @@ import pytest
 
 from iretro import events, simulate, trace as tr
 from iretro.events import reaction, verdict
-from iretro.events.detection import Event, Settings, follows_damage, link_causes
+from iretro.events import Event, Settings
+from iretro.events.causes import link_causes
+from iretro.events.faults import follows_damage
 
 S = 30.0
 # Rémi, 0,2 s devant moi, ralentit (15 %) puis part en tête-à-queue ; je suis alors contre lui et j'y pars aussi
@@ -78,7 +80,7 @@ def test_pas_de_faute_au_demarrage_avant_d_avoir_pris_son_rythme():
     t = course([(S, 2.0), (1000, 2.0)], [("Rémi Gros", [(S, 20.0), (1000, 20.0)], [])])
     s = Settings()
     race = events.find_race(t)
-    from iretro.events.detection import anomalies, at_pace_s
+    from iretro.events.slowdowns import anomalies, at_pace_s
     paced = at_pace_s(t, t.player, t.index_at(race.start_s), s)
     assert paced is not None and paced - race.start_s < 5
     assert all(a["start"] >= paced for a in anomalies(t, race, t.player, s))
@@ -91,10 +93,10 @@ def test_detection_au_plus_tard_20_s_apres_le_depart():
     t = course([(S, 2.0), (1000, 2.0)], [("Rémi Gros", [(S, 20.0), (1000, 20.0)], [])])
     s = Settings(onset_ratio=5.0)   # rythme impossible à atteindre
     race = events.find_race(t)
-    from iretro.events.detection import at_pace_s
+    from iretro.events.slowdowns import at_pace_s
     assert at_pace_s(t, t.player, t.index_at(race.start_s), s) is None
     s2 = Settings(onset_ratio=5.0, slow_ratio=5.0)   # tout est « lent » : une anomalie dès 20 s
-    from iretro.events.detection import anomalies
+    from iretro.events.slowdowns import anomalies
     (first, *_) = anomalies(t, race, t.player, s2)
     assert abs(first["start"] - (race.start_s + s2.pace_max_s)) < 0.5
 
@@ -203,7 +205,7 @@ def test_pas_de_degats_si_la_voiture_roulait_deja_aussi_lentement_avant():
     # je roule à 92 % de mon rythme dans le trafic, une petite faute, puis toujours 92 % : pas abîmée
     me = [(S, 1.2), (1000, 1.2)]
     t = course(me, [], me_off=[(200, 201)])
-    from iretro.events.detection import anomalies
+    from iretro.events.slowdowns import anomalies
     race = events.find_race(t)
     sp = t.speed(t.player)
     for k in range(t.index_at(180), t.index_at(230)):    # 92 % de 180 s à 230 s, faute comprise
@@ -284,7 +286,7 @@ def test_voiture_arretee_que_je_percute_est_un_contact():
 
 
 def test_contact_juge_en_metres_avec_la_longueur_du_circuit():
-    from iretro.events.detection import apart_m
+    from iretro.events.neighbours import apart_m
     t = course([(S, 2.0), (1000, 2.0)], [("Rémi Gros", [(S, 1.9), (1000, 1.9)], [])])
     race, k = events.find_race(t), t.index_at(400)
     assert t.lap_length_m is None            # longueur inconnue : 40 m/s de moyenne

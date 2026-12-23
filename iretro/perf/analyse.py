@@ -2,7 +2,7 @@
 
 À partir des données extraites (voir donnees.py) et du découpage en virages
 (decoupage.py) : chaque passage de chaque voiture dans chaque virage, puis
-mes temps par virage et par tour, mon tour théorique, ma régularité, et la
+mes temps par virage et par tour, ma régularité, et la
 comparaison virage par virage aux autres pilotes de ma classe (où je gagne,
 où je perds). Le résultat est un document versionné, `analyse.json`, décrit
 dans docs/format-analyse.md.
@@ -17,6 +17,7 @@ from .donnees import HORS_PISTE, SURFACES_STAND, Course, Voiture, instants
 
 from ..formats import ANALYSE, video_sources, videos_covering
 from ..version import code_version
+from ..values import rounded
 
 FORMAT = ANALYSE.name
 VERSION = ANALYSE.version   # historique des versions : iretro/formats/analyse.py
@@ -25,10 +26,6 @@ PASSAGES_MIN = 2           # passages propres minimum pour juger un pilote dans 
 SEUIL_POINT_S = 0.1        # point fort ou faible : au moins 0,1 s d'écart à rythme égal…
 SEUIL_POINT_PCT = 2.0      # … et au moins 2 % du temps du virage
 LONGUEURS_ENCHAINEMENT = (2, 3)   # enchaînements de 2 et 3 virages consécutifs
-
-
-def _r(x, nd=3):
-    return None if x is None else round(float(x), nd)
 
 
 # ---------------------------------------------------------------- passages
@@ -52,8 +49,8 @@ def passages_voiture(course: Course, v: Voiture, virages: list[dict]) -> dict[in
         ps = []
         for k, x in enumerate(virages):
             a, b = q[k], q[k + 1]
-            p = {"virage": x["id"], "tour": tr["n"], "debut_s": _r(a), "fin_s": _r(b),
-                 "temps_s": _r(b - a) if a is not None and b is not None and b > a else None,
+            p = {"virage": x["id"], "tour": tr["n"], "debut_s": rounded(a), "fin_s": rounded(b),
+                 "temps_s": rounded(b - a) if a is not None and b is not None and b > a else None,
                  "vitesse_min_kmh": None, "hors_piste": False, "stand": False}
             if p["temps_s"] is not None:
                 k0, k1 = course.index_a(a), min(len(course.t) - 1, course.index_a(b) + 1)
@@ -64,7 +61,7 @@ def passages_voiture(course: Course, v: Voiture, virages: list[dict]) -> dict[in
                           for i in range(k0, k1)
                           if v.distance[i] is not None and v.distance[i + 1] is not None
                           and course.t[i + 1] > course.t[i] and v.distance[i + 1] > v.distance[i]]
-                    p["vitesse_min_kmh"] = _r(min(vs) * vitesse, 1) if vs else None
+                    p["vitesse_min_kmh"] = rounded(min(vs) * vitesse, 1) if vs else None
             p["propre"] = (p["temps_s"] is not None and tr["n"] > 1 and not p["hors_piste"] and not p["stand"])
             ps.append(p)
         out[tr["n"]] = ps
@@ -90,10 +87,10 @@ def drop_lost_control(passes: list[dict], corner: str, speed: str, clean: str) -
 def _stats(temps: list[float]) -> dict:
     return {
         "passages_propres": len(temps),
-        "meilleur_s": _r(min(temps)) if temps else None,
-        "median_s": _r(statistics.median(temps)) if temps else None,
-        "moyen_s": _r(statistics.fmean(temps)) if temps else None,
-        "regularite_s": _r(statistics.stdev(temps)) if len(temps) >= 2 else None,
+        "meilleur_s": rounded(min(temps)) if temps else None,
+        "median_s": rounded(statistics.median(temps)) if temps else None,
+        "moyen_s": rounded(statistics.fmean(temps)) if temps else None,
+        "regularite_s": rounded(statistics.stdev(temps)) if len(temps) >= 2 else None,
     }
 
 
@@ -105,14 +102,9 @@ def stats_par_virage(passages: dict[int, list[dict]], virages: list[dict]) -> li
         best = min(propres, key=lambda p: p["temps_s"], default=None)
         vmin = [p["vitesse_min_kmh"] for p in propres if p["vitesse_min_kmh"] is not None]
         out.append({"virage": x["id"], **s, "meilleur_tour_n": best["tour"] if best else None,
-                    "vitesse_min_mediane_kmh": _r(statistics.median(vmin), 1) if vmin else None,
-                    "perte_moyenne_s": _r(s["moyen_s"] - s["meilleur_s"]) if propres else None})
+                    "vitesse_min_mediane_kmh": rounded(statistics.median(vmin), 1) if vmin else None,
+                    "perte_moyenne_s": rounded(s["moyen_s"] - s["meilleur_s"]) if propres else None})
     return out
-
-
-def theorique(stats: list[dict]) -> float | None:
-    meilleurs = [s["meilleur_s"] for s in stats]
-    return _r(sum(meilleurs)) if meilleurs and None not in meilleurs else None
 
 
 # ---------------------------------------------------------------- vidéos
@@ -172,16 +164,16 @@ def comparaison(mes_stats: list[dict], autres: dict[int, list[dict]], noms: dict
         if mien is not None and leurs:
             pm = peloton[id(ln)]
             e.update({
-                "peloton_median_s": _r(pm), "ecart_s": _r(mien - pm), "ecart_pct": _r(100 * (mien - pm) / pm, 2),
-                "ecart_a_rythme_egal_s": _r(mien - pm * rythme) if rythme else None,
+                "peloton_median_s": rounded(pm), "ecart_s": rounded(mien - pm), "ecart_pct": rounded(100 * (mien - pm) / pm, 2),
+                "ecart_a_rythme_egal_s": rounded(mien - pm * rythme) if rythme else None,
                 "rang": 1 + sum(1 for x in leurs.values() if x < mien),
-                "plus_rapide_que": _r(100 * sum(1 for x in leurs.values() if x > mien) / len(leurs), 1),
+                "plus_rapide_que": rounded(100 * sum(1 for x in leurs.values() if x > mien) / len(leurs), 1),
             })
         out.append(e)
     tri = sorted((e for e in out if e["ecart_a_rythme_egal_s"] is not None), key=lambda e: e["ecart_a_rythme_egal_s"])
     return {
         "reference": "pilotes de ma classe, temps médian sur leurs passages propres",
-        "rythme_relatif": _r(rythme, 4),
+        "rythme_relatif": rounded(rythme, 4),
         "virages": out,
         # mes 3 virages les plus forts et les plus faibles, à rythme égal
         "points_forts": [e["virage"] for e in tri[:3] if e["ecart_a_rythme_egal_s"] <= -_seuil(e)],
@@ -215,7 +207,7 @@ def enchainements_voiture(passages: dict[int, list[dict]], seqs: list[tuple[int,
                     break
                 ps.append(tour[k])
             else:
-                faits.append({"tour": n, "temps_s": _r(sum(p["temps_s"] for p in ps)),
+                faits.append({"tour": n, "temps_s": rounded(sum(p["temps_s"] for p in ps)),
                               "debut_s": ps[0]["debut_s"], "fin_s": ps[-1]["fin_s"]})
         out.append(faits)
     return out
@@ -240,14 +232,14 @@ def enchainements(tous: dict[int, dict[int, list[dict]]], moi: int, autres: list
         temps = [f["temps_s"] for f in miens[i]]
         best = min(miens[i], key=lambda f: f["temps_s"], default=None)
         somme = [mes_stats[k]["meilleur_s"] for k in seq]
-        somme = _r(sum(somme)) if None not in somme else None
+        somme = rounded(sum(somme)) if None not in somme else None
         meds = [statistics.median(f["temps_s"] for f in l[i]) for l in leurs.values() if len(l[i]) >= PASSAGES_MIN]
         mien = statistics.median(temps) if temps else None
         e = {"id": f"{virages[seq[0]]['id']}-{virages[seq[-1]]['id']}", "virages": [virages[k]["id"] for k in seq],
              "passages_propres": len(temps), "meilleur_s": best["temps_s"] if best else None,
-             "meilleur_tour_n": best["tour"] if best else None, "median_s": _r(mien),
+             "meilleur_tour_n": best["tour"] if best else None, "median_s": rounded(mien),
              "somme_meilleurs_s": somme,
-             "perte_enchainement_s": _r(best["temps_s"] - somme) if best and somme is not None else None,
+             "perte_enchainement_s": rounded(best["temps_s"] - somme) if best and somme is not None else None,
              "pilotes_compares": len(meds), "peloton_median_s": None, "ecart_s": None,
              "ecart_a_rythme_egal_s": None, "ecart_a_rythme_egal_pct": None, "rang": None,
              "meilleur_passage": None}
@@ -256,10 +248,10 @@ def enchainements(tous: dict[int, dict[int, list[dict]]], moi: int, autres: list
                                      if best["debut_s"] is not None and best["fin_s"] is not None else []}
         if mien is not None and meds:
             pm = statistics.median(meds)
-            e.update({"peloton_median_s": _r(pm), "ecart_s": _r(mien - pm), "rang": 1 + sum(1 for x in meds if x < mien)})
+            e.update({"peloton_median_s": rounded(pm), "ecart_s": rounded(mien - pm), "rang": 1 + sum(1 for x in meds if x < mien)})
             if rythme:
-                e["ecart_a_rythme_egal_s"] = _r(mien - pm * rythme)
-                e["ecart_a_rythme_egal_pct"] = _r(100 * (mien - pm * rythme) / pm, 2)
+                e["ecart_a_rythme_egal_s"] = rounded(mien - pm * rythme)
+                e["ecart_a_rythme_egal_pct"] = rounded(100 * (mien - pm * rythme) / pm, 2)
         liste.append(e)
     compares = [e for e in liste if e["ecart_a_rythme_egal_pct"] is not None]
     if compares:
@@ -300,12 +292,12 @@ def analyser(course: Course, virages: list[dict], info_decoupage: dict) -> dict:
         tours.append({
             "n": tr["n"], "temps_s": tr.get("temps_officiel_s") or tr.get("temps_s"), "propre": bool(tr.get("propre")),
             "virages_s": [p["temps_s"] for p in ps],
-            "perte_s": [_r(p["temps_s"] - s["meilleur_s"]) if p["temps_s"] is not None and s["meilleur_s"] is not None
+            "perte_s": [rounded(p["temps_s"] - s["meilleur_s"]) if p["temps_s"] is not None and s["meilleur_s"] is not None
                         else None for p, s in zip(ps, mes_stats)],
         })
     propres = [t["temps_s"] for t in tours if t["propre"] and t["temps_s"]]
     meilleur_tour = min(propres, default=None)
-    theo = theorique(mes_stats)
+    theo = moi.tour_theorique_s
 
     sources = sources_video(course.manifeste)
     passages = []
@@ -327,9 +319,8 @@ def analyser(course: Course, virages: list[dict], info_decoupage: dict) -> dict:
         tp = [tr.get("temps_officiel_s") or tr.get("temps_s") for tr in v.tours if tr.get("propre")]
         voitures.append({
             "car_idx": c, "nom": v.nom, "classe_id": v.classe_id, "moi": c == moi.car_idx,
-            "meilleur_tour_s": _r(min(tp)) if tp else None,
-            "regularite_s": _r(statistics.stdev(tp)) if len(tp) >= 2 else None,
-            "tour_theorique_s": theorique(s),
+            "meilleur_tour_s": rounded(min(tp)) if tp else None,
+            "regularite_s": rounded(statistics.stdev(tp)) if len(tp) >= 2 else None,
             "virages": [{k: e[k] for k in ("virage", "passages_propres", "meilleur_s", "median_s", "regularite_s")}
                         for e in s],
             "tours": {str(n): [p["temps_s"] for p in ps] for n, ps in sorted(tous[c].items())},
@@ -347,16 +338,13 @@ def analyser(course: Course, virages: list[dict], info_decoupage: dict) -> dict:
         "pilote": {"car_idx": moi.car_idx, "nom": moi.nom},
         "resume": {
             "tours_propres": len(propres),
-            "meilleur_tour_s": _r(meilleur_tour),
-            "tour_moyen_s": _r(statistics.fmean(propres)) if propres else None,
+            "meilleur_tour_s": rounded(meilleur_tour),
+            "tour_moyen_s": rounded(statistics.fmean(propres)) if propres else None,
             "tour_theorique_s": theo,
-            "gain_theorique_s": _r(max(0.0, meilleur_tour - theo)) if meilleur_tour and theo else None,
-            "tour_theorique_secteurs_s": ((next((v for v in course.manifeste.get("voitures") or []
-                                                 if v["car_idx"] == moi.car_idx), {}).get("resume") or {})
-                                          .get("tour_theorique_s")),
-            "regularite_tours_s": _r(statistics.stdev(propres)) if len(propres) >= 2 else None,
-            "regularite_virages_s": _r(statistics.fmean(reg_virages)) if reg_virages else None,
-            "perte_moyenne_par_tour_s": _r(sum(s["perte_moyenne_s"] for s in mes_stats if s["perte_moyenne_s"] is not None)),
+            "gain_theorique_s": rounded(max(0.0, meilleur_tour - theo)) if meilleur_tour and theo else None,
+            "regularite_tours_s": rounded(statistics.stdev(propres)) if len(propres) >= 2 else None,
+            "regularite_virages_s": rounded(statistics.fmean(reg_virages)) if reg_virages else None,
+            "perte_moyenne_par_tour_s": rounded(sum(s["perte_moyenne_s"] for s in mes_stats if s["perte_moyenne_s"] is not None)),
         },
         "virages": mes_stats,
         "tours": tours,

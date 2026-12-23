@@ -31,6 +31,7 @@ class Voiture:
     distance: list[float | None]        # en tours depuis le départ, un point par instant de `t`
     surface: list[int]
     stand: list[int]
+    tour_theorique_s: float | None = None   # celui de course.json : ses meilleurs secteurs réunis, seul calcul
 
 
 @dataclass
@@ -78,7 +79,8 @@ def charger(dossier: Path) -> Course:
         voitures[v["car_idx"]] = Voiture(
             car_idx=v["car_idx"], nom=v.get("nom"), classe_id=v.get("classe_id"), tours=v.get("tours") or [],
             distance=s["distance"], surface=s.get("surface") or [EN_PISTE] * len(t),
-            stand=s.get("stand") or [0] * len(t))
+            stand=s.get("stand") or [0] * len(t),
+            tour_theorique_s=as_dict(v.get("resume")).get("tour_theorique_s"))
     joueur = (manifeste.get("pilote") or {}).get("car_idx")
     if joueur not in voitures:
         raise ValueError("ma voiture est absente des positions")

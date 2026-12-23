@@ -1,6 +1,6 @@
 # Moments forts : ce que le montage filme
 
-Module : `iretro/highlights.py`. Il lit une **trace** de course (les données du replay parcouru en accéléré) et les événements de ma course, `events.json`, écrits juste avant par la brique `iretro/events/` (seul endroit qui les détecte, voir `docs/format-events.md` ; étape 4 de la centralisation, 21/12/2026). Il ne détecte rien : il choisit parmi les événements les moments forts à filmer (tous sauf l'incident d'une voiture proche sans réaction de ma part, l'attaque et la défense probables d'un virage et le côte à côte), en fait la liste horodatée, puis les regroupe en **clips** : des passages découpés dans la course entière, filmée une seule fois avec un plan de caméras calculé ici pour toute la course (prise unique).
+Module : `iretro/highlights/`. Il lit une **trace** de course (les données du replay parcouru en accéléré) et les événements de ma course, `events.json`, écrits juste avant par la brique `iretro/events/` (seul endroit qui les détecte, voir `docs/format-events.md` ; étape 4 de la centralisation, 21/12/2026). Il ne détecte rien : il choisit parmi les événements les moments forts à filmer (tous sauf l'incident d'une voiture proche sans réaction de ma part, l'attaque et la défense probables d'un virage et le côte à côte), en fait la liste horodatée, puis les regroupe en **clips** : des passages découpés dans la course entière, filmée une seule fois avec un plan de caméras calculé ici pour toute la course (prise unique).
 
 ```
 python -m iretro.highlights trace.jsonl.gz -o moments.json [--score-min 25]
@@ -39,7 +39,7 @@ Dernier tour : +15 et l'étiquette `dernier_tour` pour une bataille, un dépasse
 
 Tous les temps sont en `SessionTime` de la session de course : c'est la valeur qu'attend `replay_search_session_time(session_num, ms)`. La caméra vise toujours ma voiture (`cam_switch_num(car_number, group_num, 0)`). Aucune caméra TV ni vue lointaine (TV, Blimp, Chopper, Scenic, Pit Lane), même en secours, décision du 19/12/2026. Cette règle, les rôles de caméra et leurs groupes iRacing vivent dans `iretro/cameras.py` (`is_forbidden`, `CAMERA_GROUPS`, `camera_group`), lu par la détection comme par la capture.
 
-Caméra selon l'écart réel avec mes voisins, choisie par Quentin le 20/12/2026 après la vidéo d'Oulton Park 5 (`GapCameras` dans `highlights.py`, seuils dans `Settings`). Deux caméras stables d'iRacing qui suivent ma voiture :
+Caméra selon l'écart réel avec mes voisins, choisie par Quentin le 20/12/2026 après la vidéo d'Oulton Park 5 (`GapCameras` dans `highlights/`, seuils dans `Settings`). Deux caméras stables d'iRacing qui suivent ma voiture :
 
 | Situation, à chaque instant | Caméra (rôle, groupe iRacing) |
 | --- | --- |
@@ -61,4 +61,4 @@ Un clip réunit les moments qui se chevauchent ou se suivent à moins de 2 s. So
 
 ## Réglages
 
-Les seuils de détection sont dans `Settings` de `iretro/events/detection.py` (ceux des arrêts aux stands dans `StandSettings`, `iretro/stands.py`, accessibles par `Settings.stands`), décrits dans le tableau des événements détectés et écrits dans l'objet `settings` d'events.json. Ceux des caméras et des clips sont dans `Settings` de `highlights.py`, qui reprend les premiers.
+Les seuils de détection sont dans `Settings` de `iretro/events/settings.py` (ceux des arrêts aux stands dans `StandSettings`, `iretro/stands.py`, accessibles par `Settings.stands`), décrits dans le tableau des événements détectés et écrits dans l'objet `settings` d'events.json. Ceux des caméras et des clips sont dans `Settings` de `iretro/highlights/settings.py`, qui reprend les premiers.

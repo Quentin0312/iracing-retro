@@ -38,9 +38,11 @@ export interface AnalyseDoc {
     tours_propres: number;
     meilleur_tour_s?: number | null;
     tour_moyen_s?: number | null;
+    /**
+     * celui de course.json : mes meilleurs secteurs réunis
+     */
     tour_theorique_s: number | null;
     gain_theorique_s?: number | null;
-    tour_theorique_secteurs_s?: number | null;
     regularite_tours_s?: number | null;
     regularite_virages_s?: number | null;
     perte_moyenne_par_tour_s?: number | null;
@@ -102,7 +104,6 @@ export interface AnalyseDoc {
     moi?: boolean;
     meilleur_tour_s?: number | null;
     regularite_s?: number | null;
-    tour_theorique_s?: number | null;
     virages?: {
       [k: string]: unknown | undefined;
     }[];

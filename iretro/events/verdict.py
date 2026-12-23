@@ -73,7 +73,7 @@ def qualify_contacts(trace: Trace, events: list, doc: dict | None) -> bool:
     """Contact noté par iRacing (heuristique : le verdict est par tour, il ne dit ni avec qui ni
     quand) : quand je passe l'incident d'une voiture, un contact voiture noté dans mon tour et dans
     le sien, sans autre faute de ma part dans mon tour qui l'expliquerait, est un contact entre
-    nous (règle 1). À appliquer avant `detection.link_causes`, qui recopie la réaction de l'incident
+    nous (règle 1). À appliquer avant `causes.link_causes`, qui recopie la réaction de l'incident
     sur ses conséquences. Note aussi le verdict du tour de chacun de mes contacts probables : sans
     contact voiture noté, la place gagnée sur cette voiture ne fait pas partie d'un contact. Vrai si
     le verdict a servi."""
@@ -81,7 +81,7 @@ def qualify_contacts(trace: Trace, events: list, doc: dict | None) -> bool:
     if not mine:
         return False
     faults = [e for e in events if e.type in MY_FAULTS]
-    for f in faults:   # mon contact probable face au verdict de son tour (detection.contact_confirmed)
+    for f in faults:   # mon contact probable face au verdict de son tour (causes.contact_confirmed)
         lap = lap_at(mine, f.peak_s)
         if "probable_contact" in f.tags and lap is not None:
             _judged(f, lap)
