@@ -5,7 +5,7 @@ import type { Tone } from '@/design/tones';
 import type { MomentsViewDoc } from '@/formats/generated';
 import { cornerNumber } from './corners';
 import { formatDateTime, formatGap, formatNumber, formatPosition, formatSeconds, gapTone } from './format';
-import { momentLabel, type MomentKind } from './race';
+import { momentLabel, shownPlaces, type MomentKind } from './race';
 import { ALL } from './races';
 import { seasonWeekKey, seasonWeekOptions } from './seasonWeek';
 
@@ -132,10 +132,9 @@ export function highlightOf({ kind, value }: Highlight): { icon: IconName | null
 }
 
 /** La place avant et après, quand elle a changé ; sinon celle de l'arrivée. */
-export function placesOf(moment: Pick<FineMoment, 'type' | 'position_before' | 'position_after'>): { before: number; after: number } | string | null {
-  const { position_before: before, position_after: after } = moment;
-  if (moment.type === 'finish') return after != null ? formatPosition(after) : null;
-  return before != null && after != null && before !== after ? { before, after } : null;
+export function placesOf(moment: Pick<FineMoment, 'type' | 'kind' | 'position_before' | 'position_after'>): { before: number; after: number } | string | null {
+  if (moment.type === 'finish') return moment.position_after != null ? formatPosition(moment.position_after) : null;
+  return shownPlaces(moment);
 }
 
 /** « Oulton Park Circuit » : le dernier mot n'apprend rien à côté d'une action. */

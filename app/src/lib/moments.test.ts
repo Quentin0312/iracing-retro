@@ -17,6 +17,8 @@ describe('textes d’un moment', () => {
     expect(momentName(moment('a', { type: 'start', kind: 'start', opponent: null }))).toBe('Départ');
     expect(placesOf(moment('a'))).toEqual({ before: 6, after: 5 });
     expect(placesOf(moment('a', { position_after: 6 }))).toBeNull();
+    expect(placesOf(moment('a', { position_after: 8 }))).toBeNull();       // repassé aussitôt : jamais deux places perdues sous une belle action
+    expect(momentSentence(moment('a', { position_after: 8 }))).toBe('Je dépasse Keller');
     expect(placesOf(moment('a', { type: 'finish', position_before: null }))).toBe('P5');
   });
 

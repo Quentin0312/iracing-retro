@@ -86,6 +86,8 @@ describe('moments', () => {
     expect(momentLabel(moment({ kind: 'overtaken', position_before: 2, position_after: 4 }))).toBe(
       'Søren Holm me dépasse, P2 à P4',
     );
+    // Une place qui contredit l'action ne s'écrit pas.
+    expect(momentLabel(moment({ kind: 'overtaken', position_before: 4, position_after: 2 }))).toBe('Søren Holm me dépasse');
     expect(momentLabel(moment({ kind: 'battle' }))).toBe('Bataille avec Søren Holm');
     expect(momentLabel(moment({ kind: 'incident', tags: ['damage'], opponent: null }))).toBe('Incident avec dégâts');
     // Un contact qui abîme ma voiture reste un contact (écart N°19 : les dégâts sont notés en plus).
