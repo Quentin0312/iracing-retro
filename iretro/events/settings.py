@@ -21,6 +21,9 @@ class Settings:
     incident_merge_s: float = 3.0
     contact_length_m: float = 4.0    # contact probable : l'autre voiture à moins d'une longueur (4 m) de moi…
     contact_pass_s: float = 0.5      # … et pas seulement croisée : à cette vitesse relative, le chevauchement dure 0,5 s
+    contact_points: int = 3          # télémétrie : le compteur d'iRacing monte d'au moins 3 points = contact fort…
+    shock_lookback_s: float = 1.5    # … dont le choc est la plus forte secousse de la 1,5 s d'avant
+    marker_repeat_s: float = 6.0     # marqueur du replay à moins de 6 s du précédent de la même voiture : répétition
     onset_ratio: float = 0.9         # la perte de contrôle commence quand ma vitesse passe sous 90 % de la normale…
     onset_lookback_s: float = 4.0    # … au plus 4 s avant le ralentissement franc
     spin_ratio: float = 0.25         # vitesse tombée sous 25 % = tête-à-queue ou arrêt (perte de contrôle)

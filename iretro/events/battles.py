@@ -58,7 +58,8 @@ def detect_contested(trace: Trace, race: Race, s: Settings, events: list[Event],
     gaps = gaps or racing_gaps(trace, race)
     # le temps perdu s'explique par une de mes fautes ou un incident évité (pas par un incident proche
     # sans réaction de ma part) ; tous les événements comptent, pas seulement ceux filmés (règle 6)
-    explained = [(e.start_s, e.end_s) for e in events if e.type in MY_FAULTS or (
+    # d'un choc qui ne m'a pas ralenti, seul le virage du choc est expliqué
+    explained = [e.incident_window if e.bare_shock else (e.start_s, e.end_s) for e in events if e.type in MY_FAULTS or (
         e.type == "avoidance" and e.my_reaction != reaction.NONE)]
     out = []
     for m in contested_moments(analyse, gaps, s.contested_gap_s, s.contested_loss_s, explained):
