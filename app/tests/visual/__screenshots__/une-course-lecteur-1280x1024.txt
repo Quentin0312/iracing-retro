@@ -1,10 +1,8 @@
 Rétro iRacing
-Accueil
 Mes courses
 Une course
 La semaine
 Mes moments
-Progression
 Analyses
 Réglages
 Mes courses
@@ -47,7 +45,7 @@ Gonçalo Ferreira Costa
 Luka Novak
 −1
 +1
-0:13
+0:14
 /
 12:27
 Moments forts

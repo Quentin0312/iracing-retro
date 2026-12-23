@@ -3,7 +3,7 @@
 // vidéos doivent rester cohérentes entre elles. L'analyse de chaque nuit se règle dans Analyses.
 // Un réglage s'applique dès qu'on le change, sans bouton Enregistrer.
 import { useState } from 'react';
-import { Button, Card, ConfirmDialog, DataTable, EmptyState, Grid, Inline, PageHeader, ProgressBar, Select, Stack } from '@/components';
+import { Button, Card, ConfirmDialog, DataTable, EmptyState, OfflineState, Grid, Inline, PageHeader, ProgressBar, Select, Stack } from '@/components';
 import { isResetAnswer, RESET_QUESTION } from '@/lib/analyses';
 import { postAction, useSettings, type ActionPath } from '@/lib/api';
 import { nativeChooser } from '@/lib/choosePath';
@@ -44,7 +44,7 @@ export function SettingsPage() {
         {resource.status === 'loading' ? (
           <EmptyState title="Chargement des réglages…" />
         ) : resource.kind === 'offline' ? (
-          <EmptyState title="L’appli ne trouve pas ses données.">Ferme l’appli et relance-la.</EmptyState>
+          <OfflineState />
         ) : (
           <EmptyState title="Les réglages ne se lisent pas.">{resource.message}</EmptyState>
         )}

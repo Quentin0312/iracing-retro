@@ -47,12 +47,12 @@ export function exclusionReason(lap: RaceLap, moments: readonly RaceMoment[]): s
   if (lap.clean) return null;
   if (lap.n === 1) return 'départ';
   if (lap.pit) return 'arrêt au stand';
-  // Le jugement est celui d'iRacing, tel qu'events.json le donne : ma faute du tour, nommée comme sur la
+  // Le jugement est celui d'events.json (iRacing, à défaut le replay) : ma faute du tour, nommée comme sur la
   // frise (un incident l'emporte sur la sortie de piste notée dans le même tour), sinon la sortie de piste.
   const inLap = mainMistake(lap, moments);
   if (inLap) return momentLabel({ ...inLap, opponent: null }).toLowerCase();
   if (lap.off_track) return 'sortie de piste';
-  return lap.time_s == null ? 'tour non chronométré' : 'incident noté par iRacing';
+  return lap.time_s == null ? 'tour non chronométré' : 'incident';
 }
 
 /**

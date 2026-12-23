@@ -13,6 +13,7 @@ import {
   playlistDuration,
   playlistTime,
   segmentFor,
+  sessionTime,
   skipInRanges,
   type TimeRange,
   type VideoSegment,
@@ -205,7 +206,7 @@ export function usePlayback({
     const video = videoRef.current;
     // Un saut en attente : la vidéo montre encore l'instant d'avant, on n'en tire rien.
     if (!video || !segment || video.paused || pending.current !== null) return;
-    const t = segment.videoStart + video.currentTime;
+    const t = sessionTime(segment, video.currentTime);
     if (only && only.length > 0 && !inRanges(only, t)) {
       const next = nextRange(only, t) ?? (loop ? only[0] : null);
       if (next) goTo(next.from, true);
@@ -395,7 +396,7 @@ export function usePlayback({
       },
       onSeeked: () => {
         const video = videoRef.current;
-        if (video && segment && video.paused && pending.current === null) report(segment.videoStart + video.currentTime);
+        if (video && segment && video.paused && pending.current === null) report(sessionTime(segment, video.currentTime));
       },
       onTimeUpdate: follow,
       // Le fichier s'arrête avant la fin prévue du morceau : on enchaîne quand même.
