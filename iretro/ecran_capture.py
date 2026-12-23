@@ -25,6 +25,7 @@ il faut donc appliquer avant `open_replay` et restaurer après `fermer_iracing`.
 Une copie d'origine est gardée dans iRacingRetro/etat/ini-origine/ tant que la
 chaîne tourne. Si la chaîne est tuée ou le PC coupé, un gardien et une entrée RunOnce
 (iretro.filet) remettent les ini et retirent l'écran virtuel, une fois le simulateur fermé.
+Si l'ini d'origine place la fenêtre là où il n'y a plus d'écran, elle est ramenée sur l'écran principal.
 
 Usage :
   python -m iretro.ecran_capture             liste les écrans (diagnostic)
@@ -37,7 +38,6 @@ import argparse
 import ctypes
 import json
 import os
-import shutil
 import sys
 import time
 from contextlib import contextmanager
@@ -47,7 +47,8 @@ from pathlib import Path
 from .common import DATA_DIR
 from .config import config
 from .filet import lancer_gardien, pid_vivant, reparer_runonce, runonce
-from .ini_iracing import modifier_ini  # noqa: F401 (utilisé ici et par les tests)
+from .formats import write_bytes_atomic
+from .ini_iracing import lire_section, modifier_ini  # noqa: F401 (utilisé ici et par les tests)
 
 IRACING_DOCS = config().dossiers.iracing
 RENDERER_INI = "rendererDX11Monitor.ini"
@@ -114,6 +115,29 @@ def reglages(ecran: Ecran | None, images_par_s: int = IMAGES_PAR_S) -> dict[str,
         }),
         APP_INI: ("Video", video),
     }
+
+
+BORDURE = (16, 39)           # cadre et barre de titre d'une fenêtre de Windows : la taille notée est sans eux
+
+
+def fenetre_ramenee(texte: str, ecrans: list[Ecran]) -> str:
+    """L'ini d'affichage, fenêtre ramenée sur l'écran principal si sa position n'est sur aucun de ces écrans
+    (elle s'ouvrirait hors de vue). Une position visible, ou illisible, ne change rien."""
+    principal = next((e for e in ecrans if e.principal), None)
+    section = lire_section(texte, "Display")
+    try:
+        x, y, largeur, hauteur = (int(section[k]) for k in
+                                  ("windowedXPos", "windowedYPos", "windowedWidth", "windowedHeight"))
+    except (KeyError, ValueError):
+        return texte
+    visible = any(x < e.x + e.largeur and e.x < x + largeur and y < e.y + e.hauteur and e.y < y + hauteur
+                  for e in ecrans)
+    if principal is None or visible:
+        return texte
+    return modifier_ini(texte, "Display", {
+        "border": "1", "windowedXPos": str(principal.x), "windowedYPos": str(principal.y),
+        "windowedWidth": str(principal.largeur - BORDURE[0]),
+        "windowedHeight": str(principal.hauteur - BORDURE[1])})
 
 
 # ---------- écrans (Windows) ----------
@@ -390,7 +414,7 @@ def restaurer(dossier_iracing: Path = IRACING_DOCS, say=print) -> bool:
         ini, reste = False, True
     if note is None:
         return ini
-    if retirer_ecran(say) and not reste:
+    if retirer_ecran(say) and not reste and ramener_fenetre(dossier_iracing, say):
         _note().unlink(missing_ok=True)
         _runonce(False)
     else:
@@ -417,10 +441,31 @@ def _remettre_ini(dossier_iracing: Path, say=print) -> bool:
     if not copies:
         return False
     for c in copies:
-        shutil.copy2(c, dossier_iracing / c.name)
+        write_bytes_atomic(dossier_iracing / c.name, c.read_bytes())
     for c in copies:
         c.unlink(missing_ok=True)
     say("Réglages d'affichage et de capture d'iRacing remis comme avant.")
+    return True
+
+
+def ramener_fenetre(dossier_iracing: Path = IRACING_DOCS, say=print) -> bool:
+    """Écran virtuel retiré : iRacing lancé sur le moniteur ne doit pas s'ouvrir là où il était. Répare une
+    position restée d'avant (l'ini d'origine la portait déjà), après une copie dans etat/ini-avant-reparation/.
+    False si l'ini n'a pas pu être écrit : à réessayer."""
+    ini = dossier_iracing / RENDERER_INI
+    try:
+        origine = ini.read_bytes()
+        texte = origine.decode("utf-8", errors="surrogateescape")
+        nouveau = fenetre_ramenee(texte, [e for e in lister_ecrans() if not e.virtuel])
+        if nouveau != texte:
+            write_bytes_atomic(DATA_DIR / "etat" / "ini-avant-reparation" / RENDERER_INI, origine)
+            write_bytes_atomic(ini, nouveau.encode("utf-8", errors="surrogateescape"))
+            say("La fenêtre d'iRacing s'ouvrait hors de l'écran : ramenée sur l'écran principal.")
+    except FileNotFoundError:
+        return True
+    except OSError as e:
+        say(f"Position de la fenêtre d'iRacing pas encore réparée ({e}) : nouvel essai plus tard.")
+        return False
     return True
 
 
@@ -444,7 +489,7 @@ def appliquer(ecran: Ecran | None, dossier_iracing: Path = IRACING_DOCS, say=pri
     sauv = _sauvegarde_dir()
     sauv.mkdir(parents=True, exist_ok=True)
     for p in fichiers.values():
-        shutil.copy2(p, sauv / p.name)
+        write_bytes_atomic(sauv / p.name, p.read_bytes())     # PC coupé ici : jamais de copie tronquée
     for nom, nouveau in nouveaux.items():
         fichiers[nom].write_bytes(nouveau.encode("utf-8", errors="surrogateescape"))
     if ecran is None:
@@ -520,7 +565,7 @@ def main(argv=None) -> int:
             print("Un filmage est en cours, ou iRacing est ouvert : l'écran virtuel lui sert.")
             return 1
         restaurer()
-        return 0 if retirer_ecran() else 1
+        return 0 if retirer_ecran() and ramener_fenetre() else 1
     ecrans = lister_ecrans()
     for e in ecrans:
         print(f"{e.nom or '?'} : {e.largeur}x{e.hauteur} en {e.x},{e.y}"
