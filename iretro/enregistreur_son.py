@@ -25,7 +25,7 @@ import wave
 from dataclasses import dataclass
 from pathlib import Path
 
-from .config import config
+from .ffmpeg import chemin_ffmpeg, ffprobe_voisin
 
 TAUX = 48000
 BLOC = 480  # 10 ms
@@ -120,10 +120,6 @@ class Enregistreur:
 RETARD_CAPTURE_S = float(os.environ.get("IRETRO_RETARD_CAPTURE_MS", "0")) / 1000
 
 
-def _ffmpeg() -> str:
-    return config().outils.ffmpeg or "ffmpeg"
-
-
 # Délais maximum des outils lancés après la capture : jamais d'attente sans fin (un ffmpeg bloqué
 # ferait tourner l'étape à vide jusqu'à l'arrêt net du lot). ffprobe lit l'en-tête : quelques
 # secondes, même sur un disque chargé ; remettre le son recopie toute la vidéo (17 Go pour une
@@ -139,7 +135,7 @@ class DureeInconnue(RuntimeError):
 def duree_video(video: Path) -> float | None:
     """Durée de la vidéo en secondes ; None si elle est illisible. DureeInconnue si ffprobe ne
     répond pas dans le délai : on ne sait pas, ce n'est pas « illisible »."""
-    probe = Path(_ffmpeg()).with_name(Path(_ffmpeg()).name.replace("ffmpeg", "ffprobe"))
+    probe = ffprobe_voisin(chemin_ffmpeg())
     try:
         r = subprocess.run([str(probe) if probe.exists() else "ffprobe", "-v", "error", "-show_entries",
                             "format=duration", "-of", "csv=p=0", str(video)], capture_output=True, text=True,
@@ -162,7 +158,7 @@ def remettre_son(video: Path, prise: Prise, t_ordre: float, retard_s: float | No
     entree = ["-ss", f"{decal:.3f}"] if decal >= 0 else ["-itsoffset", f"{-decal:.3f}"]
     tmp = video.with_name(video.stem + ".son-tmp" + video.suffix)
     try:
-        r = subprocess.run([_ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(video),
+        r = subprocess.run([chemin_ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(video),
                             *entree, "-i", str(prise.wav), "-map", "0:v:0", "-map", "1:a:0",
                             # apad + shortest : le son est complété par du silence, la vidéo garde
                             # toute sa longueur même si l'enregistrement s'arrête avant elle.
@@ -249,7 +245,7 @@ def _calibrer(n: int = 4, duree_s: float = 10.0) -> None:
     ir = connect(timeout_s=10)
     if ir is None:
         raise SystemExit("iRacing ne répond pas : ouvrir un replay d'abord.")
-    ff = _ffmpeg()
+    ff = chemin_ffmpeg()
     diag = data_dir("diagnostics")
     # En course, voiture en mouvement : en début de replay (essais, voiture au garage)
     # iRacing ignore les caméras sur ma voiture et reste en vue Scenic.
