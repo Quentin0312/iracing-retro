@@ -23,11 +23,12 @@ interface TestRace {
   videos: { summary: object[]; full: object[]; highlights: { start_s: number; end_s: number }[] };
   map: { sectors: number[] };
   weather: { wind_from_deg: number };
-  laps: { n: number; time_s: number | null; pit: boolean; clean: boolean }[];
+  moments: { id: string; kind: string; part_of: string | null; counted: boolean | null; lap: number | null; peak_s: number }[];
+  laps: { n: number; time_s: number | null; pit: boolean; clean: boolean; sectors_s: number[]; best_sectors: boolean[] }[];
   winner: { laps: { n: number; time_s: number | null; pressed: boolean }[] };
 }
 
-async function openRace(page: Page, options: { video?: boolean; full?: boolean | 'from-start'; passages?: Passage[]; highlights?: [number, number][]; windFromDeg?: number; sectors?: number[]; winnerPressed?: boolean; pitLap?: number } = {}): Promise<void> {
+async function openRace(page: Page, options: { video?: boolean; full?: boolean | 'from-start'; passages?: Passage[]; highlights?: [number, number][]; windFromDeg?: number; sectors?: number[]; winnerPressed?: boolean; pitLap?: number; busyLap?: boolean } = {}): Promise<void> {
   await page.route('**/api/races', (route) => route.fulfill({ contentType: 'application/json', body: read('races.json') }));
   await page.route('**/api/races/*', (route) => {
     const race = JSON.parse(read('race.json').toString()) as TestRace;
@@ -35,6 +36,12 @@ async function openRace(page: Page, options: { video?: boolean; full?: boolean |
     if (options.windFromDeg !== undefined) race.weather.wind_from_deg = options.windFromDeg;
     if (options.sectors) race.map.sectors = options.sectors;
     if (options.winnerPressed) race.winner.laps = race.winner.laps.map((lap) => ({ ...lap, time_s: lap.n === 3 ? 100 : lap.time_s, pressed: true })); // le tour 3 au ras de l'axe
+    if (options.busyLap) {
+      // Un tour de bagarre : douze places gagnées et perdues dans le tour 3, sur un circuit à sept secteurs.
+      const pass = race.moments.find((m) => m.kind === 'overtaken');
+      race.moments.push(...Array.from({ length: 12 }, (_, i) => ({ ...pass, id: `b${i}`, kind: i % 2 ? 'overtake' : 'overtaken', tags: [], part_of: null, counted: true, lap: 3, peak_s: 265 + 8 * i }) as TestRace['moments'][number]));
+      race.laps = race.laps.map((lap) => ({ ...lap, sectors_s: [15.24, 13.972, 18.703, 13.278, 20.676, 13.342, 13.458], best_sectors: Array.from({ length: 7 }, () => false) }));
+    }
     if (options.pitLap) race.laps = race.laps.map((lap) => (lap.n === options.pitLap ? { ...lap, time_s: 231.195, pit: true, clean: false } : lap));
     if (!options.video) race.videos.summary = [];
     // Passages du résumé choisis par le test ; chaque fichier est le clip de test, posé à 370 s de session.
@@ -177,6 +184,14 @@ test('le tableau des tours s’ouvre au clic ; un clic sur un tour le lance', as
   await expect(page.locator('[data-video-player]')).toContainText('Tour 4 / 7');
   // Le tour entier, pas seulement ses moments forts.
   await expect(page.getByRole('button', { name: 'Moments forts' })).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('un tour de bagarre élargit le tableau des tours : aucun moment n’est coupé', async ({ page }) => {
+  await openRace(page, { busyLap: true });
+  await page.getByRole('button', { name: /^\d+ tours$/ }).click();
+  const row = page.getByRole('dialog', { name: 'Mes tours' }).getByRole('row').nth(3);
+  await expect(row.getByRole('img')).toHaveCount(12);
+  expect(await layoutProblems(page)).toEqual([]);
 });
 
 test('le bas de page : régularité, virages face aux pilotes de mon niveau, chrono face au vainqueur', async ({ page }) => {

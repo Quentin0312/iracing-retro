@@ -100,6 +100,13 @@ export async function layoutProblems(page: Page): Promise<string[]> {
         problems.push(`texte coupé : ${describe(element)}`);
       }
     }
+    // Un tableau plus large que son cadre est coupé à droite, même s'il se fait défiler : rien ne le dit à l'œil.
+    for (const table of document.querySelectorAll('table')) {
+      const frame = table.parentElement;
+      if (frame && !hidden(table) && frame.scrollWidth > frame.clientWidth + 1) {
+        problems.push(`tableau coupé à droite (${frame.scrollWidth} px pour ${frame.clientWidth} px) : ${describe(table)}`);
+      }
+    }
     // Une information ne s'affiche pas en phrase : une valeur et son unité ne se lisent pas au milieu de mots
     // (« Vent annoncé 18 km/h du nord-ouest », refusé le 22/12). Icône, valeur, unité ; le reste au survol.
     const valueWithUnit = /[+\-\u2212]?\d+(?:[.,]\d+)?\s?(?:km\/h|m\/s|°C|°|%|km|Go|s)(?![A-Za-zÀ-ÿ])/g;
