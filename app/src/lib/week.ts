@@ -5,11 +5,12 @@ import { formatPercent, formatTemperature, gapToneFrom } from '@/lib/format';
 import type { FilterOption } from '@/components';
 import type { WeekListDoc, WeekViewDoc } from '@/formats/generated';
 import type { SemaineDoc } from '@/formats/generated';
-import type { Tone } from '@/design/tones';
+import type { MarkTone, Tone } from '@/design/tones';
 import { formatDateTime } from '@/lib/format';
 import { SAME_GAP_S } from '@/lib/raceLaps';
 import { seasonWeekDate, seasonWeekLabel } from '@/lib/seasonWeek';
 import type { VideoSegment } from '@/lib/player/playlist';
+import { trackLabel } from '@/lib/moments';
 import { mistakeLabel, momentLabel, placesLost } from '@/lib/race';
 
 export type WeekCorner = NonNullable<NonNullable<SemaineDoc['carte']>['virages']>[number];
@@ -163,6 +164,19 @@ export function overtakeTitle(
   return withLap(momentLabel({ ...facts, kind }), o.tour);
 }
 
+/**
+ * Son repère sur la carte, comme dans Une course : une esquive sans place gagnée au bout du compte (P10 à P11)
+ * n'est pas un triangle vert, c'est le losange gris d'un moment rare.
+ */
+export function overtakeMark(o: Pick<WeekOvertake, 'gagne' | 'position_avant' | 'position_apres' | 'avoided_incident'>): {
+  shape: 'up' | 'down' | 'diamond';
+  tone: MarkTone;
+} {
+  if (!o.gagne) return { shape: 'down', tone: 'loss' };
+  const noPlace = o.avoided_incident && o.position_avant != null && o.position_apres != null && o.position_apres >= o.position_avant;
+  return noPlace ? { shape: 'diamond', tone: 'muted' } : { shape: 'up', tone: 'gain' };
+}
+
 type RaceWeather = NonNullable<WeekViewDoc['weather'][string]>;
 
 const STRONG_WIND_KMH = 40; // à partir de là, la flèche ne grandit plus
@@ -188,7 +202,7 @@ export function weatherRows(weathers: readonly { x: number; weather: RaceWeather
 export type WeekItem = WeekListDoc['weeks'][number];
 
 /** « Saison 1, semaine 1 » ; une semaine sans date connue garde le nom de son circuit. */
-export const weekLabel = ({ season_week: week, track }: WeekItem): string => (week ? seasonWeekLabel(week) : (track ?? 'Circuit'));
+export const weekLabel = ({ season_week: week, track }: WeekItem): string => (week ? seasonWeekLabel(week) : (trackLabel(track) ?? 'Circuit'));
 
 /**
  * Le choix de la semaine : en gris, le circuit (et la voiture si le même circuit revient dans la semaine) et le premier jour.
@@ -201,7 +215,7 @@ export function weekChoices(weeks: readonly WeekItem[]): FilterOption[] {
     return {
       id: w.key,
       label: weekLabel(w),
-      detail: [w.season_week ? w.track : null, alike.length > 0 ? w.car : null, sameCar && w.to ? formatDateTime(w.to) : w.season_week ? seasonWeekDate(w.season_week) : null].filter(Boolean).join(' · '),
+      detail: [w.season_week ? trackLabel(w.track) : null, alike.length > 0 ? w.car : null, sameCar && w.to ? formatDateTime(w.to) : w.season_week ? seasonWeekDate(w.season_week) : null].filter(Boolean).join(' · '),
     };
   });
 }

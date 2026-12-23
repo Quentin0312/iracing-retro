@@ -14,19 +14,19 @@ const read = (name: string) => readFileSync(path.join(fixtures, name));
 interface WeekMontage {
   weather?: unknown;
   week: {
+    depassements: { liste: { gagne: boolean; avoided_incident?: boolean; position_avant: number | null; position_apres: number | null }[] };
     evolution: { courses: { meilleur_tour_s: number | null; tour_moyen_s: number | null }[] };
     montage: { moments: { ordre: number; video: { fichier: string; debut_video_s: number; fin_video_s: number } }[] };
   };
 }
 
-async function openWeek(page: Page, { montage, lead = 5, noLapTime = false }: { montage?: { file: string; from: number; to: number }[]; lead?: number; noLapTime?: boolean } = {}): Promise<void> {
+async function openWeek(page: Page, { montage, lead = 5, edit }: { montage?: { file: string; from: number; to: number }[]; lead?: number; edit?: (week: WeekMontage['week']) => void } = {}): Promise<void> {
   await page.route('**/api/settings', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ values: { video_lead_s: lead } }) }));
   await page.route('**/api/weeks', (route) => route.fulfill({ contentType: 'application/json', body: read('weeks.json') }));
   await page.route('**/api/weeks/*', (route) => {
     const week = JSON.parse(read('week.json').toString()) as WeekMontage;
     week.weather = JSON.parse(read('week-weather.json').toString()) as unknown;
-    const first = week.week.evolution.courses[0];
-    if (noLapTime && first) Object.assign(first, { meilleur_tour_s: null, tour_moyen_s: null });
+    edit?.(week.week);
     if (montage) {
       week.week.montage.moments = montage.flatMap(({ file, from, to }, i) => {
         const moment = week.week.montage.moments[i];
@@ -38,7 +38,7 @@ async function openWeek(page: Page, { montage, lead = 5, noLapTime = false }: { 
   await page.route('**/media/**', (route) => fulfillVideo(route, read('clip.webm')));
   await page.goto('/#/semaine');
   await page.evaluate(() => document.fonts.ready);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Oulton Park Circuit · Ray Formula 1600');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Oulton Park · Ray Formula 1600');
   await expect(page.getByRole('img', { name: /^Carte du circuit/ })).toBeVisible();
 }
 
@@ -61,7 +61,7 @@ test('la semaine en chiffres, avec sa saison et sa semaine', async ({ page }) =>
 });
 
 test('une course sans chrono garde sa colonne, avec sa météo', async ({ page }) => {
-  await openWeek(page, { noLapTime: true });
+  await openWeek(page, { edit: (week) => Object.assign(week.evolution.courses[0] ?? {}, { meilleur_tour_s: null, tour_moyen_s: null }) });
   const row = page.getByRole('table', { name: 'Mes chronos, course par course' }).getByRole('row').nth(1);
   await expect(row).toContainText('19°');
   expect(await layoutProblems(page)).toEqual([]);
@@ -70,6 +70,29 @@ test('une course sans chrono garde sa colonne, avec sa météo', async ({ page }
   const value = await page.getByRole('img', { name: /^Mes chronos/ }).getByText('19°', { exact: true }).first().boundingBox();
   expect(chart && icons && value).toBeTruthy();
   expect(value?.x ?? 0).toBeGreaterThan((icons?.x ?? 0) + (icons?.width ?? 0));
+});
+
+test('meilleur tour et tour moyen presque égaux : les deux points et les deux valeurs se voient', async ({ page }) => {
+  await openWeek(page, { edit: (week) => Object.assign(week.evolution.courses.at(-1) ?? {}, { meilleur_tour_s: 105.349, tour_moyen_s: 105.349 }) });
+  const chart = page.getByRole('figure', { name: 'Mes chronos, course par course' });
+  const apart = async (items: ReturnType<typeof chart.locator>) => {
+    const boxes = await items.evaluateAll((all) => all.map((item) => item.getBoundingClientRect().toJSON() as { x: number; y: number; width: number; height: number }));
+    const [a, b] = boxes.sort((m, n) => m.x + m.width / 2 - n.x - n.width / 2).slice(-2);
+    return a && b ? Math.max(Math.abs(a.x - b.x) - (a.width + b.width) / 2, Math.abs(a.y - b.y) - (a.height + b.height) / 2) : -1;
+  };
+  expect(await apart(chart.locator('[class*="_point_"]'))).toBeGreaterThanOrEqual(0);
+  expect(await apart(chart.locator('[class*="_pointValue_"]').filter({ hasText: '1:45.35' }))).toBeGreaterThanOrEqual(0);
+});
+
+test('la légende de la carte montre ce qui s’y voit, rien d’autre', async ({ page }) => {
+  await openWeek(page);
+  const legend = page.getByRole('list', { name: 'Légende de la carte' });
+  await expect(legend).toBeVisible();
+  await expect(legend.getByText('incident évité')).toHaveCount(0);
+  await page.unrouteAll();
+  await openWeek(page, { edit: (week) => Object.assign(week.depassements.liste.find((o) => o.avoided_incident) ?? {}, { position_avant: 10, position_apres: 11 }) });
+  await page.reload();
+  await expect(legend.getByText('incident évité')).toBeVisible();
 });
 
 test('les barres de mes passages se comparent malgré un tête-à-queue', async ({ page }) => {
@@ -85,7 +108,7 @@ test('le choix de la semaine dit la saison, la semaine et le circuit, sans croix
   await expect(page.getByRole('button', { name: /^Enlever le filtre/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Semaine : Saison 1, semaine 1' }).click();
   const list = page.getByRole('group', { name: 'Semaine' });
-  await expect(list.getByRole('button')).toHaveText(['Saison 1, semaine 1Oulton Park Circuit · 15 décembre 2026', 'Saison 1, semaine 1Red Bull Ring · 15 décembre 2026']);
+  await expect(list.getByRole('button')).toHaveText(['Saison 1, semaine 1Oulton Park · 15 décembre 2026', 'Saison 1, semaine 1Red Bull Ring · 15 décembre 2026']);
   await expectCapture(page, 'la-semaine-choix.png', test.info());
   await list.getByRole('button').nth(1).click();
   await expect(page).toHaveURL(/6680-0_444-160/);
@@ -126,7 +149,7 @@ test('au retour sur l’appli, un serveur muet ou une semaine plus récente ne f
   await answers;
   await expect(page.locator('[popover][aria-label="Semaine"] button')).toHaveCount(list.weeks.length + 1);
   await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Oulton Park Circuit · Ray Formula 1600');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Oulton Park · Ray Formula 1600');
 });
 
 test('les virages arrivés après une analyse choisissent d’eux-mêmes le plus lent', async ({ page }) => {

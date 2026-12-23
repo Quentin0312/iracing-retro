@@ -37,6 +37,7 @@ import {
 } from '@/lib/format';
 import { seasonWeekDate } from '@/lib/seasonWeek';
 import type { VideoSegment } from '@/lib/player/playlist';
+import { trackLabel } from '@/lib/moments';
 import { MISTAKE_LEGEND_LABEL } from '@/lib/race';
 import { categoryName } from '@/lib/races';
 import {
@@ -44,6 +45,7 @@ import {
   cornerTone,
   momentSegment,
   momentTitle,
+  overtakeMark,
   overtakeTitle,
   passageLabel,
   passagesOf,
@@ -60,15 +62,13 @@ import {
   type WeekVideo,
 } from '@/lib/week';
 
-const MAP_LEGEND: readonly LegendItem[] = [
-  { label: 'virage plus rapide que mon niveau', marker: 'circle', tone: 'gain' },
-  { label: 'plus lent', marker: 'circle', tone: 'loss' },
-  { label: 'pareil', marker: 'circle', tone: 'muted' },
+const CORNER_LEGEND: LegendItem = { label: 'écart à mon niveau', marker: 'corner', tone: 'muted' };
+const MARK_LEGEND: readonly (LegendItem & Pick<TrackMapMark, 'tone'>)[] = [
   { label: 'je dépasse', marker: 'up', tone: 'gain' },
   { label: 'je suis dépassé', marker: 'down', tone: 'loss' },
   { label: MISTAKE_LEGEND_LABEL, marker: 'diamond', tone: 'incident' },
+  { label: 'incident évité', marker: 'diamond', tone: 'muted' },
 ];
-
 
 /** Une vidéo à ouvrir par-dessus la page. */
 interface Playing {
@@ -162,7 +162,7 @@ function WeekContent({
   });
   const volume = volumeOf(doc);
   const info = doc.semaine;
-  const track = info.circuit?.nom_affiche ?? 'Circuit';
+  const track = trackLabel(info.circuit?.nom_affiche) ?? 'Circuit';
   const car = info.voiture?.nom ?? '';
   const category = categoryName(info);
 
@@ -200,8 +200,7 @@ function WeekContent({
         id: o.id,
         x: o.carte.x,
         y: o.carte.y,
-        shape: o.gagne ? 'up' : 'down',
-        tone: o.gagne ? 'gain' : 'loss',
+        ...overtakeMark(o),
         description: [title, when(o.date)].filter(Boolean).join(', '),
         ...(video ? { onSelect: () => open(title, video, when(o.date)) } : {}),
       };
@@ -220,6 +219,9 @@ function WeekContent({
       };
     }),
   ];
+
+  // Seulement ce qu'on voit sur la carte cette semaine.
+  const mapLegend = [...(mapCorners.length > 0 ? [CORNER_LEGEND] : []), ...MARK_LEGEND.filter((item) => marks.some((mark) => mark.shape === item.marker && mark.tone === item.tone))];
 
   const selected = corners.find((c) => c.id === corner) ?? null;
   const passages = corner ? passagesOf(doc, corner) : [];
@@ -284,7 +286,7 @@ function WeekContent({
         <Card
           title="Ma semaine sur le circuit"
           info="Zones : mon écart par passage dans chaque virage face aux pilotes de mon niveau (tours propres). Repères : mes dépassements, ceux que je subis et mes erreurs, là où ils ont eu lieu ; un pilote qui me passe pendant mon erreur compte dans l’erreur. Cachés : les sorties de piste sans perte, les voitures en difficulté que je double, sauf si j’évite leur incident. Un clic sur un repère ouvre la vidéo, sur un virage mes passages."
-          action={<Legend items={MAP_LEGEND} label="Légende de la carte" />}
+          action={<Legend items={mapLegend} label="Légende de la carte" />}
         >
           {view.map ? (
             <TrackMap points={view.map.points} corners={mapCorners} marks={marks} size="large" label="Carte du circuit : mes virages face aux pilotes de mon niveau, mes dépassements et mes erreurs de la semaine" />

@@ -17,6 +17,7 @@ from __future__ import annotations
 import statistics
 import time
 
+from .. import weather
 from ..circuit import position_on_map
 from ..perf.progression import progression as progression_courses
 from ..perf.analyse import point_threshold, version_outil
@@ -277,7 +278,7 @@ def evolution(courses: list[CourseSemaine]) -> dict:
     for c in courses:
         best_n = (_ma_voiture(c.manifeste).get("resume") or {}).get("meilleur_tour_n")
         m, a = c.manifeste, (c.analyse or {}).get("resume") or {}
-        r, cond, plateau = m.get("resultat") or {}, m.get("conditions") or {}, m.get("plateau") or {}
+        r, meteo, plateau = m.get("resultat") or {}, weather.of_course(m) or {}, m.get("plateau") or {}
         moi = _ma_voiture(m)
         autres = [v.get("incidents") for v in m.get("voitures") or [] if v is not moi]
         reg, moy = r.get("regularite_s"), r.get("tour_moyen_s")
@@ -294,8 +295,7 @@ def evolution(courses: list[CourseSemaine]) -> dict:
             "contexte": {
                 "meilleur_tour_course_s": r.get("meilleur_tour_course_s"), "partants": plateau.get("partants"),
                 "sof_estime": plateau.get("sof_estime"),
-                "piste_c": cond.get("piste_moyenne_c") if cond.get("piste_moyenne_c") is not None else cond.get("piste_c"),
-                "air_c": cond.get("air_moyen_c") if cond.get("air_moyen_c") is not None else cond.get("air_c"),
+                "piste_c": meteo.get("track_c"), "air_c": meteo.get("air_c"),
                 "mes_incidents": r.get("incidents"),
                 "incidents_autres": sum(x for x in autres if x is not None) if any(x is not None for x in autres) else None,
             },

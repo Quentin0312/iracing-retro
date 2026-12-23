@@ -179,6 +179,7 @@ function MarkShape({ mark, cx, cy }: { mark: ChartMark; cx: number; cy: number }
   }
 }
 const POINT_RADIUS = 4;
+const POINT_ROOM = 2 * POINT_RADIUS + 3; // en dessous, deux points se cachent l'un l'autre
 /** La série de comparaison écarte un peu plus ses bandes : deux courbes proches ne les confondent pas. */
 const bandOffset = (tone: SeriesTone) => (tone === 'reference' ? BAND_OFFSET + 5 : BAND_OFFSET);
 const Y_TICK_CHAR_WIDTH = 7.4; // chasse fixe en --font-size-sm
@@ -375,6 +376,14 @@ export function Chart({
   };
   const isOn = (p: ChartPoint) => marks.some((m) => (m.place ?? 'on') === 'on' && m.x === p.x && m.y === p.y);
 
+  // Valeurs écrites sur les points : deux points de la même abscisse qui se toucheraient se posent
+  // côte à côte, les deux se voient.
+  const sideBySide = (id: string, p: ChartPoint) => {
+    if (!showValues) return 0;
+    const near = visible.filter((o) => o.points.some((q) => q.x === p.x && Math.abs(py(q.y) - py(p.y)) < POINT_ROOM));
+    return near.length > 1 ? (near.findIndex((o) => o.id === id) - (near.length - 1) / 2) * POINT_ROOM : 0;
+  };
+
   const drawn: ReactElement[] = [];
   for (const item of visible) {
     drawn.push(
@@ -386,13 +395,13 @@ export function Chart({
           </g>
         ))}
         {item.points.length > 1 && (
-          <polyline className={styles.line} points={item.points.map((p) => `${px(p.x)},${py(p.y)}`).join(' ')} />
+          <polyline className={styles.line} points={item.points.map((p) => `${px(p.x) + sideBySide(item.id, p)},${py(p.y)}`).join(' ')} />
         )}
         {item.points.filter((p) => !isOn(p)).map((p) => (
           <Marker
             key={p.x}
             shape={SHAPES[item.tone]}
-            cx={px(p.x)}
+            cx={px(p.x) + sideBySide(item.id, p)}
             cy={py(p.y)}
             r={p.x === activeX ? POINT_RADIUS + 2 : POINT_RADIUS}
             className={styles.point}
@@ -405,8 +414,9 @@ export function Chart({
   const valueEls = showValues
     ? visible.flatMap((item) =>
         item.points.map((p) => {
-          const others = visible.filter((o) => o.id !== item.id).flatMap((o) => o.points.filter((q) => q.x === p.x));
-          const above = others.every((q) => q.y <= p.y);
+          // À égalité, la première série écrit la sienne au-dessus : jamais deux valeurs l'une sur l'autre.
+          const rank = visible.indexOf(item);
+          const above = visible.every((o, i) => i === rank || o.points.every((q) => q.x !== p.x || q.y < p.y || (q.y === p.y && i > rank)));
           return (
             <text key={`${item.id}:${p.x}`} className={styles.pointValue} data-tone={item.tone} x={px(p.x)} y={py(p.y) + (above ? -(POINT_RADIUS + 6) : POINT_RADIUS + 14)} textAnchor="middle">
               {(y.formatPoint ?? y.format)(p.y)}

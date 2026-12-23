@@ -76,6 +76,12 @@ def test_un_passage_par_les_stands_ne_compte_pas():
     assert [p["tour"] for p in calculs.passages_par_virage([race], {"c1"}, [{"id": "V1"}])["V1"]] == [2]
 
 
+def test_la_piste_annoncee_ne_remplace_pas_celle_de_la_course():
+    course = {"conditions": {"piste_c": 33.0, "air_c": 18.0}}   # aucune moyenne mesurée
+    context = calculs.evolution([donnees.CourseSemaine("c1", None, course, None, None)])["courses"][0]["contexte"]
+    assert (context["piste_c"], context["air_c"]) == (None, 18.0)
+
+
 def test_moi_face_aux_autres(sem):
     _, doc = sem
     c = doc["comparaison"]
