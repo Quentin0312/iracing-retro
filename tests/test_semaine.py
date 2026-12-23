@@ -11,7 +11,11 @@ import pytest
 
 from iretro import perf, semaine
 from iretro.perf import analyse, progression
-from iretro.semaine import calculs, donnees, synthetique
+from iretro.semaine import donnees, moments, synthetique
+from iretro.semaine.evenements import mes_erreurs, zones_de_depassement
+from iretro.semaine.evolution import evolution
+from iretro.semaine.valeurs import ma_voiture
+from iretro.semaine.virages import passages_par_virage
 from iretro.semaine.__main__ import main as semaine_main
 
 CLE = synthetique.CLE
@@ -73,12 +77,12 @@ def test_un_passage_par_les_stands_ne_compte_pas():
         return {"id": f"V1-T{lap}", "virage": "V1", "tour": lap, "temps_s": seconds, "propre": not pit, "stand": pit}
 
     race = donnees.CourseSemaine("c1", None, {}, {"passages": [passage(2, 5.2, False), passage(3, 149.6, True)]}, None)
-    assert [p["tour"] for p in calculs.passages_par_virage([race], {"c1"}, [{"id": "V1"}])["V1"]] == [2]
+    assert [p["tour"] for p in passages_par_virage([race], {"c1"}, [{"id": "V1"}])["V1"]] == [2]
 
 
 def test_la_piste_annoncee_ne_remplace_pas_celle_de_la_course():
     course = {"conditions": {"piste_c": 33.0, "air_c": 18.0}}   # aucune moyenne mesurée
-    context = calculs.evolution([donnees.CourseSemaine("c1", None, course, None, None)])["courses"][0]["contexte"]
+    context = evolution([donnees.CourseSemaine("c1", None, course, None, None)])["courses"][0]["contexte"]
     assert (context["piste_c"], context["air_c"]) == (None, 18.0)
 
 
@@ -147,17 +151,17 @@ def test_moment_de_la_semaine_a_note_egale():
         return {"id": id, "date": date, "type": "bataille", "score": 100, "tags": ["last_lap"], "duree_s": 25.0,
                 "full_duration_s": duree, **k}
     samedi, dimanche = m("a", "2026-12-19T17:12:04", 379.3), m("b", "2026-12-20T20:11:55", 398.3)
-    assert calculs.action_de_la_semaine([samedi, dimanche])["id"] == "b"
-    assert calculs.action_de_la_semaine([dimanche, samedi])["id"] == "b"
-    assert calculs.action_de_la_semaine([m("a", samedi["date"], 398.3), dimanche])["id"] == "b"
-    assert calculs.action_de_la_semaine([samedi, m("b", dimanche["date"], 398.3, score=99)])["id"] == "a"
+    assert moments.action_de_la_semaine([samedi, dimanche])["id"] == "b"
+    assert moments.action_de_la_semaine([dimanche, samedi])["id"] == "b"
+    assert moments.action_de_la_semaine([m("a", samedi["date"], 398.3), dimanche])["id"] == "b"
+    assert moments.action_de_la_semaine([samedi, m("b", dimanche["date"], 398.3, score=99)])["id"] == "a"
 
 
 def test_meilleur_tour_de_chaque_course(sem):
     """Chaque course dit quel tour est son meilleur, et où le revoir du début à la fin."""
     racine, doc = sem
     for e in doc["evolution"]["courses"]:
-        moi = calculs._ma_voiture(donnees.lire_course(racine / "courses" / e["course"]).manifeste)
+        moi = ma_voiture(donnees.lire_course(racine / "courses" / e["course"]).manifeste)
         tour = next(t for t in moi["tours"] if t["n"] == e["best_lap_n"])
         assert (tour.get("temps_officiel_s") or tour["temps_s"]) == pytest.approx(e["meilleur_tour_s"], abs=0.001)
         v = e["best_lap_videos"][0]
@@ -168,14 +172,14 @@ def test_montage_de_la_semaine(sem):
     _, doc = sem
     m = doc["montage"]
     ms = m["moments"]
-    assert ms and m["duree_s"] <= calculs.MONTAGE_MAX_S and len(ms) <= calculs.MONTAGE_MAX_MOMENTS
+    assert ms and m["duree_s"] <= moments.MONTAGE_MAX_S and len(ms) <= moments.MONTAGE_MAX_MOMENTS
     assert sum(x["action_de_la_semaine"] for x in ms) == 1
     assert sum(x["type"] == "depart" for x in ms) == 1
     for t in {x["type"] for x in ms}:
         assert sum(x["type"] == t for x in ms) <= 2
     assert [(x["date"], x["debut_s"]) for x in ms] == sorted((x["date"], x["debut_s"]) for x in ms)
     for x in ms:
-        assert x["video"] and x["duree_s"] <= calculs.MOMENT_LONG_S + 0.01
+        assert x["video"] and x["duree_s"] <= moments.MOMENT_LONG_S + 0.01
         assert x["video"]["fin_video_s"] - x["video"]["debut_video_s"] == pytest.approx(x["duree_s"], abs=0.002)
         # l'instant fort, d'où l'appli compte les secondes d'avant l'action
         assert x["video"]["peak_video_s"] - x["video"]["debut_video_s"] == pytest.approx(x["pic_s"] - x["debut_s"], abs=0.002)
@@ -331,7 +335,7 @@ def test_mes_fautes_et_depassements_lus_dans_events_json():
         ev(subi, caused_by="e4", counted=False), ev(propre)]}
     manifeste = {"date": "2026-12-19T17:40:18", "moments": [evite, esquive, cadeau, sortie, subi, propre, touche, pendant]}
     c = donnees.CourseSemaine(id="r", dossier=None, manifeste=manifeste, analyse=None, circuit=None, evenements=evenements)
-    zones = calculs.zones_de_depassement([c], set(), [])
+    zones = zones_de_depassement([c], set(), [])
     dep = {d["id"]: d for d in zones["liste"]}
     assert dep["r/e2"]["avoided_incident"] and dep["r/e2"]["part_of"] == "e1"
     assert not dep["r/e3"]["avoided_incident"] and dep["r/e3"]["counted"] is False and dep["r/e3"]["my_reaction"] == "none"
@@ -340,7 +344,7 @@ def test_mes_fautes_et_depassements_lus_dans_events_json():
     assert not dep["r/e7"]["avoided_incident"] and not dep["r/e8"]["avoided_incident"]
     # seuls les dépassements qui comptent sont comptés : le dernier, fait proprement
     assert (zones["gagnes"], zones["perdus"]) == (1, 0)
-    fautes = calculs.mes_erreurs([c], set(), [])["list"]
+    fautes = mes_erreurs([c], set(), [])["list"]
     assert [(f["id"], f["kind"], f["lap"], f["position_before"], f["position_after"], f["part_of"]) for f in fautes] == \
         [("r/e4", "off_track", 5, 1, 6, None)]
     assert fautes[0]["start_s"] == 485 and fautes[0]["peak_s"] == 491.3 and fautes[0]["map"] is None
@@ -350,7 +354,7 @@ def test_sans_events_json_ni_depassement_ni_faute():
     manifeste = {"date": "2026-12-19T17:40:18", "moments": [
         synthetique._moment("m1", "depassement_gagne", "Dépassement", 374, 386, 382.2, 4, 60, None, 3, 2)]}
     c = donnees.CourseSemaine(id="r", dossier=None, manifeste=manifeste, analyse=None, circuit=None)
-    assert calculs.zones_de_depassement([c], set(), [])["liste"] == [] and calculs.mes_erreurs([c], set(), [])["list"] == []
+    assert zones_de_depassement([c], set(), [])["liste"] == [] and mes_erreurs([c], set(), [])["list"] == []
 
 
 def test_bilan_1_x_recalcule(sem):

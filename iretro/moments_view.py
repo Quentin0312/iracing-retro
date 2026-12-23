@@ -32,7 +32,8 @@ from .corner_names import corner_name
 from .formats import ANALYSE, COURSE, EVENTS, FAVORITES, FormatError
 from .formats.events import FAULT_KINDS, shown_events
 from .season import season_week
-from .semaine.calculs import APRES_PIC_S, AVANT_PIC_S, MOMENT_LONG_S, fenetre_video
+from .semaine.moments import APRES_PIC_S, AVANT_PIC_S, MOMENT_LONG_S
+from .semaine.videos import fenetre_video
 
 FORMAT = "iretro.moments-view"
 VERSION = "1.1"

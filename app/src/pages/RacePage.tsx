@@ -27,7 +27,7 @@ import { cornerHeading, cornerName } from '@/lib/corners';
 import { formatDateTime, formatGap, formatLapTime, formatNumber, formatSeconds, gapTone, trackLabel } from '@/lib/format';
 import type { VideoSeek } from '@/lib/player/usePlayback';
 import { trackName } from '@/lib/races';
-import { cornerTone, exclusionReason, SAME_GAP_S, STEADY_BAND_S, steadyLaps, theoreticalLap, winnerComparison } from '@/lib/raceLaps';
+import { cornerTone, exclusionReason, SAME_GAP_S, STEADY_BAND_S, steadyLaps, winnerComparison } from '@/lib/raceLaps';
 import { LapsDialog } from './race/LapsDialog';
 import { RaceFacts } from './race/RaceFacts';
 import { RacePlayer } from './race/RacePlayer';
@@ -157,7 +157,7 @@ function RaceView({
   const steadyTimes = steady.map((lap) => lap.time_s);
   const steadyBest = steadyTimes.length > 0 ? Math.min(...steadyTimes) : null;
   const steadyWorst = steadyTimes.length > 0 ? Math.max(...steadyTimes) : null;
-  const theoretical = theoreticalLap(laps);
+  const theoretical = race.field.my_theoretical_lap_s;
   const steadyInfo =
     'Chaque point est un tour, placé selon son temps (sans le départ ni un arrêt au stand). En rouge : pas propre (sortie de piste ou incident, même à 0x) ; le détail au survol. La moyenne et sa zone ne comptent que les tours propres. Un tour bien plus lent que les autres est écrit sous le graphique, pour garder l’échelle lisible. Le losange : mon tour théorique (mes meilleurs secteurs réunis).';
   const levelInfo = `Mon temps médian dans chaque virage comparé à celui des pilotes de ma classe, ramenés à mon rythme sur le tour. Passages propres seulement. Gris : moins de ${formatSeconds(SAME_GAP_S)} d’écart.`;
