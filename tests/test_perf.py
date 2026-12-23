@@ -9,7 +9,8 @@ import os
 
 import pytest
 
-from iretro import lot, perf
+from iretro import perf
+from iretro.lot import paths, process, steps
 from iretro.perf import analyse, decoupage, donnees, synthetique
 from iretro.perf.__main__ import main as perf_main
 
@@ -177,14 +178,14 @@ def test_sur_une_course_extraite(tmp_path):
 
 def test_lot_lance_l_analyse(synth, tmp_path, monkeypatch):
     _, dossier, _, _ = synth
-    monkeypatch.setattr(lot, "dossier_course", lambda nom: dossier)
+    monkeypatch.setattr(paths, "dossier_course", lambda nom: dossier)
     lances = []
-    monkeypatch.setattr(lot, "lancer", lambda cmd, d, **k: lances.append(cmd) or 0)
+    monkeypatch.setattr(process, "lancer", lambda cmd, d, **k: lances.append(cmd) or 0)
     perf.analyser_dossier(dossier)
-    assert lot.analyser("x.rpy") == "ok" and not lances, "déjà à jour : rien à relancer"
+    assert steps.analyser("x.rpy") == "ok" and not lances, "déjà à jour : rien à relancer"
     vieux = (dossier / "positions.json.gz").stat().st_mtime - 5
     os.utime(dossier / perf.FICHIER, (vieux, vieux))
-    assert lot.analyser("x.rpy") == "ok" and lances[-1][-2:] == ["iretro.perf", str(dossier)]
-    monkeypatch.setattr(lot, "dossier_course", lambda nom: tmp_path)
-    assert lot.analyser("vide.rpy") == "echec"
+    assert steps.analyser("x.rpy") == "ok" and lances[-1][-2:] == ["iretro.perf", str(dossier)]
+    monkeypatch.setattr(paths, "dossier_course", lambda nom: tmp_path)
+    assert steps.analyser("vide.rpy") == "echec"
     assert analyse.VERSION == perf.VERSION

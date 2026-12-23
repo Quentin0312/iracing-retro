@@ -28,8 +28,8 @@ from datetime import datetime
 from pathlib import Path
 
 from .config import config
+from .fermeture import SIM_EXE, UI_EXE
 
-UI_EXE = "iRacingUI.exe"
 WINDOW_NAME = "iRacing"
 NO_WINDOW = 0x08000000
 COLD_START_S = 240.0     # démarrer l'application et se connecter peut prendre plusieurs minutes
@@ -328,7 +328,7 @@ def open_replay(replay=None, say=print, ecran=None):
     if not name:
         say(f"Aucun replay dans {replay_dir()}.")
         return None
-    if process_running("iRacingSim64DX11.exe"):
+    if process_running(SIM_EXE):
         say("Le simulateur est déjà ouvert : le fermer d'abord pour ouvrir un autre replay.")
         return None
     say(f"Ouverture de {name}…")
