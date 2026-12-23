@@ -252,7 +252,8 @@ Règles, vérifiées par la CI quand c'est possible :
 - **Noms** en anglais dans le code, textes affichés en français.
 - **Tests visuels** : les captures de référence (`app/tests/visual/__screenshots__/`) sont faites et comparées
   par la CI seulement. En local, `npm run test:visual` lance les contrôles de mise en page et écrit les captures
-  dans `app/test-results/captures/`. Changement d'apparence voulu : pousser la branche, puis **avant d'ouvrir la
+  dans `app/test-results/captures/`. Un menu ouvert se capture avec `fullPage: false` (`expectCapture`), sinon son
+  image varie d'un passage à l'autre. Changement d'apparence voulu : pousser la branche, puis **avant d'ouvrir la
   PR** lancer `gh api -X POST repos/Quentin0312/iracing-retro/actions/workflows/app-captures.yml/dispatches -f ref=<branche>` ;
   la CI committe les captures ; `git pull`, regarder les images, ouvrir la PR, qui lance les tests.
   Sur une PR déjà ouverte : l'étiquette `maj-captures` fait la même chose, mais GitHub ne compte pour la fusion
