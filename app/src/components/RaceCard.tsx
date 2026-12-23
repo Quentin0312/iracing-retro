@@ -1,9 +1,10 @@
 // Carte d'une course dans « Mes courses » (maquette validée par Quentin le 20/12) : une image brute
 // d'un moment fort avec le nombre de moments, le circuit, la voiture, le jour et l'heure, départ et arrivée,
 // et mon meilleur tour, avec le même logo que dans Une course et La semaine. Un clic n'importe où sur la
-// carte ouvre la course (le bouton s'étend à toute la carte).
+// carte ouvre la course ; au clavier, c'est le bouton du circuit.
 import type { ReactNode } from 'react';
 import { Fact, Facts } from './Facts';
+import { Icon } from './Icon';
 import { PositionChange } from './Stat';
 import { VideoThumb } from './VideoThumb';
 import styles from './RaceCard.module.css';
@@ -27,11 +28,23 @@ export interface RaceCardProps {
 /** Une course, en carte cliquable. */
 export function RaceCard({ track, car, when, start, finish, moments, thumbnail, bestLap, onOpen }: RaceCardProps) {
   return (
-    <article className={styles.card}>
-      <VideoThumb thumbnail={thumbnail} badge={moments != null ? (moments > 1 ? `${moments} moments` : `${moments} moment`) : undefined} />
+    <article className={styles.card} onClick={onOpen}>
+      <VideoThumb
+        thumbnail={thumbnail}
+        badge={
+          moments != null ? (
+            <span className={styles.moments} title="Moments forts">
+              <span role="img" aria-label="Moments forts">
+                <Icon name="moments" size={16} />
+              </span>
+              {moments}
+            </span>
+          ) : undefined
+        }
+      />
       <div className={styles.body}>
         <div className={styles.titles}>
-          <button type="button" className={styles.open} onClick={onOpen} aria-label={`Ouvrir la course ${track}, ${when}`}>
+          <button type="button" className={styles.open} aria-label={`Ouvrir la course ${track}, ${when}`}>
             <span className={styles.track}>{track}</span>
           </button>
           <span className={styles.car}>{car}</span>
@@ -42,8 +55,7 @@ export function RaceCard({ track, car, when, start, finish, moments, thumbnail, 
             <PositionChange start={start} finish={finish} />
           </span>
           {bestLap && (
-            // Au-dessus du bouton pour que le survol réponde ; le clic ouvre la course, comme partout sur la carte.
-            <div className={styles.bestLap} onClick={onOpen}>
+            <div className={styles.bestLap}>
               <Facts label="Ma course">
                 <Fact icon="clock" tone="best-lap" name="Mon meilleur tour" detail={bestLap.detail}>
                   {bestLap.time}

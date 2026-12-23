@@ -5,7 +5,6 @@
 }
 
 .card {
-  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -25,7 +24,6 @@
   outline-offset: 2px;
 }
 
-/* Le bouton qui ouvre la course couvre toute la carte. */
 .open {
   min-width: 0;
   max-width: 100%;
@@ -38,14 +36,20 @@
   cursor: pointer;
 }
 
-.open::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-
 .open:focus-visible {
   outline: none;
+}
+
+.moments,
+.moments > span {
+  display: flex;
+  align-items: center;
+}
+
+.moments {
+  gap: var(--space-1);
+  font-size: var(--font-size-md);
+  font-variant-numeric: tabular-nums;
 }
 
 .body {
@@ -100,8 +104,6 @@
 }
 
 .bestLap {
-  position: relative;
-  z-index: 1;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
