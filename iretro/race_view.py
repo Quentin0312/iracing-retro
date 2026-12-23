@@ -23,7 +23,7 @@ from . import weather
 from .events import Settings
 from .events.gaps import NeighbourGaps, Reach, lap_context, standing_gap_s
 from .corner_names import corner_name
-from .formats import ANALYSE, CIRCUIT, COURSE, EVENTS, POSITIONS
+from .formats import ANALYSE, CIRCUIT, COURSE, EVENTS, POSITIONS, TELEMETRY
 from .formats.events import shown_events
 from .trace import Standing
 from .values import rounded
@@ -274,6 +274,18 @@ def field(course: dict) -> dict:
             "won": won}
 
 
+def my_incidents(result: dict, folder: Path, finish_s: float | None) -> int | None:
+    """Mes points d'incident : ceux des résultats d'iRacing ; quand le replay ne les donne pas, le
+    compteur de ma télémétrie à la fin de la course (les deux sont égaux quand on a les deux) ; sinon None, comme avec un enregistrement arrêté en route."""
+    if result.get("incidents") is not None:
+        return result["incidents"]
+    channels = (TELEMETRY.read(folder) or {}).get("channels") or {}
+    counted = [(t, n) for t, n in zip(channels.get("t") or [], channels.get("incident_count") or []) if n is not None]
+    if not counted or finish_s is None or counted[-1][0] < finish_s:
+        return None
+    return counted[-1][1]
+
+
 def build(folder: Path, root: Path) -> dict:
     """La vue d'une course, à partir de son dossier `iRacingRetro/courses/<course>/`.
     Lève FileNotFoundError ou FormatError si course.json manque ou n'est pas lisible."""
@@ -309,7 +321,7 @@ def build(folder: Path, root: Path) -> dict:
         "car": (course.get("voiture") or {}).get("nom"),
         "starters": plateau.get("partants"),
         "sof": plateau.get("sof_estime"),
-        "incidents": result.get("incidents"),
+        "incidents": my_incidents(result, folder, mine.get("damier_s")),
         "grid": result.get("grille"),
         "finish": result.get("arrivee"),
         "finish_on_track": mine.get("arrivee") if mine.get("damier_s") is not None else None,   # ligne non vue : inconnue

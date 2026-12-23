@@ -25,6 +25,16 @@ class Race:
     def player_end(self, trace: Trace) -> float:
         return self.finish_s.get(trace.player, trace.t[-1])
 
+    def grid_position(self, trace: Trace, car: int) -> int | None:
+        """Place de départ, parmi les voitures présentes au feu vert : l'ordre des qualifications, puis les
+        voitures sans qualification dans l'ordre au feu vert, puis celles qui partent des stands. L'ordre au
+        feu vert ne suffit pas : en départ lancé sur deux files, ma voisine de file peut être quelques mètres
+        devant, et la voie des stands peut être après la ligne (Red Bull Ring, courses 1, 3 et 4)."""
+        k = trace.index_at(self.start_s)
+        there = {c: place for c in trace.cars if (place := self.standing.position(c, k)) is not None}
+        order = sorted(there, key=lambda c: (trace.pit[c][k], trace.qualifying.get(c, len(there) + 1000), there[c]))
+        return order.index(car) + 1 if car in there else None
+
     def racing(self, car: int, time_s: float) -> bool:
         return self.start_s <= time_s <= self.finish_s.get(car, float("inf"))
 
@@ -70,7 +80,7 @@ def find_race(trace: Trace) -> Race:
         lead = best_car(trace, checkered)
         after = checkered
         if lead is not None:
-            dl = trace.dist[lead][trace.index_at(checkered)]
+            dl = trace.driven(lead, trace.index_at(checkered))
             if dl is not None:
                 # Course au nombre de tours : le damier sort quand le leader passe la
                 # ligne, il finit à l'instant même. Course au temps : le damier sort à
@@ -93,7 +103,7 @@ def find_race(trace: Trace) -> Race:
                     # son vrai passage : l'état de la session change un peu après
                     finish[lead] = after = line if just_crossed else checkered
             if total_laps is None:
-                df = trace.dist[lead][trace.index_at(finish[lead])] if lead in finish else dl
+                df = trace.driven(lead, trace.index_at(finish[lead])) if lead in finish else dl
                 total_laps = round(df) if df is not None else None
         for c in trace.cars:
             if c == lead:
@@ -114,8 +124,8 @@ def find_race(trace: Trace) -> Race:
 
 def best_car(trace: Trace, time_s: float) -> int | None:
     k = trace.index_at(time_s)
-    cands = [c for c in trace.cars if trace.dist[c][k] is not None]
-    return max(cands, key=lambda c: trace.dist[c][k]) if cands else None
+    there = {c: d for c in trace.cars if (d := trace.driven(c, k)) is not None}
+    return max(there, key=there.get) if there else None
 
 
 def lap_of(trace: Trace, k: int) -> int | None:

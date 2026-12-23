@@ -7,6 +7,7 @@ le replay ne donne aucun compteur.
 import pytest
 
 from iretro import course_data, events, highlights, race_view, simulate, trace as tr
+from iretro.formats import TELEMETRY
 from iretro.trace import Standing
 
 LAPS = 3
@@ -114,6 +115,18 @@ def test_points_d_incident_inconnus_ou_vrai_zero(tmp_path, incidents, mine):
     course, view = extract(tmp_path, scenario(0, 8, 20), rows_of(*incidents))
     assert course["resultat"]["incidents"] == view["incidents"] == mine
     assert me_in(course)["incidents"] == mine
+
+
+def test_points_d_incident_de_ma_telemetrie_a_defaut_du_replay(tmp_path):
+    """Red Bull Ring, course 3 : le replay ne donne aucun point, ma télémétrie en compte 9."""
+    course, _ = extract(tmp_path, scenario(0, 8, 20), rows_of(0, 0, 0))
+    folder = tmp_path / "courses" / "course"
+    finish = me_in(course)["damier_s"]
+    assert course["resultat"]["incidents"] is None
+    for last_s, shown in ((finish + 1, 9), (finish - 60, None)):   # enregistrement arrêté en route : inconnu
+        TELEMETRY.write(folder, {"format": TELEMETRY.name, "version": TELEMETRY.version,
+                                 "channels": {"t": [1.0, last_s], "incident_count": [0, 9]}})
+        assert race_view.build(folder, tmp_path)["incidents"] == shown
 
 
 def test_replay_coupe_avant_mon_arrivee_place_sur_la_ligne_inconnue(tmp_path):
