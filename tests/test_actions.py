@@ -131,3 +131,20 @@ def test_mon_arret_au_stand_met_fin_a_la_place():
 def test_un_abandon_ne_fait_pas_oublier_les_tours_sans_evenement():
     doc = {"events": fought(1, 200, 1), "race": {"ref_lap_s": LAP, "finish_s": None}, "laps": [{"n": 1, "start_s": 100, "end_s": 800}]}
     assert actions.rank(doc)[0]["places_won"] == 1
+
+
+def test_une_place_prise_presque_sans_cote_a_cote_est_donnee():
+    """Il part seul dans le gravier : une demi-seconde à côté de lui, à une tout autre vitesse (Red Bull Ring)."""
+    assert ranked(passed(1, 200, 1), side(2, 199.5, 200, 1))["e01"]["places_won"] == 0
+    assert ranked(passed(1, 200, 1), side(2, 195, 195.6, 1), side(3, 199.5, 200, 1))["e01"]["places_won"] == 1
+
+
+def test_un_duel_qui_tourne_mal_juste_apres_finit_mal():
+    def well(*events):
+        return ranked(*events)["e01"]["ends_well"]
+    duel = fought(1, 200, 1)                                             # l'extrait finit à 206
+    assert well(*duel)
+    assert not well(*duel, repassed(2, 217, 1)) and well(*duel, repassed(2, 230, 1))
+    assert well(*duel, repassed(2, 217, 5))                              # un autre pilote
+    assert not well(*duel, repassed(3, 290, 1), event(2, "off_track", 212))
+    assert well(*duel, event(2, "off_track", 212))                       # la place, elle, est gardée

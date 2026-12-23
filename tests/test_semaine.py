@@ -165,9 +165,14 @@ def test_ordre_des_moments_de_la_semaine():
 
 
 def test_le_montage_garde_les_plus_beaux():
-    ms = [moment(f"m{i}", 0, float(i), debut=100.0 * i) for i in range(5)] + [moment("perdue", -1, 30.0, debut=900.0)]
+    ms = [moment(f"m{i}", 0, 5.0 + i, debut=100.0 * i) for i in range(5)] + [moment("perdue", -1, 30.0, debut=900.0)]
     pris = moments.montage_semaine(ms, ms[4])["moments"]
     assert [m["id"] for m in pris] == ["m2", "m3", "m4"]      # 3 par course, jamais une place perdue
+
+
+def test_un_petit_duel_sans_place_gagnee_n_est_pas_dans_le_montage():
+    ms = [moment("bref", 0, 2.4), moment("gagne", 1, 2.4, debut=200.0), moment("long", 0, 7.7, debut=300.0)]
+    assert [m["id"] for m in moments.montage_semaine(ms, ms[1])["moments"]] == ["gagne", "long"]
 
 
 def test_meilleur_tour_de_chaque_course(sem):
