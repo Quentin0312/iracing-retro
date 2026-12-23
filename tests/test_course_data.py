@@ -407,6 +407,27 @@ def test_le_tour_de_formation_ne_compte_pas(tmp_path):
         assert car["resume"]["tours_propres"] == attendu[c]["resume"]["tours_propres"]
 
 
+def test_depart_des_stands_derriere_tout_le_monde(tmp_path):
+    """Restée au stand, après la ligne, une voiture était comptée devant tout le peloton : je partais 7e au
+    lieu de 5e (Red Bull Ring, course 4)."""
+    sc = simulate.clean_scenario()
+
+    def au_stand(header, rows):
+        header, rows = depart_lance(sc)(header, rows)
+        for r in rows:
+            if r["SessionTime"] < sc.start_s + 1.0:
+                for c, pct in ((3, 0.034), (4, 0.037)):
+                    r["CarIdxLapDistPct"][c], r["CarIdxOnPitRoad"][c], r["CarIdxTrackSurface"][c] = pct, True, 1
+        return header, rows
+
+    course, cars = course_de(tmp_path, sc, au_stand)
+    assert {c: v["grille"] for c, v in cars.items()} == {0: 1, 1: 2, 2: 3, 5: 4, 4: 5, 3: 6}
+    assert course["resultat"]["grille"] == 3
+    start = next(e for e in events.document(tr.load(tmp_path / "courses" / "course" / "trace.jsonl.gz"))["events"]
+                 if e["kind"] == "start")
+    assert start["position_before"] == 3
+
+
 def test_voiture_absente_un_instant_pendant_le_tour_de_formation(tmp_path):
     """Elle revient dans la seconde moitié du tour, compteur à -1 : le tour de formation ne doit lui être
     retiré qu'une fois (Red Bull Ring, course 4 : deux voitures avec un tour de moins qu'iRacing)."""

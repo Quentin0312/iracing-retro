@@ -25,6 +25,20 @@ class Race:
     def player_end(self, trace: Trace) -> float:
         return self.finish_s.get(trace.player, trace.t[-1])
 
+    def grid_position(self, trace: Trace, car: int) -> int | None:
+        """Place de départ : celle au feu vert, les voitures qui partent des stands derrière toutes les
+        autres. La voie des stands peut être après la ligne : au Red Bull Ring, deux voitures restées au
+        stand comptaient 1re et 2e."""
+        k = trace.index_at(self.start_s)
+        place = self.standing.position(car, k)
+        if place is None:
+            return None
+        in_pit = [c for c in trace.cars if trace.pit[c][k] and (self.standing.position(c, k) is not None)]
+        if car in in_pit:
+            on_track = [c for c in trace.cars if c not in in_pit and self.standing.position(c, k) is not None]
+            return len(on_track) + 1 + sum(1 for c in in_pit if self.standing.position(c, k) < place)
+        return place - sum(1 for c in in_pit if self.standing.position(c, k) < place)
+
     def racing(self, car: int, time_s: float) -> bool:
         return self.start_s <= time_s <= self.finish_s.get(car, float("inf"))
 

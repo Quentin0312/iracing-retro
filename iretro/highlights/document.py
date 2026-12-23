@@ -44,7 +44,7 @@ def race_doc(trace: Trace, race: Race) -> dict:
         "checkered_s": round(race.checkered_s, 2) if race.checkered_s else None,
         "finish_s": round(race.finish_s[me], 2) if me in race.finish_s else None,
         "laps": race.laps, "ref_lap_s": round(race.ref_lap_s, 3),
-        "grid_position": race.standing.position(me, trace.index_at(race.start_s)),
+        "grid_position": race.grid_position(trace, me),
         # résultat officiel d'iRacing s'il est dans le replay : juste même si le
         # replay s'arrête avant que tout le monde ait passé la ligne
         "finish_position": (trace.results.get(me) or {}).get("Position") or race.standing.position(me, k_end),
