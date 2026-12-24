@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 from ..ffmpeg import Outils, trouver_outils
+from ..formats import replace_file
 from .overlay_ass import generer_ass
 from .plan import ErreurPlan, Moment, Plan, bornes_session, charger_plan, morceaux
 
@@ -33,7 +34,8 @@ def rendre_segment(o: Outils, m: Moment, plan: Plan, travail: Path, w: int, h: i
     debut, fin = bornes_session(m, info["duree"])
     pieces = morceaux(m, debut, fin)
     nom = f"segment_{m.index + 1:02d}"
-    (travail / f"{nom}.ass").write_text(generer_ass(m, debut, fin, plan.tours_total, police, w / h), encoding="utf-8")
+    (travail / f"{nom}.ass").write_text(generer_ass(m, debut, fin, m.tours_total or plan.tours_total, police, w / h),
+                                      encoding="utf-8")
 
     entrees = ["-ss", f"{debut - m.clip_debut_session_s:.3f}", "-t", f"{fin - debut:.3f}", "-i", str(m.clip)]
     if not info["audio"]:
@@ -144,8 +146,11 @@ def monter(plan_chemin: Path, sortie: Path, resolution: str = "source", fps: int
             segments.append(rendre_segment(o, m, plan, travail, w, h, fps, police))
         print("  Assemblage...")
         titres = [m.titre for m in plan.moments]
-        debuts = assembler(o, segments, titres, plan.course, sortie, travail, fondu)
-        duree = o.sonder(sortie)["duree"]
+        # écrite à part puis mise en place : un montage interrompu n'abîme pas la vidéo d'avant
+        finie = travail / f"finie{sortie.suffix}"
+        debuts = assembler(o, segments, titres, plan.course, finie, travail, fondu)
+        duree = o.sonder(finie)["duree"]
+        replace_file(finie, sortie)
     finally:
         if garder_travail:
             print(f"Dossier de travail conservé : {travail}")
