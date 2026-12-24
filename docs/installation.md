@@ -193,6 +193,9 @@ Demande de Quentin du 19/12 : sous Windows, fermer la fenêtre ne quitte plus l'
 - **Limite connue** : l'analyse de chaque nuit est lancée par Windows, pas par l'appli. Si l'appli est quittée à ce
   moment-là, ni icône ni notification ; le résultat est dans Analyses.
 
+- **Essai** à chaque PR, sur l'appli construite sous Windows (`app/scripts/try-tray.mjs`) : fermer, être prévenu,
+  rouvrir, et se quitter quand un faux simulateur démarre.
+
 ## 6. Ce qui manque sur le PC (`app/electron/pcCheck.ts`, `iretro/pc_view.py`)
 
 Au lancement, la fenêtre demande `GET /api/pc`. S'il manque quelque chose qui n'a pas encore été montré (premier
