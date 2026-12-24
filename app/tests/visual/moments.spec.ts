@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { expectCapture, layoutProblems } from './layout';
+import { expectCapture, layoutProblems, loadFonts } from './layout';
 import { fulfillVideo } from './media';
 
 // Page « Mes moments » sur les vraies actions de la semaine d'Oulton Park (fixtures/moments.json, inspiré de
@@ -19,7 +19,7 @@ async function openMoments(page: Page, { refuse = false } = {}): Promise<{ poste
   });
   await page.route('**/media/**', (route) => fulfillVideo(route, read('clip.webm')));
   await page.goto('/#/moments');
-  await page.evaluate(() => document.fonts.ready);
+  await loadFonts(page);
   await expect(action(page, /^Toutes/)).toBeVisible();
   return { posted };
 }

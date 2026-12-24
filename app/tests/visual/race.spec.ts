@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { expectCapture, layoutProblems } from './layout';
+import { expectCapture, layoutProblems, loadFonts } from './layout';
 import { fulfillVideo, playedFrames, recordPlayback } from './media';
 
 // Page « Une course » sur la vraie course d'Oulton Park des tests Python (tests/donnees/oulton_park),
@@ -62,7 +62,7 @@ async function openRace(page: Page, options: { video?: boolean; full?: boolean |
   });
   await page.route('**/media/**', (route) => fulfillVideo(route, read('clip.webm')));
   await page.goto('/#/course');
-  await page.evaluate(() => document.fonts.ready);
+  await loadFonts(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Oulton Park · Ray Formula 1600');
   await expect(page.getByRole('img', { name: /^Carte du circuit/ })).toBeVisible();
 }

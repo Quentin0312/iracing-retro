@@ -4,9 +4,10 @@ import { expect, type Locator, type Page, type TestInfo } from '@playwright/test
 /**
  * Toutes les polices embarquées, chargées avant une capture ou une mesure : Inter est découpée par plages de
  * caractères, chargées à la demande ; sans cela un texte était tantôt dans la police de secours, tantôt dans la
- * bonne, d'un passage à l'autre.
+ * bonne, d'un passage à l'autre. À attendre aussi avant de mesurer un texte : la police de secours est plus large, et
+ * un écart de la carte paraissait toucher un repère (« La semaine », un passage sur quelques-uns en CI).
  */
-async function loadFonts(page: Page): Promise<void> {
+export async function loadFonts(page: Page): Promise<void> {
   await page.evaluate(async () => {
     await Promise.all([...document.fonts].map((face) => face.load().catch(() => face)));
     await document.fonts.ready;
@@ -36,14 +37,59 @@ export async function expectCapture(target: Page | Locator, name: string, info: 
     void root.offsetHeight;
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   });
+  const emptyFrames = await watchEmptyFrames(page);
   if (process.env['CI']) {
     await expect(target).toHaveScreenshot(name, options);
+    expect(await emptyFrames(), `${name} : contenu écrasé dans un cadre vide`).toEqual([]);
     // Le texte affiché, à côté de l'image : le diff de la PR montre chaque mot ajouté à l'écran.
     if (target === page) expect(`${(await visibleTexts(page)).join('\n')}\n`).toMatchSnapshot(name.replace('.png', '.txt'));
     return;
   }
   const file = path.join(info.project.outputDir, 'captures', name.replace('.png', `-${info.project.name}.png`));
   await target.screenshot({ ...options, path: file, animations: 'disabled' });
+  expect(await emptyFrames(), `${name} : contenu écrasé dans un cadre vide`).toEqual([]);
+}
+
+/**
+ * Surveille la page pendant une capture, image par image, et rend ce qui y est écrasé : une vidéo ou un dessin de
+ * taille nulle, un texte dans un cadre de taille nulle qui le coupe. Rien d'autre ne le voit quand la référence se
+ * régénère : l'image vide devient la référence, et les textes gardent leur ligne dans le `.txt` (PR 98). L'échec
+ * tombe avant le commit des captures, et vaut donc aussi pour `--update-snapshots`.
+ * Playwright change la taille de la fenêtre pour prendre toute la page : seules comptent les images à la bonne largeur.
+ */
+async function watchEmptyFrames(page: Page): Promise<() => Promise<string[]>> {
+  const watch = await page.evaluateHandle((expectedWidth) => {
+    const found = new Set<string>();
+    const isEmpty = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      return box.width < 1 || box.height < 1;
+    };
+    const isShown = (element: Element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    const look = () => {
+      if (window.innerWidth !== expectedWidth) return;
+      for (const media of document.querySelectorAll('video, img, canvas, svg')) {
+        if (isShown(media) && isEmpty(media)) found.add(`<${media.tagName.toLowerCase()}> ${media.getAttribute('aria-label') ?? media.parentElement?.className ?? ''}`);
+      }
+      for (const frame of document.querySelectorAll('body *')) {
+        if (!isEmpty(frame) || !frame.textContent?.trim() || getComputedStyle(frame).overflowX === 'visible' || !isShown(frame)) continue;
+        found.add(`<${frame.tagName.toLowerCase()}> « ${frame.textContent.trim().slice(0, 40)} »`);
+      }
+    };
+    let next = 0;
+    const loop = () => {
+      look();
+      next = requestAnimationFrame(loop);
+    };
+    loop();
+    return {
+      stop: () => {
+        cancelAnimationFrame(next);
+        look();
+        return [...found];
+      },
+    };
+  }, page.viewportSize()?.width ?? 0);
+  return () => watch.evaluate((watching) => watching.stop());
 }
 
 /** Chaque texte visible de la page, dans l'ordre où il est écrit ; les bulles d'aide n'y sont pas. */
