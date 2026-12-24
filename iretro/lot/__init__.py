@@ -18,7 +18,8 @@ Pour chaque nouveau replay (du plus ancien au plus récent) :
                 sans le simulateur ;
   6. analyse    l'analyse de performance (`python -m iretro.perf`) : virages, tour
                 théorique, comparaison aux autres. Son échec n'empêche pas la course
-                d'être « faite » : elle est refaite au lot suivant ;
+                d'être « faite » : elle est refaite au lot suivant. Juste après, `comparaison` :
+                moi face à un pilote plus rapide de la course (`python -m iretro.reference`) ;
   7. telemetrie la télémétrie de ma voiture (.ibt) rattachée à la course et découpée
                 par virage (`python -m iretro.telemetrie`) : freinage, vitesse mini,
                 remise des gaz, meilleur passage contre pire. Sautée (« ignoree »)

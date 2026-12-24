@@ -82,6 +82,9 @@ def releve(root: Path) -> dict:
         "reference": {"car_idx": ref["reference"]["car_idx"], "gap_s": ref["reference"]["gap_s"],
                       "loss_s": [c["loss_s"] for c in ref["corners"]],
                       "best_lap_loss_s": [c["best_lap_loss_s"] for c in ref["corners"]],
+                      "entry_loss_s": [c["entry_loss_s"] for c in ref["corners"]],
+                      "brake_m": [[c["my_brake_m"], c["ref_brake_m"]] for c in ref["corners"]],
+                      "lap_gap_s": ref["lap_gap"]["gap_s"][-1],
                       "worst_corners": ref["worst_corners"]},
     }
 
@@ -152,6 +155,9 @@ def test_temps_perdu_face_a_la_reference(obtenu, attendu):
     g, e = obtenu["reference"], attendu["reference"]
     assert (g["car_idx"], g["worst_corners"]) == (e["car_idx"], e["worst_corners"])
     assert abs(g["gap_s"] - e["gap_s"]) <= TOL_TOUR_S
-    assert abs(sum(g["best_lap_loss_s"]) - g["gap_s"]) <= 0.02      # les virages couvrent le tour
-    for k in ("loss_s", "best_lap_loss_s"):
+    assert abs(sum(g["best_lap_loss_s"]) - g["gap_s"]) <= 0.01      # les virages couvrent le tour
+    assert abs(g["lap_gap_s"] - g["gap_s"]) <= 0.01                 # la courbe finit sur l'écart officiel
+    for k in ("loss_s", "best_lap_loss_s", "entry_loss_s"):
         assert g[k] == pytest.approx(e[k], abs=0.01), k
+    for mine, exp in zip(g["brake_m"], e["brake_m"], strict=True):
+        assert mine == pytest.approx(exp, abs=1), "début de freinage"
