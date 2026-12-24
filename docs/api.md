@@ -33,6 +33,7 @@ En développement, `npm run dev` (dans `app/`) relaie `/api` et `/media` vers ce
 | `GET /api/weeks` | Mes semaines de course (même circuit, même voiture), la plus récente d'abord : clé, saison et semaine de course (`season_week`, depuis 1.2), circuit, voiture, catégorie, dates, nombre de courses. Schéma [week-list.schema.json](schemas/week-list.schema.json) |
 | `GET /api/weeks/<clé>` | La vue « La semaine » (ci-dessous) ; 404 si aucune course n'en fait partie, 422 si un fichier est d'une version illisible |
 | `GET /api/moments` | La vue « Mes moments » (ci-dessous) ; 503 si `favorites.json` ne se lit pas |
+| `POST /api/remote/stop` | Arrête l'envoi en cours vers la page web, s'il y en a un, et attend qu'il soit sorti (`{}`, répond `{"stopped": bool}`, 20 s au plus) : la fenêtre le demande avant d'installer une mise à jour ([acces-distance.md](acces-distance.md)) |
 | `POST /api/moments/favorite` | Pose ou retire l'étoile d'un moment (`{"id": "<course>/e07", "favorite": true}`), répond `{"id", "favorite"}` ; 404 si le moment n'existe plus, 422 sans `favorite` vrai ou faux. Écrit `favorites.json` ([format-favoris.md](format-favoris.md)) |
 | `GET /media/<chemin>` | Une vidéo (`.mp4`, `.mkv`, `.webm`, `.mov`), chemin relatif à `iRacingRetro/`. Lecture par morceaux (`Range`) : le lecteur avance directement à un instant |
 | `GET /…` | L'interface construite (`app/dist/`) |

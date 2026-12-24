@@ -85,6 +85,7 @@ fi
 
 if [ -z "$(ss -Hltn 'sport = :443')" ] || systemctl is-active -q caddy; then
   apt-get install -y -qq caddy >/dev/null
+  touch "$CADDYFILE"
   if grep -q '{ # iretro$' "$CADDYFILE"; then
     sed -i "s/^.* { # iretro\$/$DOMAIN { # iretro/" "$CADDYFILE"          # nouveau nom de domaine
   else
