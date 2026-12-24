@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { expectCapture, layoutProblems } from './layout';
+import { expectCapture, layoutProblems, loadFonts } from './layout';
 import { fulfillVideo } from './media';
 
 // Page web privée (docs/acces-distance.md) : la même interface, repérée par `data-remote`, avec une connexion, et
@@ -51,7 +51,7 @@ async function openRemote(page: Page, hash: string, options: Partial<Remote> = {
   });
   await page.route('**/media/**', (route) => fulfillVideo(route, read('clip.webm')));
   await page.goto(`/#/${hash}`);
-  await page.evaluate(() => document.fonts.ready);
+  await loadFonts(page);
   return remote;
 }
 
