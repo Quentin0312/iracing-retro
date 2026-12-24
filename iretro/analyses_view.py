@@ -168,8 +168,8 @@ def failure_reason(entry: dict) -> str:
     """Pourquoi une analyse a échoué, en un mot que l'appli sait dire (la première étape en échec)."""
     steps = entry.get("etapes", {})
     for step, reason in (("archive", "copy"), ("retro", "filming"), ("course", "filming"), ("compression", "compression"),
-                         ("extraction", "data"), ("analyse", "data"), ("telemetrie", "data"),
-                         ("evenements", "data")):
+                         ("extraction", "data"), ("analyse", "data"), ("comparaison", "data"),
+                         ("telemetrie", "data"), ("evenements", "data")):
         if steps.get(step) == batch_state.FAILED:
             return reason
     return "unknown"
