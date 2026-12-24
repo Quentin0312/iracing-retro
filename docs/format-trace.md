@@ -12,7 +12,7 @@ Fichier `.jsonl` ou `.jsonl.gz`, écrit par le parcours du replay (`iretro/scan_
   - `format` et `version` (`"iretro.trace"`, `"1.1"`) ; une trace sans `version` est une 1.0, lue de la même façon ;
   - `iracing` (depuis 1.1) : version du simulateur qui a produit la trace, `{"version", "build", "sdk"}` (voir [format-course.md](format-course.md#version-diracing-et-lecture-tolérante)) ;
   - `available_vars` (depuis 1.1) : toutes les variables de télémétrie que ce simulateur donnait, pour voir après coup ce qu'une mise à jour d'iRacing a changé ;
-  - `player.car_idx` : ma voiture (sinon `DriverInfo.DriverCarIdx`) ;
+  - `player.car_idx` : ma voiture (sinon `DriverInfo.DriverCarIdx`) ; un autre pilote dans une trace récrite par `iretro/spectator.py`, où `DriverCarIdx` reste celui qui a enregistré le replay. Quand il n'a pas couru (spectateur), la trace se lit, mais ses lecteurs demandent quel pilote suivre (`trace.SpectatorReplay`) ;
   - `session` : `SessionInfo`, `DriverInfo` (noms, numéros, voiture de sécurité exclue), `WeekendInfo` ;
   - `camera_groups` (facultatif) : `[{"num", "name"}]`, pour traduire les caméras suggérées en groupes qui existent vraiment ;
   - `incident_markers` (facultatif) : `[{"SessionTime", "CarIdx"}]`.
