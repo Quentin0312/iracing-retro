@@ -8,7 +8,7 @@
 export interface CourseDoc {
   format: 'iretro.course';
   /**
-   * « majeur.mineur » ; version courante 1.7, toute 1.x se lit
+   * « majeur.mineur » ; version courante 1.8, toute 1.x se lit
    */
   version: string | number;
   id: string;
@@ -63,6 +63,10 @@ export interface CourseDoc {
     [k: string]: unknown | undefined;
   };
   conditions?: {
+    /**
+     * Ciel qu'il a fait le plus longtemps pendant la course
+     */
+    sky?: 'clear' | 'partly_cloudy' | 'mostly_cloudy' | 'overcast' | null;
     [k: string]: unknown | undefined;
   };
   plateau?: {
