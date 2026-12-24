@@ -38,6 +38,7 @@ class Moment:
     position_before: int | None = None
     position_after: int | None = None
     key_windows: list[tuple[float, float]] = field(default_factory=list)  # sous-fenêtres à garder (batailles longues)
+    pieces: list[tuple[float, float, float]] = field(default_factory=list)  # morceaux d'une bataille réunie
 
 
 def situation(e: Event) -> str:
@@ -97,6 +98,7 @@ def event_of(e: dict, by_id: dict[str, dict]) -> Event:
                  opponent=(e.get("opponent") or {}).get("car_idx"), tags=tags, details=details,
                  position_before=e.get("position_before"), position_after=e.get("position_after"),
                  key_windows=[(a, b) for a, b in e.get("key_windows") or []],
+                 pieces=[(p["start_s"], p["end_s"], p["peak_s"]) for p in (e.get("details") or {}).get("pieces") or []],
                  evidence={k: v for k, v in (e.get("details") or {}).items() if k == "iracing_events"})
 
 
@@ -107,4 +109,4 @@ def moment_of(e: Event) -> Moment:
     return Moment(e.type, e.start_s, e.end_s, e.peak_s, e.score, lap=e.lap, opponent=e.opponent,
                   camera_plan=[(e.start_s, e.end_s, CAMERA_BY_SITUATION[situation(e)])], slow_motion=slow_motion(e),
                   tags=e.tags, details=e.details, position_before=e.position_before, position_after=e.position_after,
-                  key_windows=e.key_windows)
+                  key_windows=e.key_windows, pieces=e.pieces)
