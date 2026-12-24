@@ -23,7 +23,7 @@
         "string",
         "integer"
       ],
-      "description": "« majeur.mineur » ; version courante 1.3, toute 1.x se lit"
+      "description": "« majeur.mineur » ; version courante 1.4, toute 1.x se lit"
     },
     "race": {
       "type": "string"
@@ -490,6 +490,29 @@
               "null"
             ]
           },
+          "grip": {
+            "type": "object",
+            "description": "Budget d'adhérence du passage, du début du freinage au point le plus lent (depuis 1.4) ; absent si le passage n'est pas propre ou si la référence manque",
+            "required": [
+              "used_pct",
+              "lowest_pct",
+              "lowest_m"
+            ],
+            "properties": {
+              "used_pct": {
+                "type": "number",
+                "description": "Part moyenne de la plus grande force que j'ai atteinte au même endroit dans la course"
+              },
+              "lowest_pct": {
+                "type": "number",
+                "description": "Le creux : la plus petite part"
+              },
+              "lowest_m": {
+                "type": "number",
+                "description": "Où est le creux, en mètres depuis la ligne"
+              }
+            }
+          },
           "videos": {
             "type": "array",
             "items": {
@@ -518,6 +541,162 @@
                 },
                 "video_end_s": {
                   "type": "number"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "grip": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Référence du budget d'adhérence (depuis 1.4) ; null sans les voies ou sous trois passages propres au même endroit",
+      "required": [
+        "step_m",
+        "best_g"
+      ],
+      "properties": {
+        "step_m": {
+          "type": "number"
+        },
+        "best_g": {
+          "type": "array",
+          "description": "Plus grande force (freinage et virage réunis, en g) atteinte à chaque pas depuis la ligne ; null : pas de référence",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "car": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Repères de la voiture dont sort l'équilibre ; null : fichier d'avant 1.4",
+      "required": [
+        "vehicle",
+        "source",
+        "races",
+        "measured"
+      ],
+      "properties": {
+        "vehicle": {
+          "type": "object",
+          "description": "Comme dans telemetrie.json.gz"
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "race",
+            "other races",
+            null
+          ],
+          "description": "Mesurés sur cette course, ou repris de mes autres courses avec la voiture (`races`) ; null : ni l'un ni l'autre"
+        },
+        "races": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "bent_deg": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Plus grand travers relevé en ligne droite : voiture faussée par un choc"
+        },
+        "measured": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "null : course trop courte, trop prudente ou sans les voies, et voiture inconnue ; l'équilibre n'est pas jugé",
+          "required": [
+            "rear_axle_m",
+            "steering_ratio",
+            "aero_per_ms2",
+            "front",
+            "rear"
+          ],
+          "properties": {
+            "rear_axle_m": {
+              "type": "number",
+              "description": "Du centre de la voiture à l'essieu arrière, empattement supposé de 2,6 m"
+            },
+            "steering_ratio": {
+              "type": "number",
+              "description": "Degrés de volant pour 1° de roue, même hypothèse"
+            },
+            "aero_per_ms2": {
+              "type": "number",
+              "description": "Appui, en part du poids par (m/s)²"
+            },
+            "samples": {
+              "type": "number",
+              "description": "Mesures en virage dont ils sortent"
+            },
+            "front": {
+              "type": "object",
+              "required": [
+                "full_deg",
+                "grip_g",
+                "usual",
+                "usual_p90"
+              ],
+              "properties": {
+                "full_deg": {
+                  "type": "number",
+                  "description": "Dérive complète, en degrés : au-delà, le pneu ne tient pas davantage"
+                },
+                "grip_g": {
+                  "type": "number",
+                  "description": "Adhérence maximale, en g pour 1 g de charge"
+                },
+                "usual": {
+                  "type": "number",
+                  "description": "Mon ordinaire en virage : dérive médiane, en part de la dérive complète"
+                },
+                "usual_p90": {
+                  "type": "number",
+                  "description": "Neuvième décile de la même ; au-dessus de 1, je dépasse souvent ce que le pneu peut donner"
+                }
+              }
+            },
+            "rear": {
+              "type": "object",
+              "required": [
+                "full_deg",
+                "grip_g",
+                "usual",
+                "usual_p90"
+              ],
+              "properties": {
+                "full_deg": {
+                  "type": "number",
+                  "description": "Dérive complète, en degrés : au-delà, le pneu ne tient pas davantage"
+                },
+                "grip_g": {
+                  "type": "number",
+                  "description": "Adhérence maximale, en g pour 1 g de charge"
+                },
+                "usual": {
+                  "type": "number",
+                  "description": "Mon ordinaire en virage : dérive médiane, en part de la dérive complète"
+                },
+                "usual_p90": {
+                  "type": "number",
+                  "description": "Neuvième décile de la même ; au-dessus de 1, je dépasse souvent ce que le pneu peut donner"
                 }
               }
             }

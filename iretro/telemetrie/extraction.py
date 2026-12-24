@@ -55,6 +55,11 @@ VOIES = {
     "YawRate": ("yaw_rate_deg_s", 57.29577951308232, 2),
     "VelocityX": ("velocity_x_ms", 1.0, 3),
     "VelocityY": ("velocity_y_ms", 1.0, 3),
+    # charge portée, relief et sol (1.3) : repères de la voiture (car.py)
+    "VertAccel": ("vert_accel_g", 1 / 9.80665, 3),
+    "Pitch": ("pitch_deg", 57.29577951308232, 2),
+    "Roll": ("roll_deg", 57.29577951308232, 2),
+    "PlayerTrackSurfaceMaterial": ("surface_material", None, None),
     "LFspeed": ("lf_speed_kmh", 3.6, 1),
     "RFspeed": ("rf_speed_kmh", 3.6, 1),
     "LRspeed": ("lr_speed_kmh", 3.6, 1),
@@ -178,6 +183,24 @@ def _empreinte(chemin: Path) -> str:
     return h.hexdigest()
 
 
+def _poids(reglages, roue: str | None = None):
+    """(roue, poids) de chaque roue dans la feuille de réglages, quel que soit l'endroit où la voiture les range."""
+    for cle, val in (reglages.items() if isinstance(reglages, dict) else ()):
+        if isinstance(val, dict):
+            yield from _poids(val, cle if cle in ("LeftFront", "RightFront", "LeftRear", "RightRear") else roue)
+        elif cle == "CornerWeight" and roue and (m := re.match(r"\s*(\d+(?:\.\d+)?)", str(val))):
+            yield roue, float(m.group(1))
+
+
+def part_avant(session: dict) -> float | None:
+    """Part du poids portée par les roues avant, d'après la feuille de réglages d'iRacing ; None si elle ne la donne pas."""
+    poids = dict(_poids(session.get("CarSetup")))
+    if len(poids) != 4 or not all(poids.values()):
+        return None
+    part = (poids["LeftFront"] + poids["RightFront"]) / sum(poids.values())
+    return round(part, 4) if 0.3 <= part <= 0.75 else None
+
+
 def extraire(fichiers: list[Path], num_session: int | None, course_id: str) -> dict:
     """Document telemetrie.json.gz à partir des .ibt de la course (session de course seulement)."""
     voies: dict[str, list] = {nom: [] for nom, _, _ in VOIES.values()}
@@ -221,6 +244,9 @@ def extraire(fichiers: list[Path], num_session: int | None, course_id: str) -> d
         "track": {"id": wk.get("TrackID"), "name": wk.get("TrackDisplayName"),
                   "config": wk.get("TrackConfigName"), "length_m": longueur_m(session)},
         "subsession_id": wk.get("SubSessionID"), "car": moi.get("CarScreenName"),
+        # ce qui dit de quelle voiture il s'agit, à quelle version de sa physique (1.3) : banque de références
+        "vehicle": {"id": moi.get("CarID"), "path": moi.get("CarPath"), "version": drv.get("DriverCarVersion"),
+                    "category": wk.get("Category"), "front_weight": part_avant(session)},
         "channels": voies,
     }
 

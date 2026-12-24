@@ -8,7 +8,7 @@
 export interface TelemetrieDoc {
   format: 'iretro.telemetrie';
   /**
-   * « majeur.mineur » ; version courante 1.2, toute 1.x se lit
+   * « majeur.mineur » ; version courante 1.3, toute 1.x se lit
    */
   version: string | number;
   race: string;
@@ -45,6 +45,32 @@ export interface TelemetrieDoc {
   };
   subsession_id?: number | null;
   car?: string | null;
+  /**
+   * De quelle voiture il s'agit, à quelle version de sa physique (depuis 1.3)
+   */
+  vehicle?: {
+    /**
+     * CarID d'iRacing
+     */
+    id?: number | null;
+    /**
+     * Dossier de la voiture chez iRacing
+     */
+    path?: string | null;
+    /**
+     * Version de la voiture (DriverCarVersion)
+     */
+    version?: string | null;
+    /**
+     * Catégorie de la session (Formula, SportsCar…)
+     */
+    category?: string | null;
+    /**
+     * Part du poids sur l'avant, d'après la feuille de réglages
+     */
+    front_weight?: number | null;
+    [k: string]: unknown | undefined;
+  } | null;
   channels: {
     t: number[];
     lap_pct: (number | null)[];
@@ -113,6 +139,22 @@ export interface TelemetrieDoc {
      * RRbrakeLinePress du .ibt (depuis 1.1)
      */
     rr_brake_bar?: (number | null)[];
+    /**
+     * VertAccel du .ibt (depuis 1.3)
+     */
+    vert_accel_g?: (number | null)[];
+    /**
+     * Pitch du .ibt (depuis 1.3)
+     */
+    pitch_deg?: (number | null)[];
+    /**
+     * Roll du .ibt (depuis 1.3)
+     */
+    roll_deg?: (number | null)[];
+    /**
+     * PlayerTrackSurfaceMaterial du .ibt (depuis 1.3)
+     */
+    surface_material?: (number | null)[];
     [k: string]: unknown[] | number[] | (number | null)[] | undefined;
   };
   [k: string]: unknown | undefined;
