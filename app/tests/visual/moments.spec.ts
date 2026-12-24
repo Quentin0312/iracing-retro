@@ -295,11 +295,11 @@ test('sans action filmée, la page le dit', async ({ page }) => {
   await expect(page.getByText('Aucune belle action filmée pour l’instant.')).toBeVisible();
 });
 
-test('une vidéo absente du disque reste en pause au lieu de sembler se lire', async ({ page }) => {
+test('une vidéo absente du disque le dit au lieu de rester noire', async ({ page }) => {
   await openMoments(page);
   await page.route('**/media/**', (route) => route.fulfill({ status: 404 }));
   await page.reload();
-  await expect(page.locator('article[data-offset="0"] [class*="paused"]')).toBeVisible();
+  await expect(current(page).getByText('Cette vidéo ne se lit pas.')).toBeVisible();
 });
 
 test('une action ajoutée par une analyse ne change pas celle que je regarde', async ({ page }) => {

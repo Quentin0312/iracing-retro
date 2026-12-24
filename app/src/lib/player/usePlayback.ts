@@ -20,6 +20,9 @@ import {
 } from './playlist';
 import type { VideoSound } from './videoSound';
 
+/** Ce que dit un lecteur quand le fichier est absent ou illisible (`failed`). */
+export const UNREADABLE_VIDEO = 'Cette vidéo ne se lit pas.';
+
 export interface VideoSeek {
   /** Instant à montrer, en secondes de session. */
   t: number;
@@ -72,6 +75,8 @@ export interface Playback {
     onError: () => void;
   };
   playing: boolean;
+  /** Le fichier du morceau montré est absent ou illisible : l'image reste noire, au lecteur de le dire. */
+  failed: boolean;
   /** Temps de session montré ; `null` sans rien à lire. */
   now: number | null;
   /** Où en est la lecture dans la liste, et sa durée totale, en secondes. */
@@ -115,6 +120,7 @@ export function usePlayback({
   const index = Math.max(0, Math.min(wantedIndex, segments.length - 1));
   const segment = segments[index];
   const [playing, setPlaying] = useState(autoPlay ?? false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [now, setNow] = useState<number | null>(segments[0]?.from ?? null);
   const lastT = useRef<number | null>(segments[0]?.from ?? null);
   // Saut demandé, pas encore fait. Il se fait une fois le morceau affiché : tout de suite si son fichier
@@ -385,7 +391,10 @@ export function usePlayback({
     videoRef,
     videoProps: {
       src,
-      onLoadedMetadata: applyJump,
+      onLoadedMetadata: () => {
+        setFailedSrc(null);
+        applyJump();
+      },
       onPlay: () => {
         setPlaying(true);
         onPlayingChange?.(true);
@@ -404,9 +413,13 @@ export function usePlayback({
         if (videoRef.current?.ended && pending.current === null) finishSegment();
       },
       // Fichier absent ou illisible : rien ne se lira, la commande redevient « Lecture ».
-      onError: () => setPlaying(false),
+      onError: () => {
+        setPlaying(false);
+        setFailedSrc(src ?? null);
+      },
     },
     playing,
+    failed: failedSrc !== null && failedSrc === src,
     now,
     position: now === null ? 0 : playlistTime(segments, index, now),
     duration: playlistDuration(segments),

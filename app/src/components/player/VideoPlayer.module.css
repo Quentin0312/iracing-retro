@@ -48,6 +48,14 @@
   cursor: pointer;
 }
 
+/* Au milieu du cadre noir, sous les calques. */
+.failed {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
 /* Les calques laissent passer les clics vers la vidéo ; ce qui se clique dedans les reprend. */
 .layers {
   position: absolute;
