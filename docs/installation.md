@@ -115,7 +115,9 @@ L'appli n'est pas signée : Windows affiche un avertissement SmartScreen à la p
 installation seulement (« Informations complémentaires » puis « Exécuter quand même ») ; les mises
 à jour, téléchargées par l'appli elle-même, n'en ont pas. Une signature (Azure Trusted Signing, ou
 un certificat) attend un éventuel partage. La désinstallation laisse réglages, données et vidéos
-(`deleteAppDataOnUninstall: false`, et rien de tout cela n'est dans le dossier d'installation).
+(`deleteAppDataOnUninstall: false`, et rien de tout cela n'est dans le dossier d'installation), et retire l'analyse
+de chaque nuit du Planificateur de tâches (`app/installer.nsh`), qu'une mise à jour garde. La CI installe, met à
+jour et désinstalle vraiment à chaque PR pour le vérifier.
 
 ## 4. Mises à jour et versions
 
