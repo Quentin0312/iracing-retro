@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Quentin0312/iracing-retro/docs/schemas/reference-gap.schema.json",
-  "title": "Temps perdu par virage face à la référence (reference_gap.json)",
+  "title": "Moi face à un pilote plus rapide, mètre par mètre et virage par virage (reference_gap.json)",
   "description": "Écrit par iretro.reference. Voir docs/format-reference.md.",
   "type": "object",
   "required": [
@@ -20,7 +20,7 @@
     },
     "version": {
       "type": "string",
-      "description": "« majeur.mineur » ; version courante 1.0, toute 1.x se lit"
+      "description": "« majeur.mineur » ; version courante 1.1, toute 1.x se lit"
     },
     "race": {
       "type": [
@@ -139,6 +139,69 @@
       ],
       "description": "null si je n'ai aucun tour propre"
     },
+    "lap_gap": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "my_start_s",
+            "ref_start_s",
+            "lap_pct",
+            "gap_s",
+            "my_speed_kmh",
+            "ref_speed_kmh"
+          ],
+          "properties": {
+            "my_start_s": {
+              "type": "number",
+              "description": "instant de la course où commence mon meilleur tour"
+            },
+            "ref_start_s": {
+              "type": "number",
+              "description": "instant de la course où commence le sien"
+            },
+            "lap_pct": {
+              "type": "array",
+              "description": "un point tous les 10 m environ, en part du tour, de 0 à 1",
+              "items": {
+                "type": "number"
+              }
+            },
+            "gap_s": {
+              "type": "array",
+              "description": "temps perdu depuis la ligne ; il monte là où je perds, il descend là où je gagne",
+              "items": {
+                "type": "number"
+              }
+            },
+            "my_speed_kmh": {
+              "type": "array",
+              "description": "ma vitesse au même endroit",
+              "items": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "ref_speed_kmh": {
+              "type": "array",
+              "description": "la sienne",
+              "items": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "mon meilleur tour propre contre le sien, mètre par mètre ; null sans positions, ou face à moi-même"
+    },
     "corners": {
       "type": "array",
       "items": {
@@ -161,6 +224,27 @@
           },
           "name": {
             "type": "string"
+          },
+          "start_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "début du virage, en part du tour"
+          },
+          "apex_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "son point le plus lent (celui du découpage, le même pour tous)"
+          },
+          "end_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "sa fin : le bout de la ligne droite qui suit"
           },
           "my_clean_passes": {
             "type": "integer"
@@ -189,6 +273,20 @@
             ],
             "description": "my_median_s - ref_s ; positif : je perds du temps"
           },
+          "entry_loss_s": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "part de loss_s perdue avant le point le plus lent"
+          },
+          "exit_loss_s": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "part de loss_s perdue après ; la somme des deux est loss_s"
+          },
           "my_best_lap_s": {
             "type": [
               "number",
@@ -208,7 +306,77 @@
               "number",
               "null"
             ],
-            "description": "my_best_lap_s - ref_best_lap_s ; la somme des virages est l'écart au tour"
+            "description": "my_best_lap_s - ref_best_lap_s ; la somme des virages est le dernier point de lap_gap"
+          },
+          "best_lap_entry_loss_s": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "part de best_lap_loss_s perdue avant le point le plus lent"
+          },
+          "best_lap_exit_loss_s": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "part de best_lap_loss_s perdue après"
+          },
+          "my_brake_m": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "mon début de freinage habituel, en mètres avant le point le plus lent ; null s'il est vu dans moins de la moitié des passages propres"
+          },
+          "my_brakings": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "passages propres où ce freinage est vu"
+          },
+          "my_min_speed_kmh": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "vitesse la plus basse, médiane des passages propres"
+          },
+          "my_exit_speed_kmh": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "vitesse au bout de la ligne droite qui suit, médiane des passages propres"
+          },
+          "ref_brake_m": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "son début de freinage habituel, en mètres avant le point le plus lent ; null s'il est vu dans moins de la moitié des passages propres"
+          },
+          "ref_brakings": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "passages propres où ce freinage est vu"
+          },
+          "ref_min_speed_kmh": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "vitesse la plus basse, médiane des passages propres"
+          },
+          "ref_exit_speed_kmh": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "vitesse au bout de la ligne droite qui suit, médiane des passages propres"
           }
         }
       }

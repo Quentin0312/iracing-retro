@@ -60,6 +60,7 @@ def traiter(nom: str, source: Path, etat: dict, a, sauver=None) -> dict:
     if et["extraction"] == OK:
         note("analyse")
         et["analyse"] = steps.analyser(nom)
+        et["comparaison"] = steps.comparer(nom)      # moins d'une seconde, comptée dans l'analyse
         note("telemetrie", finie="analyse")
         et["telemetrie"] = steps.telemetrie(nom)
         # quelques secondes, comptées dans la dernière étape de la barre d'avancement de la page Analyses

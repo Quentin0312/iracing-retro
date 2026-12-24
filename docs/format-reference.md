@@ -1,13 +1,15 @@
-# `reference_gap.json` : le temps perdu par virage face à un pilote plus rapide
+# `reference_gap.json` : moi face à un pilote plus rapide, mètre par mètre et virage par virage
 
-Format `iretro.reference-gap`, version **1.0**. Schéma : [schemas/reference-gap.schema.json](schemas/reference-gap.schema.json). Écrit par `iretro.reference`, un fichier par course : `iRacingRetro/courses/<course>/reference_gap.json`.
+Format `iretro.reference-gap`, version **1.1**. Schéma : [schemas/reference-gap.schema.json](schemas/reference-gap.schema.json). Écrit par `iretro.reference`, un fichier par course : `iRacingRetro/courses/<course>/reference_gap.json`.
 
 ```
 python -m iretro.reference iRacingRetro\courses\<course>     une course
 python -m iretro.reference --tout                            toutes les courses analysées
 ```
 
-Brique indépendante : elle lit `course.json` (tours propres, modèle des voitures) et `analyse.json` (temps de chaque pilote dans chaque virage). Elle n'ouvre ni le replay ni la trace, donc elle marche sur toute course déjà analysée. Le lot du soir ne la lance pas encore et l'appli ne l'affiche pas : l'affichage se discute d'abord avec Quentin.
+Brique indépendante : elle lit `course.json` (tours propres, modèle des voitures), `analyse.json` (temps de chaque pilote dans chaque virage) et `positions.json.gz` (avancement de chaque voiture). Elle n'ouvre ni le replay ni la trace, donc elle marche sur toute course déjà analysée. L'analyse du soir la lance après l'analyse de performance (étape `comparaison`). L'appli ne l'affiche pas encore : l'écran attend l'accord de Quentin.
+
+Historique : **1.1** ajoute `lap_gap` et, par virage, ses bornes, l'entrée et la sortie, le début de freinage et les vitesses des deux pilotes. Un fichier 1.0 relu reçoit `null` pour ces champs ; la prochaine analyse le réécrit.
 
 ## La référence
 
@@ -21,21 +23,50 @@ Décision de Quentin du 22/12/2026 : un pilote de ma course, environ 1 s plus ra
 ## Contenu
 
 ```json
-{"format": "iretro.reference-gap", "version": "1.0", "race": "rf_1600_oulton_park8",
- "computed": {"at": "2026-12-22T01:20:00+0100", "tool": "59a9cbc"}, "target_gap_s": 1.0,
- "me": {"car_idx": 9, "name": "Moi", "best_lap": {"n": 6, "time_s": 104.926}},
+{"format": "iretro.reference-gap", "version": "1.1", "race": "rf_1600_oulton_park8",
+ "computed": {"at": "2026-12-24T20:40:00+0100", "tool": "59a9cbc"}, "target_gap_s": 1.0,
+ "me": {"car_idx": 9, "name": "Moi", "best_lap": {"n": 3, "time_s": 104.926}},
  "reference": {"kind": "driver", "car_idx": 7, "name": "Rapide", "best_lap": {"n": 6, "time_s": 103.868}, "gap_s": 1.058},
- "corners": [{"id": "V2", "name": "V2", "my_clean_passes": 4, "ref_clean_passes": 5,
-              "my_median_s": 14.515, "ref_s": 14.224, "loss_s": 0.291,
-              "my_best_lap_s": 14.286, "ref_best_lap_s": 14.104, "best_lap_loss_s": 0.182}],
+ "lap_gap": {"my_start_s": 258.912, "ref_start_s": 569.4,
+             "lap_pct": [0.0, 0.00233, 0.00466], "gap_s": [0.0, -0.002, -0.004],
+             "my_speed_kmh": [168.1, 169.4, 170.6], "ref_speed_kmh": [169.0, 170.2, 171.3]},
+ "corners": [{"id": "V3", "name": "V3", "start_pct": 0.31, "apex_pct": 0.388, "end_pct": 0.45,
+              "my_clean_passes": 5, "ref_clean_passes": 5,
+              "my_median_s": 17.448, "ref_s": 17.19, "loss_s": 0.258, "entry_loss_s": 0.324, "exit_loss_s": -0.066,
+              "my_best_lap_s": 17.413, "ref_best_lap_s": 16.949, "best_lap_loss_s": 0.464,
+              "best_lap_entry_loss_s": 0.45, "best_lap_exit_loss_s": 0.014,
+              "my_brake_m": 132.3, "my_brakings": 5, "my_min_speed_kmh": 94.9, "my_exit_speed_kmh": 161.4,
+              "ref_brake_m": 122.1, "ref_brakings": 5, "ref_min_speed_kmh": 86.8, "ref_exit_speed_kmh": 160.8}],
  "worst_corners": ["V2", "V3", "V6"]}
 ```
 
-Deux mesures par virage, positives quand je perds du temps :
+Un écart est positif quand je perds du temps. Un « virage » est un tronçon du tour, ligne droite suivante comprise ([format-analyse.md](format-analyse.md#découpage-en-virages)) : une mauvaise sortie se paie donc dans le virage qui l'a causée. L'**entrée** va du début du tronçon au point le plus lent, la **sortie** de là à la fin de la ligne droite qui suit. Les deux sont toujours données ensemble avec le virage entier : une entrée gagnée qui coûte la sortie se voit.
 
-- `loss_s` : **d'habitude**. Mon temps médian moins le sien, sur les passages propres (au moins 2 chacun, sinon `null`). Un passage raté isolé ne la change pas. Elle classe les virages.
-- `best_lap_loss_s` : **au meilleur tour**. Mon meilleur tour propre contre le sien, virage par virage. Les virages couvrent tout le tour : leur somme est l'écart au tour (`gap_s`), à quelques millièmes près.
+### Au meilleur tour : `lap_gap`, `best_lap_*`
 
-Les deux peuvent se contredire : un pilote plus rapide sur un tour peut l'être moins d'habitude (trafic, régularité). `worst_corners` donne au plus trois virages où `loss_s` vaut au moins 0,1 s, du plus coûteux au moins coûteux.
+Mon meilleur tour propre contre le sien. `gap_s` est le temps perdu depuis la ligne, un point tous les 10 m environ : il monte là où je perds, il descend là où je gagne. Son dernier point est l'écart au tour, à 0,01 s près de l'écart officiel (`gap_s` de `reference`), et la somme des `best_lap_loss_s` est ce même point : aucune perte n'est comptée deux fois ni oubliée. `my_start_s` et `ref_start_s` situent les deux tours dans la course, donc dans la vidéo. `null` face à moi-même, sans positions, ou si un des deux tours a un trou de données.
 
-Un « virage » est un tronçon du tour, ligne droite suivante comprise ([format-analyse.md](format-analyse.md#découpage-en-virages)) : une mauvaise sortie se paie donc dans le virage qui l'a causée.
+### D'habitude : `loss_s`, freinage, vitesses
+
+Un tour ne fait pas une habitude. `loss_s` est mon temps médian moins le sien, sur les passages propres (au moins 2 chacun, sinon `null`) : un passage raté isolé ne le change pas. Il classe les virages. `entry_loss_s` et `exit_loss_s` partagent ce même temps, selon la différence habituelle entre entrée et sortie ; leur somme est exactement `loss_s`.
+
+- `*_brake_m` : début du freinage, en mètres avant le point le plus lent, médiane des passages propres. `null` si on ne le voit pas dans au moins la moitié d'entre eux (`*_brakings` dit dans combien) : le pilote passe alors sans vrai freinage.
+- `*_min_speed_kmh`, `*_exit_speed_kmh` : vitesse la plus basse du virage, vitesse au bout de la ligne droite qui suit.
+
+Le meilleur tour et l'habitude peuvent se contredire : un pilote plus rapide sur un tour peut l'être moins d'habitude (trafic, régularité). `worst_corners` donne au plus trois virages où `loss_s` vaut au moins 0,1 s, du plus coûteux au moins coûteux.
+
+## Ce que valent ces mesures
+
+Tout vient de l'avancement des voitures, environ quatre fois par seconde (`iretro/perf/driving.py`). Mesuré le 24/12/2026 en gardant une image sur seize d'enregistrements complets, donc dans les conditions de la trace :
+
+| Mesure | Comparée à | Résultat |
+|---|---|---|
+| Instant d'un passage | ma télémétrie, Ray FF1600 à Oulton Park | 0,3 ms d'écart médian (2 ms sans `frame_clock`) |
+| Début de freinage d'un **autre** pilote | ses feux stop, GR86 au Red Bull Ring | 64 sur 66 retrouvés, aucun en trop ; dispersion médiane 1,1 m, 3,3 m neuf fois sur dix |
+| Vitesse la plus basse, vitesse de sortie | ma télémétrie, 2 courses de Ray FF1600 | 1 km/h et 0,1 km/h d'écart médian ; 3 et 1 km/h neuf fois sur dix |
+| Mon début de freinage | ma télémétrie, 2 courses de Ray FF1600 | 102 sur 104, aucun en trop ; 1,3 m, 4,6 m neuf fois sur dix |
+
+- Le début de freinage est vu 0,08 à 0,13 s après l'appui sur la pédale (4 m en GR86, 6,5 m en Ray), le temps que la voiture ralentisse. Le décalage est le même pour deux pilotes de la même voiture : leur **différence** est juste, la valeur seule est en retard. Ne pas la comparer à `pilotage.json`.
+- Un freinage qui fait perdre moins de 18 km/h ne se distingue pas d'un lever de pied : il n'est pas donné.
+- La **fin** du freinage n'est pas donnée : 0,2 s de dispersion. La durée d'un freinage, le trail braking et l'accélérateur d'un autre pilote demandent une relecture du replay en vitesse normale ([connaissances-appliquees.md](connaissances-appliquees.md#lire-un-autre-pilote-dans-le-replay)).
+- Rien ici ne dit quoi faire. À vitesse et freinage différents, deux pilotes peuvent valoir le même temps.

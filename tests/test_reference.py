@@ -9,6 +9,7 @@ from jsonschema import Draft202012Validator
 
 from iretro import perf, reference
 from iretro.formats import ANALYSE, COURSE, REFERENCE_GAP, read_json
+from iretro.formats.reference import ADDED_IN_1_1
 from iretro.perf import synthetique
 
 ME = 1
@@ -119,6 +120,66 @@ def test_fichier_conforme_et_somme_des_virages(tmp_path, capsys):
     assert list(Draft202012Validator(schema).iter_errors(doc)) == []
     assert sum(c["best_lap_loss_s"] for c in doc["corners"]) == pytest.approx(doc["reference"]["gap_s"], abs=0.02)
     assert before == (ANALYSE.path(folder).read_bytes(), COURSE.path(folder).read_bytes())
+
+
+@pytest.fixture(scope="module")
+def race(tmp_path_factory):
+    """La course synthétique, avec ses positions : (document, course synthétique)."""
+    folder = tmp_path_factory.mktemp("courses") / "perf_synthetique"
+    s = synthetique.ecrire(folder)
+    perf.analyser_dossier(folder)
+    return reference.analyse_folder(folder), s
+
+
+def test_ecart_metre_par_metre(race):
+    """La courbe suit l'écart exact, et finit sur l'écart au tour."""
+    doc, s = race
+    gap, me, ref = doc["lap_gap"], doc["me"], doc["reference"]
+    assert ref["kind"] == "driver" and gap["lap_pct"][0] == 0 and gap["lap_pct"][-1] == 1
+    assert len(gap["lap_pct"]) == synthetique.LONGUEUR_M / reference.STEP_M + 1
+    assert all(len(gap[k]) == len(gap["lap_pct"]) for k in ("gap_s", "my_speed_kmh", "ref_speed_kmh"))
+
+    def elapsed(car, lap, pct):
+        return s.instant(car["car_idx"], lap - 1 + pct) - s.instant(car["car_idx"], lap - 1)
+    for pct, seconds in zip(gap["lap_pct"], gap["gap_s"]):
+        exact = elapsed(me, me["best_lap"]["n"], pct) - elapsed(ref, ref["best_lap"]["n"], pct)
+        assert seconds == pytest.approx(exact, abs=0.02), pct
+    assert gap["gap_s"][-1] == pytest.approx(ref["gap_s"], abs=0.01)
+
+
+def test_les_morceaux_font_le_tout(race):
+    doc, _ = race
+    assert sum(c["best_lap_loss_s"] for c in doc["corners"]) == pytest.approx(doc["lap_gap"]["gap_s"][-1], abs=0.005)
+    for c in doc["corners"]:
+        assert c["best_lap_entry_loss_s"] + c["best_lap_exit_loss_s"] == pytest.approx(c["best_lap_loss_s"], abs=1e-6)
+        if c["loss_s"] is not None:
+            assert c["entry_loss_s"] + c["exit_loss_s"] == pytest.approx(c["loss_s"], abs=1e-6)
+
+
+def test_freinage_et_vitesses_de_chacun(race):
+    """Au V3, le plus lent, tout le monde freine à chaque passage ; ma voiture y est la plus lente."""
+    doc, _ = race
+    v3 = doc["corners"][2]
+    assert v3["my_brakings"] == v3["my_clean_passes"] and v3["ref_brakings"] == v3["ref_clean_passes"]
+    assert 20 < v3["my_brake_m"] < 200 and 20 < v3["ref_brake_m"] < 200
+    assert v3["my_min_speed_kmh"] < v3["ref_min_speed_kmh"] < v3["ref_exit_speed_kmh"]
+
+
+def test_sans_positions_le_virage_entier_seulement():
+    doc = reference.build(*documents(((9.5, 19.9), (9.7, 20.1))))
+    assert doc["lap_gap"] is None
+    assert all(c[k] is None for c in doc["corners"] for k in ("entry_loss_s", "my_brake_m", "ref_min_speed_kmh"))
+
+
+def test_un_fichier_1_0_se_lit_encore(tmp_path):
+    doc = reference.build(*documents(((9.5, 19.9), (9.7, 20.1))))
+    old = {**{k: v for k, v in doc.items() if k != "lap_gap"}, "format": REFERENCE_GAP.name, "version": "1.0",
+           "corners": [{k: v for k, v in c.items() if k not in ADDED_IN_1_1} for c in doc["corners"]]}
+    REFERENCE_GAP.path(tmp_path).write_text(json.dumps(old), encoding="utf-8")
+    read = REFERENCE_GAP.load(tmp_path)
+    assert read["lap_gap"] is None and read["corners"][0]["my_brake_m"] is None
+    assert read["corners"][0]["loss_s"] == 0.5
+    assert not reference.is_up_to_date(tmp_path)          # à refaire à la prochaine analyse
 
 
 def test_course_non_analysee(tmp_path, capsys):
