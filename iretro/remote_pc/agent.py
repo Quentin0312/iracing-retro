@@ -185,14 +185,18 @@ class Agent:
         if not power.may_shut_down(enabled=self._extinction, woken=woken, idle_s=idle, delay_s=self._delay_s,
                                    in_use=self._in_use(), analysing=self._analysing(self._root())):
             return False
-        self._say(f"Plus personne ne regarde depuis {idle / 60:.0f} min : le PC s'éteint.")
         self._leaving.set()
+        link = self._link()
         try:
-            link = self._link()
-            link.call("POST", "/device/pc/bye")
-            link.close()
+            status, _ = link.call("POST", f"/device/pc/bye?idle={self._delay_s:.0f}")
         except (OSError, http.client.HTTPException, LinkError):
-            pass                # le VPS s'en apercevra tout seul
+            status = 0          # VPS injoignable : personne ne peut regarder
+        finally:
+            link.close()
+        if status == 409:       # quelqu'un vient de revenir ; la prochaine attente longue dira depuis quand
+            self._leaving.clear()
+            return False
+        self._say(f"Plus personne ne regarde depuis {idle / 60:.0f} min : le PC s'éteint.")
         if self._shut_down():
             return True
         self._say("Windows a refusé l'arrêt.")

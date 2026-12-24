@@ -53,7 +53,7 @@ Pour les appareils, avec `Authorization: Bearer <jeton>`, un jeton par appareil 
 | `GET /device/wake?wait=50` (`relay`) | `wake` : envoyer le paquet ; `wait` : rien, redemander. L'ordre est redonné toutes les 15 s tant que le PC ne répond pas |
 | `GET /device/pc/next?wait=25` (`pc`) | `{"woken", "idle_s", "job"}` ; `job` : `{"id", "path", "start", "length"}`, un morceau de 4 Mo au plus |
 | `POST /device/pc/answer` (`pc`) | Les octets, avec `X-Job`, `X-Status` (200 ou 404), `X-Size` (taille de la vidéo), `X-Type`. 410 si le lecteur est parti |
-| `POST /device/pc/bye` (`pc`) | Le PC s'éteint |
+| `POST /device/pc/bye?idle=900` (`pc`) | Le PC s'éteint, faute de spectateur depuis `idle` secondes ; 409 si quelqu'un est revenu entre-temps : il reste allumé |
 
 Le proxy devant le serveur doit accepter 75 s sans réponse et ne rien mettre en tampon sur `/device/` et
 `/media/`.

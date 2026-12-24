@@ -10,6 +10,7 @@ import sys
 import threading
 import time
 import xml.etree.ElementTree as ET
+from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -131,7 +132,7 @@ def test_du_reveil_a_l_extinction():
     clock.t += 25
     assert hub.pc_wait(0)[0] == {"woken": True, "idle_s": 40.0, "job": None}
     assert hub.state()["state"] == "on" and hub.relay_wait(0) is False
-    hub.pc_bye()
+    hub.pc_bye(0)
     assert hub.state()["state"] == "stopping"
     clock.t += hb.STOPPING_S
     assert hub.state()["state"] == "off" and hub.state()["eta_s"] == 40
@@ -159,8 +160,33 @@ def test_reveil_sans_reponse_puis_nouvel_essai():
 def test_reveil_demande_pendant_que_le_pc_s_eteint():
     hub, _ = make_hub()
     hub.pc_wait(0)
-    hub.pc_bye()
+    hub.pc_bye(0)
     assert hub.wake()["state"] == "waking" and hub.relay_wait(0) is True
+
+
+def test_quelqu_un_revient_au_moment_de_l_extinction():
+    hub, clock = make_hub()
+    hub.pc_wait(0)
+    hub.watching()
+    clock.t += 10
+    assert hub.pc_bye(900) is False and hub.state()["state"] == "on"
+    clock.t += 890
+    hub.pc_wait(0)
+    assert hub.pc_bye(900) is True and hub.state()["state"] == "stopping"
+
+
+def test_since_est_l_heure_du_changement():
+    clock = Clock()
+    epoch = datetime(2026, 12, 24, 20, 0, tzinfo=UTC)
+    hub = hb.WakeHub(lambda role, token: True, clock=clock, now=lambda: epoch + timedelta(seconds=clock.t - 1000))
+    hub.pc_wait(0)
+    clock.t += 30
+    hub.pc_wait(0)                                         # personne n'a encore ouvert la page
+    assert hub.state()["since"] == "2026-12-24T20:00:00+00:00"
+    clock.t += 100
+    assert hub.state()["state"] == "off" and hub.state()["since"] == "2026-12-24T20:01:10+00:00"
+    hub.wake()
+    assert hub.state()["since"] == "2026-12-24T20:02:10+00:00"
 
 
 def test_l_ordre_part_des_que_la_page_le_demande():
@@ -234,6 +260,25 @@ def test_saut_dans_la_video_ne_bloque_pas_la_suite(vps, data, start_agent):
     wait_for(lambda: not vps.hub._running and not vps.hub._jobs)
 
 
+def test_attente_morte_apres_une_coupure(vps, start_agent, monkeypatch):
+    """Une vieille connexion du PC, coupée sans que le VPS le sache, a pris le morceau : un fil vivant le reçoit."""
+    monkeypatch.setattr(hb, "REOFFER_S", 0.3)
+    vps.hub.pc_wait(0)
+    lost = []
+    t = threading.Thread(target=lambda: lost.append(vps.hub.pc_wait(10)[1]))
+    t.start()
+    got = []
+    viewer = threading.Thread(target=lambda: got.append(ask(vps, "GET", "/media/videos/course%201/course_entiere.mp4",
+                                                          {"Range": "bytes=0-9"})[0]))
+    wait_for(lambda: vps.hub._polls)
+    viewer.start()
+    t.join(timeout=5)
+    assert lost[0] is not None
+    start_agent()
+    viewer.join(timeout=10)
+    assert got == [206]
+
+
 def test_pc_muet_en_route_coupe_la_reponse(vps, monkeypatch):
     """Le PC promet un morceau puis disparaît : la réponse s'arrête, elle n'est jamais complétée par du faux."""
     monkeypatch.setattr(hb, "ANSWER_S", 0.5)
@@ -271,6 +316,17 @@ def test_s_eteint_quand_plus_personne_ne_regarde(tmp_path):
     assert not a.tick()
     clock.t += 10
     assert a.tick() and log[-2:] == [False, "éteint"]
+
+
+def test_le_vps_retient_le_pc_si_quelqu_un_revient(vps, tmp_path):
+    a = ag.Agent(f"http://127.0.0.1:{vps.server_address[1]}", "jeton-pc", lambda: tmp_path, extinction=True, delay_s=0.0,
+                 in_use=lambda: False, analysing=lambda root: False, uptime_s=lambda: 60.0, keep_awake=lambda on: None,
+                 shut_down=lambda: pytest.fail("éteint alors que quelqu'un regarde"), say=lambda m: None)
+    a._learn({"woken": True, "idle_s": 1000})              # ce que le PC croit encore
+    a._delay_s = 900.0
+    a._started -= 1000
+    vps.hub.watching()
+    assert not a.tick() and not a._leaving.is_set()
 
 
 @pytest.mark.parametrize("option", [

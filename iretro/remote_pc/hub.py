@@ -21,7 +21,7 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlsplit
 
@@ -34,6 +34,7 @@ STOPPING_S = 30.0         # après l'au revoir du PC, le temps qu'il s'éteigne 
 RESEND_S = 15.0           # le paquet est renvoyé tant que le PC ne répond pas (perdu, ou PC pas encore éteint)
 CHUNK = 4 << 20           # morceau de vidéo demandé au PC : borne la mémoire du VPS (2 par lecteur)
 PIECE = 64 << 10
+REOFFER_S = 5.0           # morceau remis à un fil dont la connexion est morte sans le dire : proposé à un autre
 ANSWER_S = 20.0           # le PC doit commencer à répondre, puis avancer, dans ce délai
 
 Authorized = Callable[[str, str], bool]
@@ -75,7 +76,8 @@ class WakeHub:
         self._bye: float | None = None
         self._woken = False                       # le PC s'est allumé à notre demande
         self._boot_s: float | None = None         # durée du dernier démarrage
-        self._state, self._since = "off", None
+        self._on_since: float | None = None
+        self._polls: list[object] = []            # attentes du PC, la plus récente en dernier
 
     # ---------------------------------------------------------------- état
     def _ago(self, t: float | None) -> float:
@@ -88,16 +90,25 @@ class WakeHub:
             return "waking" if self._ago(self._asked) < START_MAX_S else "failed"
         return "stopping" if self._ago(self._bye) < STOPPING_S else "off"
 
+    def _since(self, name: str) -> str | None:
+        """L'heure où cet état a vraiment commencé, pas celle où une page l'a demandé."""
+        if name == "off":
+            started = (self._bye, STOPPING_S) if self._bye is not None else (self._pc_seen, PC_SILENT_S)
+        else:
+            started = {"on": (self._on_since, 0.0), "waking": (self._asked, 0.0), "failed": (self._asked, START_MAX_S),
+                       "stopping": (self._bye, 0.0)}[name]
+        if started[0] is None:
+            return None
+        return (self._now() - timedelta(seconds=self._ago(started[0]) - started[1])).isoformat(timespec="seconds")
+
     def state(self) -> dict:
         """La réponse de GET /api/pc."""
         with self._cond:
             name = self._current()
-            if name != self._state:
-                self._state, self._since = name, self._now().isoformat(timespec="seconds")
             eta = self._boot_s
             if eta is not None and name == "waking":
                 eta = max(0.0, eta - self._ago(self._asked))
-            return {"state": name, "since": self._since, "relay_online": self._ago(self._relay_seen) < RELAY_SILENT_S,
+            return {"state": name, "since": self._since(name), "relay_online": self._ago(self._relay_seen) < RELAY_SILENT_S,
                     "eta_s": None if eta is None or name == "on" else round(eta)}
 
     def wake(self) -> dict:
@@ -136,6 +147,7 @@ class WakeHub:
             if self._woken:
                 self._boot_s = self._ago(self._asked)
             self._asked = self._bye = None
+            self._on_since = self._clock()
         self._pc_seen = self._clock()
 
     def pc_wait(self, wait_s: float) -> tuple[dict, Job | None]:
@@ -143,41 +155,54 @@ class WakeHub:
         end = self._clock() + min(max(wait_s, 0.0), POLL_S)
         with self._cond:
             self._pc_here()
-            job = None
-            while job is None:
-                while self._jobs and job is None:
-                    job = self._jobs.popleft()
-                    if job.cancelled:
-                        job = None
-                left = end - self._clock()
-                if job is not None or left <= 0:
-                    break
-                self._cond.wait(left)
+            job, me = None, object()
+            self._polls.append(me)
+            try:
+                while job is None:
+                    # La plus récente d'abord : après une coupure, les plus vieilles attentes n'ont plus personne au bout.
+                    while self._jobs and job is None and self._polls[-1] is me:
+                        job = self._jobs.popleft()
+                        if job.cancelled:
+                            job = None
+                    left = end - self._clock()
+                    if job is not None or left <= 0:
+                        break
+                    self._cond.wait(left)
+            finally:
+                self._polls.remove(me)
+                self._cond.notify_all()         # à la suivante, s'il reste des morceaux
             if job is not None:
                 self._running[job.id] = job
             idle = self._ago(self._watched)
             return {"woken": self._woken, "idle_s": None if idle == float("inf") else round(idle, 1),
                     "job": job and {"id": job.id, "path": job.path, "start": job.start, "length": job.length}}, job
 
-    def pc_bye(self) -> None:
-        """Le PC s'éteint."""
+    def pc_bye(self, idle_s: float) -> bool:
+        """Le PC veut s'éteindre, faute de spectateur depuis `idle_s`. Faux si quelqu'un est revenu entre-temps :
+        ce que le PC sait date de sa dernière attente longue."""
         with self._cond:
+            if self._ago(self._watched) < idle_s:
+                return False
             self._pc_seen, self._woken, self._bye = None, False, self._clock()
             for job in [*self._jobs, *self._running.values()]:
                 job.fail()
             self._jobs.clear()
             self._running.clear()
+            return True
 
     def _take(self, number: int) -> Job | None:
         with self._cond:
             self._pc_here()
-            return self._running.pop(number, None)
+            job = self._running.pop(number, None) or next((j for j in self._jobs if j.id == number), None)
+            if job in self._jobs:         # déjà proposé à un autre, mais le premier répond enfin
+                self._jobs.remove(job)
+            return job
 
     def _give_back(self, job: Job) -> None:
         with self._cond:
-            self._running.pop(job.id, None)
-            self._jobs.appendleft(job)
-            self._cond.notify()
+            if self._running.pop(job.id, None) is not None:
+                self._jobs.appendleft(job)
+                self._cond.notify_all()
 
     # ---------------------------------------------------------------- vidéos
     def _ask(self, path: str, start: int, length: int) -> Job:
@@ -195,9 +220,13 @@ class WakeHub:
         with self._cond:
             self._running.pop(job.id, None)
 
-    @staticmethod
-    def _header(job: Job) -> Job:
-        if not job.ready.wait(ANSWER_S) or not job.status:
+    def _header(self, job: Job) -> Job:
+        end = time.monotonic() + ANSWER_S
+        while not job.ready.wait(max(0.0, min(REOFFER_S, end - time.monotonic()))):
+            if time.monotonic() >= end:
+                raise PcUnreachable()
+            self._give_back(job)
+        if not job.status:
             raise PcUnreachable()
         return job
 
@@ -314,10 +343,13 @@ class WakeHub:
         if scheme != "Bearer" or not token or not self.authorized(role, token):
             request.close_connection = True      # un corps éventuel n'est pas lu
             return _json(request, 401, {"error": "jeton refusé"})
-        try:
-            wait_s = float(parse_qs(urlsplit(request.path).query).get("wait", ["0"])[0])
-        except ValueError:
-            wait_s = 0.0
+        query = parse_qs(urlsplit(request.path).query)
+
+        def seconds(name: str) -> float:
+            text = query.get(name, ["0"])[0]
+            return float(text) if re.fullmatch(r"\d{1,6}", text, re.ASCII) else 0.0
+
+        wait_s = seconds("wait")
         action = (method, path)
         if action == ("GET", "/device/wake"):
             return _text(request, "wake\n" if self.relay_wait(wait_s) else "wait\n")
@@ -326,8 +358,7 @@ class WakeHub:
         if action == ("POST", "/device/pc/answer"):
             return self._answer(request)
         if action == ("POST", "/device/pc/bye"):
-            self.pc_bye()
-            return _json(request, 200, {})
+            return _json(request, 200 if self.pc_bye(seconds("idle")) else 409, {})
         request.close_connection = True
         return _json(request, 404, {"error": "adresse inconnue"})
 
