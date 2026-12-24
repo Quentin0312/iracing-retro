@@ -115,8 +115,7 @@ test('mon passage en vidéo correspond à sa capture de référence', async ({ p
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify(race) });
   });
   await page.reload();
-  await page.getByRole('button', { name: /^Old Hall : / }).click();
-  await page.getByRole('button', { name: 'Voir mon passage à Old Hall' }).click();
+  await page.getByRole('button', { name: 'Voir mon passage à Cascades' }).click();
   const dialog = page.getByRole('dialog');
   const video = dialog.locator('video');
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
