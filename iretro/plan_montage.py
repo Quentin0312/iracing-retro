@@ -17,8 +17,8 @@ Sortie : plan.json au format de docs/format-montage.md, une entrée par clip,
 dans l'ordre de la course. Un clip absent est sauté avec un avertissement.
 
 moments.json date de la capture : quand la trace de la course est à côté, les textes, les places et
-les écarts affichés sont recalculés avec la détection actuelle (`actualiser`). Les clips et leurs
-caméras restent ceux qui ont été filmés ; moments.json n'est pas modifié.
+les écarts affichés, ainsi que les ralentis, sont recalculés avec la détection actuelle (`actualiser`). Les
+clips et leurs caméras restent ceux qui ont été filmés ; moments.json n'est pas modifié.
 
 Usage : python -m iretro.plan_montage moments.json [CLIPS] [-o plan.json] [--monter]
 (le manifeste de la course entière est cherché dans le dossier de moments.json).
@@ -127,8 +127,8 @@ def _dans_la_course(course_entiere: dict | None, racine: Path | None, debut: flo
 
 
 def actualiser(detection: dict, dossier_course: Path) -> tuple[dict, list[str]]:
-    """moments.json avec les textes, les places et les écarts de la détection actuelle : mêmes clips,
-    mêmes caméras, mêmes identifiants. Un moment que la détection ne trouve plus perd son bandeau, son
+    """moments.json avec les textes, les places, les écarts et les ralentis de la détection actuelle : mêmes
+    clips, mêmes caméras, mêmes identifiants. Un moment que la détection ne trouve plus perd son bandeau, son
     clip reste. Sans la trace de la course, moments.json est repris tel quel, avec un avertissement.
     Rien n'est écrit."""
     from . import events
@@ -144,9 +144,10 @@ def actualiser(detection: dict, dossier_course: Path) -> tuple[dict, list[str]]:
     full = detect(trace, events=events.for_moments(dossier_course, trace))
     moments, _ = merge_moments(detection, full)
     moments = [m for m in moments if m["retenu"]]
-    found = {m["id"] for m in moments}
+    found = {m["id"]: m for m in moments}
     race = find_race(trace)
     clips = [{**c, "moments": [i for i in c.get("moments", []) if i in found],
+              "slow_motion": [r for i in c.get("moments", []) if i in found for r in found[i].get("slow_motion") or []],
               "overlay": overlay(trace, race, c["start_s"], c["end_s"])} for c in detection.get("clips", [])]
     return {**detection, "race": full["race"], "moments": moments, "clips": clips}, []
 

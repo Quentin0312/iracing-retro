@@ -61,7 +61,7 @@ Un plan complet de démonstration : `python -m iretro.montage_demo DOSSIER` (cli
 | `titre` | non | Bandeau affiché 4 s au début du moment, et nom du chapitre. |
 | `clip_debut_session_s` | non | Temps de session de la première image du clip. Par défaut : `debut_s` (le clip commence pile au moment). |
 | `debut_s`, `fin_s` | non | Partie du clip à garder. Par défaut : tout le clip. |
-| `ralentis` | non | Liste de `{debut_s, fin_s, facteur}`, facteur entre 0,1 et 1 (0,5 = deux fois plus lent). À réserver aux contacts et arrivées serrées, comme le veut la spécification. |
+| `ralentis` | non | Liste de `{debut_s, fin_s, facteur}`, facteur entre 0,1 et 1 (0,5 = deux fois plus lent). La détection n'en propose que sur un choc contre un mur ou un obstacle. |
 | `note` | non | Ligne de contexte sous le titre (ex. rythme de l'adversaire). |
 | `donnees` | non | Échantillons d'overlay, voir ci-dessous. |
 
@@ -89,7 +89,7 @@ Chaque échantillon vaut jusqu'au suivant ; il suffit d'en écrire un quand une 
 
 `python -m iretro.plan_montage moments.json CLIPS [--monter]` écrit `CLIPS/plan.json` à partir de la sortie de la détection (`docs/moments-forts.md`) :
 
-- moments.json date de la capture : si la trace de la course est à côté, les textes, les places et les écarts sont recalculés au montage avec la détection actuelle (`plan_montage.actualiser`), sur les clips et les caméras filmés ; moments.json n'est pas modifié. Un moment que la détection ne trouve plus perd son bandeau, son clip reste (chapitre « Passage ») ;
+- moments.json date de la capture : si la trace de la course est à côté, les textes, les places, les écarts et les ralentis sont recalculés au montage avec la détection actuelle (`plan_montage.actualiser`), sur les clips et les caméras filmés ; moments.json n'est pas modifié. Un moment que la détection ne trouve plus perd son bandeau, son clip reste (chapitre « Passage ») ;
 - une entrée par **clip** de la détection, dans l'ordre de la course ; le fichier est `CLIPS/<id>.mp4` (`c01.mp4`...) ;
 - si la capture écrit `CLIPS/captures.json` (voir plus bas), `debut_s` donne le temps de session réel de la première image ; sinon on suppose que le clip commence à `start_s` ;
 - **prise unique** (décision du 20/12/2026) : un clip qui n'a pas été filmé à part est découpé dans la course entière (`course_entiere.json` du dossier de `moments.json`, [format-course-entiere.md](format-course-entiere.md)) : `clip` est le morceau qui contient son début, `clip_debut_session_s` le temps de session de la première image de ce morceau. Un clip filmé à part (courses d'avant) reste prioritaire ;
