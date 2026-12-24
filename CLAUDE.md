@@ -123,6 +123,8 @@ En attendant, chaque besoin a un seul endroit :
 | Saison et semaine de course d'iRacing d'une date (servies dans `season_week` ; écriture et regroupement côté appli : `app/src/lib/seasonWeek.ts`) | `season.py` ; une saison à rallonge s'y ajoute dans `LONG_SEASONS` |
 | Appli graphique : composants, design tokens, mise en forme des valeurs, types des formats | `app/` (voir « Appli graphique » plus bas) |
 | Appli installée : Python embarqué, ffmpeg, installateur, mises à jour ; version du code qui tourne | `installer/` (`build_runtime.py`), `iretro/version.py` ; conception et raisons : `docs/installation.md` |
+| Allumage du PC à distance (V2, inactif sans réglage) : partie du VPS (`hub.py`, bibliothèque standard seule), agent du PC, extinction, tâche au démarrage ; programme de l'ESP32 | `remote_pc/`, `firmware/atom-wake/` ; protocole et raisons : `docs/allumage-a-distance.md` |
+| Vidéos que l'appli a le droit de servir, chez soi et à distance | `media.py` (`media_file`) |
 
 ## Règles de conception
 
