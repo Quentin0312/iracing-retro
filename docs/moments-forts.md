@@ -25,10 +25,10 @@ Ce que le montage ajoute à chaque type :
 | `depart` | 90, plus les places gagnées au premier tour | Selon l'écart | Toujours gardé |
 | `depassement_gagne` / `depassement_perdu` | 80 / 70, −20 sur une voiture en perdition ou pendant mon incident | Selon l'écart (Chase si dépassé pendant mon incident) | Un dépassement subi commence jusqu'à 12 s plus tôt, dès que la voiture revient à moins de 1,5 s, pour la voir arriver |
 | `bataille` | 45 à 90 (durée, écart minimum, changements de position) | Selon l'écart | Au-delà de 30 s, seuls les passages « roue dans roue » (moins de 0,35 s) vont dans les clips ; une bataille en défense commence dès l'approche |
-| `incident` | 75 + temps perdu (80 + temps perdu, y compris après, pour un choc avec dégâts) | Chase | Ralenti sur un contact ou un choc avec dégâts (règle à réduire après la V1 : ligne « Ralentis » du tableau de suivi) |
+| `incident` | 75 + temps perdu (80 + temps perdu, y compris après, pour un choc avec dégâts) | Chase | Ralenti seulement sur un choc avec dégâts contre un mur ou un obstacle ; un contact avec une voiture reste en temps réel |
 | `sortie_piste` / `erreur` | 40 à 70 (75 + temps perdu au-delà de 3 s perdues) | Chase | |
 | `incident_evite` | 55 à 79 | Chase | Pas filmé sans réaction de ma part (`nearby_incident`) |
-| `arrivee` | 85 à 100 | Selon l'écart | Ralenti sous 0,3 s |
+| `arrivee` | 85 à 100 | Selon l'écart | Temps réel |
 | `sortie_stand` | 50 à 90 | Selon l'écart, jamais la caméra Pit Lane | Un dépassement déjà raconté par la sortie n'est pas répété |
 
 Dernier tour : +15 et l'étiquette `dernier_tour` pour une bataille, un dépassement fait ou subi, une erreur, une sortie de piste ou un incident pendant le dernier tour.
