@@ -342,6 +342,15 @@ def session_drivers(session: dict | None) -> dict[int, dict]:
     return out
 
 
+def race_drivers(session: dict | None) -> dict[int, dict]:
+    """Les pilotes en course : ni la voiture de sécurité, ni les spectateurs."""
+    return {c: d for c, d in session_drivers(session).items() if not (d.get("CarIsPaceCar") or d.get("IsSpectator"))}
+
+
+class SpectatorReplay(ValueError):
+    """Celui qui a enregistré le replay n'a pas couru : la course à raconter est celle d'un autre pilote."""
+
+
 def load(path: str | Path) -> Trace:
     header, rows, markers = read_raw(path)
     return from_rows(header, rows, markers)
@@ -405,13 +414,14 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
 
     drivers = session_drivers(session)
     player = compat.to_int(compat.get(header, "player", "car_idx"))
+    recorder = compat.to_int(compat.get(session, "DriverInfo", "DriverCarIdx"))
     if player is None:
-        player = compat.to_int(compat.get(session, "DriverInfo", "DriverCarIdx"))
-    if player is None:
+        player = recorder
+    if player is None and not drivers:
         raise ValueError("voiture du joueur inconnue (header.player.car_idx)")
 
     ncar = max(len(compat.as_list(r.get("CarIdxLapDistPct"))) for r in rows)
-    excluded = {i for i, d in drivers.items() if d.get("CarIsPaceCar") or d.get("IsSpectator")}
+    excluded = drivers.keys() - race_drivers(session).keys()
     t = [float(r["SessionTime"]) for r in rows]
 
     def col(r, name, i):
@@ -492,6 +502,9 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
     if green is not None:
         _remove_formation_laps(dist, pit, green)
 
+    if player not in dist and drivers and player not in race_drivers(session):
+        raise SpectatorReplay("replay enregistré en spectateur : choisir le pilote à suivre "
+                              "(python -m iretro.spectator)")
     if player not in dist:
         raise ValueError(f"aucune donnée pour la voiture du joueur ({player})")
 
@@ -511,7 +524,9 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
         t=t, player=player, cars=sorted(dist), dist=dist, surface=surface, pit=pit,
         state=state, drivers=drivers, cameras=cameras,
         markers=sorted(markers, key=lambda m: m[0]),
-        incident_count=[compat.to_int(r.get("PlayerCarMyIncidentCount")) for r in rows],
+        # compteur de celui qui a enregistré le replay : ne dit rien d'un autre pilote
+        incident_count=[compat.to_int(r.get("PlayerCarMyIncidentCount")) if recorder in (None, player) else None
+                        for r in rows],
         session_num=race_num if race_num is not None else header.get("race_session_num"),
         results=results, qualifying=_qualifying(session),
         iracing=compat.merge_info(header.get("iracing"), compat.iracing_info(session)),

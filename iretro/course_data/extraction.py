@@ -123,7 +123,10 @@ def result_doc(mine: dict, cars: list[dict], race_laps) -> dict:
 
 
 def circuit_doc(trace: Trace, rows: list[dict], session: dict, my_laps: list[dict]) -> dict | None:
-    """Tracé du circuit reconstitué depuis mes tours propres, None sans le cap de la voiture."""
+    """Tracé du circuit reconstitué depuis mes tours propres, None sans le cap de la voiture : le replay ne
+    donne que celui de la voiture qui l'a enregistré, pas celui d'un autre pilote (`iretro.spectator`)."""
+    if compat.to_int(compat.get(session, "DriverInfo", "DriverCarIdx")) not in (None, trace.player):
+        return None
     heading = [compat.to_float(r.get("YawNorth")) for r in rows]
     if not any(h is not None for h in heading):
         return None
