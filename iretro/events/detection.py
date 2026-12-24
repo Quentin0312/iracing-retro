@@ -19,7 +19,7 @@ from .avoided import detect_avoided
 from .battles import detect_battles, detect_contested, detect_side_by_side, group_battles, join_battles
 from .causes import link_causes
 from .event import Event
-from .faults import detect_my_incidents
+from .faults import detect_missed_corners, detect_my_incidents
 from .impacts import qualify_impacts
 from .milestones import apply_last_lap, detect_finish, detect_pit_exits, detect_start
 from .neighbours import gap_s, neighbour_gaps, racing_gaps
@@ -37,7 +37,7 @@ class Detection:
     events: list[Event]
     pit_stops: list[dict]
     used_verdict: bool = False   # le verdict d'iRacing a qualifié mes fautes
-    moments: list[Event] = field(default_factory=list)   # attaque, défense, côte à côte : pas pour le montage
+    moments: list[Event] = field(default_factory=list)   # attaque, défense, côte à côte, virage raté : pas pour le montage
     laps: list[dict] = field(default_factory=list)      # mes tours : pression, part gênée, air libre (`laps.py`)
 
 
@@ -54,7 +54,7 @@ def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dic
     l'analyse de performance (analyse.json), dont les virages situent l'attaque et la défense.
 
     `events` : les événements que le montage connaît (`highlights` en fait ses moments forts) ;
-    `moments` : les autres (attaque, défense, côte à côte), que seul events.json écrit."""
+    `moments` : les autres (attaque, défense, côte à côte, virage raté), que seul events.json écrit."""
     s = settings or Settings()
     race = find_race(trace)
     me = trace.player
@@ -99,7 +99,8 @@ def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dic
     used_verdict = verdict.qualify_faults(trace, events, iracing_laps) or used_verdict
     events.sort(key=lambda e: (e.start_s, -e.score))
     gaps = racing_gaps(trace, race)
-    moments = detect_contested(trace, race, s, events, analyse, gaps) + detect_side_by_side(trace, race, s, near)
+    moments = (detect_contested(trace, race, s, events, analyse, gaps) + detect_side_by_side(trace, race, s, near)
+               + detect_missed_corners(trace, race, s, events, analyse, gaps))
     moments.sort(key=lambda e: (e.start_s, -e.score))
     for i, e in enumerate(moments):   # après tous les numéros donnés, même celui d'une faute retirée
         e.number = added + i + 1

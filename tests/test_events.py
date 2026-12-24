@@ -694,3 +694,21 @@ def test_bataille_reunie_filmee_comme_ses_morceaux():
     b.opponent = None
     pieces = event_entry(None, b, "e01")["details"]["pieces"]
     assert [(p["start_s"], p["end_s"]) for p in pieces] == [(-3.0, 22.75), (24.0, 49.75)]
+
+
+@pytest.mark.parametrize("gap, cost, found", [(3.0, 0.8, True), (None, 0.8, True), (0.9, 0.8, False), (3.0, 0.6, False)])
+def test_virage_rate_seul_est_une_erreur(gap, cost, found):
+    """Au moins 0,7 s perdue dans un virage, sans voisine à moins de 1 s ; jamais là où une faute l'explique déjà."""
+    from types import SimpleNamespace
+    from iretro.events.faults import detect_missed_corners
+    analyse = {"virages": [{"virage": "V5", "median_s": 21.4}],
+               "passages": [{"virage": "V5", "tour": 5, "propre": True, "debut_s": 100.0, "fin_s": 121.4 + cost,
+                             "temps_s": 21.4 + cost}]}
+    trace = SimpleNamespace(player=0, index_at=lambda t: 0)
+    race = SimpleNamespace(standing=SimpleNamespace(position=lambda *_: 3))
+    gaps = SimpleNamespace(closest_cars=lambda a, b: ((gap, 1), (None, None)))
+    out = detect_missed_corners(trace, race, events.Settings(), [], analyse, gaps)
+    assert [(e.type, e.lap, e.corner) for e in out] == ([("mistake", 5, "V5")] if found else [])
+    off = Event("off_track", 105, 118, 110, 50)
+    assert detect_missed_corners(trace, race, events.Settings(), [off], analyse, gaps) == []
+    assert detect_missed_corners(trace, race, events.Settings(), [], None, gaps) == []

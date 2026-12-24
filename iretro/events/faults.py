@@ -8,6 +8,7 @@ from __future__ import annotations
 from ..trace import IN_PIT_STALL, Trace
 from . import reaction
 from .event import Event
+from .gaps import NeighbourGaps
 from .neighbours import apart_m
 from .race import Race, lap_of
 from .settings import Settings
@@ -153,4 +154,34 @@ def detect_my_incidents(trace: Trace, race: Race, s: Settings, incidents: dict[i
         out.append(Event("incident", tt - 6, tt + 6, tt, 65, lap=lap_of(trace, k),
                          details=det))
         covered.append((tt - 6, tt + 6))
+    return out
+
+
+def detect_missed_corners(trace: Trace, race: Race, s: Settings, events: list[Event], analyse: dict | None,
+                          gaps: NeighbourGaps) -> list[Event]:
+    """Mes virages ratés seul : au moins missed_corner_loss_s de plus que mon temps médian dans ce virage, sans
+    voisine à moins de missed_corner_gap_s. Trop peu ralenti pour `detect_my_incidents` (60 % de la vitesse
+    habituelle) : sur 14 courses, aucune erreur n'y est trouvée. Virages de l'analyse de performance, passages
+    propres seulement ; un virage qu'une faute ou l'incident d'une autre voiture explique n'en est pas un.
+    Seul events.json les connaît : le montage ne les filme pas."""
+    if not analyse:
+        return []
+    me = trace.player
+    median = {v["virage"]: v.get("median_s") for v in analyse.get("virages") or []}
+    explained = [(e.start_s, e.end_s) for e in events if e.type in ("mistake", "off_track", "incident", "avoidance")]
+    out = []
+    for p in analyse.get("passages") or []:
+        ref, a, b = median.get(p["virage"]), p.get("debut_s"), p.get("fin_s")
+        if not p.get("propre") or ref is None or p.get("temps_s") is None or a is None:
+            continue
+        cost = p["temps_s"] - ref
+        if cost < s.missed_corner_loss_s or any(x <= b and y >= a for x, y in explained):
+            continue
+        if any(g is not None and g < s.missed_corner_gap_s for g, _ in gaps.closest_cars(a, b)):
+            continue
+        out.append(Event("mistake", a, b, (a + b) / 2, int(min(65, 40 + cost * 5)), lap=p["tour"],
+                         details={"time_lost_s": round(cost, 1), "off_track": False},
+                         position_before=race.standing.position(me, trace.index_at(a)),
+                         position_after=race.standing.position(me, trace.index_at(b)),
+                         cost_s=cost, corner=p["virage"]))
     return out

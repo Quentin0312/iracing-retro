@@ -55,4 +55,6 @@ class Settings:
     pressure_share: float = 0.5      # … pendant au moins la moitié du tour (le tour porte la bande)
     contested_gap_s: float = 0.5     # attaque ou défense probable : voisine directe à moins de 0,5 s dans le virage…
     contested_loss_s: float = 0.1    # … et au moins 0,1 s perdue face à mon temps médian dans ce virage
+    missed_corner_loss_s: float = 0.7  # erreur : au moins 0,7 s perdue face à mon temps médian dans un virage…
+    missed_corner_gap_s: float = 1.0   # … sans aucune voisine à moins de 1 s
     stands: StandSettings = field(default_factory=StandSettings)  # arrêts et action en sortie (iretro/stands.py)

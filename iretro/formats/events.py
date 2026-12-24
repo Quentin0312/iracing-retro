@@ -27,6 +27,7 @@ compléter dans un fichier 1.8.
 un fichier 1.10.
 1.12 = deux batailles face au même pilote que l'écart a coupées en deux n'en font plus qu'une
 (`settings.battle_join_s`) ; rien à compléter dans un fichier 1.11.
+1.13 = virages ratés seul (`mistake` avec `corner`), d'après l'analyse ; rien à compléter dans un fichier 1.12.
 """
 from __future__ import annotations
 
@@ -51,7 +52,7 @@ def _upgrade(doc: dict) -> dict:
     return doc
 
 
-EVENTS = Format(name="iretro.events", version="1.12", filename="events.json", page="format-events.md",
+EVENTS = Format(name="iretro.events", version="1.13", filename="events.json", page="format-events.md",
                 upgrade=_upgrade)
 
 
