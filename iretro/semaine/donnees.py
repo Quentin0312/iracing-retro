@@ -12,7 +12,7 @@ des positions brutes, seulement de la bibliothèque standard.
 Une **semaine** regroupe les courses d'une même semaine de saison
 (`cles.week_end` = saison-semaine) sur le même circuit avec la même voiture
 (`cles.combo`). Une course sans saison (course hors série) tombe dans sa
-semaine ISO du calendrier.
+semaine d'iRacing (du mardi au lundi), nommée par sa semaine ISO.
 """
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..formats import ANALYSE, CIRCUIT, COURSE, DECOUPAGE, EVENTS
+from ..season import season_week
 
 
 @dataclass
@@ -46,7 +47,10 @@ def cle_semaine(manifeste: dict) -> str:
     week_end = cles.get("week_end")
     if not week_end or str(week_end).startswith(("None", "0-")):     # hors série : SeasonID 0, RaceWeek toujours 0
         try:
-            iso = dt.date.fromisoformat((manifeste.get("date") or "")[:10]).isocalendar()
+            # La semaine d'iRacing, du mardi au lundi comme partout dans l'appli : une course du lundi va avec
+            # celles des jours d'avant. Nommée par la semaine ISO de son mardi.
+            week = season_week(manifeste.get("date"))
+            iso = dt.date.fromisoformat(week["start"] if week else (manifeste.get("date") or "")[:10]).isocalendar()
             week_end = f"{iso[0]}-W{iso[1]:02d}"
         except ValueError:
             week_end = "sans-date"
