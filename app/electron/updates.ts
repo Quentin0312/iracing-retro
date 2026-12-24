@@ -78,6 +78,7 @@ export class Updates {
       }
       if (this.state.status !== 'ready') this.set({ status: 'error', current, message: error.message });
     });
+    this.lastCheck = 0; // en pause pendant une course : la recherche se rattrape au retour sur la fenêtre
     this.check();
     setInterval(() => this.check(), CHECK_EVERY_MS).unref();
   }

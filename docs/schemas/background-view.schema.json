@@ -13,7 +13,7 @@
     },
     "sim_open": {
       "type": "boolean",
-      "description": "Le simulateur d'iRacing est ouvert. Sans analyse en cours, c'est une course : le reste n'est pas lu et vaut null, 0 ou faux."
+      "description": "Le simulateur d'iRacing est ouvert. Sans analyse en cours, ou avec une analyse qui attend qu'il se ferme, c'est une course : le reste n'est pas lu et vaut null, 0 ou faux."
     },
     "moving": {
       "type": "boolean",
@@ -129,6 +129,14 @@
             "started": {
               "type": "string"
             },
+            "ended": {
+              "type": "string",
+              "description": "Dernière ligne de son journal : distingue deux analyses lancées dans la même minute."
+            },
+            "blocked": {
+              "type": "boolean",
+              "description": "Finie sans avoir pu traiter une seule des courses qui attendent (écran virtuel absent, disque plein). Faux après un arrêt demandé."
+            },
             "races": {
               "type": "array",
               "items": {
@@ -169,6 +177,8 @@
           },
           "required": [
             "started",
+            "ended",
+            "blocked",
             "races"
           ]
         }

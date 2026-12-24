@@ -23,6 +23,7 @@
               "telemetry",
               "screen",
               "sound",
+              "sound_free",
               "graphics"
             ]
           },

@@ -63,7 +63,7 @@ export function SettingsPage() {
     if (!result.ok) setProblem({ place, message: result.message });
     setBusy(false);
     reload();
-    if (place === 'pc') pc.reload();
+    pc.reload(); // un emplacement ou le choix du son peut avoir réglé ce qui manquait
     return result.ok ? result.data : null;
   };
   const save = (place: Place, id: string, value: string | number | null) => void act(place, '/api/settings', { id, value });
@@ -104,7 +104,7 @@ export function SettingsPage() {
             {missing.map(({ id }) => {
               const { label, use, url } = PC_ITEMS[id];
               return (
-                <Fact key={id} icon="close" tone="incident" name="Manque" detail={use}>
+                <Fact key={id} icon="warning" tone="incident" name="Manque" detail={use}>
                   {label}
                   {url && <Button onClick={() => window.open(url)}>Installer</Button>}
                   {id === 'telemetry' && (

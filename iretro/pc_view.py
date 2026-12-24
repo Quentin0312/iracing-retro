@@ -37,12 +37,26 @@ def has_screen(cfg: Config) -> bool:
     return bool(lister_virtuels())
 
 
+def _sound(cfg: Config) -> tuple[bool, bool]:
+    """(une sortie virtuelle est installée, l'analyse peut s'en servir)."""
+    from .son_capture import choisir_sortie, lister_sorties
+    outputs, default = lister_sorties()
+    wanted = cfg.capture.sortie_son
+    return choisir_sortie(outputs, None, wanted) is not None, choisir_sortie(outputs, default, wanted) is not None
+
+
 def has_sound(cfg: Config) -> bool:
-    """Une sortie audio que personne n'écoute, ou le choix de garder le son dans les enceintes."""
+    """Une sortie audio virtuelle installée, ou le choix de garder le son dans les enceintes."""
+    return cfg.capture.son != "virtuel" or _sound(cfg)[0]
+
+
+def has_sound_free(cfg: Config) -> bool:
+    """La sortie virtuelle n'est pas celle par défaut de Windows (l'analyse ne s'en servirait pas). Vrai si elle
+    n'est pas installée : `sound` le dit déjà."""
     if cfg.capture.son != "virtuel":
         return True
-    from .son_capture import choisir_sortie, lister_sorties
-    return choisir_sortie(*lister_sorties(), impose=cfg.capture.sortie_son) is not None
+    installed, usable = _sound(cfg)
+    return usable or not installed
 
 
 def has_graphics(cfg: Config) -> bool:
@@ -77,7 +91,8 @@ def has_telemetry(cfg: Config) -> bool:
 
 # Dans l'ordre de la page.
 CHECKS: dict[str, Callable[[Config], bool]] = {
-    "iracing": has_iracing, "telemetry": has_telemetry, "screen": has_screen, "sound": has_sound, "graphics": has_graphics}
+    "iracing": has_iracing, "telemetry": has_telemetry, "screen": has_screen, "sound": has_sound,
+    "sound_free": has_sound_free, "graphics": has_graphics}
 
 
 def _state(check: Callable[[Config], bool], cfg: Config) -> bool | None:
@@ -100,11 +115,21 @@ def build(checks: dict[str, Callable[[Config], bool]] | None = None, supported: 
 def enable_telemetry(root: Path, sim_open: Callable[[], bool]) -> None:
     """Active l'enregistrement de la télémétrie dans app.ini, une fois pour toutes. Refusé quand iRacing ou une
     analyse tourne : le simulateur réécrit ce fichier en se fermant, et l'analyse remet sa copie d'origine."""
-    if batch_state.read_lock(Path(root) / "lot") is not None:
-        raise SettingError("Une analyse est en cours : recommence une fois finie.")
-    if sim_open():
-        raise SettingError("iRacing est ouvert : ferme-le, puis recommence.")
-    cfg = config()
+    # Le verrou est tenu pendant l'écriture : une analyse qui démarrerait au milieu change ce même fichier.
+    lock = batch_state.Lock(Path(root) / "lot")
+    try:
+        lock.__enter__()
+    except SystemExit as e:
+        raise SettingError("Une analyse est en cours : recommence une fois finie.") from e
+    try:
+        if sim_open():
+            raise SettingError("iRacing est ouvert : ferme-le, puis recommence.")
+        _write_telemetry(config())
+    finally:
+        lock.__exit__()
+
+
+def _write_telemetry(cfg: Config) -> None:
     try:
         text = _read_ini(cfg)
         setting = telemetry_section(text)

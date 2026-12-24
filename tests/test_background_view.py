@@ -52,6 +52,9 @@ def test_derniere_analyse_et_ce_qui_attend(root):
 
 def test_pendant_une_analyse(root):
     lock(root, ["rf_1600_oulton_park9.rpy"])
+    state = batch_state.load_state(root / "lot")
+    state["replays"]["rf_1600_oulton_park9.rpy"] = {"statut": "en_cours", "essais": 1, "dernier_essai": "2026-12-21T00:55:02", "etapes": {}}
+    batch_state.save_state(root / "lot", state)
     view = build(root, sim_open=lambda: True)          # c'est elle qui a ouvert iRacing
     assert view["running"]["id"] == "rf_1600_oulton_park9" and view["last_run"] is None
 
@@ -60,6 +63,24 @@ def test_pendant_une_course_rien_n_est_lu(root, monkeypatch):
     monkeypatch.setattr(analyses_view, "build", lambda *a, **k: pytest.fail("rien ne doit être lu"))
     view = build(root, sim_open=lambda: True, replays=lambda: pytest.fail("rien ne doit être lu"))
     assert view["sim_open"] and view["running"] is None and view["waiting"] == 0
+
+
+def test_analyse_qui_attend_la_fin_d_une_course(root, monkeypatch):
+    """Le lot tient son verrou en attendant qu'iRacing se ferme : c'est une course, pas une capture."""
+    (root / "lot" / "lot.verrou").write_text(json.dumps({"pid": os.getpid(), "started": "2026-12-21T00:55:00", "replays": ["monza.rpy"]}))
+    monkeypatch.setattr(analyses_view, "build", lambda *a, **k: pytest.fail("rien ne doit être lu"))
+    assert build(root, sim_open=lambda: True)["running"] is None
+
+
+@pytest.mark.parametrize(("batch_date", "blocked"), [("2026-12-21T00:58:03", True), ("2026-12-21T00:00:00", False)])
+def test_analyse_finie_sans_rien_traiter(root, batch_date, blocked):
+    """Écran virtuel absent ou disque plein : la date du lot avance quand même ; pas après un arrêt demandé."""
+    (root / "lot" / "journal" / "2026-12-21_0058.log").write_text("", encoding="utf-8")
+    state = batch_state.load_state(root / "lot")
+    batch_state.save_state(root / "lot", state | {
+        "dernier_lot": batch_date, "replays": state["replays"] | {WAITING[0][0]: {"essais": 0, "etapes": {}}}})
+    last = build(root)["last_run"]
+    assert last["races"] == [] and last["blocked"] is blocked
 
 
 def test_aucune_mesure_du_disque(root, monkeypatch):

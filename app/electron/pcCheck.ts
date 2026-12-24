@@ -24,16 +24,16 @@ async function readShown(file: string): Promise<string[]> {
   }
 }
 
-/** Vrai s'il manque quelque chose qui n'a pas encore été montré ; `file` retient ce qui l'a été. */
-export async function newlyMissing(serverUrl: string, file: string): Promise<boolean> {
+/** S'il manque quelque chose qui n'a pas encore été montré, `show` l'affiche et dit si c'est fait ; `file` retient ce qui a été vu. */
+export async function showNewlyMissing(serverUrl: string, file: string, show: () => boolean): Promise<void> {
   try {
     const response = await fetch(new URL('api/pc', serverUrl), { signal: AbortSignal.timeout(TIMEOUT_MS) });
-    if (!response.ok) return false;
+    if (!response.ok) return;
     const { items } = (await response.json()) as { items: PcItem[] };
     const { missing, isNew } = compareMissing(items, await readShown(file));
+    if (isNew && !show()) return; // pas vu : à montrer au prochain lancement
     await fs.writeFile(file, JSON.stringify({ missing }));
-    return isNew;
   } catch {
-    return false;
+    // Le serveur n'a pas répondu, ou la note ne s'écrit pas : au prochain lancement.
   }
 }

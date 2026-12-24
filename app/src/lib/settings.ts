@@ -76,5 +76,6 @@ export const PC_ITEMS: Record<PcItem['id'], { label: string; use: string; url?: 
   telemetry: { label: 'Télémétrie', use: 'iRacing n’enregistre pas mes pédales ni mon volant' },
   screen: { label: 'Écran virtuel', use: 'Virtual Display Driver : iRacing s’y ouvre pendant le filmage', url: 'https://github.com/VirtualDrivers/Virtual-Display-Driver/releases' },
   sound: { label: 'Câble audio', use: 'VB-CABLE : le son de la vidéo sans passer par les enceintes', url: 'https://vb-audio.com/Cable/' },
+  sound_free: { label: 'Câble audio par défaut', use: 'Windows envoie tout son dans VB-CABLE : choisir les enceintes comme sortie par défaut' },
   graphics: { label: 'Pilote NVIDIA', use: 'La carte graphique compresse les vidéos', url: 'https://www.nvidia.com/fr-fr/drivers/' },
 };

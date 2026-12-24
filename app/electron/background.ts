@@ -11,7 +11,7 @@ export interface BackgroundView {
   running: { track: string | null; progress: number; step?: { id: string } | null; stopping?: boolean } | null;
   waiting: number;
   can_run: boolean;
-  last_run: { started: string; races: { id: string; track: string | null; ready: boolean; reason: string | null }[] } | null;
+  last_run: { started: string; ended: string; blocked: boolean; races: { id: string; track: string | null; ready: boolean; reason: string | null }[] } | null;
 }
 
 /** Une notification de Windows, et la page qu'ouvre un clic. */
@@ -32,8 +32,9 @@ export function tooltip(view: BackgroundView | null): string {
   return `${trackName(track)}\n${name ? `${name}, ` : ''}${Math.round(progress * 100)}\u00a0%`;
 }
 
-/** Ce que dit la notification à la fin d'une analyse ; null si aucune course n'a été traitée (arrêt demandé). */
-export function runNotice(races: NonNullable<BackgroundView['last_run']>['races']): Notice | null {
+/** Ce que dit la notification à la fin d'une analyse ; null si rien n'attendait ou si l'arrêt a été demandé. */
+export function runNotice({ races, blocked }: Pick<NonNullable<BackgroundView['last_run']>, 'races' | 'blocked'>): Notice | null {
+  if (blocked) return { title: 'Aucune course analysée', body: 'Écran virtuel absent ou disque plein', route: 'reglages' };
   const ready = races.filter((race) => race.ready);
   const failed = races.filter((race) => !race.ready);
   const [first] = ready;
@@ -69,7 +70,7 @@ const RUN_TIMEOUT_MS = 30_000;
 
 export class Background {
   private view: BackgroundView | null = null;
-  /** L'analyse dont le résultat est déjà connu (son heure) ; undefined tant qu'aucune réponse n'est venue. */
+  /** L'analyse dont le résultat est déjà connu (l’heure de sa fin) ; undefined tant qu'aucune réponse n'est venue. */
   private known: string | null | undefined;
   private timer: NodeJS.Timeout | null = null;
   private stopped = false;
@@ -85,8 +86,14 @@ export class Background {
     return this.view !== null && this.view.sim_open && !this.view.running;
   }
 
-  start(): void {
-    void this.refresh();
+  /** Vrai une fois la première réponse du serveur reçue : avant, on ne sait pas si une course est en cours. */
+  get ready(): boolean {
+    return this.view !== null;
+  }
+
+  /** Finit avec la première réponse (ou son échec). */
+  start(): Promise<void> {
+    return this.refresh();
   }
 
   stop(): void {
@@ -135,9 +142,9 @@ export class Background {
       return;
     }
     const last = view.last_run;
-    const isNew = this.known !== undefined && last !== null && last.started !== this.known;
-    this.known = last?.started ?? null;
-    const notice = isNew ? runNotice(last.races) : null;
+    const isNew = this.known !== undefined && last !== null && last.ended !== this.known;
+    this.known = last?.ended ?? null;
+    const notice = isNew ? runNotice(last) : null;
     if (notice) this.hooks.notify(notice);
   }
 

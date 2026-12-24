@@ -1,12 +1,15 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Background, runNotice, tooltip, type BackgroundView, type Notice } from './background';
 import { iconPixels, iconPng } from './icon';
-import { compareMissing } from './pcCheck';
+import { compareMissing, showNewlyMissing } from './pcCheck';
 
 const IDLE: BackgroundView = { sim_open: false, moving: false, running: null, waiting: 0, can_run: true, last_run: null };
 const RUNNING: BackgroundView = { ...IDLE, sim_open: true, running: { track: 'Oulton Park Circuit', progress: 0.452, step: { id: 'capture' } } };
 const race = (id: string, track: string, reason: string | null = null) => ({ id, track, ready: reason === null, reason });
-const finished = (started: string, ...races: ReturnType<typeof race>[]): BackgroundView => ({ ...IDLE, last_run: { started, races } });
+const finished = (ended: string, ...races: ReturnType<typeof race>[]): BackgroundView => ({ ...IDLE, last_run: { started: 'minuit', ended, blocked: false, races } });
 
 describe('textes', () => {
   it('au survol : la course, l’étape et l’avancement', () => {
@@ -17,14 +20,15 @@ describe('textes', () => {
   });
 
   it('à la fin : une course, plusieurs, un échec, rien', () => {
-    expect(runNotice([race('a b', 'Spa')])).toEqual({ title: 'Course prête', body: 'Spa', route: 'course/a%20b' });
-    expect(runNotice([race('a', 'Spa'), race('b', 'Spa'), race('c', 'Monza')])).toEqual({ title: '3 courses prêtes', body: 'Spa, Monza', route: 'courses' });
-    expect(runNotice([race('a', 'Spa'), race('b', 'Monza', 'filming')])).toEqual({
+    expect(runNotice({ races: [race('a b', 'Spa')], blocked: false })).toEqual({ title: 'Course prête', body: 'Spa', route: 'course/a%20b' });
+    expect(runNotice({ races: [race('a', 'Spa'), race('b', 'Spa'), race('c', 'Monza')], blocked: false })).toEqual({ title: '3 courses prêtes', body: 'Spa, Monza', route: 'courses' });
+    expect(runNotice({ races: [race('a', 'Spa'), race('b', 'Monza', 'filming')], blocked: false })).toEqual({
       title: '1 course prête, 1 échec',
       body: 'Monza : iRacing n’a pas pu filmer la course',
       route: 'analyses',
     });
-    expect(runNotice([])).toBeNull();
+    expect(runNotice({ races: [], blocked: false })).toBeNull();
+    expect(runNotice({ races: [], blocked: true })?.title).toBe('Aucune course analysée');
   });
 });
 
@@ -130,5 +134,18 @@ describe('ce qui manque sur le PC', () => {
     expect(compareMissing([{ id: 'sound', ok: false }], ['sound'])).toEqual({ missing: ['sound'], isNew: false });
     expect(compareMissing([{ id: 'sound', ok: null }, { id: 'screen', ok: null }], ['sound'])).toEqual({ missing: ['sound'], isNew: false });
     expect(compareMissing([{ id: 'sound', ok: true }], ['sound'])).toEqual({ missing: [], isNew: false });
+  });
+
+  it('reste à montrer tant que la page ne s’est pas ouverte', async () => {
+    const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'iretro-pc-'));
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response(JSON.stringify({ items: [{ id: 'sound', ok: false }] }))));
+    try {
+      const show = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+      for (let launch = 0; launch < 3; launch += 1) await showNewlyMissing('http://127.0.0.1:1/', path.join(folder, 'pc.json'), show);
+      expect(show).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+      await fs.rm(folder, { recursive: true });
+    }
   });
 });

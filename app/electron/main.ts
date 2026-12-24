@@ -2,9 +2,9 @@
 // et l'arrête à la fermeture. Aucune logique métier ici : les données viennent du serveur (iretro),
 // par HTTP. Conception : docs/installation.md, section 2.
 import path from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent, type Rectangle } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, screen, shell, type IpcMainInvokeEvent, type Rectangle } from 'electron';
 import { Background } from './background.js';
-import { newlyMissing } from './pcCheck.js';
+import { showNewlyMissing } from './pcCheck.js';
 import { locateServer, startServer, stopServer, stopServerAndWait, type RunningServer } from './server.js';
 import { TrayIcon } from './tray.js';
 import { Updates } from './updates.js';
@@ -28,11 +28,22 @@ app.setAppUserModelId('io.github.quentin0312.iracingretro');
 const localAppData = process.env['LOCALAPPDATA'];
 if (localAppData) app.setPath('userData', path.join(localAppData, 'iRacingRetro', 'electron'));
 
+/** La place d'avant, si un écran la montre encore (débranché entre-temps, la fenêtre s'ouvrirait hors de vue). */
+function lastBounds(): Partial<Rectangle> {
+  if (!lastWindow) return {};
+  const { x, y, width, height } = lastWindow.bounds;
+  const visible = screen.getAllDisplays().some(({ workArea: area }) => {
+    const shownWidth = Math.min(x + width, area.x + area.width) - Math.max(x, area.x);
+    return shownWidth >= 100 && y >= area.y - 10 && y < area.y + area.height - 50; // de quoi attraper sa barre de titre
+  });
+  return visible ? lastWindow.bounds : { width, height };
+}
+
 function createWindow(url: string, page = url): BrowserWindow {
   const window = new BrowserWindow({
     width: 1280,
     height: 1024,
-    ...lastWindow?.bounds,
+    ...lastBounds(),
     minWidth: 1024,
     minHeight: 720,
     show: false, // affichée seulement une fois prête : pas de fenêtre blanche
@@ -87,7 +98,7 @@ function openWindow(route?: string): void {
 }
 
 /** L'icône près de l'horloge et ce qui la tient à jour. */
-function startBackground(running: RunningServer): void {
+function startBackground(running: RunningServer): Promise<void> {
   const tray = new TrayIcon({ open: openWindow, analyse: () => void background?.analyse(), quit: () => app.quit() });
   background = new Background(running.ready.url, {
     show: (view) => tray.show(view),
@@ -95,14 +106,17 @@ function startBackground(running: RunningServer): void {
     windowOpen: () => BrowserWindow.getAllWindows().length > 0,
     quit: () => app.quit(),
   });
-  background.start();
-  updates.paused = () => background?.racing === true;
+  updates.paused = () => background !== null && (!background.ready || background.racing);
+  return background.start();
 }
 
 /** Il manque sur le PC quelque chose de nouveau pour analyser : la page Réglages le montre, si aucune autre n'a été ouverte. */
 async function showMissing(window: BrowserWindow, url: string): Promise<void> {
-  const missing = await newlyMissing(url, path.join(app.getPath('userData'), 'pc.json'));
-  if (missing && !window.isDestroyed() && new URL(window.webContents.getURL()).hash === '') openWindow('reglages');
+  await showNewlyMissing(url, path.join(app.getPath('userData'), 'pc.json'), () => {
+    if (window.isDestroyed() || new URL(window.webContents.getURL()).hash !== '') return false;
+    openWindow('reglages');
+    return true;
+  });
 }
 
 async function launch(): Promise<void> {
@@ -136,8 +150,8 @@ async function launch(): Promise<void> {
   const { url } = server.ready;
   const window = createWindow(url);
   if (process.platform !== 'win32') return;
-  startBackground(server);
   window.webContents.once('did-finish-load', () => void showMissing(window, url));
+  await startBackground(server); // savoir s'il y a une course avant de chercher une mise à jour
 }
 
 // Mises à jour (docs/installation.md, section 4) : l'interface lit l'état et demande l'installation.

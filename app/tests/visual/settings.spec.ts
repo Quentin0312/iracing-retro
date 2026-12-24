@@ -33,7 +33,7 @@ async function openSettings(page: Page, { view = read(), refusal, native, missin
     if (refusal) return route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ error: refusal }) });
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify(url.endsWith('/check') ? CHECK : view) });
   };
-  const items = ['iracing', 'telemetry', 'screen', 'sound', 'graphics'].map((id) => ({ id, ok: !missing.includes(id) }));
+  const items = ['iracing', 'telemetry', 'screen', 'sound', 'sound_free', 'graphics'].map((id) => ({ id, ok: !missing.includes(id) }));
   const pc = { format: 'iretro.pc-view', version: '1.0', items };
   await page.route('**/api/pc', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(pc) }));
   await page.route('**/api/pc/telemetry', answer);

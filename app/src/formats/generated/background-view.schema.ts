@@ -9,7 +9,7 @@ export interface BackgroundViewDoc {
   format: 'iretro.background-view';
   version: string;
   /**
-   * Le simulateur d'iRacing est ouvert. Sans analyse en cours, c'est une course : le reste n'est pas lu et vaut null, 0 ou faux.
+   * Le simulateur d'iRacing est ouvert. Sans analyse en cours, ou avec une analyse qui attend qu'il se ferme, c'est une course : le reste n'est pas lu et vaut null, 0 ou faux.
    */
   sim_open: boolean;
   /**
@@ -55,6 +55,14 @@ export interface BackgroundViewDoc {
    */
   last_run: null | {
     started: string;
+    /**
+     * Dernière ligne de son journal : distingue deux analyses lancées dans la même minute.
+     */
+    ended: string;
+    /**
+     * Finie sans avoir pu traiter une seule des courses qui attendent (écran virtuel absent, disque plein). Faux après un arrêt demandé.
+     */
+    blocked: boolean;
     races: {
       id: string;
       track: string | null;

@@ -175,10 +175,10 @@ Demande de Quentin du 19/12 : sous Windows, fermer la fenêtre ne quitte plus l'
   bouton lecture. Pendant une analyse, l'anneau se remplit en orange. Au survol : la course, l'étape et
   l'avancement, avec les mots de la page Analyses. Clic : la fenêtre se rouvre où elle était. Clic droit :
   Ouvrir, Analyser maintenant, Quitter. La même forme sert d'icône à l'appli (`npm run icon`).
-- **Notification** à la fin d'une analyse (prête ou échec), sans son ; un clic ouvre la course, Mes courses ou
+- **Notification** à la fin d'une analyse (prête, échec, ou aucune course traitée faute d'écran virtuel ou de place), sans son ; un clic ouvre la course, Mes courses ou
   Analyses. Une analyse arrêtée à la demande n'en a pas.
 - **Rien pendant une course** : l'appli demande toutes les 10 s à son serveur si le simulateur est ouvert (liste
-  des processus de Windows, `iretro.iracing.running`). S'il l'est sans analyse en cours et que la fenêtre est
+  des processus de Windows, `iretro.iracing.running`). S'il l'est sans analyse en cours (une analyse qui attend la fin de la course ne compte pas) et que la fenêtre est
   fermée, l'appli et son serveur se quittent d'eux-mêmes ; l'icône disparaît, et l'appli se relance à la main
   après la course. Fenêtre laissée ouverte : on ne la ferme pas à la place de Quentin, mais l'appli ne demande
   plus qu'une fois par minute, ne cherche aucune mise à jour et n'affiche aucune notification.

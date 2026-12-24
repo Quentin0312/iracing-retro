@@ -12,7 +12,7 @@ export interface PcViewDoc {
    * Dans l'ordre de la page ; vide hors de Windows.
    */
   items: {
-    id: 'iracing' | 'telemetry' | 'screen' | 'sound' | 'graphics';
+    id: 'iracing' | 'telemetry' | 'screen' | 'sound' | 'sound_free' | 'graphics';
     /**
      * null : Windows n'a pas répondu, on ne sait pas.
      */

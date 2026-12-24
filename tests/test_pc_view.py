@@ -72,8 +72,17 @@ def test_son_dans_les_enceintes_ne_demande_rien():
     assert pc_view.has_sound(replace(cfg, capture=replace(cfg.capture, son="enceintes")))
 
 
+def test_cable_audio_installe_mais_par_defaut(monkeypatch):
+    from iretro import son_capture
+    outputs = [son_capture.Sortie("a", "Enceintes"), son_capture.Sortie("b", "CABLE Input (VB-Audio Virtual Cable)")]
+    cfg = cf.config()
+    for listed, sound, free in [((outputs, "a"), True, True), ((outputs, "b"), True, False), ((outputs[:1], "a"), False, True)]:
+        monkeypatch.setattr(son_capture, "lister_sorties", lambda listed=listed: listed)
+        assert (pc_view.has_sound(cfg), pc_view.has_sound_free(cfg)) == (sound, free)
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="interroge Windows")
 @pytest.mark.windows
 def test_chaque_verification_repond_sous_windows():
     for item in pc_view.build()["items"]:
-        assert item["ok"] is not None or item["id"] == "sound", item      # sans service audio (CI), le son reste inconnu
+        assert item["ok"] is not None or item["id"].startswith("sound"), item      # sans service audio (CI), le son reste inconnu
