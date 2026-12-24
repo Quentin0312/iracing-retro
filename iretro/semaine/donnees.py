@@ -12,7 +12,7 @@ des positions brutes, seulement de la bibliothèque standard.
 Une **semaine** regroupe les courses d'une même semaine de saison
 (`cles.week_end` = saison-semaine) sur le même circuit avec la même voiture
 (`cles.combo`). Une course sans saison (course hors série) tombe dans sa
-semaine ISO du calendrier.
+semaine d'iRacing (du mardi au lundi), nommée par sa semaine ISO.
 """
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..formats import ANALYSE, CIRCUIT, COURSE, DECOUPAGE, EVENTS
+from ..season import season_week
 
 
 @dataclass
@@ -46,11 +47,52 @@ def cle_semaine(manifeste: dict) -> str:
     week_end = cles.get("week_end")
     if not week_end or str(week_end).startswith(("None", "0-")):     # hors série : SeasonID 0, RaceWeek toujours 0
         try:
-            iso = dt.date.fromisoformat((manifeste.get("date") or "")[:10]).isocalendar()
+            # La semaine d'iRacing, du mardi au lundi comme partout dans l'appli : une course du lundi va avec
+            # celles des jours d'avant. Nommée par la semaine ISO de son mardi.
+            week = season_week(manifeste.get("date"))
+            iso = dt.date.fromisoformat(week["start"] if week else (manifeste.get("date") or "")[:10]).isocalendar()
             week_end = f"{iso[0]}-W{iso[1]:02d}"
         except ValueError:
             week_end = "sans-date"
     return f"{week_end}_{combo}"
+
+
+@dataclass(frozen=True)
+class RaceSummary:
+    """Ce que la liste des semaines montre d'une course, tiré de son seul course.json."""
+    folder: str
+    week: str                        # clé de sa semaine (cle_semaine)
+    date: str
+    track: str | None
+    car: str | None
+    category: str | None
+    week_end: str | None
+
+
+# course.json pèse lourd (tous les pilotes, tous les tours) et la liste des semaines les ouvre tous : avec
+# 200 courses, une seconde à chaque affichage. On ne relit que ceux qui ont changé.
+_summaries: dict[Path, tuple[tuple[int, int], RaceSummary | None]] = {}
+
+
+def race_summary(dossier: Path) -> RaceSummary | None:
+    """Le résumé d'une course ; None si course.json manque, n'est pas lisible ou est d'une version inconnue."""
+    chemin = COURSE.path(dossier)
+    try:
+        etat = chemin.stat()             # avant la lecture : une écriture entre les deux fera relire
+        version = (etat.st_mtime_ns, etat.st_size)
+    except OSError:
+        version = None                   # peut-être en train d'être remplacé : COURSE.read sait l'attendre
+    connu = _summaries.get(chemin)
+    if connu and connu[0] == version:
+        return connu[1]
+    m = COURSE.read(dossier)
+    resume = None if m is None else RaceSummary(
+        folder=Path(dossier).name, week=cle_semaine(m), date=m.get("date") or "",
+        track=(m.get("circuit") or {}).get("nom_affiche"), car=(m.get("voiture") or {}).get("nom"),
+        category=(m.get("serie") or {}).get("categorie"), week_end=(m.get("cles") or {}).get("week_end"))
+    if version is not None and resume is not None:
+        _summaries[chemin] = (version, resume)
+    return resume
 
 
 def lire_course(dossier: Path) -> CourseSemaine | None:
@@ -80,17 +122,18 @@ def dossiers_courses(racine: Path) -> list[Path]:
     return sorted(p.parent for p in (Path(racine) / "courses").glob(f"*/{COURSE.filename}"))
 
 
-def lister_semaines(racine: Path) -> dict[str, list[str]]:
-    """Toutes les semaines : {clé: [dossiers des courses, de la plus ancienne à la plus récente]}.
+def summaries_by_week(racine: Path) -> dict[str, list[RaceSummary]]:
+    """Toutes les semaines : {clé: [courses, de la plus ancienne à la plus récente]}."""
+    out: dict[str, list[RaceSummary]] = {}
+    for course in map(race_summary, dossiers_courses(racine)):
+        if course is not None:
+            out.setdefault(course.week, []).append(course)
+    return {k: sorted(v, key=lambda c: (c.date, c.folder)) for k, v in sorted(out.items())}
 
-    Ne lit que course.json (léger)."""
-    out: dict[str, list[tuple[str, str]]] = {}
-    for d in dossiers_courses(racine):
-        m = COURSE.read(d)
-        if m is None:
-            continue
-        out.setdefault(cle_semaine(m), []).append((m.get("date") or "", d.name))
-    return {k: [n for _, n in sorted(v)] for k, v in sorted(out.items())}
+
+def lister_semaines(racine: Path) -> dict[str, list[str]]:
+    """Toutes les semaines : {clé: [dossiers des courses, de la plus ancienne à la plus récente]}."""
+    return {k: [c.folder for c in v] for k, v in summaries_by_week(racine).items()}
 
 
 def lire_semaine(racine: Path, cle: str) -> list[CourseSemaine]:

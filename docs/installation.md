@@ -7,7 +7,7 @@ et pourquoi. Elle fait foi pour ces choix : les changer, c'est changer cette pag
 ## Vue d'ensemble
 
 ```
-%LOCALAPPDATA%\Programs\iRacingRetro\        dossier d'installation (NSIS par utilisateur), remplacé à chaque mise à jour
+%LOCALAPPDATA%\Programs\iretro-app\          dossier d'installation (NSIS par utilisateur), remplacé à chaque mise à jour
   iRacingRetro.exe                            la fenêtre Electron
   resources\app.asar                          main.js d'Electron et l'interface construite
   resources\runtime\python\                   Python officiel « embeddable » + dépendances
@@ -115,7 +115,9 @@ L'appli n'est pas signée : Windows affiche un avertissement SmartScreen à la p
 installation seulement (« Informations complémentaires » puis « Exécuter quand même ») ; les mises
 à jour, téléchargées par l'appli elle-même, n'en ont pas. Une signature (Azure Trusted Signing, ou
 un certificat) attend un éventuel partage. La désinstallation laisse réglages, données et vidéos
-(`deleteAppDataOnUninstall: false`, et rien de tout cela n'est dans le dossier d'installation).
+(`deleteAppDataOnUninstall: false`, et rien de tout cela n'est dans le dossier d'installation), et retire l'analyse
+de chaque nuit du Planificateur de tâches (`app/installer.nsh`), qu'une mise à jour garde. La CI installe, met à
+jour et désinstalle vraiment à chaque PR pour le vérifier.
 
 ## 4. Mises à jour et versions
 
@@ -154,6 +156,12 @@ redescend pas).
   redémarre sur la version actuelle ;
 - seule la page de l'appli peut lire l'état ou demander l'installation (origine vérifiée) ;
 - depuis le dépôt (appli non installée), rien n'est cherché.
+
+**Essai après chaque publication** (`.github/workflows/essai-mise-a-jour.yml`, script
+`app/scripts/try-update.mjs`) : sur un Windows neuf, la version précédente est installée, ouverte, mise à
+jour par son bouton vers celle qui vient de sortir, refermée, rouverte puis désinstallée ; les réglages et les
+données doivent rester intacts et rien ne doit tourner après la fermeture. S'il échoue, la mise à jour est
+cassée pour le PC de Quentin aussi : la réparer passe avant tout le reste.
 
 Une mise à jour remplace seulement le dossier d'installation : réglages, données, vidéos et cache de
 la fenêtre sont ailleurs. La tâche de nuit pointe vers `…\resources\runtime\python\python.exe`,

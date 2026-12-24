@@ -4,9 +4,10 @@
 // la lecture et le défilement.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFullscreen } from '@/lib/player/useFullscreen';
-import { usePlayback, type PlaybackControls } from '@/lib/player/usePlayback';
+import { UNREADABLE_VIDEO, usePlayback, type PlaybackControls } from '@/lib/player/usePlayback';
 import { usePlayerKeys } from '@/lib/player/usePlayerKeys';
 import { isSilent, toggledSound, useVideoSound, type VideoSound } from '@/lib/player/videoSound';
+import { EmptyState } from './EmptyState';
 import { Icon, type IconName } from './Icon';
 import { Highlight, Places, type MomentFacts } from './MomentFacts';
 import { MomentShape } from './MomentShape';
@@ -173,7 +174,7 @@ function Slide({ item, offset, sound, onControls, onRefused, onPick }: SlideProp
   const active = offset === 0;
   const { from, to, src } = item.clip;
   const segments = useMemo(() => [{ src, videoStart: 0, from, to }], [src, from, to]);
-  const { videoRef, videoProps, playing, position, duration, controls } = usePlayback({ segments, sound, autoPlay: active, loop: true, pauseWhenHidden: true, onSoundRefused: onRefused });
+  const { videoRef, videoProps, playing, failed, position, duration, controls } = usePlayback({ segments, sound, autoPlay: active, loop: true, pauseWhenHidden: true, onSoundRefused: onRefused });
   useEffect(() => {
     if (!active) return undefined;
     onControls(controls);
@@ -194,10 +195,16 @@ function Slide({ item, offset, sound, onControls, onRefused, onPick }: SlideProp
       {active && (
         <>
           <div className={styles.shade} />
-          {!playing && (
-            <span className={styles.paused}>
-              <Icon name="play" size={40} />
-            </span>
+          {failed ? (
+            <div className={styles.failed}>
+              <EmptyState title={UNREADABLE_VIDEO} />
+            </div>
+          ) : (
+            !playing && (
+              <span className={styles.paused}>
+                <Icon name="play" size={40} />
+              </span>
+            )
           )}
           <div className={styles.caption} title={[item.sentence, item.highlight?.sentence].filter(Boolean).join('\n')}>
             <span className={styles.title}>
