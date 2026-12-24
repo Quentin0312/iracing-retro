@@ -47,7 +47,7 @@ export function FasterDriver({ race, reference, map, trackM }: { race: RaceViewD
             </>
           }
           level={3}
-          info="D’habitude, sur nos passages propres. Barre : début du freinage, en mètres avant le point le plus lent ; sa fin n’est pas mesurable. Puis la vitesse la plus basse et celle au bout de la ligne droite. Dessous : mon écart à l’entrée, puis à la sortie."
+          info="D’habitude, sur nos passages propres. Barre : début du freinage, en mètres avant le point le plus lent ; sa fin n’est pas mesurable. Puis la vitesse la plus basse, à 3 km/h près, et celle au bout de la ligne droite. Dessous : mon écart à l’entrée, puis à la sortie."
         >
           <Stack>
             <CornerDuel corner={corner} name={name} trackM={trackM} />

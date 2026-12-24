@@ -47,7 +47,7 @@
 }
 
 .name {
-  max-width: 120px;
+  max-width: 160px;
   overflow: hidden;
   color: var(--color-text);
   font-size: var(--font-size-md);
