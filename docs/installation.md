@@ -155,6 +155,12 @@ redescend pas).
 - seule la page de l'appli peut lire l'état ou demander l'installation (origine vérifiée) ;
 - depuis le dépôt (appli non installée), rien n'est cherché.
 
+**Essai après chaque publication** (`.github/workflows/essai-mise-a-jour.yml`, script
+`app/scripts/try-update.mjs`) : sur un Windows neuf, la version précédente est installée, ouverte, mise à
+jour par son bouton vers celle qui vient de sortir, refermée, rouverte puis désinstallée ; les réglages et les
+données doivent rester intacts et rien ne doit tourner après la fermeture. S'il échoue, la mise à jour est
+cassée pour le PC de Quentin aussi : la réparer passe avant tout le reste.
+
 Une mise à jour remplace seulement le dossier d'installation : réglages, données, vidéos et cache de
 la fenêtre sont ailleurs. La tâche de nuit pointe vers `…\resources\runtime\python\python.exe`,
 chemin qui ne change pas d'une version à l'autre.
