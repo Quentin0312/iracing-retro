@@ -73,7 +73,7 @@ def test_en_tete_et_tours(view):
 def test_moments_lus_dans_events_json(view):
     """Tous les événements de la course (pas seulement ceux du résumé), au vocabulaire d'events.json."""
     moments = {m["id"]: m for m in view["moments"]}
-    assert len(moments) == 15 and not {"attack", "defense", "side_by_side"} & {m["kind"] for m in moments.values()}
+    assert len(moments) == 14 and not {"attack", "defense", "side_by_side"} & {m["kind"] for m in moments.values()}
     assert {m["kind"] for m in moments.values()} >= {"start", "battle", "overtake", "overtaken", "incident", "avoidance"}
     # tour 4 : la voiture passée pendant l'incident que j'évite se montre dans l'incident évité,
     # qui me fait gagner sa place

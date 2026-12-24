@@ -56,7 +56,8 @@ def join_battles(trace: Trace, race: Race, s: Settings, near: dict[int, list[flo
                  events: list[Event]) -> list[Event]:
     """Les mêmes événements, deux batailles face au même pilote réunies en une quand l'écart n'a jamais
     dépassé le seuil plus de battle_join_s d'affilée entre elles : il a un peu dépassé la seconde (1,1 s
-    pendant 7 s, Oulton Park), ou une autre voiture s'est glissée entre nous. Chaque morceau tient déjà seul (battle_min_s) : réunir n'invente aucune bataille.
+    pendant 7 s, Oulton Park), ou une autre voiture s'est glissée entre nous. Chaque morceau tient déjà
+    seul (battle_min_s) : réunir n'invente aucune bataille.
 
     Après la numérotation : la bataille réunie garde le numéro de son premier morceau et ceux des autres
     restent libres, pour que les autres événements gardent leur `id`."""
