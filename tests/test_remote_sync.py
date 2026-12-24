@@ -53,7 +53,7 @@ def world(race_root, tmp_path):
     shutil.copytree(race_root, root)
     dist = tmp_path / "dist"
     (dist / "assets").mkdir(parents=True)
-    (dist / "index.html").write_text('<!doctype html>\n<html lang="fr">\n<meta\n  http-equiv="Content-Security-Policy"\n content="x" />\n</html>')
+    (dist / "index.html").write_bytes(b'<!doctype html>\n<html lang="fr">\n<meta\n  http-equiv="Content-Security-Policy"\n content="x" />\n</html>')
     (dist / "assets" / "app.js").write_text("1")
     (dist / "assets" / "app.js.map").write_text("pas envoyé")
     storage = FakeStorage()
