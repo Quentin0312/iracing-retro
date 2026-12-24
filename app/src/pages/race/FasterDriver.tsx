@@ -31,13 +31,13 @@ export function FasterDriver({ race, reference, map, trackM }: { race: RaceViewD
   const layers = useMemo((): PlayerLayer[] => (corner ? [{ id: 'duel', label: 'Nos pilotages', place: 'bottom', content: <DuelLayer race={race} corner={corner} name={name} trackM={trackM} /> }] : []), [race, corner, name, trackM]);
 
   return (
-    <Grid columns={2} wideFirst>
+    <Grid columns={2}>
       <Card
         title={`Mes virages face à ${name}`}
         level={3}
         info={`Le pilote de ma course, sur la même voiture, le plus proche de 1 s plus rapide que moi : ${formatGap(reference.gap_s)} entre nos meilleurs tours propres. Par virage : mon temps habituel moins le sien, passages propres seulement, ligne droite suivante comprise. Rouge : je suis plus lent ; vert : plus rapide ; gris : moins de ${formatSeconds(SAME_GAP_S)} d’écart. Un clic sur un virage montre nos deux pilotages.`}
       >
-        <TrackMap points={map.points} corners={corners} colorZones label={`Carte des virages, écart par tour face à ${name}`} />
+        <TrackMap points={map.points} corners={corners} colorZones size="large" label={`Carte des virages, écart par tour face à ${name}`} />
       </Card>
       {corner && (
         <Card
