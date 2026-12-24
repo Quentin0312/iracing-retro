@@ -106,39 +106,39 @@ Mes virages face à Mark Dawson3
 −0,09 s
 Nos pilotages
 à
-1
-Old Hall
+2
+Cascades
 m
 km/h
 Moi
-114
-132
-181
+115
+129
+187
 Mark Dawson3
-111
-133
-181
-−0,03 s
-−0,01 s
-Mon passage à Old Hall
+115
+141
+194
++0,16 s
++0,13 s
+Mon passage à Cascades
 Tour 4
 m
 km/h
 Moi
-114
-132
-181
+115
+129
+187
 Mark Dawson3
-111
-133
-181
-−0,03 s
-−0,01 s
+115
+141
+194
++0,16 s
++0,13 s
 −1
 +1
 0:04
 /
-0:07
+0:16
 x1
 Mon chrono face au vainqueur, tour par tour
 Moi
