@@ -30,6 +30,7 @@ nsis:
   # Réglages (%APPDATA%\iRacingRetro), données et vidéos (iRacingRetro\) ne sont jamais touchés.
   deleteAppDataOnUninstall: false
   runAfterFinish: true
+  include: installer.nsh
 # Où l'appli cherche ses mises à jour (electron-updater) : releases du dépôt public, lues sans jeton.
 # La publication elle-même est faite par .github/workflows/publication.yml, pas par electron-builder.
 publish:
