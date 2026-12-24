@@ -7,6 +7,10 @@ import {
   AppVersion,
   LapSpread,
   PassageList,
+  PcGate,
+  PhoneFilters,
+  SignIn,
+  StarToggle,
   VideoDialog,
   Button,
   Card,
@@ -130,6 +134,7 @@ export function Catalogue() {
   const [pageWeek, setPageWeek] = useState<string>(WEEKS[0]?.id ?? ALL);
   const [racesOpen, setRacesOpen] = useState(true);
   const [shutdown, setShutdown] = useState(false);
+  const [phoneMark, setPhoneMark] = useState<'overtake' | 'battle' | null>('battle');
   const [confirming, setConfirming] = useState(false);
   const [confirmingPlain, setConfirmingPlain] = useState(false);
   const [confirmingChallenge, setConfirmingChallenge] = useState(false);
@@ -519,6 +524,39 @@ export function Catalogue() {
         <EmptyState title="Aucune course analysée pour l’instant.">
           Tes courses apparaîtront ici après la prochaine analyse.
         </EmptyState>
+      </Section>
+
+      <Section title="Page web privée" subtitle="PcGate, à la place de l’image quand la vidéo est sur le PC ; SignIn ; PhoneFilters, sur téléphone">
+        <Grid columns={3}>
+          <Card title="PC éteint" level={3}>
+            <PcGate status={{ state: 'off', relayOnline: true, etaS: null }} onWake={() => undefined} />
+          </Card>
+          <Card title="PC qui s’allume" level={3}>
+            <PcGate status={{ state: 'waking', relayOnline: true, etaS: 45 }} onWake={() => undefined} />
+          </Card>
+          <Card title="PC resté éteint" level={3}>
+            <PcGate status={{ state: 'failed', relayOnline: true, etaS: null }} onWake={() => undefined} />
+          </Card>
+        </Grid>
+        <Grid columns={2}>
+          <Card title="Connexion" level={3}>
+            <SignIn name="Rétro iRacing" onSubmit={() => Promise.resolve('Mauvais mot de passe.')} focus={false} />
+          </Card>
+          <Card title="Filtres sur téléphone" level={3}>
+            <PhoneFilters
+              marks={[
+                { id: 'overtake', label: 'Dépassements', shape: 'overtake' },
+                { id: 'battle', label: 'Batailles', shape: 'battle' },
+              ]}
+              value={phoneMark}
+              onChange={setPhoneMark}
+              star={<StarToggle label="Mes favoris seulement" on={false} onChange={() => undefined} count={5} />}
+              chosen
+            >
+              <FilterMenu label="Semaine" options={WEEKS} value={ALL} onChange={() => undefined} />
+            </PhoneFilters>
+          </Card>
+        </Grid>
       </Section>
 
       <Section title="Version de l’appli" subtitle="AppVersion, à droite de la barre du haut (aside d’AppShell)">

@@ -86,7 +86,7 @@
 
 /* Une page plein cadre (défilement de Mes moments) : toute la fenêtre sous la barre, sans marge ni défilement. */
 .shell:has([data-full-page]) {
-  height: 100vh;
+  height: 100dvh;
   min-height: 0;
 }
 

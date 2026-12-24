@@ -5,7 +5,8 @@ import { Icon } from './Icon';
 import styles from './VideoThumb.module.css';
 
 export interface VideoThumbProps {
-  /** Vidéo brute (sans overlay) et instant dont l'image sert de vignette ; `null` : pas encore de vidéo. */
+  /** Vidéo brute (sans overlay) et instant dont l'image sert de vignette, ou une image toute faite (page web) ;
+   * `null` : pas encore de vidéo. */
   thumbnail: { src: string; at: number } | null;
   /** En bas à gauche : ce qu'on dit sur l'image (le nombre de moments). */
   badge?: ReactNode;
@@ -18,8 +19,12 @@ export function VideoThumb({ thumbnail, badge }: VideoThumbProps) {
     <span className={styles.thumb} ref={ref}>
       {thumbnail && near ? (
         <>
-          {/* Une image de la vidéo, sans la lire : le navigateur n'en charge que quelques morceaux. */}
-          <video className={styles.video} src={`${thumbnail.src}#t=${thumbnail.at}`} preload="metadata" muted playsInline tabIndex={-1} aria-hidden="true" />
+          {thumbnail.src.endsWith('.jpg') ? (
+            <img className={styles.video} src={thumbnail.src} alt="" />
+          ) : (
+            // Une image de la vidéo, sans la lire : le navigateur n'en charge que quelques morceaux.
+            <video className={styles.video} src={`${thumbnail.src}#t=${thumbnail.at}`} preload="metadata" muted playsInline tabIndex={-1} aria-hidden="true" />
+          )}
           <span className={styles.play} aria-hidden="true">
             <Icon name="play" size={14} />
           </span>

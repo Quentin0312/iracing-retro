@@ -17,6 +17,7 @@ Tout le reste demande un appareil connecté. Bibliothèque standard seulement.
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import re
 import sys
@@ -204,7 +205,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self._signed_in():
             return self._error(401, "Appareil pas connecté.")
         if path in PC_ROUTES:
-            return self._pc_route(path)
+            # Corps lu ici : laissé dans la connexion, il passerait pour le début de la demande suivante.
+            return None if self._body(MAX_BODY) is None else self._pc_route(path)
         if path == "/api/moments/favorite":
             body = self._json_body()
             if body is None:
@@ -318,12 +320,32 @@ class RemoteServer(ThreadingHTTPServer):
             super().handle_error(request, client_address)
 
 
+class _Pc:
+    """Le hub de l'allumage du PC, sous la forme attendue ici."""
+
+    def __init__(self, hub, route):
+        self.media, self._hub, self._route = hub.media, hub, route
+
+    def route(self, request: BaseHTTPRequestHandler, method: str, path: str) -> bool:
+        return self._route(self._hub, request, method, path)
+
+
+def pc_link(access: Access) -> PcLink | None:
+    """L'allumage du PC (`iretro.remote_pc`), ou None tant que cette version du code ne l'a pas."""
+    try:
+        hub = importlib.import_module("iretro.remote_pc.hub")
+    except ModuleNotFoundError:
+        return None
+    return _Pc(hub.WakeHub(lambda role, token: access.device(token, role) is not None), hub.route)
+
+
 def make_server(folder: Path, port: int, *, pc: PcLink | None = None, secure: bool = True, storage=None) -> RemoteServer:
     """Serveur prêt à tourner (port 0 : un port libre). `storage` : (seau, place en octets), à défaut storage.json."""
     folder = Path(folder)
     bucket, max_bytes = storage or load_storage(folder)
-    handler = type("BoundHandler", (Handler,), {"store": Store(folder, bucket, max_bytes), "access": Access(folder),
-                                                "throttle": Throttle(), "pc": pc, "secure": secure})
+    access = Access(folder)
+    handler = type("BoundHandler", (Handler,), {"store": Store(folder, bucket, max_bytes), "access": access,
+                                                "throttle": Throttle(), "pc": pc or pc_link(access), "secure": secure})
     return RemoteServer(("127.0.0.1", port), handler)
 
 

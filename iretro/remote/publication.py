@@ -4,7 +4,8 @@ La page web lit les mêmes réponses que l'appli (docs/api.md), calculées ici p
 toutes faites : le VPS ne sait rien d'une course. Deux choses changent, parce que les vidéos restent sur le PC :
 
     l'image d'une course   une petite image envoyée avec le reste (`posters/`), au lieu d'un instant de la vidéo
-    un moment              sa copie légère (`moments/`) quand elle est en ligne, sinon la vidéo du PC
+    un moment              sa copie légère (`moments/`) ; un moment sans copie en ligne n'est pas publié : la page Mes
+                           moments marche toujours, PC éteint. Il se revoit dans sa course, comme le reste
 
 Ce qui coûte à calculer est gardé dans `iRacingRetro/distance/` ; tout s'y refait, rien n'y est à sauvegarder.
 """
@@ -157,7 +158,7 @@ class Builder:
     # ---------------------------------------------------------------- les moments et leurs copies
     def wanted(self, max_bytes: int | None) -> list[tuple[str, dict]]:
         """Les copies à tenir en ligne, (nom, moment), dans la place permise : mes préférés d'abord, puis les plus
-        récents. Les autres moments restent sur la page, lus sur le PC."""
+        récents."""
         kept, total = [], 0
         for m in sorted(self.moments, key=lambda m: not m["favorite"]):     # tri stable : le plus récent d'abord
             total += clips.max_bytes(m)
@@ -171,9 +172,8 @@ class Builder:
         moments = []
         for m in self.moments:
             if m["id"] in online:
-                video = m["video"]
-                m = {**m, "video": {"path": online[m["id"]], "start_s": 0, "end_s": round(video["end_s"] - video["start_s"], 3)}}
-            moments.append(m)
+                length = round(m["video"]["end_s"] - m["video"]["start_s"], 3)
+                moments.append({**m, "video": {"path": online[m["id"]], "start_s": 0, "end_s": length}})
         self._add_json("api/moments", {"format": moments_view.FORMAT, "version": moments_view.VERSION, "moments": moments})
         return {"format": PUBLICATION.name, "version": PUBLICATION.version, "files": dict(self.files),
                 "clips": sorted(set(online.values()))}

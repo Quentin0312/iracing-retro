@@ -140,17 +140,17 @@ def test_une_etoile_d_un_moment_disparu_est_ignoree(world):
 
 
 def test_la_place_en_ligne_reste_sous_la_limite(world):
-    """Mes préférés d'abord ; ce qui ne tient pas se lit sur le PC, et ce qui sort est effacé du stockage."""
+    """Mes préférés d'abord ; ce qui sort est effacé du stockage."""
     world.send()
     mine = moments_view.build(world.root)["moments"]
     assert len(mine) > 1
     moments_view.set_favorite(world.root, {"id": mine[-1]["id"], "favorite": True})
     world.server.RequestHandlerClass.store.max_bytes = sync.clips.max_bytes(mine[-1]) + 1
     world.send()
-    online = {m["id"]: m["video"]["path"] for m in world.page.json("GET", "/api/moments")[1]["moments"]}
-    assert online[mine[-1]["id"]].startswith("moments/") and online[mine[0]["id"]] == mine[0]["video"]["path"]
+    [kept] = world.page.json("GET", "/api/moments")[1]["moments"]
+    assert kept["id"] == mine[-1]["id"]
     world.send()
-    assert list(world.storage.files) == [online[mine[-1]["id"]]]
+    assert list(world.storage.files) == [kept["video"]["path"]]
 
 
 def test_iracing_s_ouvre_pendant_l_envoi(world):
@@ -158,14 +158,14 @@ def test_iracing_s_ouvre_pendant_l_envoi(world):
     total = len(moments_view.build(world.root)["moments"])
     with pytest.raises(sync.Stopped):
         world.send(stop=lambda: len(world.storage.files) >= 1)
-    online = [m["video"]["path"].startswith("moments/") for m in world.page.json("GET", "/api/moments")[1]["moments"]]
-    assert sum(online) == 1
+    assert len(world.page.json("GET", "/api/moments")[1]["moments"]) == 1
     assert world.send()["clips"] == total - 1
 
 
 def test_une_video_abimee_n_empeche_pas_le_reste(world):
     (world.root / "courses" / RACE / "course_entiere.mp4").write_bytes(b"\0" * 5000)
     sent = world.send()
+    assert world.page.json("GET", "/api/moments")[1]["moments"] == []
     assert sent["clips"] == 0 and any("copie impossible" in s for s in world.said)
     assert world.page.json("GET", "/api/races")[1]["courses"][0]["vignette"] is None
     assert world.page.json("GET", f"/api/races/{RACE}")[0] == 200

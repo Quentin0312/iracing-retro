@@ -223,7 +223,7 @@ def test_les_videos_de_mes_moments_se_lisent_dans_le_stockage(site, storage):
 
 def test_les_autres_videos_viennent_du_pc(site):
     site.sign_in()
-    assert site.ask("GET", "/media/courses/x/course_entiere.mp4")[0] == 503         # pas encore relié à l'allumage du PC
+    assert site.ask("GET", "/media/courses/x/course_entiere.mp4")[0] == 503         # PC éteint
     seen = []
 
     class Pc:
@@ -238,6 +238,14 @@ def test_les_autres_videos_viennent_du_pc(site):
     site.server.RequestHandlerClass.pc = Pc()
     assert site.ask("GET", "/media/courses/ma%20course/course_entiere.mp4")[1] == b"du pc"
     assert site.json("GET", "/api/pc")[1] == {"state": "off"}
+    # le corps d'une action ne traîne pas dans la connexion gardée ouverte par le proxy
+    import http.client
+    kept = http.client.HTTPConnection(site.base.removeprefix("http://"), timeout=10)
+    for _ in range(2):
+        kept.request("POST", "/api/pc/wake", b"{}", {"Content-Type": "application/json", "Cookie": site.cookie})
+        assert json.loads(kept.getresponse().read()) == {"state": "off"}
+    kept.close()
+    del seen[2:]
     site.cookie = None
     assert site.ask("GET", "/api/pc")[0] == 401
     site.ask("GET", "/device/relay/next")                                           # sans cookie : le PC et l'ESP32 ont leur jeton

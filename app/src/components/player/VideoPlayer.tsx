@@ -2,7 +2,7 @@
 // lecture est dans usePlayback ; ici, seulement l'affichage. Ce qui se pose sur l'image (classement, carte, mes
 // moments, liste de passages) vient de la page, en calques (`layers`) : chacun a sa case dans le menu
 // d'affichage, et suit la vidéo par `usePlayerTime` sans que la page se redessine.
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFullscreen } from '@/lib/player/useFullscreen';
 import { useLayerChoice } from '@/lib/player/layerChoice';
 import { PlayerContext, PlayerTimeContext, type Chapter, type PlayerStop } from '@/lib/player/playerContext';
@@ -10,7 +10,9 @@ import { momentsInRanges, type TimeRange, type VideoSegment } from '@/lib/player
 import { usePlayback, type VideoSeek } from '@/lib/player/usePlayback';
 import { usePlayerKeys } from '@/lib/player/usePlayerKeys';
 import { useVideoSound } from '@/lib/player/videoSound';
+import { canWake, isOnPc, useKeepPcOn, usePc, wakePc } from '@/lib/pc';
 import { EmptyState } from '../EmptyState';
+import { PcGate } from './PcGate';
 import { PlayerBar } from './PlayerBar';
 import type { VideoRate } from './PlayerMenus';
 import { SeekRail } from './SeekRail';
@@ -57,7 +59,7 @@ const NO_STOPS: readonly PlayerStop[] = [];
 
 export function VideoPlayer({
   label,
-  segments,
+  segments: given,
   layers = NO_LAYERS,
   highlights = NO_RANGES,
   chapters = NO_CHAPTERS,
@@ -79,7 +81,12 @@ export function VideoPlayer({
   const only = highlightsOnly && highlights.length > 0 ? highlights : null;
   const layerChoice = useLayerChoice();
   const toggleFullscreen = useFullscreen(playerRef);
-  const { videoRef, videoProps, playing, now, position, duration, controls } = usePlayback({
+  // Page web privée : la vidéo est sur le PC. Tant qu'il dort, le lecteur marche sans image.
+  const onPc = useMemo(() => given.some((s) => isOnPc(s.src)), [given]);
+  const pc = usePc(onPc);
+  const asleep = onPc && pc?.state !== 'on';
+  const segments = useMemo(() => (asleep ? given.map((s) => ({ ...s, src: null })) : given), [asleep, given]);
+  const { videoRef, videoProps, playing, now, position, duration, controls: playback } = usePlayback({
     segments,
     only,
     onOutside: () => setHighlightsOnly(false),
@@ -88,7 +95,31 @@ export function VideoPlayer({
     seek,
     ...(autoPlay ? { autoPlay } : {}),
   });
-  const hasVideo = segments.some((s) => s.src !== null);
+  useKeepPcOn(onPc && !asleep, playing);
+  // Allumé d'ici pour voir cette vidéo : elle part dès qu'il répond, là où j'en suis.
+  const woken = useRef(false);
+  const controls = useMemo(() => {
+    if (!asleep) return playback;
+    // Lecture, au clic ou au clavier, allume le PC : c'est ce qu'il faut pour lire.
+    return {
+      ...playback,
+      toggle: () => {
+        if (!pc || !canWake(pc)) return;
+        woken.current = true;
+        wakePc();
+      },
+    };
+  }, [asleep, pc, playback]);
+  const latestNow = useRef(now);
+  useEffect(() => {
+    latestNow.current = now;
+  });
+  useEffect(() => {
+    if (asleep || !woken.current) return;
+    woken.current = false;
+    if (latestNow.current !== null) playback.goTo(latestNow.current, true);
+  }, [asleep, playback]);
+  const hasVideo = given.some((s) => s.src !== null);
   usePlayerKeys(
     playerRef,
     segments.length > 0
@@ -123,7 +154,11 @@ export function VideoPlayer({
       <PlayerTimeContext value={time}>
         <div ref={playerRef} className={styles.player} data-video-player data-video={hasVideo} data-gutter={layers.some((l) => l.place === 'bottom')}>
           <div className={styles.frame} data-empty={!hasVideo}>
-            {hasVideo ? (
+            {asleep ? (
+              pc && (
+                <PcGate status={pc} onWake={controls.toggle} />
+              )
+            ) : hasVideo ? (
               <video ref={videoRef} {...videoProps} className={styles.video} preload="metadata" playsInline aria-label={label} onClick={controls.toggle} />
             ) : (
               <EmptyState title={empty} />

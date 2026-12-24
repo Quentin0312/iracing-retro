@@ -1,8 +1,10 @@
 // Accès aux données : tout passe par le serveur local (python -m iretro.server), qui lit iRacingRetro/
 // par iretro.formats. En développement, Vite relaie /api et /media vers lui (vite.config.ts) ; une fois
 // construite, l'interface est servie par lui, y compris dans la fenêtre de l'appli : même adresse,
-// donc des chemins relatifs.
+// donc des chemins relatifs. Sur la page web privée (docs/acces-distance.md), le serveur du VPS répond aux mêmes adresses.
 import { useEffect, useState } from 'react';
+import { isRemote } from './remote';
+import { signedOut } from './session';
 import type { AnalysesViewDoc, IndexDoc, MomentsViewDoc, RaceViewDoc, SemaineDoc, SettingsViewDoc, WeekListDoc, WeekViewDoc } from '@/formats/generated';
 
 /** Adresse d'une vidéo, d'après son chemin relatif à iRacingRetro/. */
@@ -29,6 +31,7 @@ async function getJson<T>(path: string, signal: AbortSignal): Promise<T> {
   } catch (error) {
     throw new ApiError('offline', error instanceof Error ? error.message : String(error));
   }
+  if (response.status === 401) signedOut();
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { error?: string } | null;
     throw new ApiError(response.status === 404 ? 'missing' : 'unreadable', body?.error ?? `réponse ${response.status}`);
@@ -104,10 +107,11 @@ export async function postAction<T = unknown>(path: ActionPath, body: Record<str
   try {
     const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (response.ok) return { ok: true, data: (await response.json()) as T };
+    if (response.status === 401) signedOut();
     const error = (await response.json().catch(() => null)) as { error?: string } | null;
     return { ok: false, message: error?.error ?? `réponse ${response.status}` };
   } catch {
-    return { ok: false, message: 'L’appli ne répond pas : ferme-la et rouvre-la.' };
+    return { ok: false, message: isRemote ? 'pas de connexion.' : 'L’appli ne répond pas : ferme-la et rouvre-la.' };
   }
 }
 

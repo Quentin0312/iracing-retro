@@ -139,7 +139,7 @@ def run(root: Path, site: Site, tools: Outils, *, dist: Path = DIST, stop: Calla
         if sent["clips"]:                       # arrêté en route : ce qui est en ligne se montre déjà
             _publish(site, builder, online, waiting["stars_last"], lambda: None)
     if failed:
-        say(f"{failed} copie(s) pas faites : ces moments se lisent sur le PC.")
+        say(f"{failed} moment(s) pas en ligne : leur copie n'a pas pu se faire.")
     return sent
 
 

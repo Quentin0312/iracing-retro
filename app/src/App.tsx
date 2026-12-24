@@ -1,6 +1,9 @@
-import { AppShell, AppVersion, type NavItem } from '@/components';
+import { AppShell, AppVersion, SignIn, type NavItem } from '@/components';
+import { isRemote } from '@/lib/remote';
+import { signIn, useSession } from '@/lib/session';
 import { useAppUpdates } from '@/lib/updates';
 import { useHashRoute } from '@/lib/useHashRoute';
+import { usePhone } from '@/lib/usePhone';
 import { Catalogue } from '@/catalogue/Catalogue';
 import { AnalysesPage } from '@/pages/AnalysesPage';
 import { MomentsPage } from '@/pages/MomentsPage';
@@ -28,6 +31,12 @@ const NAV: readonly NavItem<Page>[] = [
   { id: 'reglages', label: 'Réglages', end: true },
 ];
 
+const NAME = 'Rétro iRacing';
+// Page web privée : les pages de consultation sur un ordinateur, Mes moments seulement sur un téléphone (spec, V2).
+const PAGES_ON_PC: readonly Page[] = ['analyses', 'reglages'];
+const REMOTE_NAV = NAV.filter((item) => !PAGES_ON_PC.includes(item.id));
+const PHONE_NAV = NAV.filter((item) => item.id === 'moments');
+
 const LAST_RACE_KEY = 'iretro.derniere-course';
 
 // La course ouverte est retenue, même d'un lancement de l'appli à l'autre, une fois chargée : une
@@ -51,8 +60,13 @@ function lastRace(): string | null {
 export function App() {
   const [route, navigate, param] = useHashRoute<Route>(ROUTES, 'courses');
   const updates = useAppUpdates();
+  const session = useSession();
+  const phone = usePhone() !== null;
   if (route === 'catalogue') return <Catalogue />;
-  const page = NAV.find((item) => item.id === route) ?? NAV[0];
+  if (session === 'checking') return null;
+  if (session === 'out') return <SignIn name={NAME} onSubmit={signIn} />;
+  const pages = !isRemote ? NAV : phone ? PHONE_NAV : REMOTE_NAV;
+  const page = pages.find((item) => item.id === route) ?? pages[0];
   if (!page) return null;
   const openRace = (id: string) => navigate('course', id);
   const onNavigate = (id: Page) => {
@@ -61,8 +75,8 @@ export function App() {
   };
   return (
     <AppShell
-      name="Rétro iRacing"
-      items={NAV}
+      name={NAME}
+      items={pages}
       current={page.id}
       onNavigate={onNavigate}
       aside={
@@ -78,15 +92,15 @@ export function App() {
         )
       }
     >
-      {route === 'course' ? (
+      {page.id === 'course' ? (
         <RacePage raceId={param} onOpenRace={openRace} onBack={() => navigate('courses')} onShown={rememberRace} />
-      ) : route === 'moments' ? (
+      ) : page.id === 'moments' ? (
         <MomentsPage />
-      ) : route === 'analyses' ? (
+      ) : page.id === 'analyses' ? (
         <AnalysesPage />
-      ) : route === 'reglages' ? (
+      ) : page.id === 'reglages' ? (
         <SettingsPage />
-      ) : route === 'semaine' ? (
+      ) : page.id === 'semaine' ? (
         <WeekPage weekKey={param} onOpenWeek={(key) => navigate('semaine', key)} />
       ) : (
         <RacesPage onOpenRace={openRace} />

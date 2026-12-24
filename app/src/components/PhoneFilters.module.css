@@ -1,0 +1,97 @@
+.row {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.marks {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* Le bord s'efface : la rangée continue, elle défile. */
+  mask-image: linear-gradient(to left, transparent, var(--color-surface) var(--space-8));
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.mark,
+.more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-base);
+}
+
+.mark {
+  flex: none;
+  padding: 0 var(--space-3);
+  white-space: nowrap;
+}
+
+.mark[aria-pressed='true'] {
+  background: var(--color-border-strong);
+  color: var(--color-text);
+}
+
+.row > button {
+  flex: none;
+  min-width: 46px;
+  height: 46px;
+}
+
+.more {
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+}
+
+.more[data-chosen='true'] {
+  background: var(--color-border-strong);
+  color: var(--color-text);
+}
+
+/* Un volet qui monte du bas, à portée de pouce. */
+.sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-6);
+  border: 0;
+  border-top: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  background: var(--color-surface-raised);
+}
+
+.sheet:popover-open {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.sheet::backdrop {
+  background: var(--color-overlay);
+  opacity: 0.6;
+}
+
+.sheet > div {
+  display: flex;
+}
+
+.sheet > div > button:first-of-type {
+  flex: 1;
+  justify-content: space-between;
+  min-height: 48px;
+  font-size: var(--font-size-lg);
+}

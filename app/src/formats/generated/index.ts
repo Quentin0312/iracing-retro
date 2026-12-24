@@ -17,6 +17,7 @@ export type { MomentsDoc } from './moments.schema';
 export type { MontagePlanDoc } from './montage-plan.schema';
 export type { PilotageDoc } from './pilotage.schema';
 export type { PositionsDoc } from './positions.schema';
+export type { PublicationDoc } from './publication.schema';
 export type { RaceViewDoc } from './race-view.schema';
 export type { ReferenceGapDoc } from './reference-gap.schema';
 export type { ReplayArchiveDoc } from './replay-archive.schema';
