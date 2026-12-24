@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { expectCapture, layoutProblems } from './layout';
+import { expectCapture, layoutProblems, loadFonts } from './layout';
 
 // Version de l'appli et mise à jour, à droite de la barre du haut (choix de Quentin du 21/12).
 // Le pont de la fenêtre Electron (window.iretro, electron/preload.cts) est imité ; la page derrière est
@@ -34,7 +34,7 @@ async function openWithUpdate(page: Page, state: Bridge, analysisRunning = false
   );
   await page.route('**/media/**', (route) => route.fulfill({ contentType: 'video/webm', body: read('clip.webm') }));
   await page.goto('/#/courses');
-  await page.evaluate(() => document.fonts.ready);
+  await loadFonts(page);
   await expect(page.getByText(`Version ${state.current}`)).toBeVisible();
   return { installs: () => page.evaluate(() => (window as unknown as { __installs: number }).__installs) };
 }

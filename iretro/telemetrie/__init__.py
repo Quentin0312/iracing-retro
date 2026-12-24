@@ -10,7 +10,8 @@ de l'analyse de performance (`iretro.perf`). Écrit dans le dossier de la course
   pilotage.json        chaque passage dans chaque virage avec ses indicateurs
                        (point de freinage, pression, vitesse mini, remise des
                        gaz...), par virage mon meilleur passage comparé au pire, et mes
-                       techniques de pilotage détectées, datées (`techniques`).
+                       techniques de pilotage détectées, datées (`techniques`), les repères de la
+                       voiture qui servent à les juger (`car`) et le budget d'adhérence (`grip`).
 
 Ne dépend pas d'iRacing ; bibliothèque standard seulement (PyYAML s'il est là) :
 tourne sous Windows et Linux. Formats (clés en anglais) : docs/format-telemetrie.md,
@@ -30,8 +31,9 @@ from pathlib import Path
 
 from ..formats import ANALYSE, COURSE, DECOUPAGE, DRIVING, video_sources, videos_covering
 from ..values import rounded
-from . import extraction, pilotage, techniques
+from . import extraction, grip, pilotage, references, techniques
 from .comparaison import comparer as comparer_passages
+from .signals import Signals
 
 FORMAT, VERSION, FICHIER = DRIVING.name, DRIVING.version, DRIVING.filename
 
@@ -109,8 +111,20 @@ def _mediane(passes: list[dict], f) -> float | None:
     return rounded(statistics.median(xs), 1) if xs else None
 
 
+def _voiture(s: Signals, telem: dict, racine: Path | None) -> dict:
+    """Les repères de la voiture, donnés aussi à `s`. Course trop courte pour les mesurer : ceux de mes autres courses avec elle."""
+    voiture = {"vehicle": telem.get("vehicle") or {}, "source": "race", "races": [], "bent_deg": rounded(s.bent_deg, 2)}
+    if not s.car:
+        # sans les voies de l'équilibre (bent_deg absent), des repères ne serviraient à rien
+        autres = references.from_other_races(racine, voiture["vehicle"], telem.get("race")) if racine and s.bent_deg is not None else None
+        repris, voiture["races"] = autres or (None, [])
+        voiture["source"] = "other races" if repris else None
+        s.use_car(repris)
+    return {**voiture, "measured": s.car}
+
+
 def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: dict,
-             manifeste: dict | None = None) -> dict:
+             manifeste: dict | None = None, racine: Path | None = None) -> dict:
     """Le document pilotage.json à partir de la télémétrie, des tours et des virages."""
     from ..perf.analyse import version_outil
     ch = telem["channels"]
@@ -123,6 +137,9 @@ def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: 
         sources = video_sources(manifeste)
         for p in ps:
             p["videos"] = _videos(p["start_s"], p["end_s"], sources) if p.get("time_s") else []
+    adherence = grip.budget(ch, longueur, [t for t in tours if t.get("debut_s") is not None and t.get("fin_s") is not None], ps)
+    s = Signals(ch, (telem.get("vehicle") or {}).get("front_weight"))
+    voiture = _voiture(s, telem, racine)
     par_tour = {t["n"]: t for t in tours}
     resume = []
     for vir in virages:
@@ -156,7 +173,9 @@ def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: 
              "apex_pct": x.get("apex_pct")} for x in virages]},
         "corners": resume,
         "passes": ps,
-        "techniques": techniques.detect(ch, longueur, tours, virages),
+        "grip": adherence,
+        "car": voiture,
+        "techniques": techniques.detect(s, longueur, tours, virages),
     }
 
 
@@ -208,7 +227,7 @@ def analyser_dossier(dossier: Path, dossier_ibt: Path | None = None, racine: Pat
     longueur = (telem.get("track") or {}).get("length_m") or (manifeste.get("circuit") or {}).get("longueur_m")
     virages, info = virages_de(dossier, racine, (manifeste.get("circuit") or {}).get("id"), telem["channels"],
                                longueur, tours)
-    doc = calculer(telem, tours, virages, info, manifeste)
+    doc = calculer(telem, tours, virages, info, manifeste, racine)
     if ecrire:
         DRIVING.write(dossier, doc)   # la télémétrie précise ma réaction aux incidents : étape des événements du lot
     return doc
@@ -238,8 +257,16 @@ def charger(dossier: Path) -> dict | None:
 
 
 def a_jour(dossier: Path, racine: Path | None = None) -> bool:
-    """pilotage.json existe, à la version courante au moins, et est plus récent que tout ce dont il est tiré."""
-    return DRIVING.up_to_date(dossier, [f.path(dossier) for f in (COURSE, extraction.TELEMETRY, ANALYSE)])
+    """pilotage.json existe, à la version courante au moins, et est plus récent que tout ce dont il est tiré. Une course
+    trop courte pour mesurer la voiture est aussi à refaire quand mes autres courses ont de nouveaux repères à lui prêter."""
+    if not DRIVING.up_to_date(dossier, [f.path(dossier) for f in (COURSE, extraction.TELEMETRY, ANALYSE)]):
+        return False
+    doc = DRIVING.read(dossier)
+    voiture = doc.get("car") or {}
+    if voiture.get("source") == "race" or voiture.get("bent_deg") is None:
+        return True
+    autres = references.from_other_races(racine or _racine_de(dossier), voiture["vehicle"], doc.get("race"))
+    return set(autres[1] if autres else []) == set(voiture["races"])
 
 
 def comparer(dossier: Path, a: str, b: str) -> dict:

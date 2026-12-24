@@ -23,7 +23,7 @@
         "string",
         "integer"
       ],
-      "description": "« majeur.mineur » ; version courante 1.2, toute 1.x se lit"
+      "description": "« majeur.mineur » ; version courante 1.3, toute 1.x se lit"
     },
     "race": {
       "type": "string"
@@ -162,6 +162,50 @@
         "string",
         "null"
       ]
+    },
+    "vehicle": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "De quelle voiture il s'agit, à quelle version de sa physique (depuis 1.3)",
+      "properties": {
+        "id": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "CarID d'iRacing"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Dossier de la voiture chez iRacing"
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Version de la voiture (DriverCarVersion)"
+        },
+        "category": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Catégorie de la session (Formula, SportsCar…)"
+        },
+        "front_weight": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Part du poids sur l'avant, d'après la feuille de réglages"
+        }
+      }
     },
     "channels": {
       "type": "object",
@@ -454,6 +498,46 @@
           "items": {
             "type": [
               "number",
+              "null"
+            ]
+          }
+        },
+        "vert_accel_g": {
+          "type": "array",
+          "description": "VertAccel du .ibt (depuis 1.3)",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "pitch_deg": {
+          "type": "array",
+          "description": "Pitch du .ibt (depuis 1.3)",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "roll_deg": {
+          "type": "array",
+          "description": "Roll du .ibt (depuis 1.3)",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "surface_material": {
+          "type": "array",
+          "description": "PlayerTrackSurfaceMaterial du .ibt (depuis 1.3)",
+          "items": {
+            "type": [
+              "integer",
               "null"
             ]
           }
