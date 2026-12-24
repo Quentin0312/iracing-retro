@@ -7,7 +7,7 @@ python -m iretro.reference iRacingRetro\courses\<course>     une course
 python -m iretro.reference --tout                            toutes les courses analysées
 ```
 
-Brique indépendante : elle lit `course.json` (tours propres, modèle des voitures), `analyse.json` (temps de chaque pilote dans chaque virage) et `positions.json.gz` (avancement de chaque voiture). Elle n'ouvre ni le replay ni la trace, donc elle marche sur toute course déjà analysée. L'analyse du soir la lance après l'analyse de performance (étape `comparaison`). L'appli ne l'affiche pas encore : l'écran attend l'accord de Quentin.
+Brique indépendante : elle lit `course.json` (tours propres, modèle des voitures), `analyse.json` (temps de chaque pilote dans chaque virage) et `positions.json.gz` (avancement de chaque voiture). Elle n'ouvre ni le replay ni la trace, donc elle marche sur toute course déjà analysée. L'analyse du soir la lance après l'analyse de performance (étape `comparaison`). L'appli la montre dans « Une course » (`race_view.reference`, [api.md](api.md)).
 
 Historique : **1.1** ajoute `lap_gap` et, par virage, ses bornes, l'entrée et la sortie, le début de freinage et les vitesses des deux pilotes. Un fichier 1.0 relu reçoit `null` pour ces champs ; la prochaine analyse le réécrit.
 

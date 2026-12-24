@@ -31,6 +31,22 @@
   color: var(--color-text);
 }
 
+.button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.button:hover .play,
 article:hover .play {
   color: var(--color-accent);
 }

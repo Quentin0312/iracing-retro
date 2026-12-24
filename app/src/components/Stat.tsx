@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Tone } from '@/design/tones';
-import { formatGap, formatPosition, gapTone } from '@/lib/format';
+import { formatGap, formatPosition, gapTone, gapToneFrom } from '@/lib/format';
 import { Icon } from './Icon';
 import { InfoTip } from './InfoTip';
 import styles from './Stat.module.css';
@@ -43,12 +43,14 @@ export interface GapTextProps {
   /** Écart en secondes : positif = temps perdu, négatif = temps gagné. */
   seconds: number | null | undefined;
   digits?: number;
+  /** En dessous, l'écart ne compte pas : gris. */
+  from?: number;
 }
 
 /** Écart de temps signé et coloré selon son sens (« +0,37 s » en rouge, « −0,20 s » en vert). */
-export function GapText({ seconds, digits = 2 }: GapTextProps) {
+export function GapText({ seconds, digits = 2, from }: GapTextProps) {
   return (
-    <span className={styles.gap} data-tone={gapTone(seconds, digits)}>
+    <span className={styles.gap} data-tone={from === undefined ? gapTone(seconds, digits) : gapToneFrom(seconds, from)}>
       {formatGap(seconds, digits)}
     </span>
   );
