@@ -99,6 +99,7 @@ En attendant, chaque besoin a un seul endroit :
 | Son d'iRacing capturé sans passer par les enceintes (VB-CABLE, sortie par application) | `son_capture.py` ; routage Windows : `routage_audio.py` ; enregistrement et recalage : `enregistreur_son.py`, `synchro.py` |
 | Remise garantie d'un réglage changé le temps d'un traitement (gardien détaché, RunOnce) ; démarrer un programme qui survit à son lanceur | `filet.py` (`demarrer_detache`) |
 | Lecture du replay en accéléré vers la trace | `scan_replay.py` ; lecture de la trace : `trace.py` |
+| Course d'un autre pilote (replay enregistré en spectateur, ou pilote de ma course) : la même trace racontée de sa place, dans `spectateur/`, jamais dans `courses/` | `spectator.py` (`python -m iretro.spectator TRACE --pilote N`) ; pilotes en course : `trace.race_drivers` |
 | Place en course, voisines au classement, arrivée figée (seule définition : trace, vue d'une course, montage) | `trace.py` (`Standing`), par `Race.standing` dans la détection |
 | Événements de ma course (dépassements, batailles, incidents, pression…) : seul endroit qui les détecte | `events/` → `events.json` (`detect_events`, `events.gaps`) ; conception : https://claude.ai/artifact/UbvuokvqX7QCkfACwhi6RM ; règles et seuils : tableau des événements détectés (Références) |
 | Moments forts (ce qu'on filme), à partir des événements ; caméra selon l'écart (`GapCameras`) | `highlights/` |
