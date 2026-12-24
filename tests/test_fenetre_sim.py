@@ -35,6 +35,7 @@ def test_vraie_fenetre_agrandie():
     except tkinter.TclError:
         pytest.skip("pas de bureau interactif")
     try:
+        racine.maxsize(10000, 10000)        # Tk borne de lui-même ses fenêtres à la zone de travail, pas le simulateur
         racine.state("zoomed")
         racine.update()
         h = int(racine.wm_frame(), 16)
