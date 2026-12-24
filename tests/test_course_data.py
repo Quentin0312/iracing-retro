@@ -14,6 +14,7 @@ import pytest
 
 from iretro import circuit, course_data, events, highlights, simulate, trace as tr
 from iretro.course_data.__main__ import main
+from iretro.course_data.metadata import metadata
 from iretro.formats import COURSE, POSITIONS
 
 WEEKEND = {
@@ -745,3 +746,12 @@ def test_tour_propre_une_seule_definition():
     assert not is_clean_lap(True, 3, pit=True, untimed=False, sectors=[30.1])                 # stand
     assert not is_clean_lap(True, 3, pit=False, untimed=True, sectors=[30.1])                 # non chronométré
     assert not is_clean_lap(True, 3, pit=False, untimed=False, sectors=[30.1, None])          # secteur manquant
+
+
+def test_ciel_pendant_la_course():
+    """Le ciel qu'il a fait le plus longtemps, lu dans le replay ; inconnu quand il ne le donne pas."""
+    def sky(*values):
+        return metadata({}, 0, [{"Skies": v} for v in values])["conditions"]["sky"]
+    assert sky(2, 2, 3) == "mostly_cloudy" and sky(0) == "clear"
+    assert sky() is None and sky(None, 9) is None
+    assert COURSE.check({"format": "iretro.course", "version": "1.7", "conditions": {}})["conditions"]["sky"] is None
