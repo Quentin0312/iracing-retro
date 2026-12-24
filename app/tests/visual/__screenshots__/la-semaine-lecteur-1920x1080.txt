@@ -213,6 +213,36 @@ km/h
 1:45.51
 1:45.74
 1:45.25
+Ma place, course par course
+Au rythme
+À l’arrivée
+P1
+P2
+P3
+P4
+P5
+P6
+P7
+P8
+P9
+P10
+P11
+1
+P7
+2
+P3
+3
+P5
+4
+P5
+5
+P7
+6
+P4
+7
+P6
+8
+P7
 Sortie de piste, +5,9 s, je perds 5 places, tour 5
 sam. 19 déc., 17 h 40
 1
