@@ -3,14 +3,16 @@
 Lancer : python -m pytest tests/test_reference.py
 """
 import json
+import shutil
+from dataclasses import replace
 
 import pytest
 from jsonschema import Draft202012Validator
 
 from iretro import perf, reference
-from iretro.formats import ANALYSE, COURSE, REFERENCE_GAP, read_json
+from iretro.formats import ANALYSE, COURSE, POSITIONS, REFERENCE_GAP, read_json
 from iretro.formats.reference import ADDED_IN_1_1
-from iretro.perf import synthetique
+from iretro.perf import donnees, synthetique
 
 ME = 1
 
@@ -124,16 +126,21 @@ def test_fichier_conforme_et_somme_des_virages(tmp_path, capsys):
 
 @pytest.fixture(scope="module")
 def race(tmp_path_factory):
-    """La course synthétique, avec ses positions : (document, course synthétique)."""
+    """La course synthétique, avec ses positions : (document, course synthétique, dossier)."""
     folder = tmp_path_factory.mktemp("courses") / "perf_synthetique"
     s = synthetique.ecrire(folder)
     perf.analyser_dossier(folder)
-    return reference.analyse_folder(folder), s
+    return reference.analyse_folder(folder), s, folder
+
+
+@pytest.fixture
+def race_folder(race):
+    return race[2]
 
 
 def test_ecart_metre_par_metre(race):
     """La courbe suit l'écart exact, et finit sur l'écart au tour."""
-    doc, s = race
+    doc, s, _ = race
     gap, me, ref = doc["lap_gap"], doc["me"], doc["reference"]
     assert ref["kind"] == "driver" and gap["lap_pct"][0] == 0 and gap["lap_pct"][-1] == 1
     assert len(gap["lap_pct"]) == synthetique.LONGUEUR_M / reference.STEP_M + 1
@@ -148,7 +155,7 @@ def test_ecart_metre_par_metre(race):
 
 
 def test_les_morceaux_font_le_tout(race):
-    doc, _ = race
+    doc = race[0]
     assert sum(c["best_lap_loss_s"] for c in doc["corners"]) == pytest.approx(doc["lap_gap"]["gap_s"][-1], abs=0.005)
     for c in doc["corners"]:
         assert c["best_lap_entry_loss_s"] + c["best_lap_exit_loss_s"] == pytest.approx(c["best_lap_loss_s"], abs=1e-6)
@@ -158,7 +165,7 @@ def test_les_morceaux_font_le_tout(race):
 
 def test_freinage_et_vitesses_de_chacun(race):
     """Au V3, le plus lent, tout le monde freine à chaque passage ; ma voiture y est la plus lente."""
-    doc, _ = race
+    doc = race[0]
     v3 = doc["corners"][2]
     assert v3["my_brakings"] == v3["my_clean_passes"] and v3["ref_brakings"] == v3["ref_clean_passes"]
     assert 20 < v3["my_brake_m"] < 200 and 20 < v3["ref_brake_m"] < 200
@@ -169,6 +176,46 @@ def test_sans_positions_le_virage_entier_seulement():
     doc = reference.build(*documents(((9.5, 19.9), (9.7, 20.1))))
     assert doc["lap_gap"] is None
     assert all(c[k] is None for c in doc["corners"] for k in ("entry_loss_s", "my_brake_m", "ref_min_speed_kmh"))
+
+
+def loaded(folder):
+    return COURSE.load(folder), ANALYSE.load(folder), donnees.charger(folder)
+
+
+def test_circuit_sans_point_lent(race_folder):
+    """Un ovale : un seul tronçon, sans apex. Ni entrée ni freinage, mais la courbe et le temps restent."""
+    course, analyse, data = loaded(race_folder)
+    analyse["decoupage"]["virages"] = [{**analyse["decoupage"]["virages"][0], "debut_pct": 0.0, "fin_pct": 1.0, "apex_pct": None}]
+    doc = reference.build(course, analyse, data)
+    (c,) = doc["corners"]
+    assert doc["lap_gap"] and c["loss_s"] is not None and c["my_min_speed_kmh"] > 0
+    assert c["entry_loss_s"] is None and c["my_brake_m"] is None
+
+
+def test_longueur_inconnue_rien_plutot_que_zero(race_folder):
+    course, analyse, data = loaded(race_folder)
+    doc = reference.build(course, analyse, replace(data, longueur_m=None))
+    assert doc["lap_gap"] is None
+    for c in doc["corners"]:
+        assert all(c[f"{who}_{k}"] is None for who in ("my", "ref")
+                   for k in ("brake_m", "brakings", "min_speed_kmh", "exit_speed_kmh"))
+        assert c["best_lap_entry_loss_s"] is not None      # les temps ne dépendent pas de la longueur
+
+
+def test_circuit_trop_long_pas_de_freinage(race_folder):
+    course, analyse, data = loaded(race_folder)
+    c = reference.build(course, analyse, replace(data, longueur_m=20_000.0))["corners"][2]
+    assert c["my_brake_m"] is c["my_brakings"] is None and c["my_min_speed_kmh"] > 0
+
+
+def test_positions_illisibles_echec_a_retenter(race_folder, tmp_path):
+    folder = tmp_path / "abimee"
+    shutil.copytree(race_folder, folder)
+    REFERENCE_GAP.path(folder).unlink()
+    POSITIONS.path(folder).write_bytes(b"tronque")
+    assert reference.main([str(folder)]) == 1 and not REFERENCE_GAP.path(folder).exists()
+    POSITIONS.path(folder).unlink()                        # absentes : on fait sans
+    assert reference.main([str(folder)]) == 0 and REFERENCE_GAP.load(folder)["lap_gap"] is None
 
 
 def test_un_fichier_1_0_se_lit_encore(tmp_path):

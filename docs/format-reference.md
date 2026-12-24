@@ -68,5 +68,6 @@ Tout vient de l'avancement des voitures, environ quatre fois par seconde (`iretr
 
 - Le début de freinage est vu 0,08 à 0,13 s après l'appui sur la pédale (4 m en GR86, 6,5 m en Ray), le temps que la voiture ralentisse. Le décalage est le même pour deux pilotes de la même voiture : leur **différence** est juste, la valeur seule est en retard. Ne pas la comparer à `pilotage.json`.
 - Un freinage qui fait perdre moins de 18 km/h ne se distingue pas d'un lever de pied : il n'est pas donné.
+- Au-delà de 10 km de tour (Nordschleife, Le Mans), l'arrondi de `positions.json.gz` rendrait le début de freinage faux de plus de 5 m : `null`, tout le reste est donné.
 - La **fin** du freinage n'est pas donnée : 0,2 s de dispersion. La durée d'un freinage, le trail braking et l'accélérateur d'un autre pilote demandent une relecture du replay en vitesse normale ([connaissances-appliquees.md](connaissances-appliquees.md#lire-un-autre-pilote-dans-le-replay)).
 - Rien ici ne dit quoi faire. À vitesse et freinage différents, deux pilotes peuvent valoir le même temps.

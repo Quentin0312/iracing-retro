@@ -26,9 +26,10 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .formats import ANALYSE, COURSE, POSITIONS, REFERENCE_GAP
+from .formats.core import file_exists
 from .perf.analyse import PASSAGES_MIN, SEUIL_POINT_S, passages_voiture
 from .perf.donnees import TROU_MAX_S, Course, charger, instants
-from .perf.driving import brakings, frame_clock, speeds
+from .perf.driving import MAX_LENGTH_M, brakings, frame_clock, speeds
 from .version import code_version
 from .values import rounded
 
@@ -108,25 +109,44 @@ class Driver:
     passes: dict[str, list[Pass]] = field(init=False)     # passages propres, par virage
 
     def __post_init__(self) -> None:
-        car, length = self.data.voitures[self.car_idx], self.data.longueur_m or 0.0
-        self._speed_at, self._speeds = speeds(self.data.t, car.distance, length)
+        car, length = self.data.voitures[self.car_idx], self.data.longueur_m
+        t, d = self.data.t, car.distance
+        # sans longueur de circuit, ni vitesse ni freinage ; les temps, eux, n'en dépendent pas
+        self._speed_at, self._speeds = speeds(t, d, length) if length else ([], [])
+        brakes = brakings(t, d, length) if length else []
         self.passes = {c["id"]: [] for c in self.corners}
-        clean = [(p, c) for laps in passages_voiture(self.data, car, self.corners).values()
-                 for p, c in zip(laps, self.corners) if p["propre"]]
-        clean.sort(key=lambda x: x[0]["tour"] + x[1]["apex_pct"])
-        points = [p["tour"] - 1 + c[k] for p, c in clean for k in ("debut_pct", "apex_pct", "fin_pct")]
-        when = instants(self.data.t, car.distance, points)
-        brakes = brakings(self.data.t, car.distance, length)
-        for i, (p, c) in enumerate(clean):
-            start, apex, end = when[3 * i:3 * i + 3]
-            slowest = p["tour"] - 1 + c["apex_pct"]
-            before = self.corners[self.corners.index(c) - 1]["apex_pct"]          # le virage d'avant
-            since = slowest - ((c["apex_pct"] - before) % 1.0 or 1.0)
-            mine = [b for b in brakes if since < b.distance < slowest]
-            self.passes[c["id"]].append(Pass(
-                split_s=None if None in (start, apex, end) else (apex - start) - (end - apex),
-                brake_m=(slowest - max(mine, key=lambda b: b.drop).distance) * length if mine else None,
-                min_speed_kmh=self._slowest(start, end), exit_speed_kmh=self.speed(end)))
+        clean = [(p["tour"] - 1, k) for laps in passages_voiture(self.data, car, self.corners).values()
+                 for k, p in enumerate(laps) if p["propre"]]
+        clean.sort()
+        # en une fois : relire la course à chaque passage serait long sur une course d'endurance
+        points = [lap + self.corners[k][at] for lap, k in clean for at in ("debut_pct", "fin_pct")]
+        bounds = instants(t, d, points)
+        slow = [(lap, k) for lap, k in clean if self.corners[k].get("apex_pct") is not None]   # pas sur un ovale
+        apex = dict(zip(slow, instants(t, d, [lap + self.corners[k]["apex_pct"] for lap, k in slow])))
+        for i, (lap, k) in enumerate(clean):
+            c, (start, end), middle = self.corners[k], bounds[2 * i:2 * i + 2], apex.get((lap, k))
+            one = Pass(min_speed_kmh=self._slowest(start, end), exit_speed_kmh=self.speed(end))
+            if None not in (start, middle, end):
+                one.split_s = (middle - start) - (end - middle)
+            if (lap, k) in apex:
+                slowest, before = lap + c["apex_pct"], self.corners[k - 1].get("apex_pct")
+                since = slowest - ((c["apex_pct"] - (before or 0.0)) % 1.0 or 1.0)      # après le virage d'avant
+                mine = [b for b in brakes if since < b.distance < slowest]
+                if mine:
+                    one.brake_m = (slowest - max(mine, key=lambda b: b.drop).distance) * length
+            self.passes[c["id"]].append(one)
+
+    def parts(self, lap: int, c: dict) -> tuple[float, float] | None:
+        """Temps d'entrée (jusqu'au point le plus lent) et de sortie d'un virage dans un tour ; None si les
+        positions ne le disent pas."""
+        if c.get("apex_pct") is None:
+            return None
+        start, apex, end = self.times(lap, [c["debut_pct"], c["apex_pct"], c["fin_pct"]])
+        return None if start is None or apex is None or end is None else (apex - start, end - apex)
+
+    @property
+    def measures_braking(self) -> bool:
+        return bool(self.data.longueur_m) and self.data.longueur_m <= MAX_LENGTH_M
 
     def speed(self, at_s: float | None) -> float | None:
         """Vitesse en km/h à un instant."""
@@ -151,8 +171,11 @@ class Driver:
         values = [x for x in (getattr(p, what) for p in self.passes[corner]) if x is not None]
         return statistics.median(values) if len(values) >= PASSAGES_MIN else None
 
-    def braking(self, corner: str) -> tuple[float | None, int]:
-        """Début de freinage habituel (mètres avant le point le plus lent), et dans combien de passages il est vu."""
+    def braking(self, corner: str) -> tuple[float | None, int | None]:
+        """Début de freinage habituel (mètres avant le point le plus lent), et dans combien de passages il est
+        vu ; (None, None) si ce circuit ne permet pas de le mesurer."""
+        if not self.measures_braking:
+            return None, None
         seen = sum(1 for p in self.passes[corner] if p.brake_m is not None)
         often = seen >= MIN_BRAKING_SHARE * len(self.passes[corner])
         return (self.usual(corner, "brake_m") if often else None), seen
@@ -194,14 +217,6 @@ def _driving(me: Driver | None, ref: Driver | None, corner: str, loss: float | N
     return out
 
 
-def _in_lap(driver: Driver | None, lap: dict | None, c: dict) -> tuple[float, float] | None:
-    """Temps d'entrée et de sortie d'un virage dans un tour donné ; None si les positions ne le disent pas."""
-    if not driver or not lap:
-        return None
-    start, apex, end = driver.times(lap["n"], [c["debut_pct"], c["apex_pct"], c["fin_pct"]])
-    return None if start is None or apex is None or end is None else (apex - start, end - apex)
-
-
 def build(course: dict, analyse: dict, data: Course | None = None) -> dict:
     """Le document reference_gap.json (sans l'écrire). Un écart positif est du temps que je perds.
     `data` : la course avec ses positions ; sans elles, pas de mesure plus fine que le virage."""
@@ -241,7 +256,8 @@ def build(course: dict, analyse: dict, data: Course | None = None) -> dict:
             ref_usual = b.get("median_s") if ref_passes >= PASSAGES_MIN else None
         loss = _diff(my_median, ref_usual)
         best_loss, best_entry = _diff(my_best_s, ref_best_s), None
-        in_mine, in_theirs = _in_lap(my_driver, my_best, c), _in_lap(ref_driver, ref_best, c)
+        in_mine = my_driver.parts(my_best["n"], c) if my_driver and my_best else None
+        in_theirs = ref_driver.parts(ref_best["n"], c) if ref_driver and ref_best else None
         if in_mine and in_theirs:       # plus précis que l'analyse, et la somme des virages est l'écart de la courbe
             my_best_s, ref_best_s = sum(in_mine), sum(in_theirs)
             best_loss, best_entry = _diff(my_best_s, ref_best_s), _diff(in_mine[0], in_theirs[0])
@@ -279,11 +295,8 @@ def analyse_folder(folder: Path, write: bool = True) -> dict:
     """Calcule la comparaison d'une course déjà analysée et écrit reference_gap.json à côté."""
     folder = Path(folder)
     course, analyse = COURSE.load(folder), ANALYSE.load(folder)
-    try:
-        data = charger(folder)
-    except (FileNotFoundError, ValueError):     # positions absentes ou d'une version inconnue
-        data = None
-    doc = build(course, analyse, data)
+    # absentes, on fait sans ; présentes mais illisibles, c'est un échec, que la prochaine analyse retente
+    doc = build(course, analyse, charger(folder) if file_exists(POSITIONS.path(folder)) else None)
     if write:
         REFERENCE_GAP.write(folder, doc)
     return doc

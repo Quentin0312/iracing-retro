@@ -27,6 +27,9 @@ STILL_BRAKING_DECEL = 2.0    # m/s² : en deçà, ce n'est plus le même freinag
 COAST_DECEL = 1.5            # m/s² : au plus, ce que la voiture perdait déjà avant de freiner
 MIN_BRAKE_SPEED = 12.0       # m/s : pas les manœuvres ni l'arrivée au stand
 MIN_DROP = 5.0               # m/s : un vrai freinage fait perdre au moins 18 km/h ; en deçà, un lever de pied
+# L'avancement est gardé à 5 décimales de tour : 4 cm sur 4 km, 25 cm sur la Nordschleife. Au-delà de cette
+# longueur, l'arrondi fait bouger un début de freinage de plus de 5 m : on ne le donne pas.
+MAX_LENGTH_M = 10_000.0
 
 
 @dataclass(frozen=True)
@@ -80,8 +83,10 @@ def speeds(t: list[float], d: list[float | None], length_m: float) -> tuple[list
 
 def brakings(t: list[float], d: list[float | None], length_m: float) -> list[Braking]:
     """Chaque freinage d'une voiture, dans l'ordre. Son début est l'instant où la vitesse d'avant,
-    prolongée, croise celle de pleine décélération."""
-    out = []
+    prolongée, croise celle de pleine décélération. Aucun sur un circuit de plus de MAX_LENGTH_M."""
+    out: list[Braking] = []
+    if length_m > MAX_LENGTH_M:
+        return out
     for ts, ds in _stretches(t, d):
         tm = [(a + b) / 2 for a, b in zip(ts, ts[1:])]
         v = [(ds[i + 1] - ds[i]) * length_m / (ts[i + 1] - ts[i]) for i in range(len(tm))]
