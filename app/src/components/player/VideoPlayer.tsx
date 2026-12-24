@@ -7,7 +7,7 @@ import { useFullscreen } from '@/lib/player/useFullscreen';
 import { useLayerChoice } from '@/lib/player/layerChoice';
 import { PlayerContext, PlayerTimeContext, type Chapter, type PlayerStop } from '@/lib/player/playerContext';
 import { momentsInRanges, type TimeRange, type VideoSegment } from '@/lib/player/playlist';
-import { usePlayback, type VideoSeek } from '@/lib/player/usePlayback';
+import { UNREADABLE_VIDEO, usePlayback, type VideoSeek } from '@/lib/player/usePlayback';
 import { usePlayerKeys } from '@/lib/player/usePlayerKeys';
 import { useVideoSound } from '@/lib/player/videoSound';
 import { EmptyState } from '../EmptyState';
@@ -79,7 +79,7 @@ export function VideoPlayer({
   const only = highlightsOnly && highlights.length > 0 ? highlights : null;
   const layerChoice = useLayerChoice();
   const toggleFullscreen = useFullscreen(playerRef);
-  const { videoRef, videoProps, playing, now, position, duration, controls } = usePlayback({
+  const { videoRef, videoProps, playing, failed, now, position, duration, controls } = usePlayback({
     segments,
     only,
     onOutside: () => setHighlightsOnly(false),
@@ -127,6 +127,11 @@ export function VideoPlayer({
               <video ref={videoRef} {...videoProps} className={styles.video} preload="metadata" playsInline aria-label={label} onClick={controls.toggle} />
             ) : (
               <EmptyState title={empty} />
+            )}
+            {hasVideo && failed && (
+              <div className={styles.failed}>
+                <EmptyState title={UNREADABLE_VIDEO} />
+              </div>
             )}
             <div className={styles.layers}>
               <div className={styles.upper}>

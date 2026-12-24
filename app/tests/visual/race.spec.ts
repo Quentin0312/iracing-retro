@@ -781,3 +781,14 @@ test('une page qui plante laisse le menu, et la suivante s’affiche', async ({ 
   await page.goto('/#/course/%E0%A4%A');
   await expect(page.getByText('Une course').first()).toBeVisible();
 });
+
+test('une vidéo illisible le dit au lieu de rester noire', async ({ page }) => {
+  await openRace(page, { full: true });
+  await expect(page.getByText('Cette vidéo ne se lit pas.')).toHaveCount(0);
+  await page.unroute('**/media/**');
+  await page.route('**/media/**', (route) => route.fulfill({ contentType: 'video/mp4', body: 'fichier coupé' }));
+  await page.reload();
+  await expect(page.getByText('Cette vidéo ne se lit pas.')).toBeVisible();
+  expect(await layoutProblems(page)).toEqual([]);
+  await page.screenshot({ path: test.info().outputPath('illisible.png') });
+});
