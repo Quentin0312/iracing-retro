@@ -36,6 +36,7 @@ from .formats import BATCH_STATE, REPLAY_ARCHIVE, FormatError, read_file, remove
 OK, FAILED, SKIPPED, MISSING = "ok", "echec", "ignoree", "module absent"
 # Statut d'un replay
 RUNNING, DONE, RETRY, ABANDONED = "en_cours", "fait", "echec", "abandonne"
+SPECTATED = "spectateur"          # replay enregistré en spectateur : pas ma course, jamais retenté de lui-même
 # Étapes suivies dans `progress`, dans l'ordre (la page Analyses en tire sa barre d'avancement)
 PROGRESS_STEPS = ("archive", "capture", "compression", "extraction", "analyse", "telemetrie")
 
@@ -108,7 +109,7 @@ def select(replays: list[tuple[str, float]], state: dict, since_ts: float, tries
         if e is None:
             if mtime >= since_ts:
                 chosen.append(name)
-        elif e.get("statut") not in (DONE, ABANDONED) and e.get("essais", 0) < tries:
+        elif e.get("statut") not in (DONE, ABANDONED, SPECTATED) and e.get("essais", 0) < tries:
             chosen.append(name)
     return chosen
 
@@ -301,6 +302,6 @@ def _lock_path(where: str | Path) -> Path:
     return where if where.name == LOCK_NAME else where / LOCK_NAME
 
 
-__all__ = ["OK", "FAILED", "SKIPPED", "MISSING", "RUNNING", "DONE", "RETRY", "ABANDONED", "PROGRESS_STEPS",
+__all__ = ["OK", "FAILED", "SKIPPED", "MISSING", "RUNNING", "DONE", "RETRY", "ABANDONED", "SPECTATED", "PROGRESS_STEPS",
            "LOCK_NAME", "STOP_NAME", "LOCK_STALE_S", "max_tries", "empty_state", "load_state", "save_state",
            "reset_entries", "start_of_day", "since", "select", "identify", "dated_name", "fingerprint", "will_retry", "read_lock", "Lock", "touch_lock", "runs", "stop_file"]
