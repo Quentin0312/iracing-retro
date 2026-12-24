@@ -91,8 +91,12 @@ def balance(s: Signals, brakes: list[dict]) -> list[dict]:
     def rear_measures(a, b):
         return {"max_rear_slip_deg": rounded(max(rear_deg[a:b + 1]), 1), "usual_rear_slip_deg": rounded(usual_r_deg, 1)}
 
+    def ploughs(i):
+        """L'avant glisse, bien plus que l'arrière qui tient encore."""
+        return over_f[i] >= 1 and rear[i] < 1 and front[i] - rear[i] >= c.nose_gap
+
     # les quatre roues : l'avant et l'arrière dépassent ensemble mon ordinaire
-    both = [min(f, r) for f, r in zip(over_f, over_r)]
+    both = [-math.inf if ploughs(i) else min(over_f[i], over_r[i]) for i in range(s.n)]
     drifting = [False] * s.n
     for a, b in s.spans(lambda i: both[i] >= c.drift_level, c.drift_min_s, c.balance_gap_s):
         settled = bisect.bisect_right(s.t, s.t[b] + c.settle_s)
@@ -126,7 +130,8 @@ def balance(s: Signals, brakes: list[dict]) -> list[dict]:
                 "max_yaw_rate_deg_s": rounded(max(abs(v) for v in s.yaw[a:b + 1]), 1), **rear_measures(a, b)}))
 
     def oversteer(i):
-        return turning[i] and not drifting[i] and not rotating[i] and (counter(i) or over_r[i] >= 1)
+        return turning[i] and not drifting[i] and not rotating[i] and (
+            counter(i) or over_r[i] >= 1 and not ploughs(i))
 
     for a, b in s.spans(oversteer, c.balance_min_s, c.balance_gap_s):
         out.append(moment("spin" if spins(a, b) else "oversteer", a, b, {

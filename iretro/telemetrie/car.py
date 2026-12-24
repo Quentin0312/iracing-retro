@@ -129,6 +129,16 @@ def _held(s, idx: list[int]) -> list[int]:
     return out
 
 
+def _calm(s, held: list[int]) -> list[int]:
+    """Les moments sans frein ni forte accélération, loin de la limite. Une voiture qu'on malmène sans cesse en a peu :
+    on accepte alors un peu plus de force, sans jamais prendre ceux où le pneu glisse déjà."""
+    for lat, lon in ((0.70, 0.25), (0.75, 0.40), (0.80, 0.60)):
+        calm = [i for i in held if s.brake[i] < 0.02 and abs(s.lat[i]) < lat * s.max_lat and abs(s.lon[i]) < lon * s.max_lat]
+        if len(calm) >= MIN_SAMPLES:
+            break
+    return calm[::max(1, len(calm) // CALM_SAMPLES)] if len(calm) >= MIN_SAMPLES // 3 else []
+
+
 def geometry(s, calm: list[int], aero: float) -> tuple[float, float] | None:
     """(distance du centre à l'essieu arrière en m, degrés de volant pour 1° de roue) ; None si illisible.
     La mise en rotation et l'accélération comptent à part : sans elles, une voiture qui entre en virage ou une traction
@@ -239,9 +249,8 @@ def measure(s) -> dict | None:
     if len(idx) < MIN_SAMPLES:
         return None
     held = _held(s, idx)
-    calm = [i for i in held if s.brake[i] < 0.02 and abs(s.lat[i]) < 0.70 * s.max_lat and abs(s.lon[i]) < 0.25 * s.max_lat]
-    calm = calm[::max(1, len(calm) // CALM_SAMPLES)]
-    if len(calm) < MIN_SAMPLES // 3:
+    calm = _calm(s, held)
+    if not calm:
         return None
     # le pneu ne travaille qu'en large : ni freinage, ni forte accélération, ni voiture délestée
     pure = [i for i in held if abs(s.lon[i]) < 0.25 * s.max_lat and s.load[i] > 0.6][::2]

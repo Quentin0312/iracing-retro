@@ -46,6 +46,7 @@ class Settings:
     front_spread: float = 1.0           # ... ni, à l'avant, sous mon neuvième décile (1 : lui exactement)
     rear_spread: float = 1.6            # ... ni sous 1,6 fois cet écart à l'arrière, qui glisse plus rarement
     understeer_gap: float = 0.10        # sous-virage : l'avant glisse nettement plus que l'arrière
+    nose_gap: float = 0.40              # l'avant glisse à ce point plus que l'arrière : la voiture sous-vire, quoi que fasse l'arrière
     counter_steer: float = 0.04         # volant à l'opposé du virage : 4 % de la dérive complète de l'avant
     counter_rear: float = 0.50          # ... pendant que l'arrière dépasse mon ordinaire, à mi-chemin de la glisse au moins
     settle_s: float = 0.50              # glisse ou rotation rattrapée au volant dans les 0,5 s : c'est un survirage

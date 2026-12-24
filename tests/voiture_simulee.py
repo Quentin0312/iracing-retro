@@ -46,14 +46,23 @@ WORKSHOP = [
     Car("biplace-appui", 720, 2.70, .46, .30, (1.65, 1.78), (4.2, 4.6), 11, 210e3, 1.0, .58, 2.2, .95, False, 1.45, 2.2),
     Car("berline-souple", 1550, 2.80, .55, .54, (1.15, 1.26), (7.5, 8.2), 16, 210e3, 1.0, .64, .1, .8, False, 1.25, 2.8),
 ]
-# voitures d'examen : jamais regardées pour régler
-EXAM = [
+# premier examen (24/12/2026) : il a montré deux défauts de la règle, corrigés depuis ; ces voitures sont donc passées à l'atelier
+FIRST_EXAM = [
     Car("gt3", 1330, 2.70, .47, .42, (1.62, 1.74), (5.2, 5.6), 13, 380e3, 1.0, .58, 2.6, 1.1, True, 1.40, 2.2),
     Car("monoplace-appui", 670, 2.85, .44, .28, (1.72, 1.86), (4.0, 4.4), 10, 190e3, 1.0, .57, 2.4, 1.0, False, 1.45, 2.0),
     Car("tourisme-traction", 1265, 2.65, .61, .44, (1.55, 1.66), (6.8, 6.8), 14, 260e3, 0.0, .72, .7, .9, False, 1.35, 2.5),
     Car("stock-car", 1480, 2.79, .50, .48, (1.38, 1.48), (7.5, 8.0), 12, 480e3, 1.0, .60, .5, 1.0, False, 1.30, 2.7),
     Car("moteur-arriere", 1260, 2.46, .40, .43, (1.56, 1.68), (6.2, 7.0), 14.5, 340e3, 1.0, .54, .8, .85, False, 1.35, 2.4),
     Car("prototype", 1050, 3.00, .48, .33, (1.68, 1.80), (4.6, 4.8), 11, 420e3, 0.75, .55, 3.6, 1.2, False, 1.45, 2.1),
+]
+# voitures d'examen : jamais regardées pour régler
+EXAM = [
+    Car("monoplace-legere", 480, 2.10, .42, .34, (1.35, 1.48), (9.0, 10.0), 13, 45e3, 1.0, .58, 0.0, .40, False, 1.25, 2.5),
+    Car("gt4", 1430, 2.63, .51, .45, (1.52, 1.64), (5.8, 6.2), 14, 300e3, 1.0, .62, .9, .95, True, 1.38, 2.2),
+    Car("integrale", 1240, 2.55, .56, .47, (1.45, 1.55), (6.6, 6.9), 13, 230e3, .55, .62, .6, .85, False, 1.33, 2.4),
+    Car("ancienne", 1080, 2.45, .52, .50, (1.12, 1.24), (9.0, 10.2), 17, 160e3, 1.0, .62, 0.0, .75, False, 1.22, 2.7),
+    Car("grande-monoplace", 760, 3.05, .45, .29, (1.76, 1.90), (4.4, 4.8), 11, 480e3, 1.0, .57, 4.4, 1.35, False, 1.45, 2.1),
+    Car("citadine-traction", 1050, 2.50, .63, .50, (1.30, 1.40), (6.4, 6.6), 15, 105e3, 0.0, .72, .05, .70, True, 1.32, 2.4),
 ]
 
 
@@ -98,6 +107,8 @@ TRACKS = {
     "examen-1": lambda: Track([(460, 38, 105), (140, 75, -85), (360, 120, 80), (200, 28, -160), (300, 65, 90), (110, 180, -55),
                                (240, 50, 75)], 11),
     "examen-2": lambda: Track([(550, 60, 90), (120, 45, -95), (260, 150, -60), (340, 33, 130), (160, 85, 70), (290, 48, -110)], 12),
+    "examen-4": lambda: Track([(430, 42, -110), (160, 100, 60), (340, 58, -80), (220, 30, 145), (120, 80, -65), (300, 130, 55)], 21),
+    "examen-5": lambda: Track([(520, 36, 125), (200, 66, -90), (280, 170, 45), (150, 46, -105), (330, 88, 75)], 22),
     "examen-3": lambda: Track([(390, 70, -100), (310, 32, -140), (130, 95, 65), (420, 42, 120), (170, 130, -50), (210, 55, 85)], 13),
 }
 
@@ -169,7 +180,6 @@ def race(car: Car, track: Track, laps: int, seed: int, faults: float = 0.35, ben
     i = 0
     while lap <= laps:
         pos = int(s) % track.n
-        ahead = int(s + max(6.0, vx * 0.45)) % track.n
         c = next((j for j, (_, e) in enumerate(track.corners) if pos <= e + 25), None)
         kind, force, pace, noise = todo.get(c, (None, 1.0, 1.0, 0.0)) if c is not None else (None, 1.0, 1.0, 0.0)
         ca, cb = track.corners[c] if c is not None else (0, 0)

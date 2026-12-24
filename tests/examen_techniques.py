@@ -1,6 +1,7 @@
 """L'examen du moteur de techniques sur des voitures simulées (voiture_simulee.py) : la vérité vient de l'état vrai des pneus.
 
     python tests/examen_techniques.py atelier           les voitures qui servent à choisir la règle commune
+    python tests/examen_techniques.py premier           celles du premier examen, passées depuis à l'atelier
     python tests/examen_techniques.py examen            celles qui n'ont jamais servi à régler
 
 Règles de comptage, fixées avant les résultats (24/12/2026) :
@@ -52,7 +53,7 @@ def clear_events(run: dict) -> list[tuple[str, int, int]]:
         if max(front[a:b + 1]) >= CLEAR and max(rear[a:b + 1]) >= CLEAR:
             add("four_wheel_drift", a, b)
     for kind, me, other in (("oversteer", rear, front), ("understeer", front, rear)):
-        for a, b in _spans(lambda i: ok[i] and not taken[i] and me[i] >= PASSED and me[i] > other[i], t, 0, n, 0.2):
+        for a, b in _spans(lambda i, me=me, other=other: ok[i] and not taken[i] and me[i] >= PASSED and me[i] > other[i], t, 0, n, 0.2):
             if max(me[a:b + 1]) >= CLEAR:
                 add(kind, a, b)
     for a, b in _spans(lambda i: ch["speed_kmh"][i] >= 45 and ch["track_surface"][i] == 3 and tr["beta"][i] < 12 and tr["lock"][i] >= 0.55,
@@ -124,5 +125,7 @@ if __name__ == "__main__":
     which, engine = sys.argv[1], (sys.argv[2:] or [None])[0]
     if which == "atelier":
         show(exam(sim.WORKSHOP, ("atelier-1", "atelier-2"), (1, 2), engine=engine))
+    elif which == "premier":
+        show(exam(sim.FIRST_EXAM, ("examen-1", "examen-2", "examen-3"), (101, 102), engine=engine))
     else:
-        show(exam(sim.EXAM, ("examen-1", "examen-2", "examen-3"), (101, 102), engine=engine))
+        show(exam(sim.EXAM, ("examen-3", "examen-4", "examen-5"), (201, 202), engine=engine))
