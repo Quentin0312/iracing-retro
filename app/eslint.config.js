@@ -51,4 +51,11 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
     extends: [tseslint.configs.disableTypeChecked],
   },
+  {
+    files: ['tests/visual/**/*.spec.ts'],
+    rules: {
+      // Trop tôt : avant que la page soit dessinée, aucune police n'est demandée, et l'attente est déjà finie.
+      'no-restricted-syntax': ['error', { selector: "MemberExpression[object.property.name='fonts'][property.name='ready']", message: 'Attendre les polices par loadFonts (tests/visual/layout.ts).' }],
+    },
+  },
 );

@@ -4,9 +4,10 @@ import { expect, type Locator, type Page, type TestInfo } from '@playwright/test
 /**
  * Toutes les polices embarquées, chargées avant une capture ou une mesure : Inter est découpée par plages de
  * caractères, chargées à la demande ; sans cela un texte était tantôt dans la police de secours, tantôt dans la
- * bonne, d'un passage à l'autre.
+ * bonne, d'un passage à l'autre. À attendre aussi avant de mesurer un texte : la police de secours est plus large, et
+ * un écart de la carte paraissait toucher un repère (« La semaine », un passage sur quelques-uns en CI).
  */
-async function loadFonts(page: Page): Promise<void> {
+export async function loadFonts(page: Page): Promise<void> {
   await page.evaluate(async () => {
     await Promise.all([...document.fonts].map((face) => face.load().catch(() => face)));
     await document.fonts.ready;
