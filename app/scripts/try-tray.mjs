@@ -55,6 +55,9 @@ function screenshot(name) {
     $image.Save('${path.join(shots, `${name}.png`)}')`);
 }
 
+/** Comme la croix de la fenêtre. `page.close()` de Playwright passe à côté : l'appli ne noterait pas où elle en était. */
+const closeWindow = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+
 let simulator = null;
 const app = await electron.launch({ executablePath: exe, env, timeout: 90_000 });
 try {
@@ -83,7 +86,7 @@ try {
     };
   });
   const server = new URL('/', page.url());
-  await page.close();
+  await closeWindow();
   await sleep(12_000); // plus d'une question au serveur
   check(running().includes('iRacingRetro.exe'), 'fenêtre fermée, l’appli reste');
   check((await fetch(new URL('api/background', server))).ok, 'et son serveur répond');
@@ -113,7 +116,7 @@ try {
   simulator = spawn(fake, ['-n', '300', '127.0.0.1'], { stdio: 'ignore' });
   await sleep(12_000);
   check(!again.isClosed(), 'une course démarre fenêtre ouverte : elle n’est pas fermée');
-  await again.close();
+  await closeWindow();
   await until(() => running().length === 0, 'fenêtre fermée pendant la course, l’appli et son serveur se quittent', 30_000);
 } finally {
   simulator?.kill();
