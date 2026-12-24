@@ -124,11 +124,15 @@ class Signals:
         self.max_lat = quantile([abs(self.lat[i]) for i in moving], 0.98) if self.lat and moving else None
         # repères de la voiture ; None : la course ne suffit pas, l'équilibre n'est pas lu sans repères d'ailleurs (references.py)
         self.bent_deg = car.straighten(self)
-        self.car = car.measure(self, front_weight)
-        # freinage rapporté à la charge : avec de l'appui, on freine bien plus fort à haute vitesse
-        aero = self.car["aero_per_ms2"] if self.car else 0.0
+        self.use_car(car.measure(self, front_weight))
+
+    def use_car(self, refs: dict | None) -> None:
+        """Les repères de la voiture (car.py), et ce qui en dépend : le freinage rapporté à la charge, car avec de
+        l'appui on freine bien plus fort à haute vitesse."""
+        self.car = refs
+        aero = refs["aero_per_ms2"] if refs else 0.0
         self.braking_g = [-x / (1 + aero * (v / 3.6) ** 2) for x, v in zip(self.lon, self.speed)] if self.lon else None
-        hard = [self.braking_g[i] for i in moving if self.brake[i] >= 0.5] if self.lon else []
+        hard = [x for x, brake, valid in zip(self.braking_g or [], self.brake, self.valid) if valid and brake >= 0.5]
         self.max_braking = quantile(hard, 0.95) if len(hard) >= 30 else None
 
     def cornering(self) -> list[int]:

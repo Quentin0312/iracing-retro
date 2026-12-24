@@ -35,6 +35,7 @@ MIN_SAMPLES = 600           # 10 s de virage : en dessous, rien n'est mesuré
 REAR_SHARE = (0.42, 0.62)   # du centre à l'essieu arrière, en part de l'empattement : toutes les voitures de course y tiennent
 RATIO = (4, 40)             # degrés de volant pour 1° de roue : au-delà, la mesure n'a pas de sens
 CALM_SAMPLES = 6000         # assez pour la géométrie ; au-delà, seulement plus long
+FULL_REACH = 2.5            # la dérive complète se lit si j'ai approché la limite : au plus 2,5 fois la plus grande atteinte (78 % de l'adhérence)
 AERO_STEPS = (0.0, 1e-4, 2e-4, 3e-4, 4.5e-4, 6e-4, 8e-4, 1.1e-3, 1.5e-3)       # appui : part du poids par (m/s)²
 AERO_SPEEDS = 2.0           # l'appui se lit en comparant des virages lents et rapides : v² deux fois plus grand au moins
 AERO_GAIN = 0.75            # de l'appui seulement s'il réduit l'écart d'un quart : sans appui, il varie de ± 15 % d'une course à l'autre
@@ -206,7 +207,8 @@ def tyre(slip: list[float], force: list[float]) -> tuple[float, float, float] | 
     for a, f in pairs:
         cells.setdefault(int(a / step), []).append(f)
     points = [((k + 0.5) * step, statistics.median(fs), math.sqrt(len(fs))) for k, fs in sorted(cells.items()) if len(fs) >= 10]
-    return _fit(points) if len(points) >= 6 else None
+    found = _fit(points) if len(points) >= 6 else None
+    return found if found and found[1] <= FULL_REACH * points[-1][0] else None     # sans plafond en vue, elle serait inventée
 
 
 def _axle_forces(s, idx, rear_m: float, aero: float) -> dict[str, list[float]]:

@@ -53,9 +53,11 @@ def budget(ch: dict, length_m: float, laps: list[dict], passes: list[dict]) -> d
     clean = [p for p in passes if p.get("clean") and p.get("time_s") and p["lap"] in by_lap]
     spans = {}
     for p in clean:
-        a, b = (_place(ch, t, length_m) for t in (p["start_s"], p["end_s"]))
-        if a is None or b is None or b <= a:
+        a, middle, b = (_place(ch, t, length_m) for t in (p["start_s"], (p["start_s"] + p["end_s"]) / 2, p["end_s"]))
+        if a is None or middle is None or b is None:
             continue
+        # le virage touche la ligne : sa première ou sa dernière mesure est déjà de l'autre côté
+        a, b = 0 if a > middle else a, n - 1 if b < middle else b
         spans[p["id"]] = (a, b)
         for k in range(a, b + 1):
             x = by_lap[p["lap"]][k]

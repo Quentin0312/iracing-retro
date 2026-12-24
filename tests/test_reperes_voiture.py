@@ -9,6 +9,7 @@ import pytest
 
 from iretro import telemetrie
 from iretro.formats import DRIVING, write_json
+from iretro.telemetrie import car as car_refs
 from iretro.telemetrie import extraction, grip, references, techniques
 from iretro.telemetrie.car import WHEELBASE_M
 from iretro.telemetrie.signals import Signals
@@ -67,6 +68,14 @@ def test_trop_peu_de_virages_pas_d_equilibre_invente():
     assert not kinds & {"understeer", "oversteer", "four_wheel_drift", "spin"}
 
 
+def test_course_trop_prudente_pas_de_pneu_invente():
+    """Jamais près de la limite : la force monte toujours avec la dérive, rien ne dit où elle plafonne."""
+    slip = [0.002 * k for k in range(1, 1000)]
+    assert car_refs.tyre(slip, [2.5 * car_refs.saturation(x / 12) for x in slip]) is None
+    full = car_refs.tyre([5 * x for x in slip], [2.5 * car_refs.saturation(5 * x / 12) for x in slip])[1]
+    assert full == pytest.approx(12, rel=0.05)
+
+
 # ---------------------------------------------------------------- course trop courte : mes autres courses
 
 def _doc(vehicle, full, source="race", version="1.4"):
@@ -91,6 +100,33 @@ def test_reperes_de_mes_autres_courses(tmp_path):
     assert set(races) == {"a", "b", "ancienne"}                              # nouvelle physique : faute de mieux
     assert references.from_other_races(tmp_path, {"id": 9}, "c") is None
     assert references.from_other_races(tmp_path, {}, "c") is None
+
+
+def test_reperes_repris_servent_aussi_au_freinage():
+    """Freinage à la limite : avec des repères repris, l'appui compte comme s'il avait été mesuré sur la course."""
+    s = Signals((run := sim.race(CARS["sport-prototype"], sim.TRACKS["atelier-2"](), 3, 9))["channels"], run["front_weight"])
+    measured, before = s.car, (s.braking_g, s.max_braking)
+    assert measured["aero_per_ms2"] > 0
+    s.use_car(None)
+    assert s.max_braking > before[1]
+    s.use_car(measured)
+    assert (s.braking_g, s.max_braking) == before
+
+
+def test_course_trop_courte_refaite_quand_une_autre_la_renseigne(tmp_path):
+    course = telemetrie_synthetique(tmp_path)
+    doc = DRIVING.load(course)
+    vehicle = {"id": 7, "version": "2026.12"}
+    short = {**doc, "car": {"vehicle": vehicle, "source": None, "races": [], "bent_deg": 0.0, "measured": None}}
+    DRIVING.write(course, short)
+    assert telemetrie.a_jour(course)                                         # rien à lui prêter : on n'y revient pas
+    (tmp_path / "courses" / "longue").mkdir()
+    DRIVING.write(tmp_path / "courses" / "longue", _doc(vehicle, 5.0))
+    assert not telemetrie.a_jour(course)
+    DRIVING.write(course, {**short, "car": {**short["car"], "source": "other races", "races": ["longue"], "measured": {}}})
+    assert telemetrie.a_jour(course)
+    DRIVING.write(course, {**short, "car": {**short["car"], "bent_deg": None}})
+    assert telemetrie.a_jour(course)                                         # sans les voies de l'équilibre, inutile
 
 
 def test_poids_de_chaque_roue_dans_la_feuille_de_reglages():
@@ -123,6 +159,14 @@ def test_budget_d_adherence():
     assert full["used_pct"] == pytest.approx(100, abs=1) and dip["used_pct"] < 95
     assert dip["lowest_pct"] == pytest.approx(62.5, abs=2) and 350 <= dip["lowest_m"] <= 400
     assert grip.budget({"t": ch["t"], "lap_pct": ch["lap_pct"]}, length, laps, passes) is None
+
+    # un virage qui commence ou finit sur la ligne : l'horloge des tours y tombe à quelques centièmes près
+    for start, end in ((-0.03, -2), (2, 0.03)):
+        for q in passes:
+            q.pop("grip", None)
+            q["start_s"], q["end_s"] = (q["lap"] - 1) * lap_s + start, q["lap"] * lap_s + end
+        assert grip.budget(ch, length, laps, passes)["best_g"].count(None) <= 20
+        assert all("grip" in q for q in passes)
 
 
 def test_fichier_d_avant_relu(tmp_path):

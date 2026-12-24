@@ -111,16 +111,16 @@ def _mediane(passes: list[dict], f) -> float | None:
     return rounded(statistics.median(xs), 1) if xs else None
 
 
-def _voiture(s: Signals, telem: dict, racine: Path | None) -> dict | None:
+def _voiture(s: Signals, telem: dict, racine: Path | None) -> dict:
     """Les repères de la voiture, donnés aussi à `s`. Course trop courte pour les mesurer : ceux de mes autres courses avec elle."""
-    vehicle = telem.get("vehicle") or {}
-    if s.car:
-        return {"vehicle": vehicle, "source": "race", "races": [], "measured": s.car, "bent_deg": rounded(s.bent_deg, 2)}
-    autres = references.from_other_races(racine, vehicle, telem.get("race")) if racine and s.bent_deg is not None else None
-    if not autres:
-        return None
-    s.car, courses = autres
-    return {"vehicle": vehicle, "source": "other races", "races": courses, "measured": s.car, "bent_deg": rounded(s.bent_deg, 2)}
+    voiture = {"vehicle": telem.get("vehicle") or {}, "source": "race", "races": [], "bent_deg": rounded(s.bent_deg, 2)}
+    if not s.car:
+        # sans les voies de l'équilibre (bent_deg absent), des repères ne serviraient à rien
+        autres = references.from_other_races(racine, voiture["vehicle"], telem.get("race")) if racine and s.bent_deg is not None else None
+        repris, voiture["races"] = autres or (None, [])
+        voiture["source"] = "other races" if repris else None
+        s.use_car(repris)
+    return {**voiture, "measured": s.car}
 
 
 def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: dict,
@@ -257,8 +257,16 @@ def charger(dossier: Path) -> dict | None:
 
 
 def a_jour(dossier: Path, racine: Path | None = None) -> bool:
-    """pilotage.json existe, à la version courante au moins, et est plus récent que tout ce dont il est tiré."""
-    return DRIVING.up_to_date(dossier, [f.path(dossier) for f in (COURSE, extraction.TELEMETRY, ANALYSE)])
+    """pilotage.json existe, à la version courante au moins, et est plus récent que tout ce dont il est tiré. Une course
+    trop courte pour mesurer la voiture est aussi à refaire quand mes autres courses ont de nouveaux repères à lui prêter."""
+    if not DRIVING.up_to_date(dossier, [f.path(dossier) for f in (COURSE, extraction.TELEMETRY, ANALYSE)]):
+        return False
+    doc = DRIVING.read(dossier)
+    voiture = doc.get("car") or {}
+    if voiture.get("source") == "race" or voiture.get("bent_deg") is None:
+        return True
+    autres = references.from_other_races(racine or _racine_de(dossier), voiture["vehicle"], doc.get("race"))
+    return set(autres[1] if autres else []) == set(voiture["races"])
 
 
 def comparer(dossier: Path, a: str, b: str) -> dict:

@@ -579,7 +579,7 @@
         "object",
         "null"
       ],
-      "description": "Repères de la voiture dont sort l'équilibre (depuis 1.4) ; null : course trop courte et voiture inconnue, l'équilibre n'est pas jugé",
+      "description": "Repères de la voiture dont sort l'équilibre ; null : fichier d'avant 1.4",
       "required": [
         "vehicle",
         "source",
@@ -592,12 +592,16 @@
           "description": "Comme dans telemetrie.json.gz"
         },
         "source": {
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "enum": [
             "race",
-            "other races"
+            "other races",
+            null
           ],
-          "description": "Mesurés sur cette course, ou repris de mes autres courses avec la voiture (`races`)"
+          "description": "Mesurés sur cette course, ou repris de mes autres courses avec la voiture (`races`) ; null : ni l'un ni l'autre"
         },
         "races": {
           "type": "array",
@@ -613,7 +617,11 @@
           "description": "Plus grand travers relevé en ligne droite : voiture faussée par un choc"
         },
         "measured": {
-          "type": "object",
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "null : course trop courte, trop prudente ou sans les voies, et voiture inconnue ; l'équilibre n'est pas jugé",
           "required": [
             "rear_axle_m",
             "steering_ratio",

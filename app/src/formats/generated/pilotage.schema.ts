@@ -152,7 +152,7 @@ export interface PilotageDoc {
     [k: string]: unknown | undefined;
   } | null;
   /**
-   * Repères de la voiture dont sort l'équilibre (depuis 1.4) ; null : course trop courte et voiture inconnue, l'équilibre n'est pas jugé
+   * Repères de la voiture dont sort l'équilibre ; null : fichier d'avant 1.4
    */
   car?: {
     /**
@@ -162,14 +162,17 @@ export interface PilotageDoc {
       [k: string]: unknown | undefined;
     };
     /**
-     * Mesurés sur cette course, ou repris de mes autres courses avec la voiture (`races`)
+     * Mesurés sur cette course, ou repris de mes autres courses avec la voiture (`races`) ; null : ni l'un ni l'autre
      */
-    source: 'race' | 'other races';
+    source: 'race' | 'other races' | null;
     races: string[];
     /**
      * Plus grand travers relevé en ligne droite : voiture faussée par un choc
      */
     bent_deg?: number | null;
+    /**
+     * null : course trop courte, trop prudente ou sans les voies, et voiture inconnue ; l'équilibre n'est pas jugé
+     */
     measured: {
       /**
        * Du centre de la voiture à l'essieu arrière, empattement supposé de 2,6 m
@@ -226,7 +229,7 @@ export interface PilotageDoc {
         [k: string]: unknown | undefined;
       };
       [k: string]: unknown | undefined;
-    };
+    } | null;
     [k: string]: unknown | undefined;
   } | null;
   /**

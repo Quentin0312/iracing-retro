@@ -78,6 +78,11 @@ def balance(s: Signals, brakes: list[dict]) -> list[dict]:
         """Angle des roues avant (degrés), positif vers l'intérieur du virage."""
         return sign[i] * s.steer[i] / ratio
 
+    def rear_needs(i):
+        """Dérive que l'arrière doit prendre pour tenir la force du moment (courbe de son pneu, car.py)."""
+        load = max(0.3, s.load[i] + s.car["aero_per_ms2"] * s.vx[i] ** 2)
+        return s.car["rear"]["full_deg"] * (1 - (1 - min(1.0, abs(s.lat[i]) / (s.car["rear"]["grip_g"] * load))) ** (1 / 3))
+
     def needed(i):
         """Angle des roues qu'il me faut d'habitude pour cette courbe."""
         return math.degrees(WHEELBASE_M * abs(s.curve[i])) + (usual_f_deg - usual_r_deg) * min(1.0, abs(s.lat[i]) / (0.7 * s.max_lat))
@@ -120,8 +125,9 @@ def balance(s: Signals, brakes: list[dict]) -> list[dict]:
         for a, b in s.spans(rotates, c.rotation_min_s, 0.0, x["i"], end):
             settled = bisect.bisect_right(s.t, s.t[b] + c.settle_s)
             more = max(over_r[a:settled])
+            helped = max(rear_deg[i] - rear_needs(i) for i in range(a, b + 1))      # l'arrière glisse plus qu'il ne doit
             missing = max(needed(i) - road(i) for i in range(a, b + 1))
-            if (missing < c.rotation_min * s.car["front"]["full_deg"] or more > c.rotation_rear
+            if (missing < c.rotation_min * s.car["front"]["full_deg"] or helped < 0 or more > c.rotation_rear
                     or any(counter(i) for i in range(a, settled)) or spins(a, b)):
                 continue
             rotating[a:b + 1] = [True] * (b + 1 - a)

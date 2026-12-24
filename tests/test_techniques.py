@@ -190,6 +190,8 @@ def test_equilibre(change, attendu):
     # l'arrière aide (0,6° de plus) et le volant reste presque droit pendant que le frein se relâche
     ({"slip": [(6.7, 0), (7.0, .6), (7.6, .6), (7.8, 0)], "steer": [(6.8, 0), (7.0, -14), (7.3, -24), (7.6, -34), (7.8, 0)]},
      ["brake_release_rotation"]),
+    # peu de volant, mais l'arrière tient mieux que d'habitude : ce n'est pas lui qui fait tourner
+    ({"slip": [(6.7, 0), (7.0, -3), (7.6, -3), (7.8, 0)], "steer": [(6.8, 0), (7.0, -14), (7.3, -24), (7.6, -34), (7.8, 0)]}, []),
     # même geste, puis rattrapé au contre-braquage
     ({"slip": [(6.7, 0), (7.0, 3), (7.6, 3), (7.8, 0)],
       "steer": [(6.8, 0), (7.0, -14), (7.3, -24), (7.6, -34), (7.65, -110), (8.0, -110), (8.05, 0)]}, ["oversteer"]),

@@ -41,9 +41,11 @@ La piste : la force est rapportée à la charge du moment (bosses, creux). La d�
 | Deuxième, 6 autres | 95 %, 91 % | 92 %, 78 % | raté de peu : survirages justes à 82,5 % |
 | Troisième, 6 autres | 97 %, 95 % | 95 %, 86 % | réussi |
 
+Relus après la relecture du code (repère refusé quand la limite n'a pas été approchée, rotation seulement si l'arrière glisse plus que la force du moment ne le demande), les résultats du troisième examen n'ont pas bougé.
+
 Chaque voiture d'un examen raté passe à l'atelier : la règle suivante ne se juge que sur des voitures nouvelles. **Changer un seuil de l'équilibre demande un nouvel examen, donc de nouvelles voitures.**
 
-Sur de vraies courses : les gestes confirmés par Quentin à Oulton Park sont tous retrouvés sous le même nom ; les moments aux pédales sont identiques ; 85 % des moments d'équilibre d'avant sont retrouvés sur les deux courses, dont 71 % sous le même nom. Les autres sont surtout des sous-virages légers, où l'avant n'atteignait pas sa limite. Sur quatre courses en GR86, les repères d'une moitié de course à l'autre s'écartent de 15 % au plus, sauf deux à 18 %, et les repères d'une course donnent au moins 85 % des mêmes moments sur une autre.
+Sur de vraies courses : les gestes confirmés par Quentin à Oulton Park sont tous retrouvés sous le même nom ; les moments aux pédales sont identiques ; 85 % des moments d'équilibre d'avant sont retrouvés sur les deux courses, dont 72 % sous le même nom. Les autres sont surtout des sous-virages légers, où l'avant n'atteignait pas sa limite. Sur quatre courses en GR86, les repères d'une moitié de course à l'autre s'écartent de 15 % au plus, sauf deux à 18 %, et les repères d'une course donnent au moins 85 % des mêmes moments sur une autre.
 
 **Repères par genre de voiture : essayés, écartés.** Sur des courses de deux tours, les mesures de la course font 169 erreurs, celles d'une autre course avec la même voiture 182, celles du genre (monoplace, traction, appui, propulsion) 275. Seules les courses trop courtes pour être mesurées empruntent les repères d'une autre course de la même voiture (`references.py`).
 
@@ -56,7 +58,7 @@ Limites :
 
 ### Budget d'adhérence
 
-`grip.py` compare la force que la voiture encaisse à la plus grande atteinte au même endroit dans la course. Sur mes six courses avec télémétrie, 27 virages sur 33 sont d'autant plus lents que j'en utilise moins (corrélation de rang moyenne −0,42). C'est un indice, pas une note : une trajectoire trop serrée remplit aussi le budget.
+`grip.py` compare la force que la voiture encaisse à la plus grande atteinte au même endroit dans la course. Sur mes six courses avec télémétrie, 35 virages sur 39 sont d'autant plus lents que j'en utilise moins (corrélation de rang moyenne −0,46). C'est un indice, pas une note : une trajectoire trop serrée remplit aussi le budget.
 
 ## Lire un autre pilote dans le replay
 
