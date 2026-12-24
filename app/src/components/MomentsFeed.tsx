@@ -249,7 +249,7 @@ function Corner({ name }: { name: string }) {
 
 const SHARE_LABELS = { idle: 'Copier la vidéo', busy: 'Copie de la vidéo', done: 'Vidéo copiée' };
 
-/** La copie prend quelques secondes : l'icône attend, puis devient une coche, avec un mot qui le dit. */
+/** La copie prend quelques secondes : l'icône attend, puis devient une coche. */
 function ShareButton({ state, disabled, onClick }: { state: 'busy' | 'done' | null; disabled: boolean; onClick: () => void }) {
   const label = SHARE_LABELS[state ?? 'idle'];
   return (
