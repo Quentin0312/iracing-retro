@@ -142,8 +142,10 @@ def test_course_calee_par_les_reperes_de_la_grille(filmer, retard, fige):
 
 @pytest.mark.skipif(not FFMPEG, reason="ffmpeg absent")
 def test_capture_arretee_quand_ma_voiture_quitte_la_piste(filmer):
-    r = filmer([{"from_s": 0.3, "to_s": 90.0, "group": "Chase"}], 0.9, 0.0, fin_course_s=40.0, depart_absent=41.5)
+    r = filmer([{"from_s": 0.3, "to_s": 90.0, "group": "Chase"}], 0.9, 0.0, fin_course_s=40.0, depart_absent=41.5,
+               taille=(1920, 1080))
     assert abs(r.m["fin_s"] - 41.5) < 0.6 and r.m["complete"]
+    assert "course_entiere.mp4 est en 320x180 au lieu de 1920x1080" in r.journal      # gardée, mais dite
 
 
 @pytest.mark.skipif(not FFMPEG, reason="ffmpeg absent")

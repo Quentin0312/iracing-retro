@@ -145,6 +145,7 @@ def main(argv=None):
     needs_sim = not (a.sans_scan and a.sans_capture)
     ir = None
     sortie_son = None
+    ecran_ui = None              # écran virtuel où iRacing s'est ouvert
     course_ratee = False
     ini_modifies = False
     t0 = time.time()
@@ -192,11 +193,15 @@ def main(argv=None):
         nom_son = sortie_son.nom if sortie_son else None
         if not a.sans_capture:
             from .course_entiere import capture_ratee, filmer, fin_de_course
+            from .fenetre_sim import remplir
+            if ecran_ui is not None:
+                remplir(ecran_ui, say=log)
             m = filmer(ir, folder, a.camera_course, result["player"].get("car_number"),
                        result.get("race", {}).get("session_num"), say=log, son=nom_son,
                        max_s=a.course_max_min * 60 if a.course_max_min else None,
                        fin_course_s=fin_de_course(result.get("race"), trace.left_s(trace.player)),
-                       plan=result.get("race_camera_plan"))
+                       plan=result.get("race_camera_plan"),
+                       taille=(ecran_ui.largeur, ecran_ui.hauteur) if ecran_ui else None)
             if capture_ratee(m, essai=bool(a.course_max_min)):
                 log("Attention : la course entière n'a pas été filmée en entier.")
                 course_ratee = True

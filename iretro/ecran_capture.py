@@ -21,6 +21,7 @@ Dans tous les cas, la capture vidéo d'iRacing est activée le temps du traiteme
 (app.ini, vidCaptureEnable) : désactivée, le simulateur ne charge pas son module de
 capture et aucune vidéo ne sort. Le réglage d'origine est remis avec les autres.
 
+iRacing a un ini d'affichage par mode (écran, VR) et lit celui du dernier choisi : ils sont tous réglés.
 Les ini sont lus par le simulateur à son lancement et réécrits à sa fermeture :
 il faut donc appliquer avant `open_replay` et restaurer après `fermer_iracing`.
 Une copie d'origine est gardée dans iRacingRetro/etat/ini-origine/ tant que la
@@ -55,7 +56,7 @@ from .ini_iracing import lire_section, modifier_ini  # noqa: F401 (utilisé ici 
 IRACING_DOCS = config().dossiers.iracing
 RENDERER_INI = "rendererDX11Monitor.ini"
 APP_INI = "app.ini"
-INI_FILES = (RENDERER_INI, APP_INI)
+AUTRES_MODES = "rendererDX11*.ini"      # un ini d'affichage par mode (VR : OpenXR…), lu selon le dernier choisi
 HAUTEUR = 1080               # l'écran virtuel est en 1920x1080
 
 # app.ini [Video] videoImgSize : taille de la capture native.
@@ -140,6 +141,14 @@ def fenetre_ramenee(texte: str, ecrans: list[Ecran]) -> str:
         "border": "1", "windowedXPos": str(principal.x), "windowedYPos": str(principal.y),
         "windowedWidth": str(principal.largeur - BORDURE[0]),
         "windowedHeight": str(principal.hauteur - BORDURE[1])})
+
+
+def inis_d_affichage(dossier_iracing: Path) -> list[Path]:
+    """Les ini qui placent la fenêtre du simulateur, celui de l'écran d'abord. iRacing s'ouvre dans le dernier mode
+    choisi : après une course en VR, un replay lit celui de la VR (essai du 24/12)."""
+    autres = (p for p in sorted(dossier_iracing.glob(AUTRES_MODES)) if p.name != RENDERER_INI
+              and "windowedXPos" in lire_section(p.read_bytes().decode("utf-8", errors="surrogateescape"), "Display"))
+    return [dossier_iracing / RENDERER_INI, *autres]
 
 
 # ---------- écrans (Windows) ----------
@@ -469,7 +478,7 @@ def ecran_d_essai(say=print):
 
 def _remettre_ini(dossier_iracing: Path, say=print) -> bool:
     sauv = _sauvegarde_dir()
-    copies = [sauv / n for n in INI_FILES if (sauv / n).exists()]
+    copies = sorted(sauv.glob("*.ini"))
     if not copies:
         return False
     for c in copies:
@@ -483,14 +492,21 @@ def _remettre_ini(dossier_iracing: Path, say=print) -> bool:
 def ramener_fenetre(dossier_iracing: Path = IRACING_DOCS, say=print) -> bool:
     """Écran virtuel retiré : iRacing lancé sur le moniteur ne doit pas s'ouvrir là où il était. Répare une
     position restée d'avant (l'ini d'origine la portait déjà), après une copie dans etat/ini-avant-reparation/.
-    False si l'ini n'a pas pu être écrit : à réessayer."""
-    ini = dossier_iracing / RENDERER_INI
+    False si un ini n'a pas pu être écrit : à réessayer."""
+    try:
+        return all([_ramener(ini, say) for ini in inis_d_affichage(dossier_iracing)])
+    except OSError as e:
+        say(f"Position de la fenêtre d'iRacing pas encore réparée ({e}) : nouvel essai plus tard.")
+        return False
+
+
+def _ramener(ini: Path, say) -> bool:
     try:
         origine = ini.read_bytes()
         texte = origine.decode("utf-8", errors="surrogateescape")
         nouveau = fenetre_ramenee(texte, [e for e in lister_ecrans() if not e.virtuel])
         if nouveau != texte:
-            write_bytes_atomic(DATA_DIR / "etat" / "ini-avant-reparation" / RENDERER_INI, origine)
+            write_bytes_atomic(DATA_DIR / "etat" / "ini-avant-reparation" / ini.name, origine)
             write_bytes_atomic(ini, nouveau.encode("utf-8", errors="surrogateescape"))
             say("La fenêtre d'iRacing s'ouvrait hors de l'écran : ramenée sur l'écran principal.")
     except FileNotFoundError:
@@ -506,6 +522,8 @@ def appliquer(ecran: Ecran | None, dossier_iracing: Path = IRACING_DOCS, say=pri
     Quentin) et la capture vidéo activée. À appeler simulateur fermé. False si rien n'a changé."""
     _remettre_ini(dossier_iracing, say)  # traitement précédent interrompu : repartir de l'origine
     voulus = reglages(ecran)
+    if ecran is not None:
+        voulus |= {p.name: voulus[RENDERER_INI] for p in inis_d_affichage(dossier_iracing)}
     fichiers = {n: dossier_iracing / n for n in voulus}
     if not all(p.exists() for p in fichiers.values()):
         say("Fichiers de réglages d'iRacing introuvables : affichage inchangé.")

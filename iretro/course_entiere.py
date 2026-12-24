@@ -277,17 +277,19 @@ def voiture_presente(ir, car_idx: int | None) -> bool:
 
 def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str = None,
            session_num: int = None, say=print, max_s: float = None, son: str | None = None,
-           fin_course_s: float | None = None, marge_s: float | None = None, plan: list[dict] | None = None) -> dict | None:
+           fin_course_s: float | None = None, marge_s: float | None = None, plan: list[dict] | None = None,
+           taille: tuple[int, int] | None = None) -> dict | None:
     """Capture la session de course du début à la fin (ou max_s secondes, pour un essai).
     fin_course_s : fin de ma course (voir fin_de_course), la capture s'arrête `marge_s` après
     (défaut : [capture] marge_apres_damier_s) ; sans, fin du replay.
     plan : plan de caméras de toute la course (`race_camera_plan` de moments.json) ; sans, la
     caméra `camera` du début à la fin.
     son : sortie audio virtuelle où joue iRacing (iretro.son_capture), enregistrée et
-    remise dans la vidéo. Renvoie le manifeste, ou None."""
+    remise dans la vidéo.
+    taille : (largeur, hauteur) attendue de l'image ; une autre est dite au journal. Renvoie le manifeste, ou None."""
     import irsdk
     from contextlib import nullcontext
-    from .enregistreur_son import DureeInconnue, Enregistreur, duree_video, remettre_son
+    from .enregistreur_son import DureeInconnue, Enregistreur, duree_video, remettre_son, taille_video
     from .synchro import trouver_coupe_vers
     from .iracing.videos import discard_interrupted_capture, new_files, snapshot, wait_new_file
     from .scan_replay import attendre_temps_frais, race_session_num, seek
@@ -429,6 +431,9 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
             return None
 
     durees = [duree(f) for f in chemins]
+    for f in chemins if taille else []:
+        if (vue := taille_video(f)) not in (None, taille):
+            say(f"Attention : {f.name} est en {vue[0]}x{vue[1]} au lieu de {taille[0]}x{taille[1]}.")
     # La capture native ne dit pas où chaque morceau commence : le premier est daté par les coupes de
     # repère de la grille, sinon par les changements de caméra du plan ; les suivants le suivent sans
     # trou (dater_segments). Un premier passage large trouve le décalage sur lequel les coupes
