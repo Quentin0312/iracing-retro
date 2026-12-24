@@ -18,7 +18,7 @@ if (!shots || process.platform !== 'win32' || !process.env['CI']) {
 }
 
 const { LOCALAPPDATA, APPDATA, RUNNER_TEMP } = process.env;
-const installDir = path.join(LOCALAPPDATA, 'Programs', 'iRacingRetro');
+const installDir = path.join(LOCALAPPDATA, 'Programs', 'iretro-app'); // le « name » de package.json : electron-builder n'y met pas productName pour un utilisateur seul
 const exe = path.join(installDir, 'iRacingRetro.exe');
 const buildFile = path.join(installDir, 'resources', 'runtime', 'code', 'build.json');
 const settings = path.join(APPDATA, 'iRacingRetro', 'config.toml');

@@ -7,7 +7,7 @@ et pourquoi. Elle fait foi pour ces choix : les changer, c'est changer cette pag
 ## Vue d'ensemble
 
 ```
-%LOCALAPPDATA%\Programs\iRacingRetro\        dossier d'installation (NSIS par utilisateur), remplacé à chaque mise à jour
+%LOCALAPPDATA%\Programs\iretro-app\          dossier d'installation (NSIS par utilisateur), remplacé à chaque mise à jour
   iRacingRetro.exe                            la fenêtre Electron
   resources\app.asar                          main.js d'Electron et l'interface construite
   resources\runtime\python\                   Python officiel « embeddable » + dépendances
