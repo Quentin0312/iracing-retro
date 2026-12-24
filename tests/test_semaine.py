@@ -43,6 +43,10 @@ def test_regroupement_par_semaine(sem, tmp_path):
     hors_serie = {"cles": {"week_end": "0-0", "combo": "1-2"}}
     assert [donnees.cle_semaine({**hors_serie, "date": d}) for d in ("2026-10-20T20:00:00", "2026-12-19T17:40:18")] \
         == ["2026-W43_1-2", "2026-W51_1-2"]
+    # du mardi au lundi, comme partout dans l'appli, et sans coupure au 1er janvier
+    assert [donnees.cle_semaine({**hors_serie, "date": d}) for d in (
+        "2026-12-21T20:00:00", "2026-12-22T20:00:00", "2026-12-29T20:00:00", "2027-01-01T20:00:00", "2027-01-04T20:00:00")] \
+        == ["2026-W51_1-2", "2026-W52_1-2", "2026-W53_1-2", "2026-W53_1-2", "2026-W53_1-2"]
 
 
 def test_carte_des_virages(sem):
