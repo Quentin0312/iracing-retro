@@ -9,6 +9,7 @@ découplage des briques ne régresse pas sans qu'on le voie.
   se partagent par `iracing.videos`, les groupes de caméras par `common`).
 - Le serveur local et ses vues ne connaissent le lot de nuit que par son interface publique
   (`batch_state`), jamais par `lot`.
+- Le serveur de la page web, sur le VPS, ne charge rien d'autre du paquet que les formats.
 
 Analyse statique (ast) : aucun module n'est importé, rien ne dépend de Windows.
 """
@@ -111,6 +112,15 @@ def test_pas_d_import_prive():
 
 def test_la_capture_ne_charge_pas_la_detection():
     found = sorted({(m, t) for m, t in IMPORTS if m in CAPTURE and _within(t, DETECTION)})
+    assert found == [], repr(found)
+
+
+# Ce qui tourne sur le VPS : aucun réglage du PC, aucune donnée de course, seulement les formats.
+VPS = {"iretro.remote.server", "iretro.remote.store", "iretro.remote.access", "iretro.remote.s3", "iretro.remote.admin"}
+
+
+def test_le_vps_ne_charge_que_les_formats():
+    found = sorted({(m, t) for m, t in IMPORTS if m in VPS and not _within(t, VPS | {"iretro.formats"})} - {(m, "iretro.remote") for m in VPS})
     assert found == [], repr(found)
 
 

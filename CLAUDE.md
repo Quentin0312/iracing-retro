@@ -122,6 +122,7 @@ En attendant, chaque besoin a un seul endroit :
 | Page « Mes moments » : petit plus, étoiles (`favorites.json`, seul fichier que l'utilisateur écrit et que rien ne recalcule) | `moments_view.py`, `formats/favorites.py` |
 | Saison et semaine de course d'iRacing d'une date (servies dans `season_week` ; écriture et regroupement côté appli : `app/src/lib/seasonWeek.ts`) | `season.py` ; une saison à rallonge s'y ajoute dans `LONG_SEASONS` |
 | Appli graphique : composants, design tokens, mise en forme des valeurs, types des formats | `app/` (voir « Appli graphique » plus bas) |
+| Page web privée (V2) : ce que le PC publie (`publication.py`, `clips.py`), l'envoi (`sync.py`, section `[distance]`), le serveur du VPS (`server.py`, `store.py`, `access.py`, `s3.py`, `admin.py`) ; installation du VPS | `remote/`, `installer/vps/` ; contrat et mise en route : `docs/acces-distance.md` |
 | Appli installée : Python embarqué, ffmpeg, installateur, mises à jour ; version du code qui tourne | `installer/` (`build_runtime.py`), `iretro/version.py` ; conception et raisons : `docs/installation.md` |
 
 ## Règles de conception
@@ -217,6 +218,7 @@ l'exemple à suivre, et le catalogue (`#/catalogue`) montre chaque composant.
 | Nom affiché d'un circuit, partout le nom court (« Oulton Park ») | `trackLabel` (`src/lib/format.ts`) |
 | Période d'un graphique, graduations | `src/lib/period.ts`, `src/lib/scales.ts` |
 | Textes, filtres et extraits vidéo de mes belles actions ; son retenu d'une vidéo à l'autre | `src/lib/moments.ts`, `src/lib/player/videoSound.ts` |
+| Page web privée : savoir si on y est ; connexion ; vidéo restée sur le PC (le lecteur s'en charge seul) ; écran de téléphone | `src/lib/remote.ts` (`isRemote`) ; `src/lib/session.ts`, `SignIn` ; `src/lib/pc.ts`, `PcGate` ; `src/lib/usePhone.ts`, `PhoneFilters` |
 | Types des fichiers de données | `src/formats/generated/` (`CourseDoc`, `AnalyseDoc`…, `RaceViewDoc` pour la réponse du serveur), générés par `npm run gen:types` |
 | Mise à jour de l'appli : quand elle est cherchée ; ce que la barre du haut en montre | `electron/updates.ts` ; `AppVersion`, `src/lib/updates.ts` |
 | Choisir un dossier ou un programme (fenêtre de Windows dans l'appli) | `src/lib/choosePath.ts`, pont `electron/preload.cts` |
