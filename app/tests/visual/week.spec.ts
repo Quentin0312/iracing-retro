@@ -47,9 +47,9 @@ async function openWeek(page: Page, { montage, lead = 5, edit }: { montage?: { f
   });
   await page.route('**/media/**', (route) => fulfillVideo(route, read('clip.webm')));
   await page.goto('/#/semaine');
-  await loadFonts(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Oulton Park · Ray Formula 1600');
   await expect(page.getByRole('img', { name: /^Carte du circuit/ })).toBeVisible();
+  await loadFonts(page);
 }
 
 test('la semaine correspond à sa capture de référence', async ({ page }) => {
