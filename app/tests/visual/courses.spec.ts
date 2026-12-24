@@ -123,3 +123,22 @@ test('le menu « Une course » rouvre la dernière course ouverte', async ({ pag
   await page.getByRole('navigation').getByRole('button', { name: 'Une course' }).click();
   await expect(page).toHaveURL(url);
 });
+
+test('une course analysée pendant que l’appli reste ouverte apparaît quand j’y reviens', async ({ page }) => {
+  const doc = JSON.parse(read('courses.json').toString()) as { courses: { id: string }[] };
+  let missing = 1;
+  await page.route('**/media/**', (route) => route.fulfill({ contentType: 'video/webm', body: read('clip.webm') }));
+  await page.route('**/api/races', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...doc, courses: doc.courses.slice(missing) }) }));
+  await page.goto('/#/courses');
+  await expect(page.getByRole('article')).toHaveCount(doc.courses.length - 1);
+  missing = 0;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.getByRole('article')).toHaveCount(doc.courses.length);
+  // Le serveur ne répond plus un instant : la liste déjà montrée reste.
+  await page.unroute('**/api/races');
+  await page.route('**/api/races', (route) => route.abort());
+  const refused = page.waitForEvent('requestfailed', (request) => request.url().endsWith('/api/races'));
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await refused;
+  await expect(page.getByRole('article')).toHaveCount(doc.courses.length);
+});

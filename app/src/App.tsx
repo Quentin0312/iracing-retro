@@ -1,4 +1,4 @@
-import { AppShell, AppVersion, type NavItem } from '@/components';
+import { AppShell, AppVersion, ErrorBoundary, type NavItem } from '@/components';
 import { useAppUpdates } from '@/lib/updates';
 import { useHashRoute } from '@/lib/useHashRoute';
 import { Catalogue } from '@/catalogue/Catalogue';
@@ -78,6 +78,7 @@ export function App() {
         )
       }
     >
+      <ErrorBoundary shown={`${route}/${param ?? ''}`}>
       {route === 'course' ? (
         <RacePage raceId={param} onOpenRace={openRace} onBack={() => navigate('courses')} onShown={rememberRace} />
       ) : route === 'moments' ? (
@@ -91,6 +92,7 @@ export function App() {
       ) : (
         <RacesPage onOpenRace={openRace} />
       )}
+      </ErrorBoundary>
     </AppShell>
   );
 }
