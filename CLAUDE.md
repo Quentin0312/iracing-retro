@@ -99,6 +99,7 @@ En attendant, chaque besoin a un seul endroit :
 | Son d'iRacing capturé sans passer par les enceintes (VB-CABLE, sortie par application) | `son_capture.py` ; routage Windows : `routage_audio.py` ; enregistrement et recalage : `enregistreur_son.py`, `synchro.py` |
 | Remise garantie d'un réglage changé le temps d'un traitement (gardien détaché, RunOnce) ; démarrer un programme qui survit à son lanceur | `filet.py` (`demarrer_detache`) |
 | Lecture du replay en accéléré vers la trace | `scan_replay.py` ; lecture de la trace : `trace.py` |
+| Course d'un autre pilote (replay enregistré en spectateur, ou pilote de ma course) : la même trace racontée de sa place, dans `spectateur/`, jamais dans `courses/` | `spectator.py` (`python -m iretro.spectator TRACE --pilote N`) ; pilotes en course : `trace.race_drivers` |
 | Place en course, voisines au classement, arrivée figée (seule définition : trace, vue d'une course, montage) | `trace.py` (`Standing`), par `Race.standing` dans la détection |
 | Événements de ma course (dépassements, batailles, incidents, pression…) : seul endroit qui les détecte | `events/` → `events.json` (`detect_events`, `events.gaps`) ; conception : https://claude.ai/artifact/UbvuokvqX7QCkfACwhi6RM ; règles et seuils : tableau des événements détectés (Références) |
 | Moments forts (ce qu'on filme), à partir des événements ; caméra selon l'écart (`GapCameras`) | `highlights/` |
@@ -111,7 +112,8 @@ En attendant, chaque besoin a un seul endroit :
 | Verdict d'iRacing tour par tour (incidents, sorties de piste : source de vérité du « tour propre ») | `iracing_laps.py` → `iracing_laps.json` ; à défaut, meilleur tour d'iRacing puis relevé du replay (`course_data/laps.py`, `laps_of`) |
 | Analyse de performance, bilan de la semaine | `perf/`, `semaine/` |
 | Vrais noms des virages (par circuit et tracé ; « Vn » quand un nom manque) | `corner_names.py` (`name_at`), données `data/corner_names.json` |
-| Temps perdu par virage face à un pilote de ma course environ 1 s plus rapide (choix de la référence) | `reference.py` → `reference_gap.json` |
+| Moi face à un pilote de ma course environ 1 s plus rapide (choix de la référence, écart mètre par mètre, entrée et sortie de chaque virage, freinage et vitesses des deux) | `reference.py` → `reference_gap.json` |
+| Vitesse et début de freinage de n'importe quelle voiture à partir de ses positions ; instants recalés sur les images du replay (`frame_clock`) | `perf/driving.py` |
 | Télémétrie de ma voiture (.ibt) : lecture, rattachement à la course, pilotage par virage | `telemetrie/` (`ibt.py` seul lecteur du format .ibt) |
 | Mes techniques de pilotage : pédales, équilibre, repères mesurés de chaque voiture (jamais de réglage par voiture), budget d'adhérence | `telemetrie/` : `techniques.py`, `balance.py`, `car.py` (`references.py` pour une course trop courte), `grip.py`. Changer un seuil de l'équilibre : nouvel examen sur des voitures simulées jamais vues (`python -m tests.examen_techniques`), règles dans `docs/connaissances-appliquees.md` |
 | Chaîne complète, lot du soir, tâche planifiée | `retro.py`, `lot/` (`python -m iretro.lot` ; `race.py` une course, `steps.py` ses étapes, `process.py` chien de garde et arrêt, `recovery.py` remise en ordre après un arrêt net), `planification.py` |

@@ -62,7 +62,7 @@ Limites :
 
 Théorie : [reconnaitre-sans-telemetrie.md](connaissances/reconnaitre-sans-telemetrie.md). Données : [format-trace.md](format-trace.md).
 
-- **Les fichiers gardés aujourd'hui ne suffisent pas** : la trace est lue en x16 (une valeur toutes les 0,27 s environ), sans volant ni rapport des autres, et le `lap_pct` de `telemetrie.json.gz` est arrondi à 5 décimales, soit 4 cm : trop grossier pour en tirer une accélération fine. Il faut une relecture en vitesse normale.
+- **Les fichiers gardés aujourd'hui ne suffisent pas** : la trace est lue en x16 (une valeur toutes les 0,27 s environ), sans volant ni rapport des autres, et le `lap_pct` de `telemetrie.json.gz` est arrondi à 5 décimales, soit 4 cm : trop grossier pour en tirer une accélération fine. Il faut une relecture en vitesse normale pour les pédales. **Deux choses y sont quand même** : la vitesse partout sur le tour, et le début de chaque vrai freinage de chaque voiture, à 1 ou 2 m près (`iretro/perf/driving.py`, mesuré dans [format-reference.md](format-reference.md#ce-que-valent-ces-mesures)).
 - Le régime d'un autre pilote (`CarIdxRPM`) est figé : il ne vient que du son.
 - Le volant d'un autre pilote est grossier (pas de 0,47° au centre, plus gros quand le volant tourne, environ 28 changements par seconde) : les petites corrections disparaissent, le contre-braquage franc reste.
 - Les calculs d'ordre de grandeur de la base se vérifient sur ma voiture, dont le `.ibt` donne la vérité (`rpm`, `throttle`, accélération, latitude et longitude).

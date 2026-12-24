@@ -301,3 +301,18 @@ test('une vidéo absente du disque reste en pause au lieu de sembler se lire', a
   await page.reload();
   await expect(page.locator('article[data-offset="0"] [class*="paused"]')).toBeVisible();
 });
+
+test('une action ajoutée par une analyse ne change pas celle que je regarde', async ({ page }) => {
+  await openMoments(page);
+  const total = await count(page);
+  const watched = await current(page).getAttribute('aria-label');
+  const doc = JSON.parse(read('moments.json').toString()) as { moments: { id: string }[] };
+  const added = { ...doc.moments[2], id: 'nouvelle' };
+  await page.unroute('**/api/moments');
+  await page.route('**/api/moments', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...doc, moments: [added, ...doc.moments] }) }));
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(action(page, /^Toutes/)).toHaveText(`Toutes${total + 1}`);
+  await expect(current(page)).toHaveAttribute('aria-label', watched ?? '');
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('article[data-offset="-1"]')).toHaveCount(0);
+});

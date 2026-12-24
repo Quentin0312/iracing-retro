@@ -70,7 +70,10 @@ export interface RacePageProps {
 export function RacePage({ raceId, onOpenRace, onBack, onShown }: RacePageProps) {
   const races = useRaces();
   const latest = races.status === 'ready' ? (races.data.courses[0]?.id ?? null) : null;
-  const id = raceId ?? latest;
+  // La course ouverte d'office le reste quand une plus récente arrive : elle s'ajoute au choix, sans couper la vidéo.
+  const [opened, setOpened] = useState<string | null>(null);
+  if (opened === null && latest !== null) setOpened(latest);
+  const id = raceId ?? opened;
   const race = useRace(id);
   const shownId = race.status === 'ready' ? race.data.id : null;
   useEffect(() => {
@@ -195,7 +198,7 @@ function RaceView({
         <Grid columns={2}>
           <Stack fill>
             <Card
-              title={`Régularité : mes ${formatNumber(spreadLaps.length)} tours, dont ${formatNumber(steady.length)} propres`}
+              title={spreadLaps.length > 1 ? `Régularité : mes ${formatNumber(spreadLaps.length)} tours, dont ${formatNumber(steady.length)} ${steady.length > 1 ? 'propres' : 'propre'}` : 'Régularité'}
               level={3}
               info={steadyInfo}
             >
@@ -285,7 +288,9 @@ function RaceView({
           level={3}
           info="Le départ n’est pas montré. Un tour bien plus lent que les autres est posé au-dessus de l’échelle, avec son temps. Trait au-dessus d’un point : une voiture devant à moins de 1 s pendant au moins la moitié du tour (je mets la pression). Trait au-dessous : une voiture derrière à moins de 1 s (je suis sous pression). Les deux : dans un train. Aucun trait : ni pression mise ni subie. Attaque ou défense probable : du temps perdu dans un virage avec une voiture à moins de 0,5 s (à confirmer par la télémétrie), chiffré par rapport à mon temps médian dans ce virage. Une erreur est chiffrée par rapport à ma moyenne des tours propres. Le vainqueur a les mêmes traits, en ambre."
         >
-          {race.winner ? (
+          {race.winner && comparison.me.points.length === 0 ? (
+            <EmptyState title="Aucun tour chronométré sur cette course." />
+          ) : race.winner ? (
             <Stack>
               <Chart
                 title="Mon chrono face au vainqueur, tour par tour"
