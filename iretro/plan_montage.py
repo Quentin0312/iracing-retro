@@ -142,13 +142,12 @@ def actualiser(detection: dict, dossier_course: Path) -> tuple[dict, list[str]]:
         return detection, [f"trace absente ({trace_file}) : textes et places repris de la capture"]
     trace = load(trace_file)
     full = detect(trace, events=events.for_moments(dossier_course, trace))
-    moments, _ = merge_moments(detection, full)
+    moments, clips = merge_moments(detection, full)
     moments = [m for m in moments if m["retenu"]]
     found = {m["id"]: m for m in moments}
     race = find_race(trace)
-    clips = [{**c, "moments": [i for i in c.get("moments", []) if i in found],
-              "slow_motion": [r for i in c.get("moments", []) if i in found for r in found[i].get("slow_motion") or []],
-              "overlay": overlay(trace, race, c["start_s"], c["end_s"])} for c in detection.get("clips", [])]
+    clips = [{**c, "slow_motion": [r for i in c["moments"] for r in found[i].get("slow_motion") or []],
+              "overlay": overlay(trace, race, c["start_s"], c["end_s"])} for c in clips]
     return {**detection, "race": full["race"], "moments": moments, "clips": clips}, []
 
 

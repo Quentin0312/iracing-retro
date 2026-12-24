@@ -6,11 +6,18 @@ from .settings import Settings
 
 
 def clip_windows(m: Moment, s: Settings) -> list[tuple[float, float]]:
-    if m.type == "bataille" and m.end_s - m.start_s > s.long_battle_s:
-        if m.key_windows:
-            return [(a - 5, b + 5) for a, b in m.key_windows]
-        return [(m.peak_s - 10, m.peak_s + 10)]
-    return [(m.start_s, m.end_s)]
+    """Ce qu'on filme d'un moment : tout, sauf d'une longue bataille, dont on garde les passages serrés.
+    Une bataille réunie se filme morceau par morceau : réunir ne retire rien de la vidéo."""
+    if m.type != "bataille":
+        return [(m.start_s, m.end_s)]
+    out = []
+    for start, end, peak in m.pieces or [(m.start_s, m.end_s, m.peak_s)]:
+        if end - start <= s.long_battle_s:
+            out.append((start, end))
+        else:
+            close = [(a - 5, b + 5) for a, b in m.key_windows if start <= a and b <= end]
+            out += close or [(peak - 10, peak + 10)]
+    return out
 
 
 def build_clips(moments: list[Moment], ids: dict[int, str], s: Settings) -> list[dict]:

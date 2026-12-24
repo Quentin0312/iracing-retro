@@ -57,7 +57,8 @@ def test_un_evenement_par_moment_fort(trace):
         battle = m["type"] == "bataille"   # rôle donné par ses moments (règle 4)
         assert [TAGS[t] for t in m["tags"] if not (battle and t in ("attaque", "defense"))] == \
             [t for t in e["tags"] if not (e["kind"] == "incident" and t == "probable_contact")]
-        legacy = [k for k in e["details"] if k not in reaction.EVIDENCE_KEYS]
+        # `pieces` : lu par le montage pour choisir ses passages, absent de moments.json
+        legacy = [k for k in e["details"] if k not in reaction.EVIDENCE_KEYS and k != "pieces"]
         assert legacy == [DETAILS[k] for k in m["details"] if not (battle and k == "role")]
 
 
@@ -74,7 +75,7 @@ def test_aucun_nom_francais_dans_events_json(trace):
     for e in doc["events"]:
         assert e["kind"] in (*highlights.MOMENT_TYPES, "nearby_incident", "attack", "defense", "side_by_side")
         assert all(t in highlights.MOMENT_TAGS for t in e["tags"]), e["tags"]
-        assert all(k in highlights.MOMENT_DETAILS or k in reaction.EVIDENCE_KEYS for k in e["details"]), list(e["details"])
+        assert all(k in highlights.MOMENT_DETAILS or k in reaction.EVIDENCE_KEYS or k == "pieces" for k in e["details"]), list(e["details"])
         french = {v for k, v in highlights.MOMENT_VALUES.items() if k != v}
         assert not any(v in french for v in e["details"].values() if isinstance(v, str))
     for st in doc["pit_stops"]:
@@ -659,3 +660,21 @@ def test_un_retour_bref_relie_les_deux_morceaux():
 def test_deux_batailles_vraiment_separees_restent_deux():
     assert [b.number for b in _battles_with([(20, 0.8), (15, 1.4), (20, 0.8)])] == [1, 2]
     assert _battles_with([(6, 0.8), (5, 1.1), (6, 0.8)]) == []      # réunir n'invente aucune bataille
+
+
+def test_bataille_reunie_filmee_comme_ses_morceaux():
+    """Réunir deux batailles ne retire rien de la vidéo : mêmes passages filmés, morceaux gardés dans events.json."""
+    from iretro.highlights.clips import clip_windows
+    from iretro.highlights.moment import moment_of
+    from iretro.highlights.settings import Settings as Montage
+    from iretro.events.output import event_entry
+    for last in (0.3, 0.7):   # second morceau roue dans roue, ou sans passage serré
+        for long in (20, 60):
+            gaps = [(20, 0.8), (7, 1.1), (long, last)]
+            filmed = [[w for b in _battles_with(gaps, join_s) for w in clip_windows(moment_of(b), Montage())]
+                      for join_s in (0.0, 10.0)]
+            assert filmed[0] == filmed[1]
+    b, = _battles_with([(20, 0.8), (7, 1.1), (20, 0.3)])
+    b.opponent = None
+    pieces = event_entry(None, b, "e01")["details"]["pieces"]
+    assert [(p["start_s"], p["end_s"]) for p in pieces] == [(-3.0, 22.75), (24.0, 49.75)]

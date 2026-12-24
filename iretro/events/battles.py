@@ -74,6 +74,7 @@ def join_battles(trace: Trace, race: Race, s: Settings, near: dict[int, list[flo
                             key=lambda e: e.end_s)
             whole = _battle(trace, race, s, c, gaps, g[0][0], g[-1][1])
             whole.number = pieces[0].number
+            whole.pieces = [(e.start_s, e.end_s, e.peak_s) for e in pieces]
             out = [e for e in out if not any(e is p for p in pieces)] + [whole]
     return sorted(out, key=lambda e: (e.start_s, -e.score))
 
