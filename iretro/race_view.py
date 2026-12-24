@@ -268,11 +268,16 @@ def reference(gap: dict | None, circuit: dict | None = None) -> dict | None:
     return {"name": chosen.get("name"), "gap_s": rounded(chosen.get("gap_s")),
             "my_lap": ((gap.get("me") or {}).get("best_lap") or {}).get("n"),
             "track_m": (circuit or {}).get("longueur_m"),
-            "corners": [{"id": c["id"], "name": corner_name((circuit or {}).get("id"), c),
+            "corners": [{"id": c["id"], "name": corner_name((circuit or {}).get("id"), {**c, "nom": c.get("name")}),
                          **{k: rounded(c[k], 4) for k in ("start_pct", "apex_pct", "end_pct")},
                          **{k: rounded(c.get(k)) for k in ("loss_s", "entry_loss_s", "exit_loss_s")},
-                         "me": {k: rounded(c.get("my_" + k), 1) for k in DRIVING_KEYS},
-                         "ref": {k: rounded(c.get("ref_" + k), 1) for k in DRIVING_KEYS}} for c in cut]}
+                         "me": driving(c, "my_"), "ref": driving(c, "ref_")} for c in cut]}
+
+
+def driving(corner: dict, who: str) -> dict:
+    """Freinage et vitesses d'un pilote (`my_` ou `ref_`) dans un virage de reference_gap.json. Un `brake_m` absent
+    veut dire « pas de vrai freinage » seulement si les freinages ont pu être mesurés (`braking_known`)."""
+    return {**{k: rounded(corner.get(who + k), 1) for k in DRIVING_KEYS}, "braking_known": corner.get(who + "brakings") is not None}
 
 
 CONTEXT_KEYS = ("pressing_share", "pressed_share", "pressing", "pressed")

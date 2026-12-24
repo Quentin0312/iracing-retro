@@ -66,12 +66,14 @@ export function duelPassage(race: RaceViewDoc, corner: DuelSpan): (TimeRange & {
 export function duelVideo(race: RaceViewDoc, corner: DuelSpan, segments: readonly VideoSegment[]): { segments: VideoSegment[]; thumbnail: { src: string; at: number } } | null {
   const passage = duelPassage(race, corner);
   const shown = passage ? clipSegments(segments, passage).filter((s) => s.src !== null) : [];
-  const still = shown.find((s) => passage && passage.apex <= s.to) ?? shown[0];
+  // Sans le point le plus lent, l'extrait ne montrerait pas le virage.
+  const still = shown.find((s) => passage && passage.apex >= s.from && passage.apex <= s.to);
   if (!passage || !still?.src) return null;
-  return { segments: shown, thumbnail: { src: still.src, at: Math.max(passage.apex, still.from) - still.videoStart } };
+  return { segments: shown, thumbnail: { src: still.src, at: passage.apex - still.videoStart } };
 }
 
-const cents = (seconds: number) => Math.round(seconds * 100) / 100;
+/** Au centième, arrondi comme l'écrit `formatGap` : 0.145 donne 0,15 et −0.125 donne −0,13 (0.145 × 100 vaut 14,499…). */
+const cents = (seconds: number) => (Math.sign(seconds) * Math.round(Math.round(Math.abs(seconds) * 1000) / 10)) / 100;
 
 /**
  * L'entrée et la sortie telles qu'on les écrit, au centième : leur somme est l'écart du virage écrit ailleurs

@@ -64,9 +64,9 @@ export function CornerDuel({ corner, name, trackM, now = null, overlay = false }
 }
 
 function Row({ name, driving, before, now, mine }: { name: string; driving: DuelDriving; before: number; now: number | null; mine: boolean }) {
-  const { brake_m: brake, min_speed_kmh: slowest, exit_speed_kmh: exit } = driving;
+  const { brake_m: brake, braking_known: known, min_speed_kmh: slowest, exit_speed_kmh: exit } = driving;
   const speed = (value: number | null) => (value === null ? 'inconnue' : `${formatNumber(value)} km/h`);
-  const sentence = `${name} : ${brake === null ? 'pas de vrai freinage' : `freinage ${formatNumber(brake)} m avant le point le plus lent`}, vitesse la plus basse ${speed(slowest)}, vitesse de sortie ${speed(exit)}`;
+  const sentence = `${name} : ${!known ? 'freinage inconnu' : brake === null ? 'pas de vrai freinage' : `freinage ${formatNumber(brake)} m avant le point le plus lent`}, vitesse la plus basse ${speed(slowest)}, vitesse de sortie ${speed(exit)}`;
   return (
     <>
       <span className={styles.name} title={name}>

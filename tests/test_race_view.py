@@ -354,7 +354,15 @@ def test_la_vue_me_compare_a_un_pilote_plus_rapide(view):
 def test_pas_de_comparaison_sans_pilote_plus_rapide_ni_avec_un_vieux_fichier():
     corner = {"id": "V1", "name": "V1", "start_pct": 0.1, "apex_pct": 0.2, "end_pct": 0.3, "loss_s": 0.1}
     doc = {"reference": {"kind": "driver", "name": "Keller", "gap_s": 1.0}, "corners": [corner]}
-    assert race_view.reference(doc)["corners"][0]["me"] == {"brake_m": None, "min_speed_kmh": None, "exit_speed_kmh": None}
+    assert race_view.reference(doc)["corners"][0]["me"] == {"brake_m": None, "min_speed_kmh": None, "exit_speed_kmh": None, "braking_known": False}
     assert race_view.reference(None) is None
     assert race_view.reference({**doc, "reference": {"kind": "my_best_lap"}}) is None
     assert race_view.reference({**doc, "corners": [{**corner, "apex_pct": None}]}) is None   # version 1.0 relue
+
+
+def test_la_comparaison_garde_mes_noms_de_virages_et_dit_si_le_freinage_est_mesure():
+    corner = {"id": "V3", "name": "Épingle", "start_pct": 0.1, "apex_pct": 0.2, "end_pct": 0.3, "loss_s": 0.1,
+              "my_brake_m": None, "my_brakings": 0, "ref_brake_m": None, "ref_brakings": None}
+    shown = race_view.reference({"reference": {"kind": "driver"}, "corners": [corner]})["corners"][0]
+    assert shown["name"] == "Épingle"
+    assert (shown["me"]["braking_known"], shown["ref"]["braking_known"]) == (True, False)

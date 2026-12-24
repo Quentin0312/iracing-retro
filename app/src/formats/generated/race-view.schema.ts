@@ -361,6 +361,10 @@ export interface RaceViewDoc {
          * vitesse au bout de la ligne droite qui suit
          */
         exit_speed_kmh: number | null;
+        /**
+         * les freinages ont pu être mesurés ; false : brake_m est inconnu (circuit de plus de 10 km, positions absentes)
+         */
+        braking_known: boolean;
       };
       /**
        * freinage et vitesses de l'autre pilote, d'habitude (médiane des passages propres)
@@ -378,6 +382,10 @@ export interface RaceViewDoc {
          * vitesse au bout de la ligne droite qui suit
          */
         exit_speed_kmh: number | null;
+        /**
+         * les freinages ont pu être mesurés ; false : brake_m est inconnu (circuit de plus de 10 km, positions absentes)
+         */
+        braking_known: boolean;
       };
     }[];
   };

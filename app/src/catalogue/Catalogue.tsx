@@ -424,7 +424,7 @@ export function Catalogue() {
               <CornerDuel
                 corner={{
                   start_pct: 0.45, apex_pct: 0.55, end_pct: 0.7, loss_s: 0.26, entry_loss_s: 0.33, exit_loss_s: -0.07,
-                  me: { brake_m: 134, min_speed_kmh: 95, exit_speed_kmh: 161 }, ref: { brake_m: 123, min_speed_kmh: 87, exit_speed_kmh: 161 },
+                  me: { brake_m: 134, min_speed_kmh: 95, exit_speed_kmh: 161, braking_known: true }, ref: { brake_m: 123, min_speed_kmh: 87, exit_speed_kmh: 161, braking_known: true },
                 }}
                 name="Keller"
                 trackM={4000}
@@ -434,7 +434,7 @@ export function Catalogue() {
               <CornerDuel
                 corner={{
                   start_pct: 0.7, apex_pct: 0.85, end_pct: 1, loss_s: 0.15, entry_loss_s: 0.02, exit_loss_s: 0.13,
-                  me: { brake_m: null, min_speed_kmh: 168, exit_speed_kmh: 190 }, ref: { brake_m: 62, min_speed_kmh: 171, exit_speed_kmh: null },
+                  me: { brake_m: null, min_speed_kmh: 168, exit_speed_kmh: 190, braking_known: true }, ref: { brake_m: 62, min_speed_kmh: 171, exit_speed_kmh: null, braking_known: true },
                 }}
                 name="Keller"
                 trackM={4000}

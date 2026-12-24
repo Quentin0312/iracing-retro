@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { RaceViewDoc } from '@/formats/generated';
 // eslint-disable-next-line no-restricted-imports -- données de test, hors de src/
 import fixture from '../../tests/visual/fixtures/race.json';
+import { formatGap } from './format';
 import { APEX_AT, beforeApex, costliest, duelPassage, duelPosition, duelVideo, shownBefore, writtenGaps, type DuelCorner } from './duel';
 
 /** La course d'Oulton Park des tests visuels (noms inventés), face à un pilote plus rapide. */
@@ -13,7 +14,7 @@ const at = (id: string): DuelCorner => {
   if (!corner) throw new Error(id);
   return corner;
 };
-const driving = { brake_m: null, min_speed_kmh: null, exit_speed_kmh: null };
+const driving = { braking_known: true, brake_m: null, min_speed_kmh: null, exit_speed_kmh: null };
 
 describe('la ligne d’un virage', () => {
   it('pose les deux freinages avant le point le plus lent, le plus tôt à gauche', () => {
@@ -61,6 +62,8 @@ describe('mon passage', () => {
     expect(video?.segments).toHaveLength(1);
     expect(video?.thumbnail.at).toBeCloseTo(duelPassage(race, corner)?.apex ?? 0);
     expect(duelVideo(race, corner, [{ src: null, ...range }])).toBeNull();
+    // Un extrait qui s'arrête avant le point le plus lent ne montre pas le virage.
+    expect(duelVideo(race, corner, [{ src: '/media/a.mp4', from: 0, to: (duelPassage(race, corner)?.apex ?? 0) - 1, videoStart: 0 }])).toBeNull();
     expect(duelVideo(race, corner, [{ src: '/media/a.mp4', from: 0, to: 50, videoStart: 0 }])).toBeNull();
   });
 });
@@ -76,6 +79,11 @@ it('écrit une entrée et une sortie qui font l’écart du virage, au centième
     const { entry, exit } = writtenGaps(c);
     expect((entry ?? 0) + (exit ?? 0)).toBeCloseTo(Math.round((c.loss_s ?? 0) * 100) / 100, 5);
     expect(Math.abs((entry ?? 0) - (c.entry_loss_s ?? 0))).toBeLessThan(0.011);
+  }
+  // Les demi-centièmes s'arrondissent comme sur la carte (« +0,15 s », « −0,13 s »).
+  for (const [loss, entry, exit] of [[0.145, 0.1, 0.045], [-0.125, -0.1, -0.025]] as const) {
+    const written = writtenGaps({ loss_s: loss, entry_loss_s: entry, exit_loss_s: exit });
+    expect(formatGap((written.entry ?? 0) + (written.exit ?? 0))).toBe(formatGap(loss));
   }
   expect(writtenGaps({ loss_s: null, entry_loss_s: null, exit_loss_s: null })).toEqual({ entry: null, exit: null });
 });
