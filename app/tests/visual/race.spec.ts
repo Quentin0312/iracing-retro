@@ -126,6 +126,26 @@ test('mon passage en vidéo correspond à sa capture de référence', async ({ p
   await expectCapture(page, 'une-course-passage.png', test.info(), { fullPage: false });
 });
 
+test('en pause, un saut fait aussitôt ne relance pas la vidéo', async ({ page }) => {
+  await openRace(page, { full: true });
+  await page.getByRole('button', { name: 'Lecture', exact: true }).click();
+  const video = page.locator('[data-video-player] video');
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
+  // Les deux gestes se suivent avant que le navigateur n'annonce la pause.
+  await page.locator('[data-video-player]').evaluate(async (player) => {
+    player.querySelector<HTMLButtonElement>('button[aria-label="Pause"]')?.click();
+    await Promise.resolve();
+    const slider = player.querySelector<HTMLInputElement>('input[type="range"][aria-label="Avancer dans la vidéo"]');
+    if (!slider) throw new Error('barre de lecture absente');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(slider, '4');
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await expect(video).toHaveJSProperty('seeking', false);
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(3.5);
+  await expect(page.getByRole('button', { name: 'Lecture', exact: true })).toBeVisible();
+  await expect(video).toHaveJSProperty('paused', true);
+});
+
 test('l’en-tête, l’image et les commandes tiennent dans l’écran', async ({ page }) => {
   await openRace(page, { full: true });
   const bottom = await page.locator('[data-video-player]').evaluate((e) => e.getBoundingClientRect().bottom);
