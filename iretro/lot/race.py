@@ -9,7 +9,7 @@ from .. import batch_state
 from . import archive, paths, process, progress, recovery, steps, stop
 from .journal import log
 from .process import CODE_FIGEE
-from .progress import CODE_COURSE_RATEE, ECHEC, IGNOREE, OK
+from .progress import CODE_COURSE_RATEE, CODE_SPECTATEUR, ECHEC, IGNOREE, OK
 
 
 class SansEcran(Exception):
@@ -46,6 +46,8 @@ def traiter(nom: str, source: Path, etat: dict, a, sauver=None) -> dict:
         _capturer(nom, source, e, a)
         note(finie="capture")
         filmee_ici = et.get("course") == OK
+        if et.get("retro") == IGNOREE:
+            return _ecarter_spectateur(e, deja_min + (time.time() - t0) / 60)
 
     if et.get("course") == OK and steps.a_compresser(d):
         note("compression")
@@ -79,6 +81,18 @@ def traiter(nom: str, source: Path, etat: dict, a, sauver=None) -> dict:
         e["statut"] = batch_state.ABANDONED
     # durée totale de la course : les essais précédents comptent aussi, pas seulement la reprise
     e["duree_min"] = round(deja_min + (time.time() - t0) / 60, 1)
+    return e
+
+
+def _ecarter_spectateur(e: dict, duree_min: float) -> dict:
+    """Replay enregistré en spectateur : pas ma course. Ni échec ni nouvel essai ; sa trace reste, elle suffit à
+    raconter la course d'un autre pilote (iretro.spectator)."""
+    log("Replay enregistré en spectateur : pas une course à moi, il n'est pas analysé.")
+    e["statut"] = batch_state.SPECTATED
+    e["etapes"] = {k: e["etapes"][k] for k in ("archive", "retro", "course") if k in e["etapes"]}
+    e.pop("erreur", None)
+    e["progress"].update(current=None, current_since=None)
+    e["duree_min"] = round(duree_min, 1)
     return e
 
 
@@ -127,5 +141,5 @@ def _capturer(nom: str, source: Path, e: dict, a) -> None:
     e["etapes"].update(progress.etapes_apres_retro(code, not a.sans_course_entiere))
     if code == CODE_FIGEE:
         e["erreur"] = "chaîne retro figée (aucun signe de vie), deux fois"
-    elif code not in (0, CODE_COURSE_RATEE):
+    elif code not in (0, CODE_COURSE_RATEE, CODE_SPECTATEUR):
         e["erreur"] = f"chaîne retro : code {code}"

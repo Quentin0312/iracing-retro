@@ -52,6 +52,9 @@ from .fermeture import SIM_EXE, mettre_en_pause
 from .formats import FULL_RACE, MOMENTS, MONTAGE_PLAN, clip_captures, is_filmed
 
 
+CODE_SPECTATEUR = 5            # code de sortie : replay enregistré en spectateur, aucune course à moi dedans
+
+
 def log(msg: str) -> None:
     print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
 
@@ -135,6 +138,9 @@ def main(argv=None):
             log(f"Vidéo déjà montée : {out}")
 
     from .fermeture import fermer_iracing, instantane
+    from .trace import load
+    # Trace déjà lue : relue avant d'ouvrir iRacing, qui ne sert à rien pour un replay de spectateur.
+    trace = load(trace_path) if a.sans_scan else None
     avant = instantane()          # ce qui était déjà ouvert ne sera jamais fermé
     needs_sim = not (a.sans_scan and a.sans_capture)
     ir = None
@@ -167,18 +173,17 @@ def main(argv=None):
             if ir is None:
                 raise SystemExit("Impossible d'ouvrir le replay.")
 
-        if not a.sans_scan:
+        if trace is None:
             from .scan_replay import scan
             scan(ir, trace_path, say=log)
             log(f"Trace : {trace_path}")
+            trace = load(trace_path)
 
         # Les événements de la course d'abord : les moments filmés en sont choisis, sur le replay et le
         # verdict d'iRacing seuls, comme à l'extraction. Pas écrits ici : events.json est écrit par
         # l'étape des événements du lot, après l'analyse et la télémétrie qui le précisent.
         from . import events
         from .highlights import detect, filter_score, summary
-        from .trace import load
-        trace = load(trace_path)
         evenements = events.for_moments(folder, trace)
         result = filter_score(detect(trace, events=evenements), a.score_min)
         MOMENTS.write(moments_path, result)
@@ -246,9 +251,19 @@ def main(argv=None):
         raise SystemExit(3)   # course entière à refaire, et la vidéo des moments forts
 
 
+def lancer(argv=None) -> None:
+    """`main`, avec un code de sortie à lui pour un replay de spectateur : le lot l'écarte sans le retenter."""
+    from .trace import SpectatorReplay
+    try:
+        main(argv)
+    except SpectatorReplay as e:   # iRacing, son et écran déjà remis par main
+        log(f"Rien à analyser : {e}")
+        raise SystemExit(CODE_SPECTATEUR) from None
+
+
 if __name__ == "__main__":
     try:
-        main()
+        lancer()
     except KeyboardInterrupt:      # bouton Arrêter : iRacing, son et écran déjà remis par main
         log("Capture interrompue à la demande.")
         raise SystemExit(130) from None

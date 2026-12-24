@@ -18,7 +18,7 @@ export interface BatchStateDoc {
   replays: {
     [k: string]:
       | {
-          statut?: 'en_cours' | 'fait' | 'echec' | 'abandonne';
+          statut?: 'en_cours' | 'fait' | 'echec' | 'abandonne' | 'spectateur';
           essais: number;
           /**
            * Début du dernier essai (heure locale ISO).

@@ -1,4 +1,7 @@
 """Chaîne d'une course : images par seconde d'une vidéo, fin de la capture."""
+import pytest
+
+from iretro import retro
 from iretro.ffmpeg import images_par_s
 
 
@@ -46,3 +49,34 @@ def test_voiture_partie_pour_de_bon():
     assert trace.from_rows(header, rows).left_s(moi) is None
     assert absente(100.0, 160.0) is None                       # remorquée, revenue : la course continue
     assert abs(absente(200.0, fin + 1) - 200.0) < 0.5
+
+
+def test_replay_de_spectateur_a_son_code_et_n_ouvre_pas_iracing_deux_fois(tmp_path, monkeypatch):
+    """Lu une première fois : iRacing refermé, code à part. Repris : la trace suffit, iRacing reste fermé."""
+    from iretro import course_entiere, ecran_capture, fenetres_ui, fermeture, launch_replay, scan_replay, trace
+
+    def spectateur(chemin):
+        assert chemin.exists()
+        raise trace.SpectatorReplay("replay enregistré en spectateur")
+
+    ouvertures, fermetures = [], []
+    monkeypatch.setattr(retro, "data_dir", lambda nom: tmp_path / nom)
+    monkeypatch.setattr(retro, "videos_dir", lambda: tmp_path / "videos")
+    monkeypatch.setattr(retro, "lower_priority", lambda: None)
+    monkeypatch.setattr(retro, "arret_propre", lambda: None)
+    monkeypatch.setattr(launch_replay, "resolve_replay", lambda r: r)
+    monkeypatch.setattr(launch_replay, "process_running", lambda exe: False)
+    monkeypatch.setattr(launch_replay, "open_replay", lambda *a, **k: ouvertures.append(1) or object())
+    monkeypatch.setattr(ecran_capture, "preparer", lambda *a, **k: False)
+    monkeypatch.setattr("iretro.son_capture.restaurer", lambda **k: None)
+    monkeypatch.setattr(scan_replay, "scan", lambda ir, out, say: out.write_bytes(b"x"))
+    monkeypatch.setattr(trace, "load", spectateur)
+    monkeypatch.setattr(course_entiere, "filmer", lambda *a, **k: pytest.fail("rien à filmer"))
+    monkeypatch.setattr(fermeture, "instantane", lambda: set())
+    monkeypatch.setattr(fermeture, "fermer_iracing", lambda *a, **k: fermetures.append(1))
+    monkeypatch.setattr(fenetres_ui, "remettre_appli", lambda **k: None)
+    for _ in range(2):
+        with pytest.raises(SystemExit) as fin:
+            retro.lancer(["r.rpy", "--course", "r", "--son", "enceintes", "--reprendre"])
+        assert fin.value.code == retro.CODE_SPECTATEUR
+    assert len(ouvertures) == len(fermetures) == 1
