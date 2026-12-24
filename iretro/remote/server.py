@@ -232,12 +232,12 @@ class Handler(BaseHTTPRequestHandler):
         if body is None:
             return None
         address = self._address()
-        if not self.throttle.allowed(address):
+        if not self.throttle.attempt(address):
             return self._error(429, "Trop d’essais : attends 15 minutes.")
         password = body.get("password")
         if not isinstance(password, str) or not self.access.check_password(password):
-            self.throttle.failed(address)
             return self._error(401, "Mauvais mot de passe.")
+        self.throttle.succeeded(address)
         token = self.access.add(BROWSER, device_name(self.headers.get("User-Agent") or ""))
         return self._json({"signed_in": True}, extra=self._set_cookie(token))
 
@@ -290,6 +290,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(self.store.plan(body.get("publication")))
             if path == "/sync/clip":
                 self.store.clip_uploaded(body.get("path"), body.get("bytes"))
+                return self._json({})
+            if path == "/sync/stars":
+                self.store.stars_taken(body.get("last"))
                 return self._json({})
             if path == "/sync/publish":
                 return self._json(self.store.publish(body.get("publication"), body.get("stars_last")))

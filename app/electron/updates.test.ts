@@ -67,6 +67,26 @@ describe('Updates', () => {
     expect(updates.current).toEqual({ status: 'idle', current: '0.1.57' });
   });
 
+  it('installe une fois l’envoi vers la page web arrêté, jamais pendant une analyse', async () => {
+    const quitAndInstall = vi.fn();
+    Object.assign(updater, { quitAndInstall });
+    const updates = await start();
+    updater.emit('update-downloaded', { version: '0.1.58' });
+    const hooks = { beforeInstall: vi.fn(() => Promise.resolve()), onFailed: vi.fn() };
+    const answers = (running: unknown, stopped: boolean) =>
+      vi.stubGlobal('fetch', vi.fn((url: URL) => Promise.resolve(Response.json(url.pathname === '/api/remote/stop' ? { stopped } : { running }))));
+    answers({ id: 'course' }, true);
+    expect(await updates.install('http://127.0.0.1:8765/', hooks)).toBe('analysis-running');
+    answers(null, false);
+    expect(await updates.install('http://127.0.0.1:8765/', hooks)).toBe('server-unreachable');
+    expect(hooks.beforeInstall).not.toHaveBeenCalled();
+    answers(null, true);
+    expect(await updates.install('http://127.0.0.1:8765/', hooks)).toBeNull();
+    expect(hooks.beforeInstall).toHaveBeenCalledOnce();
+    expect(quitAndInstall).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
+
   it('avant le démarrage (appli lancée depuis le dépôt), revenir sur la fenêtre ne cherche rien', async () => {
     vi.resetModules();
     const { Updates } = await import('./updates');

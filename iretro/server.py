@@ -51,6 +51,7 @@ from . import analyses_actions, analyses_view, batch_state, data_move, moments_v
 from .config import REPO_DIR, ErreurConfig, config
 from .formats import INDEX, FormatError, dumps
 from .remote import sync as remote_sync
+from .remote.one_send import stop_running
 from .version import app_version, code_version
 
 APP_DIST = REPO_DIR / "app" / "dist"
@@ -252,6 +253,8 @@ class Handler(BaseHTTPRequestHandler):
                 if path == "/api/analyses/settings":
                     analyses_actions.save_settings(self.root, body, apply_schedule=self.apply_schedule, runnable=self.runnable)
                     return self._json(self._analyses())
+                if path == "/api/remote/stop":
+                    return self._json({"stopped": stop_running()})
                 if path == "/api/moments/favorite":
                     try:
                         return self._json(moments_view.set_favorite(self.root, body))

@@ -61,8 +61,10 @@ class Cache:
 class Builder:
     """Une publication en préparation : `files` (chemin -> fiche) et `contents` (empreinte -> contenu à envoyer)."""
 
-    def __init__(self, root: Path, tools: Outils, dist: Path = DIST, say: Callable[[str], None] = print):
-        self.root, self.tools, self.dist, self.say = Path(root), tools, Path(dist), say
+    def __init__(self, root: Path, tools: Outils, dist: Path = DIST, say: Callable[[str], None] = print,
+                 check: Callable[[], None] = lambda: None):
+        """`check` est appelé avant chaque calcul long, et peut tout arrêter en levant une exception."""
+        self.root, self.tools, self.dist, self.say, self.check = Path(root), tools, Path(dist), say, check
         self.cache = Cache(self.root / CACHE_DIR / "cache")
         self.files: dict[str, dict] = {}
         self.contents: dict[str, bytes] = {}
@@ -105,6 +107,7 @@ class Builder:
         index = INDEX.read(self.root / "courses") or {"format": INDEX.name, "version": INDEX.version, "courses": []}
         entries = []
         for entry in index["courses"]:
+            self.check()
             race, folder = str(entry["id"]), self.root / "courses" / str(entry["id"])
             try:
                 self._race(race, folder)
@@ -147,6 +150,7 @@ class Builder:
         state = (code_version(), [_state(d) for d in sorted((self.root / "courses").glob("*/"))],
                  [_state(d) for d in sorted((self.root / "semaines").glob("*/"))])
         for week in listing["weeks"]:
+            self.check()
             key = week["key"]
             try:
                 view = self.cache.get(f"week {key}", state, lambda key=key: _gzip(dumps(week_view.build(self.root, key), compact=True)))

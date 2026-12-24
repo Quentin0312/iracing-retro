@@ -77,7 +77,7 @@ systemctl restart iretro-web
 
 # ---------------------------------------------------------------- HTTPS
 DOMAIN=${1:-}
-[ -n "$DOMAIN" ] || DOMAIN=$(sed -n 's/^\(.*\) { # iretro$/\1/p' "$CADDYFILE" 2>/dev/null | head -1)
+[ -n "$DOMAIN" ] || DOMAIN=$(sed -n 's/^\(.*\) { # iretro$/\1/p' "$CADDYFILE" 2>/dev/null | head -1 || true)
 if [ -z "$DOMAIN" ]; then
   IP=$(curl -4fsS https://api.ipify.org) || fail "adresse IP du VPS introuvable : donne un nom de domaine."
   DOMAIN=${IP//./-}.sslip.io
@@ -85,7 +85,9 @@ fi
 
 if [ -z "$(ss -Hltn 'sport = :443')" ] || systemctl is-active -q caddy; then
   apt-get install -y -qq caddy >/dev/null
-  if ! grep -q '{ # iretro$' "$CADDYFILE"; then
+  if grep -q '{ # iretro$' "$CADDYFILE"; then
+    sed -i "s/^.* { # iretro\$/$DOMAIN { # iretro/" "$CADDYFILE"          # nouveau nom de domaine
+  else
     # Le fichier livré avec Caddy ne montre qu'une page d'accueil sur le port 80 : il est mis de côté.
     if grep -q '/usr/share/caddy' "$CADDYFILE"; then mv "$CADDYFILE" "$CADDYFILE.origine"; fi
     sed -e "s/DOMAINE/$DOMAIN/g" -e "s/PORT/$PORT/g" "$CODE/installer/vps/Caddyfile" >> "$CADDYFILE"
@@ -100,10 +102,15 @@ else
 fi
 
 # ---------------------------------------------------------------- premier passage : mot de passe, stockage, jeton
+# Chaque étape se refait si elle manque : une installation coupée en route reprend où elle en était.
 if [ ! -f "$DATA/access.json" ]; then
   echo; until iretro-web mot-de-passe; do :; done
+fi
+if [ ! -f "$DATA/storage.json" ]; then
   echo; echo "Stockage en ligne de Mes moments (Backblaze) :"; until iretro-web stockage; do :; done
   systemctl restart iretro-web
+fi
+if ! iretro-web appareils | grep -q 'PC fixe'; then
   echo; echo "Jeton du PC, montré une seule fois :"; iretro-web jeton pc
 fi
 echo

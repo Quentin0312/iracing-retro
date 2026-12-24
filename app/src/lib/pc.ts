@@ -21,11 +21,17 @@ const CLIPS = '/media/moments/';
 /** Cette vidéo se lit-elle sur le PC ? Les copies de Mes moments, elles, sont toujours en ligne. */
 export const isOnPc = (src: string | null): boolean => isRemote && src !== null && !src.startsWith(CLIPS);
 
+/** Un PC allumé ne passe pour injoignable qu'après trois demandes ratées de suite : un trou de réseau d'une seconde
+ * ne coupe pas la vidéo en cours de lecture. */
+const MAX_MISSED = 3;
+const MISSED_RETRY_MS = 5_000;
+
 /** Peut-on l'allumer maintenant ? */
 export const canWake = (pc: PcStatus): boolean => (pc.state === 'off' || pc.state === 'failed') && pc.relayOnline;
 
 let status: PcStatus | null = null;
 let timer = 0;
+let missed = 0;
 const listeners = new Set<() => void>();
 
 async function ask(path: string, method: 'GET' | 'POST'): Promise<void> {
@@ -35,12 +41,14 @@ async function ask(path: string, method: 'GET' | 'POST'): Promise<void> {
     if (!response.ok) throw new Error(String(response.status));
     const doc = (await (method === 'POST' ? await fetch('/api/pc') : response).json()) as { state: PcStatus['state']; relay_online: boolean; eta_s: number | null };
     status = { state: doc.state, relayOnline: doc.relay_online, etaS: doc.eta_s };
+    missed = 0;
   } catch {
-    status = UNREACHABLE;
+    missed += 1;
+    if (status?.state !== 'on' || missed >= MAX_MISSED) status = UNREACHABLE;
   }
   listeners.forEach((listener) => listener());
   window.clearTimeout(timer);
-  if (listeners.size > 0) timer = window.setTimeout(() => void ask('/api/pc', 'GET'), REFRESH_MS[status.state]);
+  if (listeners.size > 0) timer = window.setTimeout(() => void ask('/api/pc', 'GET'), missed > 0 && status.state === 'on' ? MISSED_RETRY_MS : REFRESH_MS[status.state]);
 }
 
 function subscribe(listener: () => void): () => void {

@@ -24,6 +24,7 @@ class FakeStorage:
         self.types: dict[str, str] = {}
         self.requests: list[tuple[str, str]] = []
         self.refuse = False                          # une panne du stockage
+        self.wait: threading.Event | None = None     # un stockage lent à effacer
         storage = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -43,7 +44,11 @@ class FakeStorage:
             def handle_one(self):
                 parts = urlsplit(self.path)
                 key = unquote(parts.path).removeprefix(f"/{NAME}/")
-                data = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                length = int(self.headers.get("Content-Length") or 0)
+                data = self.rfile.read(length)
+                if len(data) < length:               # dépôt coupé en route : comme le vrai, rien n'est gardé
+                    self.close_connection = True
+                    return None
                 if storage.refuse or not storage.signed(self.command, key, parts.query):
                     return self.answer(403, b"SignatureDoesNotMatch")
                 storage.requests.append((self.command, key))
@@ -51,6 +56,8 @@ class FakeStorage:
                     storage.files[key], storage.types[key] = data, self.headers.get("Content-Type")
                     return self.answer(200)
                 if self.command == "DELETE":
+                    if storage.wait:
+                        storage.wait.wait(10)
                     storage.files.pop(key, None)
                     return self.answer(204)
                 body = storage.files.get(key)

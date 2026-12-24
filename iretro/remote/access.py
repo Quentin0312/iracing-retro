@@ -24,6 +24,7 @@ MACHINES = ("pc", "relay")          # le PC fixe ; l'ESP32 qui l'allume
 SESSION_S = 400 * 24 * 3600         # la plus longue vie qu'un navigateur accorde à un cookie
 SEEN_EVERY_S = 6 * 3600             # la dernière visite n'est réécrite qu'à ce rythme
 MIN_PASSWORD = 10
+_HASHING = threading.BoundedSemaphore(2)     # une empreinte prend 32 Mo : cent demandes à la fois videraient la mémoire du VPS
 SCRYPT = {"n": 2 ** 15, "r": 8, "p": 1, "maxmem": 64 << 20}
 
 
@@ -82,7 +83,8 @@ class Access:
             stored = self._load()["password"]
         # Sans mot de passe posé, même travail : la durée de la réponse ne dit rien.
         salt = base64.b64decode(stored["salt"]) if stored else b"\0" * 16
-        key = hashlib.scrypt(password.encode(), salt=salt, **SCRYPT)
+        with _HASHING:
+            key = hashlib.scrypt(password.encode(), salt=salt, **SCRYPT)
         return stored is not None and hmac.compare_digest(key, base64.b64decode(stored["key"]))
 
     # ---------------------------------------------------------------- appareils
@@ -140,15 +142,22 @@ class Throttle:
         self._failures: deque[tuple[float, str]] = deque()
         self._lock = threading.Lock()
 
-    def allowed(self, address: str, now: float | None = None) -> bool:
+    def attempt(self, address: str, now: float | None = None) -> bool:
+        """Un essai de plus, compté raté d'avance : cent essais envoyés ensemble comptent pour cent. Faux : refusé."""
         now = time.monotonic() if now is None else now
         with self._lock:
             while self._failures and now - self._failures[0][0] > max(self.window_s, self.total_window_s):
                 self._failures.popleft()
             recent = [t for t, a in self._failures if a == address and now - t <= self.window_s]
             overall = [t for t, _ in self._failures if now - t <= self.total_window_s]
-            return len(recent) < self.per_address and len(overall) < self.total
+            if len(recent) >= self.per_address or len(overall) >= self.total:
+                return False
+            self._failures.append((now, address))
+            return True
 
-    def failed(self, address: str, now: float | None = None) -> None:
+    def succeeded(self, address: str) -> None:
+        """C'était le bon mot de passe : cet essai ne compte plus."""
         with self._lock:
-            self._failures.append((time.monotonic() if now is None else now, address))
+            last = next((f for f in reversed(self._failures) if f[1] == address), None)
+            if last:
+                self._failures.remove(last)

@@ -1,5 +1,5 @@
 // « Mes moments », une action à la fois (forme choisie par Quentin le 22/12, façon Shorts) : la vidéo démarre
-// seule et tourne en boucle ; molette, flèches haut et bas, ou un clic sur celle qui dépasse, passent à la
+// seule et tourne en boucle ; molette, doigt, flèches haut et bas, ou un clic sur celle qui dépasse, passent à la
 // voisine. La page dit quelles actions, dans quel ordre, et donne ses filtres, posés au-dessus ; ici, seulement
 // la lecture et le défilement.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -42,6 +42,8 @@ export interface MomentsFeedProps {
 const WHEEL_QUIET_MS = 160;
 const WHEEL_MIN = 4;
 const KEY_STEP_S = 5;
+/** Au doigt, un glissement plus long et plutôt vertical change d'action ; plus court, c'est un appui. */
+const SWIPE_MIN_PX = 40;
 
 export function MomentsFeed({ items, index, onIndex, onFavorite, filters, empty, alert, framed = false }: MomentsFeedProps) {
   const phone = usePhone();
@@ -91,11 +93,28 @@ export function MomentsFeed({ items, index, onIndex, onFavorite, filters, empty,
       event.preventDefault();
       if (!event.repeat) latestGo.current(step);
     };
+    let from: { x: number; y: number } | null = null;
+    const onTouchStart = ({ touches }: TouchEvent) => {
+      const [finger] = touches;
+      from = finger && touches.length === 1 ? { x: finger.clientX, y: finger.clientY } : null;
+    };
+    const onTouchEnd = ({ changedTouches }: TouchEvent) => {
+      const [finger] = changedTouches;
+      if (!from || !finger) return;
+      const x = finger.clientX - from.x;
+      const y = finger.clientY - from.y;
+      from = null;
+      if (Math.abs(y) > SWIPE_MIN_PX && Math.abs(y) > Math.abs(x)) latestGo.current(y < 0 ? 1 : -1);
+    };
     // Écouté à la main : React pose la molette en passif, et la page bougerait avec.
     element.addEventListener('wheel', onWheel, { passive: false });
+    element.addEventListener('touchstart', onTouchStart, { passive: true });
+    element.addEventListener('touchend', onTouchEnd, { passive: true });
     document.addEventListener('keydown', onKey);
     return () => {
       element.removeEventListener('wheel', onWheel);
+      element.removeEventListener('touchstart', onTouchStart);
+      element.removeEventListener('touchend', onTouchEnd);
       document.removeEventListener('keydown', onKey);
     };
   }, [framed]);

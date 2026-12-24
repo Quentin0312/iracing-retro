@@ -20,6 +20,7 @@ from pathlib import Path
 
 from .actions import SAME_MOMENT_S, actions, clip_window, peak_of, rival_of
 from .corner_names import corner_name
+from .file_lock import file_lock
 from .formats import ANALYSE, COURSE, EVENTS, FAVORITES, FormatError
 from .season import season_week
 from .semaine.videos import fenetre_video
@@ -35,6 +36,7 @@ MIN_PLACES = 2
 
 _cache: dict[Path, tuple[tuple, list[dict]]] = {}
 _lock = threading.Lock()
+FAVORITES_LOCK = "iretro-preferes.lock"      # l'envoi à la page web, un autre programme, y écrit aussi
 
 
 def highlight(m: dict, irating_gap: int | None, ref_lap_s: float | None) -> dict | None:
@@ -187,7 +189,9 @@ def set_favorite(root: Path, body: dict) -> dict:
     m = next((m for m in moments if m["id"] == body.get("id")), None)
     if m is None:
         raise LookupError(body.get("id"))
-    with _lock:
+    with _lock, file_lock(FAVORITES_LOCK, 10) as mine:
+        if not mine:
+            raise OSError("le fichier est déjà en train d'être écrit")
         stars = _favorites(root)
         star = _starred(moments, stars).get(m["id"])
         if wanted and star is None:

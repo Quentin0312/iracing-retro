@@ -47,7 +47,8 @@ restent en ligne, les autres en sortent (ils se revoient dans leur course).
 | Appareils connectés, en retirer un (téléphone perdu) | `sudo iretro-web appareils`, `sudo iretro-web retirer <id>` |
 | Changer le mot de passe (déconnecte tous les navigateurs) | `sudo iretro-web mot-de-passe` |
 | Nouveau jeton (l'ancien ne vaut plus rien) | `sudo iretro-web jeton pc`, ou `relay` pour l'ESP32 |
-| Changer de stockage | `sudo iretro-web stockage`, puis `sudo systemctl restart iretro-web` |
+| Changer de stockage (tout y est redéposé ; l'ancien seau se vide chez son hébergeur) | `sudo iretro-web stockage`, puis `sudo systemctl restart iretro-web` |
+| Changer de nom de domaine | relancer `sudo bash install.sh <nom>`, puis l'étape 3 sur le PC |
 
 Rien n'est à sauvegarder sur le VPS : s'il est perdu, on réinstalle et le PC renvoie tout. Seules les étoiles posées
 à distance et pas encore reprises par le PC seraient perdues.
@@ -58,7 +59,7 @@ Rien n'est à sauvegarder sur le VPS : s'il est perdu, on réinstalle et le PC r
 | --- | --- | --- |
 | `remote/publication.py` | Prépare ce qui est publié : les réponses de `docs/api.md`, calculées par les mêmes vues que l'appli | PC |
 | `remote/clips.py` | La copie légère d'un moment (H.264 1080p, 8 Mb/s au plus, lisible partout) et l'image d'une course | PC |
-| `remote/sync.py` | L'envoi, et quand il part | PC |
+| `remote/sync.py`, `one_send.py` | L'envoi, quand il part, et l'arrêter quand ses fichiers doivent être libres | PC |
 | `remote/server.py` | La page : connexion, réponses publiées, aiguillage des vidéos | VPS |
 | `remote/store.py` | Ce que le VPS garde, une publication à la fois ; les étoiles en attente | VPS |
 | `remote/access.py` | Mot de passe, appareils, jetons, frein aux essais | VPS |
@@ -93,30 +94,36 @@ Du PC, avec `Authorization: Bearer <jeton du PC>` :
 | Adresse | Rôle |
 | --- | --- |
 | `POST /sync/plan` `{"publication"}` | Ce qui manque : `files` (empreintes à envoyer), `clips` (`path`, `url` où la déposer), et `stars`, `stars_last`, `used_bytes`, `max_bytes` (`null` sans stockage) |
+| `POST /sync/stars` `{"last"}` | Les étoiles jusqu'à ce numéro sont reprises : elles ne sont plus rendues, la page les montre toujours |
 | `PUT /sync/files/<sha256>` | Un contenu ; refusé si l'empreinte ne correspond pas |
 | `POST /sync/clip` `{"path", "bytes"}` | Cette copie est dans le stockage |
 | `POST /sync/publish` `{"publication", "stars_last"}` | Sert cette publication, d'un coup ; 422 s'il manque quelque chose |
 
 ### Un envoi
 
-1. Reprendre les étoiles posées à distance (`moments_view.apply_stars`) : la dernière posée gagne.
+1. Reprendre les étoiles posées à distance (`moments_view.apply_stars`) et le dire aussitôt : un envoi coupé ne les
+   reprend pas deux fois.
 2. Calculer les réponses, avec un cache dans `iRacingRetro/distance/` (tout s'y refait).
 3. Publier les données tout de suite, avec les copies déjà en ligne.
-4. Encoder et déposer chaque copie qui manque, puis publier de nouveau. L'original n'est jamais modifié.
+4. Encoder et déposer chaque copie qui manque, puis publier de nouveau. L'original n'est jamais modifié. Si la place
+   manque, les copies qui ne servent plus sont effacées d'abord.
 
-Un seul envoi à la fois, en priorité basse. Il ne part pas, ou s'arrête, si iRacing est ouvert ; il attend si une analyse
-tourne ou si le dossier des données est en cours de déplacement. Ce qui est en ligne y reste, la suite part plus tard.
+Un seul envoi à la fois, en priorité basse. Il ne part pas si iRacing est ouvert, si une analyse tourne ou si le dossier
+des données se déplace. En route, il s'arrête en une seconde ou deux, copie en cours comprise, dès qu'iRacing s'ouvre ou que
+l'appli a besoin de ses fichiers : déplacer les données, tout supprimer, installer une mise à jour
+(`one_send.stop_running`). Ce qui est en ligne y reste, la suite part plus tard.
 
 ### `publication.json`
 
 Format `iretro.publication`, schéma [publication.schema.json](schemas/publication.schema.json) : `files` (chemin servi vers
 `sha256`, `type`, `gzip`) et `clips` (noms des copies en ligne). Le nom d'une copie porte l'empreinte de ce qu'elle montre :
-un extrait qui change a un autre nom, et l'ancienne copie est effacée une publication plus tard.
+un extrait qui change a un autre nom, et l'ancienne copie est effacée une publication plus tard. Le VPS efface à part : la page
+répond pendant ce temps.
 
 ## Sécurité
 
 - Mot de passe gardé par scrypt, jetons par leur empreinte SHA-256 : `access.json` volé n'ouvre rien.
-- 5 mauvais mots de passe par adresse en 15 minutes, 100 par heure en tout ; cookie `HttpOnly`, `Secure`,
+- 5 mauvais mots de passe par adresse en 15 minutes, 100 par heure en tout, comptés avant d'être vérifiés ; cookie `HttpOnly`, `Secure`,
   `SameSite=Strict`, valable 400 jours et repoussé à chaque visite.
 - Une action n'est acceptée que de la page elle-même (origine et contenu JSON).
 - Le stockage est privé : chaque adresse est signée pour un fichier et un geste. Sa clé ne quitte pas le VPS.

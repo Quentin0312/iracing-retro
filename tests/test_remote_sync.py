@@ -2,16 +2,18 @@
 import json
 import shutil
 import subprocess
+import sys
 import threading
+import time
 import urllib.request
 
 import pytest
 
-from iretro import batch_state, config, course_data, events, highlights, moments_view, perf, race_view, week_view
+from iretro import analyses_actions, batch_state, config, course_data, data_move, events, highlights, moments_view, perf, race_view, week_view
 from iretro import trace as tr
 from iretro.ffmpeg import trouver_outils
 from iretro.formats import COURSE, FAVORITES, MOMENTS
-from iretro.remote import server, sync
+from iretro.remote import one_send, server, sync
 from iretro.remote.access import Access
 from iretro.remote.publication import TYPES, remote_page
 
@@ -133,6 +135,21 @@ def test_une_etoile_fait_l_aller_retour(world):
     assert not any(m["favorite"] for m in world.page.json("GET", "/api/moments")[1]["moments"])
 
 
+def test_un_envoi_arrete_ne_reprend_pas_deux_fois_une_etoile(world):
+    """Reprise, puis retirée sur le PC : l'ancienne ne revient pas."""
+    world.send()
+    last = moments_view.build(world.root)["moments"][-1]["id"]
+    world.page.json("POST", "/api/moments/favorite", {"id": last, "favorite": True})
+    with pytest.raises(sync.Stopped):
+        world.send(stop=lambda: True)
+    shown = {m["id"]: m["favorite"] for m in world.page.json("GET", "/api/moments")[1]["moments"]}
+    assert shown[last]                                              # la page la montre toujours
+    moments_view.set_favorite(world.root, {"id": last, "favorite": False})
+    assert world.send()["stars"] == 0
+    assert not any(m["favorite"] for m in moments_view.build(world.root)["moments"])
+    assert not any(m["favorite"] for m in world.page.json("GET", "/api/moments")[1]["moments"])
+
+
 def test_une_etoile_d_un_moment_disparu_est_ignoree(world):
     change = {"race": "effacée", "type": "overtake", "peak_s": 10.0, "opponent_car_idx": 2, "favorite": True}
     assert moments_view.apply_stars(world.root, [change]) == 0
@@ -150,7 +167,50 @@ def test_la_place_en_ligne_reste_sous_la_limite(world):
     [kept] = world.page.json("GET", "/api/moments")[1]["moments"]
     assert kept["id"] == mine[-1]["id"]
     world.send()
+    world.server.RequestHandlerClass.store.cleaner.join(10)
     assert list(world.storage.files) == [kept["video"]["path"]]
+
+
+def test_des_copies_toutes_refaites_ne_depassent_pas_la_limite(world, monkeypatch):
+    """Un réglage change, chaque copie a un nouveau nom : les anciennes s'effacent à temps, pas un envoi plus tard."""
+    world.send()
+    mine = moments_view.build(world.root)["moments"]
+    store = world.server.RequestHandlerClass.store
+    store.max_bytes = limit = sum(sync.clips.max_bytes(m) for m in mine)
+    store._clips = {path: limit // len(mine) for path in store._clips}          # déjà plein
+    monkeypatch.setattr(sync.clips, "ENCODING", 99)
+    assert world.send()["clips"] == len(mine)
+    assert len(world.page.json("GET", "/api/moments")[1]["moments"]) == len(mine)
+    store.cleaner.join(10)
+    assert len(world.storage.files) == len(mine)
+
+
+def test_ffmpeg_s_arrete_au_milieu(world, tmp_path):
+    """iRacing s'ouvre pendant une longue copie : elle ne va pas au bout."""
+    calls, start = [], time.monotonic()
+
+    def check():
+        calls.append(1)
+        raise sync.Stopped
+    with pytest.raises(sync.Stopped):
+        world.tools.lancer(["-re", "-f", "lavfi", "-i", "testsrc=d=60", str(tmp_path / "x.mp4")], verifier=check)
+    assert calls == [1] and time.monotonic() - start < 10
+
+
+def test_un_depot_s_arrete_au_milieu(tmp_path, monkeypatch):
+    monkeypatch.setattr(sync, "STOP_CHECK_S", -1)
+    source = tmp_path / "copie.mp4"
+    source.write_bytes(b"0" * 100_000)
+    storage, seen = FakeStorage(), []
+
+    def check():
+        seen.append(1)
+        if len(seen) > 3:
+            raise sync.Stopped
+    with pytest.raises(sync.Stopped):
+        sync.Site.upload(storage.bucket.url("PUT", "moments/a/b.mp4"), source, check)
+    storage.close()
+    assert storage.files == {}
 
 
 def test_iracing_s_ouvre_pendant_l_envoi(world):
@@ -188,7 +248,8 @@ def test_refus_et_pannes_sont_dits(world):
 def settings(world, tmp_path, monkeypatch):
     monkeypatch.setenv("IRETRO_DIR", str(world.root))
     monkeypatch.setenv("IRETRO_CONFIG_DIR", str(tmp_path / "reglages"))
-    monkeypatch.setattr(sync, "LOCK_FILE", f"{tmp_path.name}.lock")
+    monkeypatch.setattr(one_send, "LOCK_FILE", f"{tmp_path.name}.lock")
+    monkeypatch.setattr(one_send, "STOP_FILE", f"{tmp_path.name}.stop")
     return world
 
 
@@ -216,6 +277,41 @@ def test_relier_le_pc(settings, monkeypatch, capsys):
     with sync.only_one():
         assert sync.main([]) == 3
     assert "Page à jour" in (settings.root / "logs" / "distance.log").read_text(encoding="utf-8")
+
+
+def test_l_appli_arrete_l_envoi_avant_de_toucher_aux_fichiers(settings, monkeypatch):
+    """Déplacer, tout supprimer, installer une mise à jour : l'envoi en cours est sorti avant."""
+    assert one_send.stop_running()                                          # rien ne tourne
+    started, left = threading.Event(), []
+
+    def send():
+        with one_send.only_one() as mine:
+            started.set()
+            while mine and not one_send.stop_asked():
+                time.sleep(0.02)
+            left.append(mine)
+    t = threading.Thread(target=send)
+    t.start()
+    assert started.wait(5) and one_send.stop_running() and left == [True]
+    t.join()
+    assert not one_send.stop_asked()                                        # le suivant peut partir
+    monkeypatch.setattr(one_send, "STOP_WAIT_S", 0.2)
+    with one_send.only_one():
+        assert not one_send.stop_running()
+        with pytest.raises(analyses_actions.ActionError, match="envoi"):
+            analyses_actions.reset(settings.root, {"answer": "hamilton"})
+        with pytest.raises(data_move.MoveError, match="envoi"):
+            data_move.Mover().start(settings.root, str(settings.root.parent / "dist"))
+    assert batch_state.read_lock(settings.root / "lot") is None and COURSE.path(settings.root / "courses" / RACE).is_file()
+
+
+def test_deux_programmes_gardent_toutes_leurs_etoiles(settings):
+    """L'envoi reprend des étoiles pendant que j'en pose dans l'appli : aucune ne se perd."""
+    code = ("import sys, pathlib; from iretro import moments_view as v; root = pathlib.Path(sys.argv[1])\n"
+            "for m in v.build(root)['moments'][int(sys.argv[2])::2]: v.set_favorite(root, {'id': m['id'], 'favorite': True})")
+    both = [subprocess.Popen([sys.executable, "-c", code, str(settings.root), str(i)], cwd=config.REPO_DIR) for i in range(2)]
+    assert [p.wait(60) for p in both] == [0, 0]
+    assert all(m["favorite"] for m in moments_view.build(settings.root)["moments"])
 
 
 def test_la_signature_suit_ce_qui_change(world):

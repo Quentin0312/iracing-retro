@@ -3,8 +3,9 @@ import { useSyncExternalStore } from 'react';
 
 export type PhoneScreen = 'upright' | 'sideways' | null;
 
-const UPRIGHT = '(max-width: 600px)';
-const SIDEWAYS = '(max-height: 500px) and (orientation: landscape)';
+// Petit et tactile : une fenêtre d'ordinateur rétrécie garde toutes ses pages, et sa vidéo en cours.
+const UPRIGHT = '(max-width: 600px) and (pointer: coarse)';
+const SIDEWAYS = '(max-height: 500px) and (orientation: landscape) and (pointer: coarse)';
 
 function subscribe(onChange: () => void): () => void {
   const queries = [UPRIGHT, SIDEWAYS].map((query) => window.matchMedia(query));

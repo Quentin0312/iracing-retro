@@ -134,6 +134,26 @@ test('le bouton Lecture allume aussi le PC éteint', async ({ page }) => {
   expect(remote.posted).toEqual(['/api/pc/wake']);
 });
 
+test('un trou de réseau ne coupe pas la vidéo en cours', async ({ page }) => {
+  await page.clock.install();
+  await openRemote(page, RACE, { pc: { state: 'on', relay_online: true, eta_s: null } });
+  await expect(video(page)).toBeVisible();
+  let asked = 0;
+  await page.route('**/api/pc', (route) => {
+    asked += 1;
+    return route.abort();
+  });
+  await page.clock.runFor(30_000);
+  await expect.poll(() => asked).toBe(1);
+  await expect(video(page)).toBeVisible();
+  // toujours rien : là, il est injoignable
+  for (const n of [2, 3]) {
+    await page.clock.runFor(5_000);
+    await expect.poll(() => asked).toBe(n);
+  }
+  await expect(page.getByRole('status')).toHaveText('Pas de connexion');
+});
+
 test('PC déjà allumé : la vidéo est là, sans se lancer', async ({ page }) => {
   await openRemote(page, RACE, { pc: { state: 'on', relay_online: true, eta_s: null } });
   await expect(video(page)).toHaveJSProperty('paused', true);
@@ -192,6 +212,28 @@ test.describe('téléphone', () => {
     expect(box?.height).toBeGreaterThan(400);
     await freeze(page);
     await expectCapture(page, 'distance-telephone-horizontal.png', test.info(), { fullPage: false });
+  });
+
+  test('un glissement du doigt passe à la suivante, puis revient, dans les deux sens du téléphone', async ({ page, context }) => {
+    const touch = await context.newCDPSession(page);
+    const swipe = async (from: number, to: number) => {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: from }] });
+      for (const y of [from + (to - from) / 2, to]) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200, y }] });
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const shown = () => current(page).getAttribute('aria-label');
+    for (const size of [upright, sideways]) {
+      await page.setViewportSize(size);
+      await openRemote(page, 'moments');
+      await expect(current(page)).toHaveCount(1);
+      const first = await shown();
+      await swipe(300, 150);
+      await expect(page.locator('article[data-offset="-1"]')).toHaveCount(1);
+      expect(await shown()).not.toBe(first);
+      await swipe(150, 300);
+      await expect(page.locator('article[data-offset="-1"]')).toHaveCount(0);
+      expect(await shown()).toBe(first);
+    }
   });
 
   test('connexion', async ({ page }) => {

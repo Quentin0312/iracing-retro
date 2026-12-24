@@ -46,6 +46,8 @@
   overflow: hidden;
   container-type: size;
   background: var(--color-bg);
+  /* Au doigt, un glissement change d'action au lieu de faire défiler la page. */
+  touch-action: pinch-zoom;
 }
 
 .stage:fullscreen {

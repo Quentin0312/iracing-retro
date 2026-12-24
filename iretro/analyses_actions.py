@@ -21,6 +21,7 @@ from pathlib import Path
 
 from . import analyses_view, batch_state, planification
 from .formats import ANALYSIS_SETTINGS, IRACING_LAPS, FormatError
+from .remote.one_send import stop_running
 
 
 class ActionError(Exception):
@@ -175,6 +176,9 @@ def reset(root: Path, body: dict) -> dict:
         lock = batch_state.Lock(lot_dir).__enter__()
     except SystemExit:
         raise ActionError(409, "Une analyse est en cours : arrête-la ou attends la fin, puis recommence.") from None
+    if not stop_running():                 # il lit les vidéos ; le verrou du lot empêche le suivant de partir
+        lock.__exit__(None, None, None)
+        raise ActionError(409, "Un envoi vers la page web est en cours : recommence dans un instant.")
     failed: list[str] = []
 
     def remove(path: Path) -> None:

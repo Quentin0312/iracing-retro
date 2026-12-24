@@ -1,11 +1,14 @@
 """Accès à distance, côté VPS : qui entre, ce qui est servi, les étoiles, les adresses signées du stockage."""
+import dataclasses
 import gzip
 import hashlib
 import json
 import threading
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from urllib.parse import quote
 
 import pytest
 from jsonschema import Draft202012Validator
@@ -166,8 +169,15 @@ def test_les_mots_de_passe_devines_sont_freines(site):
 def test_le_frein_se_relache():
     t = Throttle()
     for i in range(5):
-        t.failed("a", now=i)
-    assert not t.allowed("a", now=10) and t.allowed("b", now=10) and t.allowed("a", now=905)
+        assert t.attempt("a", now=i)
+    assert not t.attempt("a", now=10) and t.attempt("b", now=10) and t.attempt("a", now=905)
+
+
+def test_cent_mots_de_passe_envoyes_ensemble_comptent_pour_cent(site):
+    ici = {"X-Forwarded-For": "203.0.113.9"}
+    with ThreadPoolExecutor(20) as pool:
+        seen = list(pool.map(lambda i: site.ask("POST", "/api/session", {"password": f"non {i}"}, ici)[0], range(20)))
+    assert sorted(seen) == [401] * 5 + [429] * 15
 
 
 def test_une_action_vient_de_la_page(site):
@@ -294,16 +304,20 @@ def test_ce_qui_ne_sert_plus_est_efface(site, storage):
     empty = publication(moments=[], clips=[])
     site.publish(*empty)
     assert CLIP in storage.files
+    store = site.server.RequestHandlerClass.store
     storage.refuse = True
     site.publish(*empty)
+    store.cleaner.join(10)
+    assert CLIP in storage.files
     storage.refuse = False                                                         # stockage en panne : retenté la fois d'après
     site.publish(*empty)
-    assert storage.files == {}
+    store.cleaner.join(10)
+    assert storage.files == {} and store.plan(empty[0])["used_bytes"] == 0
     kept = {e["sha256"] for e in empty[0]["files"].values()}
     assert {f.name for f in (site.folder / "files").iterdir()} == kept
 
 
-@pytest.mark.parametrize("path", ["../access.json", "a/../../b", "x" * 300, "c:\\x"])
+@pytest.mark.parametrize("path", ["../access.json", "a/../../b", "x" * 300, "c:\\x", "a\nb", ".."])
 def test_un_chemin_douteux_est_refuse(tmp_path, path):
     doc, _ = publication()
     doc["files"][path] = next(iter(doc["files"].values()))
@@ -311,6 +325,43 @@ def test_un_chemin_douteux_est_refuse(tmp_path, path):
         Store(tmp_path).plan(doc)
     with pytest.raises(StoreError):
         Store(tmp_path).plan({**publication()[0], "clips": [path]})
+
+
+def test_la_page_repond_pendant_que_le_stockage_efface(site, storage):
+    empty = publication(moments=[], clips=[])
+    site.publish(*empty)
+    storage.wait = threading.Event()
+    site.publish(*empty)
+    assert site.ask("GET", "/")[0] == 200 and storage.files                       # l'effacement, lui, attend encore
+    storage.wait.set()
+    site.server.RequestHandlerClass.store.cleaner.join(10)
+    assert storage.files == {}
+
+
+def test_une_copie_a_effacer_redemandee_reste(site, storage):
+    store, empty = site.server.RequestHandlerClass.store, publication(moments=[], clips=[])
+    storage.refuse = True
+    site.publish(*empty)
+    site.publish(*empty)
+    store.cleaner.join(10)
+    storage.refuse = False
+    assert store.plan(publication()[0])["clips"] == []                             # toujours là : rien à redéposer
+    assert store.clip_url(CLIP)
+
+
+def test_un_autre_seau_est_vide(site, storage):
+    bucket = dataclasses.replace(storage.bucket, name="nouveau")
+    store = Store(site.folder, bucket, 10 ** 9)
+    assert store.clip_url(CLIP) is None and [c["path"] for c in store.plan(publication()[0])["clips"]] == [CLIP]
+
+
+@pytest.mark.parametrize("race", ["course (1)", "l'été à Spa", "50% #2 ? non..", "a..b"])
+def test_une_course_garde_le_nom_de_son_replay(site, race):
+    doc, contents = publication()
+    doc["files"][f"api/races/{race}"] = doc["files"]["api/races"]
+    site.publish(doc, contents)
+    site.sign_in()
+    assert site.ask("GET", f"/api/races/{quote(race, safe='')}")[0] == 200
 
 
 def test_la_publication_respecte_son_schema(site):

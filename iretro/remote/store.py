@@ -2,8 +2,8 @@
 
     publication.json   ce qui est servi : chemin -> empreinte, et les copies de Mes moments en ligne
     files/<sha256>     les réponses, l'interface et les images, rangées par empreinte
-    clips.json         les copies déposées dans le stockage, et leur taille
-    stars.json         les étoiles que le PC n'a pas encore reprises
+    clips.json         les copies déposées dans le stockage et leur taille, celles à effacer, et de quel seau il s'agit
+    stars.json         les étoiles que la publication ne montre pas encore (`taken` : le PC les a déjà)
 
 Une publication remplace la précédente d'un coup, une fois tous ses fichiers arrivés : la page ne montre jamais
 un mélange de deux envois. Rien d'autre qu'une étoile ne naît ici : si le VPS est perdu, le PC renvoie tout.
@@ -28,8 +28,9 @@ WATCH_EXPIRY_S = 6 * 3600               # une page laissée ouverte relit sa vid
 STAR_KEYS = ("race", "type", "peak_s", "opponent_car_idx")   # ce qui désigne un moment (docs/format-favoris.md)
 
 _SHA = re.compile(r"[0-9a-f]{64}")
-_PATH = re.compile(r"(?!.*\.\.)[\w.\- /]{1,200}")
-_CLIP = re.compile(r"moments/(?!.*\.\.)[\w.\- /]{1,200}\.mp4")
+# Une course porte le nom de son replay, donc tout ce que Windows permet : accents, parenthèses, apostrophes.
+_PATH = re.compile(r"(?!(?:.*/)?\.\.?(?:/|$))[^\x00-\x1f\x7f\\]{1,290}")
+_CLIP = re.compile(r"moments/.+/.+\.mp4")
 
 
 class StoreError(ValueError):
@@ -54,9 +55,13 @@ def check(doc: object) -> dict:
                 or not re.fullmatch(r"[\w.+\-/]+(; charset=utf-8)?", str(entry.get("type"))):
             raise StoreError(f"fichier refusé : {path}")
     for path in clips:
-        if not isinstance(path, str) or not _CLIP.fullmatch(path):
+        if not _is_clip(path):
             raise StoreError(f"vidéo refusée : {path}")
     return doc
+
+
+def _is_clip(path: object) -> bool:
+    return isinstance(path, str) and bool(_PATH.fullmatch(path) and _CLIP.fullmatch(path))
 
 
 class Store:
@@ -64,7 +69,15 @@ class Store:
         self.folder, self.bucket, self.max_bytes = Path(folder), bucket, max_bytes
         self._lock = threading.RLock()
         self._published: dict = PUBLICATION.read(self.folder) or {"files": {}, "clips": []}
-        self._clips: dict[str, int] = read_json(self.folder / "clips.json") or {}
+        # Un autre seau est vide : ce qui était dans l'ancien est à redéposer.
+        self._where = f"{bucket.endpoint}/{bucket.name}" if bucket else None
+        kept = read_json(self.folder / "clips.json") or {}
+        kept = kept if self._where and kept.get("bucket") == self._where else {}
+        self._clips: dict[str, int] = kept.get("online") or {}
+        self._trash: dict[str, int] = kept.get("trash") or {}
+        self._deleting: str | None = None
+        self._delete_lock = threading.Lock()              # tenu le temps d'effacer un fichier du stockage
+        self.cleaner: threading.Thread | None = None
         self._stars: dict = read_json(self.folder / "stars.json") or {"last": 0, "waiting": []}
 
     def _file(self, sha: str) -> Path:
@@ -75,12 +88,23 @@ class Store:
         """Ce qui manque pour cette publication : fichiers à envoyer, copies à déposer (adresses signées), et les
         étoiles posées à distance depuis le dernier envoi."""
         doc = check(doc)
-        with self._lock:
-            missing = sorted({e["sha256"] for e in doc["files"].values() if not self._file(e["sha256"]).is_file()})
-            clips = [{"path": p, "url": self.bucket.url("PUT", p, UPLOAD_EXPIRY_S)}
-                     for p in doc["clips"] if p not in self._clips] if self.bucket else []
-            return {"files": missing, "clips": clips, "stars": list(self._stars["waiting"]), "stars_last": self._stars["last"],
-                    "used_bytes": sum(self._clips.values()), "max_bytes": self.max_bytes}
+        while True:
+            with self._lock:
+                if self._deleting not in doc["clips"]:
+                    return self._plan(doc)
+            with self._delete_lock:                       # redemandée pendant qu'elle s'efface : redéposée après
+                pass
+
+    def _plan(self, doc: dict) -> dict:
+        for path in [p for p in doc["clips"] if p in self._trash]:
+            self._clips[path] = self._trash.pop(path)     # plus à effacer : elle est encore là
+            self._save_clips()
+        missing = sorted({e["sha256"] for e in doc["files"].values() if not self._file(e["sha256"]).is_file()})
+        clips = [{"path": p, "url": self.bucket.url("PUT", p, UPLOAD_EXPIRY_S)}
+                 for p in doc["clips"] if p not in self._clips] if self.bucket else []
+        return {"files": missing, "clips": clips,
+                "stars": [s for s in self._stars["waiting"] if not s.get("taken")], "stars_last": self._stars["last"],
+                "used_bytes": sum(self._clips.values()) + sum(self._trash.values()), "max_bytes": self.max_bytes}
 
     def put_file(self, sha: str, data: bytes) -> None:
         if not _SHA.fullmatch(sha) or hashlib.sha256(data).hexdigest() != sha:
@@ -88,11 +112,24 @@ class Store:
         write_bytes_atomic(self._file(sha), data)
 
     def clip_uploaded(self, path: object, size: object) -> None:
-        if not isinstance(path, str) or not _CLIP.fullmatch(path) or not isinstance(size, int) or size <= 0:
+        if not _is_clip(path) or not isinstance(size, int) or size <= 0:
             raise StoreError("vidéo refusée")
         with self._lock:
-            self._clips[path] = size
-            write_json(self.folder / "clips.json", self._clips)
+            self._clips[str(path)] = size
+            self._save_clips()
+
+    def _save_clips(self) -> None:
+        if self._where:
+            write_json(self.folder / "clips.json", {"bucket": self._where, "online": self._clips, "trash": self._trash})
+
+    def stars_taken(self, last: object) -> None:
+        """Le PC a repris les étoiles jusqu'à `last` : il ne les recevra plus, même si son envoi s'arrête là. La page
+        les montre d'ici jusqu'à la prochaine publication, qui les compte."""
+        if not isinstance(last, int):
+            raise StoreError("étoiles : numéro attendu")
+        with self._lock:
+            self._stars["waiting"] = [{**s, "taken": True} if s["n"] <= last else s for s in self._stars["waiting"]]
+            write_json(self.folder / "stars.json", self._stars)
 
     def publish(self, doc: object, stars_last: object) -> dict:
         """Sert cette publication. Les étoiles jusqu'à `stars_last` sont chez le PC : elles y sont déjà comptées.
@@ -118,13 +155,32 @@ class Store:
             if f.name not in kept:
                 f.unlink(missing_ok=True)
         for path in set(self._clips) - set(before["clips"]) - set(self._published["clips"]):
-            try:
-                if self.bucket:
-                    self.bucket.delete(path)
-            except StorageError:
-                continue       # retenté à la prochaine publication
-            del self._clips[path]
-        write_json(self.folder / "clips.json", self._clips)
+            self._trash[path] = self._clips.pop(path)
+        self._save_clips()
+        if self._trash and self.bucket and not (self.cleaner and self.cleaner.is_alive()):
+            # À part : effacer cent copies prend des minutes, et la page doit répondre pendant ce temps.
+            self.cleaner = threading.Thread(target=self._empty_trash, args=(self.bucket,), name="cleaner", daemon=True)
+            self.cleaner.start()
+
+    def _empty_trash(self, bucket: Bucket) -> None:
+        while True:
+            with self._delete_lock:
+                with self._lock:
+                    self._deleting = path = next(iter(self._trash), None)
+                if path is None:
+                    return
+                try:
+                    bucket.delete(path)
+                    done = True
+                except StorageError:
+                    done = False                           # stockage en panne : retenté à la prochaine publication
+                with self._lock:
+                    self._deleting = None
+                    if done:
+                        self._trash.pop(path, None)
+                        self._save_clips()
+                if not done:
+                    return
 
     # ---------------------------------------------------------------- ce que la page lit
     def read(self, path: str) -> tuple[bytes, dict] | None:

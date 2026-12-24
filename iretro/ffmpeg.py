@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -17,13 +18,25 @@ class Outils:
     encodeur: str  # "x264" ou "nvenc"
     verbeux: bool = False
 
-    def lancer(self, args: list[str], cwd: Path | None = None) -> None:
+    def lancer(self, args: list[str], cwd: Path | None = None, verifier: Callable[[], None] | None = None) -> None:
+        """`verifier` est appelé deux fois par seconde : s'il lève une exception, ffmpeg est arrêté net et elle remonte."""
         cmd = [self.ffmpeg, "-hide_banner", "-y", "-loglevel", "info" if self.verbeux else "error", *args]
         if self.verbeux:
             print(" ".join(cmd))
-        r = subprocess.run(cmd, cwd=cwd, capture_output=not self.verbeux, text=True)
-        if r.returncode != 0:
-            raise RuntimeError(f"ffmpeg a échoué ({r.returncode}) :\n{(r.stderr or '')[-3000:]}")
+        sortie = None if self.verbeux else subprocess.PIPE
+        with subprocess.Popen(cmd, cwd=cwd, stdout=sortie, stderr=sortie, text=True) as p:
+            try:
+                while True:
+                    try:
+                        _, erreurs = p.communicate(timeout=None if verifier is None else 0.5)
+                        break
+                    except subprocess.TimeoutExpired:
+                        verifier()
+            except BaseException:
+                p.kill()
+                raise
+        if p.returncode != 0:
+            raise RuntimeError(f"ffmpeg a échoué ({p.returncode}) :\n{(erreurs or '')[-3000:]}")
 
     def sonder(self, fichier: Path) -> dict:
         r = subprocess.run([self.ffprobe, "-v", "error", "-show_entries",
