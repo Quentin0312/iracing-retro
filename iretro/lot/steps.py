@@ -18,6 +18,7 @@ MODULE_EXTRACTION = "iretro.course_data"
 MODULE_ANALYSE = "iretro.perf"
 MODULE_TELEMETRIE = "iretro.telemetrie"
 MODULE_EVENEMENTS = "iretro.events"
+MODULE_CONTROLE_SON = "iretro.controle_son"
 CODE_SANS_TELEMETRIE = 2            # code de iretro.telemetrie : aucun .ibt pour la course
 
 
@@ -106,6 +107,11 @@ def telemetrie(nom: str) -> str:
     """Télémétrie de ma voiture découpée par virage, une fois les données extraites."""
     return _refaire(paths.dossier_course(nom), "course.json", telemetrie_a_jour,
                     f"Télémétrie de {nom}…", MODULE_TELEMETRIE, 900)
+
+
+def controler_son(dossier: Path) -> None:
+    """Course qu'on vient de filmer : le son est-il calé sur l'image ? Dit au journal, sans rien décider."""
+    process.lancer([sys.executable, "-m", MODULE_CONTROLE_SON, str(dossier)], 300)
 
 
 def evenements_a_jour(dossier: Path) -> bool:

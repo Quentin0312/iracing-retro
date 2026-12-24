@@ -94,9 +94,10 @@ En attendant, chaque besoin a un seul endroit :
 | Fichiers vidéo que la capture d'iRacing dépose dans son dossier (lister, nouveaux, attendre la fin d'écriture, jeter une capture interrompue) | `iracing/videos.py` (`snapshot`, `new_files`, `wait_new_file`, `discard_interrupted_capture`), premier morceau de la brique `iracing/` prévue par l'audit |
 | Ouvrir un replay, dossier des replays | `launch_replay.py` |
 | Écran virtuel 16:9, présent seulement pendant le filmage ; réglages des ini d'iRacing (sauvegarde et remise) | `ecran_capture.py` (`preparer`, `restaurer` ; `retirer_reste` au lancement de l'appli ; `--essai` sans iRacing) |
+| Souris tenue sur les vrais écrans tant que l'écran virtuel est là | `souris.py` (`garder`, `liberer`), appelé par `ecran_capture.py` |
 | Processus d'iRacing (noms des programmes : `SIM_EXE`, `UI_EXE`), fermeture | `fermeture.py` |
 | Fenêtres de l'appli iRacing hors de l'écran de Quentin (garde, position d'origine remise) | `fenetres_ui.py` |
-| Son d'iRacing capturé sans passer par les enceintes (VB-CABLE, sortie par application) | `son_capture.py` ; routage Windows : `routage_audio.py` ; enregistrement et recalage : `enregistreur_son.py`, `synchro.py` |
+| Son d'iRacing capturé sans passer par les enceintes (VB-CABLE, sortie par application) | `son_capture.py` ; routage Windows : `routage_audio.py` ; enregistrement et recalage : `enregistreur_son.py`, `synchro.py` ; calage mesuré après filmage, moteur entendu contre régime de la télémétrie : `controle_son.py` |
 | Remise garantie d'un réglage changé le temps d'un traitement (gardien détaché, RunOnce) ; démarrer un programme qui survit à son lanceur | `filet.py` (`demarrer_detache`) |
 | Lecture du replay en accéléré vers la trace | `scan_replay.py` ; lecture de la trace : `trace.py` |
 | Place en course, voisines au classement, arrivée figée (seule définition : trace, vue d'une course, montage) | `trace.py` (`Standing`), par `Race.standing` dans la détection |

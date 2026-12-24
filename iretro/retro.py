@@ -48,7 +48,7 @@ from pathlib import Path
 
 from .common import arret_propre, connect, data_dir, lower_priority, videos_dir
 from .config import config
-from .fermeture import SIM_EXE
+from .fermeture import SIM_EXE, mettre_en_pause
 from .formats import FULL_RACE, MOMENTS, MONTAGE_PLAN, clip_captures, is_filmed
 
 
@@ -190,7 +190,7 @@ def main(argv=None):
             m = filmer(ir, folder, a.camera_course, result["player"].get("car_number"),
                        result.get("race", {}).get("session_num"), say=log, son=nom_son,
                        max_s=a.course_max_min * 60 if a.course_max_min else None,
-                       fin_course_s=fin_de_course(result.get("race")),
+                       fin_course_s=fin_de_course(result.get("race"), trace.left_s(trace.player)),
                        plan=result.get("race_camera_plan"))
             if capture_ratee(m, essai=bool(a.course_max_min)):
                 log("Attention : la course entière n'a pas été filmée en entier.")
@@ -202,6 +202,7 @@ def main(argv=None):
         from .fenetres_ui import liberer
         if sortie_son and not a.garder_iracing:
             from .son_capture import lacher
+            mettre_en_pause(ir)     # rendu aux enceintes, il ne doit plus rien jouer
             lacher(say=log)         # simulateur rendu à la sortie par défaut avant sa fermeture
         if not a.garder_iracing:
             fermer_iracing(avant, ir, say=log, avant_appli=liberer)

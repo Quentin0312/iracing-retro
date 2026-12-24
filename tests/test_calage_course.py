@@ -146,6 +146,14 @@ def test_capture_arretee_quand_ma_voiture_quitte_la_piste(filmer):
     assert abs(r.m["fin_s"] - 41.5) < 0.6 and r.m["complete"]
 
 
+@pytest.mark.skipif(not FFMPEG, reason="ffmpeg absent")
+def test_abandon_capture_arretee_des_que_ma_voiture_disparait(filmer):
+    """Sans attendre le damier (90 s ici) ; la trace a vu ma voiture pour la dernière fois à 41,3 s."""
+    fin = ce.fin_de_course({"finish_s": None, "checkered_s": 90.0}, 41.3)
+    r = filmer([{"from_s": 0.3, "to_s": 95.0, "group": "Chase"}], 0.9, 0.0, fin_course_s=fin, depart_absent=41.5)
+    assert abs(r.m["fin_s"] - 41.5) < 0.6 and r.m["complete"]
+
+
 def test_reperes_seulement_sur_la_grille():
     def suite(g, prevue="far chase", **k):
         d = {"presente": lambda t: t >= 8, "etat": lambda t: 1, **k}

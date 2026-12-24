@@ -13,7 +13,7 @@ L'écran virtuel n'existe que pendant le filmage (demande de Quentin du 22/12 : 
 permanence n'est pas propre, et peut coûter des images par seconde en VR). `preparer` le rattache au bureau
 de Windows en 1920x1080, à droite des vrais écrans ; `restaurer` le retire. Le pilote reste installé. Un
 vrai écran n'est jamais changé. S'il en reste un d'une ancienne version, l'appli le retire à son lancement
-(`retirer_reste`).
+(`retirer_reste`). Tant qu'il est là, la souris est tenue sur les vrais écrans (iretro.souris).
 
 Sans écran virtuel, l'affichage n'est pas touché : iRacing garde les réglages de Quentin.
 
@@ -45,6 +45,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from . import souris
 from .common import DATA_DIR
 from .config import config
 from .filet import lancer_gardien, pid_vivant, reparer_runonce, runonce
@@ -413,6 +414,7 @@ def restaurer(dossier_iracing: Path = IRACING_DOCS, say=print) -> bool:
 
 def _tout_remettre(dossier_iracing: Path, say=print) -> bool:
     """`restaurer`, simulateur fermé. Une chaîne qui prend la suite entre-temps garde sa note, son filet et ses ini."""
+    souris.liberer()
     note = _lire_note()
     try:
         ini, reste = _remettre_ini(dossier_iracing, say), False
@@ -458,7 +460,9 @@ def ecran_d_essai(say=print):
     restaurer(say=say)                           # reste d'un traitement interrompu
     _poser_filet(say)
     try:
-        yield poser_ecran(say)
+        ecran = poser_ecran(say)
+        souris.garder(lister_ecrans(), say)
+        yield ecran
     finally:
         restaurer(say=say)
 
@@ -546,6 +550,8 @@ def preparer(mode: str = "auto", sim_deja_ouvert: bool = False, say=print) -> bo
             if ecran is None:
                 say("Pas d'écran virtuel 16/9 : capture sur l'écran principal, affichage inchangé.")
         change = appliquer(ecran, say=say)
+        if change and ecran is not None:
+            souris.garder(lister_ecrans(), say)
     finally:
         if not change:               # rien à remettre plus tard, ou échec : rien ne reste changé
             restaurer(say=say)
@@ -566,6 +572,9 @@ def essai(say=print) -> bool:
             bon = ecran.hauteur == HAUTEUR
             say(f"Écran virtuel : {ecran.largeur}x{ecran.hauteur} en {ecran.x},{ecran.y}, "
                 f"en {time.monotonic() - t0:.1f} s")
+            tenue = souris.essai(ecran)
+            say("Souris tenue sur les vrais écrans." if tenue else "La souris a pu aller sur l'écran virtuel.")
+            bon = bon and tenue
     except (EcranOccupe, EcranVirtuelAbsent) as e:
         say(str(e))
         return False

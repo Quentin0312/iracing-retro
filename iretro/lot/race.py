@@ -38,12 +38,14 @@ def traiter(nom: str, source: Path, etat: dict, a, sauver=None) -> dict:
     _archiver(source, d, e)
     note(finie="archive")
 
+    filmee_ici = False
     if _deja_filmee(d, et, essai=bool(getattr(a, "course_max_min", None))):
         log("Moments forts et course entière déjà faits.")
     else:
         note("capture")
         _capturer(nom, source, e, a)
         note(finie="capture")
+        filmee_ici = et.get("course") == OK
 
     if et.get("course") == OK and steps.a_compresser(d):
         note("compression")
@@ -62,6 +64,8 @@ def traiter(nom: str, source: Path, etat: dict, a, sauver=None) -> dict:
         et["analyse"] = steps.analyser(nom)
         note("telemetrie", finie="analyse")
         et["telemetrie"] = steps.telemetrie(nom)
+        if filmee_ici and et["telemetrie"] == OK:
+            steps.controler_son(d)
         # quelques secondes, comptées dans la dernière étape de la barre d'avancement de la page Analyses
         et["evenements"] = steps.evenements(nom)
         note(finie="telemetrie")

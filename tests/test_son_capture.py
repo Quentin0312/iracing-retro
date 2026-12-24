@@ -67,3 +67,58 @@ def test_routage_puis_comtypes_dans_le_meme_fil():
             "import comtypes.client; from iretro import son_capture as s; s.lister_sorties()")
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+class Audio:
+    """Un faux Windows : il refuse le réglage tant que le simulateur n'a pas ouvert sa session audio."""
+
+    def __init__(self, monkeypatch, refus=3):
+        from iretro import routage_audio as r
+        self.pid, self.refus, self.sortie, self.ailleurs, self.appels = None, refus, "", None, []
+        monkeypatch.setattr(sc, "sim_pid", lambda: self.pid)
+        monkeypatch.setattr(sc, "pid_vivant", lambda pid: pid == self.pid)
+        monkeypatch.setattr(r, "imposer", self.imposer)
+        monkeypatch.setattr(r, "lire", lambda pid: self.sortie)
+        monkeypatch.setattr(r, "entendu_ailleurs", lambda pid, sortie: self.ailleurs)
+
+    def imposer(self, pid, sortie):
+        if self.refus:
+            self.refus -= 1
+            raise OSError("réglage refusé (0x80070057)")
+        self.sortie = sortie
+        self.appels.append(sortie)
+
+
+def _routeur():
+    messages = []
+    return sc._Routeur(CABLE, messages.append), messages
+
+
+def test_simulateur_envoye_des_que_windows_l_accepte(monkeypatch):
+    w, (r, messages) = Audio(monkeypatch), _routeur()
+    assert r.tour() == sc.ATTENTE_SIM_S and sc.lire_etat() is None        # pas encore lancé : rien de noté
+    w.pid = 7
+    assert [r.tour() for _ in range(3)] == [sc.ESSAI_S] * 3
+    assert sc.lire_etat()["impose"]                                       # noté avant de réussir : chaîne tuée ici
+    assert r.tour() == sc.CONTROLE_S and w.sortie == CABLE.id and len(messages) == 1
+    w.sortie = ""                                                         # réglage perdu en route
+    r.tour(), r.tour()
+    assert w.sortie == CABLE.id
+
+
+def test_simulateur_ferme_avant_tout_son_rien_a_rendre(monkeypatch):
+    w, (r, _) = Audio(monkeypatch, refus=99), _routeur()
+    w.pid = 7
+    r.tour()
+    w.pid = None
+    r.tour()
+    assert not sc.doit_rendre(sc.lire_etat())
+
+
+def test_simulateur_entendu_dans_les_enceintes_dit_et_repose_une_fois(monkeypatch):
+    w, (r, messages) = Audio(monkeypatch, refus=0), _routeur()
+    w.pid = 7
+    r.tour()
+    w.ailleurs = "Haut-parleurs"
+    r.tour(), r.tour()
+    assert w.appels == [CABLE.id, "", CABLE.id] and sum("Haut-parleurs" in m for m in messages) == 1

@@ -172,6 +172,12 @@ class Trace:
         """La voiture roule en piste (ni au stand, ni absente)."""
         return self.dist[car][k] is not None and not self.pit[car][k]
 
+    def left_s(self, car: int) -> float | None:
+        """Instant où la voiture disparaît pour ne plus revenir (abandon, retour au garage) ; None si elle est
+        encore là à la fin de la trace. Une absence suivie d'un retour (remorquage, déconnexion) ne compte pas."""
+        last = next((k for k in range(len(self.t) - 1, -1, -1) if self.dist[car][k] is not None), None)
+        return None if last is None or last == len(self.t) - 1 else self.t[last]
+
     def name(self, car: int) -> str:
         d = self.drivers.get(car, {})
         return d.get("UserName") or f"voiture {car}"

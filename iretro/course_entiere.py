@@ -17,6 +17,8 @@ Sorties, dans le dossier de la course (iRacingRetro/courses/<replay>/) :
 La capture s'arrête `marge_apres_damier_s` (config, 5 s) après mon passage sous le damier
 (`fin_de_course`), pas à la fin du replay, et plus tôt si ma voiture quitte la piste entre-temps :
 iRacing ne montre alors qu'un écran noir (à partir de 11 s après l'arrivée sur les courses du 21/12).
+Abandon : elle s'arrête quand ma voiture disparaît pour de bon (`Trace.left_s`), au lieu de filmer une
+vue fixe jusqu'au damier ; une absence suivie d'un retour (remorquage, déconnexion) ne l'arrête pas.
 
 Synchro : la 1re image est datée par des coupes de repère (iretro.synchro), des allers-retours entre
 Chase et Chase reculée faits quand ma voiture attend sur la grille (`ReperesDeGrille`). Pas avant :
@@ -232,10 +234,14 @@ def bilan_synchro(mesures: list[float], cherches: int) -> dict:
             "max_offset_s": round(max(mesures, key=abs), 3) if mesures else None}
 
 
-def fin_de_course(race: dict | None) -> float | None:
+def fin_de_course(race: dict | None, left_s: float | None = None) -> float | None:
     """SessionTime où ma course est finie : mon passage sous le damier (ou le damier s'il n'est pas
-    connu pour moi). None si les données ne disent rien : on filme alors jusqu'à la fin du replay."""
+    connu pour moi). left_s : ma voiture a disparu pour de bon à cet instant (`Trace.left_s`) ; sans
+    arrivée et avant le damier, c'est un abandon, ma course finit là. None si les données ne disent
+    rien : on filme alors jusqu'à la fin du replay."""
     race = race or {}
+    if race.get("finish_s") is None and left_s is not None:
+        return min(left_s, race["checkered_s"]) if race.get("checkered_s") is not None else left_s
     return max((x for x in (race.get("finish_s"), race.get("checkered_s")) if x is not None), default=None)
 
 
@@ -358,7 +364,7 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
                         f"(fin du replay ?), arrêt à {int(t // 60)} min {int(t % 60):02d} s de session.")
                 break                                  # fin du replay (ou simulateur perdu)
             if t is not None and rien_a_filmer(t, fin_course_s, marge_s, voiture_presente(ir, moi)):
-                say(f"Course entière : arrivée passée, arrêt à {int(t // 60)} min {int(t % 60):02d} s de session.")
+                say(f"Course entière : ma course est finie, arrêt à {int(t // 60)} min {int(t % 60):02d} s de session.")
                 break                                  # course finie : le reste du replay n'est pas filmé
             if max_s and time.time() - t0 > max_s:
                 say(f"Course entière : arrêt au bout de {max_s / 60:.0f} min (essai).")
