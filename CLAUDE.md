@@ -123,6 +123,7 @@ En attendant, chaque besoin a un seul endroit :
 | Serveur local de l'appli (données par `iretro.formats`, vidéos par morceaux) ; vue « Une course » | `server.py` (`python -m iretro.server`), `race_view.py` ; contrat `docs/api.md` |
 | Mes belles actions d'une course (choix dans `events.json`, extrait qui les montre) et ce qu'elles valent (`rank` : places gagnées côte à côte et gardées, puis temps côte à côte), pour Mes moments, Une course et La semaine | `actions.py` |
 | Page « Mes moments » : petit plus, étoiles (`favorites.json`, seul fichier que l'utilisateur écrit et que rien ne recalcule) | `moments_view.py`, `formats/favorites.py` |
+| Envoyer une belle action : extrait léger (H.264, 20 Mo au plus) mis dans le presse-papiers de Windows | `share.py`, dernier extrait dans `partage/` |
 | Saison et semaine de course d'iRacing d'une date (servies dans `season_week` ; écriture et regroupement côté appli : `app/src/lib/seasonWeek.ts`) | `season.py` ; une saison à rallonge s'y ajoute dans `LONG_SEASONS` |
 | Appli graphique : composants, design tokens, mise en forme des valeurs, types des formats | `app/` (voir « Appli graphique » plus bas) |
 | Appli installée : Python embarqué, ffmpeg, installateur, mises à jour ; version du code qui tourne | `installer/` (`build_runtime.py`), `iretro/version.py` ; conception et raisons : `docs/installation.md` |

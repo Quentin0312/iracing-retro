@@ -149,7 +149,7 @@ def save_settings(root: Path, body: dict, *, apply_schedule: Callable[[dict], No
 # et `etat/` (réglages d'origine d'iRacing et du son, sauvegardés pour être remis). On ne supprime que
 # des dossiers connus de l'outil, jamais tout le dossier racine : un réglage de dossier erroné ne peut
 # pas effacer autre chose.
-DATA_DIRS = ("courses", "videos", "semaines", "circuits", "diagnostics", "logs", "traces", "demo", "spectateur")
+DATA_DIRS = ("courses", "videos", "semaines", "circuits", "diagnostics", "logs", "traces", "demo", "spectateur", "partage")
 RESET_ANSWER = "hamilton"   # « Qui a gagné le championnat du monde de F1 2021 ? » : la blague voulue par Quentin
 
 

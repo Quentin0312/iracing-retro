@@ -25,6 +25,7 @@ elle-même. Contrat des réponses : docs/api.md.
     GET /api/weeks/<clé>      la vue « La semaine » : le bilan de la semaine et le tracé du circuit
     GET /api/moments          mes plus belles actions de toutes les courses (iretro.moments_view)
     POST /api/moments/favorite  pose ou retire l'étoile d'un moment
+    POST /api/moments/share     copie l'extrait d'un moment, prêt à coller dans Discord (iretro.share)
     GET /media/<chemin>       une vidéo, chemin relatif à iRacingRetro/
     GET /…                    l'interface (app/dist/)
 
@@ -47,7 +48,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from . import analyses_actions, analyses_view, batch_state, data_move, moments_view, race_view, settings_view, week_view
+from . import analyses_actions, analyses_view, batch_state, data_move, moments_view, race_view, settings_view, share, week_view
 from .config import REPO_DIR, ErreurConfig, config
 from .formats import INDEX, FormatError, dumps
 from .version import app_version, code_version
@@ -261,6 +262,13 @@ class Handler(BaseHTTPRequestHandler):
                         return self._error(422, str(e))
                     except OSError as e:
                         return self._error(503, f"Préférés illisibles : {e}")
+                if path == "/api/moments/share":
+                    try:
+                        return self._json(share.share(self.root, body))
+                    except LookupError:
+                        return self._error(404, "Ce moment n'existe plus : recharge la page.")
+                    except share.ShareError as e:
+                        return self._error(503, str(e))
                 if path == "/api/settings":
                     settings_view.save(self.root, body)
                     return self._json(self._settings_view())

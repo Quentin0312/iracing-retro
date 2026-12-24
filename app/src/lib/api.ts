@@ -104,7 +104,7 @@ export function useAnalyses(): { resource: Resource<AnalysesViewDoc>; reload: ()
 
 export type ActionPath =
   | `/api/analyses/${'run' | 'stop' | 'settings' | 'reset'}`
-  | '/api/moments/favorite'
+  | `/api/moments/${'favorite' | 'share'}`
   | '/api/settings'
   | `/api/settings/move${'' | '/check' | '/cancel'}`;
 
