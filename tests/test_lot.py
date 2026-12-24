@@ -15,7 +15,9 @@ from iretro.lot.journal import Double
 from iretro.lot.main import main, sans_detache
 from iretro import course_entiere as ce
 from iretro import planification as pl
-from iretro.formats import COURSE, FULL_RACE, is_filmed
+from iretro import perf
+from iretro.formats import COURSE, FULL_RACE, REFERENCE_GAP, is_filmed
+from iretro.perf import synthetique
 
 
 def etat(**replays):
@@ -794,6 +796,21 @@ def test_arret_pendant_le_rattrapage_ne_change_rien(tmp_path, monkeypatch):
     e = {"version": 1, "replays": {"a.rpy": {"statut": "fait", "etapes": {"retro": "ok", "extraction": "ok"}}}}
     steps.rattraper_extractions(e)
     assert e["replays"]["a.rpy"]["etapes"]["extraction"] == "ok"
+
+
+def test_course_deja_faite_recoit_sa_comparaison(tmp_path, monkeypatch):
+    """Une course analysée avant l'étape `comparaison` la reçoit au lot suivant, et une seule fois."""
+    monkeypatch.setattr(paths, "DATA_DIR", tmp_path / "sorties")
+    folder = paths.dossier_course("a.rpy")
+    synthetique.ecrire(folder)
+    perf.analyser_dossier(folder)
+    for step in ("extraction", "analyse", "telemetrie", "evenements"):
+        monkeypatch.setattr(steps, f"{step}_a_jour", lambda d: True)
+    e = {"etapes": {"retro": "ok", "extraction": "ok", "analyse": "ok"}}
+    steps.rattraper_une("a.rpy", e)
+    assert e["etapes"]["comparaison"] == "ok" and REFERENCE_GAP.load(folder)["lap_gap"]
+    monkeypatch.setattr(steps, "comparer", lambda nom: pytest.fail("déjà à jour"))
+    steps.rattraper_une("a.rpy", e)
 
 
 def test_capture_interrompue_ne_laisse_ni_video_ni_son_partiels(tmp_path):
