@@ -123,6 +123,14 @@
   pointer-events: none;
 }
 
+.failed {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
 .paused {
   position: absolute;
   top: 50%;
