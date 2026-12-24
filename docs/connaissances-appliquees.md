@@ -8,26 +8,55 @@ La [base de connaissances](connaissances/README.md) décrit le sim racing sans p
 
 ## Techniques de pilotage
 
-Théorie : [technique-pilotage.md](connaissances/technique-pilotage.md). Code : `iretro/telemetrie/techniques.py` ([format-telemetrie.md](format-telemetrie.md#techniques--ce-que-je-fais-moment-par-moment)).
+Théorie : [technique-pilotage.md](connaissances/technique-pilotage.md). Code : `iretro/telemetrie/` : `car.py`, `balance.py`, `techniques.py` ([format-telemetrie.md](format-telemetrie.md#techniques--ce-que-je-fais-moment-par-moment)).
 
 - Noms affichés, à employer tels quels : Freinage en ligne, Trail braking, Freinage en virage, Petit freinage, Reprise franche, Reprise hésitante, Lever de pied, Roue libre, Sous-virage, Survirage, Glisse des quatre roues, Rotation au lâcher de frein, Tête-à-queue, Blocage de roue. L'accélérateur de maintien n'a pas de nom dans l'appli.
 - Le moteur nomme sans juger, et c'est conforme à la théorie : aucune technique n'est bonne ou mauvaise hors de son virage.
-- « Plus que d'habitude » n'est pas « trop » : un défaut constant devient l'habitude.
+- « Plus que d'habitude » n'est pas « trop ». À l'inverse, au-delà de sa dérive complète un essieu glisse, même si c'est mon habitude.
 - Un conseil se donne avec son coût en temps, mesuré sur des tours propres et à l'air libre.
 - `apex_pct` du découpage est le point le plus lent du profil de vitesse, **pas** le point de corde géométrique.
-- La glisse se juge à l'essieu arrière (vitesse latérale − distance × lacet), jamais sur l'angle brut au centre de la voiture : `techniques.py` le fait.
-- Les seuils se fondent sur l'habitude du pilote au même endroit : conforme à la physique, puisqu'il n'existe pas de valeur universelle.
+- La glisse se juge essieu par essieu (vitesse latérale − distance × lacet à l'arrière, volant en plus à l'avant), jamais sur l'angle brut au centre de la voiture : `car.py` le fait.
+- Il n'existe pas de valeur universelle en degrés. Les seuils de l'équilibre se comptent donc en part de la **dérive complète** du pneu, mesurée sur la voiture, et par rapport à l'habitude du pilote.
 
-### Changer de voiture : que refaire dans l'outil
+### Changer de voiture
 
-Les références (décélération maximale, dérive et volant habituels) se mesurent sur la voiture elle-même. Les **écarts** à ces références (degrés de glisse, de contre-braquage, rapport de direction) sont des constantes réglées et vérifiées sur la seule Ray FF1600. Pour toute autre voiture, les techniques affichées sont à considérer comme non validées.
+Rien à refaire ni à régler, depuis le 24/12/2026. À chaque course, `car.py` mesure sur ma télémétrie ce qui change d'une voiture à l'autre, et la règle (`Settings`) est la même pour toutes.
 
-1. Mesurer les maxima de la voiture (freinage, latéral, à plusieurs vitesses).
-2. Vérifier si l'adhérence monte avec la vitesse : si oui, seuils par tranche de vitesse.
-3. Étalonner la dérive habituelle, le rapport de direction, la distance à l'essieu arrière et les écarts en degrés.
-4. Revoir les règles qui supposent « sans ABS » (blocage) et « embrayage inutile » (changements de rapport).
-5. Revoir air libre et pression : l'air sale compte avec de l'appui.
-6. Rejouer une course connue avant de faire confiance aux étiquettes.
+| Repère | D'où il vient |
+|---|---|
+| Centre de la voiture | poids de chaque roue, dans la feuille de réglages d'iRacing |
+| Démultiplication du volant | volant, courbe suivie et force latérale, loin de la limite |
+| Dérive complète et adhérence de chaque essieu | la force monte avec la dérive, puis plafonne |
+| Appui | l'adhérence qui monte avec la vitesse ; retenu seulement s'il explique nettement mieux les mesures |
+| Voiture faussée par un choc | son travers et son volant en ligne droite |
+| Mon ordinaire | médiane et neuvième décile de la dérive en virage |
+
+La piste : la force est rapportée à la charge du moment (bosses, creux). La dérive d'un pneu où il cesse de tenir davantage ne dépend presque pas de l'adhérence du sol : un virage sale se juge comme les autres (vérifié en simulation à 80 % d'adhérence).
+
+**Comment c'est vérifié** (`python -m tests.examen_techniques`) : des voitures simulées, dont l'état vrai des pneus est connu. Les critères ont été écrits avant les résultats : 85 % des gestes nets trouvés et 85 % d'annonces justes par geste, 70 % par voiture.
+
+| Examen | Règle du 24/12 | Règle d'avant | Verdict |
+|---|---|---|---|
+| Premier, 6 voitures jamais vues | 48 % trouvés, 93 % justes | 87 %, 93 % | raté : une voiture illisible, un gros sous-virage nommé survirage |
+| Deuxième, 6 autres | 95 %, 91 % | 92 %, 78 % | raté de peu : survirages justes à 82,5 % |
+| Troisième, 6 autres | 97 %, 95 % | 95 %, 86 % | réussi |
+
+Chaque voiture d'un examen raté passe à l'atelier : la règle suivante ne se juge que sur des voitures nouvelles. **Changer un seuil de l'équilibre demande un nouvel examen, donc de nouvelles voitures.**
+
+Sur de vraies courses : les gestes confirmés par Quentin à Oulton Park sont tous retrouvés sous le même nom ; les moments aux pédales sont identiques ; 85 % des moments d'équilibre d'avant sont retrouvés sur les deux courses, dont 71 % sous le même nom. Les autres sont surtout des sous-virages légers, où l'avant n'atteignait pas sa limite. Sur quatre courses en GR86, les repères d'une moitié de course à l'autre s'écartent de 15 % au plus, sauf deux à 18 %, et les repères d'une course donnent au moins 85 % des mêmes moments sur une autre.
+
+**Repères par genre de voiture : essayés, écartés.** Sur des courses de deux tours, les mesures de la course font 169 erreurs, celles d'une autre course avec la même voiture 182, celles du genre (monoplace, traction, appui, propulsion) 275. Seules les courses trop courtes pour être mesurées empruntent les repères d'une autre course de la même voiture (`references.py`).
+
+Limites :
+
+- La glisse des quatre roues n'est pas jugée en simulation (trop peu de cas nets). Sur les voitures à fort appui, une partie de celles annoncées sont légères : l'arrière n'y est pas à sa limite.
+- La GR86 n'a pas de gestes confirmés à l'œil. Pneus froids, usure et pluie ne sont pas séparés du reste.
+- Une voiture simulée n'est pas iRacing : une première vraie course sur une voiture à appui reste à regarder.
+- L'empattement est supposé de 2,6 m : une erreur de 10 % change d'autant la démultiplication affichée, sans changer les gestes.
+
+### Budget d'adhérence
+
+`grip.py` compare la force que la voiture encaisse à la plus grande atteinte au même endroit dans la course. Sur mes six courses avec télémétrie, 27 virages sur 33 sont d'autant plus lents que j'en utilise moins (corrélation de rang moyenne −0,42). C'est un indice, pas une note : une trajectoire trop serrée remplit aussi le budget.
 
 ## Lire un autre pilote dans le replay
 

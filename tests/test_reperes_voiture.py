@@ -1,0 +1,142 @@
+"""Repères de la voiture (car.py), équilibre jugé sur des voitures simulées (voiture_simulee.py) et budget d'adhérence.
+
+L'examen complet, à repasser quand la règle change : `python -m tests.examen_techniques atelier|premier|deuxieme|examen`.
+Ici, une course par voiture, de quoi voir une régression en quelques secondes."""
+import json
+import math
+
+import pytest
+
+from iretro import telemetrie
+from iretro.formats import DRIVING, write_json
+from iretro.telemetrie import extraction, grip, references, techniques
+from iretro.telemetrie.car import WHEELBASE_M
+from iretro.telemetrie.signals import Signals
+
+from . import examen_techniques as exam
+from . import voiture_simulee as sim
+
+CARS = {c.name: c for c in (*sim.WORKSHOP, *sim.FIRST_EXAM, *sim.SECOND_EXAM, *sim.EXAM)}
+
+
+def _judged(run):
+    s = Signals(run["channels"], run["front_weight"])
+    score = exam.judge(run, techniques.detect(s, run["length_m"], run["laps"], run["corners"]))
+    return s, [sum(x) for x in zip(*score.values())]
+
+
+@pytest.mark.parametrize("name, track", [("coupe-propulsion", "atelier-2"), ("tourisme-traction", "examen-1"),
+                                         ("sport-prototype", "examen-7"), ("vieille-monoplace", "examen-6")])
+def test_voiture_inconnue_mesuree_et_ses_gestes_reconnus(name, track):
+    car = CARS[name]
+    s, (clear, found, said, wrong) = _judged(sim.race(car, sim.TRACKS[track](), 5, 9))
+    assert s.car["steering_ratio"] == pytest.approx(car.ratio * car.wheelbase / WHEELBASE_M, rel=0.25)
+    # appui et adhérence à l'arrêt se partagent mal sur une course : c'est leur somme en virage rapide (126 km/h) qui se vérifie
+    true_aero, fast = car.downforce / car.mass / sim.G, 35.0 ** 2
+    for axle, peak, mu in zip(("front", "rear"), car.peak, car.mu):
+        assert s.car[axle]["full_deg"] == pytest.approx(peak, rel=0.4)
+        held = s.car[axle]["grip_g"] * (1 + s.car["aero_per_ms2"] * fast)
+        assert held == pytest.approx(mu * (1 + true_aero * fast), rel=0.25)
+    assert (s.car["aero_per_ms2"] > 0) == (car.downforce > 1)
+    assert clear >= 5 and found >= 0.85 * clear and wrong <= 0.2 * said
+
+
+def test_piste_glissante_a_un_seul_endroit():
+    """Un virage à 80 % de l'adhérence des autres : les gestes s'y jugent aussi bien, la dérive du pneu ne change pas."""
+    car = CARS["coupe-propulsion"]
+    _, (clear, found, said, wrong) = _judged(sim.race(car, sim.TRACKS["atelier-2"](), 5, 9, slippery=(3, 0.8)))
+    assert clear >= 5 and found >= 0.85 * clear and wrong <= 0.2 * said
+
+
+def test_voiture_faussee_par_un_choc():
+    """1,5° de travers à partir de la mi-course : relevé en ligne droite et retiré, les gestes restent les mêmes."""
+    car = CARS["monoplace-ecole"]
+    runs = [sim.race(car, sim.TRACKS["atelier-1"](), 6, 5, bent=bent) for bent in (0.0, 1.5)]
+    (plain, _), (bent, score) = (_judged(r) for r in runs)
+    assert plain.bent_deg < 0.3 and bent.bent_deg == pytest.approx(1.5, abs=0.3)
+    assert bent.car["rear"]["full_deg"] == pytest.approx(plain.car["rear"]["full_deg"], rel=0.1)
+    assert score[1] >= 0.85 * score[0]
+
+
+def test_trop_peu_de_virages_pas_d_equilibre_invente():
+    run = sim.race(CARS["coupe-propulsion"], sim.TRACKS["atelier-1"](), 1, 3)
+    short = {k: v[:900] for k, v in run["channels"].items()}
+    s = Signals(short, run["front_weight"])
+    assert s.car is None
+    kinds = {m["kind"] for m in techniques.detect(s, run["length_m"], run["laps"], run["corners"])}
+    assert not kinds & {"understeer", "oversteer", "four_wheel_drift", "spin"}
+
+
+# ---------------------------------------------------------------- course trop courte : mes autres courses
+
+def _doc(vehicle, full, source="race", version="1.4"):
+    axle = {"full_deg": full, "grip_g": 1.5, "usual": 0.4, "usual_p90": 0.6}
+    return {"format": DRIVING.name, "version": version, "race": "x", "telemetry": {}, "track_length_m": 1000.0,
+            "segmentation": {"source": "analyse.json", "corners": []}, "corners": [], "passes": [], "techniques": [], "grip": None,
+            "car": {"vehicle": vehicle, "source": source, "races": [], "bent_deg": 0.0,
+                    "measured": {"rear_axle_m": 1.4, "steering_ratio": 13.0, "aero_per_ms2": 0.0, "samples": 9000,
+                                 "front": axle, "rear": axle}}}
+
+
+def test_reperes_de_mes_autres_courses(tmp_path):
+    new, old = ({"id": 7, "version": v} for v in ("2026.12", "2026.09"))
+    docs = {"a": _doc(new, 5.0), "b": _doc(new, 6.0), "c": _doc(new, 7.0), "ancienne": _doc(old, 20.0),
+            "autre": _doc({"id": 8, "version": "2026.12"}, 30.0), "empruntee": _doc(new, 40.0, source="other races")}
+    for name, doc in docs.items():
+        (tmp_path / "courses" / name).mkdir(parents=True)
+        write_json(DRIVING.path(tmp_path / "courses" / name), doc)
+    ref, races = references.from_other_races(tmp_path, new, "c")
+    assert ref["front"]["full_deg"] == 5.5 and races == ["a", "b"]          # ni elle-même, ni l'ancienne physique
+    ref, races = references.from_other_races(tmp_path, {"id": 7, "version": "2027.03"}, "c")
+    assert set(races) == {"a", "b", "ancienne"}                              # nouvelle physique : faute de mieux
+    assert references.from_other_races(tmp_path, {"id": 9}, "c") is None
+    assert references.from_other_races(tmp_path, {}, "c") is None
+
+
+def test_poids_de_chaque_roue_dans_la_feuille_de_reglages():
+    def wheel(n):
+        return {"CornerWeight": f"{n} N", "RideHeight": "55 mm"}
+    setup = {"Chassis": {"LeftFront": wheel(1132), "RightFront": wheel(1132), "LeftRear": wheel(1365), "RightRear": wheel(1365)}}
+    assert extraction.part_avant({"CarSetup": setup}) == pytest.approx(0.4533, abs=1e-4)
+    del setup["Chassis"]["LeftRear"]
+    assert extraction.part_avant({"CarSetup": setup}) is None and extraction.part_avant({}) is None
+
+
+# ---------------------------------------------------------------- budget d'adhérence
+
+def test_budget_d_adherence():
+    """Quatre passages qui freinent puis tournent ; au troisième tour, un creux entre les deux."""
+    hz, lap_s, length = 60, 20.0, 1000.0
+    ch = {k: [] for k in ("t", "lap_pct", "lat_accel_g", "long_accel_g")}
+    for i in range(int(4 * lap_s * hz)):
+        n, x = divmod(i / hz, lap_s)
+        angle = min(1.0, max(0.0, (x - 6) / 3)) * math.pi / 2       # du freinage pur au virage pur
+        level = 0.0 if not 5 <= x <= 11 else 1.0 if n == 2 and 7 <= x <= 8 else 1.6
+        for k, v in (("t", i / hz), ("lap_pct", x / lap_s), ("lat_accel_g", level * math.sin(angle)), ("long_accel_g", -level * math.cos(angle))):
+            ch[k].append(v)
+    laps = [{"n": n + 1, "debut_s": n * lap_s, "fin_s": (n + 1) * lap_s} for n in range(4)]
+    passes = [{"id": f"V1-T{n}", "corner": "V1", "lap": n, "start_s": (n - 1) * lap_s + 2, "end_s": n * lap_s - 2, "time_s": 16.0,
+               "clean": True, "min_speed_m": 500.0, "braking": {"start_m": 260.0}} for n in range(1, 5)]
+    doc = grip.budget(ch, length, laps, passes)
+    assert max(x for x in doc["best_g"] if x) == pytest.approx(1.6, abs=0.02)
+    full, dip = passes[0]["grip"], passes[2]["grip"]
+    assert full["used_pct"] == pytest.approx(100, abs=1) and dip["used_pct"] < 95
+    assert dip["lowest_pct"] == pytest.approx(62.5, abs=2) and 350 <= dip["lowest_m"] <= 400
+    assert grip.budget({"t": ch["t"], "lap_pct": ch["lap_pct"]}, length, laps, passes) is None
+
+
+def test_fichier_d_avant_relu(tmp_path):
+    """Un pilotage.json 1.3 se lit, sans repères ni budget, et n'est plus à jour."""
+    r = telemetrie_synthetique(tmp_path)
+    doc = json.loads(DRIVING.path(r).read_text(encoding="utf-8"))
+    assert doc["version"] == DRIVING.version and "car" in doc and "grip" in doc
+    del doc["car"], doc["grip"]
+    DRIVING.path(r).write_text(json.dumps({**doc, "version": "1.3"}), encoding="utf-8")
+    assert DRIVING.load(r)["car"] is None and DRIVING.load(r)["grip"] is None and not telemetrie.a_jour(r)
+
+
+def telemetrie_synthetique(root):
+    from iretro.telemetrie import synthetique
+    r = synthetique.ecrire(root)
+    telemetrie.analyser_dossier(r["dossier"], dossier_ibt=r["ibt"].parent)
+    return r["dossier"]

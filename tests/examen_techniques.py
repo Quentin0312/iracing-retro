@@ -1,8 +1,8 @@
 """L'examen du moteur de techniques sur des voitures simulées (voiture_simulee.py) : la vérité vient de l'état vrai des pneus.
 
-    python tests/examen_techniques.py atelier           les voitures qui servent à choisir la règle commune
-    python tests/examen_techniques.py premier           celles du premier examen, passées depuis à l'atelier (deuxieme : de même)
-    python tests/examen_techniques.py examen            celles qui n'ont jamais servi à régler
+    python -m tests.examen_techniques atelier           les voitures qui servent à choisir la règle commune
+    python -m tests.examen_techniques premier           celles du premier examen, passées depuis à l'atelier (deuxieme : de même)
+    python -m tests.examen_techniques examen            celles qui n'ont jamais servi à régler
 
 Règles de comptage, fixées avant les résultats (24/12/2026) :
 - geste **net**, qui doit être trouvé : l'essieu dépasse le sommet de son pneu pendant la durée minimale du geste, d'au moins 15 % au
@@ -16,7 +16,7 @@ import sys
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 
-import voiture_simulee as sim
+from . import voiture_simulee as sim
 
 KINDS = ("understeer", "oversteer", "four_wheel_drift", "spin", "wheel_lock")
 CLEAR, PASSED, CALM = 1.15, 1.0, 0.75
@@ -94,9 +94,11 @@ def _one(job):
     if engine:
         sys.path.insert(0, engine)
     from iretro.telemetrie import techniques
-    more = {} if hasattr(techniques, "_balance") else {"front_weight": run["front_weight"]}      # l'ancien moteur ne la connaît pas
-    return car.name, judge(run, techniques.detect(run["channels"], run["length_m"], run["laps"], run["corners"], **more))
-
+    known = run["length_m"], run["laps"], run["corners"]
+    if engine:                  # le moteur d'avant le 24/12/2026 : il lisait les voies lui-même
+        return car.name, judge(run, techniques.detect(run["channels"], *known))
+    from iretro.telemetrie.signals import Signals
+    return car.name, judge(run, techniques.detect(Signals(run["channels"], run["front_weight"]), *known))
 
 def exam(cars, tracks, seeds, laps=8, faults=0.35, bent=0.0, engine=None) -> dict:
     """{voiture: {geste: [nets, trouvés, annonces, fausses]}}, toutes les courses additionnées."""

@@ -13,7 +13,9 @@ from .car import quantile
 
 @dataclass(frozen=True)
 class Settings:
-    """Seuils, réglés sur mes courses 9 et 10 d'Oulton Park (Ray FF1600, 21/12/2026)."""
+    """Seuils du moteur, les mêmes pour toutes les voitures. Pédales : réglés sur mes courses 9 et 10 d'Oulton Park (Ray FF1600,
+    21/12/2026). Équilibre : choisis le 24/12/2026 sur ces deux courses et des voitures simulées, puis jugés sur d'autres
+    (docs/connaissances-appliquees.md). En changer un demande de repasser `python -m tests.examen_techniques`."""
     smooth_s: float = 0.15              # lissage des forces (vibreurs, bosses)
     min_speed_kmh: float = 40.0         # en dessous (grille, tête-à-queue) : rien n'est nommé
     # frein
@@ -57,7 +59,7 @@ class Settings:
     rotation_min: float = 0.12          # ... et il en manque nettement au plus fort
     rotation_min_s: float = 0.40
     rotation_after_s: float = 0.30      # jusqu'à 0,3 s après la fin du frein
-    rotation_rear: tuple[float, float] = (-0.05, 1.5)       # l'arrière aide à tourner, sans partir (0 : mon ordinaire, 1 : il glisse)
+    rotation_rear: float = 1.5          # l'arrière aide à tourner, sans partir (0 : mon ordinaire, 1 : il glisse)
     lock_slip: float = 0.18             # début de blocage : roue 18 % plus lente que la voiture
     lock_full: float = 0.50             # blocage : 50 % plus lente
     lock_min_s: float = 0.10
@@ -67,7 +69,7 @@ class Settings:
     spin_after_s: float = 1.5           # atteint au plus tard 1,5 s après la fin du survirage
 
 
-def _smooth(xs: list[float], half: int) -> list[float]:
+def smooth(xs: list[float], half: int) -> list[float]:
     """Moyenne glissante sur 2 × half + 1 valeurs."""
     if half < 1:
         return list(xs)
@@ -85,10 +87,11 @@ def _smooth(xs: list[float], half: int) -> list[float]:
 class Signals:
     """Les voies en listes sans trou, les forces lissées, et mes références sur la course."""
 
-    def __init__(self, channels: dict, cfg: Settings, front_weight: float | None = None,
-                 reference: dict | None = None):
+    def __init__(self, channels: dict, front_weight: float | None = None, cfg: Settings | None = None):
+        cfg = cfg or Settings()
         self.cfg, self.t = cfg, channels["t"]
         self.n = len(self.t)
+        self.lap_pct = channels.get("lap_pct") or [None] * self.n
 
         def column(name):
             col = channels.get(name)
@@ -109,7 +112,7 @@ class Signals:
 
         def smoothed(name):
             col = column(name)
-            return None if col is None else _smooth(col, half)
+            return None if col is None else smooth(col, half)
 
         self.lat, self.lon, self.yaw = smoothed("lat_accel_g"), smoothed("long_accel_g"), smoothed("yaw_rate_deg_s")
         self.vx, self.vy = smoothed("velocity_x_ms"), smoothed("velocity_y_ms")
@@ -119,11 +122,14 @@ class Signals:
         self.wheels = {w: column(f"{w}_speed_kmh") for w in ("lf", "rf", "lr", "rr")}
         moving = [i for i in range(self.n) if self.valid[i]]
         self.max_lat = quantile([abs(self.lat[i]) for i in moving], 0.98) if self.lat and moving else None
-        braking = [-self.lon[i] for i in moving if self.brake[i] >= 0.5] if self.lon else []
-        self.max_decel = quantile(braking, 0.95) if len(braking) >= 30 else None
-        # repères de la voiture, sur cette course ou, si elle est trop courte, ceux d'une autre (`reference`)
+        # repères de la voiture ; None : la course ne suffit pas, l'équilibre n'est pas lu sans repères d'ailleurs (references.py)
         self.bent_deg = car.straighten(self)
-        self.car = car.measure(self, front_weight) or (reference if self.bent_deg is not None else None)
+        self.car = car.measure(self, front_weight)
+        # freinage rapporté à la charge : avec de l'appui, on freine bien plus fort à haute vitesse
+        aero = self.car["aero_per_ms2"] if self.car else 0.0
+        self.braking_g = [-x / (1 + aero * (v / 3.6) ** 2) for x, v in zip(self.lon, self.speed)] if self.lon else None
+        hard = [self.braking_g[i] for i in moving if self.brake[i] >= 0.5] if self.lon else []
+        self.max_braking = quantile(hard, 0.95) if len(hard) >= 30 else None
 
     def cornering(self) -> list[int]:
         """Les instants en virage : ceux où l'équilibre de la voiture se lit."""

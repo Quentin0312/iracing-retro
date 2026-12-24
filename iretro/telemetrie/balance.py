@@ -51,7 +51,7 @@ def balance(s: Signals, brakes: list[dict]) -> list[dict]:
         drift = [abs(math.degrees(math.atan2(y, x))) if math.hypot(x, y) > c.drift_min_ms else 0.0
                  for x, y in zip(s.vx, s.vy)]
     out = _locks(s, drift)
-    if not s.car:
+    if not (s.car and s.lat and s.curve and s.vy and s.max_lat):
         return out
     turning = [False] * s.n
     for i in s.cornering():
@@ -121,7 +121,7 @@ def balance(s: Signals, brakes: list[dict]) -> list[dict]:
             settled = bisect.bisect_right(s.t, s.t[b] + c.settle_s)
             more = max(over_r[a:settled])
             missing = max(needed(i) - road(i) for i in range(a, b + 1))
-            if (missing < c.rotation_min * s.car["front"]["full_deg"] or not c.rotation_rear[0] <= more <= c.rotation_rear[1]
+            if (missing < c.rotation_min * s.car["front"]["full_deg"] or more > c.rotation_rear
                     or any(counter(i) for i in range(a, settled)) or spins(a, b)):
                 continue
             rotating[a:b + 1] = [True] * (b + 1 - a)

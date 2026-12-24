@@ -11,9 +11,9 @@ Théorie et sources : https://claude.ai/artifact/Ld2sLuw6yZ2JzzH4ovvzKi
 Deux principes :
 - **Le virage réel, pas le tronçon.** Un tronçon de l'analyse contient parfois plusieurs virages (un
   gauche rapide puis une épingle). Le début du virage se lit dans la force latérale.
-- **La voiture sert de référence à elle-même.** L'adhérence maximale, la glisse habituelle de
-  l'arrière et le volant habituel pour une courbe donnée sont mesurés sur la course : pas de réglage
-  par voiture. « Sous-virage » veut donc dire « plus que d'habitude sur cette course ».
+- **La voiture se mesure elle-même.** L'adhérence maximale, la dérive où chaque essieu ne tient plus davantage et mon
+  ordinaire sont mesurés sur la course (car.py) : aucun réglage par voiture ni par circuit. Les pédales se lisent ici,
+  l'équilibre de la voiture dans balance.py.
 
 Bibliothèque standard seulement : tourne sous Windows et Linux, sans iRacing.
 """
@@ -25,7 +25,7 @@ import math
 from ..values import rounded
 from .balance import balance, moment
 from .car import quantile
-from .signals import Settings, Signals
+from .signals import Signals
 
 # types de moments, par famille (`track`) : une famille = une ligne à l'écran
 BRAKE, THROTTLE, BALANCE = "brake", "throttle", "balance"
@@ -115,9 +115,10 @@ def _brake(s: Signals) -> list[dict]:
                 if x <= ref - c.reapply:
                     falling, ref = True, x
         decel = quantile([-s.lon[i] for i in range(a, b + 1)], 0.8) if s.lon else None
+        held = quantile(s.braking_g[a:b + 1], 0.8) if s.braking_g else None
         common = {"peak_pct": rounded(100 * s.brake[peak], 1), "time_to_peak_s": rounded(s.t[peak] - s.t[a]),
                   "reapplied": reapplied, "decel_g": rounded(decel, 2),
-                  "at_limit": None if decel is None or not s.max_decel else decel >= c.limit_share * s.max_decel}
+                  "at_limit": None if held is None or not s.max_braking else held >= c.limit_share * s.max_braking}
         turn = _turn_of(s, a, b)
         if turn is None:
             light = s.brake[peak] < c.light_peak and s.t[b] - s.t[a] <= c.light_max_s
@@ -208,13 +209,11 @@ def _throttle(s: Signals, brakes: list[dict]) -> list[dict]:
 
 # ---------------------------------------------------------------- tout ensemble
 
-def detect(channels: dict, length_m: float, laps: list[dict], corners: list[dict],
-           settings: Settings | None = None, front_weight: float | None = None, reference: dict | None = None) -> list[dict]:
+def detect(s: Signals, length_m: float, laps: list[dict], corners: list[dict]) -> list[dict]:
     """Mes techniques sur la course, dans l'ordre du temps. `laps` (`n`, `debut_s`, `fin_s`) et `corners`
     (`id`, `debut_pct`, `fin_pct`) : ceux des passages. Hors d'un tour, rien n'est gardé."""
-    s = Signals(channels, settings or Settings(), front_weight, reference)
     brakes = _brake(s)
-    pct = channels.get("lap_pct") or [None] * s.n
+    pct = s.lap_pct
     out = []
     for x in brakes + _throttle(s, brakes) + balance(s, brakes):
         a, b = x["i"], x["j"]

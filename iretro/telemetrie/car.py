@@ -5,9 +5,10 @@ et jusqu'où il tient. Ce module le mesure sur mes propres tours, par la physiqu
 
 1. **Voiture droite** (`offsets`). En ligne droite, une voiture va où elle pointe. Un choc peut la fausser : elle roule
    de travers et le volant n'est plus centré. L'écart est relevé ligne droite par ligne droite et retiré.
-2. **Géométrie** (`geometry`). La feuille de réglages donne le poids de chaque roue, donc la place du centre. Loin de la limite, le travers de la voiture et l'angle du volant sont proportionnels à la courbe
-   suivie et à la force latérale. Les vitesses différentes d'un virage à l'autre séparent les deux : on lit la distance
-   du centre à l'essieu arrière et la démultiplication du volant.
+2. **Géométrie** (`geometry`). La feuille de réglages donne le poids de chaque roue, donc la place du centre. Loin de la
+   limite, le travers de la voiture et l'angle du volant sont proportionnels à la courbe suivie et à la force latérale.
+   Les vitesses différentes d'un virage à l'autre séparent les deux : on lit la démultiplication du volant et, sans
+   feuille de réglages, la distance du centre à l'essieu arrière.
 3. **Dérive de chaque essieu** (`slips`), en degrés, l'avant et l'arrière séparément.
 4. **Courbe du pneu** (`tyre`). La force d'un essieu monte avec sa dérive puis plafonne. La dérive où elle ne monte plus
    (`full_deg`) est l'unité de mesure de tous les seuils : 0,5 veut dire la même chose sur une monoplace et sur une GT.
@@ -35,7 +36,7 @@ REAR_SHARE = (0.42, 0.62)   # du centre à l'essieu arrière, en part de l'empat
 RATIO = (4, 40)             # degrés de volant pour 1° de roue : au-delà, la mesure n'a pas de sens
 CALM_SAMPLES = 6000         # assez pour la géométrie ; au-delà, seulement plus long
 AERO_STEPS = (0.0, 1e-4, 2e-4, 3e-4, 4.5e-4, 6e-4, 8e-4, 1.1e-3, 1.5e-3)       # appui : part du poids par (m/s)²
-
+AERO_SPEEDS = 2.0           # l'appui se lit en comparant des virages lents et rapides : v² deux fois plus grand au moins
 AERO_GAIN = 0.75            # de l'appui seulement s'il réduit l'écart d'un quart : sans appui, il varie de ± 15 % d'une course à l'autre
 
 
@@ -241,9 +242,9 @@ def straighten(s) -> float | None:
 
 
 def measure(s, front_weight: float | None = None) -> dict | None:
-    """Les repères de la voiture sur ces voies, déjà redressées. `front_weight` : part du poids sur l'avant, quand la feuille de
-    réglages la donne ; elle place le centre de la voiture, que la télémétrie seule situe mal. None si elles ne suffisent pas (moins de 10 s de virage,
-    voie absente, volant ou pneu illisible)."""
+    """Les repères de la voiture sur ces voies, déjà redressées. None si elles ne suffisent pas (moins de 10 s de virage,
+    voie absente, volant ou pneu illisible). `front_weight` : part du poids sur l'avant, quand la feuille de réglages la
+    donne ; elle place le centre de la voiture, que la télémétrie seule situe mal."""
     if not (s.lat and s.lon and s.yaw and s.steer and s.vx and s.vy and s.max_lat):
         return None
     idx = [i for i in range(s.n) if s.valid[i] and s.steer_known[i] and s.vx[i] > 5 and abs(s.lat[i]) > 0.05 * s.max_lat]
@@ -255,8 +256,10 @@ def measure(s, front_weight: float | None = None) -> dict | None:
         return None
     # le pneu ne travaille qu'en large : ni freinage, ni forte accélération, ni voiture délestée
     pure = [i for i in held if abs(s.lon[i]) < 0.25 * s.max_lat and s.load[i] > 0.6][::2]
+    speeds = [s.vx[i] ** 2 for i in pure if abs(s.lat[i]) > 0.5 * s.max_lat]
+    varied = len(speeds) >= MIN_SAMPLES // 6 and quantile(speeds, 0.9) >= AERO_SPEEDS * quantile(speeds, 0.1)
     best = plain = None
-    for aero in AERO_STEPS:
+    for aero in AERO_STEPS if varied else AERO_STEPS[:1]:
         shape = geometry(s, calm, aero)
         if not shape or not RATIO[0] <= shape[1] <= RATIO[1]:
             continue

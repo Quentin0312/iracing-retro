@@ -8,7 +8,7 @@
 export interface PilotageDoc {
   format: 'iretro.pilotage';
   /**
-   * « majeur.mineur » ; version courante 1.3, toute 1.x se lit
+   * « majeur.mineur » ; version courante 1.4, toute 1.x se lit
    */
   version: string | number;
   race: string;
@@ -112,6 +112,24 @@ export interface PilotageDoc {
     coast_s?: number | null;
     min_gear?: number | null;
     max_steering_deg?: number | null;
+    /**
+     * Budget d'adhérence du passage, du début du freinage au point le plus lent (depuis 1.4) ; absent si le passage n'est pas propre ou si la référence manque
+     */
+    grip?: {
+      /**
+       * Part moyenne de la plus grande force que j'ai atteinte au même endroit dans la course
+       */
+      used_pct: number;
+      /**
+       * Le creux : la plus petite part
+       */
+      lowest_pct: number;
+      /**
+       * Où est le creux, en mètres depuis la ligne
+       */
+      lowest_m: number;
+      [k: string]: unknown | undefined;
+    };
     videos?: {
       source: string;
       id?: string | null;
@@ -122,6 +140,95 @@ export interface PilotageDoc {
     }[];
     [k: string]: unknown | undefined;
   }[];
+  /**
+   * Référence du budget d'adhérence (depuis 1.4) ; null sans les voies ou sous trois passages propres au même endroit
+   */
+  grip?: {
+    step_m: number;
+    /**
+     * Plus grande force (freinage et virage réunis, en g) atteinte à chaque pas depuis la ligne ; null : pas de référence
+     */
+    best_g: (number | null)[];
+    [k: string]: unknown | undefined;
+  } | null;
+  /**
+   * Repères de la voiture dont sort l'équilibre (depuis 1.4) ; null : course trop courte et voiture inconnue, l'équilibre n'est pas jugé
+   */
+  car?: {
+    /**
+     * Comme dans telemetrie.json.gz
+     */
+    vehicle: {
+      [k: string]: unknown | undefined;
+    };
+    /**
+     * Mesurés sur cette course, ou repris de mes autres courses avec la voiture (`races`)
+     */
+    source: 'race' | 'other races';
+    races: string[];
+    /**
+     * Plus grand travers relevé en ligne droite : voiture faussée par un choc
+     */
+    bent_deg?: number | null;
+    measured: {
+      /**
+       * Du centre de la voiture à l'essieu arrière, empattement supposé de 2,6 m
+       */
+      rear_axle_m: number;
+      /**
+       * Degrés de volant pour 1° de roue, même hypothèse
+       */
+      steering_ratio: number;
+      /**
+       * Appui, en part du poids par (m/s)²
+       */
+      aero_per_ms2: number;
+      /**
+       * Mesures en virage dont ils sortent
+       */
+      samples?: number;
+      front: {
+        /**
+         * Dérive complète, en degrés : au-delà, le pneu ne tient pas davantage
+         */
+        full_deg: number;
+        /**
+         * Adhérence maximale, en g pour 1 g de charge
+         */
+        grip_g: number;
+        /**
+         * Mon ordinaire en virage : dérive médiane, en part de la dérive complète
+         */
+        usual: number;
+        /**
+         * Neuvième décile de la même ; au-dessus de 1, je dépasse souvent ce que le pneu peut donner
+         */
+        usual_p90: number;
+        [k: string]: unknown | undefined;
+      };
+      rear: {
+        /**
+         * Dérive complète, en degrés : au-delà, le pneu ne tient pas davantage
+         */
+        full_deg: number;
+        /**
+         * Adhérence maximale, en g pour 1 g de charge
+         */
+        grip_g: number;
+        /**
+         * Mon ordinaire en virage : dérive médiane, en part de la dérive complète
+         */
+        usual: number;
+        /**
+         * Neuvième décile de la même ; au-dessus de 1, je dépasse souvent ce que le pneu peut donner
+         */
+        usual_p90: number;
+        [k: string]: unknown | undefined;
+      };
+      [k: string]: unknown | undefined;
+    };
+    [k: string]: unknown | undefined;
+  } | null;
   /**
    * Mes techniques détectées, dans l'ordre du temps (depuis 1.1). null : fichier plus ancien, pas encore détectées
    */

@@ -9,10 +9,14 @@ import pytest
 from iretro import telemetrie
 from iretro.formats import DRIVING, TELEMETRY
 from iretro.telemetrie import extraction, synthetique, techniques
+from iretro.telemetrie.car import WHEELBASE_M
+from iretro.telemetrie.signals import Signals
 
 HZ, TOUR_S, LONGUEUR = 60, 20.0, 1000.0
 TOURS = 6
 VIRAGES = [{"id": "V1", "debut_pct": 0.0, "fin_pct": 1.0}]
+# la voiture dessinée : poids sur l'avant, démultiplication du volant, dérive complète et adhérence de ses pneus
+AVANT, VOLANT, COMPLETE_DEG, ADHERENCE_G = 0.53, 14.0, 8.0, 2.0
 
 
 def _ligne(points, x):
@@ -37,8 +41,8 @@ PROPRE = {
 
 def _voies(**change):
     """Tours identiques, sauf le tour 4 où les points de `change` remplacent ceux du passage propre.
-    La voiture suit exactement sa trajectoire (ni sous-virage ni survirage) : volant et rotation en
-    découlent ; `steer`, `slip` (degrés) et `lf` (part de la vitesse) s'y ajoutent ou la remplacent."""
+    Les deux essieux glissent comme il faut pour la force du moment : volant et rotation en découlent ; `steer` (degrés
+    de volant), `slip` (degrés de glisse en plus pour toute la voiture) et `lf` (part de la vitesse) s'y ajoutent."""
     ch = {k: [] for k in ("t", "lap_pct", "speed_kmh", "throttle", "brake", "steering_deg", "track_surface",
                           "lat_accel_g", "long_accel_g", "yaw_rate_deg_s", "velocity_x_ms", "velocity_y_ms",
                           "lf_speed_kmh", "rf_speed_kmh", "lr_speed_kmh", "rr_speed_kmh")}
@@ -49,7 +53,9 @@ def _voies(**change):
         v = {k: _ligne(p, x) for k, p in pts.items()}
         ms = v["speed_kmh"] / 3.6
         yaw = v["lat_accel_g"] * 9.81 / ms
-        slip = 4.0 * v["lat_accel_g"] / 1.8 + v.get("slip", 0.0)      # glisse de l'arrière, vers l'extérieur
+        # glisse vers l'extérieur : le pneu en demande de plus en plus à l'approche de son maximum
+        used = COMPLETE_DEG * (1 - (1 - min(1.0, abs(v["lat_accel_g"]) / ADHERENCE_G)) ** (1 / 3))
+        slip = math.copysign(used, v["lat_accel_g"]) + v.get("slip", 0.0)
         ch["t"].append(t)
         ch["lap_pct"].append(x / TOUR_S)
         ch["track_surface"].append(3)
@@ -57,8 +63,8 @@ def _voies(**change):
             ch[k].append(v[k])
         ch["yaw_rate_deg_s"].append(math.degrees(yaw))
         ch["velocity_x_ms"].append(ms)
-        ch["velocity_y_ms"].append(-ms * math.tan(math.radians(slip)) + techniques.Settings().cg_to_rear_m * yaw)
-        ch["steering_deg"].append(math.degrees(yaw / ms) * 25 + v.get("steer", 0.0))
+        ch["velocity_y_ms"].append(-ms * math.tan(math.radians(slip)) + AVANT * WHEELBASE_M * yaw)
+        ch["steering_deg"].append(math.degrees(yaw / ms) * WHEELBASE_M * VOLANT + v.get("steer", 0.0))
         for w in ("lf", "rf", "lr", "rr"):
             ch[f"{w}_speed_kmh"].append(v["speed_kmh"] * (v.get(w, 1.0)))
     return ch
@@ -66,7 +72,7 @@ def _voies(**change):
 
 def _detecter(ch):
     tours = [{"n": n + 1, "debut_s": n * TOUR_S, "fin_s": (n + 1) * TOUR_S} for n in range(TOURS)]
-    return techniques.detect(ch, LONGUEUR, tours, VIRAGES)
+    return techniques.detect(Signals(ch, AVANT), LONGUEUR, tours, VIRAGES)
 
 
 def _tour(moments, n=4, track=None):
@@ -157,7 +163,9 @@ def test_frein_effleure_pendant_la_reprise():
     ({"steer": [(8, 0), (8.2, 40), (9, 40), (9.2, 0)]}, ["understeer"]),
     ({"steer": [(8, 0), (8.2, 5), (9, 5), (9.2, 0)]}, []),
     ({"slip": [(8, 0), (8.2, 5), (8.6, 5), (8.8, 0)]}, ["oversteer"]),
-    ({"steer": [(8, 0), (8.2, -90), (9, -90), (9.2, 0)]}, ["oversteer"]),                    # contre-braquage
+    ({"slip": [(8, 0), (8.2, 1.2), (9, 1.2), (9.2, 0)], "steer": [(8, 0), (8.2, -90), (9, -90), (9.2, 0)]},
+     ["oversteer"]),                                                                         # contre-braquage
+    ({"steer": [(8, 0), (8.2, -90), (9, -90), (9.2, 0)]}, []),                               # l'arrière ne bouge pas
     ({"slip": [(8, 0), (8.6, 30), (9.4, 80)]}, ["spin"]),
     ({"slip": [(7.9, 0), (8.2, 5), (9.4, 5), (9.7, 0)]}, ["four_wheel_drift"]),              # tout glisse, volant dans le virage
     ({"slip": [(7.9, 0), (8.2, 5), (9.4, 5), (9.7, 0)], "steer": [(7.9, 0), (8.2, 30), (9.4, 30), (9.7, 0)]},
@@ -179,16 +187,16 @@ def test_equilibre(change, attendu):
 
 
 @pytest.mark.parametrize("change, attendu", [
-    # l'arrière aide (2,5 à 3,5° de plus) et le volant reste presque droit pendant que le frein se relâche
-    ({"slip": [(6.7, 0), (7.0, 3), (7.6, 3), (7.8, 0)], "steer": [(6.8, 0), (7.0, -6), (7.3, -12), (7.6, -23), (7.8, 0)]},
+    # l'arrière aide (0,6° de plus) et le volant reste presque droit pendant que le frein se relâche
+    ({"slip": [(6.7, 0), (7.0, .6), (7.6, .6), (7.8, 0)], "steer": [(6.8, 0), (7.0, -14), (7.3, -24), (7.6, -34), (7.8, 0)]},
      ["brake_release_rotation"]),
     # même geste, puis rattrapé au contre-braquage
     ({"slip": [(6.7, 0), (7.0, 3), (7.6, 3), (7.8, 0)],
-      "steer": [(6.8, 0), (7.0, -6), (7.3, -12), (7.6, -23), (7.65, -110), (8.0, -110), (8.05, 0)]}, ["oversteer"]),
-    # peu de volant, mais l'arrière ne glisse pas plus
-    ({"slip": [(6.7, 0), (7.0, -3), (7.6, -3), (7.8, 0)], "steer": [(6.8, 0), (7.0, -6), (7.3, -12), (7.6, -23), (7.8, 0)]}, []),
+      "steer": [(6.8, 0), (7.0, -14), (7.3, -24), (7.6, -34), (7.65, -110), (8.0, -110), (8.05, 0)]}, ["oversteer"]),
+    # peu de volant, mais l'arrière part pour de bon
+    ({"slip": [(6.7, 0), (7.0, 3), (7.6, 4), (7.8, 0)], "steer": [(6.8, 0), (7.0, -14), (7.3, -24), (7.6, -34), (7.8, 0)]}, ["oversteer"]),
     # le même mouvement bien après le frein
-    ({"slip": [(8.3, 0), (8.4, 1), (9.0, 1), (9.1, 0)], "steer": [(8.3, 0), (8.4, -40), (9.0, -40), (9.1, 0)]}, []),
+    ({"slip": [(8.3, 0), (8.4, .2), (9.0, .2), (9.1, 0)], "steer": [(8.3, 0), (8.4, -40), (9.0, -40), (9.1, 0)]}, []),
 ])
 def test_rotation_au_lacher_de_frein(change, attendu):
     moments = _detecter(_voies(**change))
@@ -206,8 +214,8 @@ def test_glisse_rattrapee_au_volant_juste_apres():
 
 def test_frein_relache_un_instant_une_seule_rotation_a_la_fois():
     ch = _voies(brake=[(5.0, 0), (5.3, .9), (6.4, .85), (7.0, 0), (7.15, 0), (7.2, .5), (7.7, 0)],
-                slip=[(6.4, 0), (6.6, 3), (7.8, 3), (8.0, 0)],
-                steer=[(6.5, 0), (6.7, -3), (7.0, -7), (7.3, -13), (7.6, -24), (7.8, -28), (8.0, 0)])
+                slip=[(6.4, 0), (6.6, 1), (7.8, 1), (8.0, 0)],
+                steer=[(6.5, 0), (6.7, -8), (7.0, -15), (7.3, -25), (7.6, -36), (7.8, -41), (8.0, 0)])
     found = [m for m in _tour(_detecter(ch)) if m["kind"] == "brake_release_rotation"]
     assert found
     assert all(a["end_s"] <= b["start_s"] for a, b in zip(found, found[1:]))

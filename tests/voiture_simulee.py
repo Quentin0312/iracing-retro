@@ -161,9 +161,11 @@ def _speeds(car: Car, track: Track, share: float) -> list[float]:
 FAULTS = ("fast", "power", "lift", "flick", "lock", "spin", "slide")
 
 
-def race(car: Car, track: Track, laps: int, seed: int, faults: float = 0.35, bent: float = 0.0) -> dict:
+def race(car: Car, track: Track, laps: int, seed: int, faults: float = 0.35, bent: float = 0.0,
+         slippery: tuple[int, float] | None = None) -> dict:
     """Une course. `faults` : part des virages où le pilote force. `bent` : degrés de travers en ligne droite à
-    partir de la mi-course (voiture faussée par un choc). Rend {channels, truth, laps, corners, length_m, front_weight}."""
+    partir de la mi-course (voiture faussée par un choc). `slippery` :
+    (virage, adhérence restante), une piste sale à un seul endroit. Rend {channels, truth, laps, corners, length_m, front_weight}."""
     rnd = random.Random(seed)
     m, L = car.mass, car.wheelbase
     a, b = L * (1 - car.front), L * car.front
@@ -239,7 +241,8 @@ def race(car: Car, track: Track, laps: int, seed: int, faults: float = 0.35, ben
         fz_r = max(0.12 * weight, min(0.88 * weight, weight * (1 - car.front) + m * ax * car.cg_h / L))
         fz = (weight - fz_r, fz_r)
         static = (m * G * car.front, m * G * (1 - car.front))
-        cap = [car.mu[j] * fz[j] * (1 - 0.10 * (fz[j] / static[j] - 1)) for j in (0, 1)]
+        dirt = slippery[1] if slippery and inside and c == slippery[0] else 1.0
+        cap = [dirt * car.mu[j] * fz[j] * (1 - 0.10 * (fz[j] / static[j] - 1)) for j in (0, 1)]
         # --- en long
         tract = thr * min(car.power / max(vx, 12.0), m * G * 0.75)
         braking = brk * 1.25 * (car.mu[0] * m * G + car.mu[0] * car.downforce * vx * vx * .8)
