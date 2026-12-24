@@ -52,7 +52,7 @@ def _ask_storage(folder: Path) -> int:
         return 1
     path = write_json(folder / STORAGE, doc)
     path.chmod(0o600)
-    print("Stockage réglé et essayé.")
+    print("Stockage réglé et essayé. Il sert après : systemctl restart iretro-web")
     return 0
 
 

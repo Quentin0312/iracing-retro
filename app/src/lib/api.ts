@@ -162,8 +162,8 @@ export function useSettings(): { resource: Resource<SettingsViewDoc>; reload: ()
   return { resource, reload: () => setToken((value) => value + 1) };
 }
 
-/** Le délai réglé avant l'événement cliqué (page Réglages) ; `undefined` tant qu'il n'est pas lu. */
+/** Le délai réglé avant l'événement cliqué (page Réglages) ; `undefined` tant qu'il n'est pas lu, et sur la page web privée. */
 export function useVideoLead(): number | undefined {
-  const resource = useResource<SettingsViewDoc>('/api/settings');
+  const resource = useResource<SettingsViewDoc>(isRemote ? null : '/api/settings');
   return resource.status === 'ready' ? resource.data.values.video_lead_s : undefined;
 }
