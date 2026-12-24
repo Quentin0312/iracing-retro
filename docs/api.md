@@ -112,9 +112,9 @@ le déplacement sur le même disque y est refusé avec un message clair, rien ne
 
 Calculée par `iretro/week_view.py` : le bilan de la semaine (`week`, au format de `semaine.json`,
 [format-semaine.md](format-semaine.md)) et le tracé du circuit (`map.points`, comme `map` de la vue
-d'une course ; `null` sans tracé), et la météo de chaque course (`weather`, par identifiant, comme dans la vue d'une course). Si `semaine.json` manque ou n'est plus à jour (une course de plus,
+d'une course ; `null` sans tracé), et la météo de chaque course (`weather`, par identifiant, comme dans la vue d'une course), et mes places dans chaque course (`places` : au rythme et à l'arrivée, `iretro/pace.py`). Si `semaine.json` manque ou n'est plus à jour (une course de plus,
 une nouvelle analyse), le bilan est recalculé en mémoire : le serveur n'écrit rien. Schéma :
-[week-view.schema.json](schemas/week-view.schema.json), version **1.2** (1.1 : `weather` ; 1.2 : version commune avec la liste des semaines). Les vidéos citées par le
+[week-view.schema.json](schemas/week-view.schema.json), version **1.3** (1.1 : `weather` ; 1.2 : version commune avec la liste des semaines ; 1.3 : `places`). Les vidéos citées par le
 bilan (`videos`, `video`) se lisent par `/media/<fichier>` à partir de `debut_video_s`.
 
 ## Vue « Mes moments » (`iretro.moments-view`)

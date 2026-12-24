@@ -31,6 +31,7 @@ import {
   PeriodSelect,
   PlacesText,
   PositionChange,
+  PlaceGapChart,
   PositionChart,
   ProgressBar,
   RaceCard,
@@ -300,6 +301,17 @@ export function Catalogue() {
         <Grid columns={2}>
           <Card title="Ma position, tour par tour" level={3}>
             <PositionChart title="Ma position, tour par tour" points={positions} currentLap={7} />
+          </Card>
+          <Card title="Ma place, course par course" level={3}>
+            <PlaceGapChart
+              title="Ma place, course par course"
+              races={[
+                { x: 1, finish: 8, pace: 17 },
+                { x: 2, finish: 5, pace: 5 },
+                { x: 3, finish: 14, pace: 4 },
+                { x: 4, finish: 12, pace: null },
+              ]}
+            />
           </Card>
           <Card
             title="Chronos et places"

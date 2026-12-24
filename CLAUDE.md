@@ -110,6 +110,7 @@ En attendant, chaque besoin a un seul endroit :
 | Formats de données : noms de fichiers, versions, lecture, écriture, montée de version, « ce fichier est-il à jour ? » | `formats/` (`COURSE.load`, `ANALYSE.read`, `MOMENTS.write`, `EVENTS.up_to_date`…) ; arrondi commun : `values.py` ; vue d'ensemble `docs/formats.md` |
 | Extraction des données durables d'une course (`course.json`, positions, circuit) | `course_data/` (`extraire` ; un module par sujet : tours, moments, index…) ; relecture par `formats/` |
 | Verdict d'iRacing tour par tour (incidents, sorties de piste : source de vérité du « tour propre ») | `iracing_laps.py` → `iracing_laps.json` ; à défaut, meilleur tour d'iRacing puis relevé du replay (`course_data/laps.py`, `laps_of`) |
+| Ma place au rythme (tour médian face à ma classe) et à l'arrivée, course par course | `pace.py` (`places`), servi dans La semaine |
 | Analyse de performance, bilan de la semaine | `perf/`, `semaine/` |
 | Vrais noms des virages (par circuit et tracé ; « Vn » quand un nom manque) | `corner_names.py` (`name_at`), données `data/corner_names.json` |
 | Moi face à un pilote de ma course environ 1 s plus rapide (choix de la référence, écart mètre par mètre, entrée et sortie de chaque virage, freinage et vitesses des deux) | `reference.py` → `reference_gap.json` |
@@ -204,7 +205,7 @@ l'exemple à suivre, et le catalogue (`#/catalogue`) montre chaque composant.
 | Cadre, barre de navigation en haut, en-tête de page, groupe de cartes (qui se plie : `fold`), grille (`wideFirst` : plus de place à la carte du circuit sur un écran étroit) | `AppShell`, `PageHeader`, `Section`, `Grid`, `Stack` (`fill` : mêmes hauteurs que la carte d'à côté), `Inline` |
 | Bloc avec titre | `Card` (titre obligatoire, `info` pour l'icône i, `level={3}` dans une `Section`) |
 | Chiffre clé, écart de temps | `Stat`, `GapText`, `PositionChange` |
-| Graphique | `Chart`, le seul composant graphique en courbe (légende des signes posés sur les courbes : `signs`, sur la ligne de celle des tracés) ; `PositionChart` pour une place en course (P1 en haut) |
+| Graphique | `Chart`, le seul composant graphique en courbe (légende des signes posés sur les courbes : `signs`, sur la ligne de celle des tracés) ; `PositionChart` pour une place en course (P1 en haut), `PlaceGapChart` pour deux places par course |
 | Lecteur vidéo, le même partout : `VideoPlayer` (image, barre de lecture, commandes, bouton « Moments forts » qui n'éclaire que les passages lus, menu d'affichage), dans une fenêtre avec `VideoDialog`. Ce qui se pose sur l'image est un calque donné par la page (`layers` : `corner`, `side` ou `bottom`), avec sa case dans le menu et son choix retenu ; il suit la vidéo par `usePlayer` et `usePlayerTime`, jamais par un état de la page | `src/components/player/` ; exemples de calques : `src/pages/race/RacePlayer.tsx` (`RaceTower`, `TrackMap`, `MomentsLayer`), `WeekPage.tsx` (carte, passages) |
 | De la vue d'une course à ce que montre son lecteur (vidéo, tours, moments forts, mes moments, ma place) | `src/lib/racePlayer.ts` ; mise en place du calque Mes moments : `src/lib/player/momentsBand.ts` |
 | Forme d'un moment, carte du circuit (dans une carte, ou `overlay` sur la vidéo ; un virage sans `value` n'y est qu'un numéro), légende (seulement ce que la carte montre) | `MomentShape`, `TrackMap`, `Legend` |

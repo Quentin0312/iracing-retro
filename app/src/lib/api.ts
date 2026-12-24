@@ -127,6 +127,8 @@ export interface WeekView {
   format: WeekViewDoc['format'];
   version: string;
   weather: WeekViewDoc['weather'];
+  /** Mes places dans chaque course, au rythme et à l'arrivée ; absentes des vues d'avant la 1.3. */
+  places?: WeekViewDoc['places'];
   key: string;
   week: SemaineDoc;
   /** Le tracé du circuit, ou `null` s'il n'a pas pu être reconstitué. */
