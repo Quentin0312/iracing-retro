@@ -2,15 +2,18 @@ import path from 'node:path';
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 /**
- * Toutes les polices embarquées, chargées avant une capture ou une mesure : Inter est découpée par plages de
- * caractères, chargées à la demande ; sans cela un texte était tantôt dans la police de secours, tantôt dans la
- * bonne, d'un passage à l'autre. À attendre aussi avant de mesurer un texte : la police de secours est plus large, et
- * un écart de la carte paraissait toucher un repère (« La semaine », un passage sur quelques-uns en CI).
+ * La page dans son état final, avant une capture ou une mesure :
+ * - toutes les polices embarquées sont chargées : Inter est découpée par plages de caractères, chargées à la demande.
+ *   La police de secours est plus large : un écart de la carte paraissait toucher un repère (« La semaine ») ;
+ * - la carte et les graphiques se sont redessinés à leur vraie largeur (ResizeObserver) : mesurée trop étroite à
+ *   l'ouverture, la carte avait un instant des traits de virage qui coupent la piste.
  */
 export async function loadFonts(page: Page): Promise<void> {
   await page.evaluate(async () => {
     await Promise.all([...document.fonts].map((face) => face.load().catch(() => face)));
     await document.fonts.ready;
+    // Une image pour la mesure, une pour le nouveau dessin, puis la main rendue à React s'il finit après elle.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 0))));
   });
 }
 
