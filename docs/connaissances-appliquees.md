@@ -33,7 +33,7 @@ Rien à refaire ni à régler, depuis le 24/12/2026. À chaque course, `car.py` 
 
 La piste : la force est rapportée à la charge du moment (bosses, creux). La dérive d'un pneu où il cesse de tenir davantage ne dépend presque pas de l'adhérence du sol : un virage sale se juge comme les autres (vérifié en simulation à 80 % d'adhérence).
 
-**Comment c'est vérifié** (`python -m tests.examen_techniques`) : des voitures simulées, dont l'état vrai des pneus est connu. Les critères ont été écrits avant les résultats : 85 % des gestes nets trouvés et 85 % d'annonces justes par geste, 70 % par voiture.
+**Comment c'est vérifié** (`python -m tests.examen_techniques`) : des voitures simulées, dont l'état vrai des pneus est connu. Les critères ont été écrits avant les résultats : 85 % des gestes nets trouvés et 85 % d'annonces justes par geste, 70 % par voiture. Un geste est net quand le pneu dépasse d'au moins 15 % sa limite ; une annonce est fausse quand il en reste sous 75 % (seuil descendu de 90 % avant le premier examen : les glisses confirmées à l'œil sur la Ray sont vers 65 à 70 %).
 
 | Examen | Règle du 24/12 | Règle d'avant | Verdict |
 |---|---|---|---|
@@ -45,7 +45,7 @@ Relus après la relecture du code (repère refusé quand la limite n'a pas été
 
 Chaque voiture d'un examen raté passe à l'atelier : la règle suivante ne se juge que sur des voitures nouvelles. **Changer un seuil de l'équilibre demande un nouvel examen, donc de nouvelles voitures.**
 
-Sur de vraies courses : les gestes confirmés par Quentin à Oulton Park sont tous retrouvés sous le même nom ; les moments aux pédales sont identiques ; 85 % des moments d'équilibre d'avant sont retrouvés sur les deux courses, dont 72 % sous le même nom. Les autres sont surtout des sous-virages légers, où l'avant n'atteignait pas sa limite. Sur quatre courses en GR86, les repères d'une moitié de course à l'autre s'écartent de 15 % au plus, sauf deux à 18 %, et les repères d'une course donnent au moins 85 % des mêmes moments sur une autre.
+Sur de vraies courses : les gestes confirmés par Quentin à Oulton Park sont tous retrouvés sous le même nom ; les moments aux pédales sont identiques ; 85 % des moments d'équilibre d'avant sont retrouvés sur les deux courses, dont 72 % sous le même nom. Les autres sont surtout des sous-virages légers, où l'avant n'atteignait pas sa limite. Sur quatre courses en GR86, 71 à 95 % des moments d'équilibre d'avant sont retrouvés ; les repères d'une moitié de course à l'autre s'écartent de 15 % au plus, sauf deux à 18 % (critère manqué de peu : 15 % partout), et les repères d'une course donnent au moins 85 % des mêmes moments sur une autre.
 
 **Repères par genre de voiture : essayés, écartés.** Sur des courses de deux tours, les mesures de la course font 169 erreurs, celles d'une autre course avec la même voiture 182, celles du genre (monoplace, traction, appui, propulsion) 275. Seules les courses trop courtes pour être mesurées empruntent les repères d'une autre course de la même voiture (`references.py`).
 
