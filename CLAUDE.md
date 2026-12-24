@@ -268,7 +268,9 @@ Règles, vérifiées par la CI quand c'est possible :
   Sur une PR déjà ouverte : l'étiquette `maj-captures` fait la même chose, mais GitHub ne compte pour la fusion
   que les tests d'un commit poussé ensuite. À côté de chaque image, un fichier
   `.txt` liste les textes visibles : son diff montre chaque mot ajouté à l'écran, c'est là que s'applique la règle
-  n° 1, mot par mot, avant de montrer l'écran. Les contrôles de `layoutProblems`
+  n° 1, mot par mot, avant de montrer l'écran. Une vidéo, un dessin ou un texte écrasé dans un cadre de taille nulle
+  pendant la capture la fait échouer, même à la régénération (`watchEmptyFrames`) : une image vide ne devient jamais
+  une référence. Les contrôles de `layoutProblems`
   (`tests/visual/layout.ts` : débordement, texte de moins de 11 px, libellé coupé ou sur deux lignes, graduations
   qui se chevauchent, trait d'un virage qui coupe la piste, caractère absent des polices, valeur écrite dans une phrase) s'appliquent à chaque nouvelle
   page, aux deux tailles d'écran.
