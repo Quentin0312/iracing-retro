@@ -51,6 +51,12 @@ def test_tous_les_types_d_action_ont_un_titre(root):
     assert [m["titre"] for m in plan["moments"]] == ["Départ", "Dépassement", "Bataille", "Incident évité", "Arrivée serrée"]
 
 
+def test_une_trace_illisible_ne_prive_que_de_ses_donnees(root):
+    (root / "courses" / "b" / "trace.jsonl.gz").write_bytes(b"coupee")
+    plan, warnings = plan_semaine.build({"montage": {"moments": [_moment("b", "battle", 300.0)]}}, root)
+    assert len(plan["moments"]) == 1 and "donnees" not in plan["moments"][0] and "illisible" in warnings[0]
+
+
 def test_semaine_inconnue(root, capsys):
     assert plan_semaine.main(["1-1_1-1", "--racine", str(root)]) == 1
     assert "Semaine inconnue" in capsys.readouterr().err
@@ -72,3 +78,29 @@ def test_un_montage_rate_garde_la_video_d_avant(tmp_path, monkeypatch):
         rendu.monter(tmp_path / "plan.json", tmp_path / "out.mp4", encodeur="x264")
     assert (tmp_path / "out.mp4").read_bytes() == b"avant"
     assert sorted(p.name for p in tmp_path.iterdir()) == ["a.mp4", "out.mp4", "plan.json"]
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg absent")
+def test_un_passage_trop_court_ou_petit_ne_gache_pas_la_video(tmp_path, capsys):
+    from iretro.montage_demo import _clip
+    for name, size in (("petit", "160x90"), ("grand", "320x180")):
+        _clip(shutil.which("ffmpeg"), tmp_path / f"{name}.mp4", 1.0, size, False, "A")
+    moments = [{"clip": "petit.mp4"}, {"clip": "grand.mp4"},
+               {"clip": "grand.mp4", "clip_debut_session_s": 0, "debut_s": 50, "fin_s": 60}]
+    (tmp_path / "plan.json").write_text(json.dumps({"moments": moments}), encoding="utf-8")
+    result = montage.monter(tmp_path / "plan.json", tmp_path / "out.mp4", encodeur="x264", fondu=0)
+    out = capsys.readouterr().out
+    assert len(result["chapitres"]) == 2 and "moment 3" in out and "320x180" in out
+
+
+def test_la_video_d_avant_ouverte_ailleurs(tmp_path, monkeypatch):
+    from iretro.montage import rendu
+    done, target = tmp_path / "finie.mp4", tmp_path / "out.mp4"
+    done.write_bytes(b"nouvelle")
+
+    def replace(src, dst):
+        if Path(dst) == target:
+            raise PermissionError("ouvert")
+        Path(src).replace(dst)
+    monkeypatch.setattr(rendu, "replace_file", replace)
+    assert rendu._mettre_en_place(done, target).read_bytes() == b"nouvelle"

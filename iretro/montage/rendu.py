@@ -123,15 +123,45 @@ def assembler(o: Outils, segments: list[tuple[Path, float]], titres: list[str], 
     return debuts
 
 
+def _montrables(o: Outils, moments: list[Moment]) -> tuple[list[Moment], tuple[int, int]]:
+    """Les moments que leur clip montre vraiment, et la plus grande image parmi eux : un seul passage
+    filmé en petite fenêtre, ou coupé avant son moment, ne gâche pas toute la vidéo."""
+    gardes, tailles = [], []
+    for m in moments:
+        info = o.sonder(m.clip)
+        try:
+            bornes_session(m, info["duree"])
+        except ErreurPlan as e:
+            print(f"Attention : {e}, sauté")
+            continue
+        gardes.append(m)
+        tailles.append(info["taille"])
+    if not gardes:
+        raise ErreurPlan("aucun moment à monter : leurs clips ne les montrent pas")
+    return gardes, max(tailles, key=lambda t: (t[0] or 0) * (t[1] or 0))
+
+
+def _mettre_en_place(finie: Path, sortie: Path) -> Path:
+    """Remplace la vidéo d'avant. Ouverte dans un lecteur, Windows le refuse : la nouvelle est gardée à côté."""
+    try:
+        replace_file(finie, sortie)
+        return sortie
+    except PermissionError:
+        a_cote = sortie.with_name(f"{sortie.stem}-nouvelle{sortie.suffix}")
+        replace_file(finie, a_cote)
+        print(f"Attention : {sortie.name} est ouverte ailleurs, la nouvelle vidéo est à côté")
+        return a_cote
+
+
 def monter(plan_chemin: Path, sortie: Path, resolution: str = "source", fps: int = 60,
            fondu: float = 0.5, encodeur: str = "auto", ffmpeg: str | None = None,
            police: str = "Arial", garder_travail: bool = False, verbeux: bool = False) -> dict:
     plan = charger_plan(plan_chemin)
     o = trouver_outils(ffmpeg, encodeur, verbeux)
+    plan.moments, (w, h) = _montrables(o, plan.moments)
     if RESOLUTIONS[resolution] is None:
-        w, h = o.sonder(plan.moments[0].clip)["taille"]
         if not w or not h:
-            raise ErreurPlan("taille du premier clip illisible ; préciser --resolution")
+            raise ErreurPlan("taille des clips illisible ; préciser --resolution")
         w, h = w - w % 2, h - h % 2  # x264 exige des dimensions paires
     else:
         w, h = RESOLUTIONS[resolution]
@@ -150,7 +180,7 @@ def monter(plan_chemin: Path, sortie: Path, resolution: str = "source", fps: int
         finie = travail / f"finie{sortie.suffix}"
         debuts = assembler(o, segments, titres, plan.course, finie, travail, fondu)
         duree = o.sonder(finie)["duree"]
-        replace_file(finie, sortie)
+        sortie = _mettre_en_place(finie, sortie)
     finally:
         if garder_travail:
             print(f"Dossier de travail conservé : {travail}")

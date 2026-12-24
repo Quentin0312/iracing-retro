@@ -30,12 +30,15 @@ KINDS = {"finish": "close_finish"}   # types de iretro.actions qui n'ont pas le 
 
 
 def _race(folder: Path):
-    """La trace d'une course et ce qu'on en tire, ou None si elle manque."""
+    """La trace d'une course et ce qu'on en tire, ou None si elle manque ou ne se lit pas."""
     file = TRACE.path(folder)
     if not file.exists():
         return None
-    trace = load(file)
-    return trace, find_race(trace)
+    try:
+        trace = load(file)
+        return trace, find_race(trace)
+    except (ValueError, OSError, EOFError):
+        return None
 
 
 def build(doc: dict, root: Path) -> tuple[dict, list[str]]:
@@ -53,7 +56,7 @@ def build(doc: dict, root: Path) -> tuple[dict, list[str]]:
         if m["course"] not in races:
             races[m["course"]] = _race(root / "courses" / m["course"])
             if races[m["course"]] is None:
-                warnings.append(f"trace de {m['course']} absente : place et écarts non affichés")
+                warnings.append(f"trace de {m['course']} absente ou illisible : place et écarts non affichés")
         start, end = m["debut_s"], m["fin_s"]
         kind = MOMENT_TYPES[KINDS.get(m["type"], m["type"])]
         entry = {"type": TYPES.get(kind, kind), "titre": LABELS[kind], "note": m.get("adversaire") or "",
@@ -99,8 +102,12 @@ def main(argv=None) -> int:
     MONTAGE_PLAN.write(file, plan)
     print(f"Plan de montage : {file} ({len(plan['moments'])} passages)")
     if a.monter:
-        from .montage import monter
-        monter(file, a.racine / "videos" / f"semaine-{a.cle}.mp4", resolution=a.resolution)
+        from .montage import ErreurPlan, monter
+        try:
+            monter(file, a.racine / "videos" / f"semaine-{a.cle}.mp4", resolution=a.resolution)
+        except ErreurPlan as e:
+            print(e, file=sys.stderr)
+            return 1
     return 0
 
 
