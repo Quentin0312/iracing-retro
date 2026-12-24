@@ -50,6 +50,7 @@ from urllib.parse import unquote, urlsplit
 from . import analyses_actions, analyses_view, batch_state, data_move, moments_view, race_view, settings_view, week_view
 from .config import REPO_DIR, ErreurConfig, config
 from .formats import INDEX, FormatError, dumps
+from .remote import sync as remote_sync
 from .version import app_version, code_version
 
 APP_DIST = REPO_DIR / "app" / "dist"
@@ -522,6 +523,7 @@ def main(argv=None) -> int:
     if a.parent:
         watch_parent(server, a.parent)
         remove_leftover_screen(a.dossier)
+        remote_sync.watch()
     print(f"Appli : http://127.0.0.1:{server.server_address[1]}  (données : {a.dossier}). Ctrl+C pour arrêter.")
     try:
         server.serve_forever()

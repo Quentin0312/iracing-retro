@@ -72,6 +72,7 @@ def _derouler(lot: Lot, debut: datetime) -> int:
     arret = _traiter_les_courses(lot, traitees)
     if not arret:
         steps.rattraper_extractions(lot.etat, traitees)
+        steps.envoyer_a_distance()
         arret = stop.arret_demande()
     if arret:     # ni rattrapage, ni nouvelle date de lot, ni extinction : Quentin est là
         if a.eteindre:

@@ -196,3 +196,19 @@ def set_favorite(root: Path, body: dict) -> dict:
             stars.remove(star)
         FAVORITES.write(root, {"favorites": stars})
     return {"id": m["id"], "favorite": wanted}
+
+
+def apply_stars(root: Path, changes: list[dict]) -> int:
+    """Reprend les étoiles posées ou retirées sur la page web ({race, type, peak_s, opponent_car_idx, favorite},
+    dans l'ordre). Le moment est retrouvé comme une étoile gardée ; disparu depuis, son étoile est ignorée.
+    Rend combien ont été reprises."""
+    root, taken = Path(root), 0
+    if not changes:
+        return 0
+    moments = _moments(root)
+    for change in changes:
+        moment = next(iter(_starred(moments, [change])), None)
+        if moment is not None:
+            set_favorite(root, {"id": moment, "favorite": change["favorite"]})
+            taken += 1
+    return taken

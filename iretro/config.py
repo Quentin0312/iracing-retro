@@ -136,12 +136,19 @@ class Appli:
 
 
 @dataclass(frozen=True)
+class Distance:
+    adresse: str | None = None           # la page web privée (docs/acces-distance.md) ; vide : rien ne part
+    jeton: str | None = None             # le jeton de ce PC, donné par le VPS
+
+
+@dataclass(frozen=True)
 class Config:
     dossiers: Dossiers = field(default_factory=Dossiers)
     outils: Outils = field(default_factory=Outils)
     capture: Capture = field(default_factory=Capture)
     lot: Lot = field(default_factory=Lot)
     appli: Appli = field(default_factory=Appli)
+    distance: Distance = field(default_factory=Distance)
     fichier: Path | None = None          # fichier lu (None : aucun, valeurs par défaut)
     origines: dict = field(default_factory=dict, compare=False)  # "section.clé" -> "fichier" | "IRETRO_..." | "défaut"
 
@@ -155,7 +162,8 @@ class Config:
         return self.dossiers.videos_iracing
 
 
-SECTIONS = {"dossiers": Dossiers, "outils": Outils, "capture": Capture, "lot": Lot, "appli": Appli}
+SECTIONS = {"dossiers": Dossiers, "outils": Outils, "capture": Capture, "lot": Lot, "appli": Appli, "distance": Distance}
+SECRETS = {("distance", "jeton")}         # jamais affichés
 # Réglages retirés : encore acceptés, sans effet, dans le config.toml d'un utilisateur.
 RETIRED = {("capture", "prise_unique")}   # 22/12 : une seule façon de filmer
 VALEURS_CAPTURE = {"images_par_s": (30, 60)}
@@ -549,7 +557,7 @@ def resoudre(brut: dict, base: Path, fichier: Path | None = None, origines: dict
             origines.setdefault(f"{s}.{f.name}", "défaut")
     return Config(dossiers=dossiers, outils=outils,
                   capture=Capture(**brut.get("capture", {})), lot=Lot(**brut.get("lot", {})),
-                  appli=Appli(**brut.get("appli", {})),
+                  appli=Appli(**brut.get("appli", {})), distance=Distance(**brut.get("distance", {})),
                   fichier=fichier, origines=origines)
 
 
@@ -591,7 +599,9 @@ def decrire(c: Config) -> str:
         lignes.append(f"\n[{s}]")
         for f in fields(SECTIONS[s]):
             v = getattr(getattr(c, s), f.name)
-            lignes.append(f"  {f.name:<20} {str(v) if v is not None else '(détection automatique)'}"
+            vide = "(aucun)" if s == "distance" else "(détection automatique)"
+            montre = vide if v is None else "(réglé)" if (s, f.name) in SECRETS else str(v)
+            lignes.append(f"  {f.name:<20} {montre}"
                           f"   <- {c.origines.get(f'{s}.{f.name}', 'défaut')}")
     return "\n".join(lignes)
 
