@@ -16,7 +16,7 @@ from ..trace import Trace
 from . import laps as lap_view
 from . import verdict
 from .avoided import detect_avoided
-from .battles import detect_battles, detect_contested, detect_side_by_side, group_battles
+from .battles import detect_battles, detect_contested, detect_side_by_side, group_battles, join_battles
 from .causes import link_causes
 from .event import Event
 from .faults import detect_my_incidents
@@ -90,6 +90,7 @@ def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dic
             if e.number is None:   # un incident évité que ma faute cachait
                 added += 1
                 e.number = added
+    events = join_battles(trace, race, s, near, events)
     struck = qualify_impacts(trace, race, s, events, telemetry)   # chocs que le replay ne montre pas
     events += struck
     apply_last_lap(trace, race, s, events)

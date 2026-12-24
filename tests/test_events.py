@@ -113,7 +113,9 @@ def test_events_json_ecrit_par_sa_seule_etape(tmp_path):
     doc = EVENTS.load(d)
     assert (doc["format"], doc["version"]) == (EVENTS.name, EVENTS.version)
     n = len(COURSE.load(d)["moments"])
-    assert sorted(int(e["id"][1:]) for e in doc["events"])[:n] == list(range(1, n + 1))
+    # numérotés dans l'ordre ; seul trou : le second morceau de la bataille réunie avec la voiture n° 1
+    numbers = sorted(int(e["id"][1:]) for e in doc["events"])
+    assert numbers[:n] == [1, 2, 3, 4, *range(6, n + 2)] and len(set(numbers)) == len(numbers)
     assert events.is_up_to_date(d) and course_data.is_up_to_date(d)
     EVENTS.path(d).unlink()   # seuls les événements sont à refaire
     assert not events.is_up_to_date(d) and course_data.is_up_to_date(d)
@@ -623,3 +625,37 @@ def test_verdict_du_tour_va_au_contact_date_par_la_telemetrie(monkeypatch):
     assert verdict_module.qualify_faults(trace, [off, hit, late], {})
     assert off.iracing_type is None and hit.iracing_type is None and late.iracing_type is None
     assert contact_confirmed(late)
+
+
+def _battles_with(gaps, join_s=10.0):
+    """Les batailles d'une course où ma voisine passe par ces écarts : [(durée en s, écart)]."""
+    from types import SimpleNamespace
+    from iretro.events.battles import detect_battles, join_battles
+    seq = [g for dur, g in gaps for _ in range(int(dur * 4))]
+    trace = tr.Trace(t=[k / 4 for k in range(len(seq))], player=0, cars=[0, 1], state=[], surface={}, pit={},
+                     dist={0: [k / 400 for k in range(len(seq))], 1: [k / 400 for k in range(len(seq))]})
+    race = SimpleNamespace(standing=SimpleNamespace(position=lambda *_: 2), start_s=0.0, ref_lap_s=100.0)
+    s, near = events.Settings(battle_join_s=join_s), {1: seq}
+    found = detect_battles(trace, race, s, near)
+    for i, e in enumerate(found):
+        e.number = i + 1
+    return join_battles(trace, race, s, near, found)
+
+
+def test_bataille_coupee_en_deux_par_un_ecart_a_peine_trop_grand():
+    b, = _battles_with([(20, 0.8), (7, 1.1), (30, -0.4)])
+    assert (b.number, b.start_s, b.end_s) == (1, -3.0, 59.75)
+    assert b.details["min_gap_s"] == 0.4 and b.details["duration_s"] == 56.8 and b.details["position_changes"] == 1
+
+
+def test_bataille_coupee_par_une_voiture_qui_se_glisse_entre_nous():
+    assert len(_battles_with([(20, 0.8), (6, None), (20, 0.8)])) == 1
+
+
+def test_un_retour_bref_relie_les_deux_morceaux():
+    assert len(_battles_with([(20, 0.8), (8, 1.1), (4, 0.9), (8, 1.1), (20, 0.8)])) == 1
+
+
+def test_deux_batailles_vraiment_separees_restent_deux():
+    assert [b.number for b in _battles_with([(20, 0.8), (15, 1.4), (20, 0.8)])] == [1, 2]
+    assert _battles_with([(6, 0.8), (5, 1.1), (6, 0.8)]) == []      # réunir n'invente aucune bataille

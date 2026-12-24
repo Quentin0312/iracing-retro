@@ -1,6 +1,6 @@
 # Événements de ma course (`events.json`)
 
-`"format": "iretro.events"`, version courante **1.11**. Schéma : [schemas/events.schema.json](schemas/events.schema.json). Contrat : `iretro/formats/events.py`.
+`"format": "iretro.events"`, version courante **1.12**. Schéma : [schemas/events.schema.json](schemas/events.schema.json). Contrat : `iretro/formats/events.py`.
 
 Écrit par la brique `iretro.events` dans `iRacingRetro/courses/<course>/`, par une seule étape du lot du soir, `evenements`, une fois par course, après l'extraction, l'analyse de performance et la télémétrie : à partir de la trace du replay, du verdict d'iRacing tour par tour (`iracing_laps.json`, qui qualifie mes fautes), de la télémétrie de ma voiture (`telemetrie.json.gz`, qui précise ma réaction) et de l'analyse (`analyse.json`, dont les virages situent l'attaque et la défense), quand ils existent. Aucune autre brique ne l'écrit ni ne le déclenche ; `course.json` n'en dépend pas. Le fichier est à refaire (`events.is_up_to_date`) s'il manque, s'il est d'une version plus ancienne (nouvelles règles) ou plus ancien qu'une de ces entrées : seule cette étape est alors refaite au lot suivant. Recalcul à la main : `python -m iretro.events <dossier de la course>`.
 
@@ -10,7 +10,7 @@ C'est **la** liste des événements de ma course, pour toute l'appli : tous les 
 
 ```json
 {
-  "format": "iretro.events", "version": "1.11",
+  "format": "iretro.events", "version": "1.12",
   "iracing": {"version": "2026.12.16.02", "source": "installation", "build": "Release", "sdk": 2},
   "sources": ["replay"],
   "settings": {"confirm_pass_s": 2.0, "battle_gap_s": 1.0, "...": "..."},
@@ -78,3 +78,4 @@ Tous les temps sont en secondes de session (celles de la trace, de la vidéo et 
 | 1.9 | 22/12/2026 | Une faute à 0,0 s perdue, dans un tour où iRacing n'a rien noté, n'est plus un événement (décision de Quentin) ; une place perdue à ce moment-là compte comme un dépassement subi. Sans verdict d'iRacing pour le tour, rien ne change. Rien à compléter dans un fichier 1.8 ; la version plus récente fait refaire les événements. |
 | 1.10 | 22/12/2026 | Côte à côte jugé en mètres : ma voisine directe à moins de 4 m (une longueur) pendant au moins 0,5 s, quand je roule à plus de 40 km/h (`settings` : `side_by_side_m`, `side_by_side_min_kmh`, au lieu de `side_by_side_s`). À 0,1 s, un chevauchement dans un virage lent n'était pas vu. Rien à compléter dans un fichier 1.9. |
 | 1.11 | 23/12/2026 | Contacts comptés par iRacing dans la télémétrie (`incident_points`, réglages `contact_points` et `shock_lookback_s`) : un choc latéral sans perte de vitesse n'était pas vu. Un marqueur du replay répété à moins de 6 s pour la même voiture (`marker_repeat_s`) ne crée plus un second incident. Rien à compléter dans un fichier 1.10. |
+| 1.12 | 24/12/2026 | Une bataille coupée en deux par un écart un peu au-dessus du seuil, ou par une voiture qui se glisse entre nous, n'en fait plus qu'une : l'écart ne doit pas dépasser 1 s plus de 10 s d'affilée (`battle_join_s`). Aucune bataille n'apparaît. La bataille réunie garde l'`id` de son premier morceau, celui des autres reste libre. Rien à compléter dans un fichier 1.11 ; la version plus récente fait refaire les événements. |
