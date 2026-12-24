@@ -327,6 +327,7 @@ export function usePlayback({
     }
     if (!video.paused) {
       video.pause();
+      setPlaying(false); // sans attendre l'événement « pause » : un saut demandé d'ici là relancerait la lecture
       return;
     }
     // À la fin du dernier morceau, la lecture reprend du début.
