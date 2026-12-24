@@ -155,9 +155,9 @@ def test_incident_evite_quand_je_reagis():
     assert m["event_id"] == "e02" and m["opponent"]["car_idx"] == 2 and m["details"] == {
         "ecart_s": 0.4, "temps_perdu_adversaire_s": 6.0}
     assert m["description"].endswith("je l'évite.")
-    # je le touche : un incident, filmé comme un contact (Chase, ralenti)
+    # je le touche : un incident, filmé en Chase et en temps réel
     (m,) = of_type(highlights.detect(t, events=_avoidance(("incident", "contact"))), "incident")
-    assert "contact_probable" in m["tags"] and m["slow_motion"] and m["camera"]["role"] == "chase"
+    assert "contact_probable" in m["tags"] and not m["slow_motion"] and m["camera"]["role"] == "chase"
     # je passe à mon rythme : rien à filmer
     r = highlights.detect(t, events=_avoidance(("nearby_incident", "none")))
     assert [m["type"] for m in r["moments"]] == ["depart"]
@@ -204,7 +204,7 @@ def test_arrivee_serree(demo):
     assert m["opponent"]["car_idx"] == 1
     assert abs(m["details"]["ecart_s"] - 0.2) < 0.05
     assert m["details"]["devant"] is False
-    assert m["slow_motion"], "ralenti proposé sous 0,3 s"
+    assert not m["slow_motion"], "une arrivée serrée reste en temps réel"
 
 
 def test_clips_couvrent_les_moments(demo):
@@ -409,7 +409,20 @@ def test_choc_avec_degats_puis_casse():
     assert choc and "choc_avec_degats" in choc[0]["tags"], [m["description"] for m in res["moments"]]
     assert choc[0]["slow_motion"]
     casse = [m for m in of_type(res, "incident") if "suite_choc" in m["tags"]]
+    assert not casse[0]["slow_motion"], "la suite du choc reste en temps réel"
     assert casse and casse[0]["peak_s"] > 225
+
+
+def test_ralenti_seulement_contre_un_obstacle():
+    """Décisions de Quentin des 20 et 21/12 : un choc contre un mur ou un obstacle, rien d'autre."""
+    from iretro.events import Event
+    from iretro.highlights.moment import slow_motion
+    choc = lambda tags=(), **details: slow_motion(  # noqa: E731
+        Event("incident", 94.0, 110.0, 100.0, 80, tags=["choc_avec_degats", *tags], evidence=details))
+    assert choc() == choc(iracing_events=["contact", "off_track"]) == [(98.0, 102.0)]
+    assert choc(["contact_probable"]) == []                    # contre une voiture
+    assert choc(iracing_events=["car_contact"]) == []          # iRacing : une voiture, pas un mur
+    assert slow_motion(Event("incident", 94.0, 110.0, 100.0, 80, details={"points": 4})) == []
 
 
 def test_pas_de_degats_sur_course_propre():
