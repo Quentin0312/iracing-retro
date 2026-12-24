@@ -723,3 +723,38 @@ test('clavier : les touches image par image', async ({ page }) => {
   await expect.poll(frame).toBe(start);
 });
 
+
+test('un abandon avant le premier tour chronométré : ni compte à zéro, ni graphique vide', async ({ page }) => {
+  await openRace(page);
+  await page.route('**/api/races/*', (route) => {
+    const race = JSON.parse(read('race.json').toString()) as TestRace;
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...race, id: 'abandon', laps: race.laps.slice(0, 1) }) });
+  });
+  await page.goto('/#/course/abandon');
+  await expect(page.getByRole('heading', { name: 'Régularité', exact: true })).toBeVisible();
+  await expect(page.getByText('Aucun tour chronométré sur cette course.')).toHaveCount(2);
+  await expect(page.getByRole('group', { name: /Mon chrono face au vainqueur/ })).toHaveCount(0);
+});
+
+test('une page qui plante laisse le menu, et la suivante s’affiche', async ({ page }) => {
+  await openRace(page);
+  await page.route('**/api/races/*', (route) => route.fulfill({ contentType: 'application/json', body: '{"id":"abimee"}' }));
+  await page.goto('/#/course/abimee');
+  await expect(page.getByText('Cette page ne s’affiche pas.')).toBeVisible();
+  await page.getByRole('button', { name: 'Mes courses' }).first().click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mes courses');
+  // Une adresse abîmée se lit, sans rien arrêter.
+  await page.goto('/#/course/%E0%A4%A');
+  await expect(page.getByText('Une course').first()).toBeVisible();
+});
+
+test('une vidéo illisible le dit au lieu de rester noire', async ({ page }) => {
+  await openRace(page, { full: true });
+  await expect(page.getByText('Cette vidéo ne se lit pas.')).toHaveCount(0);
+  await page.unroute('**/media/**');
+  await page.route('**/media/**', (route) => route.fulfill({ contentType: 'video/mp4', body: 'fichier coupé' }));
+  await page.reload();
+  await expect(page.getByText('Cette vidéo ne se lit pas.')).toBeVisible();
+  expect(await layoutProblems(page)).toEqual([]);
+  await page.screenshot({ path: test.info().outputPath('illisible.png') });
+});

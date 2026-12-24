@@ -113,7 +113,8 @@ En attendant, chaque besoin a un seul endroit :
 | Verdict d'iRacing tour par tour (incidents, sorties de piste : source de vérité du « tour propre ») | `iracing_laps.py` → `iracing_laps.json` ; à défaut, meilleur tour d'iRacing puis relevé du replay (`course_data/laps.py`, `laps_of`) |
 | Analyse de performance, bilan de la semaine | `perf/`, `semaine/` |
 | Vrais noms des virages (par circuit et tracé ; « Vn » quand un nom manque) | `corner_names.py` (`name_at`), données `data/corner_names.json` |
-| Temps perdu par virage face à un pilote de ma course environ 1 s plus rapide (choix de la référence) | `reference.py` → `reference_gap.json` |
+| Moi face à un pilote de ma course environ 1 s plus rapide (choix de la référence, écart mètre par mètre, entrée et sortie de chaque virage, freinage et vitesses des deux) | `reference.py` → `reference_gap.json` |
+| Vitesse et début de freinage de n'importe quelle voiture à partir de ses positions ; instants recalés sur les images du replay (`frame_clock`) | `perf/driving.py` |
 | Télémétrie de ma voiture (.ibt) : lecture, rattachement à la course, pilotage par virage | `telemetrie/` (`ibt.py` seul lecteur du format .ibt) |
 | Chaîne complète, lot du soir, tâche planifiée | `retro.py`, `lot/` (`python -m iretro.lot` ; `race.py` une course, `steps.py` ses étapes, `process.py` chien de garde et arrêt, `recovery.py` remise en ordre après un arrêt net), `planification.py` |
 | État du lot, verrou, demande d'arrêt, choix des courses à analyser (interface publique du lot : le serveur n'importe jamais `lot`) | `batch_state.py` (`load_state`, `read_lock`, `select`, `runs` : quels lots ont tourné ; `identify` : quel replay est quelle course, iRacing réutilise ses noms), formats `BATCH_STATE`, `REPLAY_ARCHIVE` |

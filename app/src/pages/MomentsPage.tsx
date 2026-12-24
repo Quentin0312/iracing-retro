@@ -66,7 +66,8 @@ export function MomentsPage() {
   const view = useMoments();
   const phone = usePhone() !== null;
   const [choice, setChoice] = useState(EVERYTHING);
-  const [index, setIndex] = useState(0);
+  // L'action que je regarde, par son identifiant : une nouvelle analyse peut en ajouter devant elle.
+  const [watched, setWatched] = useState<string | null>(null);
   // Les étoiles posées ou retirées depuis l'ouverture de la page ; le serveur les garde.
   const [stars, setStars] = useState<ReadonlyMap<string, boolean>>(new Map());
   // Les favoris au moment où je les filtre : une étoile retirée ne fait pas partir l'action que je regarde.
@@ -80,13 +81,15 @@ export function MomentsPage() {
   const kept = useMemo(() => filterMoments(all, choice.filters), [all, choice.filters]);
   const counted = choice.favorites ? kept.filter((m) => starred.has(m.id)) : kept;
   const shown = counted.filter(inGroup(choice.group));
+  const first = shown[0]?.id ?? null;
+  if (watched === null && first !== null) setWatched(first);
 
   /** Un nouveau choix repart de la première action. */
   const choose = (change: Partial<Choice>) => {
     const next = { ...choice, ...change };
     if (next.favorites) setStarred(new Set(all.filter((m) => m.favorite).map((m) => m.id)));
     setChoice(next);
-    setIndex(0);
+    setWatched(null);
   };
 
   // Une demande à la fois, dans l'ordre des clics : deux clics rapides ne se croisent pas en route. Un échec
@@ -149,8 +152,8 @@ export function MomentsPage() {
   return (
     <MomentsFeed
       items={shown.map(feedItem)}
-      index={Math.min(index, Math.max(0, shown.length - 1))}
-      onIndex={setIndex}
+      index={Math.max(0, shown.findIndex((m) => m.id === watched))}
+      onIndex={(next) => setWatched(shown[next]?.id ?? null)}
       onFavorite={setFavorite}
       alert={failed && `Étoile pas gardée : ${failed}`}
       empty={

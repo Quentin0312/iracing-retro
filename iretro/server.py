@@ -55,7 +55,6 @@ from .remote.one_send import stop_running
 from .version import app_version, code_version
 
 APP_DIST = REPO_DIR / "app" / "dist"
-RACE_ID = re.compile(r"^[\w.\- ]+$")
 WEEK_KEY = re.compile(r"^[\w.\-]+$")
 CHUNK = 1 << 20
 MEDIA_TYPES = {".mp4": "video/mp4", ".webm": "video/webm", ".mkv": "video/x-matroska", ".mov": "video/quicktime"}
@@ -296,9 +295,18 @@ class Handler(BaseHTTPRequestHandler):
     def _settings_view(self) -> dict:
         return settings_view.build(self.root, self.mover.state(), self.mover.error)
 
+    def _race_folder(self, race_id: str) -> Path | None:
+        """Le dossier d'une course, qui porte le nom de son replay : tout nom de dossier convient, comme
+        « spa (2) ». Il doit être directement dans courses/ : pas de chemin qui en sorte."""
+        courses = self.root / "courses"
+        try:
+            return next((f for f in courses.iterdir() if f.name == race_id and f.is_dir()), None)
+        except OSError:
+            return None
+
     def _race(self, race_id: str):
-        folder = self.root / "courses" / race_id
-        if not RACE_ID.match(race_id) or not folder.is_dir():
+        folder = self._race_folder(race_id)
+        if folder is None:
             return self._error(404, f"course inconnue : {race_id}")
         try:
             body = self.cache.get(folder, self.root)

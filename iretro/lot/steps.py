@@ -17,6 +17,7 @@ from .progress import ECHEC, IGNOREE, OK
 
 MODULE_EXTRACTION = "iretro.course_data"
 MODULE_ANALYSE = "iretro.perf"
+MODULE_COMPARAISON = "iretro.reference"
 MODULE_TELEMETRIE = "iretro.telemetrie"
 MODULE_EVENEMENTS = "iretro.events"
 MODULE_DISTANCE = "iretro.remote.sync"
@@ -99,6 +100,17 @@ def analyser(nom: str) -> str:
                     f"Analyse de performance de {nom}…", MODULE_ANALYSE, 900)
 
 
+def comparaison_a_jour(dossier: Path) -> bool:
+    from ..reference import is_up_to_date
+    return is_up_to_date(dossier)
+
+
+def comparer(nom: str) -> str:
+    """Moi face à un pilote plus rapide (reference_gap.json), une fois l'analyse faite."""
+    return _refaire(paths.dossier_course(nom), "analyse.json", comparaison_a_jour,
+                    f"Comparaison de {nom}…", MODULE_COMPARAISON, 900)
+
+
 def telemetrie_a_jour(dossier: Path) -> bool:
     from ..telemetrie import a_jour
     return a_jour(dossier)
@@ -122,7 +134,7 @@ def evenements(nom: str) -> str:
 
 
 def rattraper_extractions(etat: dict, deja_vues: Collection[str] = ()) -> None:
-    """Courses terminées dont les données ne sont plus à jour (extraction, analyse, télémétrie, événements).
+    """Courses terminées dont les données ne sont plus à jour (extraction, analyse, comparaison, télémétrie, événements).
     `deja_vues` : celles que ce lot vient de traiter, déjà à jour (sinon « Pas de télémétrie » deux fois)."""
     for nom, e in etat["replays"].items():
         if nom in deja_vues:
@@ -137,7 +149,7 @@ def rattraper_extractions(etat: dict, deja_vues: Collection[str] = ()) -> None:
 
 
 def rattraper_une(nom: str, e: dict) -> None:
-    """Les données d'une course terminée remises à jour (extraction, analyse, télémétrie, événements)."""
+    """Les données d'une course terminée remises à jour (extraction, analyse, comparaison, télémétrie, événements)."""
     etapes, d = e.get("etapes", {}), paths.dossier_course(nom)
     if etapes.get("retro") == OK and not extraction_a_jour(d):
         etapes["extraction"] = extraire(nom)
@@ -145,6 +157,8 @@ def rattraper_une(nom: str, e: dict) -> None:
         return
     if not analyse_a_jour(d):
         etapes["analyse"] = analyser(nom)
+    if not comparaison_a_jour(d):
+        etapes["comparaison"] = comparer(nom)
     # « ignoree » (pas de .ibt) est retenté aussi : le dossier des .ibt a pu être corrigé ou
     # complété depuis ; c'est rapide, le rattachement ne lit d'abord que les en-têtes
     if not telemetrie_a_jour(d):

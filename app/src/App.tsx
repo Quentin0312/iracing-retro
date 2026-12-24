@@ -1,4 +1,4 @@
-import { AppShell, AppVersion, SignIn, type NavItem } from '@/components';
+import { AppShell, AppVersion, ErrorBoundary, SignIn, type NavItem } from '@/components';
 import { isRemote } from '@/lib/remote';
 import { signIn, useSession } from '@/lib/session';
 import { useAppUpdates } from '@/lib/updates';
@@ -92,6 +92,7 @@ export function App() {
         )
       }
     >
+      <ErrorBoundary shown={`${route}/${param ?? ''}`}>
       {page.id === 'course' ? (
         <RacePage raceId={param} onOpenRace={openRace} onBack={() => navigate('courses')} onShown={rememberRace} />
       ) : page.id === 'moments' ? (
@@ -105,6 +106,7 @@ export function App() {
       ) : (
         <RacesPage onOpenRace={openRace} />
       )}
+      </ErrorBoundary>
     </AppShell>
   );
 }

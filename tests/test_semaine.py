@@ -6,6 +6,8 @@ Lancer : python -m pytest tests
 """
 import json
 import os
+import shutil
+from pathlib import Path
 
 import pytest
 
@@ -303,6 +305,28 @@ def test_la_vue_de_la_semaine_et_sa_liste(sem):
     assert {k: liste["weeks"][0]["season_week"][k] for k in ("year", "season", "week")} == {"year": 2027, "season": 1, "week": 1}
     assert [w["key"] for w in liste["weeks"]] == [CLE] and liste["weeks"][0]["races"] == 3
     assert week_view.build(racine, "inconnue") is None
+
+
+def test_la_liste_des_semaines_ne_relit_que_les_courses_changees(sem, tmp_path, monkeypatch):
+    from iretro import week_view
+    from iretro.formats import COURSE, core
+    racine = tmp_path / "retro"
+    shutil.copytree(sem[0], racine)
+    avant = week_view.listing(racine)
+    lues = []
+    lire = core.read_json
+    monkeypatch.setattr(core, "read_json", lambda path: lues.append(Path(path).parent.name) or lire(path))
+    assert week_view.listing(racine) == avant and lues == []
+
+    derniere = semaine.lister(racine)[CLE][-1]
+    course = COURSE.load(racine / "courses" / derniere)
+    course["voiture"]["nom"] = "Autre voiture"
+    COURSE.write(racine / "courses" / derniere, course)
+    lues.clear()
+    assert week_view.listing(racine)["weeks"][0]["car"] == "Autre voiture" and lues == [derniere]
+
+    shutil.rmtree(racine / "courses" / derniere)
+    assert week_view.listing(racine)["weeks"][0]["races"] == 2
 
 
 def test_le_serveur_sert_la_liste_et_la_vue_de_la_semaine(sem, tmp_path):

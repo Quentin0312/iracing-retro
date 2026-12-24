@@ -125,6 +125,14 @@
   pointer-events: none;
 }
 
+.failed {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
 .paused {
   position: absolute;
   top: 50%;
@@ -323,6 +331,10 @@
 
 .screen[data-phone='upright'] .shade {
   display: none;
+}
+
+.screen[data-phone='upright'] .failed {
+  bottom: var(--text);
 }
 
 .screen[data-phone='upright'] .paused {

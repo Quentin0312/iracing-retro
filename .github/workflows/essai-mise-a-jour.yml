@@ -1,0 +1,74 @@
+name: Essai de la mise à jour
+
+# Après chaque publication : installe la version précédente sur un Windows neuf, la met à jour vers la dernière
+# par le bouton de l'appli, et vérifie que l'appli se rouvre avec ses réglages et ses données
+# (app/scripts/try-update.mjs, docs/installation.md section 4). Une mise à jour cassée se voit ici avant de
+# bloquer le PC de Quentin, qui ne pourrait plus recevoir la correction.
+on:
+  workflow_run:
+    workflows: [Publication]
+    types: [completed]
+  push:   # l'essai lui-même change : il s'essaie aussitôt
+    paths: [.github/workflows/essai-mise-a-jour.yml, app/scripts/try-update.mjs]
+  workflow_dispatch:
+
+# La dernière publication seulement : un essai dépassé est annulé.
+concurrency:
+  group: essai-mise-a-jour
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: Version précédente vers dernière version
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"   # l'appli essayée est celle de l'installateur
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Playwright
+        working-directory: app
+        run: npm ci
+
+      - name: Les deux dernières versions publiées
+        id: versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mapfile -t tags < <(gh release list --limit 2 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName' | tr -d '\r')
+          echo "latest=${tags[0]#v}" >> "$GITHUB_OUTPUT"
+          echo "previous=${tags[1]#v}" >> "$GITHUB_OUTPUT"
+          gh release download "${tags[1]}" --pattern '*.exe' --dir "$RUNNER_TEMP/setup"
+
+      - name: Installer, mettre à jour, désinstaller
+        working-directory: app
+        env:
+          PREVIOUS: ${{ steps.versions.outputs.previous }}
+          LATEST: ${{ steps.versions.outputs.latest }}
+        run: node scripts/try-update.mjs "$RUNNER_TEMP/setup/iRacingRetro-Setup-$PREVIOUS.exe" "$PREVIOUS" "$LATEST" "$RUNNER_TEMP/captures"
+
+      - name: Journal du serveur
+        if: always()
+        run: cat "$RUNNER_TEMP/données de course/iRacingRetro/logs/serveur.log" || true
+
+      - name: Captures de l'essai (7 jours)
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: essai-mise-a-jour
+          path: ${{ runner.temp }}/captures
+          retention-days: 7

@@ -168,6 +168,7 @@ Mes moments, en grand
 ·
 MomentsFeed : une action à la fois, en boucle, filtres au-dessus (FilterMenu) ; seul sur sa page, il en prend toute la hauteur
 Semaine
+Cette vidéo ne se lit pas.
 Keller
 P6
 P5
@@ -187,6 +188,7 @@ P5
 20°
 19°
 12 %
+Cette vidéo ne se lit pas.
 Tour
 7
 /

@@ -66,9 +66,20 @@ function useResource<T>(path: string | null, reloadToken = 0, keepLoaded = false
   return state.path === path ? state.resource : { status: 'loading' };
 }
 
+/** Change quand je reviens sur l'appli : une page restée ouverte pendant une analyse se remet à jour. */
+function useFocusToken(): number {
+  const [token, setToken] = useState(0);
+  useEffect(() => {
+    const refresh = () => setToken((value) => value + 1);
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, []);
+  return token;
+}
+
 /** La liste de mes courses (courses/index.json), la plus récente d'abord. */
 export function useRaces(): Resource<IndexDoc> {
-  return useResource<IndexDoc>('/api/races');
+  return useResource<IndexDoc>('/api/races', useFocusToken(), true);
 }
 
 /** La vue « Une course » d'une course. */
@@ -78,7 +89,7 @@ export function useRace(id: string | null): Resource<RaceViewDoc> {
 
 /** Mes plus belles actions, toutes courses réunies, la plus récente d'abord. */
 export function useMoments(): Resource<MomentsViewDoc> {
-  return useResource<MomentsViewDoc>('/api/moments');
+  return useResource<MomentsViewDoc>('/api/moments', useFocusToken(), true);
 }
 
 /** Quand la page Analyses redemande l'état : tant qu'une analyse tourne, la barre avance. */
@@ -124,17 +135,6 @@ export interface WeekView {
   week: SemaineDoc;
   /** Le tracé du circuit, ou `null` s'il n'a pas pu être reconstitué. */
   map: { points: number[][] } | null;
-}
-
-/** Change quand je reviens sur l'appli : une page restée ouverte pendant une analyse se remet à jour. */
-function useFocusToken(): number {
-  const [token, setToken] = useState(0);
-  useEffect(() => {
-    const refresh = () => setToken((value) => value + 1);
-    window.addEventListener('focus', refresh);
-    return () => window.removeEventListener('focus', refresh);
-  }, []);
-  return token;
 }
 
 /** Mes semaines de course (même circuit, même voiture), la plus récente d'abord. */
