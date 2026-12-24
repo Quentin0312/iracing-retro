@@ -54,8 +54,8 @@ def spawn(cmd: list[str]) -> subprocess.Popen:
 
 def iracing_open() -> bool:
     """iRacing est-il ouvert (une course, ou une capture lancée hors de la page) ?"""
-    from .fermeture import sim_ouvert
-    return sim_ouvert()
+    from .iracing.running import sim_running
+    return sim_running()
 
 
 START_TIMEOUT_S = 10.0   # le temps laissé au lot pour démarrer (Python, imports) et poser son verrou

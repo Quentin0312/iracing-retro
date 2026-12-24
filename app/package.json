@@ -17,6 +17,7 @@
     "preview": "vite preview --port 4173 --strictPort",
     "electron": "npm run build && tsc -p tsconfig.electron.json && electron .",
     "runtime": "python ../installer/build_runtime.py",
+    "icon": "tsc -p tsconfig.electron.json && node scripts/make-icon.mjs",
     "dist": "npm run build && tsc -p tsconfig.electron.json && electron-builder --win --publish never",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.electron.json --noEmit && tsc -p tsconfig.node.json --noEmit",
     "lint": "eslint . && node scripts/check-design.mjs",

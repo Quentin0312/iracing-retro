@@ -107,7 +107,8 @@ export function formatStep(step: RunningStep | null | undefined): string | null 
   return step ? STEPS[step.id] : null;
 }
 
-const REASONS: Record<string, string> = {
+/** Pourquoi une analyse a échoué ; repris tel quel par la notification de Windows (electron/texts.ts). */
+export const REASONS: Record<string, string> = {
   copy: 'le replay n’a pas pu être copié',
   filming: 'iRacing n’a pas pu filmer la course',
   compression: 'la vidéo n’a pas pu être compressée',

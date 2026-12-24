@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retro/docs/schemas/background-view.schema.json",
+  "title": "Ce que montre l'icône près de l'horloge (GET /api/background)",
+  "description": "Réponse du serveur local (iretro.server), calculée par iretro.background_view. Pas un fichier : une réponse d'API, versionnée comme les formats. Voir docs/api.md.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "iretro.background-view"
+    },
+    "version": {
+      "type": "string"
+    },
+    "sim_open": {
+      "type": "boolean",
+      "description": "Le simulateur d'iRacing est ouvert. Sans analyse en cours, c'est une course : le reste n'est pas lu et vaut null, 0 ou faux."
+    },
+    "moving": {
+      "type": "boolean",
+      "description": "Le dossier des données se déplace."
+    },
+    "running": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "description": "L'analyse en cours.",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "La course en cours ; null quand le lot est entre deux courses (ou sur un ancien verrou)."
+            },
+            "track": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "date": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "progress": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "D'après les étapes réelles du lot quand il les a écrites (running.step), sinon d'après la durée habituelle d'une analyse."
+            },
+            "step": {
+              "description": "Depuis 1.1 : l'étape en cours (lot/etat.json, progress.current) ; null entre deux étapes ou si le lot ne l'a pas encore écrite.",
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "enum": [
+                        "archive",
+                        "capture",
+                        "compression",
+                        "extraction",
+                        "analyse",
+                        "telemetrie"
+                      ]
+                    },
+                    "index": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "index",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "ready_at": {
+              "type": "string"
+            },
+            "stopping": {
+              "type": "boolean",
+              "description": "Depuis 1.2 : l'arrêt a été demandé (bouton Arrêter), le lot termine proprement l'étape en cours."
+            }
+          },
+          "required": [
+            "id",
+            "track",
+            "date",
+            "progress",
+            "ready_at"
+          ]
+        }
+      ]
+    },
+    "waiting": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Courses en attente d'analyse, sans celle en cours."
+    },
+    "can_run": {
+      "type": "boolean",
+      "description": "Une analyse peut se lancer d'ici (Windows, aucun déplacement en cours)."
+    },
+    "last_run": {
+      "description": "La dernière analyse finie ; null si aucune, ou pendant une analyse.",
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "started": {
+              "type": "string"
+            },
+            "races": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "track": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "ready": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "enum": [
+                      "copy",
+                      "filming",
+                      "compression",
+                      "data",
+                      "unknown",
+                      null
+                    ],
+                    "description": "Pourquoi l'analyse a échoué ; null si la course est prête."
+                  }
+                },
+                "required": [
+                  "id",
+                  "track",
+                  "ready",
+                  "reason"
+                ]
+              }
+            }
+          },
+          "required": [
+            "started",
+            "races"
+          ]
+        }
+      ]
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "sim_open",
+    "moving",
+    "running",
+    "waiting",
+    "can_run",
+    "last_run"
+  ]
+}

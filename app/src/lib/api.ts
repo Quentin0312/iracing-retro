@@ -3,7 +3,7 @@
 // construite, l'interface est servie par lui, y compris dans la fenêtre de l'appli : même adresse,
 // donc des chemins relatifs.
 import { useEffect, useState } from 'react';
-import type { AnalysesViewDoc, IndexDoc, MomentsViewDoc, RaceViewDoc, SemaineDoc, SettingsViewDoc, WeekListDoc, WeekViewDoc } from '@/formats/generated';
+import type { AnalysesViewDoc, IndexDoc, MomentsViewDoc, PcViewDoc, RaceViewDoc, SemaineDoc, SettingsViewDoc, WeekListDoc, WeekViewDoc } from '@/formats/generated';
 
 /** Adresse d'une vidéo, d'après son chemin relatif à iRacingRetro/. */
 export function mediaUrl(path: string): string {
@@ -95,6 +95,7 @@ export type ActionPath =
   | `/api/analyses/${'run' | 'stop' | 'settings' | 'reset'}`
   | '/api/moments/favorite'
   | '/api/settings'
+  | '/api/pc/telemetry'
   | `/api/settings/move${'' | '/check' | '/cancel'}`;
 
 export type ActionResult<T> = { ok: true; data: T } | { ok: false; message: string };
@@ -162,4 +163,11 @@ export function useSettings(): { resource: Resource<SettingsViewDoc>; reload: ()
 export function useVideoLead(): number | undefined {
   const resource = useResource<SettingsViewDoc>('/api/settings');
   return resource.status === 'ready' ? resource.data.values.video_lead_s : undefined;
+}
+
+/** Ce qu'il faut sur ce PC pour analyser, présent ou non ; relu au retour sur l'appli (un pilote vient d'être installé). */
+export function usePc(): { resource: Resource<PcViewDoc>; reload: () => void } {
+  const focus = useFocusToken();
+  const [token, setToken] = useState(0);
+  return { resource: useResource<PcViewDoc>('/api/pc', focus + token, true), reload: () => setToken((value) => value + 1) };
 }

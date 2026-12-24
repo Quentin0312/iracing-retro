@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retro/docs/schemas/pc-view.schema.json",
+  "title": "Ce qu'il faut sur le PC pour analyser (GET /api/pc)",
+  "description": "Réponse du serveur local (iretro.server), calculée par iretro.pc_view. Pas un fichier : une réponse d'API, versionnée comme les formats. Voir docs/api.md.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "iretro.pc-view"
+    },
+    "version": {
+      "type": "string"
+    },
+    "items": {
+      "type": "array",
+      "description": "Dans l'ordre de la page ; vide hors de Windows.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "enum": [
+              "iracing",
+              "telemetry",
+              "screen",
+              "sound",
+              "graphics"
+            ]
+          },
+          "ok": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "null : Windows n'a pas répondu, on ne sait pas."
+          }
+        },
+        "required": [
+          "id",
+          "ok"
+        ]
+      }
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "items"
+  ]
+}
