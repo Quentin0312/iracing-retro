@@ -5,7 +5,7 @@ et jusqu'où il tient. Ce module le mesure sur mes propres tours, par la physiqu
 
 1. **Voiture droite** (`offsets`). En ligne droite, une voiture va où elle pointe. Un choc peut la fausser : elle roule
    de travers et le volant n'est plus centré. L'écart est relevé ligne droite par ligne droite et retiré.
-2. **Géométrie** (`geometry`). Loin de la limite, le travers de la voiture et l'angle du volant sont proportionnels à la courbe
+2. **Géométrie** (`geometry`). La feuille de réglages donne le poids de chaque roue, donc la place du centre. Loin de la limite, le travers de la voiture et l'angle du volant sont proportionnels à la courbe
    suivie et à la force latérale. Les vitesses différentes d'un virage à l'autre séparent les deux : on lit la distance
    du centre à l'essieu arrière et la démultiplication du volant.
 3. **Dérive de chaque essieu** (`slips`), en degrés, l'avant et l'arrière séparément.
@@ -240,8 +240,9 @@ def straighten(s) -> float | None:
     return max(abs(math.degrees(x)) for x in drift)
 
 
-def measure(s) -> dict | None:
-    """Les repères de la voiture sur ces voies, déjà redressées ; None si elles ne suffisent pas (moins de 10 s de virage,
+def measure(s, front_weight: float | None = None) -> dict | None:
+    """Les repères de la voiture sur ces voies, déjà redressées. `front_weight` : part du poids sur l'avant, quand la feuille de
+    réglages la donne ; elle place le centre de la voiture, que la télémétrie seule situe mal. None si elles ne suffisent pas (moins de 10 s de virage,
     voie absente, volant ou pneu illisible)."""
     if not (s.lat and s.lon and s.yaw and s.steer and s.vx and s.vy and s.max_lat):
         return None
@@ -259,9 +260,10 @@ def measure(s) -> dict | None:
         shape = geometry(s, calm, aero)
         if not shape or not RATIO[0] <= shape[1] <= RATIO[1]:
             continue
-        if best and shape[0] > REAR_SHARE[1] * WHEELBASE_M:
+        if best and not front_weight and shape[0] > REAR_SHARE[1] * WHEELBASE_M:
             break                       # tant d'appui supposé mettrait le centre de la voiture hors d'elle
-        shape = min(REAR_SHARE[1], max(REAR_SHARE[0], shape[0] / WHEELBASE_M)) * WHEELBASE_M, shape[1]
+        share = front_weight or min(REAR_SHARE[1], max(REAR_SHARE[0], shape[0] / WHEELBASE_M))
+        shape = share * WHEELBASE_M, shape[1]
         front, rear = slips(s, *shape)
         forces = _axle_forces(s, pure, shape[0], aero)
         fits = [tyre([side[i] for i in pure], forces[name]) for name, side in (("front", front), ("rear", rear))]

@@ -85,7 +85,8 @@ def _smooth(xs: list[float], half: int) -> list[float]:
 class Signals:
     """Les voies en listes sans trou, les forces lissées, et mes références sur la course."""
 
-    def __init__(self, channels: dict, cfg: Settings, reference: dict | None = None):
+    def __init__(self, channels: dict, cfg: Settings, front_weight: float | None = None,
+                 reference: dict | None = None):
         self.cfg, self.t = cfg, channels["t"]
         self.n = len(self.t)
 
@@ -122,7 +123,7 @@ class Signals:
         self.max_decel = quantile(braking, 0.95) if len(braking) >= 30 else None
         # repères de la voiture, sur cette course ou, si elle est trop courte, ceux d'une autre (`reference`)
         self.bent_deg = car.straighten(self)
-        self.car = car.measure(self) or (reference if self.bent_deg is not None else None)
+        self.car = car.measure(self, front_weight) or (reference if self.bent_deg is not None else None)
 
     def cornering(self) -> list[int]:
         """Les instants en virage : ceux où l'équilibre de la voiture se lit."""

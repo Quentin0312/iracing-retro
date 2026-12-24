@@ -1,7 +1,7 @@
 """L'examen du moteur de techniques sur des voitures simulées (voiture_simulee.py) : la vérité vient de l'état vrai des pneus.
 
     python tests/examen_techniques.py atelier           les voitures qui servent à choisir la règle commune
-    python tests/examen_techniques.py premier           celles du premier examen, passées depuis à l'atelier
+    python tests/examen_techniques.py premier           celles du premier examen, passées depuis à l'atelier (deuxieme : de même)
     python tests/examen_techniques.py examen            celles qui n'ont jamais servi à régler
 
 Règles de comptage, fixées avant les résultats (24/12/2026) :
@@ -94,7 +94,8 @@ def _one(job):
     if engine:
         sys.path.insert(0, engine)
     from iretro.telemetrie import techniques
-    return car.name, judge(run, techniques.detect(run["channels"], run["length_m"], run["laps"], run["corners"]))
+    more = {} if hasattr(techniques, "_balance") else {"front_weight": run["front_weight"]}      # l'ancien moteur ne la connaît pas
+    return car.name, judge(run, techniques.detect(run["channels"], run["length_m"], run["laps"], run["corners"], **more))
 
 
 def exam(cars, tracks, seeds, laps=8, faults=0.35, bent=0.0, engine=None) -> dict:
@@ -125,7 +126,9 @@ if __name__ == "__main__":
     which, engine = sys.argv[1], (sys.argv[2:] or [None])[0]
     if which == "atelier":
         show(exam(sim.WORKSHOP, ("atelier-1", "atelier-2"), (1, 2), engine=engine))
+    elif which == "deuxieme":
+        show(exam(sim.SECOND_EXAM, ("examen-3", "examen-4", "examen-5"), (201, 202), engine=engine))
     elif which == "premier":
         show(exam(sim.FIRST_EXAM, ("examen-1", "examen-2", "examen-3"), (101, 102), engine=engine))
     else:
-        show(exam(sim.EXAM, ("examen-3", "examen-4", "examen-5"), (201, 202), engine=engine))
+        show(exam(sim.EXAM, ("examen-6", "examen-7"), (301, 302, 303), engine=engine))

@@ -209,10 +209,10 @@ def _throttle(s: Signals, brakes: list[dict]) -> list[dict]:
 # ---------------------------------------------------------------- tout ensemble
 
 def detect(channels: dict, length_m: float, laps: list[dict], corners: list[dict],
-           settings: Settings | None = None, reference: dict | None = None) -> list[dict]:
+           settings: Settings | None = None, front_weight: float | None = None, reference: dict | None = None) -> list[dict]:
     """Mes techniques sur la course, dans l'ordre du temps. `laps` (`n`, `debut_s`, `fin_s`) et `corners`
     (`id`, `debut_pct`, `fin_pct`) : ceux des passages. Hors d'un tour, rien n'est gardé."""
-    s = Signals(channels, settings or Settings(), reference)
+    s = Signals(channels, settings or Settings(), front_weight, reference)
     brakes = _brake(s)
     pct = channels.get("lap_pct") or [None] * s.n
     out = []

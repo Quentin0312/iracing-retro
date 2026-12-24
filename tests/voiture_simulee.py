@@ -55,14 +55,23 @@ FIRST_EXAM = [
     Car("moteur-arriere", 1260, 2.46, .40, .43, (1.56, 1.68), (6.2, 7.0), 14.5, 340e3, 1.0, .54, .8, .85, False, 1.35, 2.4),
     Car("prototype", 1050, 3.00, .48, .33, (1.68, 1.80), (4.6, 4.8), 11, 420e3, 0.75, .55, 3.6, 1.2, False, 1.45, 2.1),
 ]
-# voitures d'examen : jamais regardées pour régler
-EXAM = [
+# deuxième examen (24/12/2026) : survirages annoncés à tort trop souvent, d'où la lecture du poids de chaque roue
+SECOND_EXAM = [
     Car("monoplace-legere", 480, 2.10, .42, .34, (1.35, 1.48), (9.0, 10.0), 13, 45e3, 1.0, .58, 0.0, .40, False, 1.25, 2.5),
     Car("gt4", 1430, 2.63, .51, .45, (1.52, 1.64), (5.8, 6.2), 14, 300e3, 1.0, .62, .9, .95, True, 1.38, 2.2),
     Car("integrale", 1240, 2.55, .56, .47, (1.45, 1.55), (6.6, 6.9), 13, 230e3, .55, .62, .6, .85, False, 1.33, 2.4),
     Car("ancienne", 1080, 2.45, .52, .50, (1.12, 1.24), (9.0, 10.2), 17, 160e3, 1.0, .62, 0.0, .75, False, 1.22, 2.7),
     Car("grande-monoplace", 760, 3.05, .45, .29, (1.76, 1.90), (4.4, 4.8), 11, 480e3, 1.0, .57, 4.4, 1.35, False, 1.45, 2.1),
     Car("citadine-traction", 1050, 2.50, .63, .50, (1.30, 1.40), (6.4, 6.6), 15, 105e3, 0.0, .72, .05, .70, True, 1.32, 2.4),
+]
+# voitures d'examen : jamais regardées pour régler
+EXAM = [
+    Car("roadster", 1040, 2.33, .52, .44, (1.36, 1.46), (6.8, 7.4), 15, 120e3, 1.0, .60, .05, .65, False, 1.30, 2.4),
+    Car("formule-moyenne", 610, 2.75, .46, .30, (1.66, 1.80), (5.0, 5.6), 12, 160e3, 1.0, .58, 1.6, .90, False, 1.40, 2.2),
+    Car("lourde-americaine", 1610, 2.74, .54, .50, (1.40, 1.50), (6.6, 7.0), 15, 340e3, 1.0, .62, .6, 1.0, True, 1.33, 2.5),
+    Car("sport-prototype", 900, 2.90, .45, .31, (1.70, 1.84), (4.8, 5.4), 12, 330e3, 1.0, .56, 3.0, 1.1, False, 1.42, 2.3),
+    Car("traction-course", 1100, 2.56, .64, .46, (1.48, 1.60), (7.2, 7.4), 13, 190e3, 0.0, .73, .3, .80, False, 1.35, 2.2),
+    Car("vieille-monoplace", 520, 2.35, .43, .36, (1.22, 1.36), (10.5, 11.5), 13, 110e3, 1.0, .58, 0.0, .55, False, 1.22, 2.7),
 ]
 
 
@@ -109,6 +118,8 @@ TRACKS = {
     "examen-2": lambda: Track([(550, 60, 90), (120, 45, -95), (260, 150, -60), (340, 33, 130), (160, 85, 70), (290, 48, -110)], 12),
     "examen-4": lambda: Track([(430, 42, -110), (160, 100, 60), (340, 58, -80), (220, 30, 145), (120, 80, -65), (300, 130, 55)], 21),
     "examen-5": lambda: Track([(520, 36, 125), (200, 66, -90), (280, 170, 45), (150, 46, -105), (330, 88, 75)], 22),
+    "examen-6": lambda: Track([(400, 48, 100), (210, 34, -140), (170, 120, 70), (360, 62, -95), (110, 74, 85), (260, 160, -50)], 31),
+    "examen-7": lambda: Track([(480, 40, -115), (130, 90, 80), (320, 54, 100), (240, 200, -40), (190, 31, -150), (290, 80, 70)], 32),
     "examen-3": lambda: Track([(390, 70, -100), (310, 32, -140), (130, 95, 65), (420, 42, 120), (170, 130, -50), (210, 55, 85)], 13),
 }
 
@@ -152,7 +163,7 @@ FAULTS = ("fast", "power", "lift", "flick", "lock", "spin", "slide")
 
 def race(car: Car, track: Track, laps: int, seed: int, faults: float = 0.35, bent: float = 0.0) -> dict:
     """Une course. `faults` : part des virages où le pilote force. `bent` : degrés de travers en ligne droite à
-    partir de la mi-course (voiture faussée par un choc). Rend {channels, truth, laps, corners, length_m}."""
+    partir de la mi-course (voiture faussée par un choc). Rend {channels, truth, laps, corners, length_m, front_weight}."""
     rnd = random.Random(seed)
     m, L = car.mass, car.wheelbase
     a, b = L * (1 - car.front), L * car.front
@@ -297,4 +308,5 @@ def race(car: Car, track: Track, laps: int, seed: int, faults: float = 0.35, ben
     limits = [{"n": n + 1, "debut_s": x, "fin_s": y} for n, (x, y) in enumerate(zip(lines, lines[1:]))]
     edges = [0.0] + [(track.corners[j][1] + track.corners[j + 1][0]) / 2 / track.n for j in range(len(track.corners) - 1)] + [1.0]
     corners = [{"id": f"V{j + 1}", "debut_pct": x, "fin_pct": y} for j, (x, y) in enumerate(zip(edges, edges[1:]))]
-    return {"channels": ch, "truth": truth, "laps": limits, "corners": corners, "length_m": float(track.n)}
+    return {"channels": ch, "truth": truth, "laps": limits, "corners": corners, "length_m": float(track.n),
+            "front_weight": car.front}
