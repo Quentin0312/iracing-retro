@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectCapture, layoutProblems } from './layout';
+import { expectCapture, layoutProblems, loadFonts } from './layout';
 
 // Deux filets : des captures comparées à une référence (tout changement visuel se voit dans la PR),
 // et des contrôles de mise en page qui ne dépendent pas des pixels (débordement, texte trop petit,
@@ -7,7 +7,7 @@ import { expectCapture, layoutProblems } from './layout';
 
 async function openCatalogue(page: Page): Promise<void> {
   await page.goto('/#/catalogue');
-  await page.evaluate(() => document.fonts.ready);
+  await loadFonts(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Catalogue des composants');
   await expect(page.locator('figure svg').first()).toBeVisible();
 }

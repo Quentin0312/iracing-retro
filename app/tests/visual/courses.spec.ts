@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { expectCapture, layoutProblems } from './layout';
+import { expectCapture, layoutProblems, loadFonts } from './layout';
 
 // Page « Mes courses » sur la vraie liste des courses de Quentin (fixtures/courses.json, son
 // courses/index.json du 20/12, plus deux courses inventées une autre semaine). Les vignettes sont toutes le clip de test (fixtures/clip.webm).
@@ -13,7 +13,7 @@ async function openList(page: Page, body: Buffer | string = read('courses.json')
   await page.route('**/api/races', (route) => route.fulfill({ contentType: 'application/json', body }));
   await page.route('**/media/**', (route) => route.fulfill({ contentType: 'video/webm', body: read('clip.webm') }));
   await page.goto('/#/courses');
-  await page.evaluate(() => document.fonts.ready);
+  await loadFonts(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mes courses');
   await expect(page.getByRole('heading', { name: /^Saison 1, semaine 1/ })).toBeVisible();
 }
