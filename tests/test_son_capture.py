@@ -122,3 +122,17 @@ def test_simulateur_entendu_dans_les_enceintes_dit_et_repose_une_fois(monkeypatc
     w.ailleurs = "Haut-parleurs"
     r.tour(), r.tour()
     assert w.appels == [CABLE.id, "", CABLE.id] and sum("Haut-parleurs" in m for m in messages) == 1
+
+
+def test_routeur_en_retard_ne_repose_rien_apres_la_fin(monkeypatch):
+    """Sorties audio lentes à lister : le fil finit après la remise. Il renverrait sinon le simulateur sur le
+    câble, sans note pour le réparer : plus de son à la prochaine course."""
+    w, (r, _) = Audio(monkeypatch, refus=0), _routeur()
+    w.pid = 7
+    r.tour()
+    w.ailleurs = "Haut-parleurs"
+    r.arret.set()
+    w.sortie, avant = "", len(w.appels)                                   # `lacher` l'a rendu entre-temps
+    sc._effacer_etat()
+    r.tour(), r.tour()
+    assert w.sortie == "" and len(w.appels) == avant and sc.lire_etat() is None

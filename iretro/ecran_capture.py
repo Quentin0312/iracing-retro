@@ -470,7 +470,7 @@ def ecran_d_essai(say=print):
     _poser_filet(say)
     try:
         ecran = poser_ecran(say)
-        souris.garder(lister_ecrans(), say)
+        souris.garder(lister_ecrans(), say, lister_ecrans)
         yield ecran
     finally:
         restaurer(say=say)
@@ -569,7 +569,7 @@ def preparer(mode: str = "auto", sim_deja_ouvert: bool = False, say=print) -> bo
                 say("Pas d'écran virtuel 16/9 : capture sur l'écran principal, affichage inchangé.")
         change = appliquer(ecran, say=say)
         if change and ecran is not None:
-            souris.garder(lister_ecrans(), say)
+            souris.garder(lister_ecrans(), say, lister_ecrans)
     finally:
         if not change:               # rien à remettre plus tard, ou échec : rien ne reste changé
             restaurer(say=say)

@@ -15,8 +15,10 @@ from __future__ import annotations
 
 import sys
 import threading
+import time
 
 PAS_S = 0.1
+RELIRE_S = 1.0                          # un écran branché ou retiré en route change le rectangle
 Zone = tuple[int, int, int, int]        # gauche, haut, droite, bas (exclus)
 
 
@@ -67,12 +69,31 @@ def poser_zone(zone: Zone | None) -> None:
 
 
 class _Garde(threading.Thread):
-    def __init__(self, zone: Zone):
+    def __init__(self, zone: Zone, lister=None):
         super().__init__(daemon=True, name="garde-souris")
         self.zone, self.arret, self.posee = zone, threading.Event(), None
+        self.lister, self.relu_a = lister, time.monotonic()
+
+    def relire(self) -> None:
+        """Les écrans ont pu changer : le rectangle suit, ou la souris est libre s'il n'y en a plus de bon."""
+        if self.lister is None or time.monotonic() - self.relu_a < RELIRE_S:
+            return
+        self.relu_a = time.monotonic()
+        zone = zone_des_vrais_ecrans(self.lister())
+        if zone != self.zone:
+            self.lacher()                # sinon l'ancien rectangle, plus petit, passerait pour celui d'un jeu
+            self.zone = zone
+
+    def lacher(self) -> None:
+        if self.posee and lire_zone() == self.posee:
+            poser_zone(None)
+        self.posee = None
 
     def tour(self) -> None:
         try:
+            self.relire()
+            if self.zone is None:
+                return
             voulue = a_poser(lire_zone(), self.zone)
             if voulue:
                 poser_zone(voulue)
@@ -89,8 +110,9 @@ class _Garde(threading.Thread):
 _garde: _Garde | None = None
 
 
-def garder(ecrans, say=print) -> bool:
-    """Tient la souris sur les vrais écrans jusqu'à `liberer()`. True si la garde tourne."""
+def garder(ecrans, say=print, lister=None) -> bool:
+    """Tient la souris sur les vrais écrans jusqu'à `liberer()`. `lister` : relit les écrans en route.
+    True si la garde tourne."""
     global _garde
     if sys.platform != "win32":
         return False
@@ -100,7 +122,7 @@ def garder(ecrans, say=print) -> bool:
         if any(e.virtuel for e in ecrans):
             say("Souris : l'écran virtuel est entre les vrais écrans, elle peut y aller.")
         return False
-    _garde = _Garde(zone)
+    _garde = _Garde(zone, lister)
     _garde.tour()               # tenue dès le retour de la fonction
     _garde.start()
     return True
@@ -115,15 +137,13 @@ def liberer() -> None:
     garde.arret.set()
     garde.join(2)
     try:
-        if garde.posee and lire_zone() == garde.posee:
-            poser_zone(None)
+        garde.lacher()
     except OSError:
         pass
 
 
 def essai(ecran) -> bool:
     """Garde en place : la souris envoyée au milieu de `ecran` en revient-elle ? Remise où elle était."""
-    import time
     if sys.platform != "win32":
         return False
     ctypes, wintypes, user32 = _api()

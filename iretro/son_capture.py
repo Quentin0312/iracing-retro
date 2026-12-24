@@ -227,6 +227,7 @@ class _Routeur(threading.Thread):
         super().__init__(daemon=True, name="routeur-son")
         self.sortie, self.say = sortie, say
         self.arret = threading.Event()
+        self.verrou = threading.Lock()   # plus rien n'est posé ni noté une fois `arreter` revenu
         self.pid = None              # simulateur suivi
         self.pose = False            # réglage accepté par Windows
         self.vu_a = 0.0
@@ -235,8 +236,28 @@ class _Routeur(threading.Thread):
         self.fuites: set[str] = set()
 
     def _noter(self, impose: bool) -> None:
-        _ecrire_etat({"sortie_id": self.sortie.id, "sortie": self.sortie.nom, "impose": impose,
-                      "chaine_pid": os.getpid()})
+        with self.verrou:
+            if not self.arret.is_set():
+                _ecrire_etat({"sortie_id": self.sortie.id, "sortie": self.sortie.nom, "impose": impose,
+                              "chaine_pid": os.getpid()})
+
+    def _imposer(self, *sorties: str) -> bool:
+        """Les réglages demandés, l'un après l'autre ; False, sans rien poser, si la chaîne a fini."""
+        from . import routage_audio
+        with self.verrou:
+            if self.arret.is_set():
+                return False
+            for s in sorties:
+                routage_audio.imposer(self.pid, s)
+        return True
+
+    def arreter(self) -> None:
+        """Le fil peut finir plus tard (sorties audio lentes à lister), mais il ne posera plus rien : le
+        simulateur rendu à la sortie par défaut y reste."""
+        self.arret.set()
+        if self.verrou.acquire(timeout=3):       # un réglage en cours se termine
+            self.verrou.release()
+        self.join(3)
 
     def tour(self) -> float:
         """Un passage ; renvoie l'attente avant le suivant."""
@@ -253,7 +274,8 @@ class _Routeur(threading.Thread):
             self._noter(True)              # avant le premier essai : la chaîne peut être tuée juste après
         if not self.pose:
             try:
-                routage_audio.imposer(self.pid, self.sortie.id)
+                if not self._imposer(self.sortie.id):
+                    return CONTROLE_S
             except OSError as e:
                 self.erreur = e
                 return ESSAI_S
@@ -272,8 +294,7 @@ class _Routeur(threading.Thread):
             self.fuites.add(ailleurs)      # une seule fois par sortie : chaque essai coupe un peu le son enregistré
             self.say(f"Son : le simulateur s'entend encore sur « {ailleurs} », réglage reposé.")
             try:                           # un aller-retour : le même réglage reposé ne déplace rien
-                routage_audio.imposer(self.pid, "")
-                routage_audio.imposer(self.pid, self.sortie.id)
+                self._imposer("", self.sortie.id)
             except OSError:
                 self.pose = False
         return CONTROLE_S
@@ -334,8 +355,7 @@ def lacher(say=print) -> bool:
     True si rien ne reste à remettre."""
     global _routeur
     if _routeur is not None:
-        _routeur.arret.set()
-        _routeur.join(3)
+        _routeur.arreter()
         _routeur = None
     if sys.platform != "win32":
         return True

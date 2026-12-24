@@ -152,7 +152,7 @@ class Windows:
         self.ecran = Ecran(x, y, mode[0], mode[1], False, nom, True) if mode[0] else None
         return True
 
-    def tenir_souris(self, ecrans, say):
+    def tenir_souris(self, ecrans, say, lister=None):
         self.souris_tenue = any(e.virtuel for e in ecrans)
 
     def liberer_souris(self):

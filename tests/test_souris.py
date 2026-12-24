@@ -28,6 +28,25 @@ def test_rectangle_repose_seulement_s_il_deborde():
     assert souris.a_poser((1280, 0, 3200, 1080), ZONE) == ZONE                  # tenue sur l'écran virtuel
 
 
+def test_ecran_branche_pendant_le_filmage(monkeypatch):
+    """Le rectangle suit les écrans : jamais un vrai écran interdit à la souris."""
+    bureau = (-1920, -56, 3200, 1080)
+    w = {"zone": bureau}
+    monkeypatch.setattr(souris, "lire_zone", lambda: w["zone"])
+    monkeypatch.setattr(souris, "poser_zone", lambda z: w.update(zone=z or bureau))
+    monkeypatch.setattr(souris, "RELIRE_S", 0.0)
+    ecrans = [PRINCIPAL, VIRTUEL]
+    garde = souris._Garde(ZONE, lambda: ecrans)
+    garde.tour()
+    assert w["zone"] == ZONE
+    ecrans = [GAUCHE, PRINCIPAL, VIRTUEL]
+    garde.tour()
+    assert w["zone"] == (-1920, -56, 1280, 1024)
+    ecrans = [PRINCIPAL, VIRTUEL, Ecran(3200, 0, 1920, 1080, False)]            # plus de rectangle possible : libre
+    garde.tour()
+    assert w["zone"] == bureau and garde.posee is None
+
+
 @pytest.mark.windows
 def test_vraie_souris(monkeypatch):
     """La moitié droite du vrai écran joue l'écran virtuel : la souris n'y va plus, puis y retourne."""
