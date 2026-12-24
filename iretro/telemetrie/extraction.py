@@ -55,6 +55,11 @@ VOIES = {
     "YawRate": ("yaw_rate_deg_s", 57.29577951308232, 2),
     "VelocityX": ("velocity_x_ms", 1.0, 3),
     "VelocityY": ("velocity_y_ms", 1.0, 3),
+    # charge portée, relief et sol (1.3) : repères de la voiture (car.py)
+    "VertAccel": ("vert_accel_g", 1 / 9.80665, 3),
+    "Pitch": ("pitch_deg", 57.29577951308232, 2),
+    "Roll": ("roll_deg", 57.29577951308232, 2),
+    "PlayerTrackSurfaceMaterial": ("surface_material", None, None),
     "LFspeed": ("lf_speed_kmh", 3.6, 1),
     "RFspeed": ("rf_speed_kmh", 3.6, 1),
     "LRspeed": ("lr_speed_kmh", 3.6, 1),
