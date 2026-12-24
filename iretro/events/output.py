@@ -45,6 +45,8 @@ def event_entry(trace: Trace, e: Event, event_id: str, ids: dict[int, str] | Non
     if e.type == "battle":   # règle 4 : pas de rôle global, ce sont ses moments qui le disent
         tags = [t for t in tags if t not in ("attack", "defense")]
         details = {k: v for k, v in details.items() if k != "role"}
+        if e.pieces:
+            details["pieces"] = [{"start_s": _r(a), "end_s": _r(b), "peak_s": _r(p)} for a, b, p in e.pieces]
     return {
         "id": event_id, "kind": kind_of(e),
         "start_s": _r(e.start_s), "end_s": _r(e.end_s), "peak_s": _r(e.peak_s),

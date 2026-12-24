@@ -57,7 +57,8 @@ def test_un_evenement_par_moment_fort(trace):
         battle = m["type"] == "bataille"   # rôle donné par ses moments (règle 4)
         assert [TAGS[t] for t in m["tags"] if not (battle and t in ("attaque", "defense"))] == \
             [t for t in e["tags"] if not (e["kind"] == "incident" and t == "probable_contact")]
-        legacy = [k for k in e["details"] if k not in reaction.EVIDENCE_KEYS]
+        # `pieces` : lu par le montage pour choisir ses passages, absent de moments.json
+        legacy = [k for k in e["details"] if k not in reaction.EVIDENCE_KEYS and k != "pieces"]
         assert legacy == [DETAILS[k] for k in m["details"] if not (battle and k == "role")]
 
 
@@ -74,7 +75,7 @@ def test_aucun_nom_francais_dans_events_json(trace):
     for e in doc["events"]:
         assert e["kind"] in (*highlights.MOMENT_TYPES, "nearby_incident", "attack", "defense", "side_by_side")
         assert all(t in highlights.MOMENT_TAGS for t in e["tags"]), e["tags"]
-        assert all(k in highlights.MOMENT_DETAILS or k in reaction.EVIDENCE_KEYS for k in e["details"]), list(e["details"])
+        assert all(k in highlights.MOMENT_DETAILS or k in reaction.EVIDENCE_KEYS or k == "pieces" for k in e["details"]), list(e["details"])
         french = {v for k, v in highlights.MOMENT_VALUES.items() if k != v}
         assert not any(v in french for v in e["details"].values() if isinstance(v, str))
     for st in doc["pit_stops"]:
@@ -113,7 +114,9 @@ def test_events_json_ecrit_par_sa_seule_etape(tmp_path):
     doc = EVENTS.load(d)
     assert (doc["format"], doc["version"]) == (EVENTS.name, EVENTS.version)
     n = len(COURSE.load(d)["moments"])
-    assert sorted(int(e["id"][1:]) for e in doc["events"])[:n] == list(range(1, n + 1))
+    # numérotés dans l'ordre ; seul trou : le second morceau de la bataille réunie avec la voiture n° 1
+    numbers = sorted(int(e["id"][1:]) for e in doc["events"])
+    assert numbers[:n] == [1, 2, 3, 4, *range(6, n + 2)] and len(set(numbers)) == len(numbers)
     assert events.is_up_to_date(d) and course_data.is_up_to_date(d)
     EVENTS.path(d).unlink()   # seuls les événements sont à refaire
     assert not events.is_up_to_date(d) and course_data.is_up_to_date(d)
@@ -623,3 +626,55 @@ def test_verdict_du_tour_va_au_contact_date_par_la_telemetrie(monkeypatch):
     assert verdict_module.qualify_faults(trace, [off, hit, late], {})
     assert off.iracing_type is None and hit.iracing_type is None and late.iracing_type is None
     assert contact_confirmed(late)
+
+
+def _battles_with(gaps, join_s=10.0):
+    """Les batailles d'une course où ma voisine passe par ces écarts : [(durée en s, écart)]."""
+    from types import SimpleNamespace
+    from iretro.events.battles import detect_battles, join_battles
+    seq = [g for dur, g in gaps for _ in range(int(dur * 4))]
+    trace = tr.Trace(t=[k / 4 for k in range(len(seq))], player=0, cars=[0, 1], state=[], surface={}, pit={},
+                     dist={0: [k / 400 for k in range(len(seq))], 1: [k / 400 for k in range(len(seq))]})
+    race = SimpleNamespace(standing=SimpleNamespace(position=lambda *_: 2), start_s=0.0, ref_lap_s=100.0)
+    s, near = events.Settings(battle_join_s=join_s), {1: seq}
+    found = detect_battles(trace, race, s, near)
+    for i, e in enumerate(found):
+        e.number = i + 1
+    return join_battles(trace, race, s, near, found)
+
+
+def test_bataille_coupee_en_deux_par_un_ecart_a_peine_trop_grand():
+    b, = _battles_with([(20, 0.8), (7, 1.1), (30, -0.4)])
+    assert (b.number, b.start_s, b.end_s) == (1, -3.0, 59.75)
+    assert b.details["min_gap_s"] == 0.4 and b.details["duration_s"] == 56.8 and b.details["position_changes"] == 1
+
+
+def test_bataille_coupee_par_une_voiture_qui_se_glisse_entre_nous():
+    assert len(_battles_with([(20, 0.8), (6, None), (20, 0.8)])) == 1
+
+
+def test_un_retour_bref_relie_les_deux_morceaux():
+    assert len(_battles_with([(20, 0.8), (8, 1.1), (4, 0.9), (8, 1.1), (20, 0.8)])) == 1
+
+
+def test_deux_batailles_vraiment_separees_restent_deux():
+    assert [b.number for b in _battles_with([(20, 0.8), (15, 1.4), (20, 0.8)])] == [1, 2]
+    assert _battles_with([(6, 0.8), (5, 1.1), (6, 0.8)]) == []      # réunir n'invente aucune bataille
+
+
+def test_bataille_reunie_filmee_comme_ses_morceaux():
+    """Réunir deux batailles ne retire rien de la vidéo : mêmes passages filmés, morceaux gardés dans events.json."""
+    from iretro.highlights.clips import clip_windows
+    from iretro.highlights.moment import moment_of
+    from iretro.highlights.settings import Settings as Montage
+    from iretro.events.output import event_entry
+    for last in (0.3, 0.7):   # second morceau roue dans roue, ou sans passage serré
+        for long in (20, 60):
+            gaps = [(20, 0.8), (7, 1.1), (long, last)]
+            filmed = [[w for b in _battles_with(gaps, join_s) for w in clip_windows(moment_of(b), Montage())]
+                      for join_s in (0.0, 10.0)]
+            assert filmed[0] == filmed[1]
+    b, = _battles_with([(20, 0.8), (7, 1.1), (20, 0.3)])
+    b.opponent = None
+    pieces = event_entry(None, b, "e01")["details"]["pieces"]
+    assert [(p["start_s"], p["end_s"]) for p in pieces] == [(-3.0, 22.75), (24.0, 49.75)]

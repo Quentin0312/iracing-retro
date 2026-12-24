@@ -665,6 +665,17 @@ def test_detection_actuelle_fait_foi_pour_les_moments_retenus():
     assert [c["moments"] for c in clips] == [["m01"], ["m04"]], "les clips restent, sans les moments disparus"
 
 
+def test_deux_batailles_filmees_que_la_detection_reunit():
+    """Le clip de chaque morceau cite la bataille réunie : aucun ne perd son bandeau."""
+    def bataille(mid, a, b):
+        return {"id": mid, "type": "bataille", "start_s": a, "end_s": b, "score": 70, "opponent": {"car_idx": 3}}
+    retained = {"moments": [bataille("m03", 0, 26), bataille("m04", 27, 60)],
+                "clips": [{"id": "c01", "moments": ["m03"]}, {"id": "c02", "moments": ["m04"]}]}
+    moments, clips = course_data.merge_moments(retained, {"moments": [bataille("m03", 0, 60)]})
+    assert [(m["id"], m["clip"]) for m in moments] == [("m03", "c01")]
+    assert [c["moments"] for c in clips] == [["m03"], ["m03"]]
+
+
 def test_perte_de_controle_requalifiee_reste_dans_la_video():
     """Tête-à-queue capturé comme « incident, contact avec Simon Fowler », que la détection
     actuelle requalifie en erreur sans adversaire : c'est le même moment, toujours dans son clip."""
