@@ -17,8 +17,9 @@ Sorties, dans le dossier de la course (iRacingRetro/courses/<replay>/) :
 La capture s'arrête `marge_apres_damier_s` (config, 5 s) après mon passage sous le damier
 (`fin_de_course`), pas à la fin du replay, et plus tôt si ma voiture quitte la piste entre-temps :
 iRacing ne montre alors qu'un écran noir (à partir de 11 s après l'arrivée sur les courses du 21/12).
-Abandon : elle s'arrête quand ma voiture disparaît pour de bon (`Trace.left_s`), au lieu de filmer une
-vue fixe jusqu'au damier ; une absence suivie d'un retour (remorquage, déconnexion) ne l'arrête pas.
+Abandon : elle s'arrête quand ma voiture disparaît ou s'arrête à son stand pour de bon
+(`Trace.retired_s`), au lieu de filmer une vue fixe jusqu'au damier ; une absence suivie d'un retour
+(remorquage, déconnexion) ou une réparation suivie d'un départ ne l'arrête pas.
 
 Synchro : la 1re image est datée par des coupes de repère (iretro.synchro), des allers-retours entre
 Chase et Chase reculée faits quand ma voiture attend sur la grille (`ReperesDeGrille`). Pas avant :
@@ -234,14 +235,14 @@ def bilan_synchro(mesures: list[float], cherches: int) -> dict:
             "max_offset_s": round(max(mesures, key=abs), 3) if mesures else None}
 
 
-def fin_de_course(race: dict | None, left_s: float | None = None) -> float | None:
+def fin_de_course(race: dict | None, retired_s: float | None = None) -> float | None:
     """SessionTime où ma course est finie : mon passage sous le damier (ou le damier s'il n'est pas
-    connu pour moi). left_s : ma voiture a disparu pour de bon à cet instant (`Trace.left_s`) ; sans
-    arrivée et avant le damier, c'est un abandon, ma course finit là. None si les données ne disent
+    connu pour moi). retired_s : ma voiture a disparu, ou s'est arrêtée à son stand, pour de bon à cet
+    instant (`Trace.retired_s`) ; sans arrivée et avant le damier, c'est un abandon, ma course finit là. None si les données ne disent
     rien : on filme alors jusqu'à la fin du replay."""
     race = race or {}
-    if race.get("finish_s") is None and left_s is not None:
-        return min(left_s, race["checkered_s"]) if race.get("checkered_s") is not None else left_s
+    if race.get("finish_s") is None and retired_s is not None:
+        return min(retired_s, race["checkered_s"]) if race.get("checkered_s") is not None else retired_s
     return max((x for x in (race.get("finish_s"), race.get("checkered_s")) if x is not None), default=None)
 
 

@@ -51,6 +51,35 @@ def test_voiture_partie_pour_de_bon():
     assert abs(absente(200.0, fin + 1) - 200.0) < 0.5
 
 
+def test_voiture_arretee_au_stand_pour_de_bon():
+    from iretro import simulate, trace
+    header, base = simulate.generate(simulate.demo_scenario())
+    moi = trace.from_rows(header, base).player
+
+    def fin(*arrets, absente_des=None, surface=trace.IN_PIT_STALL):
+        """Immobile à la même place pendant chaque arrêt (début, fin)."""
+        rows = [{k: list(v) if isinstance(v, list) else v for k, v in r.items()} for r in base]
+        for a, b in arrets:
+            place = next(r for r in rows if r["SessionTime"] >= a)
+            for r in rows:
+                if a <= r["SessionTime"] < b:
+                    for cle in ("CarIdxLapDistPct", "CarIdxLap", "CarIdxLapCompleted"):
+                        if cle in r:
+                            r[cle][moi] = place[cle][moi]
+                    r["CarIdxTrackSurface"][moi] = surface
+                if absente_des is not None and r["SessionTime"] >= absente_des:
+                    r["CarIdxTrackSurface"][moi] = trace.NOT_IN_WORLD
+        return trace.from_rows(header, rows).retired_s(moi)
+
+    jamais = 1e9
+    assert fin((300.0, jamais)) == pytest.approx(300.0, abs=0.5)                       # abandon au stand
+    assert fin((300.0, jamais), absente_des=500.0) == pytest.approx(300.0, abs=0.5)    # puis retour au garage
+    assert fin((300.0, 480.0)) is None                                                 # longue réparation, il repart
+    assert fin((200.0, 260.0), (400.0, jamais)) == pytest.approx(400.0, abs=0.5)       # un arrêt normal, puis l'abandon
+    assert fin((300.0, jamais), surface=trace.ON_TRACK) is None                        # en panne sur la piste : on continue
+    assert fin((0.0, jamais)) is None                                                  # jamais partie du stand
+
+
 def test_replay_d_une_seance_sans_course_a_son_code(monkeypatch):
     from iretro import trace
 

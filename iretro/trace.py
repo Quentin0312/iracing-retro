@@ -24,6 +24,7 @@ from .formats.trace import read_raw  # noqa: F401  (lecture du fichier : iretro.
 
 # Valeurs de CarIdxTrackSurface (irsdk_TrkLoc)
 NOT_IN_WORLD, OFF_TRACK, IN_PIT_STALL, APPROACHING_PITS, ON_TRACK = -1, 0, 1, 2, 3
+PARKED_LAPS = 0.0005     # voiture immobile à son stand : moins de 2 m sur un tour de 4 km
 # Valeurs de SessionState
 STATE_RACING, STATE_CHECKERED, STATE_COOLDOWN = 4, 5, 6
 
@@ -177,6 +178,26 @@ class Trace:
         encore là à la fin de la trace. Une absence suivie d'un retour (remorquage, déconnexion) ne compte pas."""
         last = next((k for k in range(len(self.t) - 1, -1, -1) if self.dist[car][k] is not None), None)
         return None if last is None or last == len(self.t) - 1 else self.t[last]
+
+    def parked_s(self, car: int) -> float | None:
+        """Instant où la voiture s'arrête à son stand pour ne plus en bouger ; None si sa dernière position
+        n'est pas à son stand, ou si elle ne l'a jamais quitté. La suite de la trace est connue : un arrêt suivi d'un départ, aussi long que
+        soit la réparation, ne compte jamais."""
+        dist = self.dist[car]
+        seen = [k for k in range(len(self.t)) if dist[k] is not None]
+        if not seen or self.surface[car][seen[-1]] != IN_PIT_STALL:
+            return None
+        first = seen[-1]
+        for k in reversed(seen):
+            if self.surface[car][k] != IN_PIT_STALL or abs(dist[k] - dist[seen[-1]]) > PARKED_LAPS:
+                break
+            first = k
+        return None if first == seen[0] else self.t[first]
+
+    def retired_s(self, car: int) -> float | None:
+        """Instant où la voiture n'a plus rien à montrer : arrêtée à son stand pour de bon, ou disparue."""
+        parked = self.parked_s(car)
+        return self.left_s(car) if parked is None else parked
 
     def name(self, car: int) -> str:
         d = self.drivers.get(car, {})
