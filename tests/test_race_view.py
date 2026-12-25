@@ -410,12 +410,6 @@ def test_la_comparaison_garde_mes_noms_de_virages_et_dit_si_le_freinage_est_mesu
     assert (shown["me"]["braking_known"], shown["ref"]["braking_known"]) == (True, False)
 
 
-def test_le_ciel_de_la_course_accompagne_sa_meteo():
-    assert race_view._weather({"conditions": {"air_moyen_c": 18.7, "sky": "overcast"}})["sky"] == "overcast"
-    assert race_view._weather({"conditions": {"air_moyen_c": 18.7}})["sky"] is None
-    assert race_view._weather({}) is None
-
-
 def test_mes_incidents_apres_un_abandon(tmp_path):
     """Red Bull Ring, 24/12 : sorti avant la fin, mon arrivée est inconnue et l'en-tête perdait mes incidents."""
     TELEMETRY.write(tmp_path, {"channels": {"t": [10.0, 300.0, 500.0], "incident_count": [0, 4, 6]}})

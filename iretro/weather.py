@@ -2,7 +2,7 @@
 
 La piste est la moyenne pendant la course : la valeur annoncée au chargement de la session ne la
 reflète pas (vue jusqu'à 33,8 °C pour une course courue à 20 °C). L'air est la moyenne, à défaut
-la valeur annoncée. Le vent et la pluie sont ceux qu'iRacing annonce pour la session.
+la valeur annoncée. Le ciel est celui qu'il a fait le plus longtemps. Le vent et la pluie sont ceux qu'iRacing annonce pour la session.
 """
 from __future__ import annotations
 
@@ -31,5 +31,6 @@ def of_course(course: dict) -> dict | None:
         "wind_kmh": None if wind is None else round(wind * MS_TO_KMH, 1),
         "wind_from_deg": _wind_from_deg(cond.get("vent_direction")),
         "rain_pct": cond.get("pluie_pct"),
+        "sky": cond.get("sky"),
     }
     return out if any(v is not None for v in out.values()) else None

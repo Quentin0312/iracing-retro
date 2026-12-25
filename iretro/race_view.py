@@ -36,11 +36,6 @@ STEADY_S = 3.0          # une place tenue moins longtemps que cela ne se montre 
 VIDEO_SUFFIXES = (".mp4", ".mkv", ".webm", ".mov")
 
 
-def _weather(course: dict) -> dict | None:
-    known = weather.of_course(course)
-    return known and {**known, "sky": (course.get("conditions") or {}).get("sky")}
-
-
 def timeline(positions: dict, me: int, start_s: float, end_s: float, laps: int | None, ref_lap_s: float,
              finish_s: dict[int, float], green_s: float | None = None, grid: dict[int, int] | None = None,
              step_s: float = TIMELINE_STEP_S) -> dict:
@@ -498,5 +493,5 @@ def build(folder: Path, root: Path) -> dict:
         "field": field(course, laps),
         "winner": winner(course, positions, ref_lap_s),
         "reference": reference(REFERENCE_GAP.read(folder), circ, DRIVING.read(folder)),
-        "weather": _weather(course),
+        "weather": weather.of_course(course),
     }

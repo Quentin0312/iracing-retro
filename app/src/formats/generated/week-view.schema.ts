@@ -49,6 +49,10 @@ export interface WeekViewDoc {
            */
           wind_from_deg: number | null;
           rain_pct: number | null;
+          /**
+           * ciel qu'il a fait le plus longtemps pendant la course (absent avant 1.4)
+           */
+          sky?: 'clear' | 'partly_cloudy' | 'mostly_cloudy' | 'overcast' | null;
         }
       | undefined;
   };

@@ -8,6 +8,7 @@ import type { SemaineDoc } from '@/formats/generated';
 import type { MarkTone, Tone } from '@/design/tones';
 import { SAME_GAP_S } from '@/lib/raceLaps';
 import { seasonWeekDate, seasonWeekLabel } from '@/lib/seasonWeek';
+import { SKIES } from '@/lib/sky';
 import type { VideoSegment } from '@/lib/player/playlist';
 import { mistakeLabel, momentLabel, placesLost } from '@/lib/race';
 
@@ -178,8 +179,9 @@ type RaceWeather = NonNullable<WeekViewDoc['weather'][string]>;
 
 const STRONG_WIND_KMH = 40; // à partir de là, la flèche ne grandit plus
 
-/** La météo de chaque course, sous les graduations : le vent, la piste, l'air, et la pluie si une course en a eu. */
+/** La météo de chaque course, sous les graduations : le ciel, le vent, la piste, l'air, et la pluie si une course en a eu. */
 export function weatherRows(weathers: readonly { x: number; weather: RaceWeather }[]): ChartXRow[] {
+  const sky = weathers.flatMap(({ x, weather: { sky } }) => (sky ? [{ x, text: SKIES[sky].name, icon: SKIES[sky].icon }] : []));
   const wind = weathers.flatMap(({ x, weather: { wind_kmh: speed, wind_from_deg: from } }) =>
     speed === null
       ? []
@@ -189,6 +191,7 @@ export function weatherRows(weathers: readonly { x: number; weather: RaceWeather
   const air = weathers.flatMap(({ x, weather: { air_c: celsius } }) => (celsius === null ? [] : [{ x, text: formatTemperature(celsius) }]));
   const rain = weathers.flatMap(({ x, weather: { rain_pct: rained } }) => (rained !== null && rained > 0 ? [{ x, text: formatPercent(rained / 100) }] : []));
   return [
+    ...(sky.length > 0 ? [{ name: 'Ciel', tone: 'sky', values: sky } as const] : []),
     ...(wind.length > 0 ? [{ name: 'Vent', icon: 'wind', tone: 'wind', unit: 'km/h', values: wind } as const] : []),
     ...(track.length > 0 ? [{ name: 'Piste', icon: 'track', tone: 'track', values: track } as const] : []),
     ...(air.length > 0 ? [{ name: 'Air', icon: 'air', tone: 'air', values: air } as const] : []),

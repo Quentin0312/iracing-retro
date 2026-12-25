@@ -88,6 +88,16 @@
                   "number",
                   "null"
                 ]
+              },
+              "sky": {
+                "enum": [
+                  "clear",
+                  "partly_cloudy",
+                  "mostly_cloudy",
+                  "overcast",
+                  null
+                ],
+                "description": "ciel qu'il a fait le plus longtemps pendant la course (absent avant 1.4)"
               }
             },
             "required": [
