@@ -33,6 +33,7 @@ from ..formats import ANALYSE, COURSE, DECOUPAGE, DRIVING, video_sources, videos
 from ..values import rounded
 from . import extraction, grip, pilotage, references, techniques
 from .comparaison import comparer as comparer_passages
+from .car import ENOUGH_SAMPLES
 from .signals import Signals
 
 FORMAT, VERSION, FICHIER = DRIVING.name, DRIVING.version, DRIVING.filename
@@ -112,15 +113,21 @@ def _mediane(passes: list[dict], f) -> float | None:
 
 
 def _voiture(s: Signals, telem: dict, racine: Path | None) -> dict:
-    """Les repères de la voiture, donnés aussi à `s`. Course trop courte pour les mesurer : ceux de mes autres courses avec elle."""
-    voiture = {"vehicle": telem.get("vehicle") or {}, "source": "race", "races": [], "bent_deg": rounded(s.bent_deg, 2)}
-    if not s.car:
-        # sans les voies de l'équilibre (bent_deg absent), des repères ne serviraient à rien
-        autres = references.from_other_races(racine, voiture["vehicle"], telem.get("race")) if racine and s.bent_deg is not None else None
-        repris, voiture["races"] = autres or (None, [])
-        voiture["source"] = "other races" if repris else None
-        s.use_car(repris)
+    """Les repères de la voiture, donnés aussi à `s`. Course trop courte pour bien les mesurer : ceux de mes autres courses avec
+    elle s'il y en a, sinon ceux de la course quand même."""
+    voiture = {"vehicle": telem.get("vehicle") or {}, "source": "race" if s.car else None, "races": [], "bent_deg": rounded(s.bent_deg, 2)}
+    # sans les voies de l'équilibre (bent_deg absent), des repères ne serviraient à rien
+    if racine and s.bent_deg is not None and not _assez_mesuree(s.car):
+        autres = references.from_other_races(racine, voiture["vehicle"], telem.get("race"))
+        if autres:
+            repris, voiture["races"] = autres
+            voiture["source"] = "other races"
+            s.use_car(repris)
     return {**voiture, "measured": s.car}
+
+
+def _assez_mesuree(reperes: dict | None) -> bool:
+    return bool(reperes) and reperes["samples"] >= ENOUGH_SAMPLES
 
 
 def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: dict,
@@ -263,7 +270,7 @@ def a_jour(dossier: Path, racine: Path | None = None) -> bool:
         return False
     doc = DRIVING.read(dossier)
     voiture = doc.get("car") or {}
-    if voiture.get("source") == "race" or voiture.get("bent_deg") is None:
+    if voiture.get("bent_deg") is None or voiture.get("source") == "race" and _assez_mesuree(voiture["measured"]):
         return True
     autres = references.from_other_races(racine or _racine_de(dossier), voiture["vehicle"], doc.get("race"))
     return set(autres[1] if autres else []) == set(voiture["races"])

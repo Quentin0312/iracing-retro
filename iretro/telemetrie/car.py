@@ -32,11 +32,16 @@ GRAVITY = 9.80665
 WHEELBASE_M = 2.6           # une erreur de 10 % ici change la dérive de l'avant d'autant, pas celle de l'arrière
 AXLES = ("front", "rear")
 MIN_SAMPLES = 600           # 10 s de virage : en dessous, rien n'est mesuré
+ENOUGH_SAMPLES = 3600       # une minute : en dessous, mes autres séances avec la voiture en disent plus (references.py)
+BENT_DEG = 0.3              # voiture faussée : son travers en ligne droite a changé d'autant
 REAR_SHARE = (0.42, 0.62)   # du centre à l'essieu arrière, en part de l'empattement : toutes les voitures de course y tiennent
 RATIO = (4, 40)             # degrés de volant pour 1° de roue : au-delà, la mesure n'a pas de sens
 CALM_SAMPLES = 6000         # assez pour la géométrie ; au-delà, seulement plus long
 FULL_REACH = 2.5            # la dérive complète se lit si j'ai approché la limite : au plus 2,5 fois la plus grande atteinte (78 % de l'adhérence)
 AERO_STEPS = (0.0, 1e-4, 2e-4, 3e-4, 4.5e-4, 6e-4, 8e-4, 1.1e-3, 1.5e-3)       # appui : part du poids par (m/s)²
+AERO_MAX = 3e-3             # au-delà, la lecture n'a pas de sens
+HEAVE_SMOOTH_S = 0.5        # la caisse suit la charge, pas les vibreurs
+HEAVE_SAMPLES = 4000
 AERO_SPEEDS = 2.0           # l'appui se lit en comparant des virages lents et rapides : v² deux fois plus grand au moins
 AERO_GAIN = 0.75            # de l'appui seulement s'il réduit l'écart d'un quart : sans appui, il varie de ± 15 % d'une course à l'autre
 
@@ -44,6 +49,21 @@ AERO_GAIN = 0.75            # de l'appui seulement s'il réduit l'écart d'un qu
 def quantile(xs: list[float], q: float) -> float:
     s = sorted(xs)
     return s[min(len(s) - 1, int(q * len(s)))]
+
+
+def smooth(xs: list[float], half: int) -> list[float]:
+    """Moyenne glissante sur 2 × half + 1 valeurs."""
+    if half < 1:
+        return list(xs)
+    total = [0.0]
+    for x in xs:
+        total.append(total[-1] + x)
+    n = len(xs)
+    out = []
+    for i in range(n):
+        a, b = max(0, i - half), min(n, i + half + 1)
+        out.append((total[b] - total[a]) / (b - a))
+    return out
 
 
 # ---------------------------------------------------------------- 1. voiture droite
@@ -131,11 +151,53 @@ def _held(s, idx: list[int]) -> list[int]:
     return out
 
 
-def _calm(s, held: list[int]) -> list[int]:
+def _sound(s, idx: list[int]) -> list[int]:
+    """Sans les passages où un choc a faussé la voiture autrement que le reste du temps : ses pneus n'y travaillent plus pareil."""
+    if not idx:
+        return idx
+    usual = statistics.median(s.skew[i] for i in idx)
+    kept = [i for i in idx if abs(s.skew[i] - usual) <= math.radians(BENT_DEG)]
+    return kept if len(kept) >= ENOUGH_SAMPLES else idx
+
+
+def downforce(s) -> tuple[float, float] | None:
+    """Appui de l'essieu avant et de l'essieu arrière, en part du poids qu'il porte à l'arrêt, par (m/s)². Négatif : l'air allège.
+
+    La caisse s'enfonce avec la charge. Les bosses et les creux (accélération verticale) disent de combien pour un poids
+    connu ; ce qu'elle s'enfonce de plus à haute vitesse est donc l'appui. Le freinage et le virage comptent à part."""
+    if not s.heights or not s.lon:
+        return None
+    half = max(1, round(HEAVE_SMOOTH_S / s.step / 2))
+    load, speed2, lon, lat2 = (smooth(x, half) for x in (s.load, [v * v for v in s.vx], s.lon, [x * x for x in s.lat]))
+    idx = [i for i in range(s.n) if s.valid[i]]
+    if len(idx) < MIN_SAMPLES:
+        return None
+    idx = idx[::max(1, len(idx) // HEAVE_SAMPLES)]
+    rows = [(1.0, load[i], speed2[i], lon[i], lat2[i]) for i in idx]
+    out = []
+    for axle in AXLES:
+        height = smooth(s.heights[axle], half)
+        found = _robust_fit(rows, [height[i] for i in idx])
+        if not found or found[1] >= 0 or abs(found[2] / found[1]) > AERO_MAX:      # plus de charge doit baisser la caisse
+            return None
+        out.append(found[2] / found[1])
+    return out[0], out[1]
+
+
+def _total(aero: tuple[float, float], front_weight: float | None) -> float:
+    """L'appui de toute la voiture, en part de son poids."""
+    front = front_weight or 0.5
+    return front * aero[0] + (1 - front) * aero[1]
+
+
+def _calm(s, held: list[int], aero: float) -> list[int]:
     """Les moments sans frein ni forte accélération, loin de la limite. Une voiture qu'on malmène sans cesse en a peu :
     on accepte alors un peu plus de force, sans jamais prendre ceux où le pneu glisse déjà."""
+    # par kilo porté : avec de l'appui, une force banale à 200 km/h est déjà la limite à 80
+    used = {i: abs(s.lat[i]) / max(0.3, s.load[i] + aero * s.vx[i] ** 2) for i in held}
+    most = quantile(list(used.values()), 0.98) if used else 0.0
     for lat, lon in ((0.70, 0.25), (0.75, 0.40), (0.80, 0.60)):
-        calm = [i for i in held if s.brake[i] < 0.02 and abs(s.lat[i]) < lat * s.max_lat and abs(s.lon[i]) < lon * s.max_lat]
+        calm = [i for i in held if s.brake[i] < 0.02 and used[i] < lat * most and abs(s.lon[i]) < lon * most]
         if len(calm) >= MIN_SAMPLES:
             break
     return calm[::max(1, len(calm) // CALM_SAMPLES)] if len(calm) >= MIN_SAMPLES // 3 else []
@@ -180,7 +242,7 @@ def saturation(x: float) -> float:
 def _fit(points: list[tuple[float, float, float]]) -> tuple[float, float, float]:
     """(écart, dérive complète, adhérence) du pneu qui passe au mieux par les points (dérive, force, poids)."""
     best = (math.inf, 0.0, 0.0)
-    full = 1.5
+    full = 1.0
     while full <= 25:
         shape = [saturation(a / full) for a, _, _ in points]
         # adhérence : médiane pondérée des rapports, puis l'écart moyen
@@ -211,15 +273,15 @@ def tyre(slip: list[float], force: list[float]) -> tuple[float, float, float] | 
     return found if found and found[1] <= FULL_REACH * points[-1][0] else None     # sans plafond en vue, elle serait inventée
 
 
-def _axle_forces(s, idx, rear_m: float, aero: float) -> dict[str, list[float]]:
+def _axle_forces(s, idx, rear_m: float, aero: tuple[float, float]) -> dict[str, list[float]]:
     """Force latérale de chaque essieu, en part de la charge du moment. L'accélération au droit de l'essieu
     (celle du centre, plus ou moins la mise en rotation) est la force qu'il fournit par kilo porté."""
     out: dict[str, list[float]] = {"front": [], "rear": []}
     front_m = WHEELBASE_M - rear_m
     for i in idx:
-        side, load = (1.0 if s.lat[i] >= 0 else -1.0), s.load[i] + aero * s.vx[i] ** 2
-        out["front"].append(side * (s.lat[i] + front_m * s.yaw_accel[i] / GRAVITY) / load)
-        out["rear"].append(side * (s.lat[i] - rear_m * s.yaw_accel[i] / GRAVITY) / load)
+        side, speed2 = (1.0 if s.lat[i] >= 0 else -1.0), s.vx[i] ** 2
+        out["front"].append(side * (s.lat[i] + front_m * s.yaw_accel[i] / GRAVITY) / max(0.3, s.load[i] + aero[0] * speed2))
+        out["rear"].append(side * (s.lat[i] - rear_m * s.yaw_accel[i] / GRAVITY) / max(0.3, s.load[i] + aero[1] * speed2))
     return out
 
 
@@ -240,6 +302,7 @@ def straighten(s) -> float | None:
     drift, wheel = offsets(s)
     s.vy = [y - d * x for y, d, x in zip(s.vy, drift, s.vx)]
     s.steer = [x - w for x, w in zip(s.steer, wheel)]
+    s.skew = drift
     return max(abs(math.degrees(x)) for x in drift)
 
 
@@ -252,17 +315,20 @@ def measure(s, front_weight: float | None = None) -> dict | None:
     idx = [i for i in range(s.n) if s.valid[i] and s.steer_known[i] and s.vx[i] > 5 and abs(s.lat[i]) > 0.05 * s.max_lat]
     if len(idx) < MIN_SAMPLES:
         return None
-    held = _held(s, idx)
-    calm = _calm(s, held)
-    if not calm:
-        return None
+    held = _held(s, _sound(s, idx))
     # le pneu ne travaille qu'en large : ni freinage, ni forte accélération, ni voiture délestée
     pure = [i for i in held if abs(s.lon[i]) < 0.25 * s.max_lat and s.load[i] > 0.6][::2]
     speeds = [s.vx[i] ** 2 for i in pure if abs(s.lat[i]) > 0.5 * s.max_lat]
     varied = len(speeds) >= MIN_SAMPLES // 6 and quantile(speeds, 0.9) >= AERO_SPEEDS * quantile(speeds, 0.1)
+    # l'appui, lu sur la hauteur de caisse ; sans elle (fichier d'avant 1.4), celui qui explique le mieux les pneus
+    known = downforce(s)
+    calm = _calm(s, held, _total(known, front_weight) if known else 0.0)
+    if not calm:
+        return None
     best = plain = None
-    for aero in AERO_STEPS if varied else AERO_STEPS[:1]:
-        shape = geometry(s, calm, aero)
+    for aero in [known] if known else [(x, x) for x in (AERO_STEPS if varied else AERO_STEPS[:1])]:
+        total = _total(aero, front_weight)
+        shape = geometry(s, calm, total)
         if not shape or not RATIO[0] <= shape[1] <= RATIO[1]:
             continue
         if best and not front_weight and shape[0] > REAR_SHARE[1] * WHEELBASE_M:
@@ -277,16 +343,16 @@ def measure(s, front_weight: float | None = None) -> dict | None:
         # l'écart se compare en part de l'adhérence : elle baisse mécaniquement quand on suppose plus d'appui
         error = sum(e / g for e, _, g in fits)
         if best is None:
-            best = plain = (error, aero, fits, shape)
+            best = plain = (error, aero, total, fits, shape)
         elif error < min(best[0], AERO_GAIN * plain[0]):
-            best = (error, aero, fits, shape)
+            best = (error, aero, total, fits, shape)
     if best is None:
         return None
-    _, aero, fits, shape = best
-    out = {"rear_axle_m": rounded(shape[0], 2), "steering_ratio": rounded(shape[1], 1), "aero_per_ms2": aero, "samples": len(idx)}
-    for name, slip, (_, full, grip) in zip(AXLES, slips(s, *shape), fits):
+    _, aero, total, fits, shape = best
+    out = {"rear_axle_m": rounded(shape[0], 2), "steering_ratio": rounded(shape[1], 1), "aero_per_ms2": rounded(total, 6), "samples": len(idx)}
+    for name, slip, push, (_, full, grip) in zip(AXLES, slips(s, *shape), aero, fits):
         usual = _usual(s, slip, full)
         if not usual:
             return None
-        out[name] = {"full_deg": rounded(full, 2), "grip_g": rounded(grip, 2), **usual}
+        out[name] = {"full_deg": rounded(full, 2), "grip_g": rounded(grip, 2), "aero_per_ms2": rounded(push, 6), **usual}
     return out

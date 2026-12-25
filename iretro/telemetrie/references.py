@@ -13,7 +13,7 @@ import statistics
 from pathlib import Path
 
 from ..formats import DRIVING
-from .car import AXLES
+from .car import AXLES, ENOUGH_SAMPLES
 
 MAX_RACES = 5       # les plus récentes suffisent
 
@@ -30,7 +30,8 @@ def from_other_races(root: Path, vehicle: dict, race: str) -> tuple[dict, list[s
     for path in sorted(Path(root).glob(f"courses/*/{DRIVING.filename}")):
         doc = DRIVING.read(path.parent) if path.parent.name != race else None
         car = (doc or {}).get("car") or {}
-        if car.get("source") == "race" and (car.get("vehicle") or {}).get("id") == vehicle["id"]:
+        if (car.get("source") == "race" and (car.get("vehicle") or {}).get("id") == vehicle["id"]
+                and car["measured"]["samples"] >= ENOUGH_SAMPLES):
             found.append((car["vehicle"].get("version") == vehicle.get("version"), path.stat().st_mtime, path.parent.name, car["measured"]))
     if not found:
         return None

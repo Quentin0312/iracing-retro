@@ -137,7 +137,8 @@ class Ibt:
     @property
     def yaml(self) -> str:
         brut = self._data[self._yaml_pos:self._yaml_pos + self._yaml_taille]
-        return brut.split(b"\0", 1)[0].decode("latin-1")
+        # UTF-8, avec parfois un nom coupé au milieu d'une lettre accentuée
+        return brut.split(b"\0", 1)[0].decode("utf-8", "replace")
 
     @property
     def session(self) -> dict:
@@ -211,6 +212,8 @@ def lire_yaml(texte: str) -> dict:
     try:
         import yaml
         Loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+        # un caractère de contrôle dans le nom d'un pilote ferait tout refuser à PyYAML
+        texte = re.sub("[^\t\n\r\x20-\x7e\x85\xa0-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]", "\ufffd", texte)
         corrige = re.sub(r"^(\s*(?:\w+Name|AbbrevName|Initials|CarNumber|TeamName|CarScreenName\w*):) (.+)$",
                          lambda m: f"{m.group(1)} " + _quote(m.group(2)), texte, flags=re.M)
         doc = yaml.load(corrige, Loader=Loader)

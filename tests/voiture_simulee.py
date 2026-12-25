@@ -166,7 +166,7 @@ def race(car: Car, track: Track, laps: int, seed: int, faults: float = 0.35, ben
     """Une course. `faults` : part des virages où le pilote force. `bent` : degrés de travers en ligne droite à
     partir de la mi-course (voiture faussée par un choc). `slippery` :
     (virage, adhérence restante), une piste sale à un seul endroit. Rend {channels, truth, laps, corners, length_m, front_weight}."""
-    rnd = random.Random(seed)
+    rnd, shake = random.Random(seed), random.Random(seed + 1)       # `shake` à part : les courses déjà jugées restent les mêmes
     m, L = car.mass, car.wheelbase
     a, b = L * (1 - car.front), L * car.front
     inertia = m * a * b * 1.05
@@ -174,7 +174,7 @@ def race(car: Car, track: Track, laps: int, seed: int, faults: float = 0.35, ben
     peak = [math.radians(x) for x in car.peak]
     names = ("t", "lap_pct", "speed_kmh", "throttle", "brake", "steering_deg", "track_surface", "lat_accel_g", "long_accel_g",
              "vert_accel_g", "yaw_rate_deg_s", "velocity_x_ms", "velocity_y_ms", "lf_speed_kmh", "rf_speed_kmh",
-             "lr_speed_kmh", "rr_speed_kmh", "alt_m", "abs_active")
+             "lr_speed_kmh", "rr_speed_kmh", "alt_m", "abs_active", "lf_height_mm", "rf_height_mm", "lr_height_mm", "rr_height_mm")
     ch = {k: [] for k in names}
     truth = {k: [] for k in ("front", "rear", "lock", "beta")}      # part du sommet de chaque essieu ; roue ralentie ; travers
 
@@ -285,11 +285,15 @@ def race(car: Car, track: Track, laps: int, seed: int, faults: float = 0.35, ben
             other = [vx * (1 + 0.35 * slip[0]) * 3.6, vx * (1 + 0.35 * slip[1]) * 3.6]       # l'autre roue de l'essieu ralentit moins
             wrong = math.radians(bent) if lap > laps / 2 else 0.0
             q = rnd.gauss
+            # la caisse s'enfonce de 20 mm sous son propre poids, un peu moins vite quand la charge monte (butées), et prend du roulis
+            sunk = [60 - 20 * (fz[j] / static[j]) ** 0.85 for j in (0, 1)]
+            lean = 6 * ay / G
+            height = [x + side * lean + shake.gauss(0, .8) for x in sunk for side in (1, -1)]
             row = (t, (s % track.n) / track.n, math.hypot(vx, vy) * 3.6, thr, brk,
                    math.degrees(steer) * car.ratio + wrong * 57.3 * car.ratio * .4 + q(0, .3),
                    0 if out else 3, ay / G + q(0, .02), ax / G + q(0, .015), (weight - car.downforce * vx * vx) / m / G + q(0, .03),
                    math.degrees(r) + q(0, .15), vx, vy + wrong * vx + q(0, .01),
-                   wheel[0] - r * 2.7, other[0] + r * 2.7, wheel[1] - r * 2.7, other[1] + r * 2.7, track.z[pos], int(active))
+                   wheel[0] - r * 2.7, other[0] + r * 2.7, wheel[1] - r * 2.7, other[1] + r * 2.7, track.z[pos], int(active), *height)
             for name, value in zip(names, row):
                 ch[name].append(round(value, 4))
             truth["front"].append(abs(af) / grow[0])
