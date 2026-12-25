@@ -179,6 +179,18 @@ def build(root: Path) -> dict:
             "moments": [{**m, "favorite": m["id"] in starred} for m in moments]}
 
 
+def _pick(moments: list[dict], moment_id: object) -> dict:
+    m = next((m for m in moments if m["id"] == moment_id), None)
+    if m is None:
+        raise LookupError(moment_id)
+    return m
+
+
+def find(root: Path, moment_id: object) -> dict:
+    """Le moment `moment_id`, avec la vidéo du disque qui le montre. LookupError s'il n'existe pas (ou plus)."""
+    return _pick(_moments(Path(root)), moment_id)
+
+
 def set_favorite(root: Path, body: dict) -> dict:
     """Pose ou retire l'étoile du moment `id`. LookupError s'il n'existe pas (ou plus),
     ValueError si la demande ne dit pas laquelle des deux."""
@@ -186,9 +198,7 @@ def set_favorite(root: Path, body: dict) -> dict:
     if not isinstance(wanted, bool):
         raise ValueError("favorite : true ou false attendu")
     moments = _moments(root)
-    m = next((m for m in moments if m["id"] == body.get("id")), None)
-    if m is None:
-        raise LookupError(body.get("id"))
+    m = _pick(moments, body.get("id"))
     with _lock, file_lock(FAVORITES_LOCK, 10) as mine:
         if not mine:
             raise OSError("le fichier est déjà en train d'être écrit")

@@ -26,6 +26,7 @@ import {
 } from '@/lib/moments';
 import { trackLabel } from '@/lib/format';
 import { ALL } from '@/lib/races';
+import { isRemote } from '@/lib/remote';
 import { usePhone } from '@/lib/usePhone';
 
 const TITLE = 'Mes moments';
@@ -74,6 +75,7 @@ export function MomentsPage() {
   // Les favoris au moment où je les filtre : une étoile retirée ne fait pas partir l'action que je regarde.
   const [starred, setStarred] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState<string | null>(null);
+  const [sharing, setSharing] = useState<{ id: string; state: 'busy' | 'done' } | null>(null);
 
   const all = useMemo(
     () => (view.status === 'ready' ? view.data.moments.map((m) => ({ ...m, favorite: stars.get(m.id) ?? m.favorite })) : []),
@@ -111,8 +113,16 @@ export function MomentsPage() {
       if (result.ok) saved.current.set(id, favorite);
       if (result.ok || lastClick.current.get(id) !== click) return;
       put(saved.current.get(id) ?? stored);
-      setFailed(result.message);
+      setFailed(`Étoile pas gardée : ${result.message}`);
     });
+  };
+
+  const share = async (id: string) => {
+    setFailed(null);
+    setSharing({ id, state: 'busy' });
+    const result = await postAction('/api/moments/share', { id });
+    setSharing(result.ok ? { id, state: 'done' } : null);
+    if (!result.ok) setFailed(`Vidéo pas copiée : ${result.message}`);
   };
 
   if (view.status !== 'ready' || all.length === 0) {
@@ -156,7 +166,10 @@ export function MomentsPage() {
       index={Math.max(0, shown.findIndex((m) => m.id === watched))}
       onIndex={(next) => setWatched(shown[next]?.id ?? null)}
       onFavorite={setFavorite}
-      alert={failed && `Étoile pas gardée : ${failed}`}
+      // La copie va dans le presse-papiers du PC : rien à coller depuis la page web.
+      {...(!isRemote && { onShare: (id: string) => void share(id) })}
+      sharing={sharing}
+      alert={failed}
       empty={
         <EmptyState title={choice.favorites ? 'Aucun favori ici.' : 'Aucune action ici.'}>
           <Button onClick={() => choose(EVERYTHING)}>Enlever les filtres</Button>

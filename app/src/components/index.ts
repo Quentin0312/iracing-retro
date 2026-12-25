@@ -34,6 +34,7 @@ export type { MomentFacts } from './MomentFacts';
 export { MomentsFeed, type FeedItem, type MomentsFeedProps } from './MomentsFeed';
 export { MomentShape } from './MomentShape';
 export { PhoneFilters, type PhoneFiltersProps } from './PhoneFilters';
+export { PlaceGapChart, type PlaceGap, type PlaceGapChartProps } from './PlaceGapChart';
 export { PositionChart, type PositionChartProps, type PositionPoint } from './PositionChart';
 export { RaceCard, RaceCardGrid, type RaceCardProps } from './RaceCard';
 export { LapTimeText, MomentMarks, PlacesText } from './RaceCells';

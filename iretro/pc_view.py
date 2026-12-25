@@ -46,15 +46,13 @@ def _sound(cfg: Config) -> tuple[bool, bool]:
 
 
 def has_sound(cfg: Config) -> bool:
-    """Une sortie audio virtuelle installée, ou le choix de garder le son dans les enceintes."""
-    return cfg.capture.son != "virtuel" or _sound(cfg)[0]
+    """Une sortie audio virtuelle installée."""
+    return _sound(cfg)[0]
 
 
 def has_sound_free(cfg: Config) -> bool:
     """La sortie virtuelle n'est pas celle par défaut de Windows (l'analyse ne s'en servirait pas). Vrai si elle
     n'est pas installée : `sound` le dit déjà."""
-    if cfg.capture.son != "virtuel":
-        return True
     installed, usable = _sound(cfg)
     return usable or not installed
 

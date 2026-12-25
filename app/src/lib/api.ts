@@ -107,7 +107,7 @@ export function useAnalyses(): { resource: Resource<AnalysesViewDoc>; reload: ()
 
 export type ActionPath =
   | `/api/analyses/${'run' | 'stop' | 'settings' | 'reset'}`
-  | '/api/moments/favorite'
+  | `/api/moments/${'favorite' | 'share'}`
   | '/api/settings'
   | '/api/pc-check/telemetry'
   | `/api/settings/move${'' | '/check' | '/cancel'}`;
@@ -132,6 +132,8 @@ export interface WeekView {
   format: WeekViewDoc['format'];
   version: string;
   weather: WeekViewDoc['weather'];
+  /** Mes places dans chaque course, au rythme et à l'arrivée ; absentes des vues d'avant la 1.3. */
+  places?: WeekViewDoc['places'];
   key: string;
   week: SemaineDoc;
   /** Le tracé du circuit, ou `null` s'il n'a pas pu être reconstitué. */

@@ -377,6 +377,48 @@
               "null"
             ],
             "description": "vitesse au bout de la ligne droite qui suit, médiane des passages propres"
+          },
+          "speed": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "nos vitesses habituelles au même endroit de la piste (médiane des passages propres) ; null sans positions (1.2)",
+            "properties": {
+              "from_m": {
+                "type": "number",
+                "description": "premier point, en mètres après le point le plus lent (négatif : avant)"
+              },
+              "step_m": {
+                "type": "number",
+                "description": "mètres entre deux points"
+              },
+              "my_kmh": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "ref_kmh": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "from_m",
+              "step_m",
+              "my_kmh",
+              "ref_kmh"
+            ],
+            "additionalProperties": false
           }
         }
       }

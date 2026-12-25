@@ -30,7 +30,7 @@ export function PhoneFilters<Id extends string>({ marks, value, onChange, star, 
           </button>
         ))}
       </div>
-      {star}
+      <div className={styles.star}>{star}</div>
       <button type="button" className={styles.more} popoverTarget={id} aria-label="Filtres" data-chosen={chosen}>
         <Icon name="filter" size={20} />
       </button>

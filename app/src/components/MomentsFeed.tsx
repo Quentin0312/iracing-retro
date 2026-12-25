@@ -34,6 +34,10 @@ export interface MomentsFeedProps {
   index: number;
   onIndex: (index: number) => void;
   onFavorite: (id: string, favorite: boolean) => void;
+  /** Copie la vidéo de l'action, prête à coller ; sans elle, pas de bouton. */
+  onShare?: (id: string) => void;
+  /** Où en est la copie demandée. */
+  sharing?: { id: string; state: 'busy' | 'done' } | null;
   /** Les filtres de la page, sur une ligne au-dessus de la vidéo. */
   filters?: ReactNode;
   /** À la place de la vidéo quand la liste est vide. */
@@ -51,7 +55,7 @@ const KEY_STEP_S = 5;
 /** Au doigt, un glissement plus long et plutôt vertical change d'action ; plus court, c'est un appui. */
 const SWIPE_MIN_PX = 40;
 
-export function MomentsFeed({ items, index, onIndex, onFavorite, filters, empty, alert, framed = false }: MomentsFeedProps) {
+export function MomentsFeed({ items, index, onIndex, onFavorite, onShare, sharing = null, filters, empty, alert, framed = false }: MomentsFeedProps) {
   const phone = usePhone();
   // Téléphone tenu en hauteur : la place du dessous montre les deux suivantes, avec leur texte sous la vidéo.
   const upright = phone === 'upright';
@@ -172,6 +176,7 @@ export function MomentsFeed({ items, index, onIndex, onFavorite, filters, empty,
           </div>
         )}
         <div className={styles.rail}>
+          {onShare && <ShareButton state={sharing?.id === current.id ? sharing.state : null} disabled={sharing?.state === 'busy'} onClick={() => onShare(current.id)} />}
           <Round
             icon={current.favorite ? 'star-filled' : 'star'}
             label={current.favorite ? 'Retirer de mes favoris' : 'Garder dans mes favoris'}
@@ -327,9 +332,24 @@ function Corner({ name }: { name: string }) {
   );
 }
 
-function Round({ icon, label, pressed, large = false, onClick }: { icon: IconName; label: string; pressed?: boolean; large?: boolean; onClick: () => void }) {
+const SHARE_LABELS = { idle: 'Copier la vidéo', busy: 'Copie de la vidéo', done: 'Vidéo copiée' };
+
+/** La copie prend quelques secondes : l'icône attend, puis devient une coche. */
+function ShareButton({ state, disabled, onClick }: { state: 'busy' | 'done' | null; disabled: boolean; onClick: () => void }) {
+  const label = SHARE_LABELS[state ?? 'idle'];
   return (
-    <button type="button" className={styles.round} data-large={large} aria-label={label} aria-pressed={pressed} title={label} onClick={onClick}>
+    <span className={styles.share} data-state={state ?? 'idle'}>
+      <span role="status" className={styles.shared}>
+        {state === 'done' && label}
+      </span>
+      <Round icon={state === 'done' ? 'check' : 'share'} label={label} disabled={disabled} onClick={onClick} />
+    </span>
+  );
+}
+
+function Round({ icon, label, pressed, large = false, disabled = false, onClick }: { icon: IconName; label: string; pressed?: boolean; large?: boolean; disabled?: boolean; onClick: () => void }) {
+  return (
+    <button type="button" className={styles.round} data-large={large} aria-label={label} aria-pressed={pressed} title={label} disabled={disabled} onClick={onClick}>
       <Icon name={icon} size={large ? 28 : 24} />
     </button>
   );

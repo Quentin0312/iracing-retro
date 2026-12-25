@@ -241,6 +241,22 @@ Grille
 14
 15
 Tour
+Ma place, course par course
+Au rythme
+À l’arrivée
+P1
+P4
+P8
+P12
+P16
+1
+P8
+2
+P5
+3
+P14
+4
+P12
 Chronos et places
 meilleur tour
 meilleur secteur
@@ -319,57 +335,46 @@ Nos pilotages
 à
 3
 Shell Oils
+95 km/h
+87 km/h
 Freinage
-Point lent
+Trail
+Reprise
 Sortie
 Moi
 134
 m
-95
-km/h
-161
-km/h
+161 km/h
 Keller
 123
 m
-87
-km/h
-161
-km/h
+161 km/h
 +0,33 s
 −0,07 s
 Freinage
 Point lent
 Sortie
 Moi
-168
-km/h
-190
-km/h
+168 km/h
+190 km/h
 Keller
 62
 m
-171
-km/h
+171 km/h
 +0,02 s
 +0,13 s
+88 km/h
+131 km/h
 Freinage
-Point lent
 Sortie
 Moi
 120
 m
-88
-km/h
-170
-km/h
+170 km/h
 Keller
 20
 m
-171
-km/h
-172
-km/h
+172 km/h
 +0,38 s
 +0,03 s
 La semaine

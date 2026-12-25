@@ -58,6 +58,8 @@ test('mes favoris se retrouvent d’un clic ; une étoile retirée ne fait pas p
   await onlyFavorites(page).click();
   await expect(action(page, /^Toutes/)).toHaveText(`Toutes${before}`);
   await expect(star(page)).toHaveAttribute('aria-pressed', 'true');
+  await freeze(page);
+  await expectCapture(page, 'mes-moments-favoris.png', test.info());
   const label = await current(page).locator('video').getAttribute('aria-label');
   await star(page).click();
   await expect(onlyFavorites(page)).toHaveText(String(before - 1));
@@ -176,6 +178,40 @@ test('une étoile que le serveur n’a pas gardée se retire et le dit, même ap
   await star(page).click();
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(star(page)).toHaveAttribute('aria-pressed', 'false');
+});
+
+const copyButton = (page: Page) => page.getByRole('button', { name: /^(Copier la vidéo|Copie de la vidéo|Vidéo copiée)$/ });
+
+test('la vidéo d’une action se copie, et le bouton le dit', async ({ page }) => {
+  await openMoments(page);
+  const sent: unknown[] = [];
+  let finish: () => void = () => undefined;
+  await page.route('**/api/moments/share', async (route) => {
+    sent.push(route.request().postDataJSON());
+    await new Promise<void>((done) => (finish = done));
+    await route.fulfill({ contentType: 'application/json', body: '{}' });
+  });
+  await copyButton(page).click();
+  await expect(copyButton(page)).toBeDisabled();
+  await expect.poll(() => sent.length).toBe(1);
+  finish();
+  await expect(page.getByRole('status')).toHaveText('Vidéo copiée');
+  expect(sent).toEqual([{ id: (JSON.parse(read('moments.json').toString()) as { moments: { id: string }[] }).moments[0]?.id }]);
+  expect(await layoutProblems(page)).toEqual([]);
+  await freeze(page);
+  await page.screenshot({ path: test.info().outputPath('copiee.png') });
+  // L'action d'après n'est pas copiée.
+  await page.keyboard.press('ArrowDown');
+  await expect(copyButton(page)).toHaveAccessibleName('Copier la vidéo');
+  await expect(page.getByRole('status')).toHaveText('');
+});
+
+test('une vidéo pas copiée le dit', async ({ page }) => {
+  await openMoments(page);
+  await page.route('**/api/moments/share', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'le presse-papiers est occupé, réessaie' }) }));
+  await copyButton(page).click();
+  await expect(page.getByRole('alert')).toHaveText('Vidéo pas copiée : le presse-papiers est occupé, réessaie');
+  await expect(copyButton(page)).toBeEnabled();
 });
 
 const current = (page: Page) => page.locator('article[data-offset="0"]');

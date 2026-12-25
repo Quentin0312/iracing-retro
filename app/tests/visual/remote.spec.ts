@@ -251,6 +251,18 @@ test.describe('téléphone', () => {
     await expect.poll(() => remote.posted).toContain('/api/moments/favorite');
   });
 
+  test('mes favoris d’un appui ; rien à copier, le presse-papiers est celui du PC', async ({ page }) => {
+    await page.setViewportSize(upright);
+    await openRemote(page, 'moments', { pc: on });
+    const star = page.getByRole('button', { name: 'Mes favoris seulement' });
+    await star.tap();
+    await expect(star).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Copier la vidéo' })).toHaveCount(0);
+    expect(await layoutProblems(page)).toEqual([]);
+    await freeze(page);
+    await expectCapture(page, 'distance-telephone-favoris.png', test.info());
+  });
+
   test('les filtres : les actions défilent, le reste est dans un volet', async ({ page }) => {
     await page.setViewportSize(upright);
     await openRemote(page, 'moments', { pc: on });
