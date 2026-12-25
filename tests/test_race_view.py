@@ -378,3 +378,9 @@ def test_la_comparaison_garde_mes_noms_de_virages_et_dit_si_le_freinage_est_mesu
     shown = race_view.reference({"reference": {"kind": "driver"}, "corners": [corner]})["corners"][0]
     assert shown["name"] == "Épingle"
     assert (shown["me"]["braking_known"], shown["ref"]["braking_known"]) == (True, False)
+
+
+def test_le_ciel_de_la_course_accompagne_sa_meteo():
+    assert race_view._weather({"conditions": {"air_moyen_c": 18.7, "sky": "overcast"}})["sky"] == "overcast"
+    assert race_view._weather({"conditions": {"air_moyen_c": 18.7}})["sky"] is None
+    assert race_view._weather({}) is None
