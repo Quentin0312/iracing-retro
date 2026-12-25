@@ -194,6 +194,10 @@ describe('tableau des tours', () => {
     expect(mainMistake(lap(4, 360, 465), [off, contact])?.id).toBe('e11');
     // À gravité égale, celle qui coûte le plus de temps.
     expect(mainMistake(lap(4, 360, 465), [off, { ...off, id: 'e12', time_lost_s: 2 }])?.id).toBe('e12');
+    // Dans l'évitement qui l'a causée, elle explique encore le tour ; dans une autre faute, c'est celle-ci.
+    const dodge = { ...off, id: 'e09', kind: 'avoidance' };
+    expect(mainMistake(lap(4, 360, 465), [dodge, { ...off, part_of: 'e09' }])?.id).toBe('e10');
+    expect(mainMistake(lap(4, 360, 465), [contact, { ...off, part_of: 'e11' }])?.id).toBe('e11');
     // Sa fenêtre s'ouvre avant la ligne, dans le tour d'avant : elle reste au tour 4.
     const early = { ...contact, start_s: 356, peak_s: 362 };
     expect(happensInLap(lap(3, 255, 360), early)).toBe(false);

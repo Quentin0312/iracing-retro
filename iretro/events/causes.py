@@ -87,16 +87,17 @@ def dodged(e: Event) -> bool:
 def link_dodges(events: list[Event]) -> None:
     """Une sortie de piste ou une erreur faite pour éviter l'incident d'une autre voiture fait partie de cet
     évitement (demande de Quentin du 25/12) : une seule action, un seul événement montré. Elle commence après la
-    perte de contrôle de l'autre, et au plus tard DODGE_S après que je l'ai passée (à défaut, après son retour au
-    rythme). Un contact ou une perte de contrôle reste mon incident ; sans réaction de ma part, ma sortie est à moi.
+    perte de contrôle de l'autre, à DODGE_S au plus de l'instant où je la passe (à défaut, de celui où j'arrive là
+    où elle l'a perdu) : partir seul dans un autre virage, bien avant d'arriver sur elle, reste ma faute. Un contact
+    ou une perte de contrôle reste mon incident ; sans réaction de ma part, ma sortie est à moi.
 
     À appeler après le verdict d'iRacing (`qualify_faults`), qui dit ce qu'est vraiment ma faute."""
     dodges = [e for e in events if dodged(e)]
-    passed = {id(d): next((e.peak_s for e in events if e.type == "overtake" and (e is d or e.caused_by is d)),
-                          d.incident_window[1]) for d in dodges}
+    reached = {id(d): next((e.peak_s for e in events if e.type == "overtake" and (e is d or e.caused_by is d)),
+                           d.incident_window[0] + (d.details.get("gap_s") or 0)) for d in dodges}
     for m in events:
         if (m.iracing_type or m.type) not in ("off_track", "mistake") or not m.incident_window or m.caused_by:
             continue
-        near = [d for d in dodges if d.incident_window[0] <= m.incident_window[0] <= passed[id(d)] + DODGE_S]
+        near = [d for d in dodges if d.incident_window[0] <= m.incident_window[0] and abs(m.incident_window[0] - reached[id(d)]) <= DODGE_S]
         if near:
             m.caused_by = max(near, key=lambda d: d.incident_window[0])

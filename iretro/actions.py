@@ -109,10 +109,10 @@ def _lap_at(doc: dict, t: float) -> int | None:
     return next((lap.get("n") for lap in doc.get("laps") or [] if lap["start_s"] <= t < lap["end_s"]), None)
 
 
-def _caught(avoided: dict, fault: dict) -> bool:
-    """Ma faute dit que cet incident ne m'a pas épargné. Une faute finie avant l'instant fort n'a rien à
+def _caught(avoided: dict, passed: dict, fault: dict) -> bool:
+    """`passed` : mon dépassement tel que détecté, avant ce que ma sortie de piste m'a coûté ensuite. Ma faute dit que cet incident ne m'a pas épargné. Une faute finie avant l'instant fort n'a rien à
     y voir ; mordre l'herbe pour passer, en gagnant la place, c'est encore éviter."""
-    before, after = avoided.get("position_before"), avoided.get("position_after")
+    before, after = passed.get("position_before"), passed.get("position_after")
     if fault["kind"] == "off_track" and before is not None and after is not None and after < before:
         return False
     return fault["start_s"] <= avoided["to_s"] and fault["end_s"] >= peak_of(avoided)
@@ -125,6 +125,7 @@ def actions(events_doc: dict | None) -> list[dict]:
     every = [e for e in (events_doc or {}).get("events") or [] if e.get("start_s") is not None and e.get("end_s") is not None]
     listed = shown_events(dict(events_doc or {}, events=every))
     shown = [e for e in listed if e["part_of"] is None]
+    detected = {e["id"]: e for e in every}
     sides = {e["id"]: e for e in every if e.get("kind") == "side_by_side"}
     attacks = {e["id"]: e for e in every if e.get("kind") == "attack"}
     lost = [(rival_of(e), peak_of(e)) for e in every if e.get("kind") == "overtaken"]
@@ -133,6 +134,7 @@ def actions(events_doc: dict | None) -> list[dict]:
     out = []
     for e in shown:
         kind, peak = e["kind"], peak_of(e)
+        passed = None
         extra: dict = {"battle": None, "side": None, "from_s": e["start_s"], "to_s": e["end_s"]}
         if kind == "overtake":
             avoided = e.get("counted") is False and e.get("my_reaction") in ("reaction", None)
@@ -169,7 +171,7 @@ def actions(events_doc: dict | None) -> list[dict]:
         else:
             continue
         m = {**e, **extra}
-        if m["type"] == "avoidance" and any(_caught(m, f) for f in every if is_fault(f)):
+        if m["type"] == "avoidance" and any(_caught(m, detected[(passed or e)["id"]], f) for f in every if is_fault(f)):
             continue   # pris dedans : cela reste dans les pages d'analyse
         after = min((f["start_s"] for f in every if is_fault(f) and peak_of(f) > peak_of(m)), default=None)
         if after is not None:

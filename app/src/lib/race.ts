@@ -89,7 +89,8 @@ export function happensInLap(lap: RaceLap, m: Pick<RaceMoment, 'lap' | 'peak_s' 
 
 /**
  * Ma faute à nommer quand un tour en compte plusieurs : l'incident (contact, mur, perte de contrôle) avant la
- * sortie de piste ou l'erreur, puis celle qui coûte le plus de places, puis le plus de temps.
+ * sortie de piste ou l'erreur, puis celle qui coûte le plus de places, puis le plus de temps. Ma sortie de piste en
+ * évitant un incident explique aussi le tour, même si elle est montrée dans l'évitement.
  */
 export function mainMistake(lap: RaceLap, moments: readonly RaceMoment[]): RaceMoment | null {
   const weight = (m: RaceMoment) => [m.kind === 'incident' ? 1 : 0, placesLost(m), m.time_lost_s ?? 0];
@@ -97,7 +98,9 @@ export function mainMistake(lap: RaceLap, moments: readonly RaceMoment[]): RaceM
     const other = weight(b);
     return weight(a).map((w, i) => w - (other[i] ?? 0)).find((d) => d !== 0) ?? 0;
   };
-  return standaloneMoments(moments)
+  const faults = new Set(moments.filter((m) => momentKind(m) === 'mistake').map((m) => m.id));
+  return moments
+    .filter((m) => m.part_of == null || !faults.has(m.part_of))
     .filter((m) => momentKind(m) === 'mistake' && happensInLap(lap, m))
     .reduce<RaceMoment | null>((worst, m) => (worst === null || heavier(m, worst) > 0 ? m : worst), null);
 }

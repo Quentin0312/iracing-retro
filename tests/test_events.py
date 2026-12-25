@@ -736,13 +736,14 @@ def test_virage_rate_explique_par_autre_chose():
 def test_sortie_de_piste_en_evitant_un_incident_en_fait_partie(kind):
     """Demande de Quentin du 25/12 : l'évitement et ma sortie de piste qui en vient font une seule action."""
     from iretro.events.causes import link_dodges
-    def cause(start, my_reaction=reaction.REACTION, typ="off_track", **kw):
-        dodge = Event(kind, 97, 109, 103, 60, opponent=2, my_reaction=my_reaction, incident_window=(100, 112))
-        passing = [Event("overtake", 97, 109, 103, 60, opponent=2, caused_by=dodge)] if kind == "avoidance" else []
+    def cause(start, my_reaction=reaction.REACTION, typ="off_track", seen=103, **kw):
+        dodge = Event(kind, 97, 109, seen, 60, opponent=2, my_reaction=my_reaction, incident_window=(100, 112))
+        passing = [Event("overtake", 97, 109, seen, 60, opponent=2, caused_by=dodge)] if kind == "avoidance" else []
         mine = Event(typ, start - 6, start + 7, start, 50, incident_window=(start, start + 2), **kw)
         link_dodges([dodge, *passing, mine])
         return mine.caused_by is dodge
     assert cause(101) and cause(106.5) and cause(101, typ="mistake")
+    assert not cause(100.5, seen=110)                           # seul dans un autre virage, bien avant d'arriver sur elle
     assert not cause(98) and not cause(108)                     # avant l'incident, ou bien après l'avoir passée
     assert not cause(101, reaction.NONE)                        # je n'ai pas réagi : ma sortie est à moi
     assert not cause(101, typ="incident")                       # contact ou perte de contrôle : mon incident
