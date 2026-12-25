@@ -18,7 +18,8 @@ Sortie : un fichier JSON avec
     unique) ; les clips y sont découpés.
 
 Modules : `document` (assemble moments.json), `moment` (d'un événement à un moment), `names` (noms
-français de moments.json), `clips`, `gap_cameras` (caméra selon l'écart), `overlays`, `texts`, `settings`.
+français de moments.json), `clips`, `gap_cameras` (caméra selon l'écart), `overlays`, `pace` (l'approche avant une
+bataille), `texts`, `settings`.
 
 En ligne de commande : python -m iretro.highlights --help
 """
@@ -29,9 +30,10 @@ from .gap_cameras import GapCameras, race_camera_plan, smooth_plan
 from .moment import AUTO_ROLE, CAMERA_BY_SITUATION, battle_role, event_of, moment_of
 from .names import FILMED_KINDS, LABELS, MOMENT_DETAILS, MOMENT_TAGS, MOMENT_TYPES, MOMENT_VALUES
 from .overlays import overlay
+from .pace import closing_pace
 from .settings import Settings
 from .texts import summary
 
 __all__ = ["AUTO_ROLE", "CAMERA_BY_SITUATION", "FILMED_KINDS", "GapCameras", "LABELS", "MOMENT_DETAILS",
-           "MOMENT_TAGS", "MOMENT_TYPES", "MOMENT_VALUES", "Settings", "battle_role", "detect", "event_of",
+           "MOMENT_TAGS", "MOMENT_TYPES", "MOMENT_VALUES", "Settings", "battle_role", "closing_pace", "detect", "event_of",
            "filter_score", "moment_of", "overlay", "race_camera_plan", "smooth_plan", "summary"]

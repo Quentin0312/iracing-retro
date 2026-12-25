@@ -1,9 +1,9 @@
 # Plan de montage (`plan.json`) et clips filmés à part (`captures.json`)
 
-Format `iretro.montage-plan`, version **1.1** ([schéma](schemas/montage-plan.schema.json)), lu et
+Format `iretro.montage-plan`, version **1.2** ([schéma](schemas/montage-plan.schema.json)), lu et
 écrit par `iretro.formats.MONTAGE_PLAN`. Les premiers plans notaient `"version": 1` sans champ
 `format` : ils se lisent tels quels. Les clés restent en français (pas de renommage hors version
-majeure). 1.1 (24/12/2026) : `tours_total` sur un moment, facultatif ; rien à compléter dans un plan 1.0.
+majeure). 1.1 (24/12/2026) : `tours_total` sur un moment, facultatif ; rien à compléter dans un plan 1.0. 1.2 : `rythme` sur un bandeau, facultatif.
 
 Le plan de montage fait le lien entre la détection des moments forts, la capture et le montage :
 
@@ -18,7 +18,7 @@ Tous les temps sont en **secondes de session iRacing** (`SessionTime` du SDK), s
 ```json
 {
   "format": "iretro.montage-plan",
-  "version": "1.1",
+  "version": "1.2",
   "course": {"serie": "GT3 Fixed", "circuit": "Spa", "date": "2026-12-19", "tours_total": 12},
   "moments": [
     {
@@ -58,11 +58,12 @@ Un plan complet de démonstration : `python -m iretro.montage_demo DOSSIER` (cli
 |---|---|---|
 | `clip` | oui | Vidéo capturée, chemin absolu ou relatif au plan. N'importe quelle résolution : elle est remise au format de sortie (bandes noires si le ratio diffère). Un clip sans son reçoit un silence. |
 | `type` | non | `depart`, `depassement_fait`, `depassement_subi`, `bataille`, `defense`, `incident`, `incident_evite`, `sortie_piste`, `dernier_tour`, `arrivee`, `meilleur_tour`, `sortie_stand`. Donne le titre par défaut. |
-| `titre` | non | Bandeau affiché 4 s au début du moment, et nom du chapitre. |
+| `titre` | non | Bandeau affiché 4 s en bas à gauche au début du moment, et nom du chapitre. |
 | `clip_debut_session_s` | non | Temps de session de la première image du clip. Par défaut : `debut_s` (le clip commence pile au moment). |
 | `debut_s`, `fin_s` | non | Partie du clip à garder. Par défaut : tout le clip. |
 | `ralentis` | non | Liste de `{debut_s, fin_s, facteur}`, facteur entre 0,1 et 1 (0,5 = deux fois plus lent). La détection n'en propose que sur un choc contre un mur ou un obstacle. |
-| `note` | non | Ligne de contexte sous le titre (ex. rythme de l'adversaire). |
+| `note` | non | Ligne sous le titre : l'adversaire, le temps perdu. |
+| `bandeaux` | non | Un titre par moment du clip (`t`, `titre`, `note`), à la place de `titre` et `note`. `rythme` (`s_par_tour`, `tours`) dit l'approche de l'adversaire avant une bataille ou un dépassement : « −0,7 s/tour », mon temps au tour face au sien (rouge s'il me rattrape, vert si je le rattrape). Calculé par `highlights/pace.py` sur les passages de la ligne : au moins 2 tours de suite où l'écart fond, 0,1 s à chaque tour et 0,2 s en moyenne, sans faute de ma part ni tour à plus de 3 s. |
 | `tours_total` | non | Nombre de tours de la course de ce passage, quand le plan réunit plusieurs courses ; sinon celui de `course`. |
 | `donnees` | non | Échantillons d'overlay, voir ci-dessous. |
 
@@ -73,9 +74,9 @@ Chaque échantillon vaut jusqu'au suivant ; il suffit d'en écrire un quand une 
 | Champ | Affichage |
 |---|---|
 | `t` | Temps de session de l'échantillon. |
-| `position`, `tour` | Encadré en bas à gauche : « P5  Tour 4/12 ». Quand la position change, l'encadré clignote en vert (gain) ou en rouge (perte). |
-| `ecart_devant_s`, `devant` | « Devant M. Leroy  0,4 s ». |
-| `ecart_derriere_s`, `derriere` | « Derrière J. Dupont  1,6 s ». |
+| `position`, `tour` | En haut à gauche, le classement autour de moi du lecteur de l'appli : « Tour 4 / 12 », puis la voiture devant, moi, la voiture derrière. Quand la position change, ma ligne passe en vert (gain) ou en rouge (perte) 1,5 s. |
+| `ecart_devant_s`, `devant` | La ligne du dessus : « P4  M. Leroy  0,40 ». |
+| `ecart_derriere_s`, `derriere` | La ligne du dessous : « P6  J. Dupont  1,60 ». |
 
 ## Rendu
 
@@ -94,7 +95,7 @@ Chaque échantillon vaut jusqu'au suivant ; il suffit d'en écrire un quand une 
 - une entrée par **clip** de la détection, dans l'ordre de la course ; le fichier est `CLIPS/<id>.mp4` (`c01.mp4`...) ;
 - si la capture écrit `CLIPS/captures.json` (voir plus bas), `debut_s` donne le temps de session réel de la première image ; sinon on suppose que le clip commence à `start_s` ;
 - **prise unique** (décision du 20/12/2026) : un clip qui n'a pas été filmé à part est découpé dans la course entière (`course_entiere.json` du dossier de `moments.json`, [format-course-entiere.md](format-course-entiere.md)) : `clip` est le morceau qui contient son début, `clip_debut_session_s` le temps de session de la première image de ce morceau. Un clip filmé à part (courses d'avant) reste prioritaire ;
-- un bandeau par moment du clip (`label` en titre ; en note, seulement ce que l'écran ne dit pas déjà : l'adversaire, le temps perdu, les points), à son `start_s` ;
+- un bandeau par moment du clip (`label` en titre ; l'approche de l'adversaire en `rythme`, une fois par clip ; en note, seulement ce que l'écran ne dit pas déjà : l'adversaire, le temps perdu, les points), à son `start_s` ;
 - `slow_motion` du clip devient des ralentis ×0,5 ;
 - `overlay` du clip devient `donnees` (position, tour, écarts et noms) ; à défaut, `position_before` et `position_after` des moments ;
 - `race.laps` donne le nombre de tours. Un clip introuvable (ni filmé à part, ni dans la course entière) est sauté avec un avertissement.
