@@ -10,7 +10,8 @@ détectées (pilotage) ; pilotage 1.2 = une perte de contrôle restée sur la pi
 propre ; télémétrie 1.2 = compteur de points d'incident (`incident_count`), absent d'un fichier plus ancien ; pilotage 1.3 = même contenu,
 pour que le lot relise les .ibt des courses déjà analysées et y prenne ce compteur ;
 télémétrie 1.3 = charge verticale, inclinaison, revêtement, et de quelle voiture il s'agit (`vehicle`) ; pilotage 1.4 = équilibre jugé par la
-dérive de chaque essieu, repères de la voiture (`car`), budget d'adhérence (`grip`).
+dérive de chaque essieu, repères de la voiture (`car`), budget d'adhérence (`grip`) ;
+pilotage 1.5 = mes gestes habituels par virage (`corners[].usual`).
 """
 from __future__ import annotations
 
@@ -21,10 +22,12 @@ def _upgrade_driving(doc: dict) -> dict:
     doc.setdefault("techniques", None)      # 1.0 : pas encore détectées (à recalculer), pas « aucune »
     doc.setdefault("car", None)             # 1.4
     doc.setdefault("grip", None)
+    for corner in doc.get("corners") or []:
+        corner.setdefault("usual", None)    # 1.5
     return doc
 
 
 TELEMETRY = Format(name="iretro.telemetrie", version="1.3", filename="telemetrie.json.gz",
                    page="format-telemetrie.md#telemetriejsongz--les-voies-de-la-session-de-course", compact=True)
-DRIVING = Format(name="iretro.pilotage", version="1.4", filename="pilotage.json",
+DRIVING = Format(name="iretro.pilotage", version="1.5", filename="pilotage.json",
                  page="format-telemetrie.md#pilotagejson--virage-par-virage", compact=True, upgrade=_upgrade_driving)

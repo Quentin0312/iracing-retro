@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import bisect
+import math
 import statistics
 import sys
 import time
@@ -41,6 +42,11 @@ WORST_CORNERS = 3      # virages mis en avant, au plus
 MIN_LOSS_S = SEUIL_POINT_S
 
 STEP_M = 10.0          # un point de la courbe tous les 10 m environ
+CURVE_ROOM = 1.15      # la courbe de vitesse d'un virage commence un peu avant le premier des deux freinages
+CURVE_BEFORE_M = (60.0, 400.0)    # au moins, au plus, avant le point le plus lent
+CURVE_AFTER = 0.7      # après lui, en part de ce qui est montré avant
+CURVE_POINTS = 60      # avant et après réunis, au plus
+CURVE_STEP_M = 5.0
 MIN_BRAKING_SHARE = 0.5   # freinage donné s'il est vu dans au moins la moitié des passages propres
 
 DRIVER, MY_BEST_LAP = "driver", "my_best_lap"
@@ -94,6 +100,7 @@ def choose_reference(cars: list[dict], me: int, covered: dict[int, float], targe
 @dataclass
 class Pass:
     """Un passage propre dans un virage, mesuré dans les positions."""
+    lap: int                            # tours finis avant lui
     split_s: float | None = None        # temps d'entrée (jusqu'au point le plus lent) moins temps de sortie
     brake_m: float | None = None        # début du freinage, en mètres avant ce point
     min_speed_kmh: float | None = None
@@ -125,7 +132,7 @@ class Driver:
         apex = dict(zip(slow, instants(t, d, [lap + self.corners[k]["apex_pct"] for lap, k in slow])))
         for i, (lap, k) in enumerate(clean):
             c, (start, end), middle = self.corners[k], bounds[2 * i:2 * i + 2], apex.get((lap, k))
-            one = Pass(min_speed_kmh=self._slowest(start, end), exit_speed_kmh=self.speed(end))
+            one = Pass(lap=lap, min_speed_kmh=self._slowest(start, end), exit_speed_kmh=self.speed(end))
             if None not in (start, middle, end):
                 one.split_s = (middle - start) - (end - middle)
             if (lap, k) in apex:
@@ -171,6 +178,19 @@ class Driver:
         values = [x for x in (getattr(p, what) for p in self.passes[corner]) if x is not None]
         return statistics.median(values) if len(values) >= PASSAGES_MIN else None
 
+    def speed_curve(self, corner: dict, metres: list[float]) -> list[float | None]:
+        """Vitesse habituelle (km/h, médiane des passages propres) à ces endroits, en mètres après le point le plus lent."""
+        length = self.data.longueur_m
+        laps = [p.lap for p in self.passes[corner["id"]]]
+        at = instants(self.data.t, self.data.voitures[self.car_idx].distance,
+                      [lap + corner["apex_pct"] + m / length for lap in laps for m in metres])
+        seen = [[] for _ in metres]
+        for i, when in enumerate(at):
+            speed = self.speed(when)
+            if speed is not None:
+                seen[i % len(metres)].append(speed)
+        return [statistics.median(v) if len(v) >= PASSAGES_MIN else None for v in seen]
+
     def braking(self, corner: str) -> tuple[float | None, int | None]:
         """Début de freinage habituel (mètres avant le point le plus lent), et dans combien de passages il est
         vu ; (None, None) si ce circuit ne permet pas de le mesurer."""
@@ -196,6 +216,24 @@ def lap_gap(me: Driver, my_lap: int, ref: Driver, ref_lap: int) -> dict | None:
         "my_speed_kmh": [rounded(me.speed(a), 1) for a in mine],
         "ref_speed_kmh": [rounded(ref.speed(b), 1) for b in theirs],
     }
+
+
+def speed_curves(me: Driver, ref: Driver, corner: dict, brakes: list[float | None]) -> dict | None:
+    """Nos vitesses habituelles autour du point le plus lent, au même endroit de la piste. None sans longueur de circuit."""
+    length = me.data.longueur_m
+    if not length or corner.get("apex_pct") is None:
+        return None
+    known = [b for b in brakes if b is not None]
+    before = CURVE_ROOM * max(known) if known else ((corner["apex_pct"] - corner["debut_pct"]) % 1.0) * length
+    before = min(max(before, CURVE_BEFORE_M[0]), CURVE_BEFORE_M[1])
+    step = max(CURVE_STEP_M, before * (1 + CURVE_AFTER) / CURVE_POINTS)
+    first, last = -math.ceil(before / step), math.ceil(CURVE_AFTER * before / step)
+    metres = [k * step for k in range(first, last + 1)]
+    mine, theirs = me.speed_curve(corner, metres), ref.speed_curve(corner, metres)
+    if not any(x is not None for x in mine) or not any(x is not None for x in theirs):
+        return None
+    return {"from_m": rounded(metres[0], 1), "step_m": rounded(step, 3),
+            "my_kmh": [rounded(v, 1) for v in mine], "ref_kmh": [rounded(v, 1) for v in theirs]}
 
 
 def _driving(me: Driver | None, ref: Driver | None, corner: str, loss: float | None) -> dict:
@@ -269,7 +307,8 @@ def build(course: dict, analyse: dict, data: Course | None = None) -> dict:
             "my_best_lap_s": rounded(my_best_s), "ref_best_lap_s": rounded(ref_best_s),
             "best_lap_loss_s": best_loss,
             "best_lap_entry_loss_s": best_entry, "best_lap_exit_loss_s": _diff(best_loss, best_entry),
-            **_driving(my_driver, ref_driver, c["id"], loss),
+            **(driving := _driving(my_driver, ref_driver, c["id"], loss)),
+            "speed": speed_curves(my_driver, ref_driver, c, [driving["my_brake_m"], driving["ref_brake_m"]]) if my_driver and ref_driver else None,
         })
     costly = [c for c in corners if c["loss_s"] is not None and c["loss_s"] >= MIN_LOSS_S]
     costly.sort(key=lambda c: -c["loss_s"])

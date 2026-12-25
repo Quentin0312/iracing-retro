@@ -314,6 +314,63 @@
                 }
               }
             }
+          },
+          "usual": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "mes gestes habituels, médiane des passages propres, en mètres avant le point le plus lent (négatif : après) ; null sans vrai freinage ou avec moins de deux passages (1.5)",
+            "properties": {
+              "passes": {
+                "type": "integer",
+                "description": "passages propres"
+              },
+              "turn_in_m": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "je tourne en gardant du frein (trail braking) ; null si ce n'est pas mon habitude ici"
+              },
+              "release_m": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "je lâche le frein"
+              },
+              "throttle_m": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "je reprends l'accélérateur"
+              },
+              "first_drop_m": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "je relâche l'accélérateur une première fois pendant la reprise ; null si ce n'est pas mon habitude"
+              },
+              "full_throttle_m": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "je suis à pleine charge, sans plus relâcher"
+              }
+            },
+            "required": [
+              "passes",
+              "turn_in_m",
+              "release_m",
+              "throttle_m",
+              "first_drop_m",
+              "full_throttle_m"
+            ],
+            "additionalProperties": false
           }
         }
       }

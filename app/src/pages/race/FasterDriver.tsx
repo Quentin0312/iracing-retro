@@ -47,7 +47,7 @@ export function FasterDriver({ race, reference, map, trackM }: { race: RaceViewD
             </>
           }
           level={3}
-          info="D’habitude, sur nos passages propres. Barre : début du freinage, en mètres avant le point le plus lent ; sa fin n’est pas mesurable. Puis la vitesse la plus basse, que la trajectoire fausse un peu (moins de 4 km/h d’écart ne compte pas), et celle au bout de la ligne droite. Dessous : mon écart à l’entrée, puis à la sortie."
+          info="D’habitude, sur nos passages propres. Courbes : nos vitesses au même endroit de la piste, la plus basse écrite ; moins de 4 km/h d’écart ne compte pas, la trajectoire la fausse un peu. Barres : début du freinage, en mètres avant le point le plus lent. Avec ma télémétrie : freinage, trail braking (je tourne en relâchant le frein), reprise de l’accélérateur jusqu’à la pleine charge ; une marche dans la reprise : je relâche. Les gestes de l’autre pilote ne sont pas mesurables. Dessous : mon écart à l’entrée, puis à la sortie."
         >
           <Stack>
             <CornerDuel corner={corner} name={name} trackM={trackM} />

@@ -168,6 +168,21 @@ export interface ReferenceGapDoc {
      * vitesse au bout de la ligne droite qui suit, médiane des passages propres
      */
     ref_exit_speed_kmh?: number | null;
+    /**
+     * nos vitesses habituelles au même endroit de la piste (médiane des passages propres) ; null sans positions (1.2)
+     */
+    speed?: {
+      /**
+       * premier point, en mètres après le point le plus lent (négatif : avant)
+       */
+      from_m: number;
+      /**
+       * mètres entre deux points
+       */
+      step_m: number;
+      my_kmh: (number | null)[];
+      ref_kmh: (number | null)[];
+    } | null;
     [k: string]: unknown | undefined;
   }[];
   /**
