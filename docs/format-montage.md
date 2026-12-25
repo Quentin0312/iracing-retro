@@ -1,9 +1,9 @@
 # Plan de montage (`plan.json`) et clips filmés à part (`captures.json`)
 
-Format `iretro.montage-plan`, version **1.2** ([schéma](schemas/montage-plan.schema.json)), lu et
+Format `iretro.montage-plan`, version **1.3** ([schéma](schemas/montage-plan.schema.json)), lu et
 écrit par `iretro.formats.MONTAGE_PLAN`. Les premiers plans notaient `"version": 1` sans champ
 `format` : ils se lisent tels quels. Les clés restent en français (pas de renommage hors version
-majeure). 1.1 (24/12/2026) : `tours_total` sur un moment, facultatif ; rien à compléter dans un plan 1.0. 1.2 : `rythme` sur un bandeau, facultatif.
+majeure). 1.1 (24/12/2026) : `tours_total` sur un moment, facultatif ; rien à compléter dans un plan 1.0. 1.2 : `rythme` sur un bandeau, facultatif. 1.3 : `place_devant` et `place_derriere` sur une donnée, facultatifs.
 
 Le plan de montage fait le lien entre la détection des moments forts, la capture et le montage :
 
@@ -18,7 +18,7 @@ Tous les temps sont en **secondes de session iRacing** (`SessionTime` du SDK), s
 ```json
 {
   "format": "iretro.montage-plan",
-  "version": "1.2",
+  "version": "1.3",
   "course": {"serie": "GT3 Fixed", "circuit": "Spa", "date": "2026-12-19", "tours_total": 12},
   "moments": [
     {
@@ -77,6 +77,7 @@ Chaque échantillon vaut jusqu'au suivant ; il suffit d'en écrire un quand une 
 | `position`, `tour` | En haut à gauche, le classement autour de moi du lecteur de l'appli : « Tour 4 / 12 », puis la voiture devant, moi, la voiture derrière. Quand la position change, ma ligne passe en vert (gain) ou en rouge (perte) 1,5 s. |
 | `ecart_devant_s`, `devant` | La ligne du dessus : « P4  M. Leroy  0,40 ». |
 | `ecart_derriere_s`, `derriere` | La ligne du dessous : « P6  J. Dupont  1,60 ». |
+| `place_devant`, `place_derriere` | La place de cette voiture, seulement quand ce n'est pas la mienne plus ou moins un : une voiture qui a quitté la course garde la sienne jusqu'à ce qu'on la dépasse. |
 
 ## Rendu
 

@@ -445,6 +445,14 @@
                   "string",
                   "null"
                 ]
+              },
+              "ahead_position": {
+                "type": "integer",
+                "description": "Place de cette voiture, seulement quand ce n'est pas la mienne plus ou moins un"
+              },
+              "behind_position": {
+                "type": "integer",
+                "description": "Place de cette voiture, seulement quand ce n'est pas la mienne plus ou moins un"
               }
             },
             "required": [

@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from iretro import actions, course_data, events, highlights, perf, race_view, server, trace as tr
+from iretro import actions, course_data, events, highlights, perf, race_view, reference, server, trace as tr
 from iretro.formats import ANALYSE, COURSE, MOMENTS, SCHEMAS_DIR, write_json
 
 DONNEES = Path(__file__).resolve().parent / "donnees" / "oulton_park"
@@ -33,6 +33,7 @@ def root(tmp_path_factory) -> Path:
     course_data.extraire(d, say=lambda *_: None)
     perf.analyser_dossier(d, root)
     events.build(d, say=lambda *_: None)   # étape des événements du lot, après l'analyse
+    reference.analyse_folder(d)
     # Des vidéos factices : deux clips (dont un absent du disque) et la course entière.
     (d / "clips").mkdir()
     (d / "clips" / "c01.mp4").write_bytes(bytes(range(256)) * 40)
@@ -123,10 +124,12 @@ def test_une_place_tenue_moins_de_trois_secondes_ne_se_montre_pas():
     """Ma place, mes voisins et leurs écarts attendent ensemble : tout l'écran dit la même place."""
     tl = {"step_s": 1.0, "position": [3, 3, 2, 3, 4, 4, 4, None, 5], "ahead": [1, 1, 7, 1, 8, 8, 8, None, 9],
           "gap_ahead_s": [.1, .2, .9, .3, .4, .4, .4, None, .5], "behind": [2, 2, 1, 2, 1, 1, 1, None, 1],
-          "gap_behind_s": [.6, .7, .9, .6, .5, .5, .5, None, .5], "lap": [1] * 9}
+          "gap_behind_s": [.6, .7, .9, .6, .5, .5, .5, None, .5], "lap": [1] * 9,
+          "ahead_position": [2, 2, 1, 2, 3, 3, 3, None, 4], "behind_position": [4, 4, 3, 4, 5, 5, 5, None, 6]}
     out = race_view.steady(tl)
     assert out["position"] == [3, 3, 3, 3, 4, 4, 4, None, 5]
     assert (out["ahead"][2], out["gap_ahead_s"][2], out["behind"][2], out["gap_behind_s"][2]) == (1, .2, 2, .7)
+    assert (out["ahead_position"][2], out["behind_position"][2]) == (2, 4)
     assert out["ahead"][3:] == tl["ahead"][3:] and tl["position"][2] == 2
 
 
@@ -339,3 +342,54 @@ def test_l_action_arrive_vite_dans_la_video(view):
 
 def test_sans_evenement_pas_de_moment_fort():
     assert race_view.highlights(None) == []
+
+
+def test_seule_une_sortie_en_evitant_allonge_l_extrait_de_sa_cause():
+    def ev(n, kind, start, caused_by=None):
+        return {"id": n, "kind": kind, "start_s": start, "end_s": start + 8, "peak_s": start + 4, "caused_by": caused_by,
+                "counted": False, "my_reaction": "reaction", "tags": [], "details": {}}
+    def end(kind, start):
+        return race_view.clips({"events": [ev("e1", kind, 100), ev("e2", "off_track", start, "e1")]})["e1"][1]
+    assert end("overtake", 103) == 111
+    assert end("incident", 200) == 108      # une faute bien après mon choc : rien à voir entre les deux
+
+
+def test_la_vue_me_compare_a_un_pilote_plus_rapide(view):
+    ref = view["reference"]
+    assert ref["gap_s"] > 0 and ref["my_lap"] in {lap["n"] for lap in view["laps"] if lap["best"]}
+    assert [c["id"] for c in ref["corners"]] == [c["id"] for c in view["corners"]]
+    known = [c for c in ref["corners"] if c["loss_s"] is not None]
+    assert known and all(abs(c["entry_loss_s"] + c["exit_loss_s"] - c["loss_s"]) < 0.0015 for c in known)
+    assert any(c["me"]["brake_m"] and c["ref"]["brake_m"] for c in known)
+
+
+def test_pas_de_comparaison_sans_pilote_plus_rapide_ni_avec_un_vieux_fichier():
+    corner = {"id": "V1", "name": "V1", "start_pct": 0.1, "apex_pct": 0.2, "end_pct": 0.3, "loss_s": 0.1}
+    doc = {"reference": {"kind": "driver", "name": "Keller", "gap_s": 1.0}, "corners": [corner]}
+    assert race_view.reference(doc)["corners"][0]["me"] == {"brake_m": None, "min_speed_kmh": None, "exit_speed_kmh": None, "braking_known": False, "phases": None}
+    assert race_view.reference(None) is None
+    assert race_view.reference({**doc, "reference": {"kind": "my_best_lap"}}) is None
+    assert race_view.reference({**doc, "corners": [{**corner, "apex_pct": None}]}) is None   # version 1.0 relue
+
+
+def test_mes_gestes_viennent_de_ma_telemetrie_et_de_moi_seul():
+    corner = {"id": "V1", "name": "V1", "start_pct": 0.1, "apex_pct": 0.2, "end_pct": 0.3, "loss_s": 0.1,
+              "speed": {"from_m": -100.0, "step_m": 5.0, "my_kmh": [150.0], "ref_kmh": [151.0]}}
+    usual = {"passes": 5, "brake_m": 105.0, "turn_in_m": 60.0, "release_m": 30.0, "throttle_m": 25.0, "first_drop_m": None, "full_throttle_m": -20.0}
+
+    def pilotage(apex):
+        return {"segmentation": {"corners": [{"id": "V1", "apex_pct": apex}]}, "corners": [{"corner": "V1", "usual": usual}]}
+    gap = {"reference": {"kind": "driver"}, "corners": [corner]}
+    shown = race_view.reference(gap, pilotage=pilotage(0.2))["corners"][0]
+    assert shown["me"]["phases"] == {k: v for k, v in usual.items() if k != "passes"}
+    assert "phases" not in shown["ref"] and shown["speed"] == corner["speed"]
+    # le circuit a été redécoupé depuis : ces mètres se comptaient depuis un autre point
+    assert race_view.reference(gap, pilotage=pilotage(0.25))["corners"][0]["me"]["phases"] is None
+
+
+def test_la_comparaison_garde_mes_noms_de_virages_et_dit_si_le_freinage_est_mesure():
+    corner = {"id": "V3", "name": "Épingle", "start_pct": 0.1, "apex_pct": 0.2, "end_pct": 0.3, "loss_s": 0.1,
+              "my_brake_m": None, "my_brakings": 0, "ref_brake_m": None, "ref_brakings": None}
+    shown = race_view.reference({"reference": {"kind": "driver"}, "corners": [corner]})["corners"][0]
+    assert shown["name"] == "Épingle"
+    assert (shown["me"]["braking_known"], shown["ref"]["braking_known"]) == (True, False)

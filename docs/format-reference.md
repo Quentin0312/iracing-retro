@@ -1,15 +1,15 @@
 # `reference_gap.json` : moi face à un pilote plus rapide, mètre par mètre et virage par virage
 
-Format `iretro.reference-gap`, version **1.1**. Schéma : [schemas/reference-gap.schema.json](schemas/reference-gap.schema.json). Écrit par `iretro.reference`, un fichier par course : `iRacingRetro/courses/<course>/reference_gap.json`.
+Format `iretro.reference-gap`, version **1.2**. Schéma : [schemas/reference-gap.schema.json](schemas/reference-gap.schema.json). Écrit par `iretro.reference`, un fichier par course : `iRacingRetro/courses/<course>/reference_gap.json`.
 
 ```
 python -m iretro.reference iRacingRetro\courses\<course>     une course
 python -m iretro.reference --tout                            toutes les courses analysées
 ```
 
-Brique indépendante : elle lit `course.json` (tours propres, modèle des voitures), `analyse.json` (temps de chaque pilote dans chaque virage) et `positions.json.gz` (avancement de chaque voiture). Elle n'ouvre ni le replay ni la trace, donc elle marche sur toute course déjà analysée. L'analyse du soir la lance après l'analyse de performance (étape `comparaison`). L'appli ne l'affiche pas encore : l'écran attend l'accord de Quentin.
+Brique indépendante : elle lit `course.json` (tours propres, modèle des voitures), `analyse.json` (temps de chaque pilote dans chaque virage) et `positions.json.gz` (avancement de chaque voiture). Elle n'ouvre ni le replay ni la trace, donc elle marche sur toute course déjà analysée. L'analyse du soir la lance après l'analyse de performance (étape `comparaison`). L'appli la montre dans « Une course » (`race_view.reference`, [api.md](api.md)).
 
-Historique : **1.1** ajoute `lap_gap` et, par virage, ses bornes, l'entrée et la sortie, le début de freinage et les vitesses des deux pilotes. Un fichier 1.0 relu reçoit `null` pour ces champs ; la prochaine analyse le réécrit.
+Historique : **1.2** ajoute `speed` à chaque virage ; **1.1** ajoute `lap_gap` et, par virage, ses bornes, l'entrée et la sortie, le début de freinage et les vitesses des deux pilotes. Un fichier plus ancien relu reçoit `null` pour ces champs ; la prochaine analyse le réécrit.
 
 ## La référence
 
@@ -23,7 +23,7 @@ Décision de Quentin du 22/12/2026 : un pilote de ma course, environ 1 s plus ra
 ## Contenu
 
 ```json
-{"format": "iretro.reference-gap", "version": "1.1", "race": "rf_1600_oulton_park8",
+{"format": "iretro.reference-gap", "version": "1.2", "race": "rf_1600_oulton_park8",
  "computed": {"at": "2026-12-24T20:40:00+0100", "tool": "59a9cbc"}, "target_gap_s": 1.0,
  "me": {"car_idx": 9, "name": "Moi", "best_lap": {"n": 3, "time_s": 104.926}},
  "reference": {"kind": "driver", "car_idx": 7, "name": "Rapide", "best_lap": {"n": 6, "time_s": 103.868}, "gap_s": 1.058},
@@ -36,7 +36,8 @@ Décision de Quentin du 22/12/2026 : un pilote de ma course, environ 1 s plus ra
               "my_best_lap_s": 17.413, "ref_best_lap_s": 16.949, "best_lap_loss_s": 0.464,
               "best_lap_entry_loss_s": 0.45, "best_lap_exit_loss_s": 0.014,
               "my_brake_m": 132.3, "my_brakings": 5, "my_min_speed_kmh": 94.9, "my_exit_speed_kmh": 161.4,
-              "ref_brake_m": 122.1, "ref_brakings": 5, "ref_min_speed_kmh": 86.8, "ref_exit_speed_kmh": 160.8}],
+              "ref_brake_m": 122.1, "ref_brakings": 5, "ref_min_speed_kmh": 86.8, "ref_exit_speed_kmh": 160.8,
+              "speed": {"from_m": -155.0, "step_m": 5.0, "my_kmh": [181.2, 181.9], "ref_kmh": [181.0, 182.1]}}],
  "worst_corners": ["V2", "V3", "V6"]}
 ```
 
@@ -52,6 +53,7 @@ Un tour ne fait pas une habitude. `loss_s` est mon temps médian moins le sien, 
 
 - `*_brake_m` : début du freinage, en mètres avant le point le plus lent, médiane des passages propres. `null` si on ne le voit pas dans au moins la moitié d'entre eux (`*_brakings` dit dans combien) : le pilote passe alors sans vrai freinage.
 - `*_min_speed_kmh`, `*_exit_speed_kmh` : vitesse la plus basse du virage, vitesse au bout de la ligne droite qui suit.
+- `speed` : nos vitesses au même endroit, un point tous les `step_m` mètres depuis `from_m` (négatif : avant le point le plus lent). La courbe commence un peu avant le premier des deux freinages et s'arrête après le point le plus lent, à 0,7 fois cette distance. Chaque point est la médiane des passages propres.
 
 Le meilleur tour et l'habitude peuvent se contredire : un pilote plus rapide sur un tour peut l'être moins d'habitude (trafic, régularité). `worst_corners` donne au plus trois virages où `loss_s` vaut au moins 0,1 s, du plus coûteux au moins coûteux.
 
@@ -63,11 +65,13 @@ Tout vient de l'avancement des voitures, environ quatre fois par seconde (`iretr
 |---|---|---|
 | Instant d'un passage | ma télémétrie, Ray FF1600 à Oulton Park | 0,3 ms d'écart médian (2 ms sans `frame_clock`) |
 | Début de freinage d'un **autre** pilote | ses feux stop, GR86 au Red Bull Ring | 64 sur 66 retrouvés, aucun en trop ; dispersion médiane 1,1 m, 3,3 m neuf fois sur dix |
-| Vitesse la plus basse, vitesse de sortie | ma télémétrie, 2 courses de Ray FF1600 | 1 km/h et 0,1 km/h d'écart médian ; 3 et 1 km/h neuf fois sur dix |
+| Vitesse la plus basse, vitesse de sortie | ma télémétrie, 6 courses (Ray FF1600 et GR86) | 1 km/h et 0,2 km/h d'écart médian ; 3 et 1 km/h neuf fois sur dix, 5 et 1,4 km/h au pire |
+| Vitesse tout au long du virage (`speed`) | ma télémétrie, 6 courses (Ray FF1600 et GR86) | 0,8 km/h d'écart médian ; 2,2 km/h neuf fois sur dix, 6,6 au pire |
 | Mon début de freinage | ma télémétrie, 2 courses de Ray FF1600 | 102 sur 104, aucun en trop ; 1,3 m, 4,6 m neuf fois sur dix |
 
 - Le début de freinage est vu 0,08 à 0,13 s après l'appui sur la pédale (4 m en GR86, 6,5 m en Ray), le temps que la voiture ralentisse. Le décalage est le même pour deux pilotes de la même voiture : leur **différence** est juste, la valeur seule est en retard. Ne pas la comparer à `pilotage.json`.
 - Un freinage qui fait perdre moins de 18 km/h ne se distingue pas d'un lever de pied : il n'est pas donné.
 - Au-delà de 10 km de tour (Nordschleife, Le Mans), l'arrondi de `positions.json.gz` rendrait le début de freinage faux de plus de 5 m : `null`, tout le reste est donné.
+- La vitesse la plus basse est celle de l'avancement le long du circuit : un pilote qui passe large avance moins vite que sa voiture ne roule. L'**écart** entre deux médianes est juste à 1 km/h près, 4,4 km/h au pire (49 paires de courses face à la télémétrie ; le pire est au Red Bull Ring, 1,3 km/h au plus à Oulton Park). À partir de 4 km/h, son sens est toujours bon ; en dessous, il ne compte pas. Même résultat face à la vraie vitesse d'un autre pilote, reconstruite avec sa trajectoire : 1,3 km/h d'erreur au plus dans les cinq virages mesurés. Au bout de la ligne droite, cet effet disparaît.
 - La **fin** du freinage n'est pas donnée : 0,2 s de dispersion. La durée d'un freinage, le trail braking et l'accélérateur d'un autre pilote demandent une relecture du replay en vitesse normale ([connaissances-appliquees.md](connaissances-appliquees.md#lire-un-autre-pilote-dans-le-replay)).
 - Rien ici ne dit quoi faire. À vitesse et freinage différents, deux pilotes peuvent valoir le même temps.

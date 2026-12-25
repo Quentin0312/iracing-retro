@@ -138,12 +138,6 @@
             60
           ]
         },
-        "sound": {
-          "enum": [
-            "virtual",
-            "speakers"
-          ]
-        },
         "max_tries": {
           "type": "integer"
         },
@@ -163,7 +157,6 @@
       },
       "required": [
         "frame_rate",
-        "sound",
         "max_tries",
         "max_race_hours",
         "max_wait_hours",

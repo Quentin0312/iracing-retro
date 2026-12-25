@@ -80,6 +80,14 @@ describe('ce que montrent les calques', () => {
     expect(racePlaces(race).values).toHaveLength(race.timeline.position.length);
   });
 
+  it('donne sa vraie place à un voisin quand une voiture entre nous a quitté la course', () => {
+    const { timeline } = race;
+    const left = { ...race, timeline: { ...timeline, ahead_position: timeline.position.map((p) => (p == null ? null : p - 2)) } };
+    const now = racePlaceAt(left, (race.race.start_s ?? 0) + 20);
+    expect(now.ahead?.position).toBe((now.me ?? 0) - 2);
+    expect(now.behind?.position).toBe((now.me ?? 0) + 1);
+  });
+
   it('pose ma voiture sur la carte, une seule fois', () => {
     const cars = raceCarsAt(race, (race.race.start_s ?? 0) + 20);
     expect(cars.filter((c) => c.me).map((c) => c.name)).toEqual(['Moi']);

@@ -167,6 +167,10 @@ export interface RaceViewDoc {
      */
     ahead: (number | null)[];
     /**
+     * Place de la voiture devant ; pas toujours la mienne moins un : une voiture qui a quitté la course garde sa place jusqu'à ce qu'on la dépasse (absent avant 3.4)
+     */
+    ahead_position?: (number | null)[];
+    /**
      * écart au chrono avec elle, positif
      */
     gap_ahead_s: (number | null)[];
@@ -174,6 +178,10 @@ export interface RaceViewDoc {
      * car_idx de la voiture juste derrière
      */
     behind: (number | null)[];
+    /**
+     * Place de la voiture derrière ; pas toujours la mienne plus un : une voiture qui a quitté la course garde sa place jusqu'à ce qu'on la dépasse (absent avant 3.4)
+     */
+    behind_position?: (number | null)[];
     /**
      * écart au chrono avec elle, positif
      */
@@ -302,6 +310,135 @@ export interface RaceViewDoc {
       pressed_share: number | null;
       pressing: boolean;
       pressed: boolean;
+    }[];
+  };
+  reference: null | {
+    name: string | null;
+    /**
+     * écart de nos meilleurs tours propres
+     */
+    gap_s: number | null;
+    /**
+     * mon meilleur tour propre
+     */
+    my_lap: number | null;
+    /**
+     * longueur du circuit
+     */
+    track_m: number | null;
+    corners: {
+      id: string;
+      name: string;
+      /**
+       * début du virage, avancement sur le tour
+       */
+      start_pct: number;
+      /**
+       * point le plus lent
+       */
+      apex_pct: number;
+      /**
+       * fin du virage, ligne droite suivante comprise
+       */
+      end_pct: number;
+      /**
+       * mon temps habituel moins le sien dans le virage ; positif : je perds ; toujours entry_loss_s + exit_loss_s
+       */
+      loss_s: number | null;
+      /**
+       * du début au point le plus lent
+       */
+      entry_loss_s: number | null;
+      /**
+       * du point le plus lent à la fin
+       */
+      exit_loss_s: number | null;
+      /**
+       * freinage et vitesses à moi, d'habitude (médiane des passages propres)
+       */
+      me: {
+        /**
+         * début du freinage, en mètres avant le point le plus lent ; null sans vrai freinage
+         */
+        brake_m: number | null;
+        /**
+         * vitesse la plus basse du virage
+         */
+        min_speed_kmh: number | null;
+        /**
+         * vitesse au bout de la ligne droite qui suit
+         */
+        exit_speed_kmh: number | null;
+        /**
+         * les freinages ont pu être mesurés ; false : brake_m est inconnu (circuit de plus de 10 km, positions absentes)
+         */
+        braking_known: boolean;
+        /**
+         * mes gestes habituels, d'après ma télémétrie, en mètres avant le point le plus lent (négatif : après) ; null sans télémétrie ou sans vrai freinage (3.5)
+         */
+        phases: {
+          /**
+           * je commence à freiner, d'après ma pédale ; le brake_m comparé à l'autre pilote vient des positions et se voit quelques mètres plus tard
+           */
+          brake_m: number | null;
+          /**
+           * je tourne en gardant du frein (trail braking) ; null si ce n'est pas mon habitude ici
+           */
+          turn_in_m: number | null;
+          /**
+           * je lâche le frein
+           */
+          release_m: number | null;
+          /**
+           * je reprends l'accélérateur
+           */
+          throttle_m: number | null;
+          /**
+           * je relâche l'accélérateur une première fois pendant la reprise ; null si ce n'est pas mon habitude
+           */
+          first_drop_m: number | null;
+          /**
+           * je suis à pleine charge, sans plus relâcher
+           */
+          full_throttle_m: number | null;
+        } | null;
+      };
+      /**
+       * freinage et vitesses de l'autre pilote, d'habitude (médiane des passages propres)
+       */
+      ref: {
+        /**
+         * début du freinage, en mètres avant le point le plus lent ; null sans vrai freinage
+         */
+        brake_m: number | null;
+        /**
+         * vitesse la plus basse du virage
+         */
+        min_speed_kmh: number | null;
+        /**
+         * vitesse au bout de la ligne droite qui suit
+         */
+        exit_speed_kmh: number | null;
+        /**
+         * les freinages ont pu être mesurés ; false : brake_m est inconnu (circuit de plus de 10 km, positions absentes)
+         */
+        braking_known: boolean;
+      };
+      /**
+       * nos vitesses habituelles au même endroit de la piste (médiane des passages propres) ; null sans positions (3.5)
+       */
+      speed: {
+        /**
+         * premier point, en mètres après le point le plus lent (négatif : avant)
+         */
+        from_m: number;
+        /**
+         * mètres entre deux points
+         */
+        step_m: number;
+        my_kmh: (number | null)[];
+        ref_kmh: (number | null)[];
+      } | null;
     }[];
   };
   [k: string]: unknown | undefined;

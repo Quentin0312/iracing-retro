@@ -101,6 +101,41 @@
           }
         ]
       }
+    },
+    "places": {
+      "type": "object",
+      "description": "Mes places dans chaque course de la semaine, par identifiant de course (depuis 1.3).",
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "finish": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "ma place à l'arrivée, dans ma classe quand il y en a plusieurs"
+              },
+              "pace": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "ma place si seul le rythme comptait : mon tour médian face à celui des pilotes de ma classe, sans le premier tour ni les tours passés par le stand ; null avec moins de 3 tours"
+              }
+            },
+            "required": [
+              "finish",
+              "pace"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
     }
   },
   "required": [
@@ -109,6 +144,7 @@
     "key",
     "week",
     "map",
-    "weather"
+    "weather",
+    "places"
   ]
 }

@@ -59,7 +59,8 @@ def detect(trace: Trace, settings: Settings | None = None, events: dict | None =
     doc = events if events is not None else events_document(trace, s)
     race = find_race(trace)
     by_id = {e["id"]: e for e in doc["events"]}
-    filmed = [e for e in doc["events"] if e["kind"] in FILMED_KINDS]
+    # un virage raté (`corner`) vient de l'analyse, qui n'existe pas encore quand on filme
+    filmed = [e for e in doc["events"] if e["kind"] in FILMED_KINDS and e.get("corner") is None]
     moments = [moment_of(event_of(e, by_id)) for e in filmed]
     follow_contacts(moments)
     ids = {i: f"m{i + 1:02d}" for i in range(len(moments))}

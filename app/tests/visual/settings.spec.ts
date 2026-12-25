@@ -69,8 +69,6 @@ test('un réglage s’applique dès qu’on le change', async ({ page }) => {
   const { posts } = await openSettings(page);
   await page.getByRole('combobox', { name: 'Images par seconde' }).selectOption('30');
   await expect.poll(() => posts).toEqual([{ url: '/api/settings', body: { id: 'frame_rate', value: 30 } }]);
-  await page.getByRole('combobox', { name: 'Son d’iRacing pendant le filmage' }).selectOption('speakers');
-  await expect.poll(() => posts[1]?.body).toEqual({ id: 'sound', value: 'speakers' });
 });
 
 test('dans l’appli, un dossier se choisit dans la fenêtre de Windows', async ({ page }) => {

@@ -19,6 +19,7 @@ import {
   MomentShape,
   PageHeader,
   PassageList,
+  PlaceGapChart,
   Stack,
   TrackMap,
   VideoDialog,
@@ -158,6 +159,7 @@ function WeekContent({
   const races = useMemo(() => racesInOrder(doc), [doc]);
   const best = bestLapOfWeek(races);
   // La météo de chaque course, sous son numéro dans le graphique des chronos.
+  const places = races.map((race, i) => ({ x: i + 1, finish: null, pace: null, ...view.places?.[race.course] }));
   const weathers = races.flatMap((race, i) => {
     const weather = view.weather[race.course];
     return weather ? [{ x: i + 1, weather }] : [];
@@ -426,6 +428,14 @@ function WeekContent({
           xRows={weatherRows(weathers)}
         />
       </Card>
+      {places.some((place) => place.pace !== null) && (
+        <Card
+          title="Ma place, course par course"
+          info="Rond creux : ma place si seul le rythme comptait, mon tour médian face à celui des pilotes de ma classe, sans le premier tour ni les tours avec arrêt au stand. Rond plein : ma place à l’arrivée. Trait vert, j’ai fini mieux que mon rythme ; rouge, moins bien."
+        >
+          <PlaceGapChart title="Ma place, course par course" races={places} />
+        </Card>
+      )}
       {playing && <VideoDialog title={playing.title} {...(playing.subtitle ? { subtitle: playing.subtitle } : {})} segments={playing.segments} layers={playerLayers} onClose={() => setPlaying(null)} />}
     </Stack>
   );

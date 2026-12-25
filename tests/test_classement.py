@@ -105,6 +105,21 @@ def test_partir_des_stands_places_apres_la_ligne():
     assert tr.waiting_in_pits(t, dist, {2: [1] * 4}, 0.5) == {2: float("inf")}
 
 
+def test_vraie_place_des_voisins_apres_un_abandon(tmp_path):
+    """Un abandon devant moi garde sa place : la voiture d'avant est ma voisine, à sa place à elle."""
+    sc = scenario(0, 8, 20, 30)
+    sc.cars[1].absent.append((150.0, 1e9))
+    trace = tr.from_rows(*simulate.generate(sc))
+    shown = {o["t"]: o for o in highlights.overlay(trace, events.find_race(trace), 140, 175)}
+    at = lambda t: shown[min(shown, key=lambda x: abs(x - t))]  # noqa: E731
+    assert "ahead_position" not in at(145) and (at(155)["position"], at(155)["ahead_position"]) == (3, 1)
+    # dépassé par moi, pas encore par celui qui me suit
+    assert at(172)["position"] == 2 and "ahead_position" not in at(172) and at(172)["behind_position"] == 4
+    tl = extract(tmp_path, sc)[1]["timeline"]
+    i = round((155 - tl["start_s"]) / tl["step_s"])
+    assert [tl[k][i] for k in ("position", "ahead", "ahead_position", "behind_position")] == [3, 0, 1, 4]
+
+
 def test_une_voiture_perdue_de_vue_un_instant_garde_sa_place():
     """Red Bull Ring, course 4 : devant moi, une voiture disparaît 2,7 s du replay puis réapparaît devant."""
     t = [float(k) for k in range(8)]

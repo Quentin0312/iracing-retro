@@ -79,6 +79,39 @@ export interface PilotageDoc {
       findings: string[];
       [k: string]: unknown | undefined;
     } | null;
+    /**
+     * mes gestes habituels, médiane des passages propres, en mètres avant le point le plus lent (négatif : après) ; null sans vrai freinage ou avec moins de deux passages (1.5)
+     */
+    usual?: {
+      /**
+       * passages propres
+       */
+      passes: number;
+      /**
+       * je commence à freiner, d'après ma pédale ; le brake_m comparé à l'autre pilote vient des positions et se voit quelques mètres plus tard
+       */
+      brake_m: number | null;
+      /**
+       * je tourne en gardant du frein (trail braking) ; null si ce n'est pas mon habitude ici
+       */
+      turn_in_m: number | null;
+      /**
+       * je lâche le frein
+       */
+      release_m: number | null;
+      /**
+       * je reprends l'accélérateur
+       */
+      throttle_m: number | null;
+      /**
+       * je relâche l'accélérateur une première fois pendant la reprise ; null si ce n'est pas mon habitude
+       */
+      first_drop_m: number | null;
+      /**
+       * je suis à pleine charge, sans plus relâcher
+       */
+      full_throttle_m: number | null;
+    } | null;
     [k: string]: unknown | undefined;
   }[];
   passes: {
