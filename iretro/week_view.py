@@ -12,7 +12,7 @@ from . import semaine, weather
 from .corner_names import corner_name
 from .formats import CIRCUIT
 from .season import season_week
-from .semaine.donnees import lire_course
+from .semaine.donnees import lire_course, summaries_by_week
 
 FORMAT = "iretro.week-view"
 VERSION = "1.2"
@@ -62,19 +62,16 @@ def build(root: Path, key: str) -> dict | None:
 def listing(root: Path) -> dict:
     """Les semaines connues, la plus récente d'abord : de quoi remplir le choix de la semaine."""
     weeks = []
-    for key, names in semaine.lister(root).items():
-        courses = [c for c in (lire_course(Path(root) / "courses" / n) for n in names) if c]
-        if not courses:
-            continue
-        last = courses[-1].manifeste
+    for key, courses in summaries_by_week(root).items():
+        last = courses[-1]
         weeks.append({
             "key": key,
-            "track": (last.get("circuit") or {}).get("nom_affiche"),
-            "season_week": season_week(courses[-1].date, (last.get("cles") or {}).get("week_end")),
-            "car": (last.get("voiture") or {}).get("nom"),
-            "category": (last.get("serie") or {}).get("categorie"),
+            "track": last.track,
+            "season_week": season_week(last.date, last.week_end),
+            "car": last.car,
+            "category": last.category,
             "from": courses[0].date,
-            "to": courses[-1].date,
+            "to": last.date,
             "races": len(courses),
         })
     weeks.sort(key=lambda w: w["to"] or "", reverse=True)

@@ -94,11 +94,14 @@ En attendant, chaque besoin a un seul endroit :
 | Fichiers vidéo que la capture d'iRacing dépose dans son dossier (lister, nouveaux, attendre la fin d'écriture, jeter une capture interrompue) | `iracing/videos.py` (`snapshot`, `new_files`, `wait_new_file`, `discard_interrupted_capture`), premier morceau de la brique `iracing/` prévue par l'audit |
 | Ouvrir un replay, dossier des replays | `launch_replay.py` |
 | Écran virtuel 16:9, présent seulement pendant le filmage ; réglages des ini d'iRacing (sauvegarde et remise) | `ecran_capture.py` (`preparer`, `restaurer` ; `retirer_reste` au lancement de l'appli ; `--essai` sans iRacing) |
+| Fenêtre du simulateur remise à la taille de l'écran virtuel juste avant de filmer (sinon la vidéo sort en 1920x1008) | `fenetre_sim.py` (`remplir`) |
+| Souris tenue sur les vrais écrans tant que l'écran virtuel est là | `souris.py` (`garder`, `liberer`), appelé par `ecran_capture.py` |
 | Processus d'iRacing (noms des programmes : `SIM_EXE`, `UI_EXE`), fermeture | `fermeture.py` |
 | Fenêtres de l'appli iRacing hors de l'écran de Quentin (garde, position d'origine remise) | `fenetres_ui.py` |
-| Son d'iRacing capturé sans passer par les enceintes (VB-CABLE, sortie par application) | `son_capture.py` ; routage Windows : `routage_audio.py` ; enregistrement et recalage : `enregistreur_son.py`, `synchro.py` |
+| Son d'iRacing capturé sans passer par les enceintes (VB-CABLE, sortie par application) | `son_capture.py` ; routage Windows : `routage_audio.py` ; enregistrement et recalage : `enregistreur_son.py`, `synchro.py` ; calage mesuré après filmage, moteur entendu contre régime de la télémétrie : `controle_son.py` |
 | Remise garantie d'un réglage changé le temps d'un traitement (gardien détaché, RunOnce) ; démarrer un programme qui survit à son lanceur | `filet.py` (`demarrer_detache`) |
 | Lecture du replay en accéléré vers la trace | `scan_replay.py` ; lecture de la trace : `trace.py` |
+| Course d'un autre pilote (replay enregistré en spectateur, ou pilote de ma course) : la même trace racontée de sa place, dans `spectateur/`, jamais dans `courses/` | `spectator.py` (`python -m iretro.spectator TRACE --pilote N`) ; pilotes en course : `trace.race_drivers` |
 | Place en course, voisines au classement, arrivée figée (seule définition : trace, vue d'une course, montage) | `trace.py` (`Standing`), par `Race.standing` dans la détection |
 | Événements de ma course (dépassements, batailles, incidents, pression…) : seul endroit qui les détecte | `events/` → `events.json` (`detect_events`, `events.gaps`) ; conception : https://claude.ai/artifact/UbvuokvqX7QCkfACwhi6RM ; règles et seuils : tableau des événements détectés (Références) |
 | Moments forts (ce qu'on filme), à partir des événements ; caméra selon l'écart (`GapCameras`) | `highlights/` |
@@ -111,8 +114,10 @@ En attendant, chaque besoin a un seul endroit :
 | Verdict d'iRacing tour par tour (incidents, sorties de piste : source de vérité du « tour propre ») | `iracing_laps.py` → `iracing_laps.json` ; à défaut, meilleur tour d'iRacing puis relevé du replay (`course_data/laps.py`, `laps_of`) |
 | Analyse de performance, bilan de la semaine | `perf/`, `semaine/` |
 | Vrais noms des virages (par circuit et tracé ; « Vn » quand un nom manque) | `corner_names.py` (`name_at`), données `data/corner_names.json` |
-| Temps perdu par virage face à un pilote de ma course environ 1 s plus rapide (choix de la référence) | `reference.py` → `reference_gap.json` |
+| Moi face à un pilote de ma course environ 1 s plus rapide (choix de la référence, écart mètre par mètre, entrée et sortie de chaque virage, freinage et vitesses des deux) | `reference.py` → `reference_gap.json` |
+| Vitesse et début de freinage de n'importe quelle voiture à partir de ses positions ; instants recalés sur les images du replay (`frame_clock`) | `perf/driving.py` |
 | Télémétrie de ma voiture (.ibt) : lecture, rattachement à la course, pilotage par virage | `telemetrie/` (`ibt.py` seul lecteur du format .ibt) |
+| Mes techniques de pilotage : pédales, équilibre, repères mesurés de chaque voiture (jamais de réglage par voiture), budget d'adhérence | `telemetrie/` : `techniques.py`, `balance.py`, `car.py` (`references.py` pour une course trop courte), `grip.py`. Changer un seuil de l'équilibre : nouvel examen sur des voitures simulées jamais vues (`python -m tests.examen_techniques`), règles dans `docs/connaissances-appliquees.md` |
 | Chaîne complète, lot du soir, tâche planifiée | `retro.py`, `lot/` (`python -m iretro.lot` ; `race.py` une course, `steps.py` ses étapes, `process.py` chien de garde et arrêt, `recovery.py` remise en ordre après un arrêt net), `planification.py` |
 | État du lot, verrou, demande d'arrêt, choix des courses à analyser (interface publique du lot : le serveur n'importe jamais `lot`) | `batch_state.py` (`load_state`, `read_lock`, `select`, `runs` : quels lots ont tourné ; `identify` : quel replay est quelle course, iRacing réutilise ses noms), formats `BATCH_STATE`, `REPLAY_ARCHIVE` |
 | Page Réglages : réglages montrés, valeurs permises, enregistrement (`config.write_setting`) | `settings_view.py` ; un réglage n'y entre que s'il est à l'utilisateur (jamais un seuil de détection, une caméra ni un choix technique) |
@@ -267,7 +272,9 @@ Règles, vérifiées par la CI quand c'est possible :
   Sur une PR déjà ouverte : l'étiquette `maj-captures` fait la même chose, mais GitHub ne compte pour la fusion
   que les tests d'un commit poussé ensuite. À côté de chaque image, un fichier
   `.txt` liste les textes visibles : son diff montre chaque mot ajouté à l'écran, c'est là que s'applique la règle
-  n° 1, mot par mot, avant de montrer l'écran. Les contrôles de `layoutProblems`
+  n° 1, mot par mot, avant de montrer l'écran. Une vidéo, un dessin ou un texte écrasé dans un cadre de taille nulle
+  pendant la capture la fait échouer, même à la régénération (`watchEmptyFrames`) : une image vide ne devient jamais
+  une référence. Les contrôles de `layoutProblems`
   (`tests/visual/layout.ts` : débordement, texte de moins de 11 px, libellé coupé ou sur deux lignes, graduations
   qui se chevauchent, trait d'un virage qui coupe la piste, caractère absent des polices, valeur écrite dans une phrase) s'appliquent à chaque nouvelle
   page, aux deux tailles d'écran.

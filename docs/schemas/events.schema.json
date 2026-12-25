@@ -10,7 +10,7 @@
     },
     "version": {
       "type": "string",
-      "description": "« majeur.mineur » ; version courante 1.11"
+      "description": "« majeur.mineur » ; version courante 1.12"
     },
     "iracing": {
       "$ref": "#/$defs/iracing"

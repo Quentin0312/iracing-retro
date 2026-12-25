@@ -12,6 +12,13 @@ from .journal import log
 
 OK, ECHEC, IGNOREE, ABSENT = batch_state.OK, batch_state.FAILED, batch_state.SKIPPED, batch_state.MISSING
 CODE_COURSE_RATEE = 3               # code de retro : moments forts faits, course entière ratée
+CODE_SPECTATEUR = 5                 # code de retro : replay enregistré en spectateur, pas ma course
+CODE_SANS_COURSE = 6                # code de retro : replay d'une séance sans course (essais libres…)
+# Replay écarté sans être retenté : code de retro -> statut, raison au journal
+ECARTES = {
+    CODE_SPECTATEUR: (batch_state.SPECTATED, "Replay enregistré en spectateur : pas une course à moi, il n'est pas analysé."),
+    CODE_SANS_COURSE: (batch_state.NO_RACE, "Séance sans course (essais libres, qualification…) : ce replay n'est pas analysé."),
+}
 
 
 def noter_avancement(e: dict, courante: str | None = None, finie: str | None = None, sauver=None, maintenant=None) -> None:
@@ -52,6 +59,8 @@ def etapes_apres_retro(code: int, course_demandee: bool) -> dict:
         return {"retro": OK, "course": OK if course_demandee else IGNOREE}
     if code == CODE_COURSE_RATEE:
         return {"retro": OK, "course": ECHEC}
+    if code in ECARTES:
+        return {"retro": IGNOREE, "course": IGNOREE}
     return {"retro": ECHEC, "course": ECHEC if course_demandee else IGNOREE}
 
 

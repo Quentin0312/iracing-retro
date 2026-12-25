@@ -1,3 +1,8 @@
+import subprocess
+import sys
+
+import pytest
+
 from iretro import fermeture as f
 
 TASKLIST = '''"System Idle Process","0","Services","0","8 K"
@@ -55,3 +60,61 @@ def test_avant_appli_appele_une_fois_meme_sans_rien_a_fermer(monkeypatch):
     appels = []
     assert fermeture.fermer_iracing(set(), avant_appli=lambda: appels.append(1)) == []
     assert appels == [1]
+
+
+class Taches:
+    """Un faux Windows : `taskkill` note ses appels ; l'appli se ferme à la demande polie, ou seulement de force."""
+
+    def __init__(self, polie):
+        self.polie, self.ouverts, self.appels, self.t = polie, {"iracingui.exe": [2, 3], "iracingsim64dx11.exe": [1]}, [], 0.0
+
+    def run(self, args):
+        self.appels.append(args[1:])
+        pid = int(args[2])
+        if "/F" in args or self.polie:
+            self.ouverts = {e: p for e, p in self.ouverts.items() if pid not in p}
+
+    def sleep(self, s): self.t += s
+    def monotonic(self): return self.t
+
+
+def _taches(monkeypatch, polie):
+    w = Taches(polie)
+    monkeypatch.setattr(f, "_run", w.run)
+    monkeypatch.setattr(f, "processus", lambda: dict(w.ouverts))
+    monkeypatch.setattr(f, "time", w)
+    return w
+
+
+def test_demande_polie_sans_l_arbre_des_processus(monkeypatch):
+    w = _taches(monkeypatch, polie=True)
+    assert f.fermer_iracing({f.SIM_EXE}, say=lambda m: None) == [f.UI_EXE]
+    assert w.appels == [["/PID", "2"], ["/PID", "3"]] and w.t < 1     # /T sans /F n'atteint pas la fenêtre
+
+
+def test_simulateur_force_tout_de_suite_l_appli_apres_dix_secondes(monkeypatch):
+    w = _taches(monkeypatch, polie=False)
+    assert f.fermer_iracing(set(), say=lambda m: None) == [f.SIM_EXE, f.UI_EXE]
+    assert w.appels[0] == ["/PID", "1", "/T", "/F"]
+    assert w.appels[1:] == [["/PID", "2"], ["/PID", "3"], ["/PID", "2", "/T", "/F"], ["/PID", "3", "/T", "/F"]]
+    assert 10 <= w.t < 11
+
+
+@pytest.mark.windows
+def test_vraie_fenetre_avec_un_sous_processus_sans_fenetre(tmp_path):
+    """Comme l'appli iRacing (Electron) : une fenêtre et des sous-processus sans fenêtre. La demande polie doit
+    lui arriver ; avec /T, elle n'arrivait pas (c'est la cause des 30 s d'attente)."""
+    code = ("import subprocess, sys, tkinter\n"
+            "enfant = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], creationflags=0x08000000)\n"
+            "r = tkinter.Tk(); r.after(100, lambda: print('prete', flush=True)); r.after(50000, r.destroy)\n"
+            "r.mainloop(); print('fermee', flush=True); enfant.kill()\n")
+    p = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        assert p.stdout.readline().strip() == "prete"
+        f._run(["taskkill", "/PID", str(p.pid), "/T"])
+        with pytest.raises(subprocess.TimeoutExpired):
+            p.wait(3)
+        f._run(["taskkill", "/PID", str(p.pid)])
+        assert p.wait(10) == 0 and "fermee" in p.stdout.read()
+    finally:
+        f._run(["taskkill", "/PID", str(p.pid), "/T", "/F"])

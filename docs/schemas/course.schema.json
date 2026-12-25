@@ -13,7 +13,7 @@
         "string",
         "integer"
       ],
-      "description": "« majeur.mineur » ; version courante 1.7, toute 1.x se lit"
+      "description": "« majeur.mineur » ; version courante 1.8, toute 1.x se lit"
     },
     "id": {
       "type": "string"
@@ -235,7 +235,19 @@
       "type": "object"
     },
     "conditions": {
-      "type": "object"
+      "type": "object",
+      "properties": {
+        "sky": {
+          "enum": [
+            "clear",
+            "partly_cloudy",
+            "mostly_cloudy",
+            "overcast",
+            null
+          ],
+          "description": "Ciel qu'il a fait le plus longtemps pendant la course"
+        }
+      }
     },
     "plateau": {
       "type": "object",

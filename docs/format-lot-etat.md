@@ -6,17 +6,17 @@ verrou, demande d'arrêt, règle qui choisit les courses), qui passe par `iretro
 
 ## L'état du lot (`lot/etat.json`)
 
-Format `iretro.batch-state`, version **1.0** ([schéma](schemas/batch-state.schema.json)), écrit
+Format `iretro.batch-state`, version **1.1** ([schéma](schemas/batch-state.schema.json)), écrit
 après chaque étape (`essai.json` à la place pour un essai court, même format) :
 
 ```json
-{"format": "iretro.batch-state", "version": "1.0",
+{"format": "iretro.batch-state", "version": "1.1",
  "dernier_lot": "2026-12-20T20:59:00",
  "replays": {
   "rf_1600_oulton_park8.rpy": {
    "statut": "fait", "essais": 1, "dernier_essai": "2026-12-20T21:00:12", "duree_min": 34.6,
    "etapes": {"archive": "ok", "retro": "ok", "course": "ok", "compression": "ok",
-              "extraction": "ok", "analyse": "ok", "telemetrie": "ignoree", "evenements": "ok"},
+              "extraction": "ok", "analyse": "ok", "comparaison": "ok", "telemetrie": "ignoree", "evenements": "ok"},
    "progress": {"current": null, "current_since": null, "finished": {"archive": "2026-12-20T21:01:02"}}
   }}}
 ```
@@ -31,15 +31,18 @@ après chaque étape (`essai.json` à la place pour un essai court, même format
 - Un replay choisi mais pas traité (arrêt demandé, plus assez de place) a une entrée vierge
   (`{"essais": 0, "etapes": {}}`) : il reste à analyser même si `dernier_lot` avance.
 - `statut` : `en_cours`, `fait`, `echec` (retenté au lot suivant tant qu'il reste des essais,
-  réglage `[lot] max_essais`), `abandonne`. `erreur` : la cause du dernier échec. Un `en_cours` sans
+  réglage `[lot] max_essais`), `abandonne`, `spectateur` (replay enregistré en spectateur : ce n'est pas
+  ma course, il sort de la file sans être retenté ni montré dans l'historique ; 1.1),
+  `sans_course` (séance d'essais libres ou de qualification seule : écarté de la même façon ; 1.2). `erreur` : la cause du dernier échec. Un `en_cours` sans
   lot vivant (verrou absent ou pid disparu) vient d'un lot mort en route : le lot suivant remet en
   ordre ce qu'il a laissé, le passe en `echec` (« lot arrêté net pendant … ») et le reprend.
 - `etapes` : `ok`, `echec`, `ignoree` (sans objet) ; `module absent` ne s'écrit plus, mais un état
   ancien peut le contenir pour l'extraction. `evenements` (events.json, dernière étape) n'existe
-  que depuis le 21/12 : un état plus ancien ne l'a pas, l'étape est alors faite au lot suivant.
+  que depuis le 21/12 : un état plus ancien ne l'a pas, l'étape est alors faite au lot suivant ; de même `comparaison`
+  (reference_gap.json), depuis le 24/12.
 - Les clés d'origine restent en français (pas de renommage hors version majeure).
 
-Historique : avant la 1.0 versionnée, le fichier notait `"version": 1` sans champ `format` ; il se
+Historique : 1.2, statut `sans_course` ; 1.1, statut `spectateur`. Avant la 1.0 versionnée, le fichier notait `"version": 1` sans champ `format` ; il se
 lit tel quel (`legacy_unnamed`) et prend le champ `format` à sa prochaine écriture.
 
 ### Avancement d'une analyse en cours (`progress`)
@@ -60,9 +63,9 @@ La page Analyses lit `replays.<nom>.progress` pour montrer le vrai avancement.
 - Étapes, dans l'ordre : `archive`, `capture` (course entière, d'où sont découpés les moments),
   `compression`, `extraction`, `analyse`, `telemetrie`. Une étape sans objet (course entière
   désactivée, extraction échouée) est absente de `finished` ou notée aussitôt finie. L'étape
-  `evenements` (quelques secondes) n'a pas d'entrée à elle : elle est comptée dans `telemetrie`.
+  `evenements` (quelques secondes) n'a pas d'entrée à elle : elle est comptée dans `telemetrie`, et `comparaison` dans `analyse`.
 - `progress` est remis à zéro au début de chaque essai. Le statut du replay (`statut` : `en_cours`,
-  `fait`, `echec`, `abandonne`) et `etapes` (résultat de chaque étape) restent inchangés.
+  `fait`, `echec`, `abandonne`, `spectateur`, `sans_course`) et `etapes` (résultat de chaque étape) restent inchangés.
 
 ## Le verrou du lot (`lot/lot.verrou`)
 

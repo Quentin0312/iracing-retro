@@ -9,6 +9,7 @@ import json
 import shutil
 import threading
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -73,7 +74,7 @@ def test_en_tete_et_tours(view):
 def test_moments_lus_dans_events_json(view):
     """Tous les événements de la course (pas seulement ceux du résumé), au vocabulaire d'events.json."""
     moments = {m["id"]: m for m in view["moments"]}
-    assert len(moments) == 15 and not {"attack", "defense", "side_by_side"} & {m["kind"] for m in moments.values()}
+    assert len(moments) == 14 and not {"attack", "defense", "side_by_side"} & {m["kind"] for m in moments.values()}
     assert {m["kind"] for m in moments.values()} >= {"start", "battle", "overtake", "overtaken", "incident", "avoidance"}
     # tour 4 : la voiture passée pendant l'incident que j'évite se montre dans l'incident évité,
     # qui me fait gagner sa place
@@ -247,9 +248,21 @@ def test_serveur_liste_et_vue(base):
     assert "Content-Encoding" not in headers and json.loads(body)["id"] == RACE
 
 
+def test_serveur_ouvre_une_course_quel_que_soit_son_nom(root, base):
+    """La course porte le nom de son fichier de replay, que l'on peut renommer comme on veut."""
+    name = "spa & côte d'azur (2) 100%"
+    shutil.copytree(root / "courses" / RACE, root / "courses" / name)
+    try:
+        assert status_of(f"{base}/api/races/{urllib.parse.quote(name)}") == 200
+    finally:
+        shutil.rmtree(root / "courses" / name)
+
+
 def test_serveur_refuse_ce_qui_n_existe_pas(base):
     assert status_of(f"{base}/api/races/inconnue") == 404
     assert status_of(f"{base}/api/races/..%2F..") == 404
+    assert status_of(f"{base}/api/races/..") == 404 and status_of(f"{base}/api/races/") == 404
+    assert status_of(f"{base}/api/races/{RACE}%2Fclips") == 404
     assert status_of(f"{base}/media/courses/{RACE}/course.json") == 404  # pas une vidéo
     assert status_of(f"{base}/media/..%2F..%2Fetc%2Fpasswd.mp4") == 404  # hors de iRacingRetro/
     assert status_of(f"{base}/api/autre") == 404

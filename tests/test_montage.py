@@ -266,6 +266,8 @@ class TestActualiser(unittest.TestCase):
             for m in capture["moments"]:
                 m["description"] = "texte de la capture"
             capture["race"]["finish_position"] = 99
+            for c in capture["clips"]:   # ralentis d'une ancienne règle : recalculés eux aussi
+                c["slow_motion"] = [{"from_s": c["start_s"], "to_s": c["start_s"] + 4}]
             # un moment que la détection ne trouve plus : son clip reste, sans lui
             capture["moments"].append({"id": "m99", "type": "depassement_perdu", "start_s": 5000, "end_s": 5010})
             capture["clips"].append({"id": "c99", "start_s": 5000, "end_s": 5010, "moments": ["m99"],
@@ -281,6 +283,9 @@ class TestActualiser(unittest.TestCase):
                 self.assertEqual([a[k] for k in ("id", "start_s", "end_s", "camera_plan")],
                                  [b[k] for k in ("id", "start_s", "end_s", "camera_plan")])
             self.assertEqual(nouveau["clips"][-1]["moments"], [])
+            choc = [m["peak_s"] for m in nouveau["moments"] if "choc_avec_degats" in m["tags"]]
+            self.assertEqual([r["from_s"] for c in nouveau["clips"] for r in c["slow_motion"]],
+                             [round(t - 2, 2) for t in choc])
             # sur la grille, la place est celle du départ
             self.assertEqual({e["position"] for e in nouveau["clips"][0]["overlay"]
                               if e["t"] < nouveau["race"]["start_s"]}, {nouveau["race"]["grid_position"]})

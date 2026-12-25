@@ -6,6 +6,8 @@ Lancer : python -m pytest tests
 """
 import json
 import os
+import shutil
+from pathlib import Path
 
 import pytest
 
@@ -41,6 +43,10 @@ def test_regroupement_par_semaine(sem, tmp_path):
     hors_serie = {"cles": {"week_end": "0-0", "combo": "1-2"}}
     assert [donnees.cle_semaine({**hors_serie, "date": d}) for d in ("2026-10-20T20:00:00", "2026-12-19T17:40:18")] \
         == ["2026-W43_1-2", "2026-W51_1-2"]
+    # du mardi au lundi, comme partout dans l'appli, et sans coupure au 1er janvier
+    assert [donnees.cle_semaine({**hors_serie, "date": d}) for d in (
+        "2026-12-21T20:00:00", "2026-12-22T20:00:00", "2026-12-29T20:00:00", "2027-01-01T20:00:00", "2027-01-04T20:00:00")] \
+        == ["2026-W51_1-2", "2026-W52_1-2", "2026-W53_1-2", "2026-W53_1-2", "2026-W53_1-2"]
 
 
 def test_carte_des_virages(sem):
@@ -303,6 +309,28 @@ def test_la_vue_de_la_semaine_et_sa_liste(sem):
     assert {k: liste["weeks"][0]["season_week"][k] for k in ("year", "season", "week")} == {"year": 2027, "season": 1, "week": 1}
     assert [w["key"] for w in liste["weeks"]] == [CLE] and liste["weeks"][0]["races"] == 3
     assert week_view.build(racine, "inconnue") is None
+
+
+def test_la_liste_des_semaines_ne_relit_que_les_courses_changees(sem, tmp_path, monkeypatch):
+    from iretro import week_view
+    from iretro.formats import COURSE, core
+    racine = tmp_path / "retro"
+    shutil.copytree(sem[0], racine)
+    avant = week_view.listing(racine)
+    lues = []
+    lire = core.read_json
+    monkeypatch.setattr(core, "read_json", lambda path: lues.append(Path(path).parent.name) or lire(path))
+    assert week_view.listing(racine) == avant and lues == []
+
+    derniere = semaine.lister(racine)[CLE][-1]
+    course = COURSE.load(racine / "courses" / derniere)
+    course["voiture"]["nom"] = "Autre voiture"
+    COURSE.write(racine / "courses" / derniere, course)
+    lues.clear()
+    assert week_view.listing(racine)["weeks"][0]["car"] == "Autre voiture" and lues == [derniere]
+
+    shutil.rmtree(racine / "courses" / derniere)
+    assert week_view.listing(racine)["weeks"][0]["races"] == 2
 
 
 def test_le_serveur_sert_la_liste_et_la_vue_de_la_semaine(sem, tmp_path):

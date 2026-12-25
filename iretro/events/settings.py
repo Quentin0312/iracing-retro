@@ -14,6 +14,7 @@ class Settings:
     battle_gap_s: float = 1.0        # écart max pour parler de bataille
     battle_min_s: float = 10.0       # durée min d'une bataille
     battle_tolerance_s: float = 3.0  # trou toléré dans une bataille (écart > seuil brièvement)
+    battle_join_s: float = 10.0      # deux batailles face au même pilote n'en font qu'une si l'écart ne dépasse jamais le seuil plus de 10 s d'affilée
     close_gap_s: float = 0.35        # « roue dans roue »
     slow_ratio: float = 0.6          # vitesse < 60 % de la normale = ralentissement anormal
     slow_min_s: float = 0.8

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { expectCapture, layoutProblems } from './layout';
+import { expectCapture, layoutProblems, loadFonts } from './layout';
 
 // Page « Analyses » : l'historique vient des vraies courses d'Oulton Park du 19/12 (fixtures/courses.json) ;
 // l'analyse en cours et les deux courses en attente sont inventées (aucune n'attend sur le PC de Quentin).
@@ -19,7 +19,7 @@ async function openAnalyses(page: Page, view: Record<string, unknown> = read()):
     await route.fulfill({ contentType: 'application/json', body: '{"started":true}' });
   });
   await page.goto('/#/analyses');
-  await page.evaluate(() => document.fonts.ready);
+  await loadFonts(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Analyses');
   await expect(page.getByRole('heading', { name: 'Historique' })).toBeVisible();
   // La barre d'avancement glisse de 0,3 s : la capture attend qu'elle soit posée.

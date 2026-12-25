@@ -172,6 +172,26 @@ class Trace:
         """La voiture roule en piste (ni au stand, ni absente)."""
         return self.dist[car][k] is not None and not self.pit[car][k]
 
+    def left_s(self, car: int) -> float | None:
+        """Instant où la voiture disparaît pour ne plus revenir (abandon, retour au garage) ; None si elle est
+        encore là à la fin de la trace. Une absence suivie d'un retour (remorquage, déconnexion) ne compte pas."""
+        last = next((k for k in range(len(self.t) - 1, -1, -1) if self.dist[car][k] is not None), None)
+        return None if last is None or last == len(self.t) - 1 else self.t[last]
+
+    def parked_s(self, car: int) -> float | None:
+        """Instant où la voiture s'arrête à son stand pour ne plus en bouger ; None si sa dernière position
+        n'est pas à son stand, ou si elle ne l'a jamais quitté. La suite de la trace est connue : un arrêt suivi d'un départ, aussi long que
+        soit la réparation, ne compte jamais. Jugé sur la place à son stand, pas sur la distance : iRacing
+        peut compter un tour à une voiture remorquée qui n'a pas bougé (Red Bull Ring, 24/12)."""
+        seen = [k for k in range(len(self.t)) if self.dist[car][k] is not None]
+        away = next((i for i in range(len(seen) - 1, -1, -1) if self.surface[car][seen[i]] != IN_PIT_STALL), None)
+        return None if away is None or away == len(seen) - 1 else self.t[seen[away + 1]]
+
+    def retired_s(self, car: int) -> float | None:
+        """Instant où la voiture n'a plus rien à montrer : arrêtée à son stand pour de bon, ou disparue."""
+        parked = self.parked_s(car)
+        return self.left_s(car) if parked is None else parked
+
     def name(self, car: int) -> str:
         d = self.drivers.get(car, {})
         return d.get("UserName") or f"voiture {car}"
@@ -324,6 +344,13 @@ def _race_session_num(session: dict | None) -> int | None:
     return None
 
 
+def without_race(session: dict | None) -> bool:
+    """Séance sans course (essais libres, qualification seule, essai hors ligne) : toutes ses sessions sont
+    connues et aucune n'est une course. Des infos de session absentes ou abîmées ne permettent pas de le dire."""
+    types = [compat.as_dict(s).get("SessionType") for s in compat.as_list(compat.get(session, "SessionInfo", "Sessions"))]
+    return bool(types) and all(isinstance(t, str) and t.strip() for t in types) and _race_session_num(session) is None
+
+
 def _qualifying(session: dict | None) -> dict[int, int]:
     """Place de chaque voiture en qualification, d'après la session de qualification du replay."""
     for s in compat.as_list(compat.get(session, "SessionInfo", "Sessions")):
@@ -340,6 +367,19 @@ def session_drivers(session: dict | None) -> dict[int, dict]:
         if isinstance(d, dict) and compat.to_int(d.get("CarIdx")) is not None:
             out[compat.to_int(d["CarIdx"])] = d
     return out
+
+
+def race_drivers(session: dict | None) -> dict[int, dict]:
+    """Les pilotes en course : ni la voiture de sécurité, ni les spectateurs."""
+    return {c: d for c, d in session_drivers(session).items() if not (d.get("CarIsPaceCar") or d.get("IsSpectator"))}
+
+
+class SpectatorReplay(ValueError):
+    """Celui qui a enregistré le replay n'a pas couru : la course à raconter est celle d'un autre pilote."""
+
+
+class NoRaceReplay(ValueError):
+    """Le replay est celui d'une séance sans course (essais libres…) : il n'y a pas de course à raconter."""
 
 
 def load(path: str | Path) -> Trace:
@@ -399,19 +439,22 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
         if isinstance(r.get("session"), dict):
             session = r["session"]
     race_num = _race_session_num(session)
+    if without_race(session):
+        raise NoRaceReplay("replay d'une séance sans course")
     rows = race_rows(header, rows)
     if not rows:
         raise ValueError("trace vide : aucun échantillon de course")
 
     drivers = session_drivers(session)
     player = compat.to_int(compat.get(header, "player", "car_idx"))
+    recorder = compat.to_int(compat.get(session, "DriverInfo", "DriverCarIdx"))
     if player is None:
-        player = compat.to_int(compat.get(session, "DriverInfo", "DriverCarIdx"))
-    if player is None:
+        player = recorder
+    if player is None and not drivers:
         raise ValueError("voiture du joueur inconnue (header.player.car_idx)")
 
     ncar = max(len(compat.as_list(r.get("CarIdxLapDistPct"))) for r in rows)
-    excluded = {i for i, d in drivers.items() if d.get("CarIsPaceCar") or d.get("IsSpectator")}
+    excluded = drivers.keys() - race_drivers(session).keys()
     t = [float(r["SessionTime"]) for r in rows]
 
     def col(r, name, i):
@@ -492,6 +535,9 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
     if green is not None:
         _remove_formation_laps(dist, pit, green)
 
+    if player not in dist and drivers and player not in race_drivers(session):
+        raise SpectatorReplay("replay enregistré en spectateur : choisir le pilote à suivre "
+                              "(python -m iretro.spectator)")
     if player not in dist:
         raise ValueError(f"aucune donnée pour la voiture du joueur ({player})")
 
@@ -511,7 +557,9 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
         t=t, player=player, cars=sorted(dist), dist=dist, surface=surface, pit=pit,
         state=state, drivers=drivers, cameras=cameras,
         markers=sorted(markers, key=lambda m: m[0]),
-        incident_count=[compat.to_int(r.get("PlayerCarMyIncidentCount")) for r in rows],
+        # compteur de celui qui a enregistré le replay : ne dit rien d'un autre pilote
+        incident_count=[compat.to_int(r.get("PlayerCarMyIncidentCount")) if recorder in (None, player) else None
+                        for r in rows],
         session_num=race_num if race_num is not None else header.get("race_session_num"),
         results=results, qualifying=_qualifying(session),
         iracing=compat.merge_info(header.get("iracing"), compat.iracing_info(session)),

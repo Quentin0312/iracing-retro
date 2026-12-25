@@ -18,7 +18,7 @@ export interface BatchStateDoc {
   replays: {
     [k: string]:
       | {
-          statut?: 'en_cours' | 'fait' | 'echec' | 'abandonne';
+          statut?: 'en_cours' | 'fait' | 'echec' | 'abandonne' | 'spectateur' | 'sans_course';
           essais: number;
           /**
            * Début du dernier essai (heure locale ISO).
@@ -27,7 +27,7 @@ export interface BatchStateDoc {
           duree_min?: number | null;
           erreur?: string;
           /**
-           * Résultat de chaque étape : archive, retro, course, compression, extraction, analyse, telemetrie, evenements.
+           * Résultat de chaque étape : archive, retro, course, compression, extraction, analyse, comparaison, telemetrie, evenements.
            */
           etapes: {
             [k: string]: 'ok' | 'echec' | 'ignoree' | 'module absent' | undefined;

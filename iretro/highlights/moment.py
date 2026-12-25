@@ -38,6 +38,7 @@ class Moment:
     position_before: int | None = None
     position_after: int | None = None
     key_windows: list[tuple[float, float]] = field(default_factory=list)  # sous-fenêtres à garder (batailles longues)
+    pieces: list[tuple[float, float, float]] = field(default_factory=list)  # morceaux d'une bataille réunie
 
 
 def situation(e: Event) -> str:
@@ -59,18 +60,17 @@ def situation(e: Event) -> str:
 
 
 def slow_motion(e: Event) -> list[tuple[float, float]]:
-    """Ralentis d'un événement : un contact, un choc avec dégâts, un incident compté par iRacing
-    sans ralentissement repéré, une arrivée très serrée."""
-    t0 = e.peak_s
-    if "contact_probable" in e.tags:
-        return [(t0 - 1.5, t0 + 2.5)]
-    if "choc_avec_degats" in e.tags:
-        return [(t0 - 2.0, t0 + 2.0)]
-    if e.type == "incident" and ("points" in e.details or e.details.get("marqueur_replay")):
-        return [(t0 - 1.5, t0 + 2.5)]
-    if e.type == "arrivee" and e.details["ecart_s"] < 0.3:
-        return [(t0 - 1.5, t0 + 1.0)]
-    return []
+    """Ralenti d'un événement : seulement un choc contre un mur ou un obstacle (décisions de Quentin des 20
+    et 21/12). Partout ailleurs, contact avec une voiture, évitement, arrivée serrée, le temps réel :
+    le ralenti casse l'action.
+
+    Un tel choc abîme la voiture (seul indice qui le date dans le replay), sans voiture contre la mienne ni
+    contact avec un mur démenti par iRacing. Un contact qu'iRacing note sur le tour sans qu'on sache à quel
+    instant reste en temps réel : ralentir au mauvais moment serait pire."""
+    noted = e.evidence.get("iracing_events")
+    if "choc_avec_degats" not in e.tags or "contact_probable" in e.tags or (noted is not None and "contact" not in noted):
+        return []
+    return [(e.peak_s - 2.0, e.peak_s + 2.0)]
 
 
 def battle_role(e: dict, by_id: dict[str, dict]) -> str | None:
@@ -86,7 +86,7 @@ def event_of(e: dict, by_id: dict[str, dict]) -> Event:
     (`kind`, qualifié par ma réaction et le verdict d'iRacing), ses étiquettes et les détails que le
     montage connaît (les chiffres qui justifient le jugement, `evidence`, restent dans events.json).
     Une bataille reçoit le rôle de ses moments ; l'incident où j'ai touché la voiture d'un autre est
-    filmé comme un contact (ralenti)."""
+    un contact. Le verdict d'iRacing du tour suit dans `evidence`, pour le ralenti."""
     tags = list(e.get("tags") or [])
     details = {k: v for k, v in (e.get("details") or {}).items() if k in MOMENT_DETAILS}
     if e["kind"] == "battle" and (role := battle_role(e, by_id)):
@@ -97,7 +97,9 @@ def event_of(e: dict, by_id: dict[str, dict]) -> Event:
     return Event(e["kind"], e["start_s"], e["end_s"], e["peak_s"], int(e["score"]), lap=e.get("lap"),
                  opponent=(e.get("opponent") or {}).get("car_idx"), tags=tags, details=details,
                  position_before=e.get("position_before"), position_after=e.get("position_after"),
-                 key_windows=[(a, b) for a, b in e.get("key_windows") or []])
+                 key_windows=[(a, b) for a, b in e.get("key_windows") or []],
+                 pieces=[(p["start_s"], p["end_s"], p["peak_s"]) for p in (e.get("details") or {}).get("pieces") or []],
+                 evidence={k: v for k, v in (e.get("details") or {}).items() if k == "iracing_events"})
 
 
 def moment_of(e: Event) -> Moment:
@@ -107,4 +109,4 @@ def moment_of(e: Event) -> Moment:
     return Moment(e.type, e.start_s, e.end_s, e.peak_s, e.score, lap=e.lap, opponent=e.opponent,
                   camera_plan=[(e.start_s, e.end_s, CAMERA_BY_SITUATION[situation(e)])], slow_motion=slow_motion(e),
                   tags=e.tags, details=e.details, position_before=e.position_before, position_after=e.position_after,
-                  key_windows=e.key_windows)
+                  key_windows=e.key_windows, pieces=e.pieces)
