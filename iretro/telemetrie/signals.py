@@ -118,7 +118,7 @@ class Signals:
         l'appui on freine bien plus fort à haute vitesse."""
         self.car = refs
         aero = refs["aero_per_ms2"] if refs else 0.0
-        self.braking_g = [-x / (1 + aero * (v / 3.6) ** 2) for x, v in zip(self.lon, self.speed)] if self.lon else None
+        self.braking_g = [-x / max(0.3, 1 + aero * (v / 3.6) ** 2) for x, v in zip(self.lon, self.speed)] if self.lon else None
         hard = [x for x, brake, valid in zip(self.braking_g or [], self.brake, self.valid) if valid and brake >= 0.5]
         self.max_braking = quantile(hard, 0.95) if len(hard) >= 30 else None
 

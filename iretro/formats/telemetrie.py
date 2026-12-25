@@ -23,6 +23,8 @@ def _upgrade_driving(doc: dict) -> dict:
     doc.setdefault("car", None)             # 1.4
     doc.setdefault("grip", None)
     measured = (doc["car"] or {}).get("measured") or {}
+    if measured:
+        measured.setdefault("aero_source", "grip")
     for axle in ("front", "rear"):          # 1.5 : jusque-là, le même appui pour les deux essieux, et la limite toujours en vue
         if axle in measured:
             measured[axle].setdefault("aero_per_ms2", measured["aero_per_ms2"])

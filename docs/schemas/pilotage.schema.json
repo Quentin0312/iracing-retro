@@ -626,6 +626,7 @@
             "rear_axle_m",
             "steering_ratio",
             "aero_per_ms2",
+            "aero_source",
             "front",
             "rear"
           ],
@@ -641,6 +642,14 @@
             "aero_per_ms2": {
               "type": "number",
               "description": "Appui de la voiture entière, en part du poids par (m/s)²"
+            },
+            "aero_source": {
+              "type": "string",
+              "enum": [
+                "ride height",
+                "grip"
+              ],
+              "description": "D'où vient l'appui : la hauteur de caisse, ou à défaut l'adhérence qui monte avec la vitesse, bien moins sûre (depuis 1.5)"
             },
             "samples": {
               "type": "number",
@@ -671,7 +680,7 @@
                 },
                 "limit_seen": {
                   "type": "boolean",
-                  "description": "Faux : cet essieu est resté loin de sa limite ; `full_deg` est alors un minimum (depuis 1.5)"
+                  "description": "Faux : cet essieu est resté loin de sa limite dans cette course ; `full_deg` et `grip_g` viennent de `races`, ou sont un minimum si `races` est vide (depuis 1.5)"
                 },
                 "usual": {
                   "type": "number",
@@ -708,7 +717,7 @@
                 },
                 "limit_seen": {
                   "type": "boolean",
-                  "description": "Faux : cet essieu est resté loin de sa limite ; `full_deg` est alors un minimum (depuis 1.5)"
+                  "description": "Faux : cet essieu est resté loin de sa limite dans cette course ; `full_deg` et `grip_g` viennent de `races`, ou sont un minimum si `races` est vide (depuis 1.5)"
                 },
                 "usual": {
                   "type": "number",

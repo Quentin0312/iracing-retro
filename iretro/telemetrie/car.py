@@ -229,11 +229,13 @@ def geometry(s, calm: list[int], aero: float, front_weight: float | None) -> tup
     soft = _robust_fit([(a, *o) for a, o in zip(lat, others)], [rear_m * s.curve[i] - s.vy[i] / s.vx[i] for i in calm], start)
     steer = [s.steer[i] for i in calm]
     wheel = _robust_fit(rows, steer, start)
-    if not soft or not wheel or soft[0] <= 0:
+    if not soft or not wheel:
         return None
     # le volant : l'angle de la courbe, plus ce dont l'avant glisse de plus que l'arrière. À fort appui, les deux varient presque
     # ensemble ; l'avant n'est alors cherché qu'entre deux fois plus raide et deux fois plus souple que l'arrière
     ratio, extra = wheel[0] / WHEELBASE_M, wheel[1]
+    if soft[0] <= 0:            # arrière trop raide pour l'empattement supposé : rien à quoi comparer l'avant
+        return rear_m, math.radians(ratio)
     if ratio <= 0 or not SOFTNESS[0] <= 1 + extra / ratio / soft[0] <= SOFTNESS[-1]:
         best = math.inf
         for softness in SOFTNESS:
@@ -377,7 +379,8 @@ def measure(s, front_weight: float | None = None) -> dict | None:
     if best is None:
         return None
     _, aero, total, fits, shape = best
-    out = {"rear_axle_m": rounded(shape[0], 2), "steering_ratio": rounded(shape[1], 1), "aero_per_ms2": rounded(total, 6), "samples": len(idx)}
+    out = {"rear_axle_m": rounded(shape[0], 2), "steering_ratio": rounded(shape[1], 1), "aero_per_ms2": rounded(total, 6),
+           "aero_source": "ride height" if known else "grip", "samples": len(idx)}
     for name, slip, push, (_, full, grip, seen) in zip(AXLES, slips(s, *shape), aero, fits):
         usual = _usual(s, slip, full)
         if not usual:
