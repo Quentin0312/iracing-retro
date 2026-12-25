@@ -1,8 +1,9 @@
 # Allumage du PC à distance (V2)
 
-Voir une course entière hors de chez soi : la page web demande au VPS d'allumer le PC fixe, lit la vidéo
-d'origine depuis le PC, et le PC s'éteint quand plus personne ne regarde. Décidé par Quentin le 23/12 :
-Wake on LAN envoyé par un ESP32 (M5Stack Atom Lite) resté branché chez lui.
+Voir ses vidéos hors de chez soi, courses entières et Mes moments : la page web demande au VPS d'allumer le PC
+fixe, lit la vidéo d'origine depuis le PC, et le PC s'éteint quand plus personne ne regarde. Décidé par Quentin :
+Wake on LAN envoyé par un ESP32 (M5Stack Atom Lite) resté branché chez lui (23/12) ; aucune vidéo stockée en
+ligne (25/12).
 
 **Rien ne tourne sans réglage** : pas d'adresse ni de jeton dans `[reveil]` de config.toml, pas de tâche
 Windows. L'appli ne charge jamais ce code (`tests/test_architecture.py`).
