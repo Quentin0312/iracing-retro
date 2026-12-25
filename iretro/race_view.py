@@ -164,7 +164,7 @@ def moments(events: dict | None, course: dict) -> list[dict]:
     du résumé (règle 6 de la conception), tels que `formats.events.shown_events` les donne (`part_of`,
     places d'une cause avec ses conséquences). `clip` : le clip du résumé qui montre son instant
     fort, sinon null. `play_from_s` : où lancer la vidéo pour le voir arriver (`clips`)."""
-    out, windows = [], clips(events)
+    out, windows = [], clips(events, course)
     for e in shown_events(events):
         opponent = e.get("opponent") or {}
         out.append({
@@ -212,10 +212,14 @@ def videos(course: dict, root: Path) -> dict:
     return {"summary": summary, "full": full}
 
 
-def clips(events: dict | None) -> dict[str, tuple[float, float]]:
+def clips(events: dict | None, course: dict | None = None) -> dict[str, tuple[float, float]]:
     """L'extrait qui montre chaque moment, l'action arrivant vite : mes belles actions comme dans « Mes
     moments » (`clip_window`) ; mes autres moments (fautes, dépassements subis) avec la même avance ; un
-    départ, des feux à la fin de l'extrait le plus long ; une bataille où il ne se passe rien se montre en entier."""
+    départ, des feux à la fin de l'extrait le plus long ; une bataille où il ne se passe rien se montre en entier.
+    Un contact se montre depuis le début du moment filmé (`course`, à défaut celui de l'événement) : son
+    instant fort est celui où je perds ma vitesse, plusieurs secondes après le choc."""
+    filmed = {m["event_id"]: m["start_s"] for m in (course or {}).get("moments") or []
+              if m.get("event_id") and m.get("start_s") is not None}
     out = {a["id"]: clip_window(a) for a in actions(events)}
     for e in shown_events(events):
         if e["id"] in out or e.get("start_s") is None or e.get("end_s") is None:
@@ -224,6 +228,8 @@ def clips(events: dict | None) -> dict[str, tuple[float, float]]:
         peak = e["peak_s"] if e.get("peak_s") is not None else start
         if kind == "start":
             start, end = max(start, peak - START_LEAD_S), min(end, peak + MOMENT_LONG_S)
+        elif kind == "incident" and (e.get("my_reaction") == "contact" or "probable_contact" in (e.get("tags") or [])):
+            start = min(start, filmed.get(e["id"], start))
         elif kind != "battle":
             start = max(start, peak - PASS_LEAD_S)
         out[e["id"]] = (start, end)
@@ -236,12 +242,12 @@ def clips(events: dict | None) -> dict[str, tuple[float, float]]:
     return out
 
 
-def highlights(events: dict | None) -> list[dict]:
+def highlights(events: dict | None, course: dict | None = None) -> list[dict]:
     """Ce que « uniquement les moments forts » enchaîne, dans l'ordre et sans chevauchement : l'extrait de
     chaque moment que la page montre seul (`clips`). Une bataille où il ne se passe rien reste dans la
     course entière."""
     mine = {a["id"] for a in actions(events)}
-    windows = clips(events)
+    windows = clips(events, course)
     kept = [windows[e["id"]] for e in shown_events(events)
             if e["id"] in windows and (e["id"] in mine or (e["part_of"] is None and e.get("kind") != "battle"))]
     out: list[dict] = []
@@ -466,7 +472,7 @@ def build(folder: Path, root: Path) -> dict:
         "timeline": timeline(positions, me, start - 10.0, end, result.get("tours_course"), ref_lap_s,
                              {v["car_idx"]: v["damier_s"] for v in course.get("voitures") or [] if v.get("damier_s") is not None},
                              start, {v["car_idx"]: v["grille"] for v in course.get("voitures") or [] if v.get("grille") is not None}),
-        "videos": {**videos(course, root), "highlights": highlights(events)},
+        "videos": {**videos(course, root), "highlights": highlights(events, course)},
         "corners": cut,
         "field": field(course, laps),
         "winner": winner(course, positions, ref_lap_s),
