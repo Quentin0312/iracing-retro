@@ -230,6 +230,7 @@ l'exemple à suivre, et le catalogue (`#/catalogue`) montre chaque composant.
 | Bouton, liste, période ; filtre replié avec un détail en gris par choix (semaine de course : `seasonWeekOptions`), ou choix toujours fait, sans croix (`always`, la semaine de « La semaine ») | `Button`, `Select`, `SegmentedControl`, `PeriodSelect` ; `FilterMenu` |
 | Écriture d'un chrono, d'un écart, d'une date | `src/lib/format.ts` (`formatLapTime`, `formatGap`, `formatDate`…) |
 | Nom affiché d'un circuit, partout le nom court (« Oulton Park ») | `trackLabel` (`src/lib/format.ts`) |
+| Ciel d'une course (son icône, son nom) | `src/lib/sky.ts` |
 | Période d'un graphique, graduations | `src/lib/period.ts`, `src/lib/scales.ts` |
 | Textes, filtres et extraits vidéo de mes belles actions ; son retenu d'une vidéo à l'autre | `src/lib/moments.ts`, `src/lib/player/videoSound.ts` |
 | Page web privée : savoir si on y est ; connexion ; vidéo restée sur le PC (le lecteur s'en charge seul) ; écran de téléphone | `src/lib/remote.ts` (`isRemote`) ; `src/lib/session.ts`, `SignIn` ; `src/lib/pc.ts`, `PcGate` ; `src/lib/usePhone.ts`, `PhoneFilters` |
