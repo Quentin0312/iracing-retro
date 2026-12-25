@@ -28,6 +28,7 @@ la nuit), dans iRacingRetro/videos/<course>.mp4 comme retro.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterable
 from pathlib import Path
 
 from .formats import MONTAGE_PLAN, TRACE, clip_captures
@@ -104,6 +105,11 @@ def _note(m: dict) -> str:
     return opponent
 
 
+def fault_windows(faults: Iterable[dict]) -> list[tuple[float, float]]:
+    """Mes fautes, chacune de son instant à mon retour au rythme."""
+    return [(f["peak_s"], max(f["peak_s"], f["end_s"])) for f in faults]
+
+
 def pace_entry(pace: dict) -> dict:
     """Le résultat de `highlights.closing_pace` avec les noms du plan de montage."""
     return {"s_par_tour": pace["s_per_lap"], "tours": pace["laps"]}
@@ -169,8 +175,8 @@ def actualiser(detection: dict, dossier_course: Path) -> tuple[dict, list[str]]:
     trace = load(trace_file)
     full = detect(trace, events=events.for_moments(dossier_course, trace))
     moments, clips = merge_moments(detection, full)
+    faults = fault_windows(m for m in moments if m["type"] in FAULTS)   # filmées ou non
     moments = [m for m in moments if m["retenu"]]
-    faults = [m["peak_s"] for m in moments if m["type"] in FAULTS]
     for m in moments:
         if m["type"] in DUELS and m.get("opponent"):
             m["pace"] = closing_pace(trace, m["opponent"]["car_idx"], m["start_s"], faults)

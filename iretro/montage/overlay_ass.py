@@ -159,6 +159,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     # Ma ligne sur fond vert ou rouge quand ma place change, jusqu'au changement suivant au plus.
     places = [(a, b, p) for a, b, p in plages(lambda d: d.get("position")) if p is not None]
     for (_, _, avant), (a, b, apres) in zip(places, places[1:]):
+        if apres == avant:   # place inconnue un instant, puis la même
+            continue
         fin_flash = min(a + DUREE_FLASH_POSITION_S, b)
         for c, e, moi in plages(lambda d: next((haut(d) + i * LIGNE for i, x in enumerate(_lignes(d)) if x[3]), None)):
             if moi is not None and min(e, fin_flash) > max(c, a):

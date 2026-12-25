@@ -16,13 +16,13 @@ MIN_LAP_S = 0.1     # à chaque tour : un tour où l'écart stagne arrête le co
 MAX_S = 3.0         # un tour qui change l'écart de plus que ça : une faute ou un arrêt, pas un rythme
 
 
-def closing_pace(trace: Trace, opponent: int, before_s: float, breaks: Sequence[float] = ()) -> dict | None:
+def closing_pace(trace: Trace, opponent: int, before_s: float, breaks: Sequence[tuple[float, float]] = ()) -> dict | None:
     """L'approche qui mène à une action commencée à `before_s` : `{"s_per_lap", "laps"}`, ou None.
 
     `s_per_lap` est mon temps au tour face au sien, comme partout dans l'appli : positif (rouge), il est plus
     rapide et me rattrape ; négatif (vert), je le rattrape. Les tours comptés sont les derniers, à la suite, où
-    l'écart fond, la même voiture restant devant. `breaks` : les instants de mes fautes, un tour qui en
-    contient une ne dit rien du rythme."""
+    l'écart fond, la même voiture restant devant. `breaks` : mes fautes, de l'instant à
+    mon retour au rythme ; un tour qu'elles touchent ne dit rien du rythme."""
     lines: list[tuple[float, float]] = []   # (mon passage sur la ligne, son écart : positif s'il est derrière)
     lap = 1
     while True:
@@ -34,7 +34,7 @@ def closing_pace(trace: Trace, opponent: int, before_s: float, breaks: Sequence[
     closed: list[float] = []
     for (t0, a), (t1, b) in reversed(list(pairwise(lines))):
         change = abs(a) - abs(b)
-        if a * b <= 0 or not MIN_LAP_S <= change <= MAX_S or any(t0 < x <= t1 for x in breaks):
+        if a * b <= 0 or not MIN_LAP_S <= change <= MAX_S or any(begin <= t1 and end > t0 for begin, end in breaks):
             break
         closed.append(change)
     if len(closed) < MIN_LAPS or sum(closed) / len(closed) < MIN_S:

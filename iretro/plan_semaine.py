@@ -23,7 +23,7 @@ from . import semaine
 from .events import find_race
 from .formats import EVENTS, MONTAGE_PLAN, TRACE
 from .highlights import LABELS, MOMENT_TYPES, closing_pace, overlay
-from .plan_montage import DUELS, FAULTS, TYPES, overlay_data, pace_entry
+from .plan_montage import DUELS, FAULTS, TYPES, fault_windows, overlay_data, pace_entry
 from .trace import load
 
 KINDS = {"finish": "close_finish"}   # types de iretro.actions qui n'ont pas le nom de l'événement
@@ -47,7 +47,7 @@ def _pace(folder: Path, trace, moment: str) -> dict | None:
     event = next((e for e in events if e["id"] == moment), None)
     if not event or not event.get("opponent") or MOMENT_TYPES.get(event["kind"]) not in DUELS:
         return None
-    faults = [e["peak_s"] for e in events if MOMENT_TYPES.get(e["kind"]) in FAULTS]
+    faults = fault_windows(e for e in events if MOMENT_TYPES.get(e["kind"]) in FAULTS)
     return closing_pace(trace, event["opponent"]["car_idx"], event["start_s"], faults)
 
 

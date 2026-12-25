@@ -98,6 +98,10 @@ class TestFlashPosition(unittest.TestCase):
 
 
 class TestNotes(unittest.TestCase):
+    def test_place_inconnue_un_instant_puis_la_meme(self):
+        m = moment(donnees=[{"t": 100, "position": 5}, {"t": 103, "tour": 2}, {"t": 104, "position": 5}])
+        self.assertNotIn("&H6B6BFF&", montage.generer_ass(m, 100.0, 110.0, 12))
+
     def test_courtes_sans_redite(self):
         from iretro.plan_montage import construire
         d = Path(tempfile.mkdtemp())

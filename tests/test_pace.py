@@ -44,5 +44,7 @@ def test_pas_un_rythme(gaps):
 def test_ma_faute_arrete_le_compte():
     trace, end = _trace([18.0, 16.0, 15.0, 14.0, 13.0])
     crossed = trace.time_at_dist(trace.player, 3.0)
-    assert closing_pace(trace, 1, end, breaks=[crossed + 5]) is None      # dans le tour 4 : reste un tour
+    assert closing_pace(trace, 1, end, breaks=[(crossed + 5, crossed + 8)]) is None   # dans le tour 4 : reste un tour
+    # juste avant la ligne, au ralenti encore après : les deux tours sont touchés
+    assert closing_pace(trace, 1, crossed + 3, breaks=[(trace.time_at_dist(trace.player, 2.0) - 1, crossed - 20)]) is None
     assert closing_pace(trace, 1, crossed + 3)["laps"] == 2               # seulement ce qui précède l'action
