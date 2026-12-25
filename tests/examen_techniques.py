@@ -1,7 +1,7 @@
 """L'examen du moteur de techniques sur des voitures simulées (voiture_simulee.py) : la vérité vient de l'état vrai des pneus.
 
     python -m tests.examen_techniques atelier           les voitures qui servent à choisir la règle commune
-    python -m tests.examen_techniques premier           celles du premier examen, passées depuis à l'atelier (deuxieme à cinquieme : de même)
+    python -m tests.examen_techniques premier           celles du premier examen, passées depuis à l'atelier (deuxieme à sixieme : de même)
     python -m tests.examen_techniques examen            celles qui n'ont jamais servi à régler
 
 Règles de comptage, fixées avant les résultats (24/12/2026) :
@@ -138,5 +138,7 @@ if __name__ == "__main__":
         show(exam(sim.FOURTH_EXAM, ("examen-8", "examen-9"), (401, 402, 403), engine=engine))
     elif which == "cinquieme":
         show(exam(sim.FIFTH_EXAM, ("examen-10", "examen-11"), (501, 502, 503), engine=engine))
+    elif which == "sixieme":
+        show(exam(sim.SIXTH_EXAM, ("examen-12", "examen-13"), (601, 602, 603), engine=engine))
     else:
-        show(exam(sim.EXAM, ("examen-12", "examen-13"), (601, 602, 603), engine=engine))
+        show(exam(sim.EXAM, ("examen-14", "examen-15"), (701, 702, 703), engine=engine))

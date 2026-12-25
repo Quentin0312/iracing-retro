@@ -203,7 +203,7 @@ Le moteur de détection (`techniques.py`) lit ensemble frein, accélérateur, vo
 | | `brake_release_rotation` | Rotation au lâcher de frein | pendant un trail braking et jusqu'à 0,3 s après, la voiture tourne au moins 0,4 s avec au plus 60 % du volant qu'il me faut d'habitude pour cette courbe (au plus fort, il en manque 12 % de la dérive complète de l'avant), l'arrière glissant plus que la force du moment ne le demande, sans partir, et sans que je contre-braque dans les 0,5 s. Remplace le survirage qu'elle contient |
 | | `spin` | Tête-à-queue | un survirage qui finit à plus de 45° de la trajectoire |
 | | `partial_wheel_lock` | Début de blocage | au frein, une roue au moins 18 % plus lente que la voiture pendant 0,1 s, son retard normal au freinage retiré : elle tourne encore, cela ne se voit pas forcément. Mesure à regarder quand elle revient (même roue, même virage) ; pas affichée seule |
-| | `wheel_lock` | Blocage de roue | la même chose, roue au moins 50 % plus lente que la voiture |
+| | `wheel_lock` | Blocage de roue | la même chose, roue au moins 50 % plus lente que la voiture, retard normal compris |
 
 - Un freinage qui commence en ligne et se prolonge en tournant donne deux moments qui se suivent (`straight_braking` puis `trail_braking`), avec les mêmes mesures.
 - « Tourner » se lit dans la force latérale, pas dans le tronçon : un tronçon contient parfois plusieurs virages.

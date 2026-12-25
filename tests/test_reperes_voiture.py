@@ -1,6 +1,6 @@
 """Repères de la voiture (car.py), équilibre jugé sur des voitures simulées (voiture_simulee.py) et budget d'adhérence.
 
-L'examen complet, à repasser quand la règle change : `python -m tests.examen_techniques atelier|premier|…|cinquieme|examen`.
+L'examen complet, à repasser quand la règle change : `python -m tests.examen_techniques atelier|premier|…|sixieme|examen`.
 Ici, une course par voiture, de quoi voir une régression en quelques secondes."""
 import json
 import math
@@ -17,7 +17,7 @@ from iretro.telemetrie.signals import Signals
 from . import examen_techniques as exam
 from . import voiture_simulee as sim
 
-CARS = {c.name: c for c in (*sim.WORKSHOP, *sim.FIRST_EXAM, *sim.SECOND_EXAM, *sim.THIRD_EXAM, *sim.FOURTH_EXAM, *sim.FIFTH_EXAM, *sim.EXAM)}
+CARS = {c.name: c for c in (*sim.WORKSHOP, *sim.FIRST_EXAM, *sim.SECOND_EXAM, *sim.THIRD_EXAM, *sim.FOURTH_EXAM, *sim.FIFTH_EXAM, *sim.SIXTH_EXAM, *sim.EXAM)}
 
 
 def _judged(run):
@@ -34,7 +34,7 @@ def _true_aero(car):
 
 @pytest.mark.parametrize("name, track", [("coupe-propulsion", "atelier-2"), ("tourisme-traction", "examen-1"),
                                          ("sport-prototype", "examen-7"), ("vieille-monoplace", "examen-6"),
-                                         ("monoplace-ovale", "examen-8"), ("gt3-moteur-avant", "examen-10")])
+                                         ("monoplace-ovale", "examen-8"), ("gt3-moteur-avant", "examen-10"), ("prototype-lourd", "examen-13")])
 def test_voiture_inconnue_mesuree_et_ses_gestes_reconnus(name, track):
     car = CARS[name]
     s, (clear, found, said, wrong) = _judged(sim.race(car, sim.TRACKS[track](), 5, 9))
@@ -62,6 +62,14 @@ def test_piste_glissante_a_un_seul_endroit():
     car = CARS["coupe-propulsion"]
     _, (clear, found, said, wrong) = _judged(sim.race(car, sim.TRACKS["atelier-2"](), 5, 9, slippery=(3, 0.8)))
     assert clear >= 5 and found >= 0.85 * clear and wrong <= 0.2 * said
+
+
+def test_roue_bloquee_jugee_a_sa_vraie_vitesse():
+    """Une roue 55 % plus lente que la voiture est bloquée, même si elle tourne toujours un peu moins vite au frein."""
+    run = sim.race(CARS["tourisme-integrale"], sim.TRACKS["examen-13"](), 5, 601)
+    s = Signals(run["channels"], run["front_weight"])
+    clear, found, _, wrong = exam.judge(run, techniques.detect(s, run["length_m"], run["laps"], run["corners"]))["wheel_lock"]
+    assert clear >= 5 and found == clear and wrong == 0
 
 
 def test_voiture_faussee_par_un_choc():
