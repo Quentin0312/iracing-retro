@@ -21,6 +21,9 @@ elle-même. Contrat des réponses : docs/api.md.
     GET /api/settings         la vue « Réglages » (iretro.settings_view) ; POST : change un réglage
     POST /api/settings/move   déplace le dossier des données (iretro.data_move) ; /check : le vérifie sans rien
                               changer ; /cancel : l'annule
+    GET /api/background       ce que montre l'icône près de l'horloge (iretro.background_view)
+    GET /api/pc-check         ce qu'il faut sur le PC pour analyser (iretro.pc_view)
+    POST /api/pc-check/telemetry  active l'enregistrement de la télémétrie d'iRacing
     GET /api/weeks            la liste des semaines (iretro.week_view)
     GET /api/weeks/<clé>      la vue « La semaine » : le bilan de la semaine et le tracé du circuit
     GET /api/moments          mes plus belles actions de toutes les courses (iretro.moments_view)
@@ -47,7 +50,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from . import analyses_actions, analyses_view, batch_state, data_move, moments_view, race_view, settings_view, week_view
+from . import (analyses_actions, analyses_view, background_view, batch_state, data_move, moments_view, pc_view, race_view,
+               settings_view, week_view)
 from .config import REPO_DIR, ErreurConfig, config
 from .formats import INDEX, FormatError, dumps
 from .version import app_version, code_version
@@ -180,6 +184,18 @@ class Handler(BaseHTTPRequestHandler):
                 except (OSError, ErreurConfig) as e:   # config.toml mal écrit à la main, disque absent
                     return self._error(503, f"Réglages illisibles : {e}")
                 return self._json(view)
+            if path == "/api/background":
+                try:
+                    view = background_view.build(self.root, replays=self._replays, sim_open=self.sim_open or analyses_actions.iracing_open,
+                                                 moving=self.mover.active, can_run=self._can_run())
+                except (OSError, FormatError) as e:
+                    return self._error(503, f"État des analyses illisible : {e}")
+                return self._json(view)
+            if path == "/api/pc-check":
+                try:
+                    return self._json(pc_view.build())
+                except (OSError, ErreurConfig) as e:
+                    return self._error(503, f"Réglages illisibles : {e}")
             if path == "/api/moments":
                 try:
                     view = moments_view.build(self.root)
@@ -261,6 +277,9 @@ class Handler(BaseHTTPRequestHandler):
                         return self._error(422, str(e))
                     except OSError as e:
                         return self._error(503, f"Préférés illisibles : {e}")
+                if path == "/api/pc-check/telemetry":
+                    pc_view.enable_telemetry(self.root, sim_open=self.sim_open or analyses_actions.iracing_open)
+                    return self._json(pc_view.build())
                 if path == "/api/settings":
                     settings_view.save(self.root, body)
                     return self._json(self._settings_view())
@@ -286,7 +305,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def _analyses(self) -> dict:
         return analyses_view.build(self.root, replays=self._replays(), moving=self.mover.active,
-                                   can_run=analyses_actions.can_run() if self.runnable is None else self.runnable)
+                                   can_run=self._can_run())
+
+    def _can_run(self) -> bool:
+        return analyses_actions.can_run() if self.runnable is None else self.runnable
 
     def _settings_view(self) -> dict:
         return settings_view.build(self.root, self.mover.state(), self.mover.error)
