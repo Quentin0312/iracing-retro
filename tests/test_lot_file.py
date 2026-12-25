@@ -68,10 +68,12 @@ def test_place_manquante_les_courses_restantes_seront_reprises(pc, monkeypatch):
 def test_sans_rattrapage_ne_touche_pas_aux_autres_courses(pc, monkeypatch, options, rattrapages):
     rdir, _, faits = pc
     replay(rdir, "a.rpy", b"a")
-    appels = []
+    appels, envois = [], []
     monkeypatch.setattr(steps, "rattraper_extractions", lambda *a: appels.append(a))
+    monkeypatch.setattr(steps, "envoyer_a_distance", lambda: envois.append(1))
     assert main(["--replay", "a.rpy", *options]) == 0
     assert [n for n, _ in faits] == ["a.rpy"] and len(appels) == rattrapages
+    assert envois == [1]                                        # la page web reçoit la course dans les deux cas
 
 
 @pytest.mark.parametrize("nouveau", [b"autre course, autre taille", b"BBBB"])      # même taille ou non
