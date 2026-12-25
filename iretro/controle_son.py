@@ -23,7 +23,7 @@ from .formats import FULL_RACE, TELEMETRY
 TAUX = 12000
 FENETRE, PAS = 2048, 240                    # 0,17 s d'écoute, toutes les 0,02 s
 ORDRES = [k / 2 for k in range(1, 17)]      # raies du moteur : multiples du demi-tour de vilebrequin
-PASSAGES, PASSAGE_S = 8, 20.0
+PASSAGES, PASSAGE_S = 24, 20.0               # 8 ne suffisaient pas : 1 seul net sur 8, 7 sur 24 (Red Bull Ring, 25/12)
 MAX_S, PAS_DECALAGE_S = 1.5, 0.01
 NETTETE_MIN = 5.0                           # le bon décalage ressort d'autant d'écarts types
 ACCORD_S = 0.1                              # passages d'accord entre eux, et retard jugé audible

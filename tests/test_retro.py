@@ -25,6 +25,15 @@ def test_fin_de_course():
     assert not rien_a_filmer(9999.0, None, 5, False)
 
 
+def test_le_dernier_moment_est_filme_jusqu_au_bout():
+    from iretro.course_entiere import RESERVE_FIN_S, marge_de_fin
+    m = [{"start_s": 561.57, "end_s": 581.63}]                        # Red Bull Ring, 24/12 : il manquait 0,13 s
+    assert marge_de_fin(577.15, m) == pytest.approx(4.48 + RESERVE_FIN_S)
+    assert marge_de_fin(577.15, []) == 5 and marge_de_fin(700.0, m) == 5
+    assert marge_de_fin(550.0, m) == 5                                # commencé après la fin de ma course
+    assert marge_de_fin(None, m) == 5
+
+
 def test_abandon_ma_course_finit_quand_ma_voiture_disparait():
     from iretro.course_entiere import fin_de_course
     assert fin_de_course({"finish_s": None, "checkered_s": 690.0}, 300.0) == 300.0
