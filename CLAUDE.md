@@ -177,9 +177,10 @@ En attendant, chaque besoin a un seul endroit :
   écrit dans le dépôt, aucune copie ne traîne.
 - **Caméras.** Deux caméras stables d'iRacing qui suivent la voiture de Quentin, choisies selon
   l'écart réel avec ses voisins (`GapCameras` de `highlights/`, décision du 20/12, détail et
-  essais dans `docs/moments-forts.md`) : Chase par défaut et sur incident ; Chase reculée (Far
-  Chase) quand une voiture est collée derrière ou côte à côte. Pas de caméra lointaine ni de
-  réglage maison qui tremble. Jamais de TV, Blimp, Chopper, Scenic, Rear Chase ni caméra roue.
+  essais dans `docs/moments-forts.md`) : Chase par défaut et quand il perd le contrôle seul ; Chase reculée
+  (Far Chase) quand une voiture est collée derrière ou côte à côte, et sur tout contact avec une voiture (25/12). Une seule exception : la Chopper
+  quand une voiture en pousse une autre contre la sienne (rôle `above`, `highlights/chain.py`, 25/12), interdite partout ailleurs. Pas d'autre
+  caméra lointaine ni de réglage maison qui tremble. Jamais de TV, Blimp, Scenic, Rear Chase ni caméra roue.
 - **Rien pendant la course.** Aucun programme de l'outil ne tourne pendant une session VR :
   tout vient du replay, après la course.
 - **Pour le PC de Quentin d'abord.** Ce qui ne servirait qu'à partager l'outil (cartes AMD ou
