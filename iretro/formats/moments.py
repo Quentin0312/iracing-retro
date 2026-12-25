@@ -25,5 +25,5 @@ def _upgrade(doc: dict) -> dict:
     return doc
 
 
-MOMENTS = Format(name="iretro.moments", version="1.3", filename="moments.json", page="format-moments.md",
+MOMENTS = Format(name="iretro.moments", version="1.4", filename="moments.json", page="format-moments.md",
                  legacy_unnamed=True, upgrade=_upgrade)
