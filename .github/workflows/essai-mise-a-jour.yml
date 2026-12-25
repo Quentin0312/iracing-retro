@@ -12,11 +12,6 @@ on:
     paths: [.github/workflows/essai-mise-a-jour.yml, app/scripts/try-update.mjs]
   workflow_dispatch:
 
-# La dernière publication seulement : un essai dépassé est annulé.
-concurrency:
-  group: essai-mise-a-jour
-  cancel-in-progress: true
-
 permissions:
   contents: read
 
@@ -24,6 +19,11 @@ jobs:
   update:
     name: Version précédente vers dernière version
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    # La dernière publication seulement : un essai dépassé est annulé. Posé sur le job, et non sur le workflow :
+    # une publication sautée (tests annulés par une autre fusion) ne doit pas arrêter l'essai en cours.
+    concurrency:
+      group: essai-mise-a-jour
+      cancel-in-progress: true
     runs-on: windows-latest
     timeout-minutes: 20
     defaults:
