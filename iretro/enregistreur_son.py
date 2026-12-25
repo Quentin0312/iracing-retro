@@ -29,6 +29,7 @@ from .ffmpeg import chemin_ffmpeg, ffprobe_voisin
 
 TAUX = 48000
 BLOC = 480  # 10 ms
+SEUIL_MUET = 0.001           # -60 dBFS : un moteur dépasse de loin, un appareil sans signal reste dessous
 
 
 @dataclass
@@ -37,10 +38,17 @@ class Prise:
     debut: float     # perf_counter du premier échantillon
     duree_s: float
     debut_brut: float = 0.0  # estimation au premier bloc (diagnostic : moins fiable)
+    crete: float = 1.0       # niveau le plus fort entendu, de 0 à 1
+
+    @property
+    def muette(self) -> bool:
+        """Rien d'audible du début à la fin : le programme jouait ailleurs."""
+        return self.crete < SEUIL_MUET
 
 
 class Enregistreur:
-    """with Enregistreur(nom_sortie, wav) as e: ... ; e.prise après la sortie du with."""
+    """with Enregistreur(sortie, wav) as e: ... ; e.prise après la sortie du with. sortie : son id Windows (deux
+    sorties peuvent porter le même nom) ou son nom ; None, celle par défaut."""
 
     def __init__(self, sortie: str | None, wav: Path, taux: int = TAUX):
         self.sortie, self.wav, self.taux = sortie, Path(wav), taux
@@ -52,6 +60,7 @@ class Enregistreur:
         self._debut: float | None = None
         self._dernier: float | None = None
         self._n = 0
+        self._crete = 0.0
 
     def _micro(self):
         import soundcard as sc
@@ -81,6 +90,7 @@ class Enregistreur:
                         self._debut = t - len(bloc) / self.taux
                     self._n += len(bloc)
                     self._dernier = t
+                    self._crete = max(self._crete, float(np.abs(bloc).max(initial=0.0)))
                     w.writeframes((np.clip(bloc, -1, 1) * 32767).astype("<i2").tobytes())
         except BaseException as e:  # noqa: BLE001
             self._erreur = e
@@ -104,7 +114,7 @@ class Enregistreur:
             # lancé, le flux est continu (silences comblés) : on date donc le début à partir
             # du dernier bloc reçu et du nombre d'échantillons.
             debut = self._dernier - self._n / self.taux
-            self.prise = Prise(self.wav, debut, self._n / self.taux, self._debut)
+            self.prise = Prise(self.wav, debut, self._n / self.taux, self._debut, self._crete)
         return False
 
     @property

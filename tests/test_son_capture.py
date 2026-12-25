@@ -106,6 +106,58 @@ def test_simulateur_envoye_des_que_windows_l_accepte(monkeypatch):
     assert w.sortie == CABLE.id
 
 
+def test_la_sortie_choisie_dans_windows_est_rendue(monkeypatch):
+    """Quentin a réglé iRacing sur son écran dans le mélangeur de Windows : il la retrouve, pas « par défaut »."""
+    w, (r, _) = Audio(monkeypatch), _routeur()
+    w.pid, w.sortie = 7, ECRAN.id
+    while r.tour() != sc.CONTROLE_S:
+        pass
+    assert w.sortie == CABLE.id and sc.lire_etat()["origine"] == ECRAN.id
+    w.sortie = ""                                                         # perdu en route : ce n'est pas son choix
+    r.tour(), r.tour()
+    assert w.sortie == CABLE.id and sc.rendre(7)
+    assert w.sortie == ECRAN.id and sc.lire_etat() is None
+
+
+def test_chaine_tuee_la_suivante_garde_la_sortie_d_origine(monkeypatch):
+    w = Audio(monkeypatch, refus=0)
+    w.pid, w.sortie = 7, ECRAN.id
+    _routeur()[0].tour()
+    _routeur()[0].tour()                                                  # nouvelle chaîne, rien n'a été rendu
+    assert sc.lire_etat()["origine"] == ECRAN.id and w.sortie == CABLE.id
+
+
+def test_reste_sans_note_jamais_pris_pour_un_choix(monkeypatch):
+    w = Audio(monkeypatch, refus=0)
+    w.pid, w.sortie = 7, CABLE.id
+    _routeur()[0].tour()
+    assert sc.rendre(7) and w.sortie == ""
+
+
+def test_sortie_d_origine_debranchee_rendu_par_defaut(monkeypatch):
+    from iretro import routage_audio
+    w = Audio(monkeypatch, refus=0)
+    w.pid, w.sortie = 7, ECRAN.id
+    _routeur()[0].tour()
+
+    def sans_ecran(pid, sortie):
+        if sortie == ECRAN.id:
+            raise OSError("réglage refusé")
+        w.sortie = sortie
+    monkeypatch.setattr(routage_audio, "imposer", sans_ecran)
+    assert sc.rendre(7) and w.sortie == ""
+
+
+def test_reglage_d_avant_illisible_le_filmage_ne_s_entend_pas_pour_autant(monkeypatch):
+    from iretro import routage_audio
+    w, (r, _) = Audio(monkeypatch, refus=0), _routeur()
+    monkeypatch.setattr(routage_audio, "lire", lambda pid: (_ for _ in ()).throw(OSError("lecture refusée")))
+    w.pid = 7
+    assert r.tour() == sc.ESSAI_S and w.appels == []
+    r.vu_a -= sc.LECTURE_S
+    assert r.tour() == sc.CONTROLE_S and w.sortie == CABLE.id
+
+
 def test_simulateur_ferme_avant_tout_son_rien_a_rendre(monkeypatch):
     w, (r, _) = Audio(monkeypatch, refus=99), _routeur()
     w.pid = 7

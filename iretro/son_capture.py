@@ -15,7 +15,8 @@ La solution, qui ne touche ni au son ni à l'affichage de Quentin :
    sur une autre sortie, le journal la nomme et le réglage est reposé ;
 3. iretro.enregistreur_son enregistre cette sortie pendant chaque capture, et le son est
    remis dans le clip, recalé sur l'image ;
-4. avant de fermer le simulateur, `lacher` le rend à la sortie par défaut. Il jouerait
+4. avant de fermer le simulateur, `lacher` le rend à la sortie que Quentin lui avait choisie dans
+   Windows, celle par défaut s'il n'en avait pas choisi. Il jouerait
    alors dans les enceintes : le replay est mis en pause juste avant, et le simulateur
    fermé aussitôt après (iretro.fermeture).
 
@@ -45,7 +46,6 @@ import subprocess
 import sys
 import threading
 import time
-from dataclasses import dataclass
 from pathlib import Path
 
 from .config import config
@@ -53,17 +53,12 @@ from .common import DATA_DIR
 from .fermeture import SIM_EXE
 from .ffmpeg import chemin_ffmpeg
 from .filet import lancer_gardien, pid_vivant, reparer_runonce, runonce
+from .routage_audio import Sortie, lister_sorties
 
 # Noms des sorties virtuelles reconnues, par ordre de préférence. IRETRO_SORTIE_SON
 # (morceau du nom) permet d'en imposer une autre.
 SORTIES_VIRTUELLES = (r"^CABLE Input", r"VB-Audio Virtual Cable", r"Virtual Audio Cable")
 RUNONCE_NOM = "iRetroRemettreSon"
-
-
-@dataclass(frozen=True)
-class Sortie:
-    id: str        # id Windows : {0.0.0.00000000}.{guid}
-    nom: str
 
 
 # ---------- fonctions pures (testées sans Windows) ----------
@@ -87,7 +82,7 @@ def _etat_path() -> Path:
 
 
 def lire_etat() -> dict | None:
-    """None : rien de noté. {"sortie_id", "sortie", "impose"} sinon ({} si illisible)."""
+    """None : rien de noté. {"sortie_id", "sortie", "impose", "origine"} sinon ({} si illisible)."""
     p = _etat_path()
     if not p.exists():
         return None
@@ -120,35 +115,6 @@ def doit_rendre(etat: dict | None) -> bool:
 
 
 # ---------- Windows ----------
-def lister_sorties() -> tuple[list[Sortie], str | None]:
-    """(sorties audio actives, id de la sortie par défaut)."""
-    if sys.platform != "win32":
-        return [], None
-    import comtypes
-    from pycaw.constants import CLSID_MMDeviceEnumerator
-    from pycaw.pycaw import IMMDeviceEnumerator
-    from pycaw.utils import AudioUtilities
-    try:
-        comtypes.CoInitialize()
-    except OSError:
-        pass
-    enum = comtypes.CoCreateInstance(CLSID_MMDeviceEnumerator, IMMDeviceEnumerator,
-                                     comtypes.CLSCTX_INPROC_SERVER)
-    try:
-        defaut = enum.GetDefaultAudioEndpoint(0, 0).GetId()  # eRender, eConsole
-    except comtypes.COMError:
-        defaut = None
-    coll = enum.EnumAudioEndpoints(0, 1)  # eRender, DEVICE_STATE_ACTIVE
-    sorties = []
-    for i in range(coll.GetCount()):
-        try:
-            d = AudioUtilities.CreateDevice(coll.Item(i))
-            sorties.append(Sortie(d.id, d.FriendlyName or ""))
-        except Exception:  # noqa: BLE001
-            continue
-    return sorties, defaut
-
-
 def sim_pid() -> int | None:
     if sys.platform != "win32":
         return None
@@ -175,13 +141,18 @@ def _com_ici() -> None:
 
 
 def rendre(pid: int) -> bool:
-    """Rend le simulateur `pid` à la sortie par défaut et efface la note. True si fait."""
+    """Rend au simulateur `pid` la sortie que Quentin lui avait choisie dans Windows (« origine » de la note ; le
+    plus souvent aucune : celle par défaut) et efface la note. True si fait. Débranchée depuis : par défaut."""
     from . import routage_audio
-    try:
-        routage_audio.imposer(pid, "")
-        if routage_audio.lire(pid):
-            return False
-    except OSError:
+    origine = (lire_etat() or {}).get("origine") or ""
+    for sortie in dict.fromkeys((origine, "")):
+        try:
+            routage_audio.imposer(pid, sortie)
+            if routage_audio.lire(pid) == sortie:
+                break
+        except OSError:
+            continue
+    else:
         return False
     _effacer_etat()
     runonce(RUNONCE_NOM, "son_capture", ["--remettre"], False)
@@ -215,6 +186,7 @@ def _attendre_et_rendre(chaine_pid: int | None = None) -> None:
 
 ATTENTE_SIM_S = 0.2      # le simulateur n'est pas encore lancé
 ESSAI_S = 0.05           # il l'est : Windows refuse le réglage jusqu'à sa première session audio
+LECTURE_S = 3.0          # au-delà, le réglage d'avant est illisible : on filme sans le connaître
 CONTROLE_S = 2.0         # réglage posé : est-il toujours là, et entend-on le simulateur ailleurs ?
 
 
@@ -232,6 +204,7 @@ class _Routeur(threading.Thread):
         self.pose = False            # réglage accepté par Windows
         self.vu_a = 0.0
         self.du = False              # un réglage d'avant restait à rendre
+        self.origine = ""            # sortie que Quentin avait choisie pour le simulateur dans Windows, à lui rendre
         self.erreur = None
         self.fuites: set[str] = set()
 
@@ -239,7 +212,22 @@ class _Routeur(threading.Thread):
         with self.verrou:
             if not self.arret.is_set():
                 _ecrire_etat({"sortie_id": self.sortie.id, "sortie": self.sortie.nom, "impose": impose,
-                              "chaine_pid": os.getpid()})
+                              "origine": self.origine, "chaine_pid": os.getpid()})
+
+    def _relever_origine(self) -> None:
+        """Le réglage de Quentin, lu juste avant de poser le nôtre. Lève OSError tant que Windows ne le donne pas,
+        LECTURE_S au plus. Déjà sur notre sortie : un reste d'un traitement sans note, jamais son choix."""
+        from . import routage_audio
+        try:
+            lue = routage_audio.lire(self.pid)
+        except OSError:
+            if time.monotonic() - self.vu_a < LECTURE_S:
+                raise
+            return
+        lue = "" if lue == self.sortie.id else lue
+        if lue != self.origine:
+            self.origine = lue
+            self._noter(True)
 
     def _imposer(self, *sorties: str) -> bool:
         """Les réglages demandés, l'un après l'autre ; False, sans rien poser, si la chaîne a fini."""
@@ -270,16 +258,20 @@ class _Routeur(threading.Thread):
             if pid is None:
                 return ATTENTE_SIM_S
             self.vu_a = time.monotonic()
-            self.du = doit_rendre(lire_etat())
+            etat = lire_etat()
+            self.du = doit_rendre(etat)
+            self.origine = (etat or {}).get("origine") or "" if self.du else ""
             self._noter(True)              # avant le premier essai : la chaîne peut être tuée juste après
         if not self.pose:
             try:
+                if not self.du:
+                    self._relever_origine()
                 if not self._imposer(self.sortie.id):
                     return CONTROLE_S
             except OSError as e:
                 self.erreur = e
                 return ESSAI_S
-            self.pose = True
+            self.pose = self.du = True     # posé : ce qu'on lit désormais est le nôtre
             self.say(f"Son : simulateur envoyé sur « {self.sortie.nom} » "
                      f"({time.monotonic() - self.vu_a:.1f} s après son démarrage).")
             return CONTROLE_S
@@ -333,6 +325,9 @@ def preparer(sim_deja_ouvert: bool = False, gardien: bool = True, say=print) -> 
     except Exception as e:  # noqa: BLE001
         say(f"Son : sorties audio illisibles ({e}), son inchangé.")
         return None
+    if sortie is None and choisir_sortie(sorties, None, config().capture.sortie_son):
+        say("Son : la sortie virtuelle est la sortie par défaut de Windows, iRacing y joue déjà et sa capture l'enregistre.")
+        return None
     if sortie is None:
         say("Son : pas de sortie audio virtuelle (VB-CABLE) : le son d'iRacing sortira "
             "dans les enceintes.")
@@ -367,7 +362,7 @@ def lacher(say=print) -> bool:
         return False
     _com_ici()
     if rendre(pid):
-        say("Son : simulateur rendu à la sortie par défaut.")
+        say("Son : simulateur rendu à sa sortie d'avant.")
         return True
     say("Son : réglage du simulateur non remis, le gardien s'en chargera.")
     return False
@@ -469,7 +464,7 @@ def _essai(replay: str | None) -> None:
         # qu'iRacing n'y passe pas.
         with Enregistreur(None, dest / "enceintes.wav") as enceintes:
             # Le début de la course suffit : les moteurs tournent sur la grille.
-            res = filmer(ir, dest, max_s=60, son=sortie.nom)
+            res = filmer(ir, dest, max_s=60, son=sortie.id)
         fuite = enceintes.prise
     finally:
         from .fenetres_ui import liberer, remettre_appli
