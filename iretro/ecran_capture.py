@@ -19,7 +19,8 @@ Sans écran virtuel, l'affichage n'est pas touché : iRacing garde les réglages
 
 Dans tous les cas, la capture vidéo d'iRacing est activée le temps du traitement
 (app.ini, vidCaptureEnable) : désactivée, le simulateur ne charge pas son module de
-capture et aucune vidéo ne sort. Le réglage d'origine est remis avec les autres.
+capture et aucune vidéo ne sort. Le réglage d'origine est remis avec les autres, comme les réglages
+de jeu qui gêneraient le filmage (iretro.depart_sim).
 
 iRacing a un ini d'affichage par mode (écran, VR) et lit celui du dernier choisi : ils sont tous réglés.
 Les ini sont lus par le simulateur à son lancement et réécrits à sa fermeture :
@@ -46,7 +47,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from . import souris
+from . import depart_sim, souris
 from .common import DATA_DIR
 from .config import config
 from .filet import lancer_gardien, pid_vivant, reparer_runonce, runonce
@@ -517,6 +518,14 @@ def _ramener(ini: Path, say) -> bool:
     return True
 
 
+def _sortie_par_defaut() -> str | None:
+    from .routage_audio import lister_sorties
+    try:
+        return lister_sorties()[1]
+    except Exception:  # noqa: BLE001  (COM : le nom seul suffira)
+        return None
+
+
 def appliquer(ecran: Ecran | None, dossier_iracing: Path = IRACING_DOCS, say=print) -> bool:
     """Sauvegarde les ini puis y écrit le placement sur `ecran` (None : l'affichage reste celui de
     Quentin) et la capture vidéo activée. À appeler simulateur fermé. False si rien n'a changé."""
@@ -528,10 +537,13 @@ def appliquer(ecran: Ecran | None, dossier_iracing: Path = IRACING_DOCS, say=pri
     if not all(p.exists() for p in fichiers.values()):
         say("Fichiers de réglages d'iRacing introuvables : affichage inchangé.")
         return False
-    nouveaux = {}
+    nouveaux, mis_de_cote = {}, []
     for nom, (section, valeurs) in voulus.items():
-        texte = fichiers[nom].read_bytes().decode("utf-8", errors="surrogateescape")
-        nouveau = modifier_ini(texte, section, valeurs)
+        texte = nouveau = fichiers[nom].read_bytes().decode("utf-8", errors="surrogateescape")
+        en_plus = depart_sim.app(texte, _sortie_par_defaut) if nom == APP_INI else depart_sim.affichage(texte)
+        for section_, valeurs_ in [(section, valeurs), *(r[:2] for r in en_plus)]:
+            nouveau = modifier_ini(nouveau, section_, valeurs_)
+        mis_de_cote += [r[2] for r in en_plus if r[2] not in mis_de_cote]
         if nouveau != texte:
             nouveaux[nom] = nouveau
     if ecran is None and not nouveaux:
@@ -542,6 +554,8 @@ def appliquer(ecran: Ecran | None, dossier_iracing: Path = IRACING_DOCS, say=pri
         write_bytes_atomic(sauv / p.name, p.read_bytes())     # PC coupé ici : jamais de copie tronquée
     for nom, nouveau in nouveaux.items():
         fichiers[nom].write_bytes(nouveau.encode("utf-8", errors="surrogateescape"))
+    if mis_de_cote:
+        say(f"Réglages de jeu mis de côté le temps du traitement : {', '.join(mis_de_cote)}.")
     if ecran is None:
         say("Capture vidéo d'iRacing activée le temps du traitement.")
         return True

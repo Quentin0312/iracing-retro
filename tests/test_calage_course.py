@@ -81,7 +81,7 @@ def filmer(tmp_path, monkeypatch):
         VideoCaptureMode=types.SimpleNamespace(start_video_capture=1, end_video_capture=2)))
     monkeypatch.setattr("iretro.scan_replay.seek", lambda *a, **k: True)
     monkeypatch.setattr("iretro.scan_replay.race_session_num", lambda ir: 2)
-    son = []
+    son, muet = [], [False]
 
     class Micro:
         erreur = None
@@ -94,12 +94,13 @@ def filmer(tmp_path, monkeypatch):
 
         def __exit__(self, *_):
             self.wav.write_bytes(b"")
-            self.prise = types.SimpleNamespace(wav=self.wav)
+            self.prise = types.SimpleNamespace(wav=self.wav, muette=muet[0])
 
     monkeypatch.setattr("iretro.enregistreur_son.Enregistreur", Micro)
     monkeypatch.setattr("iretro.enregistreur_son.remettre_son", lambda f, prise, t, retard_s, **k: son.append(t + retard_s))
 
     def lancer(plan, retard_image_s, fige_s, **options):
+        muet[0] = options.pop("muet", False)
         sim = Simulateur(temps, fige_s)
         sim.depart_absent = options.pop("depart_absent", None)
 
@@ -154,6 +155,14 @@ def test_abandon_capture_arretee_des_que_ma_voiture_disparait(filmer):
     fin = ce.fin_de_course({"finish_s": None, "checkered_s": 90.0}, 41.3)
     r = filmer([{"from_s": 0.3, "to_s": 95.0, "group": "Chase"}], 0.9, 0.0, fin_course_s=fin, depart_absent=41.5)
     assert abs(r.m["fin_s"] - 41.5) < 0.6 and r.m["complete"]
+
+
+@pytest.mark.skipif(not FFMPEG, reason="ffmpeg absent")
+def test_son_muet_ne_remplace_pas_celui_de_la_capture(filmer, tmp_path):
+    """iRacing jouait ailleurs que sur la sortie virtuelle : un silence n'efface pas le son de sa propre capture."""
+    r = filmer([{"from_s": 0.3, "to_s": 90.0, "group": "Chase"}], 0.9, 0.0, fin_course_s=40.0, muet=True)
+    assert r.son == [] and "aucun son d'iRacing" in r.journal
+    assert r.m["complete"] and not list((tmp_path / "courses" / "c").glob("*.wav"))
 
 
 def test_reperes_seulement_sur_la_grille():

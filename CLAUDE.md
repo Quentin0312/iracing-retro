@@ -94,6 +94,7 @@ En attendant, chaque besoin a un seul endroit :
 | Fichiers vidéo que la capture d'iRacing dépose dans son dossier (lister, nouveaux, attendre la fin d'écriture, jeter une capture interrompue) | `iracing/videos.py` (`snapshot`, `new_files`, `wait_new_file`, `discard_interrupted_capture`), premier morceau de la brique `iracing/` prévue par l'audit |
 | Ouvrir un replay, dossier des replays | `launch_replay.py` |
 | Écran virtuel 16:9, présent seulement pendant le filmage ; réglages des ini d'iRacing (sauvegarde et remise) | `ecran_capture.py` (`preparer`, `restaurer` ; `retirer_reste` au lancement de l'appli ; `--essai` sans iRacing) |
+| Réglages de jeu qui empêcheraient de filmer (sortie audio choisie dans iRacing, triple écran…), ramenés à une valeur connue le temps du filmage puis remis : un nouveau cas s'ajoute là | `depart_sim.py`, écrit et remis par `ecran_capture.py` |
 | Fenêtre du simulateur remise à la taille de l'écran virtuel juste avant de filmer (sinon la vidéo sort en 1920x1008) | `fenetre_sim.py` (`remplir`) |
 | Souris tenue sur les vrais écrans tant que l'écran virtuel est là | `souris.py` (`garder`, `liberer`), appelé par `ecran_capture.py` |
 | Processus d'iRacing (noms des programmes : `SIM_EXE`, `UI_EXE`), fermeture | `fermeture.py` |
