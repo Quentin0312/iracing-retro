@@ -183,8 +183,10 @@ export interface RaceState {
   position: number | null;
   lap: number | null;
   ahead: number | null;
+  aheadPosition: number | null;
   gapAhead: number | null;
   behind: number | null;
+  behindPosition: number | null;
   gapBehind: number | null;
 }
 
@@ -196,8 +198,10 @@ export function raceStateAt(timeline: RaceTimeline, t: number): RaceState | null
     position: timeline.position[i] ?? null,
     lap: timeline.lap[i] ?? null,
     ahead: timeline.ahead[i] ?? null,
+    aheadPosition: timeline.ahead_position?.[i] ?? null,
     gapAhead: timeline.gap_ahead_s[i] ?? null,
     behind: timeline.behind[i] ?? null,
+    behindPosition: timeline.behind_position?.[i] ?? null,
     gapBehind: timeline.gap_behind_s[i] ?? null,
   };
 }

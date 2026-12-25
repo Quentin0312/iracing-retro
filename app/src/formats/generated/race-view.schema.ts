@@ -167,6 +167,10 @@ export interface RaceViewDoc {
      */
     ahead: (number | null)[];
     /**
+     * Place de la voiture devant ; pas toujours la mienne moins un : une voiture qui a quitté la course garde sa place jusqu'à ce qu'on la dépasse (absent avant 3.3)
+     */
+    ahead_position?: (number | null)[];
+    /**
      * écart au chrono avec elle, positif
      */
     gap_ahead_s: (number | null)[];
@@ -174,6 +178,10 @@ export interface RaceViewDoc {
      * car_idx de la voiture juste derrière
      */
     behind: (number | null)[];
+    /**
+     * Place de la voiture derrière ; pas toujours la mienne plus un : une voiture qui a quitté la course garde sa place jusqu'à ce qu'on la dépasse (absent avant 3.3)
+     */
+    behind_position?: (number | null)[];
     /**
      * écart au chrono avec elle, positif
      */

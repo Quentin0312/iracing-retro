@@ -472,6 +472,16 @@
           },
           "description": "car_idx de la voiture juste devant (au classement)"
         },
+        "ahead_position": {
+          "type": "array",
+          "items": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "description": "Place de la voiture devant ; pas toujours la mienne moins un : une voiture qui a quitté la course garde sa place jusqu'à ce qu'on la dépasse (absent avant 3.3)"
+        },
         "gap_ahead_s": {
           "type": "array",
           "items": {
@@ -491,6 +501,16 @@
             ]
           },
           "description": "car_idx de la voiture juste derrière"
+        },
+        "behind_position": {
+          "type": "array",
+          "items": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "description": "Place de la voiture derrière ; pas toujours la mienne plus un : une voiture qui a quitté la course garde sa place jusqu'à ce qu'on la dépasse (absent avant 3.3)"
         },
         "gap_behind_s": {
           "type": "array",
