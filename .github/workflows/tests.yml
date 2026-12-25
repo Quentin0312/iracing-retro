@@ -183,6 +183,20 @@ jobs:
           curl -fsS "$url" | grep -q '<div id="root"'
           kill $pid
 
+      # La vraie fenêtre, sans l'installer : près de l'horloge, notification, course qui démarre.
+      - name: L'appli près de l'horloge
+        working-directory: app
+        timeout-minutes: 6
+        run: node scripts/try-tray.mjs release/win-unpacked "$env:RUNNER_TEMP/captures"
+
+      - name: Captures de l'essai (7 jours)
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: essai-horloge
+          path: ${{ runner.temp }}/captures
+          retention-days: 7
+
       # Installé, réinstallé comme une mise à jour, désinstallé : la tâche de nuit ne part qu'avec l'appli.
       - name: La désinstallation retire l'analyse de chaque nuit, pas la mise à jour
         working-directory: app/release

@@ -6,7 +6,7 @@
 //   node scripts/try-update.mjs <installateur de la version précédente> <version précédente> <dernière version> <dossier des captures>
 //
 // À ne lancer que sur une machine de CI : il installe et désinstalle l'appli de la session Windows.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { _electron as electron } from '@playwright/test';
@@ -114,8 +114,14 @@ check(running().includes('iRacingRetro.exe'), 'sa fenêtre tourne');
 keptMyFiles();
 
 // ---------------------------------------------------------------- fermeture, réouverture
+// Fenêtre fermée, l'appli reste près de l'horloge et se quitte quand une course démarre : un programme de Windows
+// joue le simulateur. Les versions d'avant se quittent dès la fermeture.
 spawnSync('taskkill', ['/IM', 'iRacingRetro.exe']); // sans /F : la fermeture normale de la fenêtre
-await until(() => running().length === 0, 'fermée, elle ne laisse rien tourner', 30_000);
+const simulator = path.join(RUNNER_TEMP, 'iRacingSim64DX11.exe');
+fs.copyFileSync(path.join(process.env['SystemRoot'], 'System32', 'PING.EXE'), simulator);
+const race = spawn(simulator, ['-n', '300', '127.0.0.1'], { stdio: 'ignore' });
+await until(() => running().length === 0, 'fermée puis une course qui démarre : elle ne laisse rien tourner', 45_000);
+race.kill();
 const after = await open(latest, '3-apres');
 await sleep(5000); // le temps de la recherche d'une version au démarrage
 check((await after.page.getByText('Mise à jour échouée').count()) === 0, 'elle cherche la version suivante sans échec');
