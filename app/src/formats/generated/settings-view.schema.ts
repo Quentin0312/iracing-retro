@@ -57,7 +57,6 @@ export interface SettingsViewDoc {
   }[];
   values: {
     frame_rate: 30 | 60;
-    sound: 'virtual' | 'speakers';
     max_tries: number;
     max_race_hours: number;
     max_wait_hours: number;
