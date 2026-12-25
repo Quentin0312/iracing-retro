@@ -106,7 +106,8 @@ test('un virage de la carte montre nos deux pilotages, et la vidéo de mon passa
   await expect(page.getByRole('img', { name: /^Mark Dawson3 : freinage 123 m avant/ })).toBeVisible();
 });
 
-test('mon passage en vidéo correspond à sa capture de référence', async ({ page }) => {
+/** La course, avec une vidéo qui montre mon passage à Cascades. */
+async function openPassage(page: Page): Promise<void> {
   await openRace(page, { full: true }); // le clip commence dans mon tour 4
   await page.route('**/api/races/*', async (route) => {
     const race = JSON.parse(read('race.json').toString()) as TestRace & { reference: { my_lap: number } };
@@ -115,6 +116,10 @@ test('mon passage en vidéo correspond à sa capture de référence', async ({ p
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify(race) });
   });
   await page.reload();
+}
+
+test('mon passage en vidéo correspond à sa capture de référence', async ({ page }) => {
+  await openPassage(page);
   await page.getByRole('button', { name: 'Voir mon passage à Cascades' }).click();
   const dialog = page.getByRole('dialog');
   const video = dialog.locator('video');
@@ -814,4 +819,14 @@ test('une vidéo illisible le dit au lieu de rester noire', async ({ page }) => 
   await expect(page.getByText('Cette vidéo ne se lit pas.')).toBeVisible();
   expect(await layoutProblems(page)).toEqual([]);
   await page.screenshot({ path: test.info().outputPath('illisible.png') });
+});
+
+test('ouvrir mon passage arrête la vidéo de la course', async ({ page }) => {
+  await openPassage(page);
+  const main = page.locator('video').first();
+  await page.getByRole('button', { name: 'Lecture', exact: true }).first().click();
+  await expect(main).toHaveJSProperty('paused', false);
+  await page.getByRole('button', { name: 'Voir mon passage à Cascades' }).click();
+  await expect(page.getByRole('dialog').locator('video')).toHaveJSProperty('paused', false);
+  await expect(main).toHaveJSProperty('paused', true);
 });
