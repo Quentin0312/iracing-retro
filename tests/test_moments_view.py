@@ -276,6 +276,15 @@ def test_l_etoile_survit_a_une_nouvelle_analyse(root):
     assert FAVORITES.load(root)["favorites"] == []
 
 
+def test_l_etoile_suit_deux_voitures_passees_d_un_coup():
+    """Un seul moment pour les deux depuis le 25/12 : l'étoile posée sur l'autre voiture ne se perd pas."""
+    moment = {"race": "c", "id": "c/e02", "type": "overtake", "peak_s": 200.3, "opponent_car_idx": 2}
+    star = {"race": "c", "type": "overtake", "peak_s": 200.0, "opponent_car_idx": 1}
+    assert moments_view._starred([moment], [star]) == {"c/e02": star}
+    assert moments_view._starred([{**moment, "peak_s": 203.0}], [star]) == {}
+    assert moments_view._starred([{**moment, "type": "battle"}], [star]) == {}
+
+
 def test_une_etoile_ne_sert_qu_a_un_moment(tmp_path):
     write_race(tmp_path, "c", [event(1, "battle", 700, 811, 808, 2, details={"position_changes": 1}),
                                event(2, "close_finish", 800, 815, 810, 2)], "2026-12-19T21:00:00")

@@ -40,6 +40,7 @@ ATTACK_LEAD_S = 6.0          # bataille sans côte à côte : autour de son inst
 CLIP_TAIL_S = 4.0            # après l'instant fort
 SIDE_TAIL_S = 3.0            # après un côte à côte de bataille
 SAME_MOMENT_S = 5.0          # même accident, ou même moment étoilé : à moins de 5 s
+SAME_PASS_S = 1.0            # deux voitures passées d'un coup : à moins de 1 s
 # L'extrait de La semaine (`story_window`) : comment l'action se construit, un minimum, et comment elle se
 # termine (Quentin, 23/12).
 BUILD_LEAD_S = 7.0           # avant le côte à côte, ou l'instant où je passe : le virage d'avant, où l'action se prépare
@@ -88,6 +89,24 @@ def join_battles(events: list[dict]) -> list[dict]:
             g.update(joined)
         g["changes"] += (e.get("details") or {}).get("position_changes") or 0
     return groups
+
+
+def _places(e: dict) -> tuple[int | None, int | None]:
+    return e.get("position_before"), e.get("position_after")
+
+
+def _side_s(m: dict) -> float:
+    return m["side"]["end_s"] - m["side"]["start_s"] if m["side"] else 0.0
+
+
+def _merge_same_passes(moments: list[dict]) -> list[dict]:
+    """Deux voitures passées d'un coup se montrent avec les mêmes places et le même extrait : une seule action,
+    celle du plus long côte à côte."""
+    kept: list[dict] = []
+    for m in sorted((m for m in moments if m["type"] == "overtake"), key=_side_s, reverse=True):
+        if None in _places(m) or not any(_places(o) == _places(m) and abs(peak_of(o) - peak_of(m)) <= SAME_PASS_S for o in kept):
+            kept.append(m)
+    return [m for m in moments if m["type"] != "overtake" or m in kept]
 
 
 def _longest_side(sides: list[dict]) -> dict | None:
@@ -188,6 +207,7 @@ def actions(events_doc: dict | None) -> list[dict]:
             out.remove(m)
         else:
             avoidances.append(m)
+    out = _merge_same_passes(out)
     starts = [(m["from_s"], m["to_s"]) for m in out if m["type"] == "start"]
     out = [m for m in out if m["type"] != "overtake" or not any(a <= peak_of(m) <= z for a, z in starts)]
     last_lap_s = _last_lap_start(events_doc or {})

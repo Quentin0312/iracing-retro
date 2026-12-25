@@ -171,6 +171,13 @@ def test_je_leve_le_pied_incident_evite():
     assert over["caused_by"] == av["id"] and over["my_reaction"] == "reaction"
 
 
+def test_un_long_arret_n_est_pas_ma_vitesse_habituelle():
+    """Red Bull Ring, 24/12 : presque arrêté 40 s là où j'ai été accroché, mon accident n'était vu que 3 s trop tard."""
+    normal, stopped = ([(S, 2.0), (400, 2.0), *more, (1000, 2.0 if not more else 41.0)] for more in ([], [(440, 41.0)]))
+    usual, mine = (scene(me, REMI_SPINS, (400, 404)).profile(1) for me in (normal, stopped))
+    assert max(abs(a - b) for a, b in zip(usual, mine)) < 0.1 * max(usual)
+
+
 def test_je_le_touche_contact():
     # il ralentit devant moi puis part en tête-à-queue ; je suis contre lui et j'y pars aussi
     me = [(S, 1.2), (400.9, 1.2), (404, 7.9), (1000, 7.9)]
@@ -578,6 +585,24 @@ def test_contact_apres_une_sortie_de_piste_dans_le_meme_enchainement():
 
 def test_petites_hausses_du_compteur_pas_un_contact():
     assert not struck(0.03, [(400.0, 1), (420.0, 3)])
+
+
+def test_contact_compte_en_deux_fois_par_iracing():
+    """Une perte de contrôle (2), que le choc fort remplace aussitôt (4) : le compteur monte deux fois de 2."""
+    s = Settings()
+    def count(*steps):
+        times = [k / 10 for k in range(3000)]
+        return {"t": times, "incident_count": [max([n for a, n in steps if a <= t], default=0) for t in times]}
+    assert contacts(count((100.0, 2), (100.5, 4)), s) == [(100.5, 4)]
+    assert not contacts(count((100.0, 2), (110.0, 4)), s)          # deux pertes de contrôle sans rapport
+    assert not contacts(count((100.0, 1), (101.0, 2)), s)
+    assert contacts(count((100.0, 1), (101.0, 5), (102.0, 6)), s) == [(101.0, 4)]   # le choc, pas l'herbe d'avant
+    assert not contacts(count((100.0, 1), (102.0, 2), (104.0, 3), (106.0, 4)), s)   # quatre fois hors piste
+    assert contacts(count((100.0, 4), (102.5, 5), (105.0, 9)), s) == [(100.0, 4), (105.0, 4)]   # deux contacts
+    late = count((100.0, 2), (102.5, 4))   # le choc se voit à la secousse, avant la 2e hausse
+    late["lat_accel_g"] = [3.0 if 102.25 < t < 102.35 else 0.0 for t in late["t"]]
+    late["long_accel_g"] = [0.0] * len(late["t"])
+    assert contacts(late, s) == [(102.3, 4)]
 
 
 def test_contact_a_trois_de_front_ou_sans_voisine_sans_adversaire():

@@ -25,12 +25,13 @@ from .corner_names import corner_name
 from .actions import MOMENT_LONG_S, PASS_LEAD_S, START_LEAD_S, actions, clip_window
 from .formats import ANALYSE, CIRCUIT, COURSE, DRIVING, EVENTS, POSITIONS, REFERENCE_GAP, TELEMETRY
 from .formats.events import shown_events
-from .trace import Standing, waiting_in_pits
+from .trace import IN_PIT_STALL, Standing, waiting_in_pits
 from .values import rounded
 
 VERSION = "3.6"
 HIGHLIGHT_JOIN_S = 2.0  # deux moments forts plus proches que cela s'enchaînent sans coupe
 TIMELINE_STEP_S = 1.0   # un échantillon par seconde ; l'appli interpole entre deux
+CLOCK_SLACK_S = 2.0     # la télémétrie et le replay ne s'arrêtent pas au même dixième
 STEADY_S = 3.0          # une place tenue moins longtemps que cela ne se montre pas
 VIDEO_SUFFIXES = (".mp4", ".mkv", ".webm", ".mov")
 
@@ -218,8 +219,8 @@ def clips(events: dict | None, course: dict | None = None) -> dict[str, tuple[fl
     départ, des feux à la fin de l'extrait le plus long ; une bataille où il ne se passe rien se montre en entier.
     Un contact se montre depuis le début du moment filmé (`course`, à défaut celui de l'événement) : son
     instant fort est celui où je perds ma vitesse, plusieurs secondes après le choc."""
-    filmed = {m["event_id"]: m["start_s"] for m in (course or {}).get("moments") or []
-              if m.get("event_id") and m.get("start_s") is not None}
+    filmed = {m["event_id"]: m for m in (course or {}).get("moments") or []
+              if m.get("event_id") and m.get("start_s") is not None and m.get("end_s") is not None}
     out = {a["id"]: clip_window(a) for a in actions(events)}
     for e in shown_events(events):
         if e["id"] in out or e.get("start_s") is None or e.get("end_s") is None:
@@ -229,7 +230,10 @@ def clips(events: dict | None, course: dict | None = None) -> dict[str, tuple[fl
         if kind == "start":
             start, end = max(start, peak - START_LEAD_S), min(end, peak + MOMENT_LONG_S)
         elif kind == "incident" and (e.get("my_reaction") == "contact" or "probable_contact" in (e.get("tags") or [])):
-            start = min(start, filmed.get(e["id"], start))
+            # events.json peut avoir été refait depuis (nouvelles règles) avec d'autres id : le même instant, sinon rien
+            clip = filmed.get(e["id"])
+            if clip and clip["start_s"] <= end and clip["end_s"] >= start:
+                start = min(start, clip["start_s"])
         elif kind != "battle":
             start = max(start, peak - PASS_LEAD_S)
         out[e["id"]] = (start, end)
@@ -410,14 +414,31 @@ def field(course: dict, my_laps: list[dict]) -> dict:
             "won": won}
 
 
+def my_race_end_s(chrono: dict, mine: dict, positions: dict, me: int) -> float | None:
+    """Quand ma course finit : mon arrivée ; après un abandon, le damier, ou avant lui mon dernier instant en piste
+    (ensuite garé à mon stand, ou parti). None quand le replay s'arrête alors que je roule encore."""
+    if mine.get("damier_s") is not None:
+        return mine["damier_s"]
+    t, car = positions.get("t") or [], (positions.get("voitures") or {}).get(str(me)) or {}
+    racing = [tk for tk, d, surface in zip(t, car.get("distance") or [], car.get("surface") or [])
+              if d is not None and surface != IN_PIT_STALL]
+    flag = chrono.get("damier_s")
+    if not racing:
+        return flag
+    if flag is not None:
+        return min(flag, racing[-1])
+    return racing[-1] if racing[-1] < t[-1] else None
+
+
 def my_incidents(result: dict, folder: Path, finish_s: float | None) -> int | None:
     """Mes points d'incident : ceux des résultats d'iRacing ; quand le replay ne les donne pas, le
-    compteur de ma télémétrie à la fin de la course (les deux sont égaux quand on a les deux) ; sinon None, comme avec un enregistrement arrêté en route."""
+    compteur de ma télémétrie à la fin de ma course (les deux sont égaux quand on a les deux) ; sinon None, comme avec
+    un enregistrement arrêté en route. `finish_s` : la fin de ma course (`my_race_end_s`)."""
     if result.get("incidents") is not None:
         return result["incidents"]
     channels = (TELEMETRY.read(folder) or {}).get("channels") or {}
     counted = [(t, n) for t, n in zip(channels.get("t") or [], channels.get("incident_count") or []) if n is not None]
-    if not counted or finish_s is None or counted[-1][0] < finish_s:
+    if not counted or finish_s is None or counted[-1][0] < finish_s - CLOCK_SLACK_S:
         return None
     return counted[-1][1]
 
@@ -457,7 +478,7 @@ def build(folder: Path, root: Path) -> dict:
         "car": (course.get("voiture") or {}).get("nom"),
         "starters": plateau.get("partants"),
         "sof": plateau.get("sof_estime"),
-        "incidents": my_incidents(result, folder, mine.get("damier_s")),
+        "incidents": my_incidents(result, folder, my_race_end_s(chrono, mine, positions, me)),
         "grid": result.get("grille"),
         "finish": result.get("arrivee"),
         "finish_on_track": mine.get("arrivee") if mine.get("damier_s") is not None else None,   # ligne non vue : inconnue

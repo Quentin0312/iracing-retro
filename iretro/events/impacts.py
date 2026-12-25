@@ -5,7 +5,9 @@ un choc latéral qui ne ralentit pas la voiture lui échappe. Le compteur d'iRac
 telemetrie.json.gz (voie `incident_count`), donne ce choc à une demi-seconde près. Une sortie de piste
 vaut 1 point, une perte de contrôle 2, un contact fort avec une voiture 4, et seul le plus grave d'un
 enchaînement compte (docs/connaissances/regles-des-simulateurs.md) : une hausse de 3 (de 1 à 4) ou de 4
-ne peut être qu'un contact. Une hausse de 2 est le plus souvent une perte de contrôle : elle ne dit rien.
+ne peut être qu'un contact. Une hausse de 2 est le plus souvent une perte de contrôle : seule, elle ne dit
+rien. Suivie d'une autre dans le même enchaînement, si : iRacing a compté la perte de contrôle, puis le
+choc fort qui la remplace (de 2 à 4 ; accident du Red Bull Ring, 24/12).
 
 Bibliothèque standard seulement : tourne sous Windows et Linux, sans iRacing.
 """
@@ -22,14 +24,15 @@ from .settings import Settings
 from .verdict import MY_FAULTS
 
 
-def shock_s(channels: dict, counted_s: float, s: Settings) -> float:
+def shock_s(channels: dict, counted_s: float, s: Settings, since_s: float | None = None) -> float:
     """Instant du choc : la plus forte secousse (accélération latérale et en long) dans les
-    shock_lookback_s avant qu'iRacing compte les points. Sans accéléromètre : l'instant du compteur."""
+    shock_lookback_s avant qu'iRacing compte les points (`since_s` : la première des deux hausses, quand il
+    les a comptés en deux fois). Sans accéléromètre : l'instant du compteur."""
     t = channels["t"]
     lat, lon = channels.get("lat_accel_g"), channels.get("long_accel_g")
     if not lat or not lon:
         return counted_s
-    first = max(1, bisect.bisect_left(t, counted_s - s.shock_lookback_s))
+    first = max(1, bisect.bisect_left(t, (counted_s if since_s is None else since_s) - s.shock_lookback_s))
     jolts = [(abs(lat[i] - lat[i - 1]) + abs(lon[i] - lon[i - 1]), t[i])
              for i in range(first, bisect.bisect_right(t, counted_s))
              if None not in (lat[i], lat[i - 1], lon[i], lon[i - 1])]
@@ -37,23 +40,34 @@ def shock_s(channels: dict, counted_s: float, s: Settings) -> float:
 
 
 def contacts(channels: dict | None, s: Settings) -> list[tuple[float, int]]:
-    """Mes contacts forts selon le compteur d'iRacing : (instant du choc, points comptés). Deux hausses à
-    moins d'incident_merge_s l'une de l'autre sont le même accrochage. Une hausse pendant une coupure de
+    """Mes contacts forts selon le compteur d'iRacing : (instant du choc, points comptés). Une hausse d'au moins
+    contact_points, ou deux pertes de contrôle (loss_points) de suite. Deux contacts à moins
+    d'incident_merge_s l'un de l'autre sont le même accrochage. Une hausse pendant une coupure de
     l'enregistrement (deux .ibt) n'a pas d'instant : ignorée."""
     t, count = (channels or {}).get("t"), (channels or {}).get("incident_count")
     if not t or not count:
         return []
     known = [(tk, n) for tk, n in zip(t, count) if n is not None]
+    rises = [(tb, b - a) for (ta, a), (tb, b) in pairwise(known) if b > a and tb - ta <= s.shock_lookback_s]
+    hits: list[tuple[float, float, int]] = []   # première et dernière hausse du choc, points
+    loss_s: float | None = None                 # perte de contrôle qu'aucun choc n'a encore remplacée
+    for at, points in rises:
+        if points >= s.contact_points:
+            hits.append((at, at, points))
+            loss_s = None
+        elif points == s.loss_points and loss_s is not None and at - loss_s <= s.incident_merge_s:
+            hits.append((loss_s, at, 2 * points))
+            loss_s = None
+        elif points == s.loss_points:
+            loss_s = at
     out: list[tuple[float, int]] = []
     last = float("-inf")
-    for (ta, a), (tb, b) in pairwise(known):
-        if b - a < s.contact_points or tb - ta > s.shock_lookback_s:
-            continue
-        if tb - last <= s.incident_merge_s:
-            out[-1] = (out[-1][0], out[-1][1] + b - a)
+    for first, at, points in hits:
+        if first - last <= s.incident_merge_s:
+            out[-1] = (out[-1][0], out[-1][1] + points)
         else:
-            out.append((shock_s(channels, tb, s), b - a))
-        last = tb
+            out.append((shock_s(channels, at, s, since_s=first), points))
+        last = at
     return out
 
 
