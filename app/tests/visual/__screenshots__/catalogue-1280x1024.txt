@@ -355,6 +355,25 @@ m
 km/h
 +0,02 s
 +0,13 s
+Freinage
+Point lent
+Sortie
+Moi
+120
+m
+88
+km/h
+170
+km/h
+Keller
+20
+m
+171
+km/h
+172
+km/h
++0,38 s
++0,03 s
 La semaine
 ·
 TrackMap avec zones de virages et repères, PassageList, VideoDialog, Chart avec valeurs sur les points
