@@ -48,11 +48,6 @@ export function numberOptions(id: NumberSetting, value: number): { id: string; l
   return all.map((choice) => ({ id: String(choice), label: label(choice) }));
 }
 
-export const SOUND_OPTIONS: readonly { id: SettingValues['sound']; label: string }[] = [
-  { id: 'virtual', label: 'seulement dans la vidéo' },
-  { id: 'speakers', label: 'aussi dans les enceintes' },
-];
-
 /** Ce que dit la fenêtre avant de déplacer les données : une phrase. */
 export function moveSentence(check: { target: string; size_gb: number; same_disk: boolean }): string {
   const size = check.size_gb < 1 ? `Moins d’1${NBSP}Go` : formatDisk(check.size_gb);

@@ -416,3 +416,21 @@ def test_bilan_1_x_recalcule(sem):
     assert not semaine.a_jour(racine, CLE)
     semaine.calculer(racine, CLE)
     assert semaine.a_jour(racine, CLE)
+
+
+def test_sortie_de_piste_pendant_une_esquive_sur_la_carte():
+    """Elle se lit dans l'esquive, avec les places qu'elle m'a coûtées ; sans dépassement, elle reste seule."""
+    def ev(n, kind, places, caused_by=None, **more):
+        return {"id": n, "kind": kind, "start_s": 100, "end_s": 110, "peak_s": 105 + int(n[1:]) / 10, "lap": 2,
+                "position_before": places[0], "position_after": places[1], "caused_by": caused_by, **more}
+    dodge = ev("e1", "avoidance", (None, None), my_reaction="reaction")
+    off = ev("e3", "off_track", (9, 12), "e1")
+    passing = ev("e2", "overtake", (10, 9), "e1", counted=False, my_reaction="reaction")
+
+    def week(*events):
+        c = donnees.CourseSemaine(id="r", dossier=None, manifeste={}, analyse=None, circuit=None, evenements={"events": list(events)})
+        return zones_de_depassement([c], set(), [])["liste"], mes_erreurs([c], set(), [])["list"]
+
+    (seen,), (fault,) = week(dodge, passing, off)
+    assert (seen["position_avant"], seen["position_apres"]) == (10, 12) and fault["part_of"] == "r/e1"
+    assert week(dodge, off)[1][0]["part_of"] is None

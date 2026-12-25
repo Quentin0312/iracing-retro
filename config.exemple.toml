@@ -67,13 +67,8 @@
 # (le temps de voir arriver les voitures proches), au lieu de filmer jusqu'à la fin du replay.
 # marge_apres_damier_s = 5
 
-# Son pendant la capture : « virtuel » (iRacing joue sur une sortie audio virtuelle comme
-# VB-CABLE, que personne n'écoute ; l'outil l'enregistre et le remet dans les vidéos) ou
-# « enceintes » (son habituel, entendu pendant la capture). Sans sortie virtuelle installée,
-# « virtuel » se comporte comme « enceintes ».
-# son = 'virtuel'
-
-# Sortie virtuelle à utiliser (morceau de son nom). Défaut : CABLE Input (VB-CABLE).
+# Sortie audio virtuelle où iRacing joue pendant la capture, que personne n'écoute ; l'outil
+# l'enregistre et la remet dans les vidéos (morceau de son nom). Défaut : CABLE Input (VB-CABLE).
 # Variable : IRETRO_SORTIE_SON.
 # sortie_son = 'CABLE Input'
 

@@ -28,7 +28,7 @@ from .formats.events import shown_events
 from .trace import Standing, waiting_in_pits
 from .values import rounded
 
-VERSION = "3.3"
+VERSION = "3.4"
 HIGHLIGHT_JOIN_S = 2.0  # deux moments forts plus proches que cela s'enchaînent sans coupe
 TIMELINE_STEP_S = 1.0   # un échantillon par seconde ; l'appli interpole entre deux
 STEADY_S = 3.0          # une place tenue moins longtemps que cela ne se montre pas
@@ -46,7 +46,7 @@ def timeline(positions: dict, me: int, start_s: float, end_s: float, laps: int |
     t = positions.get("t") or []
     cars = {int(k): v.get("distance") or [] for k, v in (positions.get("voitures") or {}).items()}
     out = {"start_s": rounded(start_s, 2), "step_s": step_s, "position": [], "lap": [],
-           "ahead": [], "gap_ahead_s": [], "behind": [], "gap_behind_s": [],
+           "ahead": [], "ahead_position": [], "gap_ahead_s": [], "behind": [], "behind_position": [], "gap_behind_s": [],
            "cars": {str(c): [] for c in cars}}
     if not t or me not in cars:
         return out
@@ -67,17 +67,22 @@ def timeline(positions: dict, me: int, start_s: float, end_s: float, laps: int |
             out["cars"][str(c)].append(None if v is None else round(v % 1.0, 4))
         position = standing.position(me, k)
         if position is None:
-            for key in ("position", "lap", "ahead", "gap_ahead_s", "behind", "gap_behind_s"):
+            for key in ("position", "lap", "ahead", "ahead_position", "gap_ahead_s", "behind", "behind_position", "gap_behind_s"):
                 out[key].append(None)
             continue
         lap = standing.lap(me, k)
         out["lap"].append(min(lap, laps) if laps else lap)
         ahead, behind = on_road = standing.neighbours(me, k)
+        # pas toujours ma place ± 1 : une voiture qui a quitté la course garde la sienne sans être ma voisine
+        places = [None if c is None else standing.position(c, k) for c in on_road]
         if slot is not None and green_s is not None and ts <= green_s:
             position, ahead, behind = slot, on_grid.get(slot - 1), on_grid.get(slot + 1)
+            places = [None if ahead is None else slot - 1, None if behind is None else slot + 1]
         out["position"].append(position)
         out["ahead"].append(ahead)
         out["behind"].append(behind)
+        out["ahead_position"].append(places[0])
+        out["behind_position"].append(places[1])
         # Un écart n'a de sens qu'avec la voiture qui me précède ou me suit vraiment sur la piste.
         out["gap_ahead_s"].append(rounded(standing_gap_s(standing, reach[ahead], ahead, me, k, ref_lap_s), 2)
                                   if ahead is not None and ahead == on_road[0] else None)
@@ -90,7 +95,7 @@ def steady(timeline: dict) -> dict:
     """Sans les places tenues moins de `STEADY_S`, que deux voitures collées s'échangent d'une image à
     l'autre : mes voisins et leurs écarts attendent avec ma place, pour que tout ce qui montre le
     classement (la courbe, le tableau autour de moi, la carte) dise la même chose au même instant."""
-    kept = ("position", "ahead", "gap_ahead_s", "behind", "gap_behind_s")
+    kept = ("position", "ahead", "ahead_position", "gap_ahead_s", "behind", "behind_position", "gap_behind_s")
     raw, out = timeline["position"], {**timeline, **{k: list(timeline[k]) for k in kept}}
     shown = None   # le dernier instant dont la place se montre
     start = 0
@@ -217,6 +222,12 @@ def clips(events: dict | None) -> dict[str, tuple[float, float]]:
         elif kind != "battle":
             start = max(start, peak - PASS_LEAD_S)
         out[e["id"]] = (start, end)
+    shown = shown_events(events)
+    dodges = {e["id"] for e in shown if e.get("kind") in ("avoidance", "overtake")}
+    for e in shown:   # ma sortie de piste en évitant un incident se voit avec lui
+        whole = out.get(e["part_of"])
+        if e["id"] in out and whole and e["part_of"] in dodges and e.get("kind") in ("off_track", "mistake"):
+            out[e["part_of"]] = (min(whole[0], out[e["id"]][0]), max(whole[1], out[e["id"]][1]))
     return out
 
 

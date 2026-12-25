@@ -124,10 +124,12 @@ def test_une_place_tenue_moins_de_trois_secondes_ne_se_montre_pas():
     """Ma place, mes voisins et leurs écarts attendent ensemble : tout l'écran dit la même place."""
     tl = {"step_s": 1.0, "position": [3, 3, 2, 3, 4, 4, 4, None, 5], "ahead": [1, 1, 7, 1, 8, 8, 8, None, 9],
           "gap_ahead_s": [.1, .2, .9, .3, .4, .4, .4, None, .5], "behind": [2, 2, 1, 2, 1, 1, 1, None, 1],
-          "gap_behind_s": [.6, .7, .9, .6, .5, .5, .5, None, .5], "lap": [1] * 9}
+          "gap_behind_s": [.6, .7, .9, .6, .5, .5, .5, None, .5], "lap": [1] * 9,
+          "ahead_position": [2, 2, 1, 2, 3, 3, 3, None, 4], "behind_position": [4, 4, 3, 4, 5, 5, 5, None, 6]}
     out = race_view.steady(tl)
     assert out["position"] == [3, 3, 3, 3, 4, 4, 4, None, 5]
     assert (out["ahead"][2], out["gap_ahead_s"][2], out["behind"][2], out["gap_behind_s"][2]) == (1, .2, 2, .7)
+    assert (out["ahead_position"][2], out["behind_position"][2]) == (2, 4)
     assert out["ahead"][3:] == tl["ahead"][3:] and tl["position"][2] == 2
 
 
@@ -340,6 +342,16 @@ def test_l_action_arrive_vite_dans_la_video(view):
 
 def test_sans_evenement_pas_de_moment_fort():
     assert race_view.highlights(None) == []
+
+
+def test_seule_une_sortie_en_evitant_allonge_l_extrait_de_sa_cause():
+    def ev(n, kind, start, caused_by=None):
+        return {"id": n, "kind": kind, "start_s": start, "end_s": start + 8, "peak_s": start + 4, "caused_by": caused_by,
+                "counted": False, "my_reaction": "reaction", "tags": [], "details": {}}
+    def end(kind, start):
+        return race_view.clips({"events": [ev("e1", kind, 100), ev("e2", "off_track", start, "e1")]})["e1"][1]
+    assert end("overtake", 103) == 111
+    assert end("incident", 200) == 108      # une faute bien après mon choc : rien à voir entre les deux
 
 
 def test_la_vue_me_compare_a_un_pilote_plus_rapide(view):
