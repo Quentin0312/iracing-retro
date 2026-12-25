@@ -167,6 +167,10 @@ export interface RaceViewDoc {
      */
     ahead: (number | null)[];
     /**
+     * Place de la voiture devant ; pas toujours la mienne moins un : une voiture qui a quitté la course garde sa place jusqu'à ce qu'on la dépasse (absent avant 3.4)
+     */
+    ahead_position?: (number | null)[];
+    /**
      * écart au chrono avec elle, positif
      */
     gap_ahead_s: (number | null)[];
@@ -174,6 +178,10 @@ export interface RaceViewDoc {
      * car_idx de la voiture juste derrière
      */
     behind: (number | null)[];
+    /**
+     * Place de la voiture derrière ; pas toujours la mienne plus un : une voiture qui a quitté la course garde sa place jusqu'à ce qu'on la dépasse (absent avant 3.4)
+     */
+    behind_position?: (number | null)[];
     /**
      * écart au chrono avec elle, positif
      */
@@ -366,7 +374,7 @@ export interface RaceViewDoc {
          */
         braking_known: boolean;
         /**
-         * mes gestes habituels, d'après ma télémétrie, en mètres avant le point le plus lent (négatif : après) ; null sans télémétrie ou sans vrai freinage (3.4)
+         * mes gestes habituels, d'après ma télémétrie, en mètres avant le point le plus lent (négatif : après) ; null sans télémétrie ou sans vrai freinage (3.5)
          */
         phases: {
           /**
@@ -417,7 +425,7 @@ export interface RaceViewDoc {
         braking_known: boolean;
       };
       /**
-       * nos vitesses habituelles au même endroit de la piste (médiane des passages propres) ; null sans positions (3.4)
+       * nos vitesses habituelles au même endroit de la piste (médiane des passages propres) ; null sans positions (3.5)
        */
       speed: {
         /**
