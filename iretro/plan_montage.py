@@ -59,7 +59,8 @@ def overlay_data(samples: list[dict]) -> list[dict]:
     for e in samples:
         d = {"t": e["t"], "position": e.get("position"), "tour": e.get("lap"),
              "ecart_devant_s": e.get("gap_ahead_s"), "devant": e.get("ahead"),
-             "ecart_derriere_s": e.get("gap_behind_s"), "derriere": e.get("behind")}
+             "ecart_derriere_s": e.get("gap_behind_s"), "derriere": e.get("behind"),
+             "place_devant": e.get("ahead_position"), "place_derriere": e.get("behind_position")}
         res.append({k: v for k, v in d.items() if v is not None})
     return res
 

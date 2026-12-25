@@ -139,7 +139,7 @@ def test_replay_de_spectateur_a_son_code_et_n_ouvre_pas_iracing_deux_fois(tmp_pa
     monkeypatch.setattr(launch_replay, "process_running", lambda exe: False)
     monkeypatch.setattr(launch_replay, "open_replay", lambda *a, **k: ouvertures.append(1) or object())
     monkeypatch.setattr(ecran_capture, "preparer", lambda *a, **k: False)
-    monkeypatch.setattr("iretro.son_capture.restaurer", lambda **k: None)
+    monkeypatch.setattr("iretro.son_capture.preparer", lambda *a, **k: None)
     monkeypatch.setattr(scan_replay, "scan", lambda ir, out, say: out.write_bytes(b"x"))
     monkeypatch.setattr(trace, "load", spectateur)
     monkeypatch.setattr(course_entiere, "filmer", lambda *a, **k: pytest.fail("rien à filmer"))
@@ -148,6 +148,6 @@ def test_replay_de_spectateur_a_son_code_et_n_ouvre_pas_iracing_deux_fois(tmp_pa
     monkeypatch.setattr(fenetres_ui, "remettre_appli", lambda **k: None)
     for _ in range(2):
         with pytest.raises(SystemExit) as fin:
-            retro.lancer(["r.rpy", "--course", "r", "--son", "enceintes", "--reprendre"])
+            retro.lancer(["r.rpy", "--course", "r", "--reprendre"])
         assert fin.value.code == retro.CODE_SPECTATEUR
     assert len(ouvertures) == len(fermetures) == 1

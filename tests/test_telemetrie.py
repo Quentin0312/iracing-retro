@@ -83,6 +83,18 @@ def test_yaml_sans_pyyaml():
 
 # ---------------------------------------------------------------- rattachement
 
+def test_nom_accentue_ou_abime_dans_l_en_tete(synth, tmp_path):
+    """Ni un accent ni un caractère de contrôle dans un nom de pilote ne font perdre la voiture (PyYAML refuse les seconds)."""
+    pytest.importorskip("yaml")
+    voies, yaml = _voies_modifiees(synth)
+    assert "Moi le pilote" in yaml
+    for name in ("Moi l’accentué", "Moi\x96 le\x07 pilote"):
+        chemin = synthetique.ecrire_ibt(tmp_path / "accent.ibt", voies, yaml.replace("Moi le pilote", name))
+        with ibt.Ibt(chemin) as f:
+            driver = f.session["DriverInfo"]["Drivers"][0]
+        assert driver["CarScreenName"] == "Voiture synthétique" and driver["UserName"].startswith(("Moi", "@Moi"))
+
+
 def test_rattachement(synth, tmp_path):
     _, r, _, _ = synth
     m = json.loads((r["dossier"] / "course.json").read_text(encoding="utf-8"))

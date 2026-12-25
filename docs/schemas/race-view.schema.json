@@ -472,6 +472,16 @@
           },
           "description": "car_idx de la voiture juste devant (au classement)"
         },
+        "ahead_position": {
+          "type": "array",
+          "items": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "description": "Place de la voiture devant ; pas toujours la mienne moins un : une voiture qui a quitté la course garde sa place jusqu'à ce qu'on la dépasse (absent avant 3.4)"
+        },
         "gap_ahead_s": {
           "type": "array",
           "items": {
@@ -491,6 +501,16 @@
             ]
           },
           "description": "car_idx de la voiture juste derrière"
+        },
+        "behind_position": {
+          "type": "array",
+          "items": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "description": "Place de la voiture derrière ; pas toujours la mienne plus un : une voiture qui a quitté la course garde sa place jusqu'à ce qu'on la dépasse (absent avant 3.4)"
         },
         "gap_behind_s": {
           "type": "array",
@@ -777,6 +797,16 @@
                 "number",
                 "null"
               ]
+            },
+            "sky": {
+              "enum": [
+                "clear",
+                "partly_cloudy",
+                "mostly_cloudy",
+                "overcast",
+                null
+              ],
+              "description": "ciel qu'il a fait le plus longtemps pendant la course (absent avant 3.6)"
             }
           },
           "required": [
@@ -983,13 +1013,74 @@
                       "braking_known": {
                         "type": "boolean",
                         "description": "les freinages ont pu être mesurés ; false : brake_m est inconnu (circuit de plus de 10 km, positions absentes)"
+                      },
+                      "phases": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "description": "mes gestes habituels, d'après ma télémétrie, en mètres avant le point le plus lent (négatif : après) ; null sans télémétrie ou sans vrai freinage (3.5)",
+                        "properties": {
+                          "brake_m": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "je commence à freiner, d'après ma pédale ; le brake_m comparé à l'autre pilote vient des positions et se voit quelques mètres plus tard"
+                          },
+                          "turn_in_m": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "je tourne en gardant du frein (trail braking) ; null si ce n'est pas mon habitude ici"
+                          },
+                          "release_m": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "je lâche le frein"
+                          },
+                          "throttle_m": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "je reprends l'accélérateur"
+                          },
+                          "first_drop_m": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "je relâche l'accélérateur une première fois pendant la reprise ; null si ce n'est pas mon habitude"
+                          },
+                          "full_throttle_m": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "je suis à pleine charge, sans plus relâcher"
+                          }
+                        },
+                        "required": [
+                          "brake_m",
+                          "turn_in_m",
+                          "release_m",
+                          "throttle_m",
+                          "first_drop_m",
+                          "full_throttle_m"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
                       "brake_m",
                       "min_speed_kmh",
                       "exit_speed_kmh",
-                      "braking_known"
+                      "braking_known",
+                      "phases"
                     ],
                     "additionalProperties": false
                   },
@@ -1030,6 +1121,48 @@
                       "braking_known"
                     ],
                     "additionalProperties": false
+                  },
+                  "speed": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "description": "nos vitesses habituelles au même endroit de la piste (médiane des passages propres) ; null sans positions (3.5)",
+                    "properties": {
+                      "from_m": {
+                        "type": "number",
+                        "description": "premier point, en mètres après le point le plus lent (négatif : avant)"
+                      },
+                      "step_m": {
+                        "type": "number",
+                        "description": "mètres entre deux points"
+                      },
+                      "my_kmh": {
+                        "type": "array",
+                        "items": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "ref_kmh": {
+                        "type": "array",
+                        "items": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "from_m",
+                      "step_m",
+                      "my_kmh",
+                      "ref_kmh"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -1042,7 +1175,8 @@
                   "entry_loss_s",
                   "exit_loss_s",
                   "me",
-                  "ref"
+                  "ref",
+                  "speed"
                 ],
                 "additionalProperties": false
               }

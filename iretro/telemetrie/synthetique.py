@@ -79,7 +79,7 @@ def ecrire_ibt(chemin: Path, voies: list[tuple[str, int, str, list]], yaml: str,
         descs.append((nom, typ, unite, val, nb, pos))
         pos += nb * struct.calcsize(TYPES[typ])
     taille = pos + (-pos % 4)
-    yaml_b = yaml.encode("latin-1", errors="replace") + b"\0"
+    yaml_b = yaml.encode("utf-8") + b"\0"
     pos_voies = TAILLE_ENTETE + SOUS_ENTETE.size
     pos_yaml = pos_voies + len(descs) * VOIE.size
     pos_donnees = pos_yaml + len(yaml_b)

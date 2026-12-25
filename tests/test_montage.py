@@ -78,6 +78,11 @@ class TestOverlay(unittest.TestCase):
         self.assertEqual([t for *_, t in lignes(montage.generer_ass(m, 102.0, 112.0, None), couche=2)],
                          ["P1", "Moi", "P2", "B", "1,00"])
 
+    def test_vraie_place_apres_un_abandon(self):
+        m = moment(donnees=[{"t": 102.0, "position": 5, "devant": "A", "place_devant": 3, "derriere": "B"}])
+        self.assertEqual([t for *_, t in lignes(montage.generer_ass(m, 102.0, 112.0, None), couche=2)],
+                         ["P3", "A", "P5", "Moi", "P6", "B"])
+
     def test_nom_trop_long_coupe(self):
         m = moment(donnees=[{"t": 102.0, "position": 2, "devant": "Maximiliano Fernandez de la Torre"}])
         self.assertIn("Maximiliano Fernandez…", [t for *_, t in lignes(montage.generer_ass(m, 102.0, 112.0, 5))])

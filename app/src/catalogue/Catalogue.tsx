@@ -32,6 +32,7 @@ import {
   PeriodSelect,
   PlacesText,
   PositionChange,
+  PlaceGapChart,
   PositionChart,
   ProgressBar,
   RaceCard,
@@ -289,7 +290,12 @@ export function Catalogue() {
             1x
           </Fact>
         </Facts>
-        <Weather weather={{ air_c: 18.6, track_c: 20.1, wind_kmh: 18, wind_from_deg: 303.7, rain_pct: 12 }} />
+        <Weather weather={{ air_c: 18.6, track_c: 20.1, wind_kmh: 18, wind_from_deg: 303.7, rain_pct: 12, sky: 'mostly_cloudy' }} />
+        <Inline>
+          {(['clear', 'partly_cloudy', 'mostly_cloudy', 'overcast'] as const).map((sky) => (
+            <Weather key={sky} weather={{ air_c: null, track_c: null, wind_kmh: null, wind_from_deg: null, rain_pct: null, sky }} />
+          ))}
+        </Inline>
         <VideoPlayer
           label="Vidéo de la course"
           segments={raceVideo}
@@ -302,6 +308,17 @@ export function Catalogue() {
         <Grid columns={2}>
           <Card title="Ma position, tour par tour" level={3}>
             <PositionChart title="Ma position, tour par tour" points={positions} currentLap={7} />
+          </Card>
+          <Card title="Ma place, course par course" level={3}>
+            <PlaceGapChart
+              title="Ma place, course par course"
+              races={[
+                { x: 1, finish: 8, pace: 17 },
+                { x: 2, finish: 5, pace: 5 },
+                { x: 3, finish: 14, pace: 4 },
+                { x: 4, finish: 12, pace: null },
+              ]}
+            />
           </Card>
           <Card
             title="Chronos et places"
@@ -424,26 +441,29 @@ export function Catalogue() {
               <CornerDuel
                 corner={{
                   start_pct: 0.45, apex_pct: 0.55, end_pct: 0.7, loss_s: 0.26, entry_loss_s: 0.33, exit_loss_s: -0.07,
-                  me: { brake_m: 134, min_speed_kmh: 95, exit_speed_kmh: 161, braking_known: true }, ref: { brake_m: 123, min_speed_kmh: 87, exit_speed_kmh: 161, braking_known: true },
+                  me: { brake_m: 134, min_speed_kmh: 95, exit_speed_kmh: 161, braking_known: true, phases: { brake_m: 139, turn_in_m: 62, release_m: 34, throttle_m: 20, first_drop_m: -8, full_throttle_m: -46 } },
+                  ref: { brake_m: 123, min_speed_kmh: 87, exit_speed_kmh: 161, braking_known: true },
+                  speed: { from_m: -160, step_m: 20, my_kmh: [186, 187, 176, 157, 139, 123, 110, 100, 95, 97, 103, 111, 119, 126], ref_kmh: [187, 188, 184, 168, 148, 129, 112, 97, 87, 91, 99, 109, 118, 126] },
                 }}
                 name="Keller"
                 trackM={4000}
                 now={0.4}
               />
-              {/* Sans vrai freinage, et une vitesse inconnue. */}
+              {/* Course analysée par une ancienne version : ni courbes ni gestes. Sans vrai freinage, et une vitesse inconnue. */}
               <CornerDuel
                 corner={{
                   start_pct: 0.7, apex_pct: 0.85, end_pct: 1, loss_s: 0.15, entry_loss_s: 0.02, exit_loss_s: 0.13,
-                  me: { brake_m: null, min_speed_kmh: 168, exit_speed_kmh: 190, braking_known: true }, ref: { brake_m: 62, min_speed_kmh: 171, exit_speed_kmh: null, braking_known: true },
+                  me: { brake_m: null, min_speed_kmh: 168, exit_speed_kmh: 190, braking_known: true, phases: null }, ref: { brake_m: 62, min_speed_kmh: 171, exit_speed_kmh: null, braking_known: true }, speed: null,
                 }}
                 name="Keller"
                 trackM={4000}
               />
-              {/* L'un freine bien plus tard que l'autre. */}
+              {/* Sans télémétrie : les courbes, pas mes gestes. L'un freine bien plus tard que l'autre. */}
               <CornerDuel
                 corner={{
                   start_pct: 0.2, apex_pct: 0.3, end_pct: 0.45, loss_s: 0.41, entry_loss_s: 0.38, exit_loss_s: 0.03,
-                  me: { brake_m: 120, min_speed_kmh: 88, exit_speed_kmh: 170, braking_known: true }, ref: { brake_m: 20, min_speed_kmh: 171, exit_speed_kmh: 172, braking_known: true },
+                  me: { brake_m: 120, min_speed_kmh: 88, exit_speed_kmh: 170, braking_known: true, phases: null }, ref: { brake_m: 20, min_speed_kmh: 131, exit_speed_kmh: 172, braking_known: true },
+                  speed: { from_m: -140, step_m: 20, my_kmh: [168, 169, 156, 134, 113, 97, 89, 88, 96, 108, 119, 129], ref_kmh: [169, 171, 172, 173, 173, 172, 166, 131, 133, 139, 146, 152] },
                 }}
                 name="Keller"
                 trackM={4000}

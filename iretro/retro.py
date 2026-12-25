@@ -36,9 +36,8 @@ finale), pour relancer une course qui a échoué.
 --ecran principal : ne pas utiliser l'écran virtuel (par défaut, s'il existe un
 écran virtuel 16/9, iRacing s'y ouvre en fond et la capture sort en 16/9 :
 voir iretro.ecran_capture).
---son enceintes : laisser iRacing jouer dans les enceintes (par défaut, s'il existe
-une sortie audio virtuelle comme VB-CABLE, iRacing y joue le temps du traitement,
-elle est enregistrée et remise dans la vidéo : voir iretro.son_capture).
+Son : iRacing joue sur la sortie audio virtuelle (VB-CABLE) le temps du traitement, elle est
+enregistrée et remise dans la vidéo : voir iretro.son_capture.
 """
 from __future__ import annotations
 
@@ -112,8 +111,6 @@ def main(argv=None):
     p.add_argument("--garder-iracing", action="store_true", help="ne pas refermer iRacing à la fin")
     p.add_argument("--ecran", choices=["auto", "principal"], default="auto",
                    help="auto : écran virtuel 16/9 s'il existe ; principal : réglages d'iRacing inchangés")
-    p.add_argument("--son", choices=["virtuel", "enceintes"], default=config().capture.son,
-                   help="virtuel : iRacing joue sur une sortie virtuelle non écoutée, enregistrée")
     a = p.parse_args(argv)
     lower_priority()
 
@@ -161,13 +158,8 @@ def main(argv=None):
                 except EcranVirtuelAbsent as e:
                     log(str(e))
                     raise SystemExit(CODE_SANS_ECRAN) from e
-            if ir is None and a.son == "virtuel":
                 from .son_capture import preparer as preparer_son
                 sortie_son = preparer_son(process_running(SIM_EXE), say=log)
-            elif ir is None:
-                from .son_capture import restaurer as restaurer_son
-                restaurer_son(say=log)  # reste d'un traitement interrompu
-            if ir is None:
                 # Écran virtuel en service : l'application iRacing y est tenue aussi.
                 from .ecran_capture import choisir_ecran, lister_ecrans
                 ecran_ui = choisir_ecran(lister_ecrans()) if ini_modifies and a.ecran != "principal" else None

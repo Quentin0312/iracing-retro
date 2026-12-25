@@ -8,14 +8,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import semaine, weather
+from . import pace, semaine, weather
 from .corner_names import corner_name
 from .formats import CIRCUIT
 from .season import season_week
 from .semaine.donnees import lire_course, summaries_by_week
 
 FORMAT = "iretro.week-view"
-VERSION = "1.2"
+VERSION = "1.3"
 LIST_FORMAT = "iretro.week-list"
 
 
@@ -38,13 +38,14 @@ def _map(root: Path, doc: dict) -> dict | None:
     return {"points": circuit["points"]} if circuit and circuit.get("points") else None
 
 
-def _weather(root: Path, doc: dict) -> dict:
-    """La météo de chaque course de la semaine, par identifiant de course."""
-    out = {}
+def _by_race(root: Path, doc: dict) -> dict:
+    """La météo et mes places (au rythme, à l'arrivée) de chaque course de la semaine, par identifiant de course."""
+    conditions, places = {}, {}
     for race in (doc.get("evolution") or {}).get("courses") or []:
         course = lire_course(Path(root) / "courses" / race["course"])
-        out[race["course"]] = weather.of_course(course.manifeste) if course else None
-    return out
+        conditions[race["course"]] = weather.of_course(course.manifeste) if course else None
+        places[race["course"]] = pace.places(course.manifeste) if course else None
+    return {"weather": conditions, "places": places}
 
 
 def build(root: Path, key: str) -> dict | None:
@@ -56,7 +57,7 @@ def build(root: Path, key: str) -> dict | None:
     for corner in (doc.get("carte") or {}).get("virages") or []:
         corner["nom"] = corner_name(circuit_id, corner)
     return {"format": FORMAT, "version": VERSION, "key": key, "week": doc, "map": _map(Path(root), doc),
-            "weather": _weather(Path(root), doc)}
+            **_by_race(Path(root), doc)}
 
 
 def listing(root: Path) -> dict:

@@ -122,8 +122,8 @@ export function racePlaceAt(race: RaceViewDoc, t: number): { me: number | null; 
   const started = race.race.start_s == null || t >= race.race.start_s;
   return {
     me,
-    ahead: me !== null && me > 1 ? car(state?.ahead, me - 1, state?.gapAhead) : null,
-    behind: me !== null ? car(state?.behind, me + 1, state?.gapBehind) : null,
+    ahead: me !== null && me > 1 ? car(state?.ahead, state?.aheadPosition ?? me - 1, state?.gapAhead) : null,
+    behind: me !== null ? car(state?.behind, state?.behindPosition ?? me + 1, state?.gapBehind) : null,
     lap: started && state?.lap != null ? Math.min(state.lap, race.laps.at(-1)?.n ?? state.lap) : null,
   };
 }

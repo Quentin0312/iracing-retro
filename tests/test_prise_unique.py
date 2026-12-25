@@ -121,6 +121,13 @@ def test_plan_resolu_et_camera_a():
     assert ce.plan_resolu(None, groupes, "chase") == []
 
 
+def test_chopper_filmee_seulement_si_le_plan_la_demande_pour_un_choc_en_chaine():
+    groupes = {"chase": 3, "far chase": 4, "chopper": 9}
+    plan = [{"from_s": 0, "to_s": 10, "role": "chase", "group": "Chopper"}, {"from_s": 10, "to_s": 20, "role": "above", "group": "Chopper"}]
+    assert ce.plan_resolu(plan, groupes, "chase") == [(0.0, 10.0, "chase"), (10.0, 20.0, "chopper")]
+    assert ce.choisir_camera("Chopper", groupes) == "chase"      # jamais la caméra par défaut
+
+
 def test_morceaux_dates_bout_a_bout():
     segs = [{"fichier": "a", "debut_s": 3.0, "fin_s": None}, {"fichier": "b", "debut_s": None, "fin_s": None},
             {"fichier": "c", "debut_s": None, "fin_s": 900.0}]
