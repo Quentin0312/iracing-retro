@@ -115,9 +115,9 @@ En attendant, chaque besoin a un seul endroit :
 | Ma place au rythme (tour médian face à ma classe) et à l'arrivée, course par course | `pace.py` (`places`), servi dans La semaine |
 | Analyse de performance, bilan de la semaine | `perf/`, `semaine/` |
 | Vrais noms des virages (par circuit et tracé ; « Vn » quand un nom manque) | `corner_names.py` (`name_at`), données `data/corner_names.json` |
-| Moi face à un pilote de ma course environ 1 s plus rapide (choix de la référence, écart mètre par mètre, entrée et sortie de chaque virage, freinage et vitesses des deux) | `reference.py` → `reference_gap.json` |
+| Moi face à un pilote de ma course environ 1 s plus rapide (choix de la référence, écart mètre par mètre, entrée et sortie de chaque virage, freinage et courbe de vitesse des deux) | `reference.py` → `reference_gap.json` |
 | Vitesse et début de freinage de n'importe quelle voiture à partir de ses positions ; instants recalés sur les images du replay (`frame_clock`) | `perf/driving.py` |
-| Télémétrie de ma voiture (.ibt) : lecture, rattachement à la course, pilotage par virage | `telemetrie/` (`ibt.py` seul lecteur du format .ibt) |
+| Télémétrie de ma voiture (.ibt) : lecture, rattachement à la course, pilotage par virage, mes gestes habituels dans chaque virage (`usual.py`) | `telemetrie/` (`ibt.py` seul lecteur du format .ibt) |
 | Mes techniques de pilotage : pédales, équilibre, repères mesurés de chaque voiture (jamais de réglage par voiture), budget d'adhérence | `telemetrie/` : `techniques.py`, `balance.py`, `car.py` (`references.py` pour une course trop courte), `grip.py`. Changer un seuil de l'équilibre : nouvel examen sur des voitures simulées jamais vues (`python -m tests.examen_techniques`), règles dans `docs/connaissances-appliquees.md` |
 | Chaîne complète, lot du soir, tâche planifiée | `retro.py`, `lot/` (`python -m iretro.lot` ; `race.py` une course, `steps.py` ses étapes, `process.py` chien de garde et arrêt, `recovery.py` remise en ordre après un arrêt net), `planification.py` |
 | État du lot, verrou, demande d'arrêt, choix des courses à analyser (interface publique du lot : le serveur n'importe jamais `lot`) | `batch_state.py` (`load_state`, `read_lock`, `select`, `runs` : quels lots ont tourné ; `identify` : quel replay est quelle course, iRacing réutilise ses noms), formats `BATCH_STATE`, `REPLAY_ARCHIVE` |

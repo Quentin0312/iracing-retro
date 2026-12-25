@@ -36,7 +36,8 @@ def _locks(s: Signals, drift: list[float]) -> list[dict]:
 
     for a, b in s.spans(lambda i: braking[i] and any(slip(w, i) >= c.lock_slip for w in wheels), c.lock_min_s, 0.05):
         worst = {name: max(slip(name, i) for i in range(a, b + 1)) for name in wheels}
-        full = max(worst.values()) >= c.lock_full
+        # bloquée ou non : sa vraie vitesse, sans en retirer le retard normal
+        full = max(worst[name] + normal[name] for name in wheels) >= c.lock_full
         out.append(moment("wheel_lock" if full else "partial_wheel_lock", a, b, {
             "wheels": [name for name in wheels if worst[name] >= c.lock_slip],
             "max_slip_pct": rounded(-100 * max(worst.values()), 1)}))
@@ -80,7 +81,7 @@ def balance(s: Signals, brakes: list[dict]) -> list[dict]:
 
     def rear_needs(i):
         """Dérive que l'arrière doit prendre pour tenir la force du moment (courbe de son pneu, car.py)."""
-        load = max(0.3, s.load[i] + s.car["aero_per_ms2"] * s.vx[i] ** 2)
+        load = max(0.3, s.load[i] + s.car["rear"]["aero_per_ms2"] * s.vx[i] ** 2)
         return s.car["rear"]["full_deg"] * (1 - (1 - min(1.0, abs(s.lat[i]) / (s.car["rear"]["grip_g"] * load))) ** (1 / 3))
 
     def needed(i):

@@ -23,7 +23,7 @@
         "string",
         "integer"
       ],
-      "description": "« majeur.mineur » ; version courante 1.3, toute 1.x se lit"
+      "description": "« majeur.mineur » ; version courante 1.4, toute 1.x se lit"
     },
     "race": {
       "type": "string"
@@ -538,6 +538,46 @@
           "items": {
             "type": [
               "integer",
+              "null"
+            ]
+          }
+        },
+        "lf_height_mm": {
+          "type": "array",
+          "description": "LFrideHeight du .ibt (depuis 1.4)",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "rf_height_mm": {
+          "type": "array",
+          "description": "RFrideHeight du .ibt (depuis 1.4)",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "lr_height_mm": {
+          "type": "array",
+          "description": "LRrideHeight du .ibt (depuis 1.4)",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "rr_height_mm": {
+          "type": "array",
+          "description": "RRrideHeight du .ibt (depuis 1.4)",
+          "items": {
+            "type": [
+              "number",
               "null"
             ]
           }

@@ -34,6 +34,7 @@ from ..values import rounded
 from . import extraction, grip, pilotage, references, techniques
 from .comparaison import comparer as comparer_passages
 from .signals import Signals
+from .usual import usual
 
 FORMAT, VERSION, FICHIER = DRIVING.name, DRIVING.version, DRIVING.filename
 
@@ -112,14 +113,13 @@ def _mediane(passes: list[dict], f) -> float | None:
 
 
 def _voiture(s: Signals, telem: dict, racine: Path | None) -> dict:
-    """Les repères de la voiture, donnés aussi à `s`. Course trop courte pour les mesurer : ceux de mes autres courses avec elle."""
-    voiture = {"vehicle": telem.get("vehicle") or {}, "source": "race", "races": [], "bent_deg": rounded(s.bent_deg, 2)}
-    if not s.car:
-        # sans les voies de l'équilibre (bent_deg absent), des repères ne serviraient à rien
-        autres = references.from_other_races(racine, voiture["vehicle"], telem.get("race")) if racine and s.bent_deg is not None else None
-        repris, voiture["races"] = autres or (None, [])
-        voiture["source"] = "other races" if repris else None
-        s.use_car(repris)
+    """Les repères de la voiture, donnés aussi à `s` : ceux de la course, complétés par mes autres courses avec elle."""
+    voiture = {"vehicle": telem.get("vehicle") or {}, "source": "race" if s.car else None, "races": [], "bent_deg": rounded(s.bent_deg, 2)}
+    # sans les voies de l'équilibre (bent_deg absent), des repères ne serviraient à rien
+    if racine and s.bent_deg is not None:
+        reperes, voiture["source"], voiture["races"] = references.complete(racine, voiture["vehicle"], telem.get("race"), s.car)
+        if voiture["races"]:
+            s.use_car(reperes)
     return {**voiture, "measured": s.car}
 
 
@@ -160,6 +160,10 @@ def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: 
             apex = a.get("min_speed_m") or (vir.get("apex_pct") or 0) * longueur or None
             e.update(best=a["id"], worst=b["id"], comparison=comparer_passages(a, b, ta, tb, apex))
         resume.append(e)
+    gestes = techniques.detect(s, longueur, tours, virages)
+    habitudes = usual(gestes, ps, virages, ch, longueur)
+    for e in resume:
+        e["usual"] = habitudes[e["corner"]]
     return {
         "format": DRIVING.name, "version": DRIVING.version, "race": telem.get("race"),
         "computed": {"at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "tool": version_outil(),
@@ -175,7 +179,7 @@ def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: 
         "passes": ps,
         "grip": adherence,
         "car": voiture,
-        "techniques": techniques.detect(s, longueur, tours, virages),
+        "techniques": gestes,
     }
 
 
@@ -258,15 +262,15 @@ def charger(dossier: Path) -> dict | None:
 
 def a_jour(dossier: Path, racine: Path | None = None) -> bool:
     """pilotage.json existe, à la version courante au moins, et est plus récent que tout ce dont il est tiré. Une course
-    trop courte pour mesurer la voiture est aussi à refaire quand mes autres courses ont de nouveaux repères à lui prêter."""
+    qui n'a pas pu mesurer toute la voiture est aussi à refaire quand mes autres courses ont de nouveaux repères à lui prêter."""
     if not DRIVING.up_to_date(dossier, [f.path(dossier) for f in (COURSE, extraction.TELEMETRY, ANALYSE)]):
         return False
     doc = DRIVING.read(dossier)
     voiture = doc.get("car") or {}
-    if voiture.get("source") == "race" or voiture.get("bent_deg") is None:
+    if voiture.get("bent_deg") is None:
         return True
-    autres = references.from_other_races(racine or _racine_de(dossier), voiture["vehicle"], doc.get("race"))
-    return set(autres[1] if autres else []) == set(voiture["races"])
+    mesures = voiture["measured"] if voiture["source"] == "race" else None
+    return references.settled(racine or _racine_de(dossier), voiture["vehicle"], doc.get("race"), mesures, voiture["races"])
 
 
 def comparer(dossier: Path, a: str, b: str) -> dict:

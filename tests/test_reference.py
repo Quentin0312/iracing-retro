@@ -172,10 +172,23 @@ def test_freinage_et_vitesses_de_chacun(race):
     assert v3["my_min_speed_kmh"] < v3["ref_min_speed_kmh"] < v3["ref_exit_speed_kmh"]
 
 
+def test_courbes_de_vitesse_au_meme_endroit(race):
+    """Nos deux vitesses habituelles autour du point le plus lent, d'accord avec les chiffres du virage."""
+    v3 = race[0]["corners"][2]
+    speed = v3["speed"]
+    assert len(speed["my_kmh"]) == len(speed["ref_kmh"]) <= reference.CURVE_POINTS + 2
+    metres = [speed["from_m"] + i * speed["step_m"] for i in range(len(speed["my_kmh"]))]
+    longest = max(v3["my_brake_m"], v3["ref_brake_m"])
+    assert metres[0] <= -longest and metres[-1] == pytest.approx(0.7 * -metres[0], rel=0.1) and any(abs(m) < 0.01 for m in metres)
+    for who in ("my", "ref"):
+        assert min(speed[f"{who}_kmh"]) == pytest.approx(v3[f"{who}_min_speed_kmh"], abs=3)
+        assert speed[f"{who}_kmh"][0] > v3[f"{who}_min_speed_kmh"] + 30
+
+
 def test_sans_positions_le_virage_entier_seulement():
     doc = reference.build(*documents(((9.5, 19.9), (9.7, 20.1))))
     assert doc["lap_gap"] is None
-    assert all(c[k] is None for c in doc["corners"] for k in ("entry_loss_s", "my_brake_m", "ref_min_speed_kmh"))
+    assert all(c[k] is None for c in doc["corners"] for k in ("entry_loss_s", "my_brake_m", "ref_min_speed_kmh", "speed"))
 
 
 def loaded(folder):
@@ -189,7 +202,7 @@ def test_circuit_sans_point_lent(race_folder):
     doc = reference.build(course, analyse, data)
     (c,) = doc["corners"]
     assert doc["lap_gap"] and c["loss_s"] is not None and c["my_min_speed_kmh"] > 0
-    assert c["entry_loss_s"] is None and c["my_brake_m"] is None
+    assert c["entry_loss_s"] is c["my_brake_m"] is c["speed"] is None
 
 
 def test_longueur_inconnue_rien_plutot_que_zero(race_folder):
@@ -199,6 +212,7 @@ def test_longueur_inconnue_rien_plutot_que_zero(race_folder):
     for c in doc["corners"]:
         assert all(c[f"{who}_{k}"] is None for who in ("my", "ref")
                    for k in ("brake_m", "brakings", "min_speed_kmh", "exit_speed_kmh"))
+        assert c["speed"] is None
         assert c["best_lap_entry_loss_s"] is not None      # les temps ne dépendent pas de la longueur
 
 
@@ -221,10 +235,10 @@ def test_positions_illisibles_echec_a_retenter(race_folder, tmp_path):
 def test_un_fichier_1_0_se_lit_encore(tmp_path):
     doc = reference.build(*documents(((9.5, 19.9), (9.7, 20.1))))
     old = {**{k: v for k, v in doc.items() if k != "lap_gap"}, "format": REFERENCE_GAP.name, "version": "1.0",
-           "corners": [{k: v for k, v in c.items() if k not in ADDED_IN_1_1} for c in doc["corners"]]}
+           "corners": [{k: v for k, v in c.items() if k not in (*ADDED_IN_1_1, "speed")} for c in doc["corners"]]}
     REFERENCE_GAP.path(tmp_path).write_text(json.dumps(old), encoding="utf-8")
     read = REFERENCE_GAP.load(tmp_path)
-    assert read["lap_gap"] is None and read["corners"][0]["my_brake_m"] is None
+    assert read["lap_gap"] is None and read["corners"][0]["my_brake_m"] is read["corners"][0]["speed"] is None
     assert read["corners"][0]["loss_s"] == 0.5
     assert not reference.is_up_to_date(tmp_path)          # à refaire à la prochaine analyse
 
