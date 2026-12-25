@@ -58,6 +58,8 @@ test('mes favoris se retrouvent d’un clic ; une étoile retirée ne fait pas p
   await onlyFavorites(page).click();
   await expect(action(page, /^Toutes/)).toHaveText(`Toutes${before}`);
   await expect(star(page)).toHaveAttribute('aria-pressed', 'true');
+  await freeze(page);
+  await expectCapture(page, 'mes-moments-favoris.png', test.info());
   const label = await current(page).locator('video').getAttribute('aria-label');
   await star(page).click();
   await expect(onlyFavorites(page)).toHaveText(String(before - 1));
