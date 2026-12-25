@@ -38,6 +38,7 @@ export function exclusionReason(lap: RaceLap, moments: readonly RaceMoment[]): s
   // Le jugement est celui d'events.json (iRacing, à défaut le replay) : ma faute du tour, nommée comme sur la
   // frise (un incident l'emporte sur la sortie de piste notée dans le même tour), sinon la sortie de piste.
   const inLap = mainMistake(lap, moments);
+  if (lap.off_track && inLap?.kind === 'mistake') return 'sortie de piste';   // une erreur seule ne retire pas le « propre »
   if (inLap) return momentLabel({ ...inLap, opponent: null }).toLowerCase();
   if (lap.off_track) return 'sortie de piste';
   return lap.time_s == null ? 'tour non chronométré' : 'incident';
