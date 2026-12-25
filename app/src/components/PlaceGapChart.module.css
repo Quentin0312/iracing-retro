@@ -1,0 +1,6 @@
+.gap { stroke: var(--color-text-muted); stroke-width: 4; stroke-linecap: round; opacity: 0.85; }
+[data-tone='gain'] .gap { stroke: var(--color-gain); }
+[data-tone='loss'] .gap { stroke: var(--color-loss); }
+.pace { fill: var(--color-surface); stroke: var(--color-text-secondary); stroke-width: 2; }
+.finish { fill: var(--color-text); }
+.value { fill: var(--color-text); font-family: var(--font-mono); font-size: var(--font-size-sm); }

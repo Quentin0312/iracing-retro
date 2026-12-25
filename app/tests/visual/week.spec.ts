@@ -13,13 +13,17 @@ const read = (name: string) => readFileSync(path.join(fixtures, name));
 
 interface WeekMontage {
   weather?: unknown;
+  places?: Record<string, { finish: number | null; pace: number | null } | null>;
   map: { points: number[][] };
   week: {
     depassements: { liste: { gagne: boolean; avoided_incident?: boolean; position_avant: number | null; position_apres: number | null }[] };
-    evolution: { courses: { course: string; meilleur_tour_s: number | null; tour_moyen_s: number | null; best_lap_n?: number; best_lap_videos?: object[] }[] };
+    evolution: { courses: { course: string; arrivee: number | null; meilleur_tour_s: number | null; tour_moyen_s: number | null; best_lap_n?: number; best_lap_videos?: object[] }[] };
     montage: { moments: { ordre: number; video: { fichier: string; debut_video_s: number; fin_video_s: number } }[] };
   };
 }
+
+/** Ma place au rythme, inventée : mieux, moins bien et autant que mes arrivées. */
+const PACE = [9, 6, 5, 8, 4, 7, 11, 9];
 
 async function openWeek(page: Page, { montage, lead = 5, edit }: { montage?: { file: string; from: number; to: number }[]; lead?: number; edit?: (week: WeekMontage['week'], view: WeekMontage) => void } = {}): Promise<void> {
   await page.route('**/api/settings', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ values: { video_lead_s: lead } }) }));
@@ -31,6 +35,7 @@ async function openWeek(page: Page, { montage, lead = 5, edit }: { montage?: { f
     for (const race of week.week.evolution.courses.slice(1)) {
       Object.assign(race, { best_lap_n: 3, best_lap_videos: [{ source: 'course_entiere', id: null, fichier: `courses/${race.course}/course_entiere.webm`, debut_video_s: 6, fin_video_s: 20 }] });
     }
+    week.places = Object.fromEntries(week.week.evolution.courses.map((race, i) => [race.course, { finish: race.arrivee, pace: PACE[i] ?? null }]));
     edit?.(week.week, week);
     if (montage) {
       week.week.montage.moments = montage.flatMap(({ file, from, to }, i) => {
@@ -103,6 +108,27 @@ test('une course sans chrono garde sa colonne, avec sa météo', async ({ page }
   const value = await page.getByRole('group', { name: /^Mes chronos/ }).first().getByText('19°', { exact: true }).first().boundingBox();
   expect(chart && icons && value).toBeTruthy();
   expect(value?.x ?? 0).toBeGreaterThan((icons?.x ?? 0) + (icons?.width ?? 0));
+});
+
+test('ma place au rythme face à l’arrivée, même avec un grand peloton ou une course sans rythme', async ({ page }) => {
+  await openWeek(page, {
+    edit: (week, view) => {
+      week.evolution.courses.splice(4);
+      const places = [{ finish: 8, pace: 17 }, { finish: 7, pace: 7 }, { finish: 14, pace: 4 }, { finish: 19, pace: null }];
+      view.places = Object.fromEntries(week.evolution.courses.map((race, i) => [race.course, places[i] ?? null]));
+    },
+  });
+  const rows = page.getByRole('table', { name: 'Ma place, course par course' }).getByRole('row');
+  await expect(rows.nth(1)).toHaveText('1P17P8');
+  await expect(rows.nth(4)).toHaveText('4—P19');
+  expect(await layoutProblems(page)).toEqual([]);
+  await page.screenshot({ path: test.info().outputPath('places.png'), fullPage: true });
+});
+
+test('sans rythme connu, la carte de mes places ne s’affiche pas', async ({ page }) => {
+  await openWeek(page, { edit: (_, view) => delete view.places });
+  await expect(page.getByRole('heading', { name: 'Mes chronos, course par course' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ma place, course par course' })).toHaveCount(0);
 });
 
 test('meilleur tour et tour moyen presque égaux : les deux points et les deux valeurs se voient', async ({ page }) => {

@@ -7,7 +7,7 @@ import { Button, Card, ConfirmDialog, DataTable, EmptyState, Fact, Facts, Offlin
 import { isResetAnswer, RESET_QUESTION } from '@/lib/analyses';
 import { postAction, usePc, useSettings, type ActionPath } from '@/lib/api';
 import { nativeChooser } from '@/lib/choosePath';
-import { moveDetail, moveSentence, numberOptions, PATH_LABELS, PATH_ORDER, PC_ITEMS, SOUND_OPTIONS, type NumberSetting, type PathSetting } from '@/lib/settings';
+import { moveDetail, moveSentence, numberOptions, PATH_LABELS, PATH_ORDER, PC_ITEMS, type NumberSetting, type PathSetting } from '@/lib/settings';
 
 interface MoveCheck {
   target: string;
@@ -63,7 +63,7 @@ export function SettingsPage() {
     if (!result.ok) setProblem({ place, message: result.message });
     setBusy(false);
     reload();
-    pc.reload(); // un emplacement ou le choix du son peut avoir réglé ce qui manquait
+    pc.reload(); // un emplacement peut avoir réglé ce qui manquait
     return result.ok ? result.data : null;
   };
   const save = (place: Place, id: string, value: string | number | null) => void act(place, '/api/settings', { id, value });
@@ -119,11 +119,10 @@ export function SettingsPage() {
         </Card>
       )}
       <Grid columns={2}>
-        <Card title="Vidéos" info="Images par seconde et son : pour les prochaines courses filmées.">
+        <Card title="Vidéos" info="Images par seconde : pour les prochaines courses filmées.">
           {refusal('videos')}
           <Grid columns={2}>
             {number('frame_rate', 'Images par seconde')}
-            <Select label="Son d’iRacing pendant le filmage" options={SOUND_OPTIONS} value={values.sound} disabled={locked} onChange={(sound) => save('videos', 'sound', sound)} />
             {number('video_lead_s', 'Vidéo de La semaine : départ avant l’événement', busy || move !== null)}
           </Grid>
         </Card>

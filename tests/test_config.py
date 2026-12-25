@@ -239,9 +239,9 @@ def test_valeur_toml_relue_a_l_identique(valeur):
 
 
 def test_modele_rempli_section_absente_ajoutee():
-    texte = cf.fill_template("[capture]\n# images_par_s = 60\n", {"capture": {"images_par_s": 30, "son": "enceintes"},
+    texte = cf.fill_template("[capture]\n# images_par_s = 60\n", {"capture": {"images_par_s": 30, "sortie_son": "CABLE"},
                                                                    "appli": {"port": 9000}})
-    assert tomllib.loads(texte) == {"capture": {"images_par_s": 30, "son": "enceintes"}, "appli": {"port": 9000}}
+    assert tomllib.loads(texte) == {"capture": {"images_par_s": 30, "sortie_son": "CABLE"}, "appli": {"port": 9000}}
 
 
 def test_config_cree_le_fichier_au_premier_appel(tmp_path, monkeypatch):

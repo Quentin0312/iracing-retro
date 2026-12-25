@@ -62,17 +62,22 @@ def zones_de_depassement(courses: list[CourseSemaine], ok: set[str], virages: li
     for c in courses:
         evenements = shown_events(c.evenements)
         par_id = {e["id"]: e for e in evenements}
+        esquives_ratees = {e["part_of"] for e in evenements if e.get("kind") in FAUTES
+                           and par_id.get(e["part_of"] or "", {}).get("kind") == "avoidance"}
         clips = [k for k in c.manifeste.get("clips") or [] if k.get("debut_s") is not None and k.get("fin_s") is not None]
         for e in evenements:
             if e.get("kind") not in TYPES_DEPASSEMENT:
                 continue
             pic = _pic(e)
             virage, pct, carte = _placer(c, ok, pic, virages)
+            # ma sortie de piste pendant l'esquive n'est pas montrée seule : ses places perdues se lisent ici
+            cause = par_id.get(e["part_of"] or "")
+            places = cause if cause is not None and cause["id"] in esquives_ratees else e
             liste.append({
                 "id": f"{c.id}/{e['id']}", "course": c.id, "date": c.date, "gagne": TYPES_DEPASSEMENT[e["kind"]],
                 "tour": e.get("lap"), "t_s": pic, "virage": virage, "pct": pct, "carte": carte,
-                "adversaire": (e.get("opponent") or {}).get("name"), "position_avant": e.get("position_before"),
-                "position_apres": e.get("position_after"), "score": e.get("score"),
+                "adversaire": (e.get("opponent") or {}).get("name"), "position_avant": places.get("position_before"),
+                "position_apres": places.get("position_after"), "score": e.get("score"),
                 "retenu": any(k["debut_s"] <= pic <= k["fin_s"] for k in clips) if pic is not None else False,
                 "tags": list(e.get("tags") or []), "part_of": e["part_of"], "counted": e.get("counted"),
                 "my_reaction": e.get("my_reaction"), "avoided_incident": _esquive(e, par_id),
@@ -94,7 +99,11 @@ def mes_erreurs(courses: list[CourseSemaine], ok: set[str], virages: list[dict])
     pour que l'appli les dise de la même façon."""
     out = []
     for c in courses:
-        for e in shown_events(c.evenements):
+        evenements = shown_events(c.evenements)
+        # un incident évité sans dépasser n'est pas sur la carte : ma sortie de piste qui en vient s'y montre seule
+        absents = {e["id"] for e in evenements if e.get("kind") == "avoidance"} \
+            - {e["part_of"] for e in evenements if e.get("kind") == "overtake"}
+        for e in evenements:
             if e.get("kind") not in FAUTES or e.get("start_s") is None:
                 continue
             pic = _pic(e)
@@ -105,7 +114,7 @@ def mes_erreurs(courses: list[CourseSemaine], ok: set[str], virages: list[dict])
                 "corner": corner, "progress": progress, "map": xy,
                 "opponent": (e.get("opponent") or {}).get("name"), "tags": list(e.get("tags") or []),
                 "position_before": e.get("position_before"), "position_after": e.get("position_after"),
-                "part_of": f"{c.id}/{e['part_of']}" if e["part_of"] else None,
+                "part_of": f"{c.id}/{e['part_of']}" if e["part_of"] and e["part_of"] not in absents else None,
                 "time_lost_s": e.get("time_lost_s"),
                 "videos": videos_moment(c.manifeste, e["start_s"], e.get("end_s", pic), pic)})
     return {"list": out}

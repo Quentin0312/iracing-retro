@@ -344,6 +344,16 @@ def test_sans_evenement_pas_de_moment_fort():
     assert race_view.highlights(None) == []
 
 
+def test_seule_une_sortie_en_evitant_allonge_l_extrait_de_sa_cause():
+    def ev(n, kind, start, caused_by=None):
+        return {"id": n, "kind": kind, "start_s": start, "end_s": start + 8, "peak_s": start + 4, "caused_by": caused_by,
+                "counted": False, "my_reaction": "reaction", "tags": [], "details": {}}
+    def end(kind, start):
+        return race_view.clips({"events": [ev("e1", kind, 100), ev("e2", "off_track", start, "e1")]})["e1"][1]
+    assert end("overtake", 103) == 111
+    assert end("incident", 200) == 108      # une faute bien après mon choc : rien à voir entre les deux
+
+
 def test_la_vue_me_compare_a_un_pilote_plus_rapide(view):
     ref = view["reference"]
     assert ref["gap_s"] > 0 and ref["my_lap"] in {lap["n"] for lap in view["laps"] if lap["best"]}
