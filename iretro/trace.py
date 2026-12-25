@@ -272,18 +272,20 @@ class Trace:
 
     def profile(self, car: int) -> list[float]:
         """Vitesse médiane de la voiture selon la position sur le tour, hors
-        premier tour et stand : sert de référence pour repérer un ralentissement."""
+        premier tour et stand : sert de référence pour repérer un ralentissement.
+        Un tour compte une fois par endroit : arrêtée là où elle a été accrochée, la voiture y laisse des
+        dizaines de relevés contre un seul pour un passage normal, et l'arrêt passait pour sa vitesse habituelle."""
         if car in self._profile:
             return self._profile[car]
         v = self.speed(car)
-        bins: list[list[float]] = [[] for _ in range(PROFILE_BINS)]
+        bins: list[dict[int, list[float]]] = [{} for _ in range(PROFILE_BINS)]
         for k, dk in enumerate(self.dist[car]):
             if dk is None or dk < 1.0 or self.pit[car][k] or v[k] is None or v[k] <= 0:
                 continue
             if self.state and self.state[k] is not None and self.state[k] >= STATE_CHECKERED:
                 continue
-            bins[int((dk % 1.0) * PROFILE_BINS) % PROFILE_BINS].append(v[k])
-        meds = [statistics.median(b) if b else None for b in bins]
+            bins[int((dk % 1.0) * PROFILE_BINS) % PROFILE_BINS].setdefault(int(dk), []).append(v[k])
+        meds = [statistics.median(statistics.median(lap) for lap in b.values()) if b else None for b in bins]
         known = [m for m in meds if m]
         fallback = statistics.median(known) if known else 0.0
         prof = []

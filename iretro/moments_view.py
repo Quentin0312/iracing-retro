@@ -18,7 +18,7 @@ from __future__ import annotations
 import threading
 from pathlib import Path
 
-from .actions import SAME_MOMENT_S, actions, clip_window, peak_of, rival_of
+from .actions import SAME_MOMENT_S, SAME_PASS_S, actions, clip_window, peak_of, rival_of
 from .corner_names import corner_name
 from .formats import ANALYSE, COURSE, EVENTS, FAVORITES, FormatError
 from .season import season_week
@@ -153,13 +153,15 @@ def _starred(moments: list[dict], stars: list[dict]) -> dict[str, dict]:
     """L'étoile de chaque moment qui en a une : même course, même adversaire, au même instant, à quelques
     secondes près. Le type peut avoir changé (un dépassement requalifié en incident évité) : il passe
     d'abord, sans être exigé. Une étoile ne sert qu'à un moment : une bataille et l'arrivée qui la suit
-    de près, face au même pilote, gardent chacune la leur."""
+    de près, face au même pilote, gardent chacune la leur. Deux voitures passées d'un coup ne font qu'un
+    moment (`actions`) : l'étoile de l'une vaut pour l'autre."""
     by_race: dict[str, list[dict]] = {}
     for m in moments:
         by_race.setdefault(m["race"], []).append(m)
     pairs = [(s["type"] != m["type"], abs(s["peak_s"] - m["peak_s"]), m["id"], i)
              for i, s in enumerate(stars) for m in by_race.get(s["race"], [])
-             if s.get("opponent_car_idx") == m["opponent_car_idx"] and abs(s["peak_s"] - m["peak_s"]) <= SAME_MOMENT_S]
+             if abs(s["peak_s"] - m["peak_s"]) <= (SAME_MOMENT_S if s.get("opponent_car_idx") == m["opponent_car_idx"]
+                                                   else SAME_PASS_S if s["type"] == m["type"] == "overtake" else -1)]
     found: dict[str, dict] = {}
     used: set[int] = set()
     for _, _, moment, i in sorted(pairs):

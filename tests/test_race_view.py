@@ -17,7 +17,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from iretro import actions, course_data, events, highlights, perf, race_view, reference, server, trace as tr
-from iretro.formats import ANALYSE, COURSE, MOMENTS, SCHEMAS_DIR, write_json
+from iretro.formats import ANALYSE, COURSE, MOMENTS, SCHEMAS_DIR, TELEMETRY, write_json
 
 DONNEES = Path(__file__).resolve().parent / "donnees" / "oulton_park"
 RACE = "rf_1600_oulton_park8"
@@ -344,13 +344,15 @@ def test_un_contact_se_montre_avant_le_choc():
     """Course du 24/12 : percuté 4 s avant de perdre ma vitesse, l'instant fort. Un clic lançait la vidéo après."""
     hit = {"id": "e1", "kind": "incident", "start_s": 550.4, "peak_s": 556.4, "end_s": 568.0, "tags": ["probable_contact"]}
     alone = {**hit, "id": "e2", "start_s": 650.4, "peak_s": 656.4, "end_s": 668.0, "tags": ["lost_control"]}
-    course = {"moments": [{"event_id": "e1", "start_s": 547.8}, {"event_id": "e2", "start_s": 640.0}]}
+    course = {"moments": [{"event_id": "e1", "start_s": 547.8, "end_s": 568.0}, {"event_id": "e2", "start_s": 640.0, "end_s": 668.0}]}
     events_doc = {"events": [hit, alone]}
     assert race_view.clips(events_doc)["e1"][0] == 550.4
     assert race_view.clips(events_doc, course)["e1"] == (547.8, 568.0)      # choc en chaîne : filmé plus tôt
     assert race_view.clips(events_doc, course)["e2"][0] == 652.4            # faute seule : l'action arrive vite
     assert [r["start_s"] for r in race_view.highlights(events_doc, course)] == [547.8, 652.4]
     assert race_view.moments(events_doc, course)[0]["play_from_s"] == 547.8
+    # événements refaits depuis avec d'autres id : e1 filmait autre chose
+    assert race_view.clips(events_doc, {"moments": [{"event_id": "e1", "start_s": 300.0, "end_s": 320.0}]})["e1"][0] == 550.4
 
 
 def test_sans_evenement_pas_de_moment_fort():
@@ -412,3 +414,25 @@ def test_le_ciel_de_la_course_accompagne_sa_meteo():
     assert race_view._weather({"conditions": {"air_moyen_c": 18.7, "sky": "overcast"}})["sky"] == "overcast"
     assert race_view._weather({"conditions": {"air_moyen_c": 18.7}})["sky"] is None
     assert race_view._weather({}) is None
+
+
+def test_mes_incidents_apres_un_abandon(tmp_path):
+    """Red Bull Ring, 24/12 : sorti avant la fin, mon arrivée est inconnue et l'en-tête perdait mes incidents."""
+    TELEMETRY.write(tmp_path, {"channels": {"t": [10.0, 300.0, 500.0], "incident_count": [0, 4, 6]}})
+    assert race_view.my_incidents({}, tmp_path, 501.0) == 6         # à une seconde près, le même instant
+    assert race_view.my_incidents({}, tmp_path, 900.0) is None      # enregistrement arrêté avant la fin
+    assert race_view.my_incidents({}, tmp_path, None) is None
+    assert race_view.my_incidents({"incidents": 2}, tmp_path, 500.0) == 2
+
+
+def test_la_fin_de_ma_course():
+    def end(distance, surface, flag=None, mine=None):
+        positions = {"t": [10.0, 400.0, 900.0], "voitures": {"7": {"distance": distance, "surface": surface}}}
+        return race_view.my_race_end_s({"damier_s": flag}, {"damier_s": mine}, positions, 7)
+    assert end([0.1, 4.2, 9.0], [3, 3, 3], flag=800.0, mine=820.0) == 820.0     # arrivé
+    assert end([0.1, 4.2, 4.2], [3, 3, 3], flag=800.0) == 800.0                 # arrêté en piste jusqu'au damier
+    assert end([0.1, 4.2, None], [3, 3, -1], flag=800.0) == 400.0               # parti
+    assert end([0.1, 4.2, 4.2], [3, 3, 1], flag=800.0) == 400.0                 # garé à mon stand
+    assert end([0.1, 4.2, 4.2], [3, 3, 1]) == 400.0
+    assert end([0.1, 4.2, 9.0], [3, 3, 3]) is None                              # replay arrêté en route
+    assert race_view.my_race_end_s({}, {}, {}, 7) is None

@@ -62,7 +62,7 @@ Tous les temps sont en secondes de session, l'horloge de `course.json` et des vi
 
 | Champ | Contenu |
 |---|---|
-| `track`, `track_config`, `car`, `date`, `starters`, `sof`, `incidents`, `grid`, `finish`, `laps_total` | En-tête de la page (`finish` : classement officiel ; `finish_on_track` : place en passant la ligne, avant les pénalités, null si le replay finit avant ; `incidents` : à défaut des résultats d'iRacing, le compteur de ma télémétrie, null sans elle) |
+| `track`, `track_config`, `car`, `date`, `starters`, `sof`, `incidents`, `grid`, `finish`, `laps_total` | En-tête de la page (`finish` : classement officiel ; `finish_on_track` : place en passant la ligne, avant les pénalités, null si le replay finit avant ; `incidents` : à défaut des résultats d'iRacing, le compteur de ma télémétrie à la fin de ma course, abandon compris, null sans elle) |
 | `race` | `start_s` (départ), `checkered_s` (damier), `end_s` (fin de ce qui est montré : damier, dernier tour ou dernier moment, plus 5 s) |
 | `me`, `drivers` | Ma voiture (`car_idx`) et le nom de chaque pilote |
 | `laps` | Mes tours : temps (chrono officiel s'il existe), secteurs, position au passage de la ligne, `places` gagnées (positif) ou perdues sur le tour (tour 1 : par rapport à la grille), `clean` : **tour propre**, jugé une seule fois côté Python (`course_data.is_clean_lap`, `propre` de `course.json`) et que l'appli ne recalcule pas (le tour à l'air libre est une autre notion), `best` et `best_sectors` (sur les tours propres, comme le tour théorique) |
@@ -143,7 +143,7 @@ l'autre voiture, ou 5 s avant que je la passe si son ennui n'est pas daté ; une
 départ, de 2 s avant les feux à 4 s après la dernière place gagnée dans les 25 s (25 s si aucune n'est relevée). Fin
 des autres : 4 s après l'instant fort.
 
-Jamais mes erreurs, sorties de piste ni incidents : un extrait s'arrête avant ma faute qui suit. Un moment qu'aucune vidéo du disque ne montre n'est pas listé.
+Deux voitures passées d'un coup (même seconde, mêmes places avant et après) : une seule action. Jamais mes erreurs, sorties de piste ni incidents : un extrait s'arrête avant ma faute qui suit. Un moment qu'aucune vidéo du disque ne montre n'est pas listé.
 
 `highlight` : le petit plus, un seul, dans cet ordre : dernier tour ; au moins 2 places d'un coup ; au moins
 3 s côte à côte ; au moins 2 tours de bataille ; au moins 300 d'iRating de plus que moi. À l'arrivée : l'écart.

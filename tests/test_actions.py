@@ -160,3 +160,12 @@ def test_une_place_gagnee_en_evitant_reste_belle_si_la_sortie_de_piste_la_repren
     dodge = passed(1, 200, 1, position_before=10, position_after=9) | {"counted": False, "my_reaction": "reaction"}
     off = event(2, "off_track", 202, position_before=9, position_after=12, caused_by="e01")
     assert "e01" in ranked(dodge, off)
+
+
+def test_deux_voitures_passees_d_un_coup_une_seule_action():
+    """Red Bull Ring, 22/12 : deux voitures passées en 0,3 s, le même extrait s'enchaînait deux fois dans Mes moments."""
+    both = {"position_before": 12, "position_after": 10}
+    alone = ranked(passed(1, 200.0, 1, **both), passed(2, 200.3, 2, **both), side(3, 198.0, 200.0, 2))
+    assert list(alone) == ["e02"]                      # celle passée côte à côte
+    apart = ranked(passed(1, 200.0, 1, position_before=12, position_after=11), passed(2, 203.0, 2, position_before=11, position_after=10))
+    assert list(apart) == ["e01", "e02"]

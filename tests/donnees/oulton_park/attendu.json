@@ -76,7 +76,7 @@
    "type": "incident",
    "tour": 5,
    "pic_s": 491.26,
-   "score": 86,
+   "score": 87,
    "adversaire": null,
    "position_avant": 2,
    "position_apres": 7
@@ -169,7 +169,7 @@
   {
    "id": "c05",
    "debut_s": 484.86,
-   "fin_s": 504.53,
+   "fin_s": 504.8,
    "moments": [
     "m08",
     "m09",
