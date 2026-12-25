@@ -54,6 +54,14 @@ export interface MontagePlanDoc {
         t: number;
         titre: string;
         note?: string;
+        /**
+         * L'approche de l'adversaire avant l'action (1.2) : mon temps au tour face au sien, depuis combien de tours.
+         */
+        rythme?: {
+          s_par_tour: number;
+          tours: number;
+          [k: string]: unknown | undefined;
+        } | null;
         [k: string]: unknown | undefined;
       }[];
       [k: string]: unknown | undefined;
@@ -93,6 +101,14 @@ export interface MontagePlanDoc {
         t: number;
         titre: string;
         note?: string;
+        /**
+         * L'approche de l'adversaire avant l'action (1.2) : mon temps au tour face au sien, depuis combien de tours.
+         */
+        rythme?: {
+          s_par_tour: number;
+          tours: number;
+          [k: string]: unknown | undefined;
+        } | null;
         [k: string]: unknown | undefined;
       }[];
       [k: string]: unknown | undefined;

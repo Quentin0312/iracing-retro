@@ -120,7 +120,7 @@ def charger_plan(chemin: Path) -> Plan:
             t = _nombre(b, "t", ctx)
             if t is None or not b.get("titre"):
                 raise ErreurPlan(f"{ctx} : chaque bandeau demande « t » et « titre »")
-            bandeaux.append({"t": t, "titre": b["titre"], "note": b.get("note", "") or ""})
+            bandeaux.append({"t": t, "titre": b["titre"], "note": b.get("note", "") or "", "rythme": b.get("rythme")})
         bandeaux.sort(key=lambda b: b["t"])
         moments.append(Moment(
             index=i, type=typ, titre=m.get("titre") or TITRES_PAR_TYPE.get(typ, typ.replace("_", " ").capitalize()),
