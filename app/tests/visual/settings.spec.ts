@@ -35,8 +35,8 @@ async function openSettings(page: Page, { view = read(), refusal, native, missin
   };
   const items = ['iracing', 'telemetry', 'screen', 'sound', 'sound_free', 'graphics'].map((id) => ({ id, ok: !missing.includes(id) }));
   const pc = { format: 'iretro.pc-view', version: '1.0', items };
-  await page.route('**/api/pc', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(pc) }));
-  await page.route('**/api/pc/telemetry', answer);
+  await page.route('**/api/pc-check', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(pc) }));
+  await page.route('**/api/pc-check/telemetry', answer);
   await page.route('**/api/settings', answer);
   await page.route('**/api/settings/**', answer);
   await page.route('**/api/analyses/reset', answer);
@@ -61,7 +61,7 @@ test('ce qui manque sur le PC se voit, avec de quoi y remédier', async ({ page 
   expect(await layoutProblems(page)).toEqual([]);
   await expectCapture(page, 'reglages-pc-incomplet.png', test.info());
   await list.getByRole('button', { name: 'Activer' }).click();
-  await expect.poll(() => posts).toEqual([{ url: '/api/pc/telemetry', body: {} }]);
+  await expect.poll(() => posts).toEqual([{ url: '/api/pc-check/telemetry', body: {} }]);
   await expect(page.getByText(/^iRacing est ouvert/)).toBeVisible();
 });
 

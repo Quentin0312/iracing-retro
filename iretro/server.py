@@ -22,8 +22,8 @@ elle-même. Contrat des réponses : docs/api.md.
     POST /api/settings/move   déplace le dossier des données (iretro.data_move) ; /check : le vérifie sans rien
                               changer ; /cancel : l'annule
     GET /api/background       ce que montre l'icône près de l'horloge (iretro.background_view)
-    GET /api/pc               ce qu'il faut sur le PC pour analyser (iretro.pc_view)
-    POST /api/pc/telemetry    active l'enregistrement de la télémétrie d'iRacing
+    GET /api/pc-check         ce qu'il faut sur le PC pour analyser (iretro.pc_view)
+    POST /api/pc-check/telemetry  active l'enregistrement de la télémétrie d'iRacing
     GET /api/weeks            la liste des semaines (iretro.week_view)
     GET /api/weeks/<clé>      la vue « La semaine » : le bilan de la semaine et le tracé du circuit
     GET /api/moments          mes plus belles actions de toutes les courses (iretro.moments_view)
@@ -191,7 +191,7 @@ class Handler(BaseHTTPRequestHandler):
                 except (OSError, FormatError) as e:
                     return self._error(503, f"État des analyses illisible : {e}")
                 return self._json(view)
-            if path == "/api/pc":
+            if path == "/api/pc-check":
                 try:
                     return self._json(pc_view.build())
                 except (OSError, ErreurConfig) as e:
@@ -277,7 +277,7 @@ class Handler(BaseHTTPRequestHandler):
                         return self._error(422, str(e))
                     except OSError as e:
                         return self._error(503, f"Préférés illisibles : {e}")
-                if path == "/api/pc/telemetry":
+                if path == "/api/pc-check/telemetry":
                     pc_view.enable_telemetry(self.root, sim_open=self.sim_open or analyses_actions.iracing_open)
                     return self._json(pc_view.build())
                 if path == "/api/settings":

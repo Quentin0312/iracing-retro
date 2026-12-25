@@ -106,7 +106,7 @@ export type ActionPath =
   | `/api/analyses/${'run' | 'stop' | 'settings' | 'reset'}`
   | '/api/moments/favorite'
   | '/api/settings'
-  | '/api/pc/telemetry'
+  | '/api/pc-check/telemetry'
   | `/api/settings/move${'' | '/check' | '/cancel'}`;
 
 export type ActionResult<T> = { ok: true; data: T } | { ok: false; message: string };
@@ -169,5 +169,5 @@ export function useVideoLead(): number | undefined {
 export function usePc(): { resource: Resource<PcViewDoc>; reload: () => void } {
   const focus = useFocusToken();
   const [token, setToken] = useState(0);
-  return { resource: useResource<PcViewDoc>('/api/pc', focus + token, true), reload: () => setToken((value) => value + 1) };
+  return { resource: useResource<PcViewDoc>('/api/pc-check', focus + token, true), reload: () => setToken((value) => value + 1) };
 }

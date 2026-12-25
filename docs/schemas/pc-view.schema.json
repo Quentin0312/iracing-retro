@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Quentin0312/iracing-retro/docs/schemas/pc-view.schema.json",
-  "title": "Ce qu'il faut sur le PC pour analyser (GET /api/pc)",
+  "title": "Ce qu'il faut sur le PC pour analyser (GET /api/pc-check)",
   "description": "Réponse du serveur local (iretro.server), calculée par iretro.pc_view. Pas un fichier : une réponse d'API, versionnée comme les formats. Voir docs/api.md.",
   "type": "object",
   "properties": {

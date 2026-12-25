@@ -1,7 +1,7 @@
 /* Fichier généré par `npm run gen:types` depuis docs/schemas/pc-view.schema.json. Ne pas modifier à la main. */
 
 /**
- * Ce qu'il faut sur le PC pour analyser (GET /api/pc)
+ * Ce qu'il faut sur le PC pour analyser (GET /api/pc-check)
  *
  * Réponse du serveur local (iretro.server), calculée par iretro.pc_view. Pas un fichier : une réponse d'API, versionnée comme les formats. Voir docs/api.md.
  */

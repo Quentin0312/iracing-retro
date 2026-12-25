@@ -108,7 +108,7 @@ export function SettingsPage() {
                   {label}
                   {url && <Button onClick={() => window.open(url)}>Installer</Button>}
                   {id === 'telemetry' && (
-                    <Button disabled={locked} onClick={() => void act('pc', '/api/pc/telemetry', {})}>
+                    <Button disabled={locked} onClick={() => void act('pc', '/api/pc-check/telemetry', {})}>
                       Activer
                     </Button>
                   )}

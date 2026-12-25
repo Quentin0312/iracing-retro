@@ -200,7 +200,7 @@ Demande de Quentin du 19/12 : sous Windows, fermer la fenêtre ne quitte plus l'
 
 ## 6. Ce qui manque sur le PC (`app/electron/pcCheck.ts`, `iretro/pc_view.py`)
 
-Au lancement, la fenêtre demande `GET /api/pc`. S'il manque quelque chose qui n'a pas encore été montré (premier
+Au lancement, la fenêtre demande `GET /api/pc-check`. S'il manque quelque chose qui n'a pas encore été montré (premier
 lancement, pilote perdu après une mise à jour de Windows), elle s'ouvre sur Réglages, où une carte « Ce qui manque »
 le liste avec de quoi y remédier. Ce qui a été montré est noté dans `%LOCALAPPDATA%\iRacingRetro\electron\pc.json`.
 Rien ne manque : rien ne s'affiche.

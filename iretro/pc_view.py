@@ -1,7 +1,7 @@
 """Ce qu'il faut sur le PC pour analyser une course, et ce qui manque : iRacing, l'écran virtuel, la sortie audio
 virtuelle (VB-CABLE), la carte NVIDIA, l'enregistrement de la télémétrie.
 
-Servi par le serveur local (`GET /api/pc`) à la page Réglages, et à la fenêtre de l'appli qui ouvre cette page
+Servi par le serveur local (`GET /api/pc-check`) à la page Réglages, et à la fenêtre de l'appli qui ouvre cette page
 quand il manque quelque chose de nouveau (premier lancement, mise à jour de Windows ou d'iRacing). Rien n'est lancé
 ni mesuré : seulement des lectures, sans effet sur le jeu. Aucun texte ici : l'appli écrit les libellés.
 Schéma : docs/schemas/pc-view.schema.json ; adresses : docs/api.md.

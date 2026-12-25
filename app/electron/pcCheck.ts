@@ -1,4 +1,4 @@
-// Au lancement : manque-t-il sur le PC quelque chose de nouveau pour analyser (GET /api/pc) ? La page Réglages
+// Au lancement : manque-t-il sur le PC quelque chose de nouveau pour analyser (GET /api/pc-check) ? La page Réglages
 // s'ouvre alors, une seule fois par manque : ce qui a déjà été montré ne revient pas à chaque lancement.
 import fs from 'node:fs/promises';
 
@@ -27,7 +27,7 @@ async function readShown(file: string): Promise<string[]> {
 /** S'il manque quelque chose qui n'a pas encore été montré, `show` l'affiche et dit si c'est fait ; `file` retient ce qui a été vu. */
 export async function showNewlyMissing(serverUrl: string, file: string, show: () => boolean): Promise<void> {
   try {
-    const response = await fetch(new URL('api/pc', serverUrl), { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const response = await fetch(new URL('api/pc-check', serverUrl), { signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!response.ok) return;
     const { items } = (await response.json()) as { items: PcItem[] };
     const { missing, isNew } = compareMissing(items, await readShown(file));

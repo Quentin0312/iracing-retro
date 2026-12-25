@@ -66,7 +66,7 @@ try {
   const missing = page.getByRole('list', { name: 'Ce qui manque sur ce PC' });
   await missing.waitFor({ timeout: 60_000 });
   check(page.url().endsWith('#/reglages'), 'au premier lancement, l’appli s’ouvre sur ce qui manque');
-  const { items } = await (await fetch(new URL('api/pc', page.url()))).json();
+  const { items } = await (await fetch(new URL('api/pc-check', page.url()))).json();
   step(`vu sur ce PC : ${items.map((item) => `${item.id} ${item.ok}`).join(', ')}`);
   await page.screenshot({ path: path.join(shots, '1-ce-qui-manque.png') });
   await missing.getByRole('button', { name: 'Activer' }).click();
