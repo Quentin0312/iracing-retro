@@ -41,6 +41,14 @@ export interface MontagePlanDoc {
         devant?: string;
         ecart_derriere_s?: number;
         derriere?: string;
+        /**
+         * Place de cette voiture, seulement quand ce n'est pas la mienne plus ou moins un
+         */
+        place_devant?: number;
+        /**
+         * Place de cette voiture, seulement quand ce n'est pas la mienne plus ou moins un
+         */
+        place_derriere?: number;
         [k: string]: unknown | undefined;
       }[];
       /**
@@ -88,6 +96,14 @@ export interface MontagePlanDoc {
         devant?: string;
         ecart_derriere_s?: number;
         derriere?: string;
+        /**
+         * Place de cette voiture, seulement quand ce n'est pas la mienne plus ou moins un
+         */
+        place_devant?: number;
+        /**
+         * Place de cette voiture, seulement quand ce n'est pas la mienne plus ou moins un
+         */
+        place_derriere?: number;
         [k: string]: unknown | undefined;
       }[];
       /**

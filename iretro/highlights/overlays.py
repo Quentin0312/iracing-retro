@@ -30,12 +30,18 @@ def overlay(trace: Trace, race: Race, start: float, end: float, step_s: float = 
         ahead, behind = race.standing.neighbours(me, k)
         ga = standing_gap_s(race.standing, trace.reach(ahead), ahead, me, k, race.ref_lap_s) if ahead is not None else None
         gb = standing_gap_s(race.standing, trace.reach(me), me, behind, k, race.ref_lap_s) if behind is not None else None
-        out.append({
+        sample_out = {
             "t": round(t[sample], 2), "position": pos, "lap": lap,
             "gap_ahead_s": round(ga, 2) if ga is not None else None,
             "ahead": trace.name(ahead) if ahead is not None else None,
             "gap_behind_s": round(gb, 2) if gb is not None else None,
             "behind": trace.name(behind) if behind is not None else None,
-        })
+        }
+        # Seulement quand ce n'est pas ma place ± 1 : une voiture qui a quitté la course garde la sienne.
+        for key, car, expected in (("ahead_position", ahead, -1), ("behind_position", behind, 1)):
+            place = race.standing.position(car, k) if car is not None else None
+            if place is not None and pos is not None and place != pos + expected:
+                sample_out[key] = place
+        out.append(sample_out)
         last_t = t[sample]
     return out
