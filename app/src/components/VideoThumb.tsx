@@ -1,6 +1,7 @@
 // Vignette d'une carte : une image brute d'une vidéo, sans la lire, et ce qu'on pose dessus. Partagée par les
 // cartes de Mes courses et de Mes moments.
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { isOnPc, usePc } from '@/lib/pc';
 import { Icon } from './Icon';
 import styles from './VideoThumb.module.css';
 
@@ -15,18 +16,24 @@ export interface VideoThumbProps {
 export function VideoThumb({ thumbnail, badge }: VideoThumbProps) {
   const ref = useRef<HTMLSpanElement>(null);
   const near = useNearViewport(ref);
+  const image = thumbnail?.src.endsWith('.jpg') ?? false;
+  // Page web privée : l'image d'une vidéo du PC attend qu'il soit allumé.
+  const onPc = near && !image && isOnPc(thumbnail?.src ?? null);
+  const asleep = usePc(onPc)?.state !== 'on' && onPc;
   return (
     <span className={styles.thumb} ref={ref}>
       {thumbnail && near ? (
         <>
-          {thumbnail.src.endsWith('.jpg') ? (
+          {image ? (
             <img className={styles.video} src={thumbnail.src} alt="" />
           ) : (
-            // Une image de la vidéo, sans la lire : le navigateur n'en charge que quelques morceaux.
-            <video className={styles.video} src={`${thumbnail.src}#t=${thumbnail.at}`} preload="metadata" muted playsInline tabIndex={-1} aria-hidden="true" />
+            !asleep && (
+              // Une image de la vidéo, sans la lire : le navigateur n'en charge que quelques morceaux.
+              <video className={styles.video} src={`${thumbnail.src}#t=${thumbnail.at}`} preload="metadata" muted playsInline tabIndex={-1} aria-hidden="true" />
+            )
           )}
-          <span className={styles.play} aria-hidden="true">
-            <Icon name="play" size={14} />
+          <span className={asleep ? styles.asleep : styles.play} aria-hidden="true">
+            <Icon name={asleep ? 'power' : 'play'} size={asleep ? 34 : 14} />
           </span>
         </>
       ) : thumbnail ? null : (

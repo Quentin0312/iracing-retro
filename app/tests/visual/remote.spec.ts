@@ -110,7 +110,8 @@ test('PC éteint : un bouton l’allume, l’anneau avance, puis la vidéo part 
   const remote = await openRemote(page, RACE);
   await expect(gate(page, 'Allumer le PC')).toBeEnabled();
   await expect(video(page)).toHaveCount(0);
-  // le reste de la course se parcourt sans lui
+  // le reste de la course se parcourt sans lui, et rien ne lui est demandé
+  await expect(page.locator('video')).toHaveCount(0);
   await expect(page.getByRole('img', { name: /^Carte du circuit/ })).toBeVisible();
   expect(await layoutProblems(page)).toEqual([]);
   await expectCapture(page, 'distance-pc-eteint.png', test.info());
@@ -132,6 +133,18 @@ test('PC éteint : un bouton l’allume, l’anneau avance, puis la vidéo part 
   const told = remote.posted.length;
   await page.clock.runFor(5 * 60_000);
   expect(remote.posted).toHaveLength(told);
+});
+
+test('la vignette de mon passage attend le PC, puis montre son image', async ({ page }) => {
+  await page.clock.install();
+  const remote = await openRemote(page, RACE);
+  const thumb = page.getByRole('button', { name: /^Voir mon passage/ });
+  await thumb.scrollIntoViewIfNeeded();
+  await expect(thumb.locator('svg')).toBeVisible();
+  await expect(thumb.locator('video')).toHaveCount(0);
+  remote.pc = { state: 'on', relay_online: true, eta_s: null };
+  await page.clock.runFor(16_000);
+  await expect(thumb.locator('video')).toHaveCount(1);
 });
 
 test('le bouton Lecture allume aussi le PC éteint', async ({ page }) => {
