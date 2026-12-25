@@ -50,15 +50,20 @@ def _trouver_clip(dossier: Path, cid: str, captures: dict) -> tuple[Path | None,
     return None, None
 
 
+def overlay_data(samples: list[dict]) -> list[dict]:
+    """Les échantillons de `highlights.overlay` avec les noms du plan de montage."""
+    res = []
+    for e in samples:
+        d = {"t": e["t"], "position": e.get("position"), "tour": e.get("lap"),
+             "ecart_devant_s": e.get("gap_ahead_s"), "devant": e.get("ahead"),
+             "ecart_derriere_s": e.get("gap_behind_s"), "derriere": e.get("behind")}
+        res.append({k: v for k, v in d.items() if v is not None})
+    return res
+
+
 def _donnees(clip: dict, moments: list[dict]) -> list[dict]:
     if clip.get("overlay"):
-        res = []
-        for e in clip["overlay"]:
-            d = {"t": e["t"], "position": e.get("position"), "tour": e.get("lap"),
-                 "ecart_devant_s": e.get("gap_ahead_s"), "devant": e.get("ahead"),
-                 "ecart_derriere_s": e.get("gap_behind_s"), "derriere": e.get("behind")}
-            res.append({k: v for k, v in d.items() if v is not None})
-        return res
+        return overlay_data(clip["overlay"])
     # Repli sans série d'overlay : position avant le moment, puis après son point fort.
     res = []
     for m in moments:
