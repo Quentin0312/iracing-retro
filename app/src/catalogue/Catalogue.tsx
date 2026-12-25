@@ -424,7 +424,7 @@ export function Catalogue() {
               <CornerDuel
                 corner={{
                   start_pct: 0.45, apex_pct: 0.55, end_pct: 0.7, loss_s: 0.26, entry_loss_s: 0.33, exit_loss_s: -0.07,
-                  me: { brake_m: 134, min_speed_kmh: 95, exit_speed_kmh: 161, braking_known: true, phases: { turn_in_m: 62, release_m: 34, throttle_m: 20, first_drop_m: -8, full_throttle_m: -46 } },
+                  me: { brake_m: 134, min_speed_kmh: 95, exit_speed_kmh: 161, braking_known: true, phases: { brake_m: 139, turn_in_m: 62, release_m: 34, throttle_m: 20, first_drop_m: -8, full_throttle_m: -46 } },
                   ref: { brake_m: 123, min_speed_kmh: 87, exit_speed_kmh: 161, braking_known: true },
                   speed: { from_m: -160, step_m: 20, my_kmh: [186, 187, 176, 157, 139, 123, 110, 100, 95, 97, 103, 111, 119, 126], ref_kmh: [187, 188, 184, 168, 148, 129, 112, 97, 87, 91, 99, 109, 118, 126] },
                 }}

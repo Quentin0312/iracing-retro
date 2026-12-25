@@ -370,6 +370,10 @@ export interface RaceViewDoc {
          */
         phases: {
           /**
+           * je commence à freiner, d'après ma pédale ; le brake_m comparé à l'autre pilote vient des positions et se voit quelques mètres plus tard
+           */
+          brake_m: number | null;
+          /**
            * je tourne en gardant du frein (trail braking) ; null si ce n'est pas mon habitude ici
            */
           turn_in_m: number | null;

@@ -20,12 +20,15 @@ const MAX_APPROACH_S = 10; // au plus, ce que la vidéo montre avant le virage
 /** Du premier avancement au second, en part de tour, dans le sens de la course (un virage peut enjamber la ligne). */
 const ahead = (from: number, to: number) => (((to - from) % 1) + 1) % 1;
 
-export type DuelSpan = Pick<DuelCorner, 'start_pct' | 'apex_pct' | 'end_pct'> & { me: Pick<DuelDriving, 'brake_m'>; ref: Pick<DuelDriving, 'brake_m'> };
+export type DuelSpan = Pick<DuelCorner, 'start_pct' | 'apex_pct' | 'end_pct'> & { me: Pick<DuelDriving, 'brake_m'> & Partial<Pick<DuelDriving, 'phases'>>; ref: Pick<DuelDriving, 'brake_m'> };
+
+/** Mètres de l'entrée du virage à son point le plus lent. */
+const approachMetres = (corner: Pick<DuelCorner, 'start_pct' | 'apex_pct'>, trackM: number) => ahead(corner.start_pct, corner.apex_pct) * trackM;
 
 /** Mètres montrés avant le point le plus lent. */
 export function shownBefore(corner: DuelSpan, trackM: number): number {
-  const approach = ahead(corner.start_pct, corner.apex_pct) * trackM;
-  const brakes = [corner.me.brake_m, corner.ref.brake_m].filter((m): m is number => m != null);
+  const approach = approachMetres(corner, trackM);
+  const brakes = [corner.me.brake_m, corner.ref.brake_m, corner.me.brake_m === null ? corner.me.phases?.brake_m : null].filter((m): m is number => m != null);
   return brakes.length > 0 ? Math.max(MIN_BEFORE_M, Math.max(...brakes) * BRAKE_ROOM) : Math.min(MAX_BEFORE_M, Math.max(MIN_BEFORE_M, approach));
 }
 
@@ -78,6 +81,7 @@ export function speedLines(corner: DuelSpan & Pick<DuelCorner, 'speed'>, trackM:
       const x = beforeApex(-metres, before);
       return kmh === null || x < 0 || x > PLOT_END || metres > exit ? [] : [{ x, kmh }];
     });
+  const entry = beforeApex(approachMetres(corner, trackM), before);
   const mine = seen(speed.my_kmh);
   const theirs = seen(speed.ref_kmh);
   const all = [...mine, ...theirs].map((p) => p.kmh);
@@ -87,7 +91,8 @@ export function speedLines(corner: DuelSpan & Pick<DuelCorner, 'speed'>, trackM:
   const drawn = (points: { x: number; kmh: number }[]): Point[] => points.map(({ x, kmh }) => ({ x, y: (top - kmh) / range }));
   const me = drawn(mine);
   const ref = drawn(theirs);
-  const tip = (points: Point[]) => points.reduce((low, p) => (p.y > low.y ? p : low));
+  // La pointe est celle de ce virage : le dessin peut remonter jusque dans le virage d'avant.
+  const tip = (points: Point[]) => (points.some((p) => p.x >= entry) ? points.filter((p) => p.x >= entry) : points).reduce((low, p) => (p.y > low.y ? p : low));
   const refFaster = tip(ref).y <= tip(me).y;
   const label = (points: Point[], above: boolean) => {
     const { x } = tip(points);
@@ -111,8 +116,10 @@ const MIN_PICK_UP = 0.04;
 /** Mes gestes sur la ligne, dans l'ordre : freinage, trail braking, reprise, pleine charge ; vide sans télémétrie. */
 export function phasesOf(corner: DuelSpan & { me: Pick<DuelDriving, 'brake_m' | 'phases'> }, trackM: number): Phase[] {
   const marks = corner.me.phases;
-  const brake = corner.me.brake_m;
-  if (!marks || brake === null || marks.release_m === null || marks.release_m >= brake) return [];
+  if (!marks || marks.release_m === null) return [];
+  // Le trait de mon freinage, comparable à celui de l'autre pilote ; à défaut, ce que dit ma pédale.
+  const seen = corner.me.brake_m;
+  const brake = Math.max(marks.release_m, seen !== null && seen > marks.release_m ? seen : (marks.brake_m ?? 0));
   const before = shownBefore(corner, trackM);
   const end = Math.min(PLOT_END, beforeApex(-exitMetres(corner, trackM), before));
   const at = (metres: number) => Math.min(end, beforeApex(metres, before));

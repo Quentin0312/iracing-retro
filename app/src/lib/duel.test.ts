@@ -64,6 +64,11 @@ describe('nos vitesses', () => {
     expect(lines?.ref.label).toEqual({ x: APEX_AT, y: 0.8, above: true });
   });
 
+  it('écrivent la vitesse la plus basse de ce virage, pas celle du virage d’avant', () => {
+    const chicane = { ...corner, start_pct: 0.15, speed: { ...speed, my_kmh: [60, 60, 120, 80, 100, 130, 150] } }; // 80 m avant : encore la sortie du précédent
+    expect(speedLines(chicane, 1000)?.me.label.x).toBe(APEX_AT);
+  });
+
   it('s’arrêtent à la fin du virage, et n’existent pas sans les deux', () => {
     expect(speedLines({ ...corner, end_pct: 0.21, speed }, 1000)?.me.points).toHaveLength(3);
     expect(speedLines({ ...corner, speed: null }, 1000)).toBeNull();
@@ -85,7 +90,7 @@ describe('nos vitesses', () => {
 });
 
 describe('mes gestes', () => {
-  const marks = { turn_in_m: 60, release_m: 40, throttle_m: 30, first_drop_m: null, full_throttle_m: -20 };
+  const marks = { brake_m: 104, turn_in_m: 60, release_m: 40, throttle_m: 30, first_drop_m: null, full_throttle_m: -20 };
   const phases = (change: Partial<typeof marks | { first_drop_m: number; turn_in_m: null; throttle_m: null; full_throttle_m: null }>, brake: number | null = 100) =>
     phasesOf({ start_pct: 0.1, apex_pct: 0.2, end_pct: 0.4, me: { brake_m: brake, phases: { ...marks, ...change } }, ref: driving }, 1000);
   const kinds = (list: ReturnType<typeof phases>) => list.map((p) => p.kind);
@@ -108,7 +113,16 @@ describe('mes gestes', () => {
     expect(kinds(phases({ turn_in_m: 110 }))).toEqual(['trail', 'pickup', 'full']); // je tourne déjà en freinant
     expect(kinds(phases({ throttle_m: null }))).toEqual(['braking', 'trail']);
     expect(kinds(phases({ full_throttle_m: null }))).toEqual(['braking', 'trail', 'pickup']);
-    expect(phases({}, null)).toEqual([]);
+  });
+
+  it('se dessinent même quand les positions ne montrent pas mon freinage, ou trop tard', () => {
+    expect(kinds(phases({}, null))).toEqual(['braking', 'trail', 'pickup', 'full']);
+    expect(kinds(phases({ turn_in_m: null }, 35))).toEqual(['braking', 'pickup', 'full']);
+    const corner = { start_pct: 0.1, apex_pct: 0.2, end_pct: 0.4, me: { brake_m: null, phases: marks }, ref: driving };
+    expect(shownBefore(corner, 1000)).toBeCloseTo(104 * 1.15);
+  });
+
+  it('n’existent pas sans ma télémétrie', () => {
     expect(phasesOf({ ...at('V3'), me: driving }, trackM)).toEqual([]);
   });
 });

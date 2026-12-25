@@ -26,8 +26,9 @@ export interface CornerDuelProps {
 
 /** Freinage si proche du point le plus lent que sa distance n'aurait pas la place : elle s'écrit à gauche du trait. */
 const LATE_BRAKING = 0.2;
-/** Freinage si court que « Trail » toucherait « Freinage » : le dessin et le survol suffisent. */
-const SHORT_BRAKING = 0.2;
+/** Freinage si court que « Trail » ou « Reprise » toucherait « Freinage » : le dessin et le survol suffisent. */
+const TRAIL_ROOM = 0.2;
+const PICK_UP_ROOM = 0.14;
 
 const percent = (x: number) => `${(100 * x).toFixed(2)}%`;
 const kmh = (value: number | null) => (value === null ? 'inconnue' : `${formatNumber(value)} km/h`);
@@ -39,8 +40,9 @@ export function CornerDuel({ corner, name, trackM, now = null, overlay = false }
   const lines = speedLines(corner, trackM);
   const phases = phasesOf(corner, trackM);
   const brakeAt = brakes.length > 0 ? beforeApex(Math.max(...brakes), before) : 0;
-  const trail = phases.find((p) => p.kind === 'trail' && p.to - brakeAt >= SHORT_BRAKING);
-  const pickUp = phases.find((p) => p.kind === 'pickup' || p.kind === 'lift' || p.kind === 'full');
+  const trail = phases.find((p) => p.kind === 'trail' && p.to - brakeAt >= TRAIL_ROOM);
+  const throttle = phases.find((p) => p.kind === 'pickup' || p.kind === 'lift' || p.kind === 'full');
+  const pickUp = lines && throttle && throttle.from - brakeAt >= PICK_UP_ROOM ? throttle : null;
   const rows = [
     { id: 'me', name: 'Moi', driving: corner.me },
     { id: 'ref', name, driving: corner.ref },
@@ -61,7 +63,7 @@ export function CornerDuel({ corner, name, trackM, now = null, overlay = false }
           </span>
         )}
         {pickUp && (
-          <span style={{ left: percent(pickUp.from) }} title="Je reprends l’accélérateur, jusqu’à la pleine charge">
+          <span className={styles.pickUpHead} style={{ left: percent(pickUp.from) }} title="Je reprends l’accélérateur, jusqu’à la pleine charge">
             Reprise
           </span>
         )}

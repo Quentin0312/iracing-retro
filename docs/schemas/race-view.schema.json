@@ -991,6 +991,13 @@
                         ],
                         "description": "mes gestes habituels, d'après ma télémétrie, en mètres avant le point le plus lent (négatif : après) ; null sans télémétrie ou sans vrai freinage (3.4)",
                         "properties": {
+                          "brake_m": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "je commence à freiner, d'après ma pédale ; le brake_m comparé à l'autre pilote vient des positions et se voit quelques mètres plus tard"
+                          },
                           "turn_in_m": {
                             "type": [
                               "number",
@@ -1028,6 +1035,7 @@
                           }
                         },
                         "required": [
+                          "brake_m",
                           "turn_in_m",
                           "release_m",
                           "throttle_m",

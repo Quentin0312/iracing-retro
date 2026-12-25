@@ -254,7 +254,9 @@ def corners(analyse: dict | None, circuit_id: int | None = None) -> list[dict]:
 
 
 DRIVING_KEYS = ("brake_m", "min_speed_kmh", "exit_speed_kmh")
-PHASE_KEYS = ("turn_in_m", "release_m", "throttle_m", "first_drop_m", "full_throttle_m")
+PHASE_KEYS = ("brake_m", "turn_in_m", "release_m", "throttle_m", "first_drop_m", "full_throttle_m")
+
+SAME_APEX_PCT = 0.0002   # deux arrondis du même point
 
 
 def reference(gap: dict | None, circuit: dict | None = None, pilotage: dict | None = None) -> dict | None:
@@ -268,7 +270,10 @@ def reference(gap: dict | None, circuit: dict | None = None, pilotage: dict | No
     cut = [c for c in gap.get("corners") or [] if None not in (c.get("start_pct"), c.get("apex_pct"), c.get("end_pct"))]
     if not any(c.get("loss_s") is not None for c in cut):
         return None
-    mine = {c["corner"]: c.get("usual") for c in (pilotage or {}).get("corners") or []}
+    # Mes gestes se mesurent depuis le point le plus lent : un pilotage calculé sur un autre découpage ne vaut plus rien ici.
+    same = {c["id"] for c in ((pilotage or {}).get("segmentation") or {}).get("corners") or [] for d in cut
+            if c["id"] == d["id"] and c.get("apex_pct") is not None and abs(c["apex_pct"] - d["apex_pct"]) <= SAME_APEX_PCT}
+    mine = {c["corner"]: c.get("usual") for c in (pilotage or {}).get("corners") or [] if c["corner"] in same}
     return {"name": chosen.get("name"), "gap_s": rounded(chosen.get("gap_s")),
             "my_lap": ((gap.get("me") or {}).get("best_lap") or {}).get("n"),
             "track_m": (circuit or {}).get("longueur_m"),

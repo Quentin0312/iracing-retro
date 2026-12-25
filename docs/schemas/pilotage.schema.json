@@ -326,6 +326,13 @@
                 "type": "integer",
                 "description": "passages propres"
               },
+              "brake_m": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "je commence à freiner, d'après ma pédale ; le brake_m comparé à l'autre pilote vient des positions et se voit quelques mètres plus tard"
+              },
               "turn_in_m": {
                 "type": [
                   "number",
@@ -364,6 +371,7 @@
             },
             "required": [
               "passes",
+              "brake_m",
               "turn_in_m",
               "release_m",
               "throttle_m",

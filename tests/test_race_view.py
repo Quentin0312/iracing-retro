@@ -363,10 +363,16 @@ def test_pas_de_comparaison_sans_pilote_plus_rapide_ni_avec_un_vieux_fichier():
 def test_mes_gestes_viennent_de_ma_telemetrie_et_de_moi_seul():
     corner = {"id": "V1", "name": "V1", "start_pct": 0.1, "apex_pct": 0.2, "end_pct": 0.3, "loss_s": 0.1,
               "speed": {"from_m": -100.0, "step_m": 5.0, "my_kmh": [150.0], "ref_kmh": [151.0]}}
-    usual = {"passes": 5, "turn_in_m": 60.0, "release_m": 30.0, "throttle_m": 25.0, "first_drop_m": None, "full_throttle_m": -20.0}
-    shown = race_view.reference({"reference": {"kind": "driver"}, "corners": [corner]}, pilotage={"corners": [{"corner": "V1", "usual": usual}]})["corners"][0]
+    usual = {"passes": 5, "brake_m": 105.0, "turn_in_m": 60.0, "release_m": 30.0, "throttle_m": 25.0, "first_drop_m": None, "full_throttle_m": -20.0}
+
+    def pilotage(apex):
+        return {"segmentation": {"corners": [{"id": "V1", "apex_pct": apex}]}, "corners": [{"corner": "V1", "usual": usual}]}
+    gap = {"reference": {"kind": "driver"}, "corners": [corner]}
+    shown = race_view.reference(gap, pilotage=pilotage(0.2))["corners"][0]
     assert shown["me"]["phases"] == {k: v for k, v in usual.items() if k != "passes"}
     assert "phases" not in shown["ref"] and shown["speed"] == corner["speed"]
+    # le circuit a été redécoupé depuis : ces mètres se comptaient depuis un autre point
+    assert race_view.reference(gap, pilotage=pilotage(0.25))["corners"][0]["me"]["phases"] is None
 
 
 def test_la_comparaison_garde_mes_noms_de_virages_et_dit_si_le_freinage_est_mesure():

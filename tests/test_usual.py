@@ -33,7 +33,7 @@ def marks(moments, passes=None, corner=CORNER, ch=None):
 
 def test_reperes_en_metres_avant_le_point_le_plus_lent():
     assert marks([braking(i) for i in range(3)]) == {
-        "passes": 3, "turn_in_m": 80.0, "release_m": 40.0, "throttle_m": 20.0, "first_drop_m": None, "full_throttle_m": -80.0}
+        "passes": 3, "brake_m": 160.0, "turn_in_m": 80.0, "release_m": 40.0, "throttle_m": 20.0, "first_drop_m": None, "full_throttle_m": -80.0}
 
 
 def test_mediane_des_passages_propres_seulement():
@@ -73,3 +73,13 @@ def test_virage_a_cheval_sur_la_ligne():
     corner = {"id": "V1", "apex_pct": 0.01}
     seen = marks([braking(i) for i in range(3)], corner=corner, ch=channels(shift=81.0))
     assert (seen["turn_in_m"], seen["release_m"], seen["full_throttle_m"]) == (80.0, 40.0, -80.0)
+
+
+def test_freinage_commence_avant_la_ligne():
+    """Premier virage du tour : son passage commence sur la ligne, mon freinage avant elle, après le virage d'avant."""
+    corners = [{"id": "V1", "apex_pct": 0.02}, {"id": "V2", "apex_pct": 0.90}]
+    passes = [{"corner": "V1", "clean": True, "start_s": lap * 100 + 100, "end_s": lap * 100 + 110, "time_s": 10.0} for lap in range(3)]
+    moments = [m for lap in range(3) for m in braking(lap, late=82)]          # le point le plus lent à 2 s de la ligne
+    previous = [{"kind": "trail_braking", "start_s": lap * 100 + 80, "end_s": lap * 100 + 91, "measures": {}} for lap in range(3)]
+    seen = usual(sorted(moments + previous, key=lambda m: m["start_s"]), passes, corners, channels(), LENGTH_M)["V1"]
+    assert (seen["brake_m"], seen["release_m"], seen["throttle_m"]) == (160.0, 40.0, 20.0)

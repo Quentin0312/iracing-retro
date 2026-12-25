@@ -82,6 +82,15 @@
   align-items: center;
 }
 
+/* « Trail » finit où « Reprise » commence, souvent au même mètre. */
+.trailHead {
+  padding-right: var(--space-1);
+}
+
+.pickUpHead {
+  padding-left: var(--space-1);
+}
+
 .slowestHead {
   left: var(--apex);
   transform: translateX(-50%);

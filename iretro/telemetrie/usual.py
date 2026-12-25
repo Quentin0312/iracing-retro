@@ -20,7 +20,7 @@ MIN_SHARE = 0.5         # part de mes passages où le geste est là
 TOUCHING_S = 0.1        # deux gestes de frein plus proches n'en font qu'un : freinage en ligne, puis trail braking
 MAIN_BRAKES = ("straight_braking", "trail_braking", "corner_braking")
 PICK_UPS = ("clean_throttle", "hesitant_throttle")
-MARKS = ("turn_in_m", "release_m", "throttle_m", "first_drop_m", "full_throttle_m")
+MARKS = ("brake_m", "turn_in_m", "release_m", "throttle_m", "first_drop_m", "full_throttle_m")
 
 
 def _braking(moments: list[dict], slowest_s: float) -> list[dict] | None:
@@ -43,6 +43,7 @@ def _instants(moments: list[dict], slowest_s: float) -> dict[str, float | None]:
     if not braking:
         return out
     trail = next((m for m in braking if m["kind"] == "trail_braking"), None)
+    out["brake_m"] = braking[0]["start_s"]
     out["turn_in_m"] = trail["start_s"] if trail else None
     out["release_m"] = released = braking[-1]["end_s"]
     again = next((m["start_s"] for m in moments if m["kind"] in MAIN_BRAKES and m["start_s"] > released), float("inf"))
@@ -54,10 +55,22 @@ def _instants(moments: list[dict], slowest_s: float) -> dict[str, float | None]:
     return out
 
 
+def _after_previous(pct: list, i: int, previous: float | None, apex: float) -> int:
+    """Premier échantillon après le point le plus lent du virage d'avant : un freinage commencé avant l'entrée du virage
+    (pour le premier du tour, avant la ligne) est bien le sien. `i` : l'entrée du virage."""
+    if previous is None or previous == apex:
+        return i
+    room = (apex - previous) % 1.0
+    while i > 0 and pct[i - 1] is not None and (apex - pct[i - 1]) % 1.0 < room:
+        i -= 1
+    return i
+
+
 def usual(techniques: list[dict], passes: list[dict], corners: list[dict], ch: dict, length_m: float) -> dict[str, dict | None]:
     """Mes repères habituels par virage ; `None` pour un virage sans assez de passages propres, ou sans vrai freinage."""
     t, pct = ch["t"], ch["lap_pct"]
     out: dict[str, dict | None] = {}
+    previous = {c["id"]: corners[i - 1].get("apex_pct") for i, c in enumerate(corners)}
     for c in corners:
         out[c["id"]] = None
         clean = [p for p in passes if p["corner"] == c["id"] and p.get("clean") and p.get("time_s")]
@@ -71,8 +84,9 @@ def usual(techniques: list[dict], passes: list[dict], corners: list[dict], ch: d
 
         seen: dict[str, list[float]] = {k: [] for k in MARKS}
         for p in clean:
-            mine = [m for m in techniques if p["start_s"] <= m["start_s"] < p["end_s"]]
             i, j = bisect.bisect_left(t, p["start_s"]), bisect.bisect_right(t, p["end_s"])
+            from_s = t[_after_previous(pct, i, previous[c["id"]], c["apex_pct"])] if i < len(t) else p["start_s"]
+            mine = [m for m in techniques if from_s <= m["start_s"] < p["end_s"]]
             slowest_s = next((t[k] for k in range(i, j) if (m := before(t[k])) is not None and m <= 0), None)
             if slowest_s is None:
                 continue
