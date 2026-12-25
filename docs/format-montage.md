@@ -1,9 +1,9 @@
 # Plan de montage (`plan.json`) et clips filmés à part (`captures.json`)
 
-Format `iretro.montage-plan`, version **1.0** ([schéma](schemas/montage-plan.schema.json)), lu et
+Format `iretro.montage-plan`, version **1.1** ([schéma](schemas/montage-plan.schema.json)), lu et
 écrit par `iretro.formats.MONTAGE_PLAN`. Les premiers plans notaient `"version": 1` sans champ
 `format` : ils se lisent tels quels. Les clés restent en français (pas de renommage hors version
-majeure).
+majeure). 1.1 (24/12/2026) : `tours_total` sur un moment, facultatif ; rien à compléter dans un plan 1.0.
 
 Le plan de montage fait le lien entre la détection des moments forts, la capture et le montage :
 
@@ -18,7 +18,7 @@ Tous les temps sont en **secondes de session iRacing** (`SessionTime` du SDK), s
 ```json
 {
   "format": "iretro.montage-plan",
-  "version": "1.0",
+  "version": "1.1",
   "course": {"serie": "GT3 Fixed", "circuit": "Spa", "date": "2026-12-19", "tours_total": 12},
   "moments": [
     {
@@ -63,6 +63,7 @@ Un plan complet de démonstration : `python -m iretro.montage_demo DOSSIER` (cli
 | `debut_s`, `fin_s` | non | Partie du clip à garder. Par défaut : tout le clip. |
 | `ralentis` | non | Liste de `{debut_s, fin_s, facteur}`, facteur entre 0,1 et 1 (0,5 = deux fois plus lent). La détection n'en propose que sur un choc contre un mur ou un obstacle. |
 | `note` | non | Ligne de contexte sous le titre (ex. rythme de l'adversaire). |
+| `tours_total` | non | Nombre de tours de la course de ce passage, quand le plan réunit plusieurs courses ; sinon celui de `course`. |
 | `donnees` | non | Échantillons d'overlay, voir ci-dessous. |
 
 ### `donnees` : échantillons d'overlay
@@ -97,6 +98,15 @@ Chaque échantillon vaut jusqu'au suivant ; il suffit d'en écrire un quand une 
 - `slow_motion` du clip devient des ralentis ×0,5 ;
 - `overlay` du clip devient `donnees` (position, tour, écarts et noms) ; à défaut, `position_before` et `position_after` des moments ;
 - `race.laps` donne le nombre de tours. Un clip introuvable (ni filmé à part, ni dans la course entière) est sauté avec un avertissement.
+
+## Résumé de la semaine
+
+`python -m iretro.plan_semaine <clé> --monter` sort en un fichier (`videos/semaine-<clé>.mp4`) le résumé que
+la page La semaine lit déjà bout à bout : pour le partager. À la demande, comme la vidéo d'une course ; sans
+clé, la commande liste les semaines. Le plan (`semaines/<clé>/plan.json`) reprend le bloc `montage` du
+[bilan de la semaine](format-semaine.md), une entrée par moment : la vidéo brute qui le montre, son adversaire
+en note, et la place, le tour et les écarts tirés de la trace de sa course (sans trace, le passage est monté
+sans eux).
 
 ## Clips filmés à part (`clips/captures.json`)
 
