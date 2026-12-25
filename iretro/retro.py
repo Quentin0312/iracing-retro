@@ -53,6 +53,7 @@ from .formats import FULL_RACE, MOMENTS, MONTAGE_PLAN, clip_captures, is_filmed
 
 
 CODE_SPECTATEUR = 5            # code de sortie : replay enregistré en spectateur, aucune course à moi dedans
+CODE_SANS_COURSE = 6           # code de sortie : replay d'une séance sans course (essais libres…)
 
 
 def log(msg: str) -> None:
@@ -257,13 +258,14 @@ def main(argv=None):
 
 
 def lancer(argv=None) -> None:
-    """`main`, avec un code de sortie à lui pour un replay de spectateur : le lot l'écarte sans le retenter."""
-    from .trace import SpectatorReplay
+    """`main`, avec un code de sortie à lui pour un replay qui n'est pas une course à moi (spectateur, essais
+    libres) : le lot l'écarte sans le retenter."""
+    from .trace import NoRaceReplay, SpectatorReplay
     try:
         main(argv)
-    except SpectatorReplay as e:   # iRacing, son et écran déjà remis par main
+    except (SpectatorReplay, NoRaceReplay) as e:   # iRacing, son et écran déjà remis par main
         log(f"Rien à analyser : {e}")
-        raise SystemExit(CODE_SPECTATEUR) from None
+        raise SystemExit(CODE_SPECTATEUR if isinstance(e, SpectatorReplay) else CODE_SANS_COURSE) from None
 
 
 if __name__ == "__main__":

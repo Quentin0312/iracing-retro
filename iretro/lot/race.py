@@ -9,7 +9,7 @@ from .. import batch_state
 from . import archive, paths, process, progress, recovery, steps, stop
 from .journal import log
 from .process import CODE_FIGEE
-from .progress import CODE_COURSE_RATEE, CODE_SPECTATEUR, ECHEC, IGNOREE, OK
+from .progress import CODE_COURSE_RATEE, ECARTES, ECHEC, IGNOREE, OK
 
 
 class SansEcran(Exception):
@@ -43,11 +43,11 @@ def traiter(nom: str, source: Path, etat: dict, a, sauver=None) -> dict:
         log("Moments forts et course entière déjà faits.")
     else:
         note("capture")
-        _capturer(nom, source, e, a)
+        code = _capturer(nom, source, e, a)
         note(finie="capture")
         filmee_ici = et.get("course") == OK
-        if et.get("retro") == IGNOREE:
-            return _ecarter_spectateur(e, deja_min + (time.time() - t0) / 60)
+        if code in ECARTES:
+            return _ecarter(e, *ECARTES[code], deja_min + (time.time() - t0) / 60)
 
     if et.get("course") == OK and steps.a_compresser(d):
         note("compression")
@@ -84,11 +84,11 @@ def traiter(nom: str, source: Path, etat: dict, a, sauver=None) -> dict:
     return e
 
 
-def _ecarter_spectateur(e: dict, duree_min: float) -> dict:
-    """Replay enregistré en spectateur : pas ma course. Ni échec ni nouvel essai ; sa trace reste, elle suffit à
-    raconter la course d'un autre pilote (iretro.spectator)."""
-    log("Replay enregistré en spectateur : pas une course à moi, il n'est pas analysé.")
-    e["statut"] = batch_state.SPECTATED
+def _ecarter(e: dict, statut: str, raison: str, duree_min: float) -> dict:
+    """Replay qui n'est pas une course à moi : ni échec ni nouvel essai. Vu en spectateur, sa trace reste, elle
+    suffit à raconter la course d'un autre pilote (iretro.spectator)."""
+    log(raison)
+    e["statut"] = statut
     e["etapes"] = {k: e["etapes"][k] for k in ("archive", "retro", "course") if k in e["etapes"]}
     e.pop("erreur", None)
     e["progress"].update(current=None, current_since=None)
@@ -115,8 +115,8 @@ def _deja_filmee(dossier: Path, et: dict, essai: bool) -> bool:
     return et.get("retro") == OK and et.get("course") in (OK, IGNOREE) and (dossier / "moments.json").exists()
 
 
-def _capturer(nom: str, source: Path, e: dict, a) -> None:
-    """La chaîne `iretro.retro`, retentée une fois si elle se fige. Lève SansEcran sans écran virtuel."""
+def _capturer(nom: str, source: Path, e: dict, a) -> int:
+    """La chaîne `iretro.retro`, retentée une fois si elle se fige. Renvoie son code de sortie. Lève SansEcran sans écran virtuel."""
     from ..common import IRACING_VIDEOS
     from ..ecran_capture import CODE_SANS_ECRAN
     from ..fermeture import fermer_iracing
@@ -141,5 +141,6 @@ def _capturer(nom: str, source: Path, e: dict, a) -> None:
     e["etapes"].update(progress.etapes_apres_retro(code, not a.sans_course_entiere))
     if code == CODE_FIGEE:
         e["erreur"] = "chaîne retro figée (aucun signe de vie), deux fois"
-    elif code not in (0, CODE_COURSE_RATEE, CODE_SPECTATEUR):
+    elif code not in (0, CODE_COURSE_RATEE, *ECARTES):
         e["erreur"] = f"chaîne retro : code {code}"
+    return code

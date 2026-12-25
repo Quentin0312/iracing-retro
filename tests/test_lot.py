@@ -270,14 +270,16 @@ def test_reprise_apres_echec_puis_abandon(tmp_path, monkeypatch):
     assert r["statut"] == "abandonne"
 
 
-def test_replay_de_spectateur_ecarte_sans_etre_retente(tmp_path, monkeypatch):
+@pytest.mark.parametrize("nom_code, statut", [("CODE_SPECTATEUR", batch_state.SPECTATED), ("CODE_SANS_COURSE", batch_state.NO_RACE)])
+def test_replay_pas_a_moi_ecarte_sans_etre_retente(tmp_path, monkeypatch, nom_code, statut):
     import types
 
     from iretro import analyses_view, retro
     from iretro.formats import BATCH_STATE
     from iretro.ecran_capture import CODE_SANS_ECRAN
-    assert progress.CODE_SPECTATEUR == retro.CODE_SPECTATEUR
-    assert retro.CODE_SPECTATEUR not in (0, 1, 2, progress.CODE_COURSE_RATEE, CODE_SANS_ECRAN)
+    code = getattr(retro, nom_code)
+    assert code == getattr(progress, nom_code) and retro.CODE_SPECTATEUR != retro.CODE_SANS_COURSE
+    assert code not in (0, 1, 2, progress.CODE_COURSE_RATEE, CODE_SANS_ECRAN)
     monkeypatch.setattr(paths, "DATA_DIR", tmp_path / "sorties")
     monkeypatch.setattr(steps, "extraire", lambda nom: pytest.fail("rien à extraire"))
     import iretro.fermeture as f
@@ -289,9 +291,9 @@ def test_replay_de_spectateur_ecarte_sans_etre_retente(tmp_path, monkeypatch):
     # raté une première fois avant cette règle : l'échec noté disparaît
     e = etat(**{"r.rpy": {"statut": "echec", "essais": 1, "erreur": "chaîne retro : code 1",
                           "etapes": {"archive": "ok", "retro": "echec", "course": "echec", "extraction": "echec"}}})
-    monkeypatch.setattr(process, "lancer", lambda cmd, d, **k: retro.CODE_SPECTATEUR)
+    monkeypatch.setattr(process, "lancer", lambda cmd, d, **k: code)
     r = race.traiter("r.rpy", src, e, a)
-    assert r["statut"] == batch_state.SPECTATED and "erreur" not in r and r["progress"]["current"] is None
+    assert r["statut"] == statut and "erreur" not in r and r["progress"]["current"] is None
     assert r["etapes"] == {"archive": "ok", "retro": "ignoree", "course": "ignoree"}
     assert batch_state.select([("r.rpy", 10.0)], e, 0.0) == [] and not batch_state.will_retry(r)
     steps.rattraper_une("r.rpy", r)                                  # rien à rattraper non plus
@@ -901,7 +903,7 @@ def test_etat_du_lot_versionne_et_ancien_relu(tmp_path):
     assert e["replays"]["a.rpy"]["statut"] == "fait"
     batch_state.save_state(tmp_path, e)
     doc = json.loads((tmp_path / "etat.json").read_text(encoding="utf-8"))
-    assert doc["format"] == "iretro.batch-state" and doc["version"] == "1.1"
+    assert doc["format"] == "iretro.batch-state" and doc["version"] == "1.2"
     _valide(BATCH_STATE, doc)
     # écrit par un outil plus récent : refusé, jamais écrasé
     (tmp_path / "etat.json").write_text(json.dumps({**doc, "version": "2.0"}), encoding="utf-8")

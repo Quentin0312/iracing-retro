@@ -51,6 +51,17 @@ def test_voiture_partie_pour_de_bon():
     assert abs(absente(200.0, fin + 1) - 200.0) < 0.5
 
 
+def test_replay_d_une_seance_sans_course_a_son_code(monkeypatch):
+    from iretro import trace
+
+    def sans_course(argv):
+        raise trace.NoRaceReplay("replay d'une séance sans course")
+    monkeypatch.setattr(retro, "main", sans_course)
+    with pytest.raises(SystemExit) as fin:
+        retro.lancer([])
+    assert fin.value.code == retro.CODE_SANS_COURSE
+
+
 def test_replay_de_spectateur_a_son_code_et_n_ouvre_pas_iracing_deux_fois(tmp_path, monkeypatch):
     """Lu une première fois : iRacing refermé, code à part. Repris : la trace suffit, iRacing reste fermé."""
     from iretro import course_entiere, ecran_capture, fenetres_ui, fermeture, launch_replay, scan_replay, trace
