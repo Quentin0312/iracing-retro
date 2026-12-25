@@ -191,9 +191,11 @@ def course_capacity(root: Path, free_gb: float) -> int | None:
 
 # ---------------------------------------------------------------- la vue
 def build(root: Path, now: datetime | None = None, *, replays: list[tuple[str, float]] | None = None,
-          free_bytes: int | None = None, can_run: bool = False, moving: bool = False) -> dict:
+          free_bytes: int | None = None, can_run: bool = False, moving: bool = False,
+          measure_disk: bool = True) -> dict:
     """La vue complète. `replays` : (nom du fichier, date de modification) des replays d'iRacing.
-    `moving` : le dossier des données se déplace ; le verrou est alors le sien, pas celui d'une analyse."""
+    `moving` : le dossier des données se déplace ; le verrou est alors le sien, pas celui d'une analyse.
+    `measure_disk` : faux pour ne pas mesurer la taille des courses (`iretro.background_view`, demandée souvent)."""
     root = Path(root)
     now = now or datetime.now()
     state = batch_state.load_state(root / "lot")
@@ -302,7 +304,7 @@ def build(root: Path, now: datetime | None = None, *, replays: list[tuple[str, f
     free_gb = round(free / 1e9, 1)
     return {"format": FORMAT, "version": VERSION, "generated_at": now.isoformat(timespec="seconds"), "can_run": can_run and not moving,
             "moving": moving,
-            "disk": {"free_gb": free_gb, "races_left": course_capacity(root, free_gb)},
+            "disk": {"free_gb": free_gb, "races_left": course_capacity(root, free_gb) if measure_disk else None},
             "running": running, "queue": queue,
             "auto": {**settings, "next_run": scheduled.isoformat(timespec="seconds") if scheduled else None,
                      "ready_at": auto_ready.isoformat(timespec="seconds") if auto_ready else None},

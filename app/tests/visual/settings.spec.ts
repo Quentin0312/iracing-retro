@@ -15,9 +15,11 @@ interface Options {
   refusal?: string;
   /** La fenêtre de Windows (pont Electron) rend ce chemin. */
   native?: string | null;
+  /** Ce qui manque sur le PC. */
+  missing?: string[];
 }
 
-async function openSettings(page: Page, { view = read(), refusal, native }: Options = {}): Promise<{ posts: { url: string; body: unknown }[] }> {
+async function openSettings(page: Page, { view = read(), refusal, native, missing = [] }: Options = {}): Promise<{ posts: { url: string; body: unknown }[] }> {
   const posts: { url: string; body: unknown }[] = [];
   if (native !== undefined) {
     await page.addInitScript((chosen) => {
@@ -31,6 +33,10 @@ async function openSettings(page: Page, { view = read(), refusal, native }: Opti
     if (refusal) return route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ error: refusal }) });
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify(url.endsWith('/check') ? CHECK : view) });
   };
+  const items = ['iracing', 'telemetry', 'screen', 'sound', 'sound_free', 'graphics'].map((id) => ({ id, ok: !missing.includes(id) }));
+  const pc = { format: 'iretro.pc-view', version: '1.0', items };
+  await page.route('**/api/pc-check', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(pc) }));
+  await page.route('**/api/pc-check/telemetry', answer);
   await page.route('**/api/settings', answer);
   await page.route('**/api/settings/**', answer);
   await page.route('**/api/analyses/reset', answer);
@@ -43,8 +49,20 @@ async function openSettings(page: Page, { view = read(), refusal, native }: Opti
 
 test('réglages correspond à sa capture de référence', async ({ page }) => {
   await openSettings(page);
+  await expect(page.getByRole('heading', { name: 'Ce qui manque' })).toHaveCount(0);
   expect(await layoutProblems(page)).toEqual([]);
   await expectCapture(page, 'reglages.png', test.info());
+});
+
+test('ce qui manque sur le PC se voit, avec de quoi y remédier', async ({ page }) => {
+  const { posts } = await openSettings(page, { missing: ['telemetry', 'sound'], refusal: "iRacing est ouvert : ferme-le, puis recommence." });
+  const list = page.getByRole('list', { name: 'Ce qui manque sur ce PC' });
+  await expect(list.getByRole('button')).toHaveText(['Activer', 'Installer']);
+  expect(await layoutProblems(page)).toEqual([]);
+  await expectCapture(page, 'reglages-pc-incomplet.png', test.info());
+  await list.getByRole('button', { name: 'Activer' }).click();
+  await expect.poll(() => posts).toEqual([{ url: '/api/pc-check/telemetry', body: {} }]);
+  await expect(page.getByText(/^iRacing est ouvert/)).toBeVisible();
 });
 
 test('un réglage s’applique dès qu’on le change', async ({ page }) => {

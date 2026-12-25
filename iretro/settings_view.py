@@ -75,7 +75,7 @@ def data_locked(cfg: Config, root: Path) -> bool:
     return _locked(cfg, *DATA_FOLDER) or cfg.sorties.resolve() != Path(root).resolve()
 
 
-def _found(name: str, cfg: Config) -> Path | None:
+def found(name: str, cfg: Config) -> Path | None:
     """L'emplacement utilisé : celui du réglage, sinon celui trouvé sur la machine."""
     spec = PATHS[name]
     value = getattr(getattr(cfg, spec.section), spec.key)
@@ -104,7 +104,7 @@ def build(root: Path, move: dict | None = None, move_error: str | None = None) -
     root = Path(root)
     paths = []
     for name, spec in PATHS.items():
-        path = _found(name, cfg)
+        path = found(name, cfg)
         paths.append({"id": name, "kind": spec.kind, "path": str(path) if path else None,
                       "exists": bool(path) and (path.is_dir() if spec.kind == "folder" else path.is_file()),
                       "custom": cfg.origines.get(f"{spec.section}.{spec.key}") == "fichier",
@@ -169,4 +169,4 @@ def save(root: Path, body: dict) -> None:
         raise SettingError(str(e)) from e
 
 
-__all__ = ["FORMAT", "VERSION", "PATHS", "VALUES", "SettingError", "build", "save", "data_locked"]
+__all__ = ["FORMAT", "VERSION", "PATHS", "VALUES", "SettingError", "build", "save", "data_locked", "found"]
