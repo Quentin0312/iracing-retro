@@ -140,15 +140,24 @@ def circuit_doc(trace: Trace, rows: list[dict], session: dict, my_laps: list[dic
     return circ
 
 
-def race_date(replay: dict | None, trace_path: Path, root: Path) -> float:
-    """Date de la course : celle du fichier replay (l'archive, copiée avec sa date, sinon l'original,
-    qui peut être une autre course : iRacing réutilise ses noms), à défaut celle de la trace."""
-    for cand in ((replay or {}).get("replay_archive"), (replay or {}).get("origine")):
-        if cand:
-            path = Path(cand) if Path(cand).is_absolute() else root / cand
-            if path.exists():
-                return path.stat().st_mtime
-    return trace_path.stat().st_mtime
+def race_date(replay: dict | None, trace_path: Path, root: Path, subsession_id=None) -> str:
+    """Date de la course : celle du replay archivé (copié avec sa date) ; l'archive effacée, celle déjà écrite dans
+    course.json pour cette même course, sinon un nouveau calcul la changerait de jour ; puis celle du replay
+    d'origine, qui peut être une autre course (iRacing réutilise ses noms), et à défaut celle de la trace."""
+    def file_date(cand) -> str | None:
+        if not cand:
+            return None
+        path = root / cand   # un chemin absolu reste tel quel
+        return time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(path.stat().st_mtime)) if path.exists() else None
+
+    def written_date() -> str | None:
+        known = COURSE.read(trace_path.parent) if subsession_id else None
+        same_race = known and compat.get(known, "session", "subsession_id") == subsession_id
+        return known.get("date") if same_race else None
+
+    replay = replay or {}
+    return (file_date(replay.get("replay_archive")) or written_date() or file_date(replay.get("origine"))
+            or file_date(trace_path.absolute()))
 
 
 def build(folder: Path) -> tuple[dict, dict, dict | None]:
@@ -208,7 +217,7 @@ def build(folder: Path) -> tuple[dict, dict, dict | None]:
                 "lignes_illisibles": header["read_issues"].get("bad_lines"),
                 "tronquee": header["read_issues"].get("truncated")},
         },
-        "date": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(race_date(replay, trace_path, root))),
+        "date": race_date(replay, trace_path, root, meta["session"]["subsession_id"]),
         **meta,
         "cles": {
             "week_end": f"{meta['serie']['saison_id']}-{meta['serie']['semaine']}"
