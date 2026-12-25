@@ -21,9 +21,9 @@ from pathlib import Path
 
 from . import semaine
 from .events import find_race
-from .formats import MONTAGE_PLAN, TRACE
-from .highlights import LABELS, MOMENT_TYPES, overlay
-from .plan_montage import TYPES, overlay_data
+from .formats import EVENTS, MONTAGE_PLAN, TRACE
+from .highlights import LABELS, MOMENT_TYPES, closing_pace, overlay
+from .plan_montage import DUELS, FAULTS, TYPES, overlay_data, pace_entry
 from .trace import load
 
 KINDS = {"finish": "close_finish"}   # types de iretro.actions qui n'ont pas le nom de l'événement
@@ -39,6 +39,16 @@ def _race(folder: Path):
         return trace, find_race(trace)
     except (ValueError, OSError, EOFError):
         return None
+
+
+def _pace(folder: Path, trace, moment: str) -> dict | None:
+    """L'approche de l'adversaire avant ce moment (`highlights.pace`), d'après les événements de la course."""
+    events = (EVENTS.read(folder) or {}).get("events") or []
+    event = next((e for e in events if e["id"] == moment), None)
+    if not event or not event.get("opponent") or MOMENT_TYPES.get(event["kind"]) not in DUELS:
+        return None
+    faults = [e["peak_s"] for e in events if MOMENT_TYPES.get(e["kind"]) in FAULTS]
+    return closing_pace(trace, event["opponent"]["car_idx"], event["start_s"], faults)
 
 
 def build(doc: dict, root: Path) -> tuple[dict, list[str]]:
@@ -66,6 +76,9 @@ def build(doc: dict, root: Path) -> tuple[dict, list[str]]:
             trace, race = races[m["course"]]
             entry["donnees"] = overlay_data(overlay(trace, race, start, end))
             entry["tours_total"] = race.laps
+            pace = _pace(root / "courses" / m["course"], trace, m["moment"])
+            if pace:
+                entry["bandeaux"] = [{"t": start, "titre": entry["titre"], "note": entry["note"], "rythme": pace_entry(pace)}]
         entries.append(entry)
     return {"course": {"circuit": (week.get("circuit") or {}).get("nom_affiche"),
                        "date": " au ".join(d[:10] for d in (week.get("du"), week.get("au")) if d)},

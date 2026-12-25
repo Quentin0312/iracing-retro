@@ -1,7 +1,9 @@
-"""L'overlay incrusté dans la rétrospective, en sous-titres ASS."""
+"""L'overlay incrusté dans la rétrospective, en sous-titres ASS : le même classement autour de moi que le
+lecteur de l'appli (`RaceTower`), et le titre du moment."""
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
 from .plan import Moment
 
@@ -10,6 +12,14 @@ from .plan import Moment
 ASS_H = 1080
 DUREE_TITRE_S = 4.0
 DUREE_FLASH_POSITION_S = 1.5
+# Couleurs de l'appli (app/src/design/tokens.css), en ASS : bleu, vert, rouge.
+FOND = r"\1c&H100C0A&\1a&H38&"     # --color-video-panel
+TEXTE, TEXTE_DISCRET = "&HF1ECE8&", "&HC0B4AA&"
+GAIN, PERTE = "&H8DD658&", "&H6B6BFF&"
+# Le classement, en haut à gauche : colonnes de largeur fixe, le cadre ne bouge pas quand les pilotes changent.
+MARGE, LARGEUR, LIGNE, TAILLE = 40, 480, 42, 27
+X_PLACE, X_NOM, X_ECART = MARGE + 14, MARGE + 72, MARGE + LARGEUR - 14
+NOM_MAX = 22
 
 
 def _t_ass(s: float) -> str:
@@ -25,34 +35,49 @@ def _txt(s) -> str:
     return str(s).replace("\\", "/").replace("{", "(").replace("}", ")").replace("\n", " ")
 
 
-def _temps_perdu_en_rouge(texte: str) -> str:
-    """Un temps perdu s'écrit « +12,4 s », sans mot : le rouge dit qu'il est perdu."""
-    return re.sub(r"\+\d+(,\d+)? s\b", lambda t: r"{\c&H006B6BFF&}" + t.group(0) + r"{\c}", texte)
+def _temps_colores(texte: str) -> str:
+    """Un temps perdu s'écrit « +12,4 s » en rouge, un temps gagné « −0,5 s » en vert, sans mot."""
+    return re.sub(r"([+−])\d+(,\d+)? s\b(/tour)?", lambda t: "{\\c" + (PERTE if t.group(1) == "+" else GAIN) + "}"
+                  + t.group(0) + "{\\c" + TEXTE + "}", texte)
 
 
-def _ecart(v: float) -> str:
-    return f"{abs(v):.1f}".replace(".", ",") + " s"
+def _rythme(r: dict | None) -> str:
+    """« +0,5 s/tour » : mon temps au tour face au sien (le nombre de tours reste dans le plan)."""
+    if not r:
+        return ""
+    v = r["s_par_tour"]
+    return f"{'+' if v > 0 else '−'}{abs(v):.1f} s/tour".replace(".", ",")
 
 
-def _texte_position(d: dict, tours_total) -> str | None:
-    pos, tour = d.get("position"), d.get("tour")
-    parts = []
-    if pos is not None:
-        parts.append(r"{\b1\fs64}P" + str(pos) + r"{\b0\fs40}")
-    if tour is not None:
-        parts.append(f"Tour {tour}" + (f"/{tours_total}" if tours_total else ""))
-    return "   ".join(parts) or None
+def _nom(nom) -> str:
+    nom = _txt(nom or "")
+    return nom if len(nom) <= NOM_MAX else nom[:NOM_MAX - 1].rstrip() + "…"
 
 
-def _texte_ecarts(d: dict) -> str | None:
-    lignes = []
-    if d.get("ecart_devant_s") is not None:
-        nom = f" {_txt(d['devant'])}" if d.get("devant") else ""
-        lignes.append(f"Devant{nom}  {_ecart(d['ecart_devant_s'])}")
-    if d.get("ecart_derriere_s") is not None:
-        nom = f" {_txt(d['derriere'])}" if d.get("derriere") else ""
-        lignes.append(f"Derrière{nom}  {_ecart(d['ecart_derriere_s'])}")
-    return r"\N".join(lignes) or None
+def _lignes(d: dict) -> list[tuple]:
+    """Les lignes du classement : (place, nom, écart, moi), de la voiture devant à celle de derrière."""
+    pos = d.get("position")
+    if pos is None:
+        return []
+    ecart = lambda v: "" if v is None else f"{abs(v):.2f}".replace(".", ",")  # noqa: E731
+    lignes = [(f"P{pos}", "Moi", "", True)]
+    if d.get("devant") and pos > 1:
+        lignes.insert(0, (f"P{pos - 1}", _nom(d["devant"]), ecart(d.get("ecart_devant_s")), False))
+    if d.get("derriere"):
+        lignes.append((f"P{pos + 1}", _nom(d["derriere"]), ecart(d.get("ecart_derriere_s")), False))
+    return lignes
+
+
+def _tour(d: dict, tours_total) -> str | None:
+    return None if d.get("tour") is None else f"Tour {d['tour']}" + (f" / {tours_total}" if tours_total else "")
+
+
+def _rectangle(y: int, hauteur: int, style: str = FOND) -> str:
+    return (rf"{{\an7\pos({MARGE},{y})\p1{style}}}m 0 0 l {LARGEUR} 0 {LARGEUR} {hauteur} 0 {hauteur}")
+
+
+def _cellule(x: int, y: int, cote: int, texte: str, moi: bool) -> str:
+    return rf"{{\an{cote}\pos({x},{y + LIGNE // 2})\c{TEXTE if moi else TEXTE_DISCRET}\b{int(moi)}}}{texte}"
 
 
 def generer_ass(m: Moment, debut: float, fin: float, tours_total, police: str = "Arial",
@@ -61,21 +86,19 @@ def generer_ass(m: Moment, debut: float, fin: float, tours_total, police: str = 
     Les temps sont relatifs au début du moment, avant ralenti."""
     duree = fin - debut
     # BorderStyle 4 : un seul fond par encadré (BackColour), sans les recouvrements plus foncés
-    # qu'un fond par morceau de texte laisse entre « P4 » et « Tour 5/7 » ou entre deux lignes.
+    # qu'un fond par morceau de texte laisse entre deux lignes.
     entete = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {round(ASS_H * ratio)}
 PlayResY: {ASS_H}
-WrapStyle: 0
+WrapStyle: 2
 ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Position,{police},40,&H00FFFFFF,&H00FFFFFF,&HFF000000,&H64000000,0,0,0,0,100,100,0,0,4,14,0,1,60,60,60,1
-Style: Ecarts,{police},32,&H00FFFFFF,&H00FFFFFF,&HFF000000,&H64000000,0,0,0,0,100,100,0,0,4,10,0,1,60,60,165,1
-Style: Titre,{police},54,&H00FFFFFF,&H00FFFFFF,&HFF000000,&H50101010,1,0,0,0,100,100,0,0,4,16,0,7,60,60,50,1
-Style: Note,{police},34,&H00FFFFFF,&H00FFFFFF,&HFF000000,&H64000000,0,1,0,0,100,100,0,0,4,10,0,7,60,500,140,1
-Style: Ralenti,{police},40,&H0000D7FF,&H0000D7FF,&HFF000000,&H64000000,1,0,0,0,100,100,0,0,4,12,0,9,60,60,50,1
+Style: Classement,{police},{TAILLE},&H00F1ECE8,&H00F1ECE8,&HFF000000,&HFF000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1
+Style: Titre,{police},46,&H00F1ECE8,&H00F1ECE8,&HFF000000,&H38100C0A,1,0,0,0,100,100,0,0,4,16,0,1,56,56,56,1
+Style: Ralenti,{police},40,&H00F1ECE8,&H00F1ECE8,&HFF000000,&H38100C0A,1,0,0,0,100,100,0,0,4,12,0,9,52,52,52,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -93,57 +116,53 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     for i, b in enumerate(bandeaux):
         a = max(0.0, b["t"] - debut)
         limite = (bandeaux[i + 1]["t"] - debut) if i + 1 < len(bandeaux) else duree
-        ajout("Titre", a, min(a + DUREE_TITRE_S, limite), r"{\fad(250,400)}" + _txt(b["titre"]))
-        if b.get("note"):
-            ajout("Note", a + 0.3, min(a + DUREE_TITRE_S, limite),   # s'efface avec son titre
-                  r"{\fad(250,400)}" + _temps_perdu_en_rouge(_txt(b["note"])))
+        if not b["titre"].strip():
+            continue
+        note = "   ".join(x for x in (_txt(b.get("note") or ""), _rythme(b.get("rythme"))) if x)
+        ajout("Titre", a, min(a + DUREE_TITRE_S, limite), r"{\fad(250,400)}" + _txt(b["titre"])
+              + (r"\N{\b0\fs32}" + _temps_colores(note) if note else ""))
 
     for r in m.ralentis:
         a, b = max(r.debut_s, debut) - debut, min(r.fin_s, fin) - debut
-        fac = f"{r.facteur:g}".replace(".", ",")
-        ajout("Ralenti", a, b, f"RALENTI ×{fac}")
+        ajout("Ralenti", a, b, "×" + f"{r.facteur:g}".replace(".", ","))
 
-    # Données : chaque échantillon vaut jusqu'au suivant. On n'émet un
-    # événement que si le texte affiché change.
-    for style, fabrique in (("Position", lambda d: _texte_position(d, tours_total)), ("Ecarts", _texte_ecarts)):
-        courant, depuis = None, 0.0
+    # Données : chaque échantillon vaut jusqu'au suivant. Un élément n'est redessiné que s'il change.
+    def plages(valeur: Callable[[dict], object]):
+        """(début, fin, valeur) : les plages où la valeur affichée reste la même."""
+        courante, depuis = None, 0.0
         for d in m.donnees:
-            t = d["t"] - debut
-            texte = fabrique(d)
+            t, v = d["t"] - debut, valeur(d)
             if t <= 0:
-                courant = texte
-                continue
-            if texte != courant:
-                ajout(style, depuis, t, courant)
-                courant, depuis = texte, t
-        ajout(style, depuis, duree, courant)
+                courante = v
+            elif v != courante:
+                yield depuis, min(t, duree), courante
+                courante, depuis = v, t
+        yield depuis, duree, courante
 
-    # Flash vert ou rouge quand la position change pendant le moment : le même encadré, coloré.
-    # Il s'arrête au changement suivant : deux flashs en même temps s'empileraient sur les écarts.
-    changements, precedente = [], None
-    for d in m.donnees:
-        pos = d.get("position")
-        if pos is None:
-            continue
-        t = d["t"] - debut
-        if precedente is not None and pos != precedente and t > 0:
-            changements.append((t, pos < precedente))
-        precedente = pos
-    for i, (t, gain) in enumerate(changements):
-        fin_flash = min(t + DUREE_FLASH_POSITION_S,
-                        changements[i + 1][0] if i + 1 < len(changements) else duree)
-        couleur = r"\4c&H0000B050&" if gain else r"\4c&H003030D0&"
-        # un encadré par texte affiché pendant le flash (le tour peut changer pendant)
-        textes = [(d["t"] - debut, _texte_position(d, tours_total)) for d in m.donnees]
-        courant, depuis = None, t
-        for quand, texte in textes:
-            if quand <= t:
-                courant = texte
-            elif quand < fin_flash and texte != courant:
-                if courant:
-                    ajout("Position", depuis, quand, "{" + couleur + "}" + courant, couche=1)
-                courant, depuis = texte, quand
-        if courant:
-            ajout("Position", depuis, fin_flash, "{" + couleur + "}" + courant, couche=1)
+    def haut(d):
+        return MARGE + (LIGNE if _tour(d, tours_total) else 0)
+
+    for a, b, tour in plages(lambda d: _tour(d, tours_total)):
+        if tour:
+            ajout("Classement", a, b, _rectangle(MARGE, LIGNE))
+            ajout("Classement", a, b, _cellule(X_PLACE, MARGE, 4, tour, True), couche=2)
+    for a, b, cadre in plages(lambda d: (haut(d), len(_lignes(d)))):
+        if cadre and cadre[1]:
+            ajout("Classement", a, b, _rectangle(cadre[0], cadre[1] * LIGNE))
+    for i in range(3):
+        for a, b, ligne in plages(lambda d, i=i: (haut(d), _lignes(d)[i]) if i < len(_lignes(d)) else None):
+            if ligne:
+                y, (place, nom, ecart, moi) = ligne[0] + i * LIGNE, ligne[1]
+                for x, cote, texte in ((X_PLACE, 4, place), (X_NOM, 4, nom), (X_ECART, 6, ecart)):
+                    ajout("Classement", a, b, texte and _cellule(x, y, cote, texte, moi), couche=2)
+
+    # Ma ligne sur fond vert ou rouge quand ma place change, jusqu'au changement suivant au plus.
+    places = [(a, b, p) for a, b, p in plages(lambda d: d.get("position")) if p is not None]
+    for (_, _, avant), (a, b, apres) in zip(places, places[1:]):
+        fin_flash = min(a + DUREE_FLASH_POSITION_S, b)
+        for c, e, moi in plages(lambda d: next((haut(d) + i * LIGNE for i, x in enumerate(_lignes(d)) if x[3]), None)):
+            if moi is not None and min(e, fin_flash) > max(c, a):
+                ajout("Classement", max(c, a), min(e, fin_flash),
+                      _rectangle(moi, LIGNE, rf"\1c{GAIN if apres < avant else PERTE}\1a&H60&"), couche=1)
 
     return entete + "\n".join(ev) + "\n"

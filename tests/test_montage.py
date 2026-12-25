@@ -1,5 +1,6 @@
 """Tests du montage. Lancer : python -m unittest discover -s tests -v"""
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -44,36 +45,56 @@ class TestTemps(unittest.TestCase):
         self.assertEqual(montage.atempo_chaine(0.25), "atempo=0.5,atempo=0.5000")
 
 
+def lignes(ass, couche=None):
+    """(début, fin, texte sans balises) de chaque élément dessiné."""
+    res = []
+    for l in ass.splitlines():
+        if l.startswith("Dialogue: ") and (couche is None or l.startswith(f"Dialogue: {couche},")):
+            champs = l.split(",", 9)
+            res.append((champs[1], champs[2], re.sub(r"\{[^}]*\}", "", champs[9])))
+    return res
+
+
 class TestOverlay(unittest.TestCase):
-    def test_evenements(self):
-        m = moment(note="Il reprenait 0,5 s/tour", ralentis=[montage.Ralenti(105.0, 107.0, 0.5)], donnees=[
+    def test_classement_autour_de_moi(self):
+        """Comme le lecteur de l'appli : la voiture devant, moi, la voiture derrière, avec leurs écarts."""
+        m = moment(ralentis=[montage.Ralenti(105.0, 107.0, 0.5)], donnees=[
             {"t": 100.0, "position": 6, "tour": 4, "ecart_devant_s": 0.4, "devant": "A{b}"},
             {"t": 104.0, "position": 6, "tour": 4, "ecart_devant_s": 0.4, "devant": "A{b}"},
-            {"t": 106.0, "position": 5, "tour": 4},
+            {"t": 106.0, "position": 5, "tour": 4, "ecart_derriere_s": 0.123, "derriere": "A{b}"},
         ])
-        ass = montage.generer_ass(m, 102.0, 112.0, 12)
-        lignes = [l for l in ass.splitlines() if l.startswith("Dialogue")]
-        pos = [l for l in lignes if ",Position," in l]
-        # P6 de 0 à 4 s, P5 de 4 à 10 s, plus le flash vert
-        self.assertEqual(len(pos), 3)
-        self.assertIn("0:00:00.00,0:00:04.00", pos[0])
-        self.assertIn("P5", pos[1])
-        self.assertIn(r"\4c&H0000B050&", pos[2])
-        self.assertIn("Tour 4/12", pos[0])
-        ecarts = [l for l in lignes if ",Ecarts," in l]
-        self.assertEqual(len(ecarts), 1)  # le texte ne change qu'une fois (disparaît à 4 s)
-        self.assertIn("Devant A(b)  0,4 s", ecarts[0])
-        self.assertTrue(any("RALENTI ×0,5" in l for l in lignes))
-        self.assertTrue(any(",Note," in l for l in lignes))
+        textes = lignes(montage.generer_ass(m, 102.0, 112.0, 12), couche=2)
+        debut, milieu, fin = "0:00:00.00", "0:00:04.00", "0:00:10.00"
+        self.assertEqual(sorted(textes), sorted([
+            (debut, fin, "Tour 4 / 12"),
+            (debut, milieu, "P5"), (debut, milieu, "A(b)"), (debut, milieu, "0,40"),
+            (debut, milieu, "P6"), (debut, milieu, "Moi"),
+            (milieu, fin, "P5"), (milieu, fin, "Moi"),
+            (milieu, fin, "P6"), (milieu, fin, "A(b)"), (milieu, fin, "0,12")]))
+        self.assertIn(("0:00:03.00", "0:00:05.00", "×0,5"), lignes(montage.generer_ass(m, 102.0, 112.0, 12)))
+
+    def test_en_tete_personne_devant(self):
+        m = moment(donnees=[{"t": 102.0, "position": 1, "derriere": "B", "ecart_derriere_s": 1}])
+        self.assertEqual([t for *_, t in lignes(montage.generer_ass(m, 102.0, 112.0, None), couche=2)],
+                         ["P1", "Moi", "P2", "B", "1,00"])
+
+    def test_nom_trop_long_coupe(self):
+        m = moment(donnees=[{"t": 102.0, "position": 2, "devant": "Maximiliano Fernandez de la Torre"}])
+        self.assertIn("Maximiliano Fernandez…", [t for *_, t in lignes(montage.generer_ass(m, 102.0, 112.0, 5))])
+
+    def test_rythme_de_l_adversaire(self):
+        """Mon temps au tour face au sien : rouge quand il me rattrape, vert quand je le rattrape."""
+        for pace, couleur, texte in ((0.54, "&H6B6BFF&", "+0,5 s/tour"), (-0.7, "&H8DD658&", "−0,7 s/tour")):
+            ass = montage.generer_ass(moment(bandeaux=[
+                {"t": 102.0, "titre": "Bataille", "note": "B", "rythme": {"s_par_tour": pace, "tours": 3}}]), 102.0, 112.0, 5)
+            self.assertIn(r"{\c" + couleur + "}" + texte + r"{\c&HF1ECE8&}", ass)
 
 
 class TestFlashPosition(unittest.TestCase):
     def test_deux_changements_rapproches_ne_s_empilent_pas(self):
         m = moment(donnees=[{"t": 102.0, "position": 3}, {"t": 105.0, "position": 2}, {"t": 105.5, "position": 3}])
-        flashs = [l for l in montage.generer_ass(m, 102.0, 112.0, 12).splitlines()
-                  if l.startswith("Dialogue: 1,")]
-        self.assertEqual([l.split(",")[1:3] for l in flashs],
-                         [["0:00:03.00", "0:00:03.50"], ["0:00:03.50", "0:00:05.00"]])
+        self.assertEqual([l[:2] for l in lignes(montage.generer_ass(m, 102.0, 112.0, 12), couche=1)],
+                         [("0:00:03.00", "0:00:03.50"), ("0:00:03.50", "0:00:05.00")])
 
 
 class TestNotes(unittest.TestCase):
@@ -101,8 +122,7 @@ class TestNotes(unittest.TestCase):
 
     def test_temps_perdu_en_rouge(self):
         m = moment(note="+12,4 s · +4x")
-        (note,) = [l for l in montage.generer_ass(m, 102.0, 112.0, 12).splitlines() if ",Note," in l]
-        self.assertIn(r"{\c&H006B6BFF&}+12,4 s{\c} · +4x", note)
+        self.assertIn(r"{\c&H6B6BFF&}+12,4 s{\c&HF1ECE8&} · +4x", montage.generer_ass(m, 102.0, 112.0, 12))
 
 
 class TestPlan(unittest.TestCase):

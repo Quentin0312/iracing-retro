@@ -34,6 +34,8 @@ from .formats import MONTAGE_PLAN, TRACE, clip_captures
 
 # Types de la détection vers types du montage (même vocabulaire, sauf ceux-ci).
 TYPES = {"depassement_gagne": "depassement_fait", "depassement_perdu": "depassement_subi", "erreur": "sortie_piste"}
+DUELS = ("bataille", "depassement_gagne", "depassement_perdu")   # leur bandeau dit l'approche de l'adversaire
+FAULTS = ("incident", "sortie_piste", "erreur")   # un tour avec une faute à moi ne dit rien du rythme
 FACTEUR_RALENTI = 0.5
 EXTENSIONS = (".mp4", ".mkv", ".mov", ".avi")
 
@@ -102,6 +104,25 @@ def _note(m: dict) -> str:
     return opponent
 
 
+def pace_entry(pace: dict) -> dict:
+    """Le résultat de `highlights.closing_pace` avec les noms du plan de montage."""
+    return {"s_par_tour": pace["s_per_lap"], "tours": pace["laps"]}
+
+
+def _bandeaux(moments: list[dict], debut: float) -> list[dict]:
+    """Un titre par moment. L'approche d'un adversaire (`pace`) n'est dite qu'une fois par clip."""
+    res, dits = [], set()
+    for m in moments:
+        b = {"t": max(m["start_s"], debut), "titre": m.get("label") or m.get("type", ""), "note": _note(m)}
+        rival = (m.get("opponent") or {}).get("car_idx")
+        if m.get("pace") and rival not in dits:
+            dits.add(rival)
+            b["rythme"] = pace_entry(m["pace"])
+        res.append(b)
+    # sans moment (plus détecté) : un bandeau vide, pour que « Passage » ne s'affiche pas
+    return res or [{"t": debut, "titre": " "}]
+
+
 def _ralentis(clip: dict, debut: float, fin: float) -> list[dict]:
     res = []
     for r in sorted(clip.get("slow_motion", []) or [], key=lambda r: r["from_s"]):
@@ -139,7 +160,7 @@ def actualiser(detection: dict, dossier_course: Path) -> tuple[dict, list[str]]:
     from . import events
     from .course_data import merge_moments
     from .events import find_race
-    from .highlights import detect, overlay
+    from .highlights import closing_pace, detect, overlay
     from .trace import load
 
     trace_file = TRACE.path(dossier_course)
@@ -149,6 +170,10 @@ def actualiser(detection: dict, dossier_course: Path) -> tuple[dict, list[str]]:
     full = detect(trace, events=events.for_moments(dossier_course, trace))
     moments, clips = merge_moments(detection, full)
     moments = [m for m in moments if m["retenu"]]
+    faults = [m["peak_s"] for m in moments if m["type"] in FAULTS]
+    for m in moments:
+        if m["type"] in DUELS and m.get("opponent"):
+            m["pace"] = closing_pace(trace, m["opponent"]["car_idx"], m["start_s"], faults)
     found = {m["id"]: m for m in moments}
     race = find_race(trace)
     clips = [{**c, "slow_motion": [r for i in c["moments"] for r in found[i].get("slow_motion") or []],
@@ -197,9 +222,7 @@ def construire(detection: dict, dossier_clips: Path, course_entiere: dict | None
             "debut_s": max(debut, clip_t0),
             "fin_s": fin,
             "ralentis": _ralentis(clip, max(debut, clip_t0), fin),
-            # sans moment (plus détecté) : un bandeau vide, pour que « Passage » ne s'affiche pas
-            "bandeaux": [{"t": max(m["start_s"], debut), "titre": m.get("label") or m.get("type", ""),
-                          "note": _note(m)} for m in moments] or [{"t": debut, "titre": " "}],
+            "bandeaux": _bandeaux(moments, debut),
             "donnees": _donnees(clip, moments),
             "source": {"clip": clip["id"], "moments": [m["id"] for m in moments]},
         })
