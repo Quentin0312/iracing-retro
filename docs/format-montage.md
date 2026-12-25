@@ -84,7 +84,7 @@ Chaque échantillon vaut jusqu'au suivant ; il suffit d'en écrire un quand une 
 - Fondu enchaîné de 0,5 s entre deux moments (`--fondu 0` pour des coupes sèches).
 - Un chapitre par moment dans le MP4 (VLC et la plupart des lecteurs permettent de sauter d'un moment à l'autre).
 - Son : celui des clips (moteur, spotter s'il est capturé), pas de musique, conformément à la spécification. Pendant un ralenti, le son est étiré sans changer de hauteur.
-- Encodage : NVENC (carte NVIDIA) si disponible, sinon x264 sur le processeur.
+- Encodage : NVENC (carte NVIDIA) si disponible, sinon x264 sur le processeur. Le résumé de la semaine, fait pour être envoyé, est plafonné à 16 Mbit/s ; la vidéo d'une course ne l'est pas.
 
 ## Depuis la détection
 

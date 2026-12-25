@@ -10,7 +10,7 @@ import math
 import statistics
 from dataclasses import dataclass, field
 
-from ..trace import STATE_CHECKERED, Standing, Trace, green_index
+from ..trace import STATE_CHECKERED, Standing, Trace, green_index, waiting_in_pits
 
 
 @dataclass
@@ -119,7 +119,7 @@ def find_race(trace: Trace) -> Race:
             if ft is not None:
                 finish[c] = ft
     return Race(start_s=start, checkered_s=checkered, finish_s=finish, ref_lap_s=ref, laps=total_laps,
-                standing=Standing(trace.t, trace.dist, finish))
+                standing=Standing(trace.t, trace.dist, finish, waiting_in_pits(trace.t, trace.dist, trace.pit, start)))
 
 
 def best_car(trace: Trace, time_s: float) -> int | None:

@@ -82,7 +82,7 @@ def _metadonnees_chapitres(titres: list[str], debuts: list[float], total: float,
 
 
 def assembler(o: Outils, segments: list[tuple[Path, float]], titres: list[str], course: dict,
-              sortie: Path, travail: Path, fondu: float) -> list[float]:
+              sortie: Path, travail: Path, fondu: float, qualite: str = "final") -> list[float]:
     """Assemble les segments avec un fondu enchaîné. Renvoie le début de
     chaque moment dans la vidéo finale.
 
@@ -118,7 +118,7 @@ def assembler(o: Outils, segments: list[tuple[Path, float]], titres: list[str], 
             v, a = vo, ao
     o.lancer([*entrees, "-filter_complex", ";".join(g), "-map", "[v]", "-map", "[a]",
               "-map_metadata", str(n), "-map_chapters", str(n),
-              *o.options_video("final"), "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
+              *o.options_video(qualite), "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
               str(sortie)])
     return debuts
 
@@ -155,7 +155,8 @@ def _mettre_en_place(finie: Path, sortie: Path) -> Path:
 
 def monter(plan_chemin: Path, sortie: Path, resolution: str = "source", fps: int = 60,
            fondu: float = 0.5, encodeur: str = "auto", ffmpeg: str | None = None,
-           police: str = "Arial", garder_travail: bool = False, verbeux: bool = False) -> dict:
+           police: str = "Arial", garder_travail: bool = False, verbeux: bool = False,
+           qualite: str = "final") -> dict:
     plan = charger_plan(plan_chemin)
     o = trouver_outils(ffmpeg, encodeur, verbeux)
     plan.moments, (w, h) = _montrables(o, plan.moments)
@@ -178,7 +179,7 @@ def monter(plan_chemin: Path, sortie: Path, resolution: str = "source", fps: int
         titres = [m.titre for m in plan.moments]
         # écrite à part puis mise en place : un montage interrompu n'abîme pas la vidéo d'avant
         finie = travail / f"finie{sortie.suffix}"
-        debuts = assembler(o, segments, titres, plan.course, finie, travail, fondu)
+        debuts = assembler(o, segments, titres, plan.course, finie, travail, fondu, qualite)
         duree = o.sonder(finie)["duree"]
         sortie = _mettre_en_place(finie, sortie)
     finally:
