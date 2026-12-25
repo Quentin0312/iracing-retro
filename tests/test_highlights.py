@@ -155,9 +155,9 @@ def test_incident_evite_quand_je_reagis():
     assert m["event_id"] == "e02" and m["opponent"]["car_idx"] == 2 and m["details"] == {
         "ecart_s": 0.4, "temps_perdu_adversaire_s": 6.0}
     assert m["description"].endswith("je l'évite.")
-    # je le touche : un incident, filmé en Chase et en temps réel
+    # je le touche : un incident, filmé en Chase reculée et en temps réel
     (m,) = of_type(highlights.detect(t, events=_avoidance(("incident", "contact"))), "incident")
-    assert "contact_probable" in m["tags"] and not m["slow_motion"] and m["camera"]["role"] == "chase"
+    assert "contact_probable" in m["tags"] and not m["slow_motion"] and m["camera"]["role"] == "chase_back"
     # je passe à mon rythme : rien à filmer
     r = highlights.detect(t, events=_avoidance(("nearby_incident", "none")))
     assert [m["type"] for m in r["moments"]] == ["depart"]
@@ -307,10 +307,47 @@ def test_deux_cameras_stables():
     assert highlights.CAMERA_BY_SITUATION["incident"] == "chase"
 
 
-def test_incident_toujours_en_chase(demo):
+def test_incident_sans_contact_en_chase(demo):
     for m in demo["moments"]:
-        if m["type"] in ("incident", "sortie_piste", "erreur", "incident_evite") or "pendant_mon_incident" in m["tags"]:
+        if m["type"] in ("sortie_piste", "erreur", "incident_evite") or "perte_de_controle" in m["tags"]:
             assert m["camera"]["role"] == "chase", m["type"]
+
+
+def _scene(*events, behind=5.0):
+    """Le plan de caméras de la course pour des événements écrits à la main, une voiture `behind` s derrière moi."""
+    base = {"lap": 3, "opponent": None, "details": {}, "key_windows": [], "children": [], "tags": []}
+    r = highlights.detect(race_between([(S, 20.0), (1000, 20.0)], [(S, 20.0 + behind), (1000, 20.0 + behind)]), events={
+        "events": [{"id": f"e{i:02d}", **base, **e} for i, e in enumerate(events)], "pit_stops": []})
+    return [(p["from_s"], p["to_s"], p["role"]) for p in r["race_camera_plan"]]
+
+
+def _event(kind, start, peak, end, score, **kw):
+    return {"kind": kind, "start_s": start, "peak_s": peak, "end_s": end, "score": score, **kw}
+
+
+def test_choc_subi_en_chase_reculee():
+    """Course du 24/12 : percuté par l'arrière, puis perte de contrôle mieux notée 11 s après. On voit la
+    voiture qui me pousse avant et pendant le choc, puis ma voiture de près quand je pars seul."""
+    contact = _event("incident", 550.4, 556.4, 568.0, 85, tags=["probable_contact"])
+    spin = _event("incident", 561.6, 567.6, 581.6, 92, tags=["lost_control"])
+    plan = _scene(contact, spin)
+    assert role_at(plan, 545) == "chase"
+    assert {role_at(plan, t) for t in (550.5, 551.7, 556.4, 559, 561)} == {"chase_back"}
+    assert role_at(plan, 567.6) == "chase"
+    # la faute qui suit de près ne coupe pas le choc
+    plan = _scene(contact, {**spin, "start_s": 553.0, "peak_s": 559.0})
+    assert role_at(plan, 559) == "chase_back" and role_at(plan, 562) == "chase"
+    # dépassé dans le même choc : pas de passage en Chase juste avant
+    passed = _event("overtaken", 547.9, 555.9, 559.9, 50, tags=["during_my_incident"])
+    assert {role_at(_scene(contact, passed), t) for t in (548, 550, 556)} == {"chase_back"}
+    assert role_at(_scene({**spin, "start_s": 550.0}, passed), 548) == "chase"   # seul : la Chase
+
+
+def test_incident_note_par_iracing_seul_suit_l_ecart():
+    """iRacing note un incident sans que je ralentisse : la caméra selon l'écart, qui montre une voiture collée."""
+    seen = _event("incident", 209.0, 215.0, 221.0, 65, details={"replay_marker": True})
+    assert role_at(_scene(seen), 215) == "chase"
+    assert role_at(_scene(seen, behind=0.3), 215) == "chase_back"
 
 
 # ------------------------------------------------ caméra selon l'écart (20/12/2026)
@@ -319,12 +356,16 @@ def test_incident_toujours_en_chase(demo):
 S = 30.0
 
 
-def gap_plan(me: list, other: list, start: float, end: float) -> list[tuple[float, float, str]]:
+def race_between(me: list, other: list) -> tr.Trace:
     cars = [Car("Léo Leader", "1", [(S, 0.0), (1000, 0.0)]),
             Car("Moi", "42", me), Car("Rémi Gros", "3", other),
             Car("Inès Faure", "66", [(S, 60.0), (1000, 60.0)])]
     header, rows = simulate.generate(simulate.Scenario(cars=cars, player=1, start_s=S))
-    t = tr.from_rows(header, rows)
+    return tr.from_rows(header, rows)
+
+
+def gap_plan(me: list, other: list, start: float, end: float) -> list[tuple[float, float, str]]:
+    t = race_between(me, other)
     s = highlights.Settings()
     cams = highlights.GapCameras(t, events.find_race(t), s)
     plan = highlights.smooth_plan(cams.segments(start, end), s.cam_min_shot_s)

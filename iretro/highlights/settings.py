@@ -17,3 +17,4 @@ class Settings(DetectionSettings):
     cam_side_s: float = 0.1          # voiture devant à moins de 0,1 s : côte à côte, Chase reculée
     cam_lead_s: float = 1.0          # on passe sur la caméra plus large 1 s avant, pour voir arriver
     cam_min_shot_s: float = 3.0      # plan le plus court : une coupe trop rapide rend mal
+    contact_hold_s: float = 3.0      # contact : Chase reculée jusqu'à 3 s après, même si une faute mieux notée suit

@@ -1,7 +1,7 @@
 """Les clips : les moments proches regroupés en extraits, avec la caméra du mieux noté à chaque instant."""
 from __future__ import annotations
 
-from .moment import AUTO_ROLE, Moment
+from .moment import AUTO_ROLE, CAMERA_BY_SITUATION, Moment
 from .settings import Settings
 
 
@@ -44,6 +44,10 @@ def build_clips(moments: list[Moment], ids: dict[int, str], s: Settings) -> list
                 x, y = max(x, a), min(y, b)
                 if y > x:  # une bataille cède la caméra aux moments plus précis qu'elle contient
                     segs.append((x, y, cam, m.score - (30 if m.type == "bataille" else 0)))
+            # un contact passe avant tout, même une faute mieux notée qui le suit de près, jusqu'au choc passé
+            hold = min(b, m.peak_s + s.contact_hold_s)
+            if m.situation == "contact" and m.type == "incident" and hold > a:
+                segs.append((a, hold, CAMERA_BY_SITUATION["contact"], 1000))
         plan = _resolve_plan(segs, g["start"], g["end"])
         slow = sorted({sm for i in idx for sm in moments[i].slow_motion})
         best = max(moments[i].score for i in idx)

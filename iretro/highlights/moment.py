@@ -8,7 +8,9 @@ from .names import MOMENT_DETAILS, legacy
 
 # Rôles de caméra, groupes iRacing et règle « jamais de TV » : iretro.cameras.
 AUTO_ROLE = "auto"   # caméra choisie instant par instant selon l'écart (GapCameras)
-# Caméra selon la situation (décision du 20/12/2026). Sur un incident, toujours la Chase.
+# Caméra selon la situation (décision du 20/12/2026). Quand je perds le contrôle seul, la Chase, au plus
+# près de ma voiture ; quand une autre voiture me touche, la Chase reculée, pour voir qui pousse qui avant
+# et pendant le choc (décision du 25/12, course du 24/12 filmée en Chase 1,3 s avant d'être percuté).
 # Partout ailleurs, la caméra suit l'écart réel avec la voiture de derrière ou de devant
 # (GapCameras) : voiture à moins de 0,5 s derrière ou côte à côte = Chase reculée ;
 # sinon Chase (attaque devant, personne derrière, voiture trop loin pour être vue).
@@ -19,6 +21,8 @@ CAMERA_BY_SITUATION = {
     "finish": AUTO_ROLE,
     "pit_exit": AUTO_ROLE,
     "incident": "chase",
+    "contact": "chase_back",
+    "unseen_incident": AUTO_ROLE,
 }
 
 
@@ -39,6 +43,7 @@ class Moment:
     position_after: int | None = None
     key_windows: list[tuple[float, float]] = field(default_factory=list)  # sous-fenêtres à garder (batailles longues)
     pieces: list[tuple[float, float, float]] = field(default_factory=list)  # morceaux d'une bataille réunie
+    situation: str = ""   # clé de CAMERA_BY_SITUATION
 
 
 def situation(e: Event) -> str:
@@ -56,6 +61,10 @@ def situation(e: Event) -> str:
         return "finish"
     if e.type == "sortie_stand":
         return "pit_exit"
+    if "contact_probable" in e.tags:
+        return "contact"
+    if e.type == "incident" and (e.details.get("marqueur_replay") or e.details.get("points")):
+        return "unseen_incident"   # noté par iRacing sans que je ralentisse : pas une perte de contrôle, souvent un contact
     return "incident"   # erreur, sortie de piste, incident, incident évité
 
 
@@ -106,7 +115,19 @@ def moment_of(e: Event) -> Moment:
     """Le moment fort d'un événement : l'événement, filmé sur toute sa durée avec la caméra de sa
     situation, et ses ralentis (noms de moments.json)."""
     e = legacy(e)
+    where = situation(e)
     return Moment(e.type, e.start_s, e.end_s, e.peak_s, e.score, lap=e.lap, opponent=e.opponent,
-                  camera_plan=[(e.start_s, e.end_s, CAMERA_BY_SITUATION[situation(e)])], slow_motion=slow_motion(e),
+                  camera_plan=[(e.start_s, e.end_s, CAMERA_BY_SITUATION[where])], slow_motion=slow_motion(e),
                   tags=e.tags, details=e.details, position_before=e.position_before, position_after=e.position_after,
-                  key_windows=e.key_windows, pieces=e.pieces)
+                  key_windows=e.key_windows, pieces=e.pieces, situation=where)
+
+
+def follow_contacts(moments: list[Moment]) -> None:
+    """Dépassé pendant mon propre incident : la caméra de cet incident. Quand c'est un contact, la Chase
+    reculée dès le début du dépassement, pour ne pas passer en Chase juste avant le choc (en place)."""
+    contacts = [m for m in moments if m.situation == "contact"]
+    for m in moments:
+        if m.type == "depassement_perdu" and m.situation == "incident" and any(
+                m.start_s <= c.end_s and c.start_s <= m.end_s for c in contacts):
+            m.situation = "contact"
+            m.camera_plan = [(m.start_s, m.end_s, CAMERA_BY_SITUATION["contact"])]

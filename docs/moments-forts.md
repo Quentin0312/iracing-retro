@@ -23,9 +23,9 @@ Ce que le montage ajoute à chaque type :
 | Type (`moments.json`) | Score de base (détection) | Caméra | Montage |
 |---|---|---|---|
 | `depart` | 90, plus les places gagnées au premier tour | Selon l'écart | Toujours gardé |
-| `depassement_gagne` / `depassement_perdu` | 80 / 70, −20 sur une voiture en perdition ou pendant mon incident | Selon l'écart (Chase si dépassé pendant mon incident) | Un dépassement subi commence jusqu'à 12 s plus tôt, dès que la voiture revient à moins de 1,5 s, pour la voir arriver |
+| `depassement_gagne` / `depassement_perdu` | 80 / 70, −20 sur une voiture en perdition ou pendant mon incident | Selon l'écart (celle de mon incident si dépassé pendant lui) | Un dépassement subi commence jusqu'à 12 s plus tôt, dès que la voiture revient à moins de 1,5 s, pour la voir arriver |
 | `bataille` | 45 à 90 (durée, écart minimum, changements de position) | Selon l'écart | Au-delà de 30 s, seuls les passages « roue dans roue » (moins de 0,35 s) vont dans les clips ; une bataille en défense commence dès l'approche |
-| `incident` | 75 + temps perdu (80 + temps perdu, y compris après, pour un choc avec dégâts) | Chase | Ralenti seulement sur un choc avec dégâts contre un mur ou un obstacle ; un contact avec une voiture reste en temps réel |
+| `incident` | 75 + temps perdu (80 + temps perdu, y compris après, pour un choc avec dégâts) | Chase ; Chase reculée sur un contact avec une voiture | Ralenti seulement sur un choc avec dégâts contre un mur ou un obstacle ; un contact avec une voiture reste en temps réel |
 | `sortie_piste` / `erreur` | 40 à 70 (75 + temps perdu au-delà de 3 s perdues) | Chase | |
 | `incident_evite` | 55 à 79 | Chase | Pas filmé sans réaction de ma part (`nearby_incident`) |
 | `arrivee` | 85 à 100 | Selon l'écart | Temps réel |
@@ -45,7 +45,11 @@ Caméra selon l'écart réel avec mes voisins, choisie par Quentin le 20/12/2026
 | --- | --- |
 | Une voiture à moins de 0,5 s derrière moi (gardée jusqu'à 0,7 s), ou côte à côte (moins de 0,1 s devant) : défense, dépassement fait ou subi | **Chase reculée** (`chase_back`, Far Chase) |
 | Tout le reste : attaque devant, personne derrière, voiture trop loin pour être vue | **Chase** (`chase`) |
-| Incident, sortie de piste, erreur, incident évité, dépassé pendant mon incident | **Chase**, toujours |
+| Contact avec une autre voiture, et dépassé pendant ce contact | **Chase reculée**, avant, pendant et après le choc |
+| Perte de contrôle seul, sortie de piste, erreur, incident évité, dépassé pendant une faute sans contact | **Chase**, toujours |
+| Incident noté par iRacing sans que je ralentisse (souvent un contact léger) | Selon l'écart |
+
+Contact (décision de Quentin du 25/12/2026) : dans la course du 24/12, la vidéo passait en Chase 1,3 s avant qu'on le percute par l'arrière, et l'on ne voyait pas qui poussait qui. La Chase reculée tient donc du début du moment (6 s avant que je perde ma vitesse) jusqu'à 3 s après cet instant au moins (`contact_hold_s`), même si une faute mieux notée suit de près ; ensuite, la règle du moment le mieux noté reprend.
 
 On passe sur la Chase reculée 1 s avant que la voiture arrive. Aucun plan ne dure moins de 3 s : une Chase reculée trop brève est allongée, un autre plan trop court est fondu dans le précédent.
 
@@ -53,7 +57,7 @@ La Far Chase d'origine (15 m derrière, 8 m de haut) regarde vers le bas : la vo
 
 Essayé et abandonné le 20/12 : une caméra lointaine (Gyro 50 m derrière, en téléobjectif) tremble et ne montre la voiture qui suit qu'à moins de 0,6 s ; une caméra qui regarde vers l'avant ne peut pas montrer une voiture à 1 s (40 m derrière moi, donc derrière elle). Jamais de vue tournée vers l'arrière (Rear Chase), qui déplacerait le sujet sur l'adversaire, ni de caméra roue.
 
-Un clip réunit les moments qui se chevauchent ou se suivent à moins de 2 s. Son plan de caméras prend, à chaque instant, la règle du moment le mieux noté (caméra selon l'écart, ou Chase sur un incident) ; une bataille cède la place aux moments plus précis qu'elle contient (dépassement, incident). La caméra d'un moment (`camera` dans `moments.json`) est celle de son clip à son point fort.
+Un clip réunit les moments qui se chevauchent ou se suivent à moins de 2 s. Son plan de caméras prend, à chaque instant, la règle du moment le mieux noté (tableau ci-dessus ; un contact passe avant tous) ; une bataille cède la place aux moments plus précis qu'elle contient (dépassement, incident). La caméra d'un moment (`camera` dans `moments.json`) est celle de son clip à son point fort.
 
 **Prise unique** (décision du 20/12/2026) : la course est filmée une seule fois, et les clips sont des passages de cette vidéo. Son plan de caméras (`race_camera_plan`) suit la même règle sur toute la course : caméra selon l'écart hors des clips, plan du clip tel quel dans chaque clip (un moment découpé est donc filmé comme son clip l'aurait été). Un plan de moins de 3 s hors d'un clip est fondu dans son voisin.
 
