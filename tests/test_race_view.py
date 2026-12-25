@@ -335,9 +335,22 @@ def test_l_action_arrive_vite_dans_la_video(view):
         assert 0 < m["peak_s"] - m["play_from_s"] <= 8, m["id"]
     # mes fautes et les dépassements que je subis : la même avance qu'un dépassement
     assert all(m["peak_s"] - m["play_from_s"] <= actions.PASS_LEAD_S + 0.01
-               for m in starts.values() if m["kind"] in ("incident", "overtaken"))
+               for m in starts.values() if m["kind"] in ("incident", "overtaken") and m["my_reaction"] != "contact")
     # les moments forts commencent au même endroit qu'un clic sur leur premier moment
     assert {r["start_s"] for r in view["videos"]["highlights"]} <= {m["play_from_s"] for m in view["moments"]}
+
+
+def test_un_contact_se_montre_avant_le_choc():
+    """Course du 24/12 : percuté 4 s avant de perdre ma vitesse, l'instant fort. Un clic lançait la vidéo après."""
+    hit = {"id": "e1", "kind": "incident", "start_s": 550.4, "peak_s": 556.4, "end_s": 568.0, "tags": ["probable_contact"]}
+    alone = {**hit, "id": "e2", "start_s": 650.4, "peak_s": 656.4, "end_s": 668.0, "tags": ["lost_control"]}
+    course = {"moments": [{"event_id": "e1", "start_s": 547.8}, {"event_id": "e2", "start_s": 640.0}]}
+    events_doc = {"events": [hit, alone]}
+    assert race_view.clips(events_doc)["e1"][0] == 550.4
+    assert race_view.clips(events_doc, course)["e1"] == (547.8, 568.0)      # choc en chaîne : filmé plus tôt
+    assert race_view.clips(events_doc, course)["e2"][0] == 652.4            # faute seule : l'action arrive vite
+    assert [r["start_s"] for r in race_view.highlights(events_doc, course)] == [547.8, 652.4]
+    assert race_view.moments(events_doc, course)[0]["play_from_s"] == 547.8
 
 
 def test_sans_evenement_pas_de_moment_fort():
