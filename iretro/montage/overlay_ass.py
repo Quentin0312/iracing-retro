@@ -62,9 +62,9 @@ def _lignes(d: dict) -> list[tuple]:
     ecart = lambda v: "" if v is None else f"{abs(v):.2f}".replace(".", ",")  # noqa: E731
     lignes = [(f"P{pos}", "Moi", "", True)]
     if d.get("devant") and pos > 1:
-        lignes.insert(0, (f"P{pos - 1}", _nom(d["devant"]), ecart(d.get("ecart_devant_s")), False))
+        lignes.insert(0, (f"P{d.get('place_devant') or pos - 1}", _nom(d["devant"]), ecart(d.get("ecart_devant_s")), False))
     if d.get("derriere"):
-        lignes.append((f"P{pos + 1}", _nom(d["derriere"]), ecart(d.get("ecart_derriere_s")), False))
+        lignes.append((f"P{d.get('place_derriere') or pos + 1}", _nom(d["derriere"]), ecart(d.get("ecart_derriere_s")), False))
     return lignes
 
 
