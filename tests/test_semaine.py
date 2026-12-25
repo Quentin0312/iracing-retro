@@ -304,6 +304,8 @@ def test_la_vue_de_la_semaine_et_sa_liste(sem):
     for erreurs in (Draft202012Validator(schemas["week-view"]).iter_errors(vue),
                     Draft202012Validator(schemas["semaine"]).iter_errors(vue["week"])):
         assert not list(erreurs)
+    assert set(vue["places"]) == {"semaine_synth_1", "semaine_synth_2", "semaine_synth_3"}
+    assert all(place["finish"] and place["pace"] for place in vue["places"].values())
     liste = week_view.listing(racine)
     assert Draft202012Validator(schemas["week-list"]).is_valid(liste)
     assert {k: liste["weeks"][0]["season_week"][k] for k in ("year", "season", "week")} == {"year": 2027, "season": 1, "week": 1}
