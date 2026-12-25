@@ -28,11 +28,16 @@ from .formats.events import shown_events
 from .trace import Standing, waiting_in_pits
 from .values import rounded
 
-VERSION = "3.5"
+VERSION = "3.6"
 HIGHLIGHT_JOIN_S = 2.0  # deux moments forts plus proches que cela s'enchaînent sans coupe
 TIMELINE_STEP_S = 1.0   # un échantillon par seconde ; l'appli interpole entre deux
 STEADY_S = 3.0          # une place tenue moins longtemps que cela ne se montre pas
 VIDEO_SUFFIXES = (".mp4", ".mkv", ".webm", ".mov")
+
+
+def _weather(course: dict) -> dict | None:
+    known = weather.of_course(course)
+    return known and {**known, "sky": (course.get("conditions") or {}).get("sky")}
 
 
 def timeline(positions: dict, me: int, start_s: float, end_s: float, laps: int | None, ref_lap_s: float,
@@ -466,5 +471,5 @@ def build(folder: Path, root: Path) -> dict:
         "field": field(course, laps),
         "winner": winner(course, positions, ref_lap_s),
         "reference": reference(REFERENCE_GAP.read(folder), circ, DRIVING.read(folder)),
-        "weather": weather.of_course(course),
+        "weather": _weather(course),
     }

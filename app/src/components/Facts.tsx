@@ -15,7 +15,8 @@ export interface FactProps {
   detail?: string;
   /** Couleur de l'icône. */
   tone?: FactTone;
-  children: ReactNode;
+  /** Sans valeur quand l'icône dit tout (le ciel). */
+  children?: ReactNode;
 }
 
 export function Facts({ label, size = 'md', children }: { label: string; /** `lg` : les chiffres clés d'une page. */ size?: 'md' | 'lg'; children: ReactNode }) {

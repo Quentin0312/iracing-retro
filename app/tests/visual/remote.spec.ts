@@ -260,7 +260,7 @@ test.describe('téléphone', () => {
     await expect(page.getByRole('button', { name: 'Copier la vidéo' })).toHaveCount(0);
     expect(await layoutProblems(page)).toEqual([]);
     await freeze(page);
-    await expectCapture(page, 'distance-telephone-favoris.png', test.info());
+    await expectCapture(page, 'distance-telephone-favoris.png', test.info(), { fullPage: false });
   });
 
   test('les filtres : les actions défilent, le reste est dans un volet', async ({ page }) => {
