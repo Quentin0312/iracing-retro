@@ -321,26 +321,38 @@ Nos pilotages
 à
 3
 Shell Oils
-m
-km/h
+Freinage
+Point lent
+Sortie
 Moi
 134
+m
 95
+km/h
 161
+km/h
 Keller
 123
+m
 87
+km/h
 161
+km/h
 +0,33 s
 −0,07 s
-m
-km/h
+Freinage
+Point lent
+Sortie
 Moi
 168
+km/h
 190
+km/h
 Keller
 62
+m
 171
+km/h
 +0,02 s
 +0,13 s
 La semaine
