@@ -14,6 +14,7 @@ import {
   VideoDialog,
   Button,
   Card,
+  CornerDuel,
   CornerPlace,
   Chart,
   Checkbox,
@@ -41,6 +42,7 @@ import {
   RaceCardGrid,
   RaceTower,
   Section,
+  Stack,
   Select,
   Stat,
   StatRow,
@@ -405,6 +407,55 @@ export function Catalogue() {
             }
           />
         </Card>
+      </Section>
+
+      <Section title="Face à un pilote plus rapide" subtitle="TrackMap aux tronçons colorés (colorZones), CornerDuel">
+        <Grid columns={2} wideFirst>
+          <Card title="Mes virages face à Keller" level={3}>
+            <TrackMap
+              points={trackPoints}
+              colorZones
+              corners={[
+                { id: 'V1', progress: 0.08, span: [0, 0.2], value: formatGap(-0.21), tone: 'gain', description: 'Virage 1 : −0,21 s par tour', onSelect: () => undefined },
+                { id: 'V2', progress: 0.3, span: [0.2, 0.45], value: formatGap(0.02), tone: 'neutral', description: 'Virage 2 : +0,02 s par tour', onSelect: () => undefined },
+                { id: 'V3', progress: 0.55, span: [0.45, 0.7], value: formatGap(0.26), tone: 'loss', selected: true, description: 'Virage 3 : +0,26 s par tour', onSelect: () => undefined },
+                { id: 'V4', progress: 0.85, span: [0.7, 1], value: formatGap(0.15), tone: 'loss', description: 'Virage 4 : +0,15 s par tour', onSelect: () => undefined },
+              ]}
+              label="Carte des virages, écart par tour face à Keller"
+            />
+          </Card>
+          <Card title={<>Nos pilotages <CornerPlace id="V3" name="Shell Oils" /></>} level={3}>
+            <Stack>
+              <CornerDuel
+                corner={{
+                  start_pct: 0.45, apex_pct: 0.55, end_pct: 0.7, loss_s: 0.26, entry_loss_s: 0.33, exit_loss_s: -0.07,
+                  me: { brake_m: 134, min_speed_kmh: 95, exit_speed_kmh: 161, braking_known: true }, ref: { brake_m: 123, min_speed_kmh: 87, exit_speed_kmh: 161, braking_known: true },
+                }}
+                name="Keller"
+                trackM={4000}
+                now={0.4}
+              />
+              {/* Sans vrai freinage, et une vitesse inconnue. */}
+              <CornerDuel
+                corner={{
+                  start_pct: 0.7, apex_pct: 0.85, end_pct: 1, loss_s: 0.15, entry_loss_s: 0.02, exit_loss_s: 0.13,
+                  me: { brake_m: null, min_speed_kmh: 168, exit_speed_kmh: 190, braking_known: true }, ref: { brake_m: 62, min_speed_kmh: 171, exit_speed_kmh: null, braking_known: true },
+                }}
+                name="Keller"
+                trackM={4000}
+              />
+              {/* L'un freine bien plus tard que l'autre. */}
+              <CornerDuel
+                corner={{
+                  start_pct: 0.2, apex_pct: 0.3, end_pct: 0.45, loss_s: 0.41, entry_loss_s: 0.38, exit_loss_s: 0.03,
+                  me: { brake_m: 120, min_speed_kmh: 88, exit_speed_kmh: 170, braking_known: true }, ref: { brake_m: 20, min_speed_kmh: 171, exit_speed_kmh: 172, braking_known: true },
+                }}
+                name="Keller"
+                trackM={4000}
+              />
+            </Stack>
+          </Card>
+        </Grid>
       </Section>
 
       <Section title="La semaine" subtitle="TrackMap avec zones de virages et repères, PassageList, VideoDialog, Chart avec valeurs sur les points">

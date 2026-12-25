@@ -82,6 +82,10 @@ test('une course avec sa vidéo correspond à sa capture de référence', async 
   await expect(page.locator('video')).toHaveJSProperty('seeking', false);
   await expect(page.locator('[data-video-player]')).toContainText('0:14 /'); // l'instant demandé, pas la seconde d'avant
   await expect(page.locator('[data-video-player]')).toContainText('Départ en P3');
+  // La vignette de mon passage, en bas de page, ne se charge qu'à l'approche de l'écran.
+  await page.getByRole('button', { name: /^Voir mon passage/ }).scrollIntoViewIfNeeded();
+  await expect.poll(() => page.getByRole('button', { name: /^Voir mon passage/ }).locator('video').evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(1);
+  await page.evaluate(() => scrollTo(0, 0));
   await expectCapture(page, 'une-course-lecteur.png', test.info());
 });
 
@@ -91,6 +95,64 @@ test('le lecteur réduit aux moments forts correspond à sa capture de référen
   await expect(page.locator('video')).toHaveJSProperty('seeking', false);
   await page.mouse.move(2, 2);
   await expectCapture(page, 'une-course-moments-forts.png', test.info(), { fullPage: false });
+});
+
+test('un virage de la carte montre nos deux pilotages, et la vidéo de mon passage les suit', async ({ page }) => {
+  await openRace(page, { full: 'from-start' });
+  await expect(page.getByRole('heading', { name: 'Nos pilotages à Cascades' })).toBeVisible(); // le plus coûteux d'emblée
+  await page.getByRole('button', { name: /^Shell Oils : \+0,26 s par tour/ }).click();
+  await expect(page.getByRole('heading', { name: 'Nos pilotages à Shell Oils' })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Moi : freinage 134 m avant/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Mark Dawson3 : freinage 123 m avant/ })).toBeVisible();
+});
+
+/** La course, avec une vidéo qui montre mon passage à Cascades. */
+async function openPassage(page: Page): Promise<void> {
+  await openRace(page, { full: true }); // le clip commence dans mon tour 4
+  await page.route('**/api/races/*', async (route) => {
+    const race = JSON.parse(read('race.json').toString()) as TestRace & { reference: { my_lap: number } };
+    race.reference.my_lap = 4;
+    race.videos.full = [{ path: 'courses/test/course_entiere.webm', video_start_s: 370, video_end_s: null }];
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify(race) });
+  });
+  await page.reload();
+}
+
+test('mon passage en vidéo correspond à sa capture de référence', async ({ page }) => {
+  await openPassage(page);
+  await page.getByRole('button', { name: 'Voir mon passage à Cascades' }).click();
+  const dialog = page.getByRole('dialog');
+  const video = dialog.locator('video');
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
+  await dialog.getByRole('button', { name: 'Pause' }).click();
+  await dialog.getByRole('slider', { name: 'Avancer dans la vidéo' }).fill('4');
+  await expect(video).toHaveJSProperty('seeking', false);
+  // Au point lent, ma voiture passe sous le mot sans le couvrir (à l'interligne près).
+  const word = await dialog.getByText('Point lent').boundingBox();
+  const car = await dialog.getByRole('img', { name: /^Moi : freinage/ }).locator('svg path').boundingBox();
+  expect(car?.y).toBeGreaterThan(word ? word.y + word.height - 2 : Infinity);
+  await page.mouse.move(2, 2);
+  await expectCapture(page, 'une-course-passage.png', test.info(), { fullPage: false });
+});
+
+test('en pause, un saut fait aussitôt ne relance pas la vidéo', async ({ page }) => {
+  await openRace(page, { full: true });
+  await page.getByRole('button', { name: 'Lecture', exact: true }).click();
+  const video = page.locator('[data-video-player] video');
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
+  // Les deux gestes se suivent avant que le navigateur n'annonce la pause.
+  await page.locator('[data-video-player]').evaluate(async (player) => {
+    player.querySelector<HTMLButtonElement>('button[aria-label="Pause"]')?.click();
+    await Promise.resolve();
+    const slider = player.querySelector<HTMLInputElement>('input[type="range"][aria-label="Avancer dans la vidéo"]');
+    if (!slider) throw new Error('barre de lecture absente');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(slider, '4');
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await expect(video).toHaveJSProperty('seeking', false);
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(3.5);
+  await expect(page.getByRole('button', { name: 'Lecture', exact: true })).toBeVisible();
+  await expect(video).toHaveJSProperty('paused', true);
 });
 
 test('l’en-tête, l’image et les commandes tiennent dans l’écran', async ({ page }) => {
@@ -239,7 +301,7 @@ test('le bas de page : régularité, virages face aux pilotes de mon niveau, chr
   await openRace(page);
   // Tours propres selon iRacing : le départ et les tours 4 et 5 (sorties de piste) sont en rouge.
   await expect(page.getByRole('heading', { name: 'Régularité : mes 5 tours, dont 3 propres' })).toBeVisible();
-  await expect(page.getByRole('img', { name: /^Carte des virages/ })).toContainText('4');
+  await expect(page.getByRole('img', { name: /^Carte des virages, .* pilotes de mon niveau/ })).toContainText('4');
   await expect(page.getByText('Face au vainqueur', { exact: true })).toBeVisible();
   await expect(page.getByText('6e sur 12')).toBeVisible();
   const chart = page.getByRole('group', { name: /Mon chrono face au vainqueur/ });
@@ -757,4 +819,14 @@ test('une vidéo illisible le dit au lieu de rester noire', async ({ page }) => 
   await expect(page.getByText('Cette vidéo ne se lit pas.')).toBeVisible();
   expect(await layoutProblems(page)).toEqual([]);
   await page.screenshot({ path: test.info().outputPath('illisible.png') });
+});
+
+test('ouvrir mon passage arrête la vidéo de la course', async ({ page }) => {
+  await openPassage(page);
+  const main = page.locator('video').first();
+  await page.getByRole('button', { name: 'Lecture', exact: true }).first().click();
+  await expect(main).toHaveJSProperty('paused', false);
+  await page.getByRole('button', { name: 'Voir mon passage à Cascades' }).click();
+  await expect(page.getByRole('dialog').locator('video')).toHaveJSProperty('paused', false);
+  await expect(main).toHaveJSProperty('paused', true);
 });

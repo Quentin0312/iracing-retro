@@ -157,6 +157,14 @@
   stroke: color-mix(in srgb, var(--color-track-alt) 45%, var(--color-track));
 }
 
+.zone[data-tone='gain'] {
+  stroke: color-mix(in srgb, var(--color-gain) 70%, var(--color-track));
+}
+
+.zone[data-tone='loss'] {
+  stroke: color-mix(in srgb, var(--color-loss) 70%, var(--color-track));
+}
+
 .zone[data-selected='true'] {
   stroke: var(--color-selected);
 }

@@ -7,7 +7,7 @@ python -m iretro.reference iRacingRetro\courses\<course>     une course
 python -m iretro.reference --tout                            toutes les courses analysées
 ```
 
-Brique indépendante : elle lit `course.json` (tours propres, modèle des voitures), `analyse.json` (temps de chaque pilote dans chaque virage) et `positions.json.gz` (avancement de chaque voiture). Elle n'ouvre ni le replay ni la trace, donc elle marche sur toute course déjà analysée. L'analyse du soir la lance après l'analyse de performance (étape `comparaison`). L'appli ne l'affiche pas encore : l'écran attend l'accord de Quentin.
+Brique indépendante : elle lit `course.json` (tours propres, modèle des voitures), `analyse.json` (temps de chaque pilote dans chaque virage) et `positions.json.gz` (avancement de chaque voiture). Elle n'ouvre ni le replay ni la trace, donc elle marche sur toute course déjà analysée. L'analyse du soir la lance après l'analyse de performance (étape `comparaison`). L'appli la montre dans « Une course » (`race_view.reference`, [api.md](api.md)).
 
 Historique : **1.1** ajoute `lap_gap` et, par virage, ses bornes, l'entrée et la sortie, le début de freinage et les vitesses des deux pilotes. Un fichier 1.0 relu reçoit `null` pour ces champs ; la prochaine analyse le réécrit.
 
@@ -63,11 +63,12 @@ Tout vient de l'avancement des voitures, environ quatre fois par seconde (`iretr
 |---|---|---|
 | Instant d'un passage | ma télémétrie, Ray FF1600 à Oulton Park | 0,3 ms d'écart médian (2 ms sans `frame_clock`) |
 | Début de freinage d'un **autre** pilote | ses feux stop, GR86 au Red Bull Ring | 64 sur 66 retrouvés, aucun en trop ; dispersion médiane 1,1 m, 3,3 m neuf fois sur dix |
-| Vitesse la plus basse, vitesse de sortie | ma télémétrie, 2 courses de Ray FF1600 | 1 km/h et 0,1 km/h d'écart médian ; 3 et 1 km/h neuf fois sur dix |
+| Vitesse la plus basse, vitesse de sortie | ma télémétrie, 6 courses (Ray FF1600 et GR86) | 1 km/h et 0,2 km/h d'écart médian ; 3 et 1 km/h neuf fois sur dix, 5 et 1,4 km/h au pire |
 | Mon début de freinage | ma télémétrie, 2 courses de Ray FF1600 | 102 sur 104, aucun en trop ; 1,3 m, 4,6 m neuf fois sur dix |
 
 - Le début de freinage est vu 0,08 à 0,13 s après l'appui sur la pédale (4 m en GR86, 6,5 m en Ray), le temps que la voiture ralentisse. Le décalage est le même pour deux pilotes de la même voiture : leur **différence** est juste, la valeur seule est en retard. Ne pas la comparer à `pilotage.json`.
 - Un freinage qui fait perdre moins de 18 km/h ne se distingue pas d'un lever de pied : il n'est pas donné.
 - Au-delà de 10 km de tour (Nordschleife, Le Mans), l'arrondi de `positions.json.gz` rendrait le début de freinage faux de plus de 5 m : `null`, tout le reste est donné.
+- La vitesse la plus basse est celle de l'avancement le long du circuit : un pilote qui passe large avance moins vite que sa voiture ne roule. L'**écart** entre deux médianes est juste à 1 km/h près, 4,4 km/h au pire (49 paires de courses face à la télémétrie ; le pire est au Red Bull Ring, 1,3 km/h au plus à Oulton Park). À partir de 4 km/h, son sens est toujours bon ; en dessous, il ne compte pas. Même résultat face à la vraie vitesse d'un autre pilote, reconstruite avec sa trajectoire : 1,3 km/h d'erreur au plus dans les cinq virages mesurés. Au bout de la ligne droite, cet effet disparaît.
 - La **fin** du freinage n'est pas donnée : 0,2 s de dispersion. La durée d'un freinage, le trail braking et l'accélérateur d'un autre pilote demandent une relecture du replay en vitesse normale ([connaissances-appliquees.md](connaissances-appliquees.md#lire-un-autre-pilote-dans-le-replay)).
 - Rien ici ne dit quoi faire. À vitesse et freinage différents, deux pilotes peuvent valoir le même temps.
