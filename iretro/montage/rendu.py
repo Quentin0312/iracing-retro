@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 from ..ffmpeg import Outils, trouver_outils
+from ..formats import replace_file
 from .overlay_ass import generer_ass
 from .plan import ErreurPlan, Moment, Plan, bornes_session, charger_plan, morceaux
 
@@ -33,7 +34,8 @@ def rendre_segment(o: Outils, m: Moment, plan: Plan, travail: Path, w: int, h: i
     debut, fin = bornes_session(m, info["duree"])
     pieces = morceaux(m, debut, fin)
     nom = f"segment_{m.index + 1:02d}"
-    (travail / f"{nom}.ass").write_text(generer_ass(m, debut, fin, plan.tours_total, police, w / h), encoding="utf-8")
+    (travail / f"{nom}.ass").write_text(generer_ass(m, debut, fin, m.tours_total or plan.tours_total, police, w / h),
+                                      encoding="utf-8")
 
     entrees = ["-ss", f"{debut - m.clip_debut_session_s:.3f}", "-t", f"{fin - debut:.3f}", "-i", str(m.clip)]
     if not info["audio"]:
@@ -80,7 +82,7 @@ def _metadonnees_chapitres(titres: list[str], debuts: list[float], total: float,
 
 
 def assembler(o: Outils, segments: list[tuple[Path, float]], titres: list[str], course: dict,
-              sortie: Path, travail: Path, fondu: float) -> list[float]:
+              sortie: Path, travail: Path, fondu: float, qualite: str = "final") -> list[float]:
     """Assemble les segments avec un fondu enchaîné. Renvoie le début de
     chaque moment dans la vidéo finale.
 
@@ -116,20 +118,51 @@ def assembler(o: Outils, segments: list[tuple[Path, float]], titres: list[str], 
             v, a = vo, ao
     o.lancer([*entrees, "-filter_complex", ";".join(g), "-map", "[v]", "-map", "[a]",
               "-map_metadata", str(n), "-map_chapters", str(n),
-              *o.options_video("final"), "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
+              *o.options_video(qualite), "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
               str(sortie)])
     return debuts
 
 
+def _montrables(o: Outils, moments: list[Moment]) -> tuple[list[Moment], tuple[int, int]]:
+    """Les moments que leur clip montre vraiment, et la plus grande image parmi eux : un seul passage
+    filmé en petite fenêtre, ou coupé avant son moment, ne gâche pas toute la vidéo."""
+    gardes, tailles = [], []
+    for m in moments:
+        info = o.sonder(m.clip)
+        try:
+            bornes_session(m, info["duree"])
+        except ErreurPlan as e:
+            print(f"Attention : {e}, sauté")
+            continue
+        gardes.append(m)
+        tailles.append(info["taille"])
+    if not gardes:
+        raise ErreurPlan("aucun moment à monter : leurs clips ne les montrent pas")
+    return gardes, max(tailles, key=lambda t: (t[0] or 0) * (t[1] or 0))
+
+
+def _mettre_en_place(finie: Path, sortie: Path) -> Path:
+    """Remplace la vidéo d'avant. Ouverte dans un lecteur, Windows le refuse : la nouvelle est gardée à côté."""
+    try:
+        replace_file(finie, sortie)
+        return sortie
+    except PermissionError:
+        a_cote = sortie.with_name(f"{sortie.stem}-nouvelle{sortie.suffix}")
+        replace_file(finie, a_cote)
+        print(f"Attention : {sortie.name} est ouverte ailleurs, la nouvelle vidéo est à côté")
+        return a_cote
+
+
 def monter(plan_chemin: Path, sortie: Path, resolution: str = "source", fps: int = 60,
            fondu: float = 0.5, encodeur: str = "auto", ffmpeg: str | None = None,
-           police: str = "Arial", garder_travail: bool = False, verbeux: bool = False) -> dict:
+           police: str = "Arial", garder_travail: bool = False, verbeux: bool = False,
+           qualite: str = "final") -> dict:
     plan = charger_plan(plan_chemin)
     o = trouver_outils(ffmpeg, encodeur, verbeux)
+    plan.moments, (w, h) = _montrables(o, plan.moments)
     if RESOLUTIONS[resolution] is None:
-        w, h = o.sonder(plan.moments[0].clip)["taille"]
         if not w or not h:
-            raise ErreurPlan("taille du premier clip illisible ; préciser --resolution")
+            raise ErreurPlan("taille des clips illisible ; préciser --resolution")
         w, h = w - w % 2, h - h % 2  # x264 exige des dimensions paires
     else:
         w, h = RESOLUTIONS[resolution]
@@ -144,8 +177,11 @@ def monter(plan_chemin: Path, sortie: Path, resolution: str = "source", fps: int
             segments.append(rendre_segment(o, m, plan, travail, w, h, fps, police))
         print("  Assemblage...")
         titres = [m.titre for m in plan.moments]
-        debuts = assembler(o, segments, titres, plan.course, sortie, travail, fondu)
-        duree = o.sonder(sortie)["duree"]
+        # écrite à part puis mise en place : un montage interrompu n'abîme pas la vidéo d'avant
+        finie = travail / f"finie{sortie.suffix}"
+        debuts = assembler(o, segments, titres, plan.course, finie, travail, fondu, qualite)
+        duree = o.sonder(finie)["duree"]
+        sortie = _mettre_en_place(finie, sortie)
     finally:
         if garder_travail:
             print(f"Dossier de travail conservé : {travail}")

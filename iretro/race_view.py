@@ -25,7 +25,7 @@ from .corner_names import corner_name
 from .actions import MOMENT_LONG_S, PASS_LEAD_S, START_LEAD_S, actions, clip_window
 from .formats import ANALYSE, CIRCUIT, COURSE, EVENTS, POSITIONS, TELEMETRY
 from .formats.events import shown_events
-from .trace import Standing
+from .trace import Standing, waiting_in_pits
 from .values import rounded
 
 VERSION = "3.2"
@@ -51,7 +51,8 @@ def timeline(positions: dict, me: int, start_s: float, end_s: float, laps: int |
     if not t or me not in cars:
         return out
     reach = {c: Reach(t, d) for c, d in cars.items()}
-    standing = Standing(t, cars, finish_s)
+    pits = {int(k): v.get("stand") or [] for k, v in (positions.get("voitures") or {}).items()}
+    standing = Standing(t, cars, finish_s, waiting_in_pits(t, cars, pits, start_s if green_s is None else green_s))
     on_grid = {place: c for c, place in (grid or {}).items() if c in cars}
     slot = (grid or {}).get(me)
     n = int((end_s - start_s) / step_s) + 1

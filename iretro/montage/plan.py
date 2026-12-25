@@ -47,6 +47,7 @@ class Moment:
     donnees: list[dict] = field(default_factory=list)
     note: str = ""
     bandeaux: list[dict] = field(default_factory=list)
+    tours_total: int | None = None   # celui de sa course, quand le plan en réunit plusieurs
 
 
 @dataclass
@@ -125,6 +126,7 @@ def charger_plan(chemin: Path) -> Plan:
             index=i, type=typ, titre=m.get("titre") or TITRES_PAR_TYPE.get(typ, typ.replace("_", " ").capitalize()),
             clip=clip, clip_debut_session_s=clip_t0, debut_s=debut, fin_s=fin,
             ralentis=ralentis, donnees=donnees, note=m.get("note", "") or "", bandeaux=bandeaux,
+            tours_total=m.get("tours_total"),
         ))
     return Plan(moments=moments, tours_total=tours_total, course=course)
 

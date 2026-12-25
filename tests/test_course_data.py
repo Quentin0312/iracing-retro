@@ -171,6 +171,37 @@ def test_date_de_l_archive_pas_du_replay_qui_a_repris_son_nom(tmp_path):
     assert course_data.extraire(folder, say=lambda *_: None)["date"] == "2026-12-20T20:00:00"
 
 
+def test_date_gardee_quand_le_replay_a_ete_efface(tmp_path):
+    """Refaire une course dont l'archive n'est plus là ne la change ni de jour ni de semaine : la trace, elle,
+    porte la date de sa dernière copie."""
+    folder, _ = make_course(tmp_path, score_min=80)
+
+    def dated(f, day):
+        f.parent.mkdir(exist_ok=True)
+        f.touch()
+        t = time.mktime((2026, 12, day, 20, 0, 0, 0, 0, -1))
+        os.utime(f, (t, t))
+
+    archive, origin = tmp_path / "replays" / "spa.rpy", tmp_path / "iracing" / "spa.rpy"
+    dated(archive, 20)
+    dated(origin, 22)   # iRacing a donné le même nom à une autre course
+    (folder / "replay.json").write_text(json.dumps({"version": 1, "replay": "spa.rpy", "replay_archive": "replays/spa.rpy",
+                                                    "origine": str(origin), "sha256": "ab", "taille": 3}))
+    extract = lambda: course_data.extraire(folder, say=lambda *_: None)["date"]  # noqa: E731
+    assert extract() == "2026-12-20T20:00:00"
+    archive.unlink()
+    dated(folder / "trace.jsonl.gz", 24)
+    assert extract() == "2026-12-20T20:00:00"
+    # Le dossier a servi à une autre course : sa date ne vaut rien ici
+    doc = json.loads((folder / "course.json").read_text(encoding="utf-8"))
+    doc["session"]["subsession_id"] = 999
+    (folder / "course.json").write_text(json.dumps(doc), encoding="utf-8")
+    assert extract() == "2026-12-22T20:00:00"
+    origin.unlink()
+    (folder / "course.json").unlink()
+    assert extract() == "2026-12-24T20:00:00"
+
+
 def test_moments_retenus_et_clips_videos(tmp_path):
     folder, kept = make_course(tmp_path, score_min=80)
     (folder / "clips").mkdir()

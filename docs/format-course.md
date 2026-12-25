@@ -119,7 +119,7 @@ Tirées des infos de session du replay (`WeekendInfo`, `DriverInfo`, `SessionInf
 
 | Champ | Contenu |
 |---|---|
-| `date` | Date réelle de la course : date du fichier replay (original, sinon archive), à défaut celle de la trace. |
+| `date` | Date réelle de la course : date du replay archivé ; l'archive effacée, celle déjà écrite ici pour la même course (`subsession_id`) ; sinon date du replay d'origine, à défaut celle de la trace. |
 | `circuit`, `voiture`, `serie` | Identifiants iRacing et noms. Le nom de la série n'est pas dans le replay : seul son `id` l'est (le nom viendra de l'API). `serie.semaine` = semaine de la saison (`RaceWeek`). |
 | `cles.week_end` | `saison_id-semaine` : regroupe les courses d'une même semaine de course (même voiture, même circuit). |
 | `cles.combo` | `circuit.id-voiture.id` : ce qui est comparable d'une semaine à l'autre. |
