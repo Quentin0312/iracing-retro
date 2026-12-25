@@ -1,6 +1,6 @@
 """Repères de la voiture (car.py), équilibre jugé sur des voitures simulées (voiture_simulee.py) et budget d'adhérence.
 
-L'examen complet, à repasser quand la règle change : `python -m tests.examen_techniques atelier|premier|deuxieme|examen`.
+L'examen complet, à repasser quand la règle change : `python -m tests.examen_techniques atelier|premier|deuxieme|troisieme|quatrieme|examen`.
 Ici, une course par voiture, de quoi voir une régression en quelques secondes."""
 import json
 import math
@@ -11,13 +11,13 @@ from iretro import telemetrie
 from iretro.formats import DRIVING, write_json
 from iretro.telemetrie import car as car_refs
 from iretro.telemetrie import extraction, grip, references, techniques
-from iretro.telemetrie.car import WHEELBASE_M
+from iretro.telemetrie.car import WHEELBASE_M, quantile
 from iretro.telemetrie.signals import Signals
 
 from . import examen_techniques as exam
 from . import voiture_simulee as sim
 
-CARS = {c.name: c for c in (*sim.WORKSHOP, *sim.FIRST_EXAM, *sim.SECOND_EXAM, *sim.THIRD_EXAM, *sim.EXAM)}
+CARS = {c.name: c for c in (*sim.WORKSHOP, *sim.FIRST_EXAM, *sim.SECOND_EXAM, *sim.THIRD_EXAM, *sim.FOURTH_EXAM, *sim.EXAM)}
 
 
 def _judged(run):
@@ -26,19 +26,34 @@ def _judged(run):
     return s, [sum(x) for x in zip(*score.values())]
 
 
+def _true_aero(car):
+    """Appui de chaque essieu, en part du poids qu'il porte par (m/s)²."""
+    total, front = car.downforce / car.mass / sim.G, car.front if car.aero_front is None else car.aero_front
+    return total * front / car.front, total * (1 - front) / (1 - car.front)
+
+
 @pytest.mark.parametrize("name, track", [("coupe-propulsion", "atelier-2"), ("tourisme-traction", "examen-1"),
-                                         ("sport-prototype", "examen-7"), ("vieille-monoplace", "examen-6")])
+                                         ("sport-prototype", "examen-7"), ("vieille-monoplace", "examen-6"),
+                                         ("monoplace-ovale", "examen-8"), ("gt3-moteur-avant", "examen-10")])
 def test_voiture_inconnue_mesuree_et_ses_gestes_reconnus(name, track):
     car = CARS[name]
     s, (clear, found, said, wrong) = _judged(sim.race(car, sim.TRACKS[track](), 5, 9))
     assert s.car["steering_ratio"] == pytest.approx(car.ratio * car.wheelbase / WHEELBASE_M, rel=0.25)
-    # appui et adhérence à l'arrêt se partagent mal sur une course : c'est leur somme en virage rapide (126 km/h) qui se vérifie
-    true_aero, fast = car.downforce / car.mass / sim.G, 35.0 ** 2
-    for axle, peak, mu in zip(("front", "rear"), car.peak, car.mu):
-        assert s.car[axle]["full_deg"] == pytest.approx(peak, rel=0.4)
-        held = s.car[axle]["grip_g"] * (1 + s.car["aero_per_ms2"] * fast)
-        assert held == pytest.approx(mu * (1 + true_aero * fast), rel=0.25)
-    assert (s.car["aero_per_ms2"] > 0) == (car.downforce > 1)
+    for axle, peak, mu, true_aero in zip(("front", "rear"), car.peak, car.mu, _true_aero(car)):
+        assert s.car[axle]["aero_per_ms2"] == pytest.approx(true_aero, rel=0.1, abs=1.5e-5)
+        if s.car[axle]["limit_seen"]:
+            assert s.car[axle]["full_deg"] == pytest.approx(peak, rel=0.4)
+            assert s.car[axle]["grip_g"] == pytest.approx(mu, rel=0.25)
+    # une seule course, peu de gestes : un peu plus large que l'examen, qui juge à 85 %
+    assert clear >= 5 and found >= 0.8 * clear and wrong <= 0.2 * said
+
+
+def test_sans_hauteur_de_caisse():
+    """Fichier d'avant 1.4 : l'appui se devine à l'adhérence qui monte avec la vitesse, le même pour les deux essieux."""
+    run = sim.race(CARS["sport-prototype"], sim.TRACKS["examen-7"](), 5, 9)
+    run["channels"] = {k: v for k, v in run["channels"].items() if not k.endswith("_height_mm")}
+    s, (clear, found, said, wrong) = _judged(run)
+    assert car_refs.downforce(s) is None and s.car["front"]["aero_per_ms2"] == s.car["rear"]["aero_per_ms2"] > 0
     assert clear >= 5 and found >= 0.85 * clear and wrong <= 0.2 * said
 
 
@@ -71,26 +86,27 @@ def test_trop_peu_de_virages_pas_d_equilibre_invente():
 def test_course_trop_prudente_pas_de_pneu_invente():
     """Jamais près de la limite : la force monte toujours avec la dérive, rien ne dit où elle plafonne."""
     slip = [0.002 * k for k in range(1, 1000)]
-    assert car_refs.tyre(slip, [2.5 * car_refs.saturation(x / 12) for x in slip]) is None
-    full = car_refs.tyre([5 * x for x in slip], [2.5 * car_refs.saturation(5 * x / 12) for x in slip])[1]
-    assert full == pytest.approx(12, rel=0.05)
+    _, full, _, seen = car_refs.tyre(slip, [2.5 * car_refs.saturation(x / 12) for x in slip])
+    assert not seen and full >= 2.4 * quantile(slip, 0.95)                  # un minimum : jamais dit glisser à tort
+    _, full, _, seen = car_refs.tyre([5 * x for x in slip], [2.5 * car_refs.saturation(5 * x / 12) for x in slip])
+    assert seen and full == pytest.approx(12, rel=0.05)
 
 
 # ---------------------------------------------------------------- course trop courte : mes autres courses
 
-def _doc(vehicle, full, source="race", version="1.4"):
-    axle = {"full_deg": full, "grip_g": 1.5, "usual": 0.4, "usual_p90": 0.6}
-    return {"format": DRIVING.name, "version": version, "race": "x", "telemetry": {}, "track_length_m": 1000.0,
+def _doc(vehicle, full, source="race", samples=9000, rear_seen=True):
+    axle = {"full_deg": full, "grip_g": 1.5, "aero_per_ms2": 0.0, "limit_seen": True, "usual": 0.4, "usual_p90": 0.6}
+    return {"format": DRIVING.name, "version": DRIVING.version, "race": "x", "telemetry": {}, "track_length_m": 1000.0,
             "segmentation": {"source": "analyse.json", "corners": []}, "corners": [], "passes": [], "techniques": [], "grip": None,
             "car": {"vehicle": vehicle, "source": source, "races": [], "bent_deg": 0.0,
-                    "measured": {"rear_axle_m": 1.4, "steering_ratio": 13.0, "aero_per_ms2": 0.0, "samples": 9000,
-                                 "front": axle, "rear": axle}}}
+                    "measured": {"rear_axle_m": 1.4, "steering_ratio": 13.0, "aero_per_ms2": 0.0, "samples": samples,
+                                 "front": axle, "rear": {**axle, "limit_seen": rear_seen}}}}
 
 
 def test_reperes_de_mes_autres_courses(tmp_path):
     new, old = ({"id": 7, "version": v} for v in ("2026.12", "2026.09"))
     docs = {"a": _doc(new, 5.0), "b": _doc(new, 6.0), "c": _doc(new, 7.0), "ancienne": _doc(old, 20.0),
-            "autre": _doc({"id": 8, "version": "2026.12"}, 30.0), "empruntee": _doc(new, 40.0, source="other races")}
+            "autre": _doc({"id": 8, "version": "2026.12"}, 30.0), "empruntee": _doc(new, 40.0, source="other races"), "courte": _doc(new, 50.0, samples=3000)}
     for name, doc in docs.items():
         (tmp_path / "courses" / name).mkdir(parents=True)
         write_json(DRIVING.path(tmp_path / "courses" / name), doc)
@@ -100,6 +116,15 @@ def test_reperes_de_mes_autres_courses(tmp_path):
     assert set(races) == {"a", "b", "ancienne"}                              # nouvelle physique : faute de mieux
     assert references.from_other_races(tmp_path, {"id": 9}, "c") is None
     assert references.from_other_races(tmp_path, {}, "c") is None
+
+
+def test_essieu_loin_de_sa_limite_ne_compte_pas_dans_les_reperes(tmp_path):
+    car = {"id": 7, "version": "2026.12"}
+    for name, doc in {"a": _doc(car, 5.0), "b": _doc(car, 7.0, rear_seen=False)}.items():
+        (tmp_path / "courses" / name).mkdir(parents=True)
+        write_json(DRIVING.path(tmp_path / "courses" / name), doc)
+    ref, _ = references.from_other_races(tmp_path, car, "c")
+    assert ref["front"]["full_deg"] == 6.0 and ref["rear"]["full_deg"] == 5.0 and ref["rear"]["limit_seen"] is True
 
 
 def test_reperes_repris_servent_aussi_au_freinage():
@@ -177,6 +202,13 @@ def test_fichier_d_avant_relu(tmp_path):
     del doc["car"], doc["grip"]
     DRIVING.path(r).write_text(json.dumps({**doc, "version": "1.3"}), encoding="utf-8")
     assert DRIVING.load(r)["car"] is None and DRIVING.load(r)["grip"] is None and not telemetrie.a_jour(r)
+    old = _doc({"id": 7}, 5.0)
+    for axle in ("front", "rear"):          # 1.4 : un seul appui pour la voiture
+        old["car"]["measured"][axle] = {k: v for k, v in old["car"]["measured"][axle].items() if k not in ("aero_per_ms2", "limit_seen")}
+    old["car"]["measured"]["aero_per_ms2"] = 0.0003
+    write_json(DRIVING.path(r), {**old, "version": "1.4"})
+    assert DRIVING.load(r)["car"]["measured"]["rear"] == {"full_deg": 5.0, "grip_g": 1.5, "usual": 0.4, "usual_p90": 0.6,
+                                                          "aero_per_ms2": 0.0003, "limit_seen": True}
 
 
 def telemetrie_synthetique(root):

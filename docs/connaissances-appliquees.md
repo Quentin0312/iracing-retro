@@ -27,7 +27,7 @@ Rien à refaire ni à régler, depuis le 24/12/2026. À chaque course, `car.py` 
 | Centre de la voiture | poids de chaque roue, dans la feuille de réglages d'iRacing |
 | Démultiplication du volant | volant, courbe suivie et force latérale, loin de la limite |
 | Dérive complète et adhérence de chaque essieu | la force monte avec la dérive, puis plafonne |
-| Appui | l'adhérence qui monte avec la vitesse ; retenu seulement s'il explique nettement mieux les mesures |
+| Appui de chaque essieu | la hauteur de caisse, qui baisse avec la vitesse comme sous une charge connue (depuis le 25/12) ; sans elle, l'adhérence qui monte avec la vitesse |
 | Voiture faussée par un choc | son travers et son volant en ligne droite |
 | Mon ordinaire | médiane et neuvième décile de la dérive en virage |
 
@@ -41,11 +41,25 @@ La piste : la force est rapportée à la charge du moment (bosses, creux). La d�
 | Deuxième, 6 autres | 95 %, 91 % | 92 %, 78 % | raté de peu : survirages justes à 82,5 % |
 | Troisième, 6 autres | 97 %, 95 % | 95 %, 86 % | réussi |
 
+Le 25/12, l'appui se lit sur la hauteur de caisse : la règle a changé, donc deux examens de plus, sur des voitures dont l'appui n'est pas réparti comme le poids.
+
+| Examen | Règle du 25/12 | Règle du 24/12 | Verdict |
+|---|---|---|---|
+| Quatrième, 6 voitures jamais vues | 82 %, 97 % | 96 %, 96 % | raté : le volant d'une monoplace à très fort appui illisible |
+| Cinquième, 6 autres | 96 %, 97 % | 95 %, 97 % | réussi, sauf une petite monoplace à 69,5 % d'annonces justes pour 70 % : des glisses légères, à 50 à 75 % de la limite |
+
 Relus après la relecture du code (repère refusé quand la limite n'a pas été approchée, rotation seulement si l'arrière glisse plus que la force du moment ne le demande), les résultats du troisième examen n'ont pas bougé.
 
 Chaque voiture d'un examen raté passe à l'atelier : la règle suivante ne se juge que sur des voitures nouvelles. **Changer un seuil de l'équilibre demande un nouvel examen, donc de nouvelles voitures.**
 
 Sur de vraies courses : les gestes confirmés par Quentin à Oulton Park sont tous retrouvés sous le même nom ; les moments aux pédales sont identiques ; 85 % des moments d'équilibre d'avant sont retrouvés sur les deux courses, dont 72 % sous le même nom. Les autres sont surtout des sous-virages légers, où l'avant n'atteignait pas sa limite. Sur quatre courses en GR86, 71 à 95 % des moments d'équilibre d'avant sont retrouvés ; les repères d'une moitié de course à l'autre s'écartent de 15 % au plus, sauf deux à 18 % (critère manqué de peu : 15 % partout), et les repères d'une course donnent au moins 85 % des mêmes moments sur une autre.
+
+**Sur de vraies voitures jamais vues** (25/12/2026) : quinze séances de Quentin en Ferrari 296 GT3, Dallara DW12, Formula Vee, Ray FF1600, Legends et Jetta TDI, critères écrits avant. La règle du 24/12 les a ratées : appui oublié sur la Dallara, lu une fois sur deux sur la Ferrari, inventé sur la Legends. Avec la hauteur de caisse :
+
+- l'appui de la Ferrari est le même sur cinq séances et deux circuits, avec 39 % sur l'avant (40,3 % sur la feuille de réglages d'iRacing) ; au total, celui des voitures sans aileron est proche de zéro ;
+- quand un sous-virage est annoncé, l'effort dans le volant baisse, ce que la règle ne regarde pas : 8 sur 8 en Dallara, 68 sur 80 en Ferrari, 11 sur 11 en Ray, 305 sur 311 en GR86 sur piste sèche ; moins net en Vee, 19 sur 26 ;
+- 122 gestes ajoutés à la main dans ces séances, 122 retrouvés ;
+- critère manqué : sur la Ferrari, la dérive complète va de 3,1 à 4,0° devant et de 2,7 à 3,8° derrière selon la séance, et les repères d'une séance ne donnent le même nom qu'à 52 à 81 % des moments d'une autre (85 % demandés). Une course jugée sur ses propres mesures n'en dépend pas.
 
 **Repères par genre de voiture : essayés, écartés.** Sur des courses de deux tours, les mesures de la course font 169 erreurs, celles d'une autre course avec la même voiture 182, celles du genre (monoplace, traction, appui, propulsion) 275. Seules les courses trop courtes pour être mesurées empruntent les repères d'une autre course de la même voiture (`references.py`).
 
@@ -53,7 +67,7 @@ Limites :
 
 - La glisse des quatre roues n'est pas jugée en simulation (trop peu de cas nets). Sur les voitures à fort appui, une partie de celles annoncées sont légères : l'arrière n'y est pas à sa limite.
 - La GR86 n'a pas de gestes confirmés à l'œil. Pneus froids, usure et pluie ne sont pas séparés du reste.
-- Une voiture simulée n'est pas iRacing : une première vraie course sur une voiture à appui reste à regarder.
+- Une voiture simulée n'est pas iRacing : sur une voiture à appui, aucun geste n'a encore été confirmé à l'œil.
 - L'empattement est supposé de 2,6 m : une erreur de 10 % change d'autant la démultiplication affichée, sans changer les gestes.
 
 ### Budget d'adhérence
