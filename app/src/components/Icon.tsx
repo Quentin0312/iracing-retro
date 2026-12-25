@@ -1,7 +1,7 @@
 // Icônes en SVG dessinées au trait : jamais d'emoji ni de caractère spécial (rendu variable selon l'écran).
 import type { ReactElement } from 'react';
 
-export type IconName = 'menu' | 'chevron-down' | 'home' | 'list' | 'calendar' | 'trend' | 'clock' | 'info' | 'play' | 'pause' | 'arrow-right' | 'arrow-left' | 'fullscreen' | 'close' | 'moments' | 'star' | 'star-filled' | 'flag' | 'climb' | 'side-by-side' | 'laps' | 'corner' | 'car' | 'battle' | 'driver' | 'previous' | 'next' | 'volume' | 'muted' | 'wind' | 'track' | 'air' | 'rain' | 'sky-clear' | 'sky-partly-cloudy' | 'sky-mostly-cloudy' | 'sky-overcast' | 'layers' | 'distance' | 'download' | 'warning' | 'share' | 'check';
+export type IconName = 'menu' | 'chevron-down' | 'home' | 'list' | 'calendar' | 'trend' | 'clock' | 'info' | 'play' | 'pause' | 'arrow-right' | 'arrow-left' | 'fullscreen' | 'close' | 'moments' | 'star' | 'star-filled' | 'flag' | 'climb' | 'side-by-side' | 'laps' | 'corner' | 'car' | 'battle' | 'driver' | 'previous' | 'next' | 'volume' | 'muted' | 'wind' | 'track' | 'air' | 'rain' | 'sky-clear' | 'sky-partly-cloudy' | 'sky-mostly-cloudy' | 'sky-overcast' | 'layers' | 'distance' | 'download' | 'filter' | 'power' | 'retry' | 'warning' | 'share' | 'check';
 
 const paths: Record<IconName, ReactElement> = {
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
@@ -66,6 +66,10 @@ const paths: Record<IconName, ReactElement> = {
   ),
   'sky-overcast': <path d="M6.5 19a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.4 1.4A3.9 3.9 0 0 1 17 19z" fill="currentColor" />,
   download: <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />,
+  // Des réglettes : les filtres, comme dans les applis de téléphone.
+  filter: <path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" />,
+  power: <path d="M12 3.5v8.5M7.2 6.8a7.5 7.5 0 1 0 9.6 0" />,
+  retry: <path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.5 3.5v4.2h-4.2" />,
   share: <path d="M12 15.5V3.5M7 8l5-5 5 5M7.5 11.5H5v9h14v-9h-2.5" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   previous: <path d="M6 5.5v13M18.5 5.5v13L9 12z" fill="currentColor" />,

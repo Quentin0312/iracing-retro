@@ -100,6 +100,7 @@ En attendant, chaque besoin a un seul endroit :
 | Fenêtres de l'appli iRacing hors de l'écran de Quentin (garde, position d'origine remise) | `fenetres_ui.py` |
 | Son d'iRacing capturé sans passer par les enceintes (VB-CABLE, sortie par application) | `son_capture.py` ; routage Windows : `routage_audio.py` ; enregistrement et recalage : `enregistreur_son.py`, `synchro.py` ; calage mesuré après filmage, moteur entendu contre régime de la télémétrie : `controle_son.py` |
 | Remise garantie d'un réglage changé le temps d'un traitement (gardien détaché, RunOnce) ; démarrer un programme qui survit à son lanceur | `filet.py` (`demarrer_detache`) |
+| Verrou entre programmes, levé tout seul si l'un meurt | `file_lock.py` |
 | Lecture du replay en accéléré vers la trace | `scan_replay.py` ; lecture de la trace : `trace.py` |
 | Course d'un autre pilote (replay enregistré en spectateur, ou pilote de ma course) : la même trace racontée de sa place, dans `spectateur/`, jamais dans `courses/` | `spectator.py` (`python -m iretro.spectator TRACE --pilote N`) ; pilotes en course : `trace.race_drivers` |
 | Place en course, voisines au classement, arrivée figée (seule définition : trace, vue d'une course, montage) | `trace.py` (`Standing`), par `Race.standing` dans la détection |
@@ -131,6 +132,7 @@ En attendant, chaque besoin a un seul endroit :
 | Envoyer une belle action : extrait léger (H.264, 20 Mo au plus) mis dans le presse-papiers de Windows | `share.py`, dernier extrait dans `partage/` |
 | Saison et semaine de course d'iRacing d'une date (servies dans `season_week` ; écriture et regroupement côté appli : `app/src/lib/seasonWeek.ts`) | `season.py` ; une saison à rallonge s'y ajoute dans `LONG_SEASONS` |
 | Appli graphique : composants, design tokens, mise en forme des valeurs, types des formats | `app/` (voir « Appli graphique » plus bas) |
+| Page web privée (V2) : ce que le PC publie (`publication.py`, jamais une vidéo : elles se lisent sur le PC), l'envoi (`sync.py`, section `[distance]`) et son arrêt avant de toucher aux données ou à l'appli (`one_send.py`), le serveur du VPS (`server.py`, `store.py`, `access.py`, `admin.py`) ; installation du VPS | `remote/`, `installer/vps/` ; contrat et mise en route : `docs/acces-distance.md` |
 | Appli installée : Python embarqué, ffmpeg, installateur, mises à jour ; version du code qui tourne | `installer/` (`build_runtime.py`), `iretro/version.py` ; conception et raisons : `docs/installation.md` |
 | Allumage du PC à distance (V2, inactif sans réglage) : partie du VPS (`hub.py`, bibliothèque standard seule), agent du PC, extinction, tâche au démarrage ; programme de l'ESP32 | `remote_pc/`, `firmware/atom-wake/` ; protocole et raisons : `docs/allumage-a-distance.md` |
 | Vidéos que l'appli a le droit de servir, chez soi et à distance | `media.py` (`media_file`) |
@@ -230,6 +232,7 @@ l'exemple à suivre, et le catalogue (`#/catalogue`) montre chaque composant.
 | Nom affiché d'un circuit, partout le nom court (« Oulton Park ») | `trackLabel` (`src/lib/format.ts`) |
 | Période d'un graphique, graduations | `src/lib/period.ts`, `src/lib/scales.ts` |
 | Textes, filtres et extraits vidéo de mes belles actions ; son retenu d'une vidéo à l'autre | `src/lib/moments.ts`, `src/lib/player/videoSound.ts` |
+| Page web privée : savoir si on y est ; connexion ; vidéo restée sur le PC (le lecteur s'en charge seul) ; écran de téléphone | `src/lib/remote.ts` (`isRemote`) ; `src/lib/session.ts`, `SignIn` ; `src/lib/pc.ts`, `PcGate` ; `src/lib/usePhone.ts`, `PhoneFilters` |
 | Types des fichiers de données | `src/formats/generated/` (`CourseDoc`, `AnalyseDoc`…, `RaceViewDoc` pour la réponse du serveur), générés par `npm run gen:types` |
 | Mise à jour de l'appli : quand elle est cherchée ; ce que la barre du haut en montre | `electron/updates.ts` ; `AppVersion`, `src/lib/updates.ts` |
 | Choisir un dossier ou un programme (fenêtre de Windows dans l'appli) | `src/lib/choosePath.ts`, pont `electron/preload.cts` |

@@ -151,7 +151,7 @@ redescend pas).
 - l'installation est **refusée pendant une analyse** (`running` de `GET /api/analyses`, qui voit
   aussi l'analyse de nuit) : l'installateur remplacerait le Python embarqué qu'elle utilise. Une
   réponse du serveur autre que 200, ou aucune réponse en 5 s, refuse aussi ;
-- avant l'installateur, l'appli arrête son serveur et attend qu'il soit sorti (le Python embarqué
+- avant l'installateur, l'appli arrête l'envoi vers la page web s'il tourne (`POST /api/remote/stop`), puis son serveur, et attend qu'il soit sorti (le Python embarqué
   doit être libre). Si l'installateur ne part pas (fichier effacé, antivirus), l'appli le dit et
   redémarre sur la version actuelle ;
 - seule la page de l'appli peut lire l'état ou demander l'installation (origine vérifiée) ;

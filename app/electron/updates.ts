@@ -22,6 +22,8 @@ const FOCUS_CHECK_MS = 10 * 60 * 1000;
 const FOCUS_RETRY_MS = 60 * 1000;
 /** Le serveur doit répondre vite : la vérification d'une analyse en cours ne reste jamais suspendue. */
 const SERVER_TIMEOUT_MS = 5000;
+/** Le serveur attend lui-même jusqu'à 20 s que l'envoi soit sorti. */
+const STOP_SEND_TIMEOUT_MS = 30_000;
 
 /** Ce que la fenêtre fait autour de l'installation. */
 export interface InstallHooks {
@@ -118,11 +120,27 @@ export class Updates {
       return 'server-unreachable';
     }
     if (analysisRunning(view)) return 'analysis-running';
+    if (!(await sendStopped(serverUrl))) return 'server-unreachable';
     this.installing = hooks;
     await hooks.beforeInstall();
     // Installation silencieuse, appli relancée ensuite. Si l'installateur ne part pas, electron-updater
     // émet « error » (voir start) et onFailed relance l'appli sur la version actuelle.
     autoUpdater.quitAndInstall(true, true);
     return null;
+  }
+}
+
+/** Arrête l'envoi vers la page web, un programme à part qui se sert lui aussi du Python embarqué. */
+async function sendStopped(serverUrl: string): Promise<boolean> {
+  try {
+    const response = await fetch(new URL('api/remote/stop', serverUrl), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+      signal: AbortSignal.timeout(STOP_SEND_TIMEOUT_MS),
+    });
+    return response.ok && ((await response.json()) as { stopped?: unknown }).stopped === true;
+  } catch {
+    return false;
   }
 }

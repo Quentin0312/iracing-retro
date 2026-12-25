@@ -34,6 +34,7 @@ from pathlib import Path
 from . import batch_state
 from .config import SETTINGS_DIR_NAME, ErreurConfig, config, write_setting
 from .formats import REPLACE_FOR_S, read_file, remove_file, retry_while_locked, write_bytes_atomic
+from .remote.one_send import stop_running
 
 FOLDER_NAME = SETTINGS_DIR_NAME          # le dossier des données s'appelle toujours iRacingRetro
 NOTE_NAME = "deplacement.json"
@@ -374,6 +375,11 @@ class Mover:
                 self._busy = None
                 lock.__exit__(None, None, None)
                 raise MoveError("Le déplacement précédent n'est pas terminé : redémarre l'appli, puis recommence.")
+            if not stop_running():           # il lit les vidéos ; le verrou du lot empêche le suivant de partir
+                self._busy.release()
+                self._busy = None
+                lock.__exit__(None, None, None)
+                raise MoveError("Un envoi vers la page web est en cours : recommence dans un instant.")
             self._cancel.clear()
             self.error, self._plan, self._phase = None, plan, "copy"
             self._done, self._total = 0, 2 * plan.size_bytes

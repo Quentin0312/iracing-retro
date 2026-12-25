@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Quentin0312/iracing-retro/docs/schemas/publication.schema.json",
+  "title": "Ce que le PC publie sur la page web privée (publication.json, sur le VPS)",
+  "description": "Préparé par iretro.remote.publication, gardé et servi par iretro.remote.store. Voir docs/acces-distance.md.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "iretro.publication"
+    },
+    "version": {
+      "type": "string"
+    },
+    "files": {
+      "type": "object",
+      "description": "Ce qui est servi : chemin (api/races, posters/…, assets/…) vers sa fiche.",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "L'empreinte du contenu envoyé, compressé s'il l'est."
+          },
+          "type": {
+            "type": "string",
+            "description": "Le type servi (Content-Type)."
+          },
+          "gzip": {
+            "type": "boolean",
+            "description": "Le contenu envoyé est compressé."
+          }
+        },
+        "required": [
+          "sha256",
+          "type",
+          "gzip"
+        ]
+      }
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "files"
+  ]
+}

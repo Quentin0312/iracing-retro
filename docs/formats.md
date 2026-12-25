@@ -39,6 +39,7 @@ ANALYSE.write(dossier, doc)       # écriture atomique, JSON standard (NaN → n
 | `iretro.batch-state` | `lot/etat.json` | 1.2 | lot de nuit | lot, page Analyses (par `iretro.batch_state`) | [format-lot-etat.md](format-lot-etat.md) | [batch-state.schema.json](schemas/batch-state.schema.json) |
 | `iretro.replay-archive` | `courses/<course>/replay.json` | 1.0 | lot de nuit (archivage) | lot, extraction | [format-lot-etat.md](format-lot-etat.md#la-copie-archivée-du-replay-coursescoursereplayjson) | [replay-archive.schema.json](schemas/replay-archive.schema.json) |
 | `iretro.favorites` | `favorites.json` | 1.0 | serveur local (étoile de la page Mes moments) | serveur local | [format-favoris.md](format-favoris.md) | [favorites.schema.json](schemas/favorites.schema.json) |
+| `iretro.publication` | `publication.json` (sur le VPS) | 1.0 | page web privée (envoi du PC) | page web privée | [acces-distance.md](acces-distance.md) | [publication.schema.json](schemas/publication.schema.json) |
 
 Les schémas (JSON Schema 2020-12) décrivent la structure et les types : champs obligatoires, valeurs `null` permises, et ils acceptent les champs en plus (une version mineure plus récente reste valide). Les tests vérifient que chaque fichier réellement écrit par la chaîne y est conforme ; les types TypeScript de l'appli en sont générés (`app/src/formats/generated/`, commande `npm run gen:types` dans `app/`).
 

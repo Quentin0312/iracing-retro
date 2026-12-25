@@ -95,6 +95,10 @@ export interface MomentsViewDoc {
       end_s: number;
       [k: string]: unknown | undefined;
     };
+    /**
+     * Une image du moment à son point fort, lisible PC éteint : seulement sur la page web (docs/acces-distance.md).
+     */
+    image?: string | null;
     favorite: boolean;
     [k: string]: unknown | undefined;
   }[];

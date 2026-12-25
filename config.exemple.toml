@@ -96,6 +96,12 @@
 # La semaine : au clic sur un événement, la vidéo démarre ce nombre de secondes avant.
 # avance_video_s = 5.0
 
+[distance]
+# La page web privée (docs/acces-distance.md). Les deux se règlent ensemble, après essai, par
+# python -m iretro.remote.sync --regler <adresse>. Sans elles, rien ne quitte ce PC.
+# adresse = 'https://retro.exemple.fr'
+# jeton = 'donné par le VPS'
+
 [reveil]
 # Allumage de ce PC à distance (docs/allumage-a-distance.md). Sans adresse ni jeton, rien ne tourne.
 # adresse = 'https://courses.exemple.fr'

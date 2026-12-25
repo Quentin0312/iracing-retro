@@ -80,7 +80,8 @@ Chaque étape qui touche le PC, le BIOS ou le VPS se fait avec Quentin.
 2. **Atom Lite** : télécharger `atom-wake.bin` (artefact du workflow « Atom »), brancher l'Atom en USB, lancer
    `python firmware/atom-wake/configure.py --port COM5 --bin atom-wake.bin --url https://…`. Il ne connaît que
    le Wi-Fi 2,4 GHz. Son bouton envoie le paquet sans passer par le VPS : premier essai à faire.
-3. **PC** : remplir `[reveil] adresse` et `jeton`, puis, dans une invite de commandes administrateur,
+3. **PC** : `[reveil] adresse` et `jeton` sont déjà remplis si le PC est relié à la page web
+   (`docs/acces-distance.md`) ; sinon les remplir. Puis, dans une invite de commandes administrateur,
    `python -m iretro.remote_pc.boot installer`. Journal : `iRacingRetro/logs/reveil.log`.
 
 Voyant de l'Atom : violet, à régler ; rouge, pas de Wi-Fi ; orange, VPS injoignable ou jeton refusé ; vert

@@ -9,6 +9,7 @@ import sys
 from collections.abc import Callable, Collection
 from pathlib import Path
 
+from ..config import config
 from ..formats import FULL_RACE, MOMENTS, is_filmed, needs_compression
 from . import paths, process, stop
 from .journal import log
@@ -19,6 +20,7 @@ MODULE_ANALYSE = "iretro.perf"
 MODULE_COMPARAISON = "iretro.reference"
 MODULE_TELEMETRIE = "iretro.telemetrie"
 MODULE_EVENEMENTS = "iretro.events"
+MODULE_DISTANCE = "iretro.remote.sync"
 MODULE_CONTROLE_SON = "iretro.controle_son"
 CODE_SANS_TELEMETRIE = 2            # code de iretro.telemetrie : aucun .ibt pour la course
 
@@ -170,3 +172,12 @@ def rattraper_une(nom: str, e: dict) -> None:
     # en dernier : ils lisent l'analyse et la télémétrie ; seul un events.json périmé est refait
     if not evenements_a_jour(d):
         etapes["evenements"] = evenements(nom)
+
+
+def envoyer_a_distance() -> None:
+    """La page web privée mise à jour avec ce que la nuit a produit, si elle est réglée. Un envoi raté ne change
+    rien au lot : il repartira à la prochaine ouverture de l'appli."""
+    if stop.arret_demande() or not (config().distance.adresse and config().distance.jeton):
+        return
+    log("Envoi à la page web…")
+    process.lancer([sys.executable, "-m", MODULE_DISTANCE, "--lot"], 3 * 3600)

@@ -13,6 +13,7 @@ export interface NavItem<Id extends string> {
 export interface AppShellProps<Id extends string> {
   /** Nom de l'appli, à gauche de la barre. */
   name: string;
+  /** Une seule page (page web sur téléphone) : pas de barre pour en changer. */
   items: readonly NavItem<Id>[];
   current: Id;
   onNavigate: (id: Id) => void;
@@ -25,7 +26,7 @@ export interface AppShellProps<Id extends string> {
 export function AppShell<Id extends string>({ name, items, current, onNavigate, aside, children }: AppShellProps<Id>) {
   return (
     <div className={styles.shell}>
-      <nav className={styles.nav} aria-label="Navigation">
+      {items.length > 1 && <nav className={styles.nav} aria-label="Navigation">
         <span className={styles.name}>{name}</span>
         <div className={styles.tabs}>
           {items.map((item) => (
@@ -43,7 +44,7 @@ export function AppShell<Id extends string>({ name, items, current, onNavigate, 
           ))}
         </div>
         {aside}
-      </nav>
+      </nav>}
       <main className={styles.main}>
         <div className={styles.page}>{children}</div>
       </main>

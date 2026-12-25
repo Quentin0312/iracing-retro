@@ -51,6 +51,15 @@ article:hover .play {
   color: var(--color-accent);
 }
 
+/* Sa vidéo est sur le PC, éteint : le clic ouvre le lecteur, qui l'allume. */
+.asleep {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--color-accent);
+}
+
 .noVideo {
   position: absolute;
   inset: 0;
