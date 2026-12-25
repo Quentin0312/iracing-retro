@@ -64,8 +64,9 @@ rien ajouter ici. Les modules du VPS n'utilisent que la bibliothèque standard d
 (`tests/test_architecture.py`).
 
 L'interface est celle de l'appli, envoyée par le PC avec le reste : la page web a toujours la même version. Le PC marque
-son `index.html` de `data-remote` (`app/src/lib/remote.ts`), ce qui change quatre choses : l'écran de connexion, pas
-d'Analyses ni de Réglages, Mes moments seulement sur un téléphone, et l'allumage du PC à la place d'une vidéo qui y est.
+son `index.html` de `data-remote` (`app/src/lib/remote.ts`), ce qui change cinq choses : l'écran de connexion, pas
+d'Analyses ni de Réglages, Mes moments seulement sur un téléphone, l'allumage du PC à la place d'une vidéo qui y est, et
+pas de bouton pour copier une action (la copie va dans le presse-papiers du PC).
 
 ## Échanges
 
