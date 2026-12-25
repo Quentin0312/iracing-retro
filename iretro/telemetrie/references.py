@@ -19,7 +19,12 @@ MAX_RACES = 5       # les plus récentes suffisent
 
 
 def _median(refs: list[dict]) -> dict:
-    return {k: _median([r[k] for r in refs]) if k in AXLES else statistics.median(r[k] for r in refs) for k in refs[0]}
+    out = {k: statistics.median(r[k] for r in refs) for k in refs[0] if k not in AXLES}
+    for axle in AXLES:      # seules comptent les courses où l'essieu a montré sa limite, s'il y en a
+        seen = [r[axle] for r in refs if r[axle]["limit_seen"]]
+        sides = seen or [r[axle] for r in refs]
+        out[axle] = {k: statistics.median(x[k] for x in sides) for k in sides[0] if k != "limit_seen"} | {"limit_seen": bool(seen)}
+    return out
 
 
 def from_other_races(root: Path, vehicle: dict, race: str) -> tuple[dict, list[str]] | None:

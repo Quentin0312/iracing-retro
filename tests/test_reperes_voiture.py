@@ -17,7 +17,7 @@ from iretro.telemetrie.signals import Signals
 from . import examen_techniques as exam
 from . import voiture_simulee as sim
 
-CARS = {c.name: c for c in (*sim.WORKSHOP, *sim.FIRST_EXAM, *sim.SECOND_EXAM, *sim.EXAM)}
+CARS = {c.name: c for c in (*sim.WORKSHOP, *sim.FIRST_EXAM, *sim.SECOND_EXAM, *sim.THIRD_EXAM, *sim.EXAM)}
 
 
 def _judged(run):

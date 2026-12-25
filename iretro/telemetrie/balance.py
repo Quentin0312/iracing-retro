@@ -80,7 +80,7 @@ def balance(s: Signals, brakes: list[dict]) -> list[dict]:
 
     def rear_needs(i):
         """Dérive que l'arrière doit prendre pour tenir la force du moment (courbe de son pneu, car.py)."""
-        load = max(0.3, s.load[i] + s.car["aero_per_ms2"] * s.vx[i] ** 2)
+        load = max(0.3, s.load[i] + s.car["rear"]["aero_per_ms2"] * s.vx[i] ** 2)
         return s.car["rear"]["full_deg"] * (1 - (1 - min(1.0, abs(s.lat[i]) / (s.car["rear"]["grip_g"] * load))) ** (1 / 3))
 
     def needed(i):
