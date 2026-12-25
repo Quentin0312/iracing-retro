@@ -874,6 +874,190 @@
           "additionalProperties": false
         }
       ]
+    },
+    "reference": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "description": "le pilote plus rapide de ma course auquel je me compare (reference_gap.json) ; null sans pilote plus rapide, ou tant que la comparaison n'est pas calculée (3.3)",
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "gap_s": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "écart de nos meilleurs tours propres"
+            },
+            "my_lap": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "mon meilleur tour propre"
+            },
+            "track_m": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "longueur du circuit"
+            },
+            "corners": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "start_pct": {
+                    "type": "number",
+                    "description": "début du virage, avancement sur le tour"
+                  },
+                  "apex_pct": {
+                    "type": "number",
+                    "description": "point le plus lent"
+                  },
+                  "end_pct": {
+                    "type": "number",
+                    "description": "fin du virage, ligne droite suivante comprise"
+                  },
+                  "loss_s": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "mon temps habituel moins le sien dans le virage ; positif : je perds ; toujours entry_loss_s + exit_loss_s"
+                  },
+                  "entry_loss_s": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "du début au point le plus lent"
+                  },
+                  "exit_loss_s": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "du point le plus lent à la fin"
+                  },
+                  "me": {
+                    "type": "object",
+                    "description": "freinage et vitesses à moi, d'habitude (médiane des passages propres)",
+                    "properties": {
+                      "brake_m": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "description": "début du freinage, en mètres avant le point le plus lent ; null sans vrai freinage"
+                      },
+                      "min_speed_kmh": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "description": "vitesse la plus basse du virage"
+                      },
+                      "exit_speed_kmh": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "description": "vitesse au bout de la ligne droite qui suit"
+                      },
+                      "braking_known": {
+                        "type": "boolean",
+                        "description": "les freinages ont pu être mesurés ; false : brake_m est inconnu (circuit de plus de 10 km, positions absentes)"
+                      }
+                    },
+                    "required": [
+                      "brake_m",
+                      "min_speed_kmh",
+                      "exit_speed_kmh",
+                      "braking_known"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "ref": {
+                    "type": "object",
+                    "description": "freinage et vitesses de l'autre pilote, d'habitude (médiane des passages propres)",
+                    "properties": {
+                      "brake_m": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "description": "début du freinage, en mètres avant le point le plus lent ; null sans vrai freinage"
+                      },
+                      "min_speed_kmh": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "description": "vitesse la plus basse du virage"
+                      },
+                      "exit_speed_kmh": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "description": "vitesse au bout de la ligne droite qui suit"
+                      },
+                      "braking_known": {
+                        "type": "boolean",
+                        "description": "les freinages ont pu être mesurés ; false : brake_m est inconnu (circuit de plus de 10 km, positions absentes)"
+                      }
+                    },
+                    "required": [
+                      "brake_m",
+                      "min_speed_kmh",
+                      "exit_speed_kmh",
+                      "braking_known"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "start_pct",
+                  "apex_pct",
+                  "end_pct",
+                  "loss_s",
+                  "entry_loss_s",
+                  "exit_loss_s",
+                  "me",
+                  "ref"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "name",
+            "gap_s",
+            "my_lap",
+            "track_m",
+            "corners"
+          ],
+          "additionalProperties": false
+        }
+      ]
     }
   },
   "required": [
@@ -902,6 +1086,7 @@
     "corners",
     "field",
     "winner",
+    "reference",
     "weather"
   ]
 }

@@ -72,6 +72,8 @@ export interface TrackMapProps {
   cars?: readonly TrackMapCar[];
   /** Virages à montrer sur le tracé (carte des virages). */
   corners?: readonly TrackMapCorner[];
+  /** Le tronçon de piste de chaque virage prend la couleur de son écart (temps gagné ou perdu). */
+  colorZones?: boolean;
   /** Repères d'événements, au mètre près, par-dessus les virages. */
   marks?: readonly TrackMapMark[];
   /** Début de chaque secteur, en avancement sur le tour : la piste alterne deux teintes, S1, S2… à côté. */
@@ -133,7 +135,7 @@ function directionArrow(points: TrackMapProps['points'], size: number, center: {
   return { x, y, path: `M${at(-1, 0)}L${at(1, 0)}M${at(0.2, 0.7)}L${at(1, 0)}L${at(0.2, -0.7)}` };
 }
 
-export function TrackMap({ points, cars = NO_CARS, corners = NO_CORNERS, marks = NO_MARKS, sectors = NO_SECTORS, label, size = 'default', windFromDeg }: TrackMapProps) {
+export function TrackMap({ points, cars = NO_CARS, corners = NO_CORNERS, colorZones = false, marks = NO_MARKS, sectors = NO_SECTORS, label, size = 'default', windFromDeg }: TrackMapProps) {
   const gradientId = useId();
   // Mètres de carte par pixel d'écran, mesurés : les textes (secteurs, virages) gardent la taille de
   // texte de l'appli quelle que soit la taille du circuit ou de la carte.
@@ -294,7 +296,7 @@ export function TrackMap({ points, cars = NO_CARS, corners = NO_CORNERS, marks =
       .filter((p): p is { x: number; y: number } => p !== null)
       .map((p, k) => `${k === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${(-p.y).toFixed(1)}`)
       .join('');
-    return [{ id: corner.id, d, alt: rank % 2 === 1, selected: corner.selected ?? false, onSelect: corner.onSelect, description: corner.description }];
+    return [{ id: corner.id, d, alt: rank % 2 === 1, tone: colorZones ? corner.tone : undefined, selected: corner.selected ?? false, onSelect: corner.onSelect, description: corner.description }];
   });
   const placedMarks = frame.spread.flatMap((place, i) => {
     const mark = marks[i];
@@ -360,6 +362,7 @@ export function TrackMap({ points, cars = NO_CARS, corners = NO_CORNERS, marks =
           className={styles.zone}
           data-selected={zone.selected}
           data-alt={zone.alt}
+          data-tone={zone.tone}
           data-clickable={zone.onSelect !== undefined}
           d={zone.d}
           strokeWidth={frame.size * 0.035}

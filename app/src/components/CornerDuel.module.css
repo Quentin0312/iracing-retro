@@ -1,0 +1,142 @@
+.duel {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.duel[data-overlay='true'] {
+  padding: var(--space-2) var(--space-4);
+}
+
+.head {
+  position: relative;
+  grid-column: 2;
+  height: 14px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: 14px;
+}
+
+/* Sur la vidéo, ma voiture roule entre les mots et ma ligne, sans rien couvrir. */
+.duel[data-overlay='true'] .head {
+  margin-bottom: var(--space-3);
+}
+
+.head > span {
+  position: absolute;
+  top: 0;
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.brakeHead {
+  padding-left: var(--space-2);
+}
+
+.slowestHead {
+  left: var(--apex);
+  transform: translateX(-50%);
+}
+
+.exitHead {
+  right: var(--space-2);
+}
+
+.name {
+  max-width: 160px;
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* La piste, du freinage au bout de la ligne droite qui suit. */
+.line {
+  position: relative;
+  height: 28px;
+  border-radius: 4px;
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-md);
+  line-height: 28px;
+}
+
+/* Le début du freinage est net, sa fin n'est pas connue : la barre s'efface. */
+.brake {
+  position: absolute;
+  top: 0;
+  right: calc(100% - var(--apex));
+  bottom: 0;
+  padding-left: var(--space-2);
+  border-left: 3px solid var(--color-text-secondary);
+  background: linear-gradient(to right, var(--color-battle), transparent);
+  white-space: nowrap;
+}
+
+.brake[data-late='true'] > span {
+  position: absolute;
+  right: calc(100% + 3px + var(--space-2));
+}
+
+.line[data-mine='true'] .brake {
+  border-left-color: var(--color-text);
+}
+
+.slowest,
+.exit {
+  position: absolute;
+  top: 0;
+}
+
+.slowest {
+  left: var(--apex);
+  padding: 0 var(--space-1);
+  background: var(--color-surface-hover);
+  transform: translateX(-50%);
+}
+
+.exit {
+  right: var(--space-2);
+}
+
+.gaps {
+  display: grid;
+  grid-column: 2;
+  grid-template-columns: var(--apex) minmax(0, 1fr);
+  font-size: var(--font-size-base);
+  text-align: center;
+}
+
+.gaps > span {
+  border-top: 2px solid var(--color-border-strong);
+  padding-top: var(--space-1);
+}
+
+.gaps [data-tone='neutral'] {
+  color: var(--color-text-muted);
+}
+
+.gaps > span + span {
+  margin-left: var(--space-1);
+}
+
+/* Ma voiture pendant la vidéo : elle roule au-dessus de ma ligne, son trait traverse les deux. */
+.now {
+  position: absolute;
+  inset-block: calc(-1 * var(--space-1));
+  width: 2px;
+  margin-left: -1px;
+  background: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.now > svg {
+  position: absolute;
+  bottom: calc(100% - 5px);
+  left: -13px;
+}

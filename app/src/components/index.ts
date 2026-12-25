@@ -16,6 +16,7 @@ export {
 } from './Chart';
 export { Button, Checkbox, PeriodSelect, SegmentedControl, Select, StarToggle, TextField, type CheckboxProps } from './Controls';
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
+export { CornerDuel, type CornerDuelProps } from './CornerDuel';
 export { CornerPlace, type CornerPlaceProps } from './CornerPlace';
 export { DataTable, type Column, type DataTableProps } from './DataTable';
 export { Dialog, type DialogProps } from './Dialog';
@@ -37,6 +38,7 @@ export { RaceCard, RaceCardGrid, type RaceCardProps } from './RaceCard';
 export { LapTimeText, MomentMarks, PlacesText } from './RaceCells';
 export { TrackMap, type TrackMapCar, type TrackMapCorner, type TrackMapMark, type TrackMapProps } from './TrackMap';
 export { PassageList, type PassageRow } from './PassageList';
+export { VideoThumbButton } from './VideoThumb';
 export { Weather, type WeatherValues } from './Weather';
 export { VideoDialog, type VideoDialogProps } from './player/VideoDialog';
 export { MomentsLayer, type MomentsLayerProps } from './player/MomentsLayer';
