@@ -373,6 +373,35 @@ export interface RaceViewDoc {
          * les freinages ont pu être mesurés ; false : brake_m est inconnu (circuit de plus de 10 km, positions absentes)
          */
         braking_known: boolean;
+        /**
+         * mes gestes habituels, d'après ma télémétrie, en mètres avant le point le plus lent (négatif : après) ; null sans télémétrie ou sans vrai freinage (3.5)
+         */
+        phases: {
+          /**
+           * je commence à freiner, d'après ma pédale ; le brake_m comparé à l'autre pilote vient des positions et se voit quelques mètres plus tard
+           */
+          brake_m: number | null;
+          /**
+           * je tourne en gardant du frein (trail braking) ; null si ce n'est pas mon habitude ici
+           */
+          turn_in_m: number | null;
+          /**
+           * je lâche le frein
+           */
+          release_m: number | null;
+          /**
+           * je reprends l'accélérateur
+           */
+          throttle_m: number | null;
+          /**
+           * je relâche l'accélérateur une première fois pendant la reprise ; null si ce n'est pas mon habitude
+           */
+          first_drop_m: number | null;
+          /**
+           * je suis à pleine charge, sans plus relâcher
+           */
+          full_throttle_m: number | null;
+        } | null;
       };
       /**
        * freinage et vitesses de l'autre pilote, d'habitude (médiane des passages propres)
@@ -395,6 +424,21 @@ export interface RaceViewDoc {
          */
         braking_known: boolean;
       };
+      /**
+       * nos vitesses habituelles au même endroit de la piste (médiane des passages propres) ; null sans positions (3.5)
+       */
+      speed: {
+        /**
+         * premier point, en mètres après le point le plus lent (négatif : avant)
+         */
+        from_m: number;
+        /**
+         * mètres entre deux points
+         */
+        step_m: number;
+        my_kmh: (number | null)[];
+        ref_kmh: (number | null)[];
+      } | null;
     }[];
   };
   [k: string]: unknown | undefined;
