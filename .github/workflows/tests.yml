@@ -60,7 +60,8 @@ jobs:
         run: ruff check iretro tests installer
 
       - name: Tests
-        run: python -m pytest -rs
+        # Un processus par cœur ; un fichier de tests reste dans le même (ses courses simulées ne sont faites qu'une fois).
+        run: python -m pytest -rs -n auto --dist loadfile
 
   app:
     name: Appli · ${{ matrix.os }}

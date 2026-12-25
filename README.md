@@ -193,7 +193,7 @@ Sous Windows comme sous Linux, avec ffmpeg dans le PATH :
 
 ```
 pip install -r requirements.txt -r requirements-dev.txt
-python -m pytest
+python -m pytest -n auto --dist loadfile
 ```
 
 L'intégration continue (GitHub Actions) lance toute la suite sous Windows et Linux à chaque PR et à chaque push sur `main`. Un test qui a besoin de Windows se marque `@pytest.mark.windows`, un test qui a besoin d'iRacing lancé `@pytest.mark.iracing` (sauté sauf si `IRETRO_IRACING=1`) : tout le reste doit passer partout.
