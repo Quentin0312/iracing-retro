@@ -32,6 +32,15 @@ export function VideoThumb({ thumbnail, badge }: VideoThumbProps) {
   );
 }
 
+/** La vignette seule, en grand : un clic lance la vidéo. */
+export function VideoThumbButton({ thumbnail, badge, label, onPlay }: VideoThumbProps & { thumbnail: NonNullable<VideoThumbProps['thumbnail']>; label: string; onPlay: () => void }) {
+  return (
+    <button type="button" className={styles.button} aria-label={label} title={label} onClick={onPlay}>
+      <VideoThumb thumbnail={thumbnail} badge={badge} />
+    </button>
+  );
+}
+
 /**
  * Vrai dès que l'élément approche de l'écran, et le reste : avec des dizaines de cartes, seules les
  * vignettes visibles chargent leur vidéo, au lieu de toutes à l'ouverture de la page.
