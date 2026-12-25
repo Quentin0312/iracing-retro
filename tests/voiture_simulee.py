@@ -36,6 +36,8 @@ class Car:
     abs: bool = False
     shape: float = 1.35             # courbe du pneu après le sommet : plus haut, il lâche davantage
     slope: float = 2.4              # courbe du pneu avant le sommet : pente au départ (Ray et GR86 réelles : entre 1,9 et 3)
+    aero_front: float | None = None     # part de l'appui sur l'avant ; None : comme le poids
+    sag: tuple[float, float] = (20, 0.85)       # la caisse s'enfonce de tant de mm sous son poids ; 1 : en proportion, moins : butées
 
 
 # voitures d'atelier : celles qui servent à choisir la règle commune
@@ -64,14 +66,50 @@ SECOND_EXAM = [
     Car("grande-monoplace", 760, 3.05, .45, .29, (1.76, 1.90), (4.4, 4.8), 11, 480e3, 1.0, .57, 4.4, 1.35, False, 1.45, 2.1),
     Car("citadine-traction", 1050, 2.50, .63, .50, (1.30, 1.40), (6.4, 6.6), 15, 105e3, 0.0, .72, .05, .70, True, 1.32, 2.4),
 ]
-# voitures d'examen : jamais regardées pour régler
-EXAM = [
+# troisième examen (24/12/2026), réussi ; à l'atelier depuis que la règle a de nouveau changé (appui lu sur la hauteur de caisse)
+THIRD_EXAM = [
     Car("roadster", 1040, 2.33, .52, .44, (1.36, 1.46), (6.8, 7.4), 15, 120e3, 1.0, .60, .05, .65, False, 1.30, 2.4),
     Car("formule-moyenne", 610, 2.75, .46, .30, (1.66, 1.80), (5.0, 5.6), 12, 160e3, 1.0, .58, 1.6, .90, False, 1.40, 2.2),
     Car("lourde-americaine", 1610, 2.74, .54, .50, (1.40, 1.50), (6.6, 7.0), 15, 340e3, 1.0, .62, .6, 1.0, True, 1.33, 2.5),
     Car("sport-prototype", 900, 2.90, .45, .31, (1.70, 1.84), (4.8, 5.4), 12, 330e3, 1.0, .56, 3.0, 1.1, False, 1.42, 2.3),
     Car("traction-course", 1100, 2.56, .64, .46, (1.48, 1.60), (7.2, 7.4), 13, 190e3, 0.0, .73, .3, .80, False, 1.35, 2.2),
     Car("vieille-monoplace", 520, 2.35, .43, .36, (1.22, 1.36), (10.5, 11.5), 13, 110e3, 1.0, .58, 0.0, .55, False, 1.22, 2.7),
+]
+# quatrième examen (25/12/2026) : des voitures à appui, dont la répartition n'est pas celle du poids. Raté : volant illisible à très fort appui
+FOURTH_EXAM = [
+    Car("gt3-moteur-central", 1300, 2.66, .46, .41, (1.52, 1.62), (4.6, 4.4), 15, 400e3, 1.0, .56, 2.0, 1.1, True, 1.42, 2.3, .40, (24, .75)),
+    Car("monoplace-ovale", 780, 3.05, .45, .28, (1.74, 1.88), (4.2, 3.6), 14, 500e3, 1.0, .57, 4.0, 1.3, False, 1.45, 2.1, .38, (10, .70)),
+    Car("prototype-usine", 1030, 3.10, .50, .32, (1.72, 1.80), (4.4, 4.6), 12, 500e3, .70, .54, 4.4, 1.2, True, 1.44, 2.2, .46, (12, .80)),
+    Car("monoplace-ailerons", 540, 2.60, .43, .31, (1.58, 1.72), (5.6, 6.0), 11, 135e3, 1.0, .59, 1.1, .75, False, 1.36, 2.4, .36, (16, .90)),
+    Car("vieille-gt", 1210, 2.40, .48, .49, (1.24, 1.36), (7.8, 8.6), 16, 260e3, 1.0, .62, -.15, .80, False, 1.26, 2.6, .60, (45, .95)),
+    Car("traction-diesel", 1390, 2.58, .61, .53, (1.26, 1.34), (7.6, 7.4), 17, 125e3, 0.0, .70, .1, .80, True, 1.28, 2.3, .20, (40, .90)),
+]
+# cinquième examen (25/12/2026) : réussi à un demi-point près ; à l'atelier depuis la relecture (voitures lourdes illisibles sur peu de tours)
+FIFTH_EXAM = [
+    Car("gt3-moteur-avant", 1340, 2.80, .52, .43, (1.48, 1.60), (5.4, 5.2), 14, 390e3, 1.0, .60, 1.7, 1.15, True, 1.38, 2.2, .44, (26, .80)),
+    Car("grande-formule", 720, 3.20, .46, .27, (1.80, 1.92), (3.9, 4.1), 12, 620e3, 1.0, .56, 5.2, 1.5, False, 1.46, 2.0, .43, (8, .75)),
+    Car("prototype-leger", 700, 2.55, .42, .32, (1.60, 1.76), (5.2, 5.8), 13, 200e3, 1.0, .57, 1.9, .90, False, 1.40, 2.4, .35, (18, .85)),
+    Car("berline-course", 1290, 2.75, .54, .46, (1.44, 1.54), (6.4, 6.0), 16, 330e3, 1.0, .61, 1.0, 1.0, False, 1.34, 2.3, .42, (22, .90)),
+    Car("petite-monoplace", 430, 2.05, .41, .35, (1.28, 1.42), (8.2, 9.4), 10, 38e3, 1.0, .59, -.05, .45, False, 1.24, 2.6, .70, (30, 1.0)),
+    Car("traction-ailerons", 1210, 2.62, .62, .47, (1.46, 1.54), (6.0, 6.4), 14, 250e3, 0.0, .71, .9, .95, False, 1.36, 2.1, .35, (25, .85)),
+]
+# sixième examen (25/12/2026) : volant du prototype lu au double de sa démultiplication, blocages dits « début de blocage »
+SIXTH_EXAM = [
+    Car("gt-lourde", 1480, 2.90, .53, .45, (1.42, 1.54), (6.0, 5.8), 15, 420e3, 1.0, .61, 1.3, 1.1, True, 1.36, 2.4, .43, (28, .85)),
+    Car("camionnette", 1700, 2.95, .58, .60, (1.10, 1.18), (8.0, 8.4), 18, 220e3, 1.0, .66, 0.0, 1.1, True, 1.24, 2.6, None, (50, .90)),
+    Car("monoplace-turbo", 640, 2.80, .44, .30, (1.70, 1.82), (4.8, 5.2), 11, 260e3, 1.0, .57, 2.6, 1.05, False, 1.42, 2.1, .38, (14, .80)),
+    Car("prototype-lourd", 1120, 3.15, .49, .33, (1.66, 1.76), (4.6, 5.0), 13, 510e3, .80, .55, 3.4, 1.15, True, 1.43, 2.3, .44, (15, .80)),
+    Car("coupe-legere", 890, 2.35, .50, .44, (1.34, 1.44), (6.6, 7.2), 13, 130e3, 1.0, .61, .1, .65, False, 1.31, 2.5, .30, (32, .95)),
+    Car("tourisme-integrale", 1310, 2.68, .57, .46, (1.50, 1.58), (6.2, 6.4), 14, 300e3, .50, .63, .8, .95, False, 1.36, 2.2, .40, (24, .90)),
+]
+# septième examen (25/12/2026) : jamais regardées pour régler
+EXAM = [
+    Car("gte", 1260, 2.72, .45, .40, (1.56, 1.66), (5.0, 5.3), 12, 370e3, 1.0, .57, 2.3, 1.1, False, 1.40, 2.2, .39, (20, .80)),
+    Car("hypercar", 1040, 3.12, .48, .31, (1.74, 1.84), (4.3, 4.4), 14, 500e3, .72, .54, 4.0, 1.2, False, 1.44, 2.1, .43, (13, .75)),
+    Car("formule-regionale", 660, 2.95, .45, .29, (1.68, 1.80), (4.6, 5.0), 13, 200e3, 1.0, .58, 2.2, .95, False, 1.42, 2.3, .40, (12, .85)),
+    Car("traction-cup", 1080, 2.52, .63, .48, (1.42, 1.50), (6.2, 6.6), 15, 175e3, 0.0, .72, .3, .80, True, 1.34, 2.2, .40, (26, .90)),
+    Car("vieille-berline", 1420, 2.78, .56, .55, (1.08, 1.18), (8.6, 9.0), 19, 240e3, 1.0, .64, -.1, .95, False, 1.24, 2.7, .65, (48, .95)),
+    Car("monoplace-club", 510, 2.40, .43, .33, (1.42, 1.56), (7.8, 8.8), 11, 95e3, 1.0, .59, .05, .50, False, 1.27, 2.5, .50, (24, .95)),
 ]
 
 
@@ -120,6 +158,14 @@ TRACKS = {
     "examen-5": lambda: Track([(520, 36, 125), (200, 66, -90), (280, 170, 45), (150, 46, -105), (330, 88, 75)], 22),
     "examen-6": lambda: Track([(400, 48, 100), (210, 34, -140), (170, 120, 70), (360, 62, -95), (110, 74, 85), (260, 160, -50)], 31),
     "examen-7": lambda: Track([(480, 40, -115), (130, 90, 80), (320, 54, 100), (240, 200, -40), (190, 31, -150), (290, 80, 70)], 32),
+    "examen-8": lambda: Track([(620, 65, 95), (140, 38, -130), (380, 190, 60), (210, 52, 105), (300, 95, -80), (120, 34, 110)], 41),
+    "examen-9": lambda: Track([(350, 30, 165), (260, 140, -65), (480, 47, -100), (150, 72, 85), (330, 110, 70), (90, 41, -120), (240, 85, 55)], 42),
+    "examen-10": lambda: Track([(450, 44, 135), (180, 78, -75), (300, 150, 50), (260, 36, -120), (140, 58, 95), (350, 105, -65)], 51),
+    "examen-11": lambda: Track([(580, 52, -100), (120, 32, 140), (310, 88, 80), (230, 210, -45), (160, 47, -115), (280, 64, 90)], 52),
+    "examen-12": lambda: Track([(500, 58, 110), (150, 35, -125), (270, 125, 65), (190, 48, -95), (370, 82, 85), (130, 170, -50)], 61),
+    "examen-13": lambda: Track([(410, 33, -150), (240, 98, 70), (330, 45, 105), (110, 68, -80), (290, 145, -55), (200, 40, 120)], 62),
+    "examen-14": lambda: Track([(470, 50, -115), (160, 88, 75), (350, 37, 130), (220, 135, -60), (130, 62, 85), (280, 45, -100)], 71),
+    "examen-15": lambda: Track([(540, 31, 155), (190, 110, -65), (300, 56, -95), (100, 75, 80), (340, 180, 50), (230, 42, -120)], 72),
     "examen-3": lambda: Track([(390, 70, -100), (310, 32, -140), (130, 95, 65), (420, 42, 120), (170, 130, -50), (210, 55, 85)], 13),
 }
 
@@ -166,7 +212,7 @@ def race(car: Car, track: Track, laps: int, seed: int, faults: float = 0.35, ben
     """Une course. `faults` : part des virages où le pilote force. `bent` : degrés de travers en ligne droite à
     partir de la mi-course (voiture faussée par un choc). `slippery` :
     (virage, adhérence restante), une piste sale à un seul endroit. Rend {channels, truth, laps, corners, length_m, front_weight}."""
-    rnd = random.Random(seed)
+    rnd, shake = random.Random(seed), random.Random(seed + 1)       # `shake` à part : les courses déjà jugées restent les mêmes
     m, L = car.mass, car.wheelbase
     a, b = L * (1 - car.front), L * car.front
     inertia = m * a * b * 1.05
@@ -174,7 +220,7 @@ def race(car: Car, track: Track, laps: int, seed: int, faults: float = 0.35, ben
     peak = [math.radians(x) for x in car.peak]
     names = ("t", "lap_pct", "speed_kmh", "throttle", "brake", "steering_deg", "track_surface", "lat_accel_g", "long_accel_g",
              "vert_accel_g", "yaw_rate_deg_s", "velocity_x_ms", "velocity_y_ms", "lf_speed_kmh", "rf_speed_kmh",
-             "lr_speed_kmh", "rr_speed_kmh", "alt_m", "abs_active")
+             "lr_speed_kmh", "rr_speed_kmh", "alt_m", "abs_active", "lf_height_mm", "rf_height_mm", "lr_height_mm", "rr_height_mm")
     ch = {k: [] for k in names}
     truth = {k: [] for k in ("front", "rear", "lock", "beta")}      # part du sommet de chaque essieu ; roue ralentie ; travers
 
@@ -238,7 +284,8 @@ def race(car: Car, track: Track, laps: int, seed: int, faults: float = 0.35, ben
         # --- charges
         slope, bank, crest = track.slope[pos], track.bank[pos], track.crest[pos]
         weight = m * max(0.3 * G, G + vx * vx * max(-.006, min(.006, crest))) + car.downforce * vx * vx
-        fz_r = max(0.12 * weight, min(0.88 * weight, weight * (1 - car.front) + m * ax * car.cg_h / L))
+        shift = 0.0 if car.aero_front is None else (car.front - car.aero_front) * car.downforce * vx * vx       # appui déporté vers l'arrière
+        fz_r = max(0.12 * weight, min(0.88 * weight, weight * (1 - car.front) + shift + m * ax * car.cg_h / L))
         fz = (weight - fz_r, fz_r)
         static = (m * G * car.front, m * G * (1 - car.front))
         dirt = slippery[1] if slippery and inside and c == slippery[0] else 1.0
@@ -285,11 +332,15 @@ def race(car: Car, track: Track, laps: int, seed: int, faults: float = 0.35, ben
             other = [vx * (1 + 0.35 * slip[0]) * 3.6, vx * (1 + 0.35 * slip[1]) * 3.6]       # l'autre roue de l'essieu ralentit moins
             wrong = math.radians(bent) if lap > laps / 2 else 0.0
             q = rnd.gauss
+            # la caisse s'enfonce sous son poids et l'appui, un peu moins vite quand la charge monte (butées), et prend du roulis
+            sunk = [60 - car.sag[0] * (fz[j] / static[j]) ** car.sag[1] for j in (0, 1)]
+            lean = 6 * ay / G
+            height = [x + side * lean + shake.gauss(0, .8) for x in sunk for side in (1, -1)]
             row = (t, (s % track.n) / track.n, math.hypot(vx, vy) * 3.6, thr, brk,
                    math.degrees(steer) * car.ratio + wrong * 57.3 * car.ratio * .4 + q(0, .3),
                    0 if out else 3, ay / G + q(0, .02), ax / G + q(0, .015), (weight - car.downforce * vx * vx) / m / G + q(0, .03),
                    math.degrees(r) + q(0, .15), vx, vy + wrong * vx + q(0, .01),
-                   wheel[0] - r * 2.7, other[0] + r * 2.7, wheel[1] - r * 2.7, other[1] + r * 2.7, track.z[pos], int(active))
+                   wheel[0] - r * 2.7, other[0] + r * 2.7, wheel[1] - r * 2.7, other[1] + r * 2.7, track.z[pos], int(active), *height)
             for name, value in zip(names, row):
                 ch[name].append(round(value, 4))
             truth["front"].append(abs(af) / grow[0])

@@ -8,7 +8,7 @@
 export interface PilotageDoc {
   format: 'iretro.pilotage';
   /**
-   * « majeur.mineur » ; version courante 1.4, toute 1.x se lit
+   * « majeur.mineur » ; version courante 1.6, toute 1.x se lit
    */
   version: string | number;
   race: string;
@@ -216,9 +216,13 @@ export interface PilotageDoc {
        */
       steering_ratio: number;
       /**
-       * Appui, en part du poids par (m/s)²
+       * Appui de la voiture entière, en part du poids par (m/s)²
        */
       aero_per_ms2: number;
+      /**
+       * D'où vient l'appui : la hauteur de caisse, ou à défaut l'adhérence qui monte avec la vitesse, bien moins sûre (depuis 1.6)
+       */
+      aero_source: 'ride height' | 'grip';
       /**
        * Mesures en virage dont ils sortent
        */
@@ -232,6 +236,14 @@ export interface PilotageDoc {
          * Adhérence maximale, en g pour 1 g de charge
          */
         grip_g: number;
+        /**
+         * Appui sur cet essieu, en part du poids qu'il porte par (m/s)² ; négatif : l'air le soulève (depuis 1.6)
+         */
+        aero_per_ms2: number;
+        /**
+         * Faux : cet essieu est resté loin de sa limite dans cette course ; `full_deg` et `grip_g` viennent de `races`, ou sont un minimum si `races` est vide (depuis 1.6)
+         */
+        limit_seen: boolean;
         /**
          * Mon ordinaire en virage : dérive médiane, en part de la dérive complète
          */
@@ -251,6 +263,14 @@ export interface PilotageDoc {
          * Adhérence maximale, en g pour 1 g de charge
          */
         grip_g: number;
+        /**
+         * Appui sur cet essieu, en part du poids qu'il porte par (m/s)² ; négatif : l'air le soulève (depuis 1.6)
+         */
+        aero_per_ms2: number;
+        /**
+         * Faux : cet essieu est resté loin de sa limite dans cette course ; `full_deg` et `grip_g` viennent de `races`, ou sont un minimum si `races` est vide (depuis 1.6)
+         */
+        limit_seen: boolean;
         /**
          * Mon ordinaire en virage : dérive médiane, en part de la dérive complète
          */
