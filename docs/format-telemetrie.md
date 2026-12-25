@@ -57,7 +57,7 @@ Celles des autres formats ([formats.md](formats.md)) : temps en secondes de sess
 Clés en anglais (règle des nouveaux formats, voir [formats.md](formats.md#langue-des-clés)) ; lu et écrit par `iretro.formats.TELEMETRY`.
 
 ```json
-{"format": "iretro.telemetrie", "version": "1.3", "race": "spa_course",
+{"format": "iretro.telemetrie", "version": "1.4", "race": "spa_course",
  "extracted": {"at": "2026-12-19T23:10:02+0100"},
  "iracing": {"version": "2026.12.10.01", "source": "WeekendInfo", "build": "Release", "sdk": null},
  "sources": [{"file": "bmwm4gt3_spa 2026-12-19 21-40-12.ibt", "path": "C:\\Users\\...\\telemetry\\...",
@@ -92,6 +92,7 @@ Une valeur par enregistrement (1/60 s), toutes les listes de `channels` ont la m
 | `vert_accel_g` | `VertAccel` | g, 1 à plat : la charge que portent les pneus, bosses et creux compris (1.3) |
 | `pitch_deg`, `roll_deg` | `Pitch`, `Roll` | degrés (1.3) |
 | `surface_material` | `PlayerTrackSurfaceMaterial` | revêtement sous la voiture, code d'iRacing (1.3) |
+| `lf_height_mm`, `rf_…`, `lr_…`, `rr_…` | `LFrideHeight`… | mm, hauteur de caisse à chaque roue (1.4) ; en vient l'appui de chaque essieu |
 | `lf_speed_kmh`, `rf_…`, `lr_…`, `rr_…` | `LFspeed`… | km/h, vitesse de chaque roue |
 | `lf_brake_bar`, `rf_…`, `lr_…`, `rr_…` | `LFbrakeLinePress`… | bar, pression de frein de chaque roue |
 
@@ -102,7 +103,7 @@ Les mouvements de la voiture et les roues datent de la 1.1. Une course extraite 
 Lu et écrit par `iretro.formats.DRIVING`.
 
 ```json
-{"format": "iretro.pilotage", "version": "1.5", "race": "spa_course",
+{"format": "iretro.pilotage", "version": "1.6", "race": "spa_course",
  "computed": {"at": "...", "tool": "abc1234", "telemetry_version": "1.1"},
  "iracing": {"version": "2026.12.10.01", "source": "WeekendInfo", "build": "Release", "sdk": null},
  "telemetry": {"sources": ["....ibt"], "rate_hz": 60, "channels": ["brake", "throttle", ...]},
@@ -171,12 +172,12 @@ Lu et écrit par `iretro.formats.DRIVING`.
 ```json
 {"vehicle": {"id": 132, "path": "bmwm4gt3", "version": "2026.12.03.02", "category": "SportsCar", "front_weight": 0.482},
  "source": "race", "races": [], "bent_deg": 0.05,
- "measured": {"rear_axle_m": 1.25, "steering_ratio": 13.4, "aero_per_ms2": 0.0002, "samples": 48000,
-              "front": {"full_deg": 5.6, "grip_g": 1.62, "usual": 0.45, "usual_p90": 0.81},
-              "rear": {"full_deg": 5.9, "grip_g": 1.7, "usual": 0.41, "usual_p90": 0.66}}}
+ "measured": {"rear_axle_m": 1.25, "steering_ratio": 13.4, "aero_per_ms2": 0.00011, "aero_source": "ride height", "samples": 48000,
+              "front": {"full_deg": 3.4, "grip_g": 1.35, "aero_per_ms2": 0.000088, "limit_seen": true, "usual": 0.45, "usual_p90": 0.81},
+              "rear": {"full_deg": 3.1, "grip_g": 1.37, "aero_per_ms2": 0.000134, "limit_seen": true, "usual": 0.41, "usual_p90": 0.66}}}
 ```
 
-Mesurés sur la course, sans rien savoir de la voiture (méthode : `car.py`). `full_deg` est la **dérive complète** d'un essieu : l'angle où son pneu ne tient pas davantage. C'est l'unité de l'équilibre. `grip_g` : son adhérence à basse vitesse, en g ; avec de l'appui, elle est lue jusqu'à 30 % trop haut quand l'appui l'est trop bas (l'adhérence en virage rapide, elle, est juste). `usual` et `usual_p90` : mon ordinaire en virage, en part de cette dérive (médiane et neuvième décile). Un `usual_p90` au-dessus de 1 à l'avant dit que je braque souvent plus que le pneu ne peut donner, même si c'est mon habitude. `bent_deg` : le travers de la voiture en ligne droite, après un choc ; il est retiré avant tout jugement. `source` vaut `other races` quand la course est trop courte, ou trop prudente pour montrer où le pneu plafonne : les repères sont alors la médiane de `races`, mes autres courses avec la même voiture (le fichier est refait quand elles changent). `source` et `measured` à `null` : ni l'un ni l'autre, l'équilibre n'est pas jugé.
+Mesurés sur la course, sans rien savoir de la voiture (méthode : `car.py`). `full_deg` est la **dérive complète** d'un essieu : l'angle où son pneu ne tient pas davantage. C'est l'unité de l'équilibre. `grip_g` : son adhérence à basse vitesse, en g. `aero_per_ms2` : l'appui, en part du poids par (m/s)², pour la voiture et pour chaque essieu (sur le poids qu'il porte ; négatif quand l'air le soulève). Il se lit sur la hauteur de caisse, qui baisse avec la vitesse (`aero_source` : `ride height`). Un fichier d'avant 1.4 n'a pas ces hauteurs, et un circuit tout plat ne permet pas de les lire : l'appui est alors deviné à l'adhérence qui monte avec la vitesse, le même devant et derrière (`grip`), et `grip_g` peut alors être jusqu'à 30 % trop haut. `limit_seen` à `false` : cet essieu est resté loin de sa limite toute la course ; son pneu (`full_deg`, `grip_g`) est repris à celles de mes autres courses qui l'ont montrée, nommées dans `races`, ou est un minimum si `races` est vide. `usual` et `usual_p90` : mon ordinaire en virage, en part de cette dérive (médiane et neuvième décile). Un `usual_p90` au-dessus de 1 à l'avant dit que je braque souvent plus que le pneu ne peut donner, même si c'est mon habitude. `bent_deg` : le travers de la voiture en ligne droite, après un choc ; il est retiré avant tout jugement. `source` vaut `other races` quand la course compte moins d'une minute de virage, ou n'a montré la limite d'aucun essieu : les repères sont alors la médiane de `races`, mes autres courses avec la même voiture (le fichier est refait quand elles changent). `source` et `measured` à `null` : ni l'un ni l'autre, l'équilibre n'est pas jugé.
 
 ### `techniques` : ce que je fais, moment par moment
 
@@ -204,17 +205,19 @@ Le moteur de détection (`techniques.py`) lit ensemble frein, accélérateur, vo
 | | `brake_release_rotation` | Rotation au lâcher de frein | pendant un trail braking et jusqu'à 0,3 s après, la voiture tourne au moins 0,4 s avec au plus 60 % du volant qu'il me faut d'habitude pour cette courbe (au plus fort, il en manque 12 % de la dérive complète de l'avant), l'arrière glissant plus que la force du moment ne le demande, sans partir, et sans que je contre-braque dans les 0,5 s. Remplace le survirage qu'elle contient |
 | | `spin` | Tête-à-queue | un survirage qui finit à plus de 45° de la trajectoire |
 | | `partial_wheel_lock` | Début de blocage | au frein, une roue au moins 18 % plus lente que la voiture pendant 0,1 s, son retard normal au freinage retiré : elle tourne encore, cela ne se voit pas forcément. Mesure à regarder quand elle revient (même roue, même virage) ; pas affichée seule |
-| | `wheel_lock` | Blocage de roue | la même chose, roue au moins 50 % plus lente que la voiture |
+| | `wheel_lock` | Blocage de roue | la même chose, roue au moins 50 % plus lente que la voiture, retard normal compris |
 
 - Un freinage qui commence en ligne et se prolonge en tournant donne deux moments qui se suivent (`straight_braking` puis `trail_braking`), avec les mêmes mesures.
 - « Tourner » se lit dans la force latérale, pas dans le tronçon : un tronçon contient parfois plusieurs virages.
 - **Un essieu glisse** quand sa dérive dépasse mon neuvième décile à l'avant (1,6 fois cet écart à l'arrière), jamais sous 60 % de sa dérive complète. Au-delà de 100 %, il glisse toujours, même si c'est mon habitude : un défaut constant ne devient pas normal. Aucun réglage par voiture ni par circuit.
-- Sous 10 s de virage au total, les repères viennent de mes autres courses avec la voiture ; à défaut, l'équilibre n'est pas détecté.
+- Sous une minute de virage au total, les repères viennent de mes autres courses avec la voiture ; à défaut, de cette course dès 10 s de virage ; sinon l'équilibre n'est pas détecté.
+- Un survirage où `max_rear_slip_deg` reste sous 75 % du `full_deg` de l'arrière est une glisse légère, peu sûre (un tiers des annonces sur une monoplace légère à l'examen) : il reste dans les données, aucun écran ne l'affiche.
 - Les coups d'accélérateur du rétrogradage, frein appuyé, sont ignorés.
 - Seuls les tours de la course comptent, au-dessus de 40 km/h et sur la piste. `techniques` vaut `null` dans un fichier relu en 1.0 : à recalculer.
 
 ## Historique des versions
 
+- `iretro.telemetrie` 1.4 : hauteur de caisse aux quatre roues. `iretro.pilotage` 1.6 : appui de chaque essieu et `limit_seen` dans `car` (25/12/2026). Les `.ibt` encore là sont relus ; un fichier plus ancien garde son appui unique.
 - `iretro.pilotage` 1.5 : `corners[].usual` (25/12/2026).
 - `iretro.telemetrie` 1.3 : charge verticale, inclinaison, revêtement, `vehicle`. `iretro.pilotage` 1.4 : équilibre jugé par la dérive de chaque essieu, `car`, `grip` (24/12/2026). Les noms et les champs de `techniques` n'ont pas changé ; le lot refait les courses dont les `.ibt` sont encore là, les autres gardent leurs voies et supposent une piste plate.
 - `iretro.pilotage` 1.2 : une perte de contrôle restée sur la piste n'est plus un passage propre (22/12/2026).
@@ -224,7 +227,7 @@ Le moteur de détection (`techniques.py`) lit ensemble frein, accélérateur, vo
 
 ## Limites
 
-Vérifiée sur des `.ibt` synthétiques écrits au format du SDK, et sur quatre vrais `.ibt` publics (Red Bull Ring, avril 2023 : course contre l'IA, essais en ligne et hors ligne, fixtures du projet itelem) : lecture identique à pyirsdk sur les 267 voies, session de course isolée, rattachement par circuit et date, tours et virages cohérents (épingle du Remus à 59 km/h en 1re, freinage à 55-80 %). Ces fichiers ne contiennent qu'un tour lancé chacun : la comparaison meilleur contre pire n'a été vérifiée que sur la télémétrie synthétique. Les techniques aux pédales sont réglées sur mes deux premières vraies courses avec télémétrie (Ray FF1600 à Oulton Park, 21/12/2026). L'équilibre est jugé sur des voitures simulées jamais vues, sur ces deux courses et sur quatre courses en GR86 : résultats et limites dans [connaissances-appliquees.md](connaissances-appliquees.md#changer-de-voiture). Le `.ibt` ne contient que ma voiture : pas de comparaison de pédales avec les autres pilotes.
+Vérifiée sur des `.ibt` synthétiques écrits au format du SDK, et sur quatre vrais `.ibt` publics (Red Bull Ring, avril 2023 : course contre l'IA, essais en ligne et hors ligne, fixtures du projet itelem) : lecture identique à pyirsdk sur les 267 voies, session de course isolée, rattachement par circuit et date, tours et virages cohérents (épingle du Remus à 59 km/h en 1re, freinage à 55-80 %). Ces fichiers ne contiennent qu'un tour lancé chacun : la comparaison meilleur contre pire n'a été vérifiée que sur la télémétrie synthétique. Les techniques aux pédales sont réglées sur mes deux premières vraies courses avec télémétrie (Ray FF1600 à Oulton Park, 21/12/2026). L'équilibre est jugé sur des voitures simulées jamais vues, sur ces deux courses sur quatre courses en GR86 et sur quinze séances avec six autres voitures : résultats et limites dans [connaissances-appliquees.md](connaissances-appliquees.md#changer-de-voiture). Le `.ibt` ne contient que ma voiture : pas de comparaison de pédales avec les autres pilotes.
 
 ## Vidéo de contrôle des techniques
 

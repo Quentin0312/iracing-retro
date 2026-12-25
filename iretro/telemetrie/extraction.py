@@ -60,6 +60,11 @@ VOIES = {
     "Pitch": ("pitch_deg", 57.29577951308232, 2),
     "Roll": ("roll_deg", 57.29577951308232, 2),
     "PlayerTrackSurfaceMaterial": ("surface_material", None, None),
+    # hauteur de caisse à chaque roue (1.4) : l'appui qui l'écrase (car.py)
+    "LFrideHeight": ("lf_height_mm", 1000.0, 1),
+    "RFrideHeight": ("rf_height_mm", 1000.0, 1),
+    "LRrideHeight": ("lr_height_mm", 1000.0, 1),
+    "RRrideHeight": ("rr_height_mm", 1000.0, 1),
     "LFspeed": ("lf_speed_kmh", 3.6, 1),
     "RFspeed": ("rf_speed_kmh", 3.6, 1),
     "LRspeed": ("lr_speed_kmh", 3.6, 1),

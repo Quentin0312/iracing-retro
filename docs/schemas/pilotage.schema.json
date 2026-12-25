@@ -23,7 +23,7 @@
         "string",
         "integer"
       ],
-      "description": "« majeur.mineur » ; version courante 1.4, toute 1.x se lit"
+      "description": "« majeur.mineur » ; version courante 1.6, toute 1.x se lit"
     },
     "race": {
       "type": "string"
@@ -691,6 +691,7 @@
             "rear_axle_m",
             "steering_ratio",
             "aero_per_ms2",
+            "aero_source",
             "front",
             "rear"
           ],
@@ -705,7 +706,15 @@
             },
             "aero_per_ms2": {
               "type": "number",
-              "description": "Appui, en part du poids par (m/s)²"
+              "description": "Appui de la voiture entière, en part du poids par (m/s)²"
+            },
+            "aero_source": {
+              "type": "string",
+              "enum": [
+                "ride height",
+                "grip"
+              ],
+              "description": "D'où vient l'appui : la hauteur de caisse, ou à défaut l'adhérence qui monte avec la vitesse, bien moins sûre (depuis 1.6)"
             },
             "samples": {
               "type": "number",
@@ -716,6 +725,8 @@
               "required": [
                 "full_deg",
                 "grip_g",
+                "aero_per_ms2",
+                "limit_seen",
                 "usual",
                 "usual_p90"
               ],
@@ -727,6 +738,14 @@
                 "grip_g": {
                   "type": "number",
                   "description": "Adhérence maximale, en g pour 1 g de charge"
+                },
+                "aero_per_ms2": {
+                  "type": "number",
+                  "description": "Appui sur cet essieu, en part du poids qu'il porte par (m/s)² ; négatif : l'air le soulève (depuis 1.6)"
+                },
+                "limit_seen": {
+                  "type": "boolean",
+                  "description": "Faux : cet essieu est resté loin de sa limite dans cette course ; `full_deg` et `grip_g` viennent de `races`, ou sont un minimum si `races` est vide (depuis 1.6)"
                 },
                 "usual": {
                   "type": "number",
@@ -743,6 +762,8 @@
               "required": [
                 "full_deg",
                 "grip_g",
+                "aero_per_ms2",
+                "limit_seen",
                 "usual",
                 "usual_p90"
               ],
@@ -754,6 +775,14 @@
                 "grip_g": {
                   "type": "number",
                   "description": "Adhérence maximale, en g pour 1 g de charge"
+                },
+                "aero_per_ms2": {
+                  "type": "number",
+                  "description": "Appui sur cet essieu, en part du poids qu'il porte par (m/s)² ; négatif : l'air le soulève (depuis 1.6)"
+                },
+                "limit_seen": {
+                  "type": "boolean",
+                  "description": "Faux : cet essieu est resté loin de sa limite dans cette course ; `full_deg` et `grip_g` viennent de `races`, ou sont un minimum si `races` est vide (depuis 1.6)"
                 },
                 "usual": {
                   "type": "number",

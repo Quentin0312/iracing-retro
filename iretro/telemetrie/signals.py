@@ -8,7 +8,7 @@ import statistics
 from dataclasses import dataclass
 
 from . import car
-from .car import quantile
+from .car import quantile, smooth
 
 
 @dataclass(frozen=True)
@@ -69,21 +69,6 @@ class Settings:
     spin_after_s: float = 1.5           # atteint au plus tard 1,5 s après la fin du survirage
 
 
-def smooth(xs: list[float], half: int) -> list[float]:
-    """Moyenne glissante sur 2 × half + 1 valeurs."""
-    if half < 1:
-        return list(xs)
-    total = [0.0]
-    for x in xs:
-        total.append(total[-1] + x)
-    n = len(xs)
-    out = []
-    for i in range(n):
-        a, b = max(0, i - half), min(n, i + half + 1)
-        out.append((total[b] - total[a]) / (b - a))
-    return out
-
-
 class Signals:
     """Les voies en listes sans trou, les forces lissées, et mes références sur la course."""
 
@@ -119,10 +104,12 @@ class Signals:
         self.load = smoothed("vert_accel_g") or [1.0] * self.n     # part du poids portée : 1 à plat (1.3)
         self.yaw_accel = self._slope(self.yaw)                      # rad/s²
         self.curve = [math.radians(r) / max(v, 3.0) for r, v in zip(self.yaw, self.vx)] if self.yaw and self.vx else None
+        self.heights = self._heights(column)
         self.wheels = {w: column(f"{w}_speed_kmh") for w in ("lf", "rf", "lr", "rr")}
         moving = [i for i in range(self.n) if self.valid[i]]
         self.max_lat = quantile([abs(self.lat[i]) for i in moving], 0.98) if self.lat and moving else None
         # repères de la voiture ; None : la course ne suffit pas, l'équilibre n'est pas lu sans repères d'ailleurs (references.py)
+        self.skew = [0.0] * self.n
         self.bent_deg = car.straighten(self)
         self.use_car(car.measure(self, front_weight))
 
@@ -131,7 +118,7 @@ class Signals:
         l'appui on freine bien plus fort à haute vitesse."""
         self.car = refs
         aero = refs["aero_per_ms2"] if refs else 0.0
-        self.braking_g = [-x / (1 + aero * (v / 3.6) ** 2) for x, v in zip(self.lon, self.speed)] if self.lon else None
+        self.braking_g = [-x / max(0.3, 1 + aero * (v / 3.6) ** 2) for x, v in zip(self.lon, self.speed)] if self.lon else None
         hard = [x for x, brake, valid in zip(self.braking_g or [], self.brake, self.valid) if valid and brake >= 0.5]
         self.max_braking = quantile(hard, 0.95) if len(hard) >= 30 else None
 
@@ -140,6 +127,14 @@ class Signals:
         floor = self.cfg.turn_min_share * self.max_lat
         return [i for i in range(self.n) if self.valid[i] and self.steer_known[i] and abs(self.lat[i]) >= floor
                 and self.vx[i] > self.cfg.drift_min_ms]
+
+    def _heights(self, column) -> dict[str, list[float]] | None:
+        """Hauteur de caisse de chaque essieu (mm), moyenne de ses deux roues : le roulis s'annule (1.4)."""
+        wheels = [column(f"{w}_height_mm") for w in ("lf", "rf", "lr", "rr")]
+        if None in wheels:
+            return None
+        lf, rf, lr, rr = wheels
+        return {"front": [(a + b) / 2 for a, b in zip(lf, rf)], "rear": [(a + b) / 2 for a, b in zip(lr, rr)]}
 
     def _slope(self, col: list[float] | None) -> list[float] | None:
         """Accélération de lacet (rad/s²) : pente de la rotation sur un dixième de seconde environ."""
