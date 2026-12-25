@@ -270,6 +270,39 @@ def test_reprise_apres_echec_puis_abandon(tmp_path, monkeypatch):
     assert r["statut"] == "abandonne"
 
 
+@pytest.mark.parametrize("nom_code, statut", [("CODE_SPECTATEUR", batch_state.SPECTATED), ("CODE_SANS_COURSE", batch_state.NO_RACE)])
+def test_replay_pas_a_moi_ecarte_sans_etre_retente(tmp_path, monkeypatch, nom_code, statut):
+    import types
+
+    from iretro import analyses_view, retro
+    from iretro.formats import BATCH_STATE
+    from iretro.ecran_capture import CODE_SANS_ECRAN
+    code = getattr(retro, nom_code)
+    assert code == getattr(progress, nom_code) and retro.CODE_SPECTATEUR != retro.CODE_SANS_COURSE
+    assert code not in (0, 1, 2, progress.CODE_COURSE_RATEE, CODE_SANS_ECRAN)
+    monkeypatch.setattr(paths, "DATA_DIR", tmp_path / "sorties")
+    monkeypatch.setattr(steps, "extraire", lambda nom: pytest.fail("rien à extraire"))
+    import iretro.fermeture as f
+    monkeypatch.setattr(f, "fermer_iracing", lambda *a, **k: [])
+    src = tmp_path / "r.rpy"
+    src.write_bytes(b"x")
+    a = types.SimpleNamespace(avant_lot=set(), sans_course_entiere=False, camera_course="Chase",
+                              score_min=None, duree_max_h=1)
+    # raté une première fois avant cette règle : l'échec noté disparaît
+    e = etat(**{"r.rpy": {"statut": "echec", "essais": 1, "erreur": "chaîne retro : code 1",
+                          "etapes": {"archive": "ok", "retro": "echec", "course": "echec", "extraction": "echec"}}})
+    monkeypatch.setattr(process, "lancer", lambda cmd, d, **k: code)
+    r = race.traiter("r.rpy", src, e, a)
+    assert r["statut"] == statut and "erreur" not in r and r["progress"]["current"] is None
+    assert r["etapes"] == {"archive": "ok", "retro": "ignoree", "course": "ignoree"}
+    assert batch_state.select([("r.rpy", 10.0)], e, 0.0) == [] and not batch_state.will_retry(r)
+    steps.rattraper_une("r.rpy", r)                                  # rien à rattraper non plus
+    _valide(BATCH_STATE, BATCH_STATE.stamp(e))
+    batch_state.save_state(tmp_path / "sorties" / "lot", e)
+    vue = analyses_view.build(tmp_path / "sorties", replays=[("r.rpy", src.stat().st_mtime)], free_bytes=10**12)
+    assert vue["queue"] == [] and vue["history"] == []
+
+
 def test_essai_court():
     cmd = steps.commande_retro("x.rpy", True, "Chase", 70, 2)
     assert cmd[-4:] == ["--score-min", "70", "--course-max-min", "2"] or "--course-max-min" in cmd
@@ -870,7 +903,7 @@ def test_etat_du_lot_versionne_et_ancien_relu(tmp_path):
     assert e["replays"]["a.rpy"]["statut"] == "fait"
     batch_state.save_state(tmp_path, e)
     doc = json.loads((tmp_path / "etat.json").read_text(encoding="utf-8"))
-    assert doc["format"] == "iretro.batch-state" and doc["version"] == "1.0"
+    assert doc["format"] == "iretro.batch-state" and doc["version"] == "1.2"
     _valide(BATCH_STATE, doc)
     # écrit par un outil plus récent : refusé, jamais écrasé
     (tmp_path / "etat.json").write_text(json.dumps({**doc, "version": "2.0"}), encoding="utf-8")

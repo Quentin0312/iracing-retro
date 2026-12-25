@@ -103,6 +103,8 @@ describe('moments', () => {
     expect(momentLabel(moment({ kind: 'start', position_before: 3 }))).toBe('Départ en P3');
     expect(momentLabel(moment({ kind: 'incident', tags: ['lost_control'], opponent: null }))).toBe('Incident');
     expect(momentLabel(moment({ kind: 'avoidance', opponent: 'Gonçalo' }))).toBe('J’évite l’incident de Gonçalo, P3 à P2');
+    expect(momentLabel(moment({ kind: 'avoidance', opponent: 'Andrés Ruiz Navarro' }))).toBe('J’évite l’incident d’Andrés Ruiz Navarro, P3 à P2');
+    expect(momentLabel(moment({ kind: 'avoidance', opponent: 'Émilien' }))).toBe('J’évite l’incident d’Émilien, P3 à P2');
     expect(momentLabel(moment({ counted: false, my_reaction: 'none' }))).toBe('Je passe Søren Holm, en difficulté, P3 à P2');
   });
 

@@ -50,15 +50,20 @@ def _trouver_clip(dossier: Path, cid: str, captures: dict) -> tuple[Path | None,
     return None, None
 
 
+def overlay_data(samples: list[dict]) -> list[dict]:
+    """Les échantillons de `highlights.overlay` avec les noms du plan de montage."""
+    res = []
+    for e in samples:
+        d = {"t": e["t"], "position": e.get("position"), "tour": e.get("lap"),
+             "ecart_devant_s": e.get("gap_ahead_s"), "devant": e.get("ahead"),
+             "ecart_derriere_s": e.get("gap_behind_s"), "derriere": e.get("behind")}
+        res.append({k: v for k, v in d.items() if v is not None})
+    return res
+
+
 def _donnees(clip: dict, moments: list[dict]) -> list[dict]:
     if clip.get("overlay"):
-        res = []
-        for e in clip["overlay"]:
-            d = {"t": e["t"], "position": e.get("position"), "tour": e.get("lap"),
-                 "ecart_devant_s": e.get("gap_ahead_s"), "devant": e.get("ahead"),
-                 "ecart_derriere_s": e.get("gap_behind_s"), "derriere": e.get("behind")}
-            res.append({k: v for k, v in d.items() if v is not None})
-        return res
+        return overlay_data(clip["overlay"])
     # Repli sans série d'overlay : position avant le moment, puis après son point fort.
     res = []
     for m in moments:
@@ -142,13 +147,12 @@ def actualiser(detection: dict, dossier_course: Path) -> tuple[dict, list[str]]:
         return detection, [f"trace absente ({trace_file}) : textes et places repris de la capture"]
     trace = load(trace_file)
     full = detect(trace, events=events.for_moments(dossier_course, trace))
-    moments, _ = merge_moments(detection, full)
+    moments, clips = merge_moments(detection, full)
     moments = [m for m in moments if m["retenu"]]
     found = {m["id"]: m for m in moments}
     race = find_race(trace)
-    clips = [{**c, "moments": [i for i in c.get("moments", []) if i in found],
-              "slow_motion": [r for i in c.get("moments", []) if i in found for r in found[i].get("slow_motion") or []],
-              "overlay": overlay(trace, race, c["start_s"], c["end_s"])} for c in detection.get("clips", [])]
+    clips = [{**c, "slow_motion": [r for i in c["moments"] for r in found[i].get("slow_motion") or []],
+              "overlay": overlay(trace, race, c["start_s"], c["end_s"])} for c in clips]
     return {**detection, "race": full["race"], "moments": moments, "clips": clips}, []
 
 

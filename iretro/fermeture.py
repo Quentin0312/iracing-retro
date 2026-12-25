@@ -6,10 +6,12 @@ Règle : l'outil ne ferme que ce qu'il a lui-même ouvert.
 - Le simulateur n'est fermé que s'il est en replay : jamais si une voiture est en
   piste (session en direct), au cas où.
 
-Fermeture douce d'abord (comme un clic sur la croix), puis forcée si le
-programme ne s'est pas fermé au bout d'un moment. Le simulateur ignore la
-demande de fermeture douce (essai du 19/12 sur le PC) : on ne lui laisse que
-quelques secondes. En replay il n'a rien à enregistrer, le forcer est sans risque.
+L'application iRacing reçoit d'abord une demande polie (comme un clic sur la croix), puis est
+forcée si elle ne s'est pas fermée au bout d'un moment. La demande ne vise que ses processus,
+jamais leur arbre : `taskkill /T` sans `/F` échoue sur ses sous-processus sans fenêtre, et ne
+demande alors rien à la fenêtre principale (elle « ne répondait » jamais, d'où 30 s d'attente).
+Le simulateur est fermé de force tout de suite : en replay il n'a rien à enregistrer, et son son
+vient d'être rendu aux enceintes, où il jouerait pendant l'attente.
 """
 from __future__ import annotations
 
@@ -25,7 +27,9 @@ UI_EXE = "iRacingUI.exe"
 IRACING_EXES = (SIM_EXE, UI_EXE)
 NO_WINDOW = 0x08000000
 # Délai laissé à la fermeture douce avant de forcer, en secondes.
-DELAI_DOUX_S = {SIM_EXE: 5.0, UI_EXE: 30.0}
+DELAI_DOUX_S = {SIM_EXE: 0.0, UI_EXE: 10.0}
+
+DELAI_FORCE_S = 10.0        # un simulateur forcé met quelques secondes à libérer sa mémoire
 
 
 # ---------- fonctions pures (testées sans Windows) ----------
@@ -57,6 +61,16 @@ def sim_en_replay(ir) -> bool:
         return True
 
 
+def mettre_en_pause(ir) -> None:
+    """Replay en pause, juste avant de rendre le son du simulateur aux enceintes et de le fermer. Ne lève jamais."""
+    if ir is None:
+        return
+    try:
+        ir.replay_set_play_speed(0)
+    except Exception:  # noqa: BLE001  (connexion perdue)
+        pass
+
+
 # ---------- Windows ----------
 def _run(args):
     return subprocess.run(args, capture_output=True, text=True, creationflags=NO_WINDOW if sys.platform == "win32" else 0)
@@ -82,18 +96,23 @@ def instantane() -> set:
 
 
 def _fermer_exe(exe: str, pids, doux_s: float, say) -> bool:
+    if doux_s > 0:
+        t0 = time.monotonic()
+        for pid in pids:
+            _run(["taskkill", "/PID", str(pid)])             # demande polie (WM_CLOSE), sans /T
+        while time.monotonic() - t0 < doux_s:
+            if exe.lower() not in processus():
+                say(f"{exe} fermé en {time.monotonic() - t0:.0f} s.")
+                return True
+            time.sleep(0.5)
+        say(f"{exe} n'a pas répondu en {doux_s:.0f} s, fermeture forcée.")
+        pids = processus().get(exe.lower(), [])
     for pid in pids:
-        _run(["taskkill", "/PID", str(pid), "/T"])           # demande polie (WM_CLOSE)
-    deadline = time.time() + doux_s
-    while time.time() < deadline:
-        if exe.lower() not in processus():
-            return True
-        time.sleep(1)
-    say(f"{exe} n'a pas répondu en {doux_s:.0f} s, fermeture forcée.")
-    for pid in processus().get(exe.lower(), []):
         _run(["taskkill", "/PID", str(pid), "/T", "/F"])
-    time.sleep(2)
-    return exe.lower() not in processus()
+    fin = time.monotonic() + DELAI_FORCE_S
+    while (reste := exe.lower() in processus()) and time.monotonic() < fin:
+        time.sleep(0.5)
+    return not reste
 
 
 def fermer_iracing(avant, ir=None, say=print, doux_s: dict = None, avant_appli=None) -> list:

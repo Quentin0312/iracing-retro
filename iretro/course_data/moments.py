@@ -71,6 +71,9 @@ def merge_moments(retained: dict | None, full: dict) -> tuple[list[dict], list[d
         if i not in used and j not in match:
             used.add(i)
             match[j] = kept[i]
+    # deux batailles filmées que la détection réunit maintenant en une : le clip de l'autre morceau la cite aussi
+    joined = {kept[i].get("id"): match[j].get("id") for _, i, j in reversed(pairs)
+              if i not in used and current[j]["type"] == "bataille"}
     out = []
     for j, m in enumerate(current):
         r = match.get(j)
@@ -81,7 +84,8 @@ def merge_moments(retained: dict | None, full: dict) -> tuple[list[dict], list[d
     out.sort(key=lambda m: (compat.to_float(m["start_s"]), -(compat.to_float(m.get("score")) or 0)))
     # un clip ne cite que des moments présents (illisible ou plus détecté)
     ids = {m.get("id") for m in out}
-    clips = [{**c, "moments": [i for i in compat.as_list(c.get("moments")) if i in ids]} for c in clips]
+    clips = [{**c, "moments": list(dict.fromkeys(i for i in (joined.get(i, i) for i in compat.as_list(c.get("moments")))
+                                                 if i in ids))} for c in clips]
     return out, clips
 
 

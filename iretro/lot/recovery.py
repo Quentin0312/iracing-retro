@@ -114,7 +114,7 @@ def fermer_sim_orphelin() -> None:
     Sans réponse du SDK, on ne sait pas : tout reste ouvert (le lot attend alors que le simulateur
     soit fermé, comme pour une course)."""
     from ..fenetres_ui import appli_deplacee
-    from ..fermeture import SIM_EXE, UI_EXE, fermer_iracing, processus, sim_ouvert
+    from ..fermeture import SIM_EXE, UI_EXE, fermer_iracing, mettre_en_pause, processus, sim_ouvert
     garder = set() if appli_deplacee() else {UI_EXE}
     if sim_ouvert():
         from ..common import connect
@@ -122,6 +122,7 @@ def fermer_sim_orphelin() -> None:
         if ir is None or not replay_hors_ligne(ir):
             log("iRacing est ouvert sans lire de replay hors ligne : laissé ouvert.")
             return
+        mettre_en_pause(ir)
         lacher_son()
         fermer_iracing(garder, ir, say=log)
     elif not garder and UI_EXE.lower() in processus():

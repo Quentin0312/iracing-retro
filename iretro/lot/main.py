@@ -31,6 +31,8 @@ def lire_options(argv: list[str]) -> argparse.Namespace:
                    help="temps maximal pour une course, en heures (défaut 4)")
     p.add_argument("--essai", action="store_true",
                    help="essai court : moments les plus forts seulement, 2 min de course entière")
+    p.add_argument("--sans-rattrapage", action="store_true",
+                   help="ne pas remettre à jour à la fin les données des autres courses déjà faites")
     p.add_argument("--detache", action="store_true",
                    help="lancer le lot à part, sans fenêtre : il continue même si ce terminal ou la session "
                         "qui le lance se ferme")

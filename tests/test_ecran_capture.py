@@ -139,16 +139,24 @@ class Windows:
     def __init__(self):
         self.modes, self.ecran, self.refus, self.filets, self.gardiens = MODES, None, False, set(), []
         self.pilote, self.simulateur, self.lent = True, False, None
+        self.souris_tenue = False
 
     def ecrans(self):
         return [PRINCIPAL] + ([self.ecran] if self.ecran and self.ecran is not self.lent else [])
 
     def changer(self, nom, mode, x=0, y=0):
         assert nom == NOM                       # jamais un vrai écran
+        assert mode[0] or not self.souris_tenue  # libérée avant que l'écran parte
         if self.refus or (mode[0] and mode not in self.modes):
             return False
         self.ecran = Ecran(x, y, mode[0], mode[1], False, nom, True) if mode[0] else None
         return True
+
+    def tenir_souris(self, ecrans, say, lister=None):
+        self.souris_tenue = any(e.virtuel for e in ecrans)
+
+    def liberer_souris(self):
+        self.souris_tenue = False
 
     def runonce(self, nom, module, args, actif):
         (self.filets.add if actif else self.filets.discard)(nom)
@@ -166,6 +174,9 @@ def rien_de_vrai(tmp_path, monkeypatch):
     monkeypatch.setattr(ec, "lister_ecrans", w.ecrans)
     monkeypatch.setattr(ec, "changer_mode", w.changer)
     monkeypatch.setattr(ec, "runonce", w.runonce)
+    monkeypatch.setattr(ec.souris, "garder", w.tenir_souris)
+    monkeypatch.setattr(ec.souris, "liberer", w.liberer_souris)
+    monkeypatch.setattr(ec.souris, "essai", lambda ecran: w.souris_tenue)
     monkeypatch.setattr(ec, "simulateur_ouvert", lambda: w.simulateur)
     monkeypatch.setattr(ec.time, "sleep", lambda s: None)
     monkeypatch.setattr(ec, "lancer_gardien", lambda module, args, say: w.gardiens.append((module, args)))
@@ -204,6 +215,7 @@ def test_choix_du_mode():
 
 def test_l_ecran_apparait_pour_filmer_puis_disparait(tmp_path, monkeypatch, windows):
     ir, change, _ = preparer(tmp_path, monkeypatch, windows)
+    assert windows.souris_tenue
     assert change and (windows.ecran.largeur, windows.ecran.hauteur) == (1920, 1080) and windows.ecran.x == PRINCIPAL.largeur
     rendu, app = (ir / ec.RENDERER_INI).read_text(), (ir / ec.APP_INI).read_text()
     assert "windowedWidth=1920" in rendu and "windowedXPos=1280" in rendu and "videoImgSize=1" in app
@@ -514,3 +526,30 @@ def test_ecrans_lus_sous_windows(monkeypatch):
         assert e.largeur > 0 and all(w > 0 and h > 0 for w, h, _ in ec.lister_modes(e.nom))
     assert all(nom.startswith("\\\\.\\") for nom in ec.lister_virtuels())
     assert not ec.changer_mode("\\\\.\\DISPLAY_ABSENT", (1920, 1080, 60))
+
+
+VR = ("[Display]\r\nwindowedXPos=-12\r\nwindowedYPos=10\r\nwindowedWidth=1024\r\nwindowedHeight=674\r\n"
+      "border=1\r\nwindowedMaximized=1\r\n")
+
+
+def test_ini_de_la_vr_regle_puis_remis(tmp_path, monkeypatch, windows):
+    """Après une course en VR, le simulateur lit l'ini de la VR : fenêtre agrandie, vidéo en 1920x1008 (24/12)."""
+    ir = iracing(tmp_path, monkeypatch, COUPEE, [])
+    (ir / "rendererDX11OpenXR.ini").write_bytes(VR.encode())
+    (ir / "rendererDX11Autre.ini").write_bytes(b"[Graphics]\r\nx=1\r\n")          # ne place aucune fenêtre
+    assert ec.appliquer(VIRTUEL, say=lambda m: None)
+    regle = ec.lire_section((ir / "rendererDX11OpenXR.ini").read_text(), "Display")
+    assert (regle["windowedXPos"], regle["windowedHeight"], regle["border"], regle["windowedMaximized"]) == ("1280", "1080", "0", "0")
+    assert (ir / "rendererDX11Autre.ini").read_bytes() == b"[Graphics]\r\nx=1\r\n"
+    assert ec.restaurer(ir, say=lambda m: None)
+    assert (ir / "rendererDX11OpenXR.ini").read_bytes() == VR.encode()
+    assert (ir / ec.RENDERER_INI).read_bytes() == RENDERER.encode() and (ir / ec.APP_INI).read_bytes() == COUPEE
+
+
+def test_position_perimee_reparee_aussi_dans_l_ini_de_la_vr(tmp_path, monkeypatch, windows):
+    ir = iracing(tmp_path, monkeypatch, COUPEE, [])
+    monkeypatch.setattr(ec, "lister_ecrans", windows.ecrans)
+    (ir / "rendererDX11OpenXR.ini").write_bytes(PERIMEE)
+    assert ec.ramener_fenetre(ir, say=lambda m: None)
+    assert ec.lire_section((ir / "rendererDX11OpenXR.ini").read_text(), "Display")["windowedXPos"] == "0"
+    assert (tmp_path / "retro" / "etat" / "ini-avant-reparation" / "rendererDX11OpenXR.ini").read_bytes() == PERIMEE

@@ -13,7 +13,7 @@ class Event:
     """Un événement de ma course. `type`, `tags` et `details` portent les noms d'events.json, en
     anglais ; le montage les traduit dans les noms de moments.json (`highlights.names.legacy`).
 
-    Les champs après `key_windows` n'existent que dans events.json (le montage ne les lit pas) :
+    Les champs après `pieces` n'existent que dans events.json (le montage ne les lit pas) :
     ma réaction à l'incident d'une autre voiture, l'événement qui a causé celui-ci (règle 2 : une
     conséquence se montre dans sa cause), les chiffres qui justifient ce jugement (`evidence`,
     clés anglaises, ajoutés aux `details` d'events.json) et d'où il vient."""
@@ -29,6 +29,8 @@ class Event:
     position_before: int | None = None
     position_after: int | None = None
     key_windows: list[tuple[float, float]] = field(default_factory=list)  # passages les plus serrés d'une bataille
+    # bataille réunie (`join_battles`) : début, fin et instant fort de chacun de ses morceaux
+    pieces: list[tuple[float, float, float]] = field(default_factory=list)
     my_reaction: str | None = None   # reaction.NONE, REACTION ou CONTACT ; None si aucun incident d'un autre
     cost_s: float | None = None      # temps que j'y perds face à mon rythme habituel à cet endroit
     caused_by: Event | None = field(default=None, repr=False, compare=False)
