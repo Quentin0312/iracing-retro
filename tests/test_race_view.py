@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from iretro import actions, course_data, events, highlights, perf, race_view, server, trace as tr
+from iretro import actions, course_data, events, highlights, perf, race_view, reference, server, trace as tr
 from iretro.formats import ANALYSE, COURSE, MOMENTS, SCHEMAS_DIR, write_json
 
 DONNEES = Path(__file__).resolve().parent / "donnees" / "oulton_park"
@@ -33,6 +33,7 @@ def root(tmp_path_factory) -> Path:
     course_data.extraire(d, say=lambda *_: None)
     perf.analyser_dossier(d, root)
     events.build(d, say=lambda *_: None)   # étape des événements du lot, après l'analyse
+    reference.analyse_folder(d)
     # Des vidéos factices : deux clips (dont un absent du disque) et la course entière.
     (d / "clips").mkdir()
     (d / "clips" / "c01.mp4").write_bytes(bytes(range(256)) * 40)
@@ -341,3 +342,29 @@ def test_l_action_arrive_vite_dans_la_video(view):
 
 def test_sans_evenement_pas_de_moment_fort():
     assert race_view.highlights(None) == []
+
+
+def test_la_vue_me_compare_a_un_pilote_plus_rapide(view):
+    ref = view["reference"]
+    assert ref["gap_s"] > 0 and ref["my_lap"] in {lap["n"] for lap in view["laps"] if lap["best"]}
+    assert [c["id"] for c in ref["corners"]] == [c["id"] for c in view["corners"]]
+    known = [c for c in ref["corners"] if c["loss_s"] is not None]
+    assert known and all(abs(c["entry_loss_s"] + c["exit_loss_s"] - c["loss_s"]) < 0.0015 for c in known)
+    assert any(c["me"]["brake_m"] and c["ref"]["brake_m"] for c in known)
+
+
+def test_pas_de_comparaison_sans_pilote_plus_rapide_ni_avec_un_vieux_fichier():
+    corner = {"id": "V1", "name": "V1", "start_pct": 0.1, "apex_pct": 0.2, "end_pct": 0.3, "loss_s": 0.1}
+    doc = {"reference": {"kind": "driver", "name": "Keller", "gap_s": 1.0}, "corners": [corner]}
+    assert race_view.reference(doc)["corners"][0]["me"] == {"brake_m": None, "min_speed_kmh": None, "exit_speed_kmh": None, "braking_known": False}
+    assert race_view.reference(None) is None
+    assert race_view.reference({**doc, "reference": {"kind": "my_best_lap"}}) is None
+    assert race_view.reference({**doc, "corners": [{**corner, "apex_pct": None}]}) is None   # version 1.0 relue
+
+
+def test_la_comparaison_garde_mes_noms_de_virages_et_dit_si_le_freinage_est_mesure():
+    corner = {"id": "V3", "name": "Épingle", "start_pct": 0.1, "apex_pct": 0.2, "end_pct": 0.3, "loss_s": 0.1,
+              "my_brake_m": None, "my_brakings": 0, "ref_brake_m": None, "ref_brakings": None}
+    shown = race_view.reference({"reference": {"kind": "driver"}, "corners": [corner]})["corners"][0]
+    assert shown["name"] == "Épingle"
+    assert (shown["me"]["braking_known"], shown["ref"]["braking_known"]) == (True, False)

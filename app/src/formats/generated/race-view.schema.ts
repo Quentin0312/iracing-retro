@@ -167,7 +167,7 @@ export interface RaceViewDoc {
      */
     ahead: (number | null)[];
     /**
-     * Place de la voiture devant ; pas toujours la mienne moins un : une voiture qui a quitté la course garde sa place jusqu'à ce qu'on la dépasse (absent avant 3.3)
+     * Place de la voiture devant ; pas toujours la mienne moins un : une voiture qui a quitté la course garde sa place jusqu'à ce qu'on la dépasse (absent avant 3.4)
      */
     ahead_position?: (number | null)[];
     /**
@@ -179,7 +179,7 @@ export interface RaceViewDoc {
      */
     behind: (number | null)[];
     /**
-     * Place de la voiture derrière ; pas toujours la mienne plus un : une voiture qui a quitté la course garde sa place jusqu'à ce qu'on la dépasse (absent avant 3.3)
+     * Place de la voiture derrière ; pas toujours la mienne plus un : une voiture qui a quitté la course garde sa place jusqu'à ce qu'on la dépasse (absent avant 3.4)
      */
     behind_position?: (number | null)[];
     /**
@@ -310,6 +310,91 @@ export interface RaceViewDoc {
       pressed_share: number | null;
       pressing: boolean;
       pressed: boolean;
+    }[];
+  };
+  reference: null | {
+    name: string | null;
+    /**
+     * écart de nos meilleurs tours propres
+     */
+    gap_s: number | null;
+    /**
+     * mon meilleur tour propre
+     */
+    my_lap: number | null;
+    /**
+     * longueur du circuit
+     */
+    track_m: number | null;
+    corners: {
+      id: string;
+      name: string;
+      /**
+       * début du virage, avancement sur le tour
+       */
+      start_pct: number;
+      /**
+       * point le plus lent
+       */
+      apex_pct: number;
+      /**
+       * fin du virage, ligne droite suivante comprise
+       */
+      end_pct: number;
+      /**
+       * mon temps habituel moins le sien dans le virage ; positif : je perds ; toujours entry_loss_s + exit_loss_s
+       */
+      loss_s: number | null;
+      /**
+       * du début au point le plus lent
+       */
+      entry_loss_s: number | null;
+      /**
+       * du point le plus lent à la fin
+       */
+      exit_loss_s: number | null;
+      /**
+       * freinage et vitesses à moi, d'habitude (médiane des passages propres)
+       */
+      me: {
+        /**
+         * début du freinage, en mètres avant le point le plus lent ; null sans vrai freinage
+         */
+        brake_m: number | null;
+        /**
+         * vitesse la plus basse du virage
+         */
+        min_speed_kmh: number | null;
+        /**
+         * vitesse au bout de la ligne droite qui suit
+         */
+        exit_speed_kmh: number | null;
+        /**
+         * les freinages ont pu être mesurés ; false : brake_m est inconnu (circuit de plus de 10 km, positions absentes)
+         */
+        braking_known: boolean;
+      };
+      /**
+       * freinage et vitesses de l'autre pilote, d'habitude (médiane des passages propres)
+       */
+      ref: {
+        /**
+         * début du freinage, en mètres avant le point le plus lent ; null sans vrai freinage
+         */
+        brake_m: number | null;
+        /**
+         * vitesse la plus basse du virage
+         */
+        min_speed_kmh: number | null;
+        /**
+         * vitesse au bout de la ligne droite qui suit
+         */
+        exit_speed_kmh: number | null;
+        /**
+         * les freinages ont pu être mesurés ; false : brake_m est inconnu (circuit de plus de 10 km, positions absentes)
+         */
+        braking_known: boolean;
+      };
     }[];
   };
   [k: string]: unknown | undefined;

@@ -214,7 +214,8 @@ l'exemple à suivre, et le catalogue (`#/catalogue`) montre chaque composant.
 | De la vue d'une course à ce que montre son lecteur (vidéo, tours, moments forts, mes moments, ma place) | `src/lib/racePlayer.ts` ; mise en place du calque Mes moments : `src/lib/player/momentsBand.ts` |
 | Forme d'un moment, carte du circuit (dans une carte, ou `overlay` sur la vidéo ; un virage sans `value` n'y est qu'un numéro), légende (seulement ce que la carte montre) | `MomentShape`, `TrackMap`, `Legend` |
 | Ligne de données en icône + valeur (chiffres du haut d'Une course et de La semaine, meilleur tour d'une carte de Mes courses, moment de la semaine, météo) ; fenêtre par-dessus la page | `Facts`, `Fact`, `Weather` ; `Dialog` |
-| Une belle action en grand, une à la fois et en boucle, filtres au-dessus (page plein cadre par `data-full-page`) ; filtre des favoris, vignette d'une vidéo | `MomentsFeed`, `StarToggle`, `VideoThumb` |
+| Un virage, deux pilotes (freinage, vitesses, écart à l'entrée et à la sortie), dans une carte ou sur la vidéo ; tronçons de la carte colorés par l'écart | `CornerDuel`, `TrackMap` (`colorZones`) ; calculs : `src/lib/duel.ts` |
+| Une belle action en grand, une à la fois et en boucle, filtres au-dessus (page plein cadre par `data-full-page`) ; filtre des favoris, vignette d'une vidéo (`VideoThumbButton` : cliquable, en grand) | `MomentsFeed`, `StarToggle`, `VideoThumb` |
 | Lecture d'une vidéo, partout dans l'appli : un seul moteur, sans affichage (morceaux bout à bout, sauts, image par image, boucle, son), posé sur l'élément `<video>` du lecteur ; clavier et plein écran à côté. Jamais une autre balise vidéo qui lit avec sa propre logique | `src/lib/player/` (`usePlayback.ts`, `playlist.ts`, `playerContext.ts`, `layerChoice.ts`, `usePlayerKeys.ts`, `useFullscreen.ts`, `videoSound.ts`) ; affichage : `src/components/player/` |
 | Tableau | `DataTable` |
 | Détail d'un libellé | `InfoTip` (icône i) |
