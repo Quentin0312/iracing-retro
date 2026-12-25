@@ -26,6 +26,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 _REGLAGES = tempfile.mkdtemp(prefix="iretro-reglages-")
 os.environ["IRETRO_CONFIG_DIR"] = _REGLAGES
 
+# Tests lancés à plusieurs (`-n auto`) : un dossier temporaire par processus, sinon ils se disputent les
+# verrous que l'outil y pose (iretro/file_lock.py, batch_state.py).
+if "PYTEST_XDIST_WORKER" in os.environ:
+    for _nom in ("TMPDIR", "TEMP", "TMP"):
+        os.environ[_nom] = _REGLAGES
+    tempfile.tempdir = None
+
 
 def pytest_sessionstart(session):
     if os.environ.get("IRETRO_CI") == "1":
