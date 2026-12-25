@@ -19,6 +19,7 @@ from pathlib import Path
 
 from . import compat
 from .common import camera_groups, connect, data_dir, player_car
+from .trace import NoRaceReplay, without_race
 
 # Format de la trace : 1.1 ajoute le bloc « iracing » (version du simulateur)
 # et la liste des variables disponibles. Les traces sans « version » sont des 1.0.
@@ -157,6 +158,8 @@ def scan(ir, out: Path, speed: int = 16, say=print) -> Path:
     scalar_map = compat.resolve_vars(SCALAR_VARS + CAMERA_CAR_VARS + CONDITION_VARS, names)
     car_vars, scalar_vars = list(car_map), list(scalar_map)
     session = _session(ir)
+    if without_race(session):      # dit avant la lecture : rien à lire, ni trace à laisser
+        raise NoRaceReplay("replay d'une séance sans course")
     header = {"type": "header", "format": TRACE_FORMAT, "version": TRACE_VERSION,
               "iracing": compat.iracing_info(session, compat.sdk_version(ir), _installed_version()),
               "player": player_car(ir), "car_vars": car_vars, "scalar_vars": scalar_vars,

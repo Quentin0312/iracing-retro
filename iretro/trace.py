@@ -330,6 +330,13 @@ def _race_session_num(session: dict | None) -> int | None:
     return None
 
 
+def without_race(session: dict | None) -> bool:
+    """Séance sans course (essais libres, qualification seule, essai hors ligne) : toutes ses sessions sont
+    connues et aucune n'est une course. Des infos de session absentes ou abîmées ne permettent pas de le dire."""
+    types = [compat.as_dict(s).get("SessionType") for s in compat.as_list(compat.get(session, "SessionInfo", "Sessions"))]
+    return bool(types) and all(isinstance(t, str) and t.strip() for t in types) and _race_session_num(session) is None
+
+
 def _qualifying(session: dict | None) -> dict[int, int]:
     """Place de chaque voiture en qualification, d'après la session de qualification du replay."""
     for s in compat.as_list(compat.get(session, "SessionInfo", "Sessions")):
@@ -355,6 +362,10 @@ def race_drivers(session: dict | None) -> dict[int, dict]:
 
 class SpectatorReplay(ValueError):
     """Celui qui a enregistré le replay n'a pas couru : la course à raconter est celle d'un autre pilote."""
+
+
+class NoRaceReplay(ValueError):
+    """Le replay est celui d'une séance sans course (essais libres…) : il n'y a pas de course à raconter."""
 
 
 def load(path: str | Path) -> Trace:
@@ -414,6 +425,8 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
         if isinstance(r.get("session"), dict):
             session = r["session"]
     race_num = _race_session_num(session)
+    if without_race(session):
+        raise NoRaceReplay("replay d'une séance sans course")
     rows = race_rows(header, rows)
     if not rows:
         raise ValueError("trace vide : aucun échantillon de course")

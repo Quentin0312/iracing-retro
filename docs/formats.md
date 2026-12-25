@@ -36,7 +36,7 @@ ANALYSE.write(dossier, doc)       # écriture atomique, JSON standard (NaN → n
 | `iretro.analysis-settings` | `lot/analysis_settings.json` | 1.1 | serveur local (page Analyses) | serveur local, planification | [format-analyses.md](format-analyses.md) | [analysis-settings.schema.json](schemas/analysis-settings.schema.json) |
 | `iretro.clip-captures` | `courses/<course>/clips/captures.json` | 2.0 | plus écrit (ancien filmage clip par clip, retiré le 22/12/2026) | plan de montage, extraction | [format-montage.md](format-montage.md#clips-filmés-à-part-clipscapturesjson) | [clip-captures.schema.json](schemas/clip-captures.schema.json) |
 | `iretro.montage-plan` | `courses/<course>/clips/plan.json` | 1.0 | plan de montage, `retro` | montage | [format-montage.md](format-montage.md) | [montage-plan.schema.json](schemas/montage-plan.schema.json) |
-| `iretro.batch-state` | `lot/etat.json` | 1.1 | lot de nuit | lot, page Analyses (par `iretro.batch_state`) | [format-lot-etat.md](format-lot-etat.md) | [batch-state.schema.json](schemas/batch-state.schema.json) |
+| `iretro.batch-state` | `lot/etat.json` | 1.2 | lot de nuit | lot, page Analyses (par `iretro.batch_state`) | [format-lot-etat.md](format-lot-etat.md) | [batch-state.schema.json](schemas/batch-state.schema.json) |
 | `iretro.replay-archive` | `courses/<course>/replay.json` | 1.0 | lot de nuit (archivage) | lot, extraction | [format-lot-etat.md](format-lot-etat.md#la-copie-archivée-du-replay-coursescoursereplayjson) | [replay-archive.schema.json](schemas/replay-archive.schema.json) |
 | `iretro.favorites` | `favorites.json` | 1.0 | serveur local (étoile de la page Mes moments) | serveur local | [format-favoris.md](format-favoris.md) | [favorites.schema.json](schemas/favorites.schema.json) |
 
