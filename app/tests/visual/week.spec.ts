@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { expectCapture, layoutProblems } from './layout';
+import { expectCapture, layoutProblems, loadFonts } from './layout';
 import { fulfillVideo, playedFrames, recordPlayback } from './media';
 
 // Page « La semaine » sur le vrai bilan de la semaine d'Oulton Park (8 courses du 16 au 19 décembre),
@@ -42,9 +42,9 @@ async function openWeek(page: Page, { montage, lead = 5, edit }: { montage?: { f
   });
   await page.route('**/media/**', (route) => fulfillVideo(route, read('clip.webm')));
   await page.goto('/#/semaine');
-  await page.evaluate(() => document.fonts.ready);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Oulton Park · Ray Formula 1600');
   await expect(page.getByRole('img', { name: /^Carte du circuit/ })).toBeVisible();
+  await loadFonts(page);
 }
 
 test('la semaine correspond à sa capture de référence', async ({ page }) => {

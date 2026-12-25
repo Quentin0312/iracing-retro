@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { expectCapture, layoutProblems } from './layout';
+import { expectCapture, layoutProblems, loadFonts } from './layout';
 
 // Page « Réglages » : une vue inventée (fixtures/settings.json), avec les dossiers habituels de Windows.
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
@@ -41,7 +41,7 @@ async function openSettings(page: Page, { view = read(), refusal, native, missin
   await page.route('**/api/settings/**', answer);
   await page.route('**/api/analyses/reset', answer);
   await page.goto('/#/reglages');
-  await page.evaluate(() => document.fonts.ready);
+  await loadFonts(page);
   await expect(page.getByRole('heading', { name: 'Dossiers et programmes' })).toBeVisible();
   await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' });
   return { posts };

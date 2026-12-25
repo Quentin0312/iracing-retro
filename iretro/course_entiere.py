@@ -17,6 +17,9 @@ Sorties, dans le dossier de la course (iRacingRetro/courses/<replay>/) :
 La capture s'arrête `marge_apres_damier_s` (config, 5 s) après mon passage sous le damier
 (`fin_de_course`), pas à la fin du replay, et plus tôt si ma voiture quitte la piste entre-temps :
 iRacing ne montre alors qu'un écran noir (à partir de 11 s après l'arrivée sur les courses du 21/12).
+Abandon : elle s'arrête quand ma voiture disparaît ou s'arrête à son stand pour de bon
+(`Trace.retired_s`), au lieu de filmer une vue fixe jusqu'au damier ; une absence suivie d'un retour
+(remorquage, déconnexion) ou une réparation suivie d'un départ ne l'arrête pas.
 
 Synchro : la 1re image est datée par des coupes de repère (iretro.synchro), des allers-retours entre
 Chase et Chase reculée faits quand ma voiture attend sur la grille (`ReperesDeGrille`). Pas avant :
@@ -64,6 +67,7 @@ SEUIL_REPERE = 0.02          # sur la grille rien ne bouge : bruit sous 0,005 (2
 CONTRASTE_REPERE = 3.0
 ETAT_COURSE_LANCEE = 4       # SessionState : 4 = départ donné
 ABSENTE = -1                 # CarIdxTrackSurface d'une voiture hors du décor (garage, pas encore arrivée)
+RESERVE_FIN_S = 1.5       # filmées après la fin du dernier moment
 PAS_BOUCLE_S = 0.02          # changements de caméra à 20 ms près, comme les clips
 CONTROLES_SYNCHRO = 8        # changements de caméra cherchés dans la vidéo pour contrôler la synchro
 ECART_SYNCHRO_S = 0.1        # au-delà, la synchro est signalée (décalage entre image et données)
@@ -232,11 +236,25 @@ def bilan_synchro(mesures: list[float], cherches: int) -> dict:
             "max_offset_s": round(max(mesures, key=abs), 3) if mesures else None}
 
 
-def fin_de_course(race: dict | None) -> float | None:
+def fin_de_course(race: dict | None, retired_s: float | None = None) -> float | None:
     """SessionTime où ma course est finie : mon passage sous le damier (ou le damier s'il n'est pas
-    connu pour moi). None si les données ne disent rien : on filme alors jusqu'à la fin du replay."""
+    connu pour moi). retired_s : ma voiture a disparu, ou s'est arrêtée à son stand, pour de bon à cet
+    instant (`Trace.retired_s`) ; sans arrivée et avant le damier, c'est un abandon, ma course finit là. None si les données ne disent
+    rien : on filme alors jusqu'à la fin du replay."""
     race = race or {}
+    if race.get("finish_s") is None and retired_s is not None:
+        return min(retired_s, race["checkered_s"]) if race.get("checkered_s") is not None else retired_s
     return max((x for x in (race.get("finish_s"), race.get("checkered_s")) if x is not None), default=None)
+
+
+def marge_de_fin(fin_course_s: float | None, moments: list[dict]) -> float:
+    """Secondes filmées après la fin de ma course : la marge réglée, allongée pour qu'un moment commencé avant
+    cette fin soit dans la vidéo jusqu'au bout. La dernière image sort jusqu'à 0,9 s avant l'arrêt demandé
+    (Red Bull Ring, 23 et 25/12), d'où `RESERVE_FIN_S`."""
+    marge = config().capture.marge_apres_damier_s
+    if fin_course_s is None:
+        return marge
+    return max([marge, *(m["end_s"] - fin_course_s + RESERVE_FIN_S for m in moments if m["start_s"] <= fin_course_s)])
 
 
 def rien_a_filmer(t: float, fin_course_s: float | None, marge_s: float, presente: bool) -> bool:
@@ -271,17 +289,19 @@ def voiture_presente(ir, car_idx: int | None) -> bool:
 
 def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str = None,
            session_num: int = None, say=print, max_s: float = None, son: str | None = None,
-           fin_course_s: float | None = None, marge_s: float | None = None, plan: list[dict] | None = None) -> dict | None:
+           fin_course_s: float | None = None, marge_s: float | None = None, plan: list[dict] | None = None,
+           taille: tuple[int, int] | None = None) -> dict | None:
     """Capture la session de course du début à la fin (ou max_s secondes, pour un essai).
     fin_course_s : fin de ma course (voir fin_de_course), la capture s'arrête `marge_s` après
     (défaut : [capture] marge_apres_damier_s) ; sans, fin du replay.
     plan : plan de caméras de toute la course (`race_camera_plan` de moments.json) ; sans, la
     caméra `camera` du début à la fin.
     son : sortie audio virtuelle où joue iRacing (iretro.son_capture), enregistrée et
-    remise dans la vidéo. Renvoie le manifeste, ou None."""
+    remise dans la vidéo.
+    taille : (largeur, hauteur) attendue de l'image ; une autre est dite au journal. Renvoie le manifeste, ou None."""
     import irsdk
     from contextlib import nullcontext
-    from .enregistreur_son import DureeInconnue, Enregistreur, duree_video, remettre_son
+    from .enregistreur_son import DureeInconnue, Enregistreur, duree_video, remettre_son, taille_video
     from .synchro import trouver_coupe_vers
     from .iracing.videos import discard_interrupted_capture, new_files, snapshot, wait_new_file
     from .scan_replay import attendre_temps_frais, race_session_num, seek
@@ -358,7 +378,7 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
                         f"(fin du replay ?), arrêt à {int(t // 60)} min {int(t % 60):02d} s de session.")
                 break                                  # fin du replay (ou simulateur perdu)
             if t is not None and rien_a_filmer(t, fin_course_s, marge_s, voiture_presente(ir, moi)):
-                say(f"Course entière : arrivée passée, arrêt à {int(t // 60)} min {int(t % 60):02d} s de session.")
+                say(f"Course entière : ma course est finie, arrêt à {int(t // 60)} min {int(t % 60):02d} s de session.")
                 break                                  # course finie : le reste du replay n'est pas filmé
             if max_s and time.time() - t0 > max_s:
                 say(f"Course entière : arrêt au bout de {max_s / 60:.0f} min (essai).")
@@ -423,6 +443,9 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
             return None
 
     durees = [duree(f) for f in chemins]
+    for f in chemins if taille else []:
+        if (vue := taille_video(f)) not in (None, taille):
+            say(f"Attention : {f.name} est en {vue[0]}x{vue[1]} au lieu de {taille[0]}x{taille[1]}.")
     # La capture native ne dit pas où chaque morceau commence : le premier est daté par les coupes de
     # repère de la grille, sinon par les changements de caméra du plan ; les suivants le suivent sans
     # trou (dater_segments). Un premier passage large trouve le décalage sur lequel les coupes

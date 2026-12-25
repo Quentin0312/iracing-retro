@@ -1,8 +1,9 @@
 /* La vidéo garde son format 16:9 entier : toute la largeur, sauf s'il ne reste plus de quoi voir dépasser
    la précédente et la suivante (--peek). */
 .screen {
-  display: flex;
-  flex-direction: column;
+  /* Une grille : dans une colonne flex, Chromium calculait parfois la vidéo sur une hauteur nulle (100cqh). */
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
   height: 100%;
 }
 
@@ -41,7 +42,7 @@
   --peek: 60px;
   --gap: var(--space-3);
   position: relative;
-  flex: 1;
+  grid-row: 2;
   min-height: 0;
   overflow: hidden;
   container-type: size;

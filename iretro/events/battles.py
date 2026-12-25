@@ -15,35 +15,68 @@ from .settings import Settings
 from .verdict import MY_FAULTS
 
 
+def _close(gaps: list[float | None], s: Settings) -> list[bool]:
+    return [g is not None and abs(g) <= s.battle_gap_s for g in gaps]
+
+
+def _windows(trace: Trace, gaps: list[float | None], s: Settings) -> list[tuple[int, int]]:
+    """Les plages (indices) où je reste à moins de battle_gap_s de cette voisine pendant au moins battle_min_s."""
+    return runs(_close(gaps, s), trace.t, s.battle_min_s, s.battle_tolerance_s)
+
+
+def _battle(trace: Trace, race: Race, s: Settings, c: int, gaps: list[float | None], a: int, b: int) -> Event:
+    """La bataille avec la voiture c, de l'échantillon a à l'échantillon b."""
+    me, t = trace.player, trace.t
+    seg = [(k, gaps[k]) for k in range(a, b + 1) if gaps[k] is not None]
+    kmin, gmin = min(seg, key=lambda x: abs(x[1]))
+    swaps = sum(1 for (_, g1), (_, g2) in zip(seg, seg[1:]) if (g1 > 0) != (g2 > 0))
+    dur = t[b] - t[a]
+    role = "attack" if seg[0][1] > 0 else "defense"  # selon qui était devant au début
+    score = int(45 + min(20, dur / 6) + max(0.0, 1 - abs(gmin)) * 15 + min(10, swaps * 3))
+    close = runs([g is not None and abs(g) <= s.close_gap_s for g in gaps[a:b + 1]], t[a:b + 1], 1.0, 1.0)
+    start = t[a] - 3
+    if role == "defense":
+        start = min(start, approach_start(trace, race, s, c, start) - 1.0)
+    return Event("battle", start, t[b] + 3, t[kmin], score, lap=lap_of(trace, kmin), opponent=c,
+                 tags=[role],
+                 details={"duration_s": round(dur, 1), "min_gap_s": round(abs(gmin), 2),
+                          "position_changes": swaps, "role": role},
+                 position_before=race.standing.position(me, a), position_after=race.standing.position(me, b),
+                 key_windows=[(t[a + i], t[a + j]) for i, j in close])
+
+
 def detect_battles(trace: Trace, race: Race, s: Settings,
                    near: dict[int, list[float | None]] | None = None) -> list[Event]:
-    me, t = trace.player, trace.t
-    out = []
+    """Mes batailles, avant que `join_battles` réunisse celles que l'écart a coupées en deux."""
     near = near if near is not None else neighbour_gaps(trace, race, race.start_s + 5)
+    return [_battle(trace, race, s, c, gaps, a, b) for c, gaps in near.items() for a, b in _windows(trace, gaps, s)]
+
+
+def join_battles(trace: Trace, race: Race, s: Settings, near: dict[int, list[float | None]],
+                 events: list[Event]) -> list[Event]:
+    """Les mêmes événements, deux batailles face au même pilote réunies en une quand l'écart n'a jamais
+    dépassé le seuil plus de battle_join_s d'affilée entre elles : il a un peu dépassé la seconde (1,1 s
+    pendant 7 s, Oulton Park), ou une autre voiture s'est glissée entre nous. Chaque morceau tient déjà
+    seul (battle_min_s) : réunir n'invente aucune bataille.
+
+    Après la numérotation : la bataille réunie garde le numéro de son premier morceau et ceux des autres
+    restent libres, pour que les autres événements gardent leur `id`."""
+    out = list(events)
     for c, gaps in near.items():
-        flags = [g is not None and abs(g) <= s.battle_gap_s for g in gaps]
-        for a, b in runs(flags, t, s.battle_min_s, s.battle_tolerance_s):
-            seg = [(k, gaps[k]) for k in range(a, b + 1) if gaps[k] is not None]
-            if not seg:
-                continue
-            kmin, gmin = min(seg, key=lambda x: abs(x[1]))
-            swaps = sum(1 for (_, g1), (_, g2) in zip(seg, seg[1:]) if (g1 > 0) != (g2 > 0))
-            dur = t[b] - t[a]
-            role = "attack" if seg[0][1] > 0 else "defense"  # selon qui était devant au début
-            score = int(45 + min(20, dur / 6) + max(0.0, 1 - abs(gmin)) * 15 + min(10, swaps * 3))
-            close = runs([g is not None and abs(g) <= s.close_gap_s for g in gaps[a:b + 1]], t[a:b + 1], 1.0, 1.0)
-            keys = [(t[a + i], t[a + j]) for i, j in close]
-            start = t[a] - 3
-            if role == "defense":
-                start = min(start, approach_start(trace, race, s, c, start) - 1.0)
-            m = Event("battle", start, t[b] + 3, t[kmin], score, lap=lap_of(trace, kmin), opponent=c,
-                      tags=[role],
-                      details={"duration_s": round(dur, 1), "min_gap_s": round(abs(gmin), 2),
-                               "position_changes": swaps, "role": role},
-                      position_before=race.standing.position(me, a), position_after=race.standing.position(me, b),
-                      key_windows=keys)
-            out.append(m)
-    return out
+        # plages où l'écart ne reste jamais plus de battle_join_s au-delà du seuil : un retour trop bref pour
+        # être une bataille relie aussi les deux morceaux qui l'entourent
+        links = runs(_close(gaps, s), trace.t, 0.0, s.battle_join_s)
+        windows = _windows(trace, gaps, s)
+        groups = [[(a, b) for a, b in windows if first <= a and b <= last] for first, last in links]
+        for g in (g for g in groups if len(g) > 1):
+            ends = {trace.t[b] + 3 for _, b in g}
+            pieces = sorted((e for e in out if e.type == "battle" and e.opponent == c and e.end_s in ends),
+                            key=lambda e: e.end_s)
+            whole = _battle(trace, race, s, c, gaps, g[0][0], g[-1][1])
+            whole.number = pieces[0].number
+            whole.pieces = [(e.start_s, e.end_s, e.peak_s) for e in pieces]
+            out = [e for e in out if not any(e is p for p in pieces)] + [whole]
+    return sorted(out, key=lambda e: (e.start_s, -e.score))
 
 
 def detect_contested(trace: Trace, race: Race, s: Settings, events: list[Event], analyse: dict | None,
