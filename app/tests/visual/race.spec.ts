@@ -122,6 +122,10 @@ test('mon passage en vidéo correspond à sa capture de référence', async ({ p
   await dialog.getByRole('button', { name: 'Pause' }).click();
   await dialog.getByRole('slider', { name: 'Avancer dans la vidéo' }).fill('4');
   await expect(video).toHaveJSProperty('seeking', false);
+  // Au point lent, ma voiture passe sous le mot sans le couvrir (à l'interligne près).
+  const word = await dialog.getByText('Point lent').boundingBox();
+  const car = await dialog.getByRole('img', { name: /^Moi : freinage/ }).locator('svg path').boundingBox();
+  expect(car?.y).toBeGreaterThan(word ? word.y + word.height - 2 : Infinity);
   await page.mouse.move(2, 2);
   await expectCapture(page, 'une-course-passage.png', test.info(), { fullPage: false });
 });
