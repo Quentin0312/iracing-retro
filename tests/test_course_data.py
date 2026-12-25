@@ -14,6 +14,7 @@ import pytest
 
 from iretro import circuit, course_data, events, highlights, simulate, trace as tr
 from iretro.course_data.__main__ import main
+from iretro.course_data.metadata import metadata
 from iretro.formats import COURSE, POSITIONS
 
 WEEKEND = {
@@ -665,6 +666,17 @@ def test_detection_actuelle_fait_foi_pour_les_moments_retenus():
     assert [c["moments"] for c in clips] == [["m01"], ["m04"]], "les clips restent, sans les moments disparus"
 
 
+def test_deux_batailles_filmees_que_la_detection_reunit():
+    """Le clip de chaque morceau cite la bataille réunie : aucun ne perd son bandeau."""
+    def bataille(mid, a, b):
+        return {"id": mid, "type": "bataille", "start_s": a, "end_s": b, "score": 70, "opponent": {"car_idx": 3}}
+    retained = {"moments": [bataille("m03", 0, 26), bataille("m04", 27, 60)],
+                "clips": [{"id": "c01", "moments": ["m03"]}, {"id": "c02", "moments": ["m04"]}]}
+    moments, clips = course_data.merge_moments(retained, {"moments": [bataille("m03", 0, 60)]})
+    assert [(m["id"], m["clip"]) for m in moments] == [("m03", "c01")]
+    assert [c["moments"] for c in clips] == [["m03"], ["m03"]]
+
+
 def test_perte_de_controle_requalifiee_reste_dans_la_video():
     """Tête-à-queue capturé comme « incident, contact avec Simon Fowler », que la détection
     actuelle requalifie en erreur sans adversaire : c'est le même moment, toujours dans son clip."""
@@ -734,3 +746,12 @@ def test_tour_propre_une_seule_definition():
     assert not is_clean_lap(True, 3, pit=True, untimed=False, sectors=[30.1])                 # stand
     assert not is_clean_lap(True, 3, pit=False, untimed=True, sectors=[30.1])                 # non chronométré
     assert not is_clean_lap(True, 3, pit=False, untimed=False, sectors=[30.1, None])          # secteur manquant
+
+
+def test_ciel_pendant_la_course():
+    """Le ciel qu'il a fait le plus longtemps, lu dans le replay ; inconnu quand il ne le donne pas."""
+    def sky(*values):
+        return metadata({}, 0, [{"Skies": v} for v in values])["conditions"]["sky"]
+    assert sky(2, 2, 3) == "mostly_cloudy" and sky(0) == "clear"
+    assert sky() is None and sky(None, 9) is None
+    assert COURSE.check({"format": "iretro.course", "version": "1.7", "conditions": {}})["conditions"]["sky"] is None

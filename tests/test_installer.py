@@ -103,3 +103,10 @@ def test_ffmpeg_livre_avec_l_appli_installee(tmp_path, monkeypatch):
 def test_le_depot_n_est_pas_une_appli_installee():
     assert not version.BUILD_FILE.exists()
     assert cf.INSTALLED is False
+
+
+def test_la_desinstallation_retire_la_tache_de_nuit():
+    """app/installer.nsh nomme la même tâche que planification.py, et se lit en UTF-8 dans NSIS."""
+    from iretro.planification import NOM_TACHE
+    script = (Path(__file__).resolve().parent.parent / "app" / "installer.nsh").read_bytes()
+    assert script.startswith(b"\xef\xbb\xbf") and f'/TN "{NOM_TACHE}"' in script.decode("utf-8-sig")

@@ -28,7 +28,7 @@ La progression virage par virage et les enchaînements sont calculés par le mot
 
 ## Semaine et clé
 
-Une semaine = les courses de même `cles.week_end` (saison-semaine iRacing) et même `cles.combo` (circuit-voiture). Clé : `<saison>-<semaine>_<circuit>-<voiture>`, par ex. `6678-0_180-163`. Une course sans saison (hors série) va dans sa semaine ISO du calendrier : `2026-W51_180-163`.
+Une semaine = les courses de même `cles.week_end` (saison-semaine iRacing) et même `cles.combo` (circuit-voiture). Clé : `<saison>-<semaine>_<circuit>-<voiture>`, par ex. `6678-0_180-163`. Une course sans saison (hors série) va dans la semaine d'iRacing de sa date, du mardi au lundi, nommée par la semaine ISO de son mardi : `2026-W51_180-163`.
 
 **Virages communs.** Les virages doivent être les mêmes dans toutes les courses : ceux de la référence du circuit (`circuits/<id>/decoupage.json`), sinon de l'analyse la plus récente. Une course analysée avec un autre découpage, ou pas analysée, reste dans l'évolution, les faits et les moments, mais pas dans les blocs par virage ; `avertissements` le dit (recalculer avec `python -m iretro.perf --tout`, ou `--analyser`).
 

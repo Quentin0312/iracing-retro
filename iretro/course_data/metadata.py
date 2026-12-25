@@ -10,6 +10,8 @@ from ..trace import session_drivers
 from ..values import rounded
 
 SOF_K = 1600 / math.log(2)
+# variable `Skies` du replay
+SKIES = {0: "clear", 1: "partly_cloudy", 2: "mostly_cloudy", 3: "overcast"}
 
 
 def _num(raw) -> float | None:
@@ -37,6 +39,8 @@ def metadata(session: dict, player: int, rows: list[dict]) -> dict:
     def mean_of(var):
         vals = [v for v in (compat.to_float(r.get(var)) for r in rows) if v is not None]
         return rounded(statistics.fmean(vals), 2) if vals else None
+
+    skies = [v for v in (compat.to_float(r.get("Skies")) for r in rows) if v in SKIES]
 
     my_class = me.get("CarClassID")
     field = [d for d in drivers.values() if not d.get("CarIsPaceCar") and not d.get("IsSpectator")
@@ -76,6 +80,8 @@ def metadata(session: dict, player: int, rows: list[dict]) -> dict:
             "pluie_pct": _num(wk.get("TrackPrecipitation")),
             # moyennes sur la course, lues dans le replay quand le simulateur les donne
             "air_moyen_c": mean_of("AirTemp"), "piste_moyenne_c": mean_of("TrackTempCrew") or mean_of("TrackTemp"),
+            # le ciel qu'il a fait le plus longtemps : l'annonce dit seulement « Dynamic » quand il change
+            "sky": SKIES[statistics.mode(skies)] if skies else None,
         },
         "plateau": {
             "partants": len(field),

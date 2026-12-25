@@ -21,7 +21,7 @@ def _upgrade_state(doc: dict) -> dict:
     return doc
 
 
-BATCH_STATE = Format(name="iretro.batch-state", version="1.0", filename="etat.json", page="format-lot-etat.md",
+BATCH_STATE = Format(name="iretro.batch-state", version="1.2", filename="etat.json", page="format-lot-etat.md",
                      legacy_unnamed=True, upgrade=_upgrade_state)
 
 REPLAY_ARCHIVE = Format(name="iretro.replay-archive", version="1.0", filename="replay.json",

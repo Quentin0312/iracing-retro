@@ -9,9 +9,9 @@ Le réglage est enregistré par Windows pour l'exécutable (il vaut aussi aux la
 suivants) : il faut donc le remettre à la fin, et seulement tant que le programme
 tourne, car l'API le désigne par un numéro de processus.
 
-Hypothèse en cours de vérification (essai du 19/12, Windows 11 build 26300) : appelée dès
-le démarrage du programme, l'API répond 0x80070057 ; Windows ne connaîtrait le programme
-qu'une fois sa première session audio ouverte. `attendre_session` attend ce moment.
+Appelée dès le démarrage du programme, l'API répond 0x80070057 (essai du 19/12, Windows 11
+build 26300) : Windows ne connaît le programme qu'une fois sa première session audio ouverte.
+Il faut donc redemander sans cesse jusqu'à ce qu'elle accepte (`son_capture`).
 
 Brique indépendante, sans rien de propre à iRacing.
 """
@@ -146,8 +146,8 @@ def disponible() -> bool:
         return False
 
 
-def a_une_session(pid: int) -> bool:
-    """Le programme `pid` a-t-il une session audio ouverte (sur n'importe quelle sortie) ?"""
+def _sessions(pid: int):
+    """Les sessions audio du programme `pid` : (sortie, contrôle de la session)."""
     import comtypes
     from pycaw.pycaw import IAudioSessionControl2, IAudioSessionManager2
     from pycaw.utils import AudioUtilities
@@ -155,9 +155,26 @@ def a_une_session(pid: int) -> bool:
         try:
             mgr = d._dev.Activate(IAudioSessionManager2._iid_, comtypes.CLSCTX_ALL, None)
             en = mgr.QueryInterface(IAudioSessionManager2).GetSessionEnumerator()
-            for j in range(en.GetCount()):
-                if en.GetSession(j).QueryInterface(IAudioSessionControl2).GetProcessId() == pid:
-                    return True
-        except Exception:  # noqa: BLE001
+            siennes = [c for c in (en.GetSession(j) for j in range(en.GetCount()))
+                       if c.QueryInterface(IAudioSessionControl2).GetProcessId() == pid]
+        except Exception:  # noqa: BLE001  (sortie débranchée pendant le parcours)
             continue
-    return False
+        yield from ((d, c) for c in siennes)
+
+
+def a_une_session(pid: int) -> bool:
+    """Le programme `pid` a-t-il une session audio ouverte (sur n'importe quelle sortie) ?"""
+    return any(True for _ in _sessions(pid))
+
+
+def entendu_ailleurs(pid: int, sortie_id: str, seuil: float = 0.001) -> str | None:
+    """Nom d'une sortie autre que `sortie_id` où le programme `pid` se fait entendre en ce moment, sinon None.
+    Le réglage peut être bien en place et un flux déjà ouvert être resté où il était."""
+    from pycaw.pycaw import IAudioMeterInformation
+    for sortie, session in _sessions(pid):
+        try:
+            if sortie.id != sortie_id and session.QueryInterface(IAudioMeterInformation).GetPeakValue() > seuil:
+                return sortie.FriendlyName or sortie.id
+        except Exception:  # noqa: BLE001  (session fermée entre-temps)
+            continue
+    return None

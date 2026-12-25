@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from iretro import scan_replay
+from iretro import scan_replay, trace
 
 
 class FauxTemps:
@@ -151,3 +151,27 @@ def test_un_replay_sans_incident_n_en_invente_pas(monkeypatch):
     h = FauxTemps()
     monkeypatch.setattr(scan_replay, "time", h)
     assert scan_replay.incident_markers(ReplayAvecIncidents(h, []), 0, say=lambda *a: None) == []
+
+
+def _seance(*types):
+    return {"SessionInfo": {"Sessions": [{"SessionNum": i, "SessionType": t} for i, t in enumerate(types)]}}
+
+
+@pytest.mark.parametrize("session, sans_course", [
+    (_seance("Practice"), True), (_seance("Offline Testing"), True), (_seance("Practice", "Open Qualify"), True),
+    (_seance("Practice", "Lone Qualify", "Race"), False),
+    (_seance("Practice", None), False), (_seance(), False), ({"SessionInfo": {"Sessions": "cassé"}}, False), (None, False)])
+def test_seance_sans_course(session, sans_course):
+    """Dit seulement quand toutes les sessions sont connues : des infos abîmées n'écartent jamais une course."""
+    assert trace.without_race(session) is sans_course
+
+
+def test_replay_d_essais_libres_refuse_avant_la_lecture(monkeypatch, tmp_path):
+    monkeypatch.setattr(scan_replay, "_session", lambda ir: _seance("Practice"))
+    monkeypatch.setattr(scan_replay, "recording_start", lambda *a: pytest.fail("rien à lire"))
+    ir = type("IR", (), {"var_headers_names": [], "__getitem__": lambda self, k: None})()
+    with pytest.raises(trace.NoRaceReplay):
+        scan_replay.scan(ir, tmp_path / "trace.gz", say=lambda *a: None)
+    assert not list(tmp_path.iterdir())
+    with pytest.raises(trace.NoRaceReplay):                     # une trace lue avant cette règle
+        trace.from_rows({"session": _seance("Practice")}, [{"SessionTime": 1.0, "SessionNum": 0}])

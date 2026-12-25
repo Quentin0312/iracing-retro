@@ -32,7 +32,9 @@
               "en_cours",
               "fait",
               "echec",
-              "abandonne"
+              "abandonne",
+              "spectateur",
+              "sans_course"
             ]
           },
           "essais": {
@@ -57,7 +59,7 @@
           },
           "etapes": {
             "type": "object",
-            "description": "Résultat de chaque étape : archive, retro, course, compression, extraction, analyse, telemetrie, evenements.",
+            "description": "Résultat de chaque étape : archive, retro, course, compression, extraction, analyse, comparaison, telemetrie, evenements.",
             "additionalProperties": {
               "enum": [
                 "ok",

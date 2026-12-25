@@ -18,7 +18,8 @@ Pour chaque nouveau replay (du plus ancien au plus récent) :
                 sans le simulateur ;
   6. analyse    l'analyse de performance (`python -m iretro.perf`) : virages, tour
                 théorique, comparaison aux autres. Son échec n'empêche pas la course
-                d'être « faite » : elle est refaite au lot suivant ;
+                d'être « faite » : elle est refaite au lot suivant. Juste après, `comparaison` :
+                moi face à un pilote plus rapide de la course (`python -m iretro.reference`) ;
   7. telemetrie la télémétrie de ma voiture (.ibt) rattachée à la course et découpée
                 par virage (`python -m iretro.telemetrie`) : freinage, vitesse mini,
                 remise des gaz, meilleur passage contre pire. Sautée (« ignoree »)
@@ -57,6 +58,9 @@ Usage :
   python -m iretro.lot --eteindre            ... puis éteindre le PC
   python -m iretro.lot --simulation          dire ce qui serait fait, sans rien faire
   python -m iretro.lot --replay "nom.rpy"    un replay précis (même déjà fait : reprise)
+  python -m iretro.lot --replay "nom.rpy" --sans-rattrapage
+                                             ... et rien d'autre : sans l'option, tout lot remet à jour
+                                             à la fin les données périmées des autres courses
   python -m iretro.lot --depuis 2026-12-18   les replays depuis cette date
   python -m iretro.lot --etat                où en est chaque replay
   python -m iretro.lot --detache [options]   le lancer à part, sans fenêtre : il survit au terminal
