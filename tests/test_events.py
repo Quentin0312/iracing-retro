@@ -711,4 +711,8 @@ def test_virage_rate_seul_est_une_erreur(gap, cost, found):
     assert [(e.type, e.lap, e.corner) for e in out] == ([("mistake", 5, "V5")] if found else [])
     off = Event("off_track", 105, 118, 110, 50)
     assert detect_missed_corners(trace, race, events.Settings(), [off], analyse, gaps) == []
+    # j'arrive encore lent d'un incident évité au virage d'avant : pas une erreur de plus
+    just_before, earlier = Event("avoidance", 85, 97, 90, 60), Event("avoidance", 80, 93, 85, 60)
+    assert detect_missed_corners(trace, race, events.Settings(), [just_before], analyse, gaps) == []
+    assert len(detect_missed_corners(trace, race, events.Settings(), [earlier], analyse, gaps)) == len(out)
     assert detect_missed_corners(trace, race, events.Settings(), [], None, gaps) == []

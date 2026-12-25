@@ -162,13 +162,15 @@ def detect_missed_corners(trace: Trace, race: Race, s: Settings, events: list[Ev
     """Mes virages ratés seul : au moins missed_corner_loss_s de plus que mon temps médian dans ce virage, sans
     voisine à moins de missed_corner_gap_s. Trop peu ralenti pour `detect_my_incidents` (60 % de la vitesse
     habituelle) : sur 14 courses, aucune erreur n'y est trouvée. Virages de l'analyse de performance, passages
-    propres seulement ; un virage qu'une faute ou l'incident d'une autre voiture explique n'en est pas un.
+    propres seulement ; un virage qu'une faute ou l'incident d'une autre voiture explique n'en est pas un,
+    ni celui qui les suit de près : j'y arrive encore lent (Oulton Park, course 9, tour 7).
     Seul events.json les connaît : le montage ne les filme pas."""
     if not analyse:
         return []
     me = trace.player
     median = {v["virage"]: v.get("median_s") for v in analyse.get("virages") or []}
-    explained = [(e.start_s, e.end_s) for e in events if e.type in ("mistake", "off_track", "incident", "avoidance")]
+    explained = [(e.start_s, e.end_s + s.missed_corner_calm_s) for e in events
+                 if e.type in ("mistake", "off_track", "incident", "avoidance")]
     out = []
     for p in analyse.get("passages") or []:
         ref, a, b = median.get(p["virage"]), p.get("debut_s"), p.get("fin_s")
