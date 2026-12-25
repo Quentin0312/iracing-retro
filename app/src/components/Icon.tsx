@@ -1,7 +1,7 @@
 // Icônes en SVG dessinées au trait : jamais d'emoji ni de caractère spécial (rendu variable selon l'écran).
 import type { ReactElement } from 'react';
 
-export type IconName = 'menu' | 'chevron-down' | 'home' | 'list' | 'calendar' | 'trend' | 'clock' | 'info' | 'play' | 'pause' | 'arrow-right' | 'arrow-left' | 'fullscreen' | 'close' | 'moments' | 'star' | 'star-filled' | 'flag' | 'climb' | 'side-by-side' | 'laps' | 'corner' | 'brake' | 'battle' | 'driver' | 'previous' | 'next' | 'volume' | 'muted' | 'wind' | 'track' | 'air' | 'rain' | 'layers' | 'distance' | 'download';
+export type IconName = 'menu' | 'chevron-down' | 'home' | 'list' | 'calendar' | 'trend' | 'clock' | 'info' | 'play' | 'pause' | 'arrow-right' | 'arrow-left' | 'fullscreen' | 'close' | 'moments' | 'star' | 'star-filled' | 'flag' | 'climb' | 'side-by-side' | 'laps' | 'corner' | 'car' | 'battle' | 'driver' | 'previous' | 'next' | 'volume' | 'muted' | 'wind' | 'track' | 'air' | 'rain' | 'layers' | 'distance' | 'download';
 
 const paths: Record<IconName, ReactElement> = {
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
@@ -31,8 +31,8 @@ const paths: Record<IconName, ReactElement> = {
   // Un casque : le niveau de l'autre pilote.
   driver: <path d="M4 14.5a8 8 0 0 1 16 0V18a1.5 1.5 0 0 1-1.5 1.5h-9L4 16.5zM20 12h-7.5a2 2 0 0 0 0 4H20" />,
   corner: <path d="M6 20v-7a6 6 0 0 1 6-6h7M15.5 3.5L19 7l-3.5 3.5" />,
-  // Le témoin de frein d'un tableau de bord : le disque et ses deux mâchoires.
-  brake: <path d="M12 17.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11zM5 5.5a9.5 9.5 0 0 0 0 13M19 5.5a9.5 9.5 0 0 1 0 13" />,
+  // Une voiture vue de dessus, qui va vers la droite.
+  car: <path d="M1 7.5h2.2V10H6l1.5-1.2h6L16 10.6l6.5.6v1.6l-6.5.6-2.5 1.8h-6L6 14H3.2v2.5H1zM4 5h5.2v3H4zM15.5 5.4h4.4v2.7h-4.4zM4 16h5.2v3H4zM15.5 15.9h4.4v2.7h-4.4z" fill="currentColor" stroke="none" />,
   wind: <path d="M3 8.5h10.5a2.5 2.5 0 1 0-2.5-2.5M3 12.5h15a2.8 2.8 0 1 1-2.8 2.8M3 16.5h7" />,
   // La piste : la route qui s'éloigne, avec sa ligne médiane.
   track: <path d="M3 21 8 3h8l5 18zM12 6.5v2M12 11.5v3M12 17.5v2" />,

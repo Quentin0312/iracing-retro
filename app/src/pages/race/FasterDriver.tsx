@@ -51,7 +51,7 @@ export function FasterDriver({ race, reference, map, trackM }: { race: RaceViewD
         >
           <Stack>
             <CornerDuel corner={corner} name={name} trackM={trackM} />
-            {video && <VideoThumbButton thumbnail={video.thumbnail} label={`Voir mon passage ${atCorner(corner.id, corner.name)}`} onPlay={() => setPlaying(true)} />}
+            {video && <VideoThumbButton thumbnail={video.thumbnail} badge="Ma vidéo" label={`Voir mon passage ${atCorner(corner.id, corner.name)}`} onPlay={() => setPlaying(true)} />}
           </Stack>
         </Card>
       )}

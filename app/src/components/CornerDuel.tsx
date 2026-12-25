@@ -37,15 +37,14 @@ export function CornerDuel({ corner, name, trackM, now = null, overlay = false }
       <div className={styles.head}>
         {brakes.length > 0 && (
           <span className={styles.brakeHead} style={{ left: percent(beforeApex(Math.max(...brakes), before)) }} title="Début du freinage, en mètres avant le point le plus lent">
-            <Icon name="brake" size={14} />m
+            Freinage
           </span>
         )}
         <span className={styles.slowestHead} title="Vitesse la plus basse">
-          <Icon name="corner" size={14} />
+          Point lent
         </span>
-        <span className={styles.unit}>km/h</span>
         <span className={styles.exitHead} title="Vitesse au bout de la ligne droite">
-          <Icon name="arrow-right" size={14} />
+          Sortie
         </span>
       </div>
       {rows.map((row) => (
@@ -75,12 +74,16 @@ function Row({ name, driving, before, now, mine }: { name: string; driving: Duel
       <div className={styles.line} data-mine={mine} role="img" aria-label={sentence} title={sentence}>
         {brake !== null && (
           <span className={styles.brake} style={{ left: percent(beforeApex(brake, before)) }}>
-            {formatNumber(brake)}
+            {formatNumber(brake)} m
           </span>
         )}
-        {slowest !== null && <span className={styles.slowest}>{formatNumber(slowest)}</span>}
-        {exit !== null && <span className={styles.exit}>{formatNumber(exit)}</span>}
-        {now !== null && <span className={styles.now} style={{ left: percent(now) }} />}
+        {slowest !== null && <span className={styles.slowest}>{formatNumber(slowest)} km/h</span>}
+        {exit !== null && <span className={styles.exit}>{formatNumber(exit)} km/h</span>}
+        {now !== null && (
+          <span className={styles.now} style={{ left: percent(now) }}>
+            {mine && <Icon name="car" size={28} />}
+          </span>
+        )}
       </div>
     </>
   );

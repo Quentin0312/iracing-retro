@@ -36,12 +36,6 @@
   transform: translateX(-50%);
 }
 
-/* L'unité des deux vitesses, entre les deux. */
-.unit {
-  left: calc((var(--apex) + 100%) / 2);
-  transform: translateX(-50%);
-}
-
 .exitHead {
   right: var(--space-2);
 }
@@ -80,7 +74,7 @@
 }
 
 .line[data-mine='true'] .brake {
-  border-left-color: var(--color-me);
+  border-left-color: var(--color-text);
 }
 
 .slowest,
@@ -121,11 +115,18 @@
   margin-left: var(--space-1);
 }
 
-/* Ma place pendant la vidéo : un seul trait à travers les deux lignes. */
+/* Ma voiture pendant la vidéo : elle roule au-dessus de ma ligne, son trait traverse les deux. */
 .now {
   position: absolute;
   inset-block: calc(-1 * var(--space-1));
   width: 2px;
   margin-left: -1px;
   background: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.now > svg {
+  position: absolute;
+  bottom: calc(100% - 5px);
+  left: -13px;
 }

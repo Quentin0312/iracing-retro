@@ -33,10 +33,10 @@ export function VideoThumb({ thumbnail, badge }: VideoThumbProps) {
 }
 
 /** La vignette seule, en grand : un clic lance la vidéo. */
-export function VideoThumbButton({ thumbnail, label, onPlay }: { thumbnail: NonNullable<VideoThumbProps['thumbnail']>; label: string; onPlay: () => void }) {
+export function VideoThumbButton({ thumbnail, badge, label, onPlay }: VideoThumbProps & { thumbnail: NonNullable<VideoThumbProps['thumbnail']>; label: string; onPlay: () => void }) {
   return (
     <button type="button" className={styles.button} aria-label={label} title={label} onClick={onPlay}>
-      <VideoThumb thumbnail={thumbnail} />
+      <VideoThumb thumbnail={thumbnail} badge={badge} />
     </button>
   );
 }
