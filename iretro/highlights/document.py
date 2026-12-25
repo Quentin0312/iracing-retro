@@ -6,9 +6,10 @@ from ..events import Race, find_race
 from ..events import document as events_document
 from ..formats import MOMENTS
 from ..trace import Trace
+from .chain import film_chain_contacts
 from .clips import build_clips
 from .gap_cameras import GapCameras, apply_gap_cameras, race_camera_plan, role_at
-from .moment import Moment, event_of, moment_of
+from .moment import Moment, event_of, follow_contacts, moment_of
 from .names import FILMED_KINDS, LABELS, pit_stop_of
 from .overlays import overlay
 from .settings import Settings
@@ -62,6 +63,8 @@ def detect(trace: Trace, settings: Settings | None = None, events: dict | None =
     # un virage raté (`corner`) vient de l'analyse, qui n'existe pas encore quand on filme
     filmed = [e for e in doc["events"] if e["kind"] in FILMED_KINDS and e.get("corner") is None]
     moments = [moment_of(event_of(e, by_id)) for e in filmed]
+    film_chain_contacts(moments, trace, race, s)
+    follow_contacts(moments)
     ids = {i: f"m{i + 1:02d}" for i in range(len(moments))}
     clips = build_clips(moments, ids, s)
     cams = GapCameras(trace, race, s)

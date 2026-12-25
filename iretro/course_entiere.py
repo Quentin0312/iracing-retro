@@ -114,7 +114,7 @@ def plan_resolu(plan: list[dict] | None, groupes: dict[str, int], defaut: str) -
     out: list[tuple[float, float, str]] = []
     for p in plan or []:
         g = str(p.get("group") or "").lower()
-        g = g if g in groupes and not is_forbidden(g) else defaut
+        g = g if g in groupes and not is_forbidden(g, p.get("role")) else defaut
         a, b = float(p["from_s"]), float(p["to_s"])
         if out and out[-1][2] == g and abs(out[-1][1] - a) < 1e-6:
             out[-1] = (out[-1][0], b, g)
@@ -138,8 +138,8 @@ def camera_a(plan: list[tuple[float, float, str]], t: float | None, defaut: str)
 
 class ReperesDeGrille:
     """Coupes de repère de la synchro, faites pendant que ma voiture attend le départ sur la grille :
-    `REPERE_COUPES` passages d'une caméra à l'autre entre Chase et Chase reculée, les deux seules
-    caméras du film. L'image y est immobile, la coupe ressort nettement. Abandonnées si le départ est donné."""
+    `REPERE_COUPES` passages d'une caméra à l'autre entre Chase et Chase reculée, les deux
+    caméras de tout le film. L'image y est immobile, la coupe ressort nettement. Abandonnées si le départ est donné."""
 
     def __init__(self, groupes: dict[str, int]):
         self.possible = {"chase", "far chase"} <= set(groupes)

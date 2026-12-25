@@ -18,7 +18,7 @@ Sortie : un fichier JSON avec
     unique) ; les clips y sont découpés.
 
 Modules : `document` (assemble moments.json), `moment` (d'un événement à un moment), `names` (noms
-français de moments.json), `clips`, `gap_cameras` (caméra selon l'écart), `overlays`, `pace` (l'approche avant une
+français de moments.json), `clips`, `gap_cameras` (caméra selon l'écart), `chain` (choc en chaîne), `overlays`, `pace` (l'approche avant une
 bataille), `texts`, `settings`.
 
 En ligne de commande : python -m iretro.highlights --help
