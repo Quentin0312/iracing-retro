@@ -425,22 +425,26 @@ def test_vraie_tache_windows(vps, data, tmp_path):
     settings = user_file({**os.environ, "IRETRO_CONFIG_DIR": ""})      # le vrai : la tâche n'hérite pas de l'environnement
     assert not settings.exists()
     rights = tmp_path / "droits.txt"
+    open_dir = settings.parent / "essai"       # tmp_path est fermé à un compte sans droits d'administrateur (Python 3.14)
 
     def tasks(*args):
         return subprocess.run(["schtasks", *args], capture_output=True, text=True, errors="replace")
 
     def as_user(line):
         """Sans les droits d'administrateur du compte de la CI (« utilisateur de base »)."""
-        done = tmp_path / f"fait-{len(line)}.txt"
-        script = tmp_path / f"fait-{len(line)}.cmd"
+        done = open_dir / f"fait-{len(line)}.txt"
+        script = open_dir / f"fait-{len(line)}.cmd"
         script.write_text(f"@{line} > \"{done}.tmp\" 2>&1\n@echo %errorlevel%>> \"{done}.tmp\"\n@move \"{done}.tmp\" \"{done}\"\n",
                           encoding="utf-8")
-        subprocess.run(["runas", "/trustlevel:0x20000", f'cmd /c "{script}"'], check=True, timeout=30)
-        wait_for(done.exists, 30)
+        ran = subprocess.run(["runas", "/trustlevel:0x20000", f'cmd /c "{script}"'], capture_output=True, timeout=30)
+        try:
+            wait_for(done.exists, 30)
+        except AssertionError:
+            raise AssertionError(f"{ran}, {[(f.name, f.read_bytes()) for f in open_dir.iterdir()]}") from None
         out = done.read_text(encoding="utf-8", errors="replace")
         assert out.split()[-1] == "0", out
 
-    settings.parent.mkdir(parents=True, exist_ok=True)
+    open_dir.mkdir(parents=True)
     settings.write_text(f"[dossiers]\nsorties = '{data}'\n[reveil]\nadresse = 'http://127.0.0.1:{vps.server_address[1]}'\n"
                         "jeton = 'jeton-pc'\n", encoding="utf-8")
     probe = boot.TASK_NAME + " essai"
@@ -465,6 +469,7 @@ def test_vraie_tache_windows(vps, data, tmp_path):
             tasks("/End", "/TN", name)
             tasks("/Delete", "/TN", name, "/F")
         settings.unlink()
+        shutil.rmtree(open_dir)
 
 
 # ---------------------------------------------------------------- ESP32
