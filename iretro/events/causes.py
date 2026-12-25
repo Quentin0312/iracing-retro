@@ -6,6 +6,8 @@ from . import reaction
 from .event import Event
 from .verdict import MY_FAULTS
 
+DODGE_S = 4.0   # comme les places échangées autour d'un incident (`link_causes`)
+
 
 def contact_confirmed(m: Event) -> bool:
     """Mon contact probable tient : vu dans le replay, et pas contredit par le verdict d'iRacing de
@@ -75,3 +77,26 @@ def link_causes(events: list[Event]) -> None:
             e.counted = e.caused_by is None
         elif e.type == "overtake":
             e.counted = e.caused_by is None and e.incident_window is None
+
+
+def dodged(e: Event) -> bool:
+    """L'incident d'une autre voiture que j'évite en réagissant : incident évité, ou voiture en perdition que je passe."""
+    return e.type in ("avoidance", "overtake") and e.incident_window is not None and e.my_reaction == reaction.REACTION
+
+
+def link_dodges(events: list[Event]) -> None:
+    """Une sortie de piste ou une erreur faite pour éviter l'incident d'une autre voiture fait partie de cet
+    évitement (demande de Quentin du 25/12) : une seule action, un seul événement montré. Elle commence après la
+    perte de contrôle de l'autre, et au plus tard DODGE_S après que je l'ai passée (à défaut, après son retour au
+    rythme). Un contact ou une perte de contrôle reste mon incident ; sans réaction de ma part, ma sortie est à moi.
+
+    À appeler après le verdict d'iRacing (`qualify_faults`), qui dit ce qu'est vraiment ma faute."""
+    dodges = [e for e in events if dodged(e)]
+    passed = {id(d): next((e.peak_s for e in events if e.type == "overtake" and (e is d or e.caused_by is d)),
+                          d.incident_window[1]) for d in dodges}
+    for m in events:
+        if (m.iracing_type or m.type) not in ("off_track", "mistake") or not m.incident_window or m.caused_by:
+            continue
+        near = [d for d in dodges if d.incident_window[0] <= m.incident_window[0] <= passed[id(d)] + DODGE_S]
+        if near:
+            m.caused_by = max(near, key=lambda d: d.incident_window[0])

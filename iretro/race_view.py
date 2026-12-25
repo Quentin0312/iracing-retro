@@ -217,6 +217,10 @@ def clips(events: dict | None) -> dict[str, tuple[float, float]]:
         elif kind != "battle":
             start = max(start, peak - PASS_LEAD_S)
         out[e["id"]] = (start, end)
+    for e in shown_events(events):   # ma sortie de piste en évitant un incident se voit avec lui
+        whole = out.get(e["part_of"])
+        if e["id"] in out and whole and e.get("kind") in ("off_track", "mistake"):
+            out[e["part_of"]] = (min(whole[0], out[e["id"]][0]), max(whole[1], out[e["id"]][1]))
     return out
 
 

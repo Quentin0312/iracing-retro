@@ -730,3 +730,20 @@ def test_virage_rate_explique_par_autre_chose():
     assert _missed([(100, 0.8), (122.2, 0.9), (200, 0.8)]) == [100, 200]
     # voiture abîmée : plus aucun virage n'est jugé jusqu'à l'arrivée
     assert _missed([(100, 0.8), (200, 0.8)], [Event("incident", 40, 50, 45, 80, tags=["damage"])]) == []
+
+
+@pytest.mark.parametrize("kind", ["avoidance", "overtake"])
+def test_sortie_de_piste_en_evitant_un_incident_en_fait_partie(kind):
+    """Demande de Quentin du 25/12 : l'évitement et ma sortie de piste qui en vient font une seule action."""
+    from iretro.events.causes import link_dodges
+    def cause(start, my_reaction=reaction.REACTION, typ="off_track", **kw):
+        dodge = Event(kind, 97, 109, 103, 60, opponent=2, my_reaction=my_reaction, incident_window=(100, 112))
+        passing = [Event("overtake", 97, 109, 103, 60, opponent=2, caused_by=dodge)] if kind == "avoidance" else []
+        mine = Event(typ, start - 6, start + 7, start, 50, incident_window=(start, start + 2), **kw)
+        link_dodges([dodge, *passing, mine])
+        return mine.caused_by is dodge
+    assert cause(101) and cause(106.5) and cause(101, typ="mistake")
+    assert not cause(98) and not cause(108)                     # avant l'incident, ou bien après l'avoir passée
+    assert not cause(101, reaction.NONE)                        # je n'ai pas réagi : ma sortie est à moi
+    assert not cause(101, typ="incident")                       # contact ou perte de contrôle : mon incident
+    assert not cause(101, iracing_type="incident")

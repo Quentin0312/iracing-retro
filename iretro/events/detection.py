@@ -17,7 +17,7 @@ from . import laps as lap_view
 from . import verdict
 from .avoided import detect_avoided
 from .battles import detect_battles, detect_contested, detect_side_by_side, group_battles, join_battles
-from .causes import link_causes
+from .causes import link_causes, link_dodges
 from .event import Event
 from .faults import detect_missed_corners, detect_my_incidents
 from .impacts import qualify_impacts
@@ -97,6 +97,7 @@ def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dic
     used_verdict = verdict.qualify_contacts(trace, events, iracing_laps)
     link_causes(events)
     used_verdict = verdict.qualify_faults(trace, events, iracing_laps) or used_verdict
+    link_dodges(events)
     events.sort(key=lambda e: (e.start_s, -e.score))
     gaps = racing_gaps(trace, race)
     missed = detect_missed_corners(trace, race, s, events, analyse, stops)
