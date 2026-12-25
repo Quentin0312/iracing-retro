@@ -80,6 +80,28 @@ def test_voiture_arretee_au_stand_pour_de_bon():
     assert fin((0.0, jamais)) is None                                                  # jamais partie du stand
 
 
+def test_abandon_remorque_au_stand_meme_si_iracing_lui_compte_un_tour():
+    """Red Bull Ring, 24/12 : remorquée à son stand, la voiture n'en bouge plus, mais iRacing lui compte un
+    tour 2 min 30 plus tard. La capture s'arrête à son arrivée au stand, pas à ce tour."""
+    from iretro import simulate, trace
+    header, rows = simulate.generate(simulate.demo_scenario())
+    moi = trace.from_rows(header, rows).player
+    avant = next(r for r in rows if r["SessionTime"] >= 350.0)
+    tours = avant["CarIdxLapCompleted"][moi]
+    assert 0.3 < avant["CarIdxLapDistPct"][moi] < 0.9
+    for r in rows:
+        if r["SessionTime"] >= 350.0:
+            compte = tours + (r["SessionTime"] >= 500.0)
+            r["CarIdxLapDistPct"][moi], r["CarIdxTrackSurface"][moi] = 0.05, trace.IN_PIT_STALL
+            r["CarIdxLapCompleted"][moi], r["CarIdxLap"][moi] = compte, compte + 1
+            if r["SessionTime"] < 350.6:
+                r["CarIdxTrackSurface"][moi] = trace.NOT_IN_WORLD
+    t = trace.from_rows(header, rows)
+    au_stand = [d for d, x in zip(t.dist[moi], t.t) if x > 351 and d is not None]
+    assert max(au_stand) - min(au_stand) == pytest.approx(1.0, abs=0.01)          # le tour compté au stand
+    assert t.retired_s(moi) == pytest.approx(350.6, abs=0.3)
+
+
 def test_replay_d_une_seance_sans_course_a_son_code(monkeypatch):
     from iretro import trace
 

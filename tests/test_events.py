@@ -592,6 +592,22 @@ def test_marqueur_du_replay_repete_et_recale_sur_le_choc():
     assert len(struck(0.03, [], markers=markers)) == 1
 
 
+def test_marqueur_du_replay_a_mon_stand_n_est_pas_un_incident(monkeypatch):
+    from iretro import trace
+    markers = [(420.0, 1)]
+    (e,) = struck(5.0, [], markers=markers)
+    assert e["details"].get("replay_marker")
+    avant = trace.Trace.index_at
+
+    def au_stand(self, x):                       # la voiture est à son stand au moment du marqueur
+        k = avant(self, x)
+        if x == 420.0:
+            self.surface[self.player][k] = trace.IN_PIT_STALL
+        return k
+    monkeypatch.setattr(trace.Trace, "index_at", au_stand)
+    assert not struck(5.0, [], markers=markers)
+
+
 def test_deux_hausses_du_meme_accrochage_un_seul_incident():
     (e,) = struck(0.03, [(420.4, 4), (421.9, 8)], jolt_s=420.0)
     assert e["peak_s"] == 420.0 and e["details"]["incident_points"] == 8
