@@ -111,6 +111,14 @@
                 },
                 "derriere": {
                   "type": "string"
+                },
+                "place_devant": {
+                  "type": "integer",
+                  "description": "Place de cette voiture, seulement quand ce n'est pas la mienne plus ou moins un"
+                },
+                "place_derriere": {
+                  "type": "integer",
+                  "description": "Place de cette voiture, seulement quand ce n'est pas la mienne plus ou moins un"
                 }
               },
               "required": [

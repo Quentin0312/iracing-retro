@@ -1,6 +1,6 @@
 # Moments forts (`moments.json`)
 
-`"format": "iretro.moments"`, version courante **1.3**. Schéma : [schemas/moments.schema.json](schemas/moments.schema.json). Contrat : `iretro/formats/moments.py`.
+`"format": "iretro.moments"`, version courante **1.4**. Schéma : [schemas/moments.schema.json](schemas/moments.schema.json). Contrat : `iretro/formats/moments.py`.
 
 Écrit par le montage (`iretro.highlights`, appelé par `retro`) dans `iRacingRetro/courses/<course>/`, après filtrage par score : ce sont les moments et clips de la vidéo. Les moments sont choisis parmi les événements de la course (`events.json`, brique `iretro.events`, seule à détecter) : `retro` écrit `events.json` juste avant ; `highlights` ne détecte rien. Lu par la capture (course entière et clips), le plan de montage et l'extraction (`course_data`, qui y ajoute les moments écartés pour la bibliothèque). Comment les moments sont trouvés et notés : [moments-forts.md](moments-forts.md).
 
@@ -8,7 +8,7 @@
 
 ```json
 {
-  "format": "iretro.moments", "version": "1.3",
+  "format": "iretro.moments", "version": "1.4",
   "iracing": {"version": "2026.12.16.02", "source": "installation", "build": "Release", "sdk": 2},
   "player": {"car_idx": 9, "name": "...", "car_number": "10"},
   "race": {"start_s": 30.2, "checkered_s": 930.2, "finish_s": 946.2, "laps": 10,
@@ -48,6 +48,7 @@ Caméras : `role` vaut `chase` (Chase) ou `chase_back` (Chase reculée) ; `group
 - **1.0** : `"version": 1`, sans champ `format`. Se lit comme une 1.1 (bloc `iracing` complété à `null`).
 - **1.1** : champ `format` et bloc `iracing` (version du simulateur qui a produit la trace).
 - **1.2** : `race_camera_plan`, plan de caméras de toute la course (prise unique). `null` dans un fichier plus ancien : la course avait été filmée clip par clip.
+- **1.4** (25/12/2026) : `ahead_position` et `behind_position` dans `overlay`, facultatifs : la place de ces voitures quand ce n'est pas la mienne plus ou moins un (une voiture a quitté la course sans être encore dépassée).
 - **1.3** (21/12/2026, étape 4 de la centralisation des événements) : les moments sont choisis parmi les événements d'`events.json` ; chacun renvoie à son événement (`event_id`). `null` dans un fichier plus ancien (moments détectés par le montage lui-même).
 
 Les clés de ce format sont déjà en anglais. Règles communes à tous les formats : [formats.md](formats.md).
