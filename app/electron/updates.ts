@@ -37,6 +37,8 @@ export class Updates {
   private installing: InstallHooks | null = null;
   /** Dernière recherche ; null tant que `start` n'a pas eu lieu (appli lancée depuis le dépôt). */
   private lastCheck: number | null = null;
+  /** Vrai pendant une course : rien n'est cherché ni téléchargé, la recherche suivante attend. */
+  paused: () => boolean = () => false;
 
   constructor(current: string) {
     this.state = { status: 'idle', current };
@@ -76,6 +78,7 @@ export class Updates {
       }
       if (this.state.status !== 'ready') this.set({ status: 'error', current, message: error.message });
     });
+    this.lastCheck = 0; // en pause pendant une course : la recherche se rattrape au retour sur la fenêtre
     this.check();
     setInterval(() => this.check(), CHECK_EVERY_MS).unref();
   }
@@ -83,7 +86,7 @@ export class Updates {
   // Une version prête le reste jusqu'à son installation : chercher la suivante lancerait un nouveau
   // téléchargement, qui effacerait l'installateur déjà prêt. La suivante est proposée après le redémarrage.
   private check(): void {
-    if (this.state.status === 'ready' || this.installing) return;
+    if (this.state.status === 'ready' || this.installing || this.paused()) return;
     this.lastCheck = Date.now();
     // Un échec arrive par l'événement « error » ; les promesses ne le redisent pas.
     void autoUpdater

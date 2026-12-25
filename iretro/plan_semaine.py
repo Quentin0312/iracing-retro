@@ -104,7 +104,8 @@ def main(argv=None) -> int:
     if a.monter:
         from .montage import ErreurPlan, monter
         try:
-            monter(file, a.racine / "videos" / f"semaine-{a.cle}.mp4", resolution=a.resolution)
+            monter(file, a.racine / "videos" / f"semaine-{a.cle}.mp4", resolution=a.resolution,
+                   qualite="partage")
         except ErreurPlan as e:
             print(e, file=sys.stderr)
             return 1

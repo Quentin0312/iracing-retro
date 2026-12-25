@@ -1,6 +1,6 @@
 // Page « Réglages » : les libellés et les choix proposés. Les valeurs et leurs limites sont jugées par le
 // serveur (iretro.settings_view) ; ici, seulement ce qui se lit. Logique pure, testée (settings.test.ts).
-import type { SettingsViewDoc } from '@/formats/generated';
+import type { PcViewDoc, SettingsViewDoc } from '@/formats/generated';
 import { formatDisk } from './analyses';
 import { formatNumber } from './format';
 
@@ -67,3 +67,15 @@ export function moveDetail({ phase, progress }: Pick<Move, 'phase' | 'progress'>
   const [step, share] = phase === 'copy' ? ['Copie', progress * 2] : ['Vérification de la copie', progress * 2 - 1];
   return `${step} · ${Math.round(Math.min(1, Math.max(0, share)) * 100)}${NBSP}% · laisser l’appli ouverte`;
 }
+
+export type PcItem = PcViewDoc['items'][number];
+
+/** Ce qui peut manquer sur le PC : le mot de la page, à quoi ça sert (au survol) et où le trouver. */
+export const PC_ITEMS: Record<PcItem['id'], { label: string; use: string; url?: string }> = {
+  iracing: { label: 'iRacing', use: 'Appli ou simulateur introuvable : emplacements plus bas' },
+  telemetry: { label: 'Télémétrie', use: 'iRacing n’enregistre pas mes pédales ni mon volant' },
+  screen: { label: 'Écran virtuel', use: 'Virtual Display Driver : iRacing s’y ouvre pendant le filmage', url: 'https://github.com/VirtualDrivers/Virtual-Display-Driver/releases' },
+  sound: { label: 'Câble audio', use: 'VB-CABLE : le son de la vidéo sans passer par les enceintes', url: 'https://vb-audio.com/Cable/' },
+  sound_free: { label: 'Câble audio par défaut', use: 'Windows envoie tout son dans VB-CABLE : choisir les enceintes comme sortie par défaut' },
+  graphics: { label: 'Pilote NVIDIA', use: 'La carte graphique compresse les vidéos', url: 'https://www.nvidia.com/fr-fr/drivers/' },
+};

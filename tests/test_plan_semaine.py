@@ -88,7 +88,8 @@ def test_un_passage_trop_court_ou_petit_ne_gache_pas_la_video(tmp_path, capsys):
     moments = [{"clip": "petit.mp4"}, {"clip": "grand.mp4"},
                {"clip": "grand.mp4", "clip_debut_session_s": 0, "debut_s": 50, "fin_s": 60}]
     (tmp_path / "plan.json").write_text(json.dumps({"moments": moments}), encoding="utf-8")
-    result = montage.monter(tmp_path / "plan.json", tmp_path / "out.mp4", encodeur="x264", fondu=0)
+    result = montage.monter(tmp_path / "plan.json", tmp_path / "out.mp4", encodeur="x264", fondu=0,
+                            qualite="partage")
     out = capsys.readouterr().out
     assert len(result["chapitres"]) == 2 and "moment 3" in out and "320x180" in out
 
