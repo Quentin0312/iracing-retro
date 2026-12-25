@@ -187,6 +187,10 @@ export interface PilotageDoc {
        */
       aero_per_ms2: number;
       /**
+       * D'où vient l'appui : la hauteur de caisse, ou à défaut l'adhérence qui monte avec la vitesse, bien moins sûre (depuis 1.5)
+       */
+      aero_source: 'ride height' | 'grip';
+      /**
        * Mesures en virage dont ils sortent
        */
       samples?: number;
@@ -204,7 +208,7 @@ export interface PilotageDoc {
          */
         aero_per_ms2: number;
         /**
-         * Faux : cet essieu est resté loin de sa limite ; `full_deg` est alors un minimum (depuis 1.5)
+         * Faux : cet essieu est resté loin de sa limite dans cette course ; `full_deg` et `grip_g` viennent de `races`, ou sont un minimum si `races` est vide (depuis 1.5)
          */
         limit_seen: boolean;
         /**
@@ -231,7 +235,7 @@ export interface PilotageDoc {
          */
         aero_per_ms2: number;
         /**
-         * Faux : cet essieu est resté loin de sa limite ; `full_deg` est alors un minimum (depuis 1.5)
+         * Faux : cet essieu est resté loin de sa limite dans cette course ; `full_deg` et `grip_g` viennent de `races`, ou sont un minimum si `races` est vide (depuis 1.5)
          */
         limit_seen: boolean;
         /**

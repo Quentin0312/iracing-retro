@@ -114,12 +114,10 @@ def _solve(m: list[list[float]], y: list[float]) -> list[float]:
     return out
 
 
-def _robust_fit(rows: list[tuple[float, ...]], ys: list[float]) -> list[float] | None:
+def _robust_fit(rows: list[tuple[float, ...]], ys: list[float]) -> list[float]:
     """Coefficients de y = somme des c x, sans se laisser tirer par les moments où la voiture glisse (poids de Tukey)."""
     n = len(rows[0])
-    scale = [math.sqrt(statistics.fmean(r[k] * r[k] for r in rows)) for k in range(n)]
-    if min(scale) <= 0:
-        return None
+    scale = [math.sqrt(statistics.fmean(r[k] * r[k] for r in rows)) or 1.0 for k in range(n)]      # voie toujours nulle : coefficient 0
     rows = [tuple(x / z for x, z in zip(r, scale)) for r in rows]
     weights, found = [1.0] * len(rows), [0.0] * n
     for _ in range(25):
@@ -182,7 +180,7 @@ def downforce(s) -> tuple[float, float] | None:
     for axle in AXLES:
         height = smooth(s.heights[axle], half)
         found = _robust_fit(rows, [height[i] for i in idx])
-        if not found or found[1] >= 0 or abs(found[2] / found[1]) > AERO_MAX:      # plus de charge doit baisser la caisse
+        if found[1] >= 0 or abs(found[2] / found[1]) > AERO_MAX:      # plus de charge doit baisser la caisse
             return None
         out.append(found[2] / found[1])
     return out[0], out[1]
@@ -224,12 +222,8 @@ def geometry(s, calm: list[int], aero: float, front_weight: float | None) -> tup
         rear_m = front_weight * WHEELBASE_M
     else:
         found = _robust_fit([(s.curve[i], side[i], *o) for i, o in zip(idx, others)], drift)
-        if not found:
-            return None
         rear_m = min(REAR_SHARE[1], max(REAR_SHARE[0], found[0] / WHEELBASE_M)) * WHEELBASE_M
     soft = _robust_fit([(side[i], *o) for i, o in zip(idx, others)], [rear_m * s.curve[i] - d for i, d in zip(idx, drift)])
-    if not soft:
-        return None
     # le volant : l'angle de la courbe, plus ce dont l'avant dérive de plus que l'arrière. Les deux varient presque ensemble, et
     # bien des démultiplications expliquent aussi bien le volant : à écart égal, l'avant est supposé aussi souple que d'ordinaire
     steer = [s.steer[i] for i in idx]
@@ -238,7 +232,7 @@ def geometry(s, calm: list[int], aero: float, front_weight: float | None) -> tup
         softness = USUAL_SOFTNESS * math.exp(0.1 * k)
         turn = [WHEELBASE_M * s.curve[i] + (softness - 1) * max(0.0, soft[0]) * side[i] for i in idx]
         found = _robust_fit([(x, *o) for x, o in zip(turn, others)], steer)
-        if not found or found[0] <= 0:
+        if found[0] <= 0:
             continue
         error = statistics.median(abs(y - sum(c * x for c, x in zip(found, (t, *o)))) for y, t, o in zip(steer, turn, others))
         cost = 3 * math.log(max(1e-9, error)) + (0.1 * k / SOFTNESS_SPREAD) ** 2 / 2

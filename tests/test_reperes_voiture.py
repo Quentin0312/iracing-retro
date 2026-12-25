@@ -66,7 +66,7 @@ def test_piste_glissante_a_un_seul_endroit():
 
 def test_roue_bloquee_jugee_a_sa_vraie_vitesse():
     """Une roue 55 % plus lente que la voiture est bloquée, même si elle tourne toujours un peu moins vite au frein."""
-    run = sim.race(CARS["tourisme-integrale"], sim.TRACKS["examen-13"](), 5, 601)
+    run = sim.race(CARS["tourisme-integrale"], sim.TRACKS["examen-13"](), 8, 601)
     s = Signals(run["channels"], run["front_weight"])
     clear, found, _, wrong = exam.judge(run, techniques.detect(s, run["length_m"], run["laps"], run["corners"]))["wheel_lock"]
     assert clear >= 5 and found == clear and wrong == 0
