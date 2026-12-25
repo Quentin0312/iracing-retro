@@ -78,6 +78,11 @@
   white-space: nowrap;
 }
 
+.brake[data-late='true'] > span {
+  position: absolute;
+  right: calc(100% + 3px + var(--space-2));
+}
+
 .line[data-mine='true'] .brake {
   border-left-color: var(--color-text);
 }

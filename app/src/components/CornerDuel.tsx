@@ -21,6 +21,9 @@ export interface CornerDuelProps {
   overlay?: boolean;
 }
 
+/** Freinage si proche du point le plus lent que sa distance passerait sous la vitesse : elle s'écrit à gauche du trait. */
+const LATE_BRAKING = 0.2;
+
 const percent = (x: number) => `${(100 * x).toFixed(2)}%`;
 
 export function CornerDuel({ corner, name, trackM, now = null, overlay = false }: CornerDuelProps) {
@@ -73,8 +76,8 @@ function Row({ name, driving, before, now, mine }: { name: string; driving: Duel
       </span>
       <div className={styles.line} data-mine={mine} role="img" aria-label={sentence} title={sentence}>
         {brake !== null && (
-          <span className={styles.brake} style={{ left: percent(beforeApex(brake, before)) }}>
-            {formatNumber(brake)} m
+          <span className={styles.brake} data-late={APEX_AT - beforeApex(brake, before) < LATE_BRAKING} style={{ left: percent(beforeApex(brake, before)) }}>
+            <span>{formatNumber(brake)} m</span>
           </span>
         )}
         {slowest !== null && <span className={styles.slowest}>{formatNumber(slowest)} km/h</span>}

@@ -439,6 +439,15 @@ export function Catalogue() {
                 name="Keller"
                 trackM={4000}
               />
+              {/* L'un freine bien plus tard que l'autre. */}
+              <CornerDuel
+                corner={{
+                  start_pct: 0.2, apex_pct: 0.3, end_pct: 0.45, loss_s: 0.41, entry_loss_s: 0.38, exit_loss_s: 0.03,
+                  me: { brake_m: 120, min_speed_kmh: 88, exit_speed_kmh: 170, braking_known: true }, ref: { brake_m: 20, min_speed_kmh: 171, exit_speed_kmh: 172, braking_known: true },
+                }}
+                name="Keller"
+                trackM={4000}
+              />
             </Stack>
           </Card>
         </Grid>

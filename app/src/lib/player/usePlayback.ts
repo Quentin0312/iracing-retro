@@ -98,6 +98,9 @@ export interface PlaybackControls {
   stepFrame: (direction: -1 | 1) => void;
 }
 
+/** La vidéo qui joue, une seule dans toute l'appli : en lancer une autre (une fenêtre par-dessus la page) l'arrête. */
+let playingVideo: HTMLVideoElement | null = null;
+
 const inside = (segment: VideoSegment, t: number) => Math.min(Math.max(t, segment.from), segment.to - END_MARGIN_S);
 
 export function usePlayback({
@@ -397,10 +400,13 @@ export function usePlayback({
         applyJump();
       },
       onPlay: () => {
+        if (playingVideo !== videoRef.current) playingVideo?.pause();
+        playingVideo = videoRef.current;
         setPlaying(true);
         onPlayingChange?.(true);
       },
       onPause: () => {
+        if (playingVideo === videoRef.current) playingVideo = null;
         setPlaying(false);
         onPlayingChange?.(false);
       },

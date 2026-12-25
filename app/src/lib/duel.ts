@@ -12,6 +12,7 @@ export type DuelDriving = DuelCorner['me'];
 export const APEX_AT = 0.62;
 const BRAKE_ROOM = 1.15; // la ligne commence un peu avant le premier des deux freinages
 const MIN_BEFORE_M = 60;
+const MAX_APPROACH_S = 10; // au plus, ce que la vidéo montre avant le virage
 
 /** Du premier avancement au second, en part de tour, dans le sens de la course (un virage peut enjamber la ligne). */
 const ahead = (from: number, to: number) => (((to - from) % 1) + 1) % 1;
@@ -56,10 +57,18 @@ export function duelPassage(race: RaceViewDoc, corner: DuelSpan): (TimeRange & {
     }
     return lapEnd;
   };
-  const from = reach(corner.start_pct, lapStart);
+  const start = reach(corner.start_pct, lapStart);
+  // Un freinage commencé avant le virage (le premier du tour, avant la ligne d'arrivée) se voit aussi.
+  const trackM = race.reference?.track_m ?? 0;
+  const shown = (t: number) => {
+    const at = carProgressAt(race.timeline, String(race.me), t);
+    return at !== null && trackM > 0 && duelPosition(corner, trackM, at) !== null;
+  };
+  let from = start;
+  while (start - from < MAX_APPROACH_S && shown(from - STEP_S)) from -= STEP_S;
   // Un virage qui finit sur la ligne finit avec le tour.
-  const to = corner.end_pct >= 1 || corner.end_pct <= corner.start_pct ? lapEnd : reach(corner.end_pct, from);
-  return to > from ? { from, to, apex: Math.min(reach(corner.apex_pct, from), to) } : null;
+  const to = corner.end_pct >= 1 || corner.end_pct <= corner.start_pct ? lapEnd : reach(corner.end_pct, start);
+  return to > from ? { from, to, apex: Math.min(reach(corner.apex_pct, start), to) } : null;
 }
 
 /** La vidéo de ce passage et son image au point le plus lent ; `null` quand elle n'est pas sur le disque. */

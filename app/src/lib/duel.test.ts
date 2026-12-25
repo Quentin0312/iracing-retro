@@ -3,6 +3,7 @@ import type { RaceViewDoc } from '@/formats/generated';
 // eslint-disable-next-line no-restricted-imports -- données de test, hors de src/
 import fixture from '../../tests/visual/fixtures/race.json';
 import { formatGap } from './format';
+import { carProgressAt } from './race';
 import { APEX_AT, beforeApex, costliest, duelPassage, duelPosition, duelVideo, shownBefore, writtenGaps, type DuelCorner } from './duel';
 
 /** La course d'Oulton Park des tests visuels (noms inventés), face à un pilote plus rapide. */
@@ -51,8 +52,16 @@ describe('mon passage', () => {
       expect(p?.from).toBeGreaterThanOrEqual(lap?.start_s ?? Infinity);
       expect(p?.to).toBeLessThanOrEqual(lap?.end_s ?? 0);
       expect(p?.apex).toBeGreaterThan(p?.from ?? Infinity);
-      if (i > 0) expect(Math.abs((p?.from ?? 0) - (passages[i - 1]?.to ?? 0))).toBeLessThan(0.11);
+      if (i > 0) expect((p?.from ?? Infinity) - (passages[i - 1]?.to ?? 0)).toBeLessThan(0.11);
     });
+  });
+
+  it('commence avant le freinage, même avant la ligne d’arrivée', () => {
+    const lap = race.laps.find((l) => l.n === race.reference?.my_lap);
+    const first = { ...at('V1'), start_pct: 0, apex_pct: 80 / trackM, me: { ...driving, brake_m: 120 } };
+    const from = duelPassage(race, first)?.from ?? Infinity;
+    expect(from).toBeLessThan(lap?.start_s ?? 0);
+    expect(duelPosition(first, trackM, carProgressAt(race.timeline, String(race.me), from) ?? 0)).toBeLessThan(beforeApex(120, shownBefore(first, trackM)));
   });
 
   it('n’a de vidéo que si elle est sur le disque', () => {
