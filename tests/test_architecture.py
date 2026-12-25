@@ -116,7 +116,7 @@ def test_la_capture_ne_charge_pas_la_detection():
 
 
 # Ce qui tourne sur le VPS : aucun réglage du PC, aucune donnée de course, seulement les formats.
-VPS = {"iretro.remote.server", "iretro.remote.store", "iretro.remote.access", "iretro.remote.s3", "iretro.remote.admin"}
+VPS = {"iretro.remote.server", "iretro.remote.store", "iretro.remote.access", "iretro.remote.admin"}
 
 
 def test_le_vps_ne_charge_que_les_formats():

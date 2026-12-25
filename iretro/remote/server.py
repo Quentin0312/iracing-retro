@@ -1,4 +1,4 @@
-"""Serveur du VPS : la page web privée, ses données, et l'aiguillage des vidéos.
+"""Serveur du VPS : la page web privée, ses données et ses images. Les vidéos se lisent sur le PC, à travers lui.
 
     python -m iretro.remote.server --dossier /var/lib/iretro --port 8787
 
@@ -7,7 +7,7 @@ Il écoute sur 127.0.0.1, derrière un proxy HTTPS (Caddy ou nginx, installer/vp
     GET  /api/session            {"signed_in": …} ; POST {"password": …} : cet appareil entre, pour de bon
     GET  /api/races, /api/races/<id>, /api/weeks, /api/weeks/<clé>, /api/moments   les réponses publiées par le PC
     POST /api/moments/favorite   une étoile, reprise par le PC à son prochain envoi
-    GET  /media/moments/…        redirige vers le stockage en ligne ; toute autre vidéo se lit sur le PC (`pc`)
+    GET  /media/posters/…        une image publiée ; tout le reste de /media/ est une vidéo, lue sur le PC (`pc`)
     /api/pc, /device/…           l'allumage du PC (`pc.route`)
     /sync/…                      ce que le PC envoie, avec son jeton
     GET  /…                      l'interface, publiée par le PC : elle ne contient rien de personnel
@@ -31,8 +31,7 @@ from urllib.parse import unquote, urlsplit
 
 from ..formats import dumps
 from .access import BROWSER, SESSION_S, Access, Throttle
-from .admin import load_storage
-from .store import CLIP_PREFIX, MAX_FILE, Store, StoreError
+from .store import MAX_FILE, Store, StoreError
 
 COOKIE = "iretro"
 MAX_BODY = 4096                 # une demande de la page
@@ -76,11 +75,10 @@ class Handler(BaseHTTPRequestHandler):
     def _send(self, status: int, content_type: str, body: bytes, extra: dict | None = None) -> None:
         self._answered = True
         self.send_response(status)
-        media = f" {self.store.bucket.endpoint}" if self.store.bucket else ""
         headers = {
             "Content-Type": content_type, "Content-Length": str(len(body)), "Cache-Control": "no-store",
             "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-                                       f"font-src 'self' data:; media-src 'self'{media}; object-src 'none'; base-uri 'none'; "
+                                       "font-src 'self' data:; media-src 'self'; object-src 'none'; base-uri 'none'; "
                                        "form-action 'self'; frame-ancestors 'none'",
             "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex, nofollow",
             **(extra or {}),
@@ -269,11 +267,6 @@ class Handler(BaseHTTPRequestHandler):
     def _media(self, path: str) -> None:
         if path.startswith("posters/"):
             return self._published(path, missing="image introuvable")
-        if path.startswith(CLIP_PREFIX):
-            url = self.store.clip_url(path)
-            if url is None:
-                return self._error(404, "vidéo introuvable")
-            return self._send(302, "text/plain", b"", {"Location": url})
         if self.pc is None:
             return self._error(503, "Le PC ne répond pas.")
         return self.pc.media(self, path)
@@ -288,9 +281,6 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/sync/plan":
                 return self._json(self.store.plan(body.get("publication")))
-            if path == "/sync/clip":
-                self.store.clip_uploaded(body.get("path"), body.get("bytes"))
-                return self._json({})
             if path == "/sync/stars":
                 self.store.stars_taken(body.get("last"))
                 return self._json({})
@@ -342,12 +332,11 @@ def pc_link(access: Access) -> PcLink | None:
     return _Pc(hub.WakeHub(lambda role, token: access.device(token, role) is not None), hub.route)
 
 
-def make_server(folder: Path, port: int, *, pc: PcLink | None = None, secure: bool = True, storage=None) -> RemoteServer:
-    """Serveur prêt à tourner (port 0 : un port libre). `storage` : (seau, place en octets), à défaut storage.json."""
+def make_server(folder: Path, port: int, *, pc: PcLink | None = None, secure: bool = True) -> RemoteServer:
+    """Serveur prêt à tourner (port 0 : un port libre)."""
     folder = Path(folder)
-    bucket, max_bytes = storage or load_storage(folder)
     access = Access(folder)
-    handler = type("BoundHandler", (Handler,), {"store": Store(folder, bucket, max_bytes), "access": access,
+    handler = type("BoundHandler", (Handler,), {"store": Store(folder), "access": access,
                                                 "throttle": Throttle(), "pc": pc or pc_link(access), "secure": secure})
     return RemoteServer(("127.0.0.1", port), handler)
 

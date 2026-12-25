@@ -130,7 +130,7 @@ En attendant, chaque besoin a un seul endroit :
 | Page « Mes moments » : petit plus, étoiles (`favorites.json`, seul fichier que l'utilisateur écrit et que rien ne recalcule) | `moments_view.py`, `formats/favorites.py` |
 | Saison et semaine de course d'iRacing d'une date (servies dans `season_week` ; écriture et regroupement côté appli : `app/src/lib/seasonWeek.ts`) | `season.py` ; une saison à rallonge s'y ajoute dans `LONG_SEASONS` |
 | Appli graphique : composants, design tokens, mise en forme des valeurs, types des formats | `app/` (voir « Appli graphique » plus bas) |
-| Page web privée (V2) : ce que le PC publie (`publication.py`, `clips.py`), l'envoi (`sync.py`, section `[distance]`) et son arrêt avant de toucher aux données ou à l'appli (`one_send.py`), le serveur du VPS (`server.py`, `store.py`, `access.py`, `s3.py`, `admin.py`) ; installation du VPS | `remote/`, `installer/vps/` ; contrat et mise en route : `docs/acces-distance.md` |
+| Page web privée (V2) : ce que le PC publie (`publication.py`, jamais une vidéo : elles se lisent sur le PC), l'envoi (`sync.py`, section `[distance]`) et son arrêt avant de toucher aux données ou à l'appli (`one_send.py`), le serveur du VPS (`server.py`, `store.py`, `access.py`, `admin.py`) ; installation du VPS | `remote/`, `installer/vps/` ; contrat et mise en route : `docs/acces-distance.md` |
 | Appli installée : Python embarqué, ffmpeg, installateur, mises à jour ; version du code qui tourne | `installer/` (`build_runtime.py`), `iretro/version.py` ; conception et raisons : `docs/installation.md` |
 
 ## Règles de conception

@@ -37,20 +37,11 @@
           "gzip"
         ]
       }
-    },
-    "clips": {
-      "type": "array",
-      "description": "Les copies légères de Mes moments, dans le stockage en ligne.",
-      "items": {
-        "type": "string",
-        "pattern": "^moments/.+\\.mp4$"
-      }
     }
   },
   "required": [
     "format",
     "version",
-    "files",
-    "clips"
+    "files"
   ]
 }

@@ -1,5 +1,4 @@
-"""Accès à distance, côté VPS : qui entre, ce qui est servi, les étoiles, les adresses signées du stockage."""
-import dataclasses
+"""Accès à distance, côté VPS : qui entre, ce qui est servi, les étoiles."""
 import gzip
 import hashlib
 import json
@@ -7,31 +6,19 @@ import threading
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
 from urllib.parse import quote
 
 import pytest
 from jsonschema import Draft202012Validator
 
 from iretro.formats import PUBLICATION, SCHEMAS_DIR
-from iretro.remote import admin, server
+from iretro.remote import server
 from iretro.remote.access import BROWSER, SESSION_S, Access, Throttle
-from iretro.remote.s3 import Bucket, StorageError
 from iretro.remote.store import Store, StoreError
-
-from .remote_fakes import FakeStorage
 
 PASSWORD = "un mot de passe long"
 MOMENT = {"id": "course/e01", "race": "course", "type": "overtake", "peak_s": 100.5, "opponent_car_idx": 3, "favorite": False,
-          "video": {"path": "moments/course/e01-abc.mp4", "start_s": 0, "end_s": 12}}
-CLIP = MOMENT["video"]["path"]
-
-
-@pytest.fixture()
-def storage():
-    s = FakeStorage()
-    yield s
-    s.close()
+          "video": {"path": "courses/course/course_entiere.mp4", "start_s": 96, "end_s": 108}, "image": "posters/course/e01.jpg"}
 
 
 class Page:
@@ -77,22 +64,22 @@ def files_of(contents):
     return entries, by_sha
 
 
-def publication(moments=(MOMENT,), clips=(CLIP,), **more):
+def publication(moments=(MOMENT,), **more):
     contents = {"index.html": ("text/html; charset=utf-8", b"<html data-remote></html>"),
                 "assets/app-1a2b.js": ("text/javascript; charset=utf-8", b"1"),
                 "posters/course.jpg": ("image/jpeg", b"image"),
                 "api/races": ("application/json; charset=utf-8", b'{"courses": []}'),
                 "api/moments": ("application/json; charset=utf-8", json.dumps({"moments": list(moments)}).encode()), **more}
     entries, by_sha = files_of(contents)
-    return {"format": "iretro.publication", "version": "1.0", "files": entries, "clips": list(clips)}, by_sha
+    return {"format": "iretro.publication", "version": "1.0", "files": entries}, by_sha
 
 
 @pytest.fixture()
-def site(tmp_path, storage):
+def site(tmp_path):
     """Le serveur du VPS, une première publication faite avec le vrai échange."""
     access = Access(tmp_path)
     access.set_password(PASSWORD)
-    srv = server.make_server(tmp_path, 0, storage=(storage.bucket, 10 ** 9))
+    srv = server.make_server(tmp_path, 0)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     page = Page(f"http://127.0.0.1:{srv.server_address[1]}")
     page.pc = {"Authorization": f"Bearer {access.add('pc', 'PC fixe')}"}
@@ -109,37 +96,14 @@ def publish(page, doc, by_sha, stars_last):
     assert status == 200, plan
     for sha in plan["files"]:
         assert page.ask("PUT", f"/sync/files/{sha}", by_sha[sha], page.pc)[0] == 200
-    for clip in plan["clips"]:
-        urllib.request.urlopen(urllib.request.Request(clip["url"], data=b"video", method="PUT")).close()
-        assert page.json("POST", "/sync/clip", {"path": clip["path"], "bytes": 5}, page.pc)[0] == 200
     assert page.json("POST", "/sync/publish", {"publication": doc, "stars_last": stars_last}, page.pc)[0] == 200
     return plan
-
-
-# ---------------------------------------------------------------- l'adresse signée
-
-def test_adresse_signee_comme_dans_la_documentation_d_aws():
-    """L'exemple publié par AWS (« Authenticating Requests: Using Query Parameters »), signature comprise."""
-    b = Bucket("https://examplebucket.s3.amazonaws.com", "test.txt", "AKIAIOSFODNN7EXAMPLE", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "us-east-1")
-    url = b.url("GET", expires_s=86400, now=datetime(2013, 5, 24, tzinfo=timezone.utc))
-    assert url.endswith("&X-Amz-Signature=aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404")
-
-
-def test_la_region_se_lit_dans_l_adresse():
-    assert Bucket("https://s3.eu-central-003.backblazeb2.com", "x", "k", "s").signing_region == "eu-central-003"
-
-
-def test_le_stockage_est_essaye_avant_d_etre_garde(storage):
-    admin.try_storage(storage.bucket)
-    assert storage.files == {}
-    with pytest.raises(StorageError):
-        admin.try_storage(Bucket(storage.bucket.endpoint, storage.bucket.name, storage.bucket.key_id, "mauvais secret"))
 
 
 # ---------------------------------------------------------------- entrer
 
 def test_sans_mot_de_passe_rien_de_personnel(site):
-    for path in ("/api/races", "/api/moments", "/api/pc", f"/media/{CLIP}", "/media/posters/course.jpg", "/media/courses/x.mp4"):
+    for path in ("/api/races", "/api/moments", "/api/pc", "/media/posters/course.jpg", "/media/courses/x.mp4"):
         assert site.ask("GET", path)[0] == 401, path
     assert site.ask("GET", "/posters/course.jpg")[0] == 404
     assert site.ask("GET", "/api/session")[1] == b'{"signed_in":false}'
@@ -220,19 +184,9 @@ def test_un_nouveau_mot_de_passe_deconnecte_les_navigateurs(tmp_path):
 
 # ---------------------------------------------------------------- lire
 
-def test_les_videos_de_mes_moments_se_lisent_dans_le_stockage(site, storage):
+def test_les_videos_viennent_du_pc_et_les_images_du_vps(site):
     site.sign_in()
-    status, _, headers = site.ask("GET", f"/media/{CLIP}")
-    assert status == 302 and headers["Cache-Control"] == "no-store"
-    with urllib.request.urlopen(headers["Location"]) as r:
-        assert r.read() == b"video"
-    assert site.ask("GET", "/media/moments/course/inconnu.mp4")[0] == 404
     assert site.ask("GET", "/media/posters/course.jpg")[1] == b"image"
-    assert storage.bucket.endpoint in headers["Content-Security-Policy"]
-
-
-def test_les_autres_videos_viennent_du_pc(site):
-    site.sign_in()
     assert site.ask("GET", "/media/courses/x/course_entiere.mp4")[0] == 503         # PC éteint
     seen = []
 
@@ -299,20 +253,12 @@ def test_une_publication_incomplete_ne_remplace_rien(site):
     assert site.ask("PUT", f"/sync/files/{sha}", b"b", site.pc)[0] == 422           # abîmé en route
 
 
-def test_ce_qui_ne_sert_plus_est_efface(site, storage):
-    """La publication d'avant reste entière un tour : une page ouverte lit encore ses vidéos."""
-    empty = publication(moments=[], clips=[])
+def test_ce_qui_ne_sert_plus_est_efface(site):
+    """La publication d'avant reste entière un tour : une page ouverte lit encore ses images."""
+    before, empty = {f.name for f in (site.folder / "files").iterdir()}, publication(moments=[])
     site.publish(*empty)
-    assert CLIP in storage.files
-    store = site.server.RequestHandlerClass.store
-    storage.refuse = True
+    assert before <= {f.name for f in (site.folder / "files").iterdir()}
     site.publish(*empty)
-    store.cleaner.join(10)
-    assert CLIP in storage.files
-    storage.refuse = False                                                         # stockage en panne : retenté la fois d'après
-    site.publish(*empty)
-    store.cleaner.join(10)
-    assert storage.files == {} and store.plan(empty[0])["used_bytes"] == 0
     kept = {e["sha256"] for e in empty[0]["files"].values()}
     assert {f.name for f in (site.folder / "files").iterdir()} == kept
 
@@ -323,36 +269,6 @@ def test_un_chemin_douteux_est_refuse(tmp_path, path):
     doc["files"][path] = next(iter(doc["files"].values()))
     with pytest.raises(StoreError):
         Store(tmp_path).plan(doc)
-    with pytest.raises(StoreError):
-        Store(tmp_path).plan({**publication()[0], "clips": [path]})
-
-
-def test_la_page_repond_pendant_que_le_stockage_efface(site, storage):
-    empty = publication(moments=[], clips=[])
-    site.publish(*empty)
-    storage.wait = threading.Event()
-    site.publish(*empty)
-    assert site.ask("GET", "/")[0] == 200 and storage.files                       # l'effacement, lui, attend encore
-    storage.wait.set()
-    site.server.RequestHandlerClass.store.cleaner.join(10)
-    assert storage.files == {}
-
-
-def test_une_copie_a_effacer_redemandee_reste(site, storage):
-    store, empty = site.server.RequestHandlerClass.store, publication(moments=[], clips=[])
-    storage.refuse = True
-    site.publish(*empty)
-    site.publish(*empty)
-    store.cleaner.join(10)
-    storage.refuse = False
-    assert store.plan(publication()[0])["clips"] == []                             # toujours là : rien à redéposer
-    assert store.clip_url(CLIP)
-
-
-def test_un_autre_seau_est_vide(site, storage):
-    bucket = dataclasses.replace(storage.bucket, name="nouveau")
-    store = Store(site.folder, bucket, 10 ** 9)
-    assert store.clip_url(CLIP) is None and [c["path"] for c in store.plan(publication()[0])["clips"]] == [CLIP]
 
 
 @pytest.mark.parametrize("race", ["course (1)", "l'été à Spa", "50% #2 ? non..", "a..b"])

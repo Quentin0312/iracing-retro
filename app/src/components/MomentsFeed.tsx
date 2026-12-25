@@ -1,8 +1,10 @@
 // « Mes moments », une action à la fois (forme choisie par Quentin le 22/12, façon Shorts) : la vidéo démarre
 // seule et tourne en boucle ; molette, doigt, flèches haut et bas, ou un clic sur celle qui dépasse, passent à la
 // voisine. La page dit quelles actions, dans quel ordre, et donne ses filtres, posés au-dessus ; ici, seulement
-// la lecture et le défilement.
+// la lecture et le défilement. Page web privée, PC éteint : les images des moments se parcourent, et le bouton qui
+// l'allume est sur celle qu'on regarde ; la vidéo part toute seule dès qu'il répond.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { canWake, IDLE_MS, isOnPc, useKeepPcOn, usePc, wakePc } from '@/lib/pc';
 import { usePhone } from '@/lib/usePhone';
 import { useFullscreen } from '@/lib/player/useFullscreen';
 import { UNREADABLE_VIDEO, usePlayback, type PlaybackControls } from '@/lib/player/usePlayback';
@@ -13,6 +15,7 @@ import { Icon, type IconName } from './Icon';
 import { Highlight, Places, type MomentFacts } from './MomentFacts';
 import { MomentShape } from './MomentShape';
 import styles from './MomentsFeed.module.css';
+import { PcGate } from './player/PcGate';
 
 export interface FeedItem extends MomentFacts {
   id: string;
@@ -21,6 +24,8 @@ export interface FeedItem extends MomentFacts {
   track: string | null;
   /** La partie de la vidéo à passer en boucle, en secondes dans le fichier. */
   clip: { src: string; from: number; to: number };
+  /** Son image, tant que la vidéo n'est pas là : page web privée seulement. */
+  image?: string | null;
   favorite: boolean;
 }
 
@@ -57,6 +62,12 @@ export function MomentsFeed({ items, index, onIndex, onFavorite, filters, empty,
   const [refused, setRefused] = useState(false);
   const heard: VideoSound = refused ? { ...sound, muted: true } : sound;
   const current = items[index];
+  const onPc = items.some((item) => isOnPc(item.clip.src));
+  const pc = usePc(onPc);
+  const asleep = onPc && pc?.state !== 'on';
+  const wake = () => {
+    if (pc && canWake(pc)) wakePc();
+  };
 
   const go = useCallback((step: -1 | 1) => {
     const next = index + step;
@@ -121,7 +132,7 @@ export function MomentsFeed({ items, index, onIndex, onFavorite, filters, empty,
   }, [framed]);
 
   usePlayerKeys(stage, {
-    toggle: () => active.current?.toggle(),
+    toggle: () => (asleep ? wake() : active.current?.toggle()),
     back: () => active.current?.skip(-KEY_STEP_S),
     forward: () => active.current?.skip(KEY_STEP_S),
     frame: (direction) => active.current?.stepFrame(direction),
@@ -141,6 +152,8 @@ export function MomentsFeed({ items, index, onIndex, onFavorite, filters, empty,
             item={item}
             offset={offset}
             captioned={upright}
+            onPc={onPc}
+            asleep={asleep}
             sound={heard}
             onControls={(controls) => {
               active.current = controls;
@@ -153,6 +166,11 @@ export function MomentsFeed({ items, index, onIndex, onFavorite, filters, empty,
       {/* Une seule fois, par-dessus : ils ne bougent pas et gardent le focus d'une action à l'autre. */}
       {current && (
         <div className={styles.controls}>
+        {asleep && pc && (
+          <div className={styles.gate}>
+            <PcGate status={pc} onWake={wake} />
+          </div>
+        )}
         <div className={styles.rail}>
           <Round
             icon={current.favorite ? 'star-filled' : 'star'}
@@ -161,15 +179,19 @@ export function MomentsFeed({ items, index, onIndex, onFavorite, filters, empty,
             large
             onClick={() => onFavorite(current.id, !current.favorite)}
           />
-          <Round
-            icon={isSilent(heard) ? 'muted' : 'volume'}
-            label={isSilent(heard) ? 'Remettre le son' : 'Couper le son'}
-            onClick={() => {
-              setRefused(false);
-              changeSound(refused ? { volume: sound.volume || 1, muted: false } : toggledSound(sound));
-            }}
-          />
-          <Round icon="fullscreen" label="Plein écran" onClick={toggleFullscreen} />
+          {!asleep && (
+            <>
+              <Round
+                icon={isSilent(heard) ? 'muted' : 'volume'}
+                label={isSilent(heard) ? 'Remettre le son' : 'Couper le son'}
+                onClick={() => {
+                  setRefused(false);
+                  changeSound(refused ? { volume: sound.volume || 1, muted: false } : toggledSound(sound));
+                }}
+              />
+              <Round icon="fullscreen" label="Plein écran" onClick={toggleFullscreen} />
+            </>
+          )}
         </div>
         </div>
       )}
@@ -189,6 +211,10 @@ interface SlideProps {
   offset: number;
   /** Le texte reste sous la vidéo, même pour ses voisines. */
   captioned: boolean;
+  /** Sa vidéo se lit sur le PC, par le réseau : une voisine ne charge que son début, la suivante seulement. */
+  onPc: boolean;
+  /** Ce PC dort : l'image seule. */
+  asleep: boolean;
   sound: VideoSound;
   /** Les commandes de celle qu'on regarde, pour le clavier ; `null` quand on la quitte. */
   onControls: (controls: PlaybackControls | null) => void;
@@ -196,46 +222,14 @@ interface SlideProps {
   onPick: () => void;
 }
 
-function Slide({ item, offset, captioned, sound, onControls, onRefused, onPick }: SlideProps) {
+function Slide({ item, offset, captioned, onPc, asleep, sound, onControls, onRefused, onPick }: SlideProps) {
   const active = offset === 0;
-  const { from, to, src } = item.clip;
-  const segments = useMemo(() => [{ src, videoStart: 0, from, to }], [src, from, to]);
-  const { videoRef, videoProps, playing, failed, position, duration, controls } = usePlayback({ segments, sound, autoPlay: active, loop: true, pauseWhenHidden: true, onSoundRefused: onRefused });
-  useEffect(() => {
-    if (!active) return undefined;
-    onControls(controls);
-    return () => onControls(null);
-  });
-
   return (
-    <article className={styles.slide} data-offset={offset} aria-hidden={!active} aria-label={active ? item.sentence : undefined}>
-      <video
-        ref={videoRef}
-        {...videoProps}
-        className={styles.video}
-        preload="auto"
-        playsInline
-        aria-label={item.sentence}
-        onClick={() => (active ? controls.toggle() : onPick())}
-      />
-      {active && (
-        <>
-          <div className={styles.shade} />
-          {failed ? (
-            <div className={styles.failed}>
-              <EmptyState title={UNREADABLE_VIDEO} />
-            </div>
-          ) : (
-            !playing && (
-              <span className={styles.paused}>
-                <Icon name="play" size={40} />
-              </span>
-            )
-          )}
-          <span className={styles.progress}>
-            <span className={styles.done} style={{ transform: `scaleX(${Math.min(1, position / duration)})` }} />
-          </span>
-        </>
+    <article className={styles.slide} data-offset={offset} aria-hidden={!active} aria-label={active ? item.sentence : undefined} onClick={active ? undefined : onPick}>
+      {item.image && <img className={styles.image} src={item.image} alt="" />}
+      {active && asleep && <div className={styles.shade} />}
+      {!asleep && (!onPc || offset === 0 || offset === 1) && (
+        <SlideVideo item={item} active={active} onPc={onPc} sound={sound} onControls={onControls} onRefused={onRefused} />
       )}
       {(active || captioned) && (
         <div className={styles.caption} title={[item.sentence, item.highlight?.sentence].filter(Boolean).join('\n')}>
@@ -256,6 +250,58 @@ function Slide({ item, offset, captioned, sound, onControls, onRefused, onPick }
         </div>
       )}
     </article>
+  );
+}
+
+function SlideVideo({ item, active, onPc, sound, onControls, onRefused }: Pick<SlideProps, 'item' | 'onPc' | 'sound' | 'onControls' | 'onRefused'> & { active: boolean }) {
+  const { from, to, src } = item.clip;
+  const segments = useMemo(() => [{ src, videoStart: 0, from, to }], [src, from, to]);
+  const { videoRef, videoProps, playing, failed, position, duration, controls } = usePlayback({ segments, sound, autoPlay: active, loop: true, pauseWhenHidden: true, onSoundRefused: onRefused });
+  useEffect(() => {
+    if (!active) return undefined;
+    onControls(controls);
+    return () => onControls(null);
+  });
+
+  // La boucle ne finit jamais seule : sans un geste, elle s'arrête, et le PC peut s'éteindre.
+  useKeepPcOn(onPc && active, playing);
+  useEffect(() => {
+    if (!onPc || !active || !playing) return undefined;
+    const idle = window.setTimeout(controls.toggle, IDLE_MS);
+    return () => window.clearTimeout(idle);
+  }, [onPc, active, playing, controls]);
+
+  return (
+    <>
+      <video
+        ref={videoRef}
+        {...videoProps}
+        className={styles.video}
+        preload={onPc && !active ? 'metadata' : 'auto'}
+        playsInline
+        aria-label={item.sentence}
+        onClick={active ? controls.toggle : undefined}
+      />
+      {active && (
+        <>
+          <div className={styles.shade} />
+          {failed ? (
+            <div className={styles.failed}>
+              <EmptyState title={UNREADABLE_VIDEO} />
+            </div>
+          ) : (
+            !playing && (
+              <span className={styles.paused}>
+                <Icon name="play" size={40} />
+              </span>
+            )
+          )}
+          <span className={styles.progress}>
+            <span className={styles.done} style={{ transform: `scaleX(${Math.min(1, position / duration)})` }} />
+          </span>
+        </>
+      )}
+    </>
   );
 }
 

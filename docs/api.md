@@ -124,7 +124,7 @@ bilan (`videos`, `video`) se lisent par `/media/<fichier>` à partir de `debut_v
 ## Vue « Mes moments » (`iretro.moments-view`)
 
 Calculée par `iretro/moments_view.py` : mes plus belles actions de toutes les courses, la course la plus
-récente d'abord, chacune dans l'ordre du temps. Schéma : [moments-view.schema.json](schemas/moments-view.schema.json), version **1.1** (1.1 : `season_week`, comme dans [index.json](format-course.md#indexjson)). Rien n'y est
+récente d'abord, chacune dans l'ordre du temps. Schéma : [moments-view.schema.json](schemas/moments-view.schema.json), version **1.2** (1.1 : `season_week`, comme dans [index.json](format-course.md#indexjson) ; 1.2 : `image`, une image du moment, seulement sur la page web). Rien n'y est
 détecté : elle choisit parmi les événements d'`events.json` ([format-events.md](format-events.md)).
 
 | `type` | Gardé |

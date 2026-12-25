@@ -1,4 +1,4 @@
-// Page web privée : les courses entières restent sur le PC fixe. Ce module dit s'il est allumé, l'allume, et le
+// Page web privée : toutes les vidéos restent sur le PC fixe. Ce module dit s'il est allumé, l'allume, et le
 // garde allumé tant qu'une de ses vidéos est regardée. Contrat des adresses /api/pc : docs/acces-distance.md.
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { isRemote } from './remote';
@@ -14,12 +14,12 @@ export interface PcStatus {
 const UNREACHABLE: PcStatus = { state: 'unreachable', relayOnline: false, etaS: null };
 const REFRESH_MS = { off: 15_000, failed: 15_000, unreachable: 15_000, waking: 2_000, stopping: 5_000, on: 30_000 } as const;
 const WATCHING_MS = 60_000;
-/** En pause depuis plus longtemps, plus personne ne regarde : le PC peut s'éteindre. */
-const IDLE_MS = 30 * 60_000;
-const CLIPS = '/media/moments/';
+/** Sans un geste depuis plus longtemps (vidéo en pause, ou le même moment en boucle), plus personne ne regarde : le PC
+ * peut s'éteindre. */
+export const IDLE_MS = 30 * 60_000;
 
-/** Cette vidéo se lit-elle sur le PC ? Les copies de Mes moments, elles, sont toujours en ligne. */
-export const isOnPc = (src: string | null): boolean => isRemote && src !== null && !src.startsWith(CLIPS);
+/** Cette vidéo se lit-elle sur un PC peut-être éteint ? */
+export const isOnPc = (src: string | null): boolean => isRemote && src !== null;
 
 /** Un PC allumé ne passe pour injoignable qu'après trois demandes ratées de suite : un trou de réseau d'une seconde
  * ne coupe pas la vidéo en cours de lecture. */

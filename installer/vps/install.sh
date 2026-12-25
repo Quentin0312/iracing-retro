@@ -102,14 +102,10 @@ else
   sed -e "s/DOMAINE/$DOMAIN/g" -e "s/PORT/$PORT/g" "$CODE/installer/vps/nginx.conf"
 fi
 
-# ---------------------------------------------------------------- premier passage : mot de passe, stockage, jeton
+# ---------------------------------------------------------------- premier passage : mot de passe, jeton
 # Chaque étape se refait si elle manque : une installation coupée en route reprend où elle en était.
 if [ ! -f "$DATA/access.json" ]; then
   echo; until iretro-web mot-de-passe; do :; done
-fi
-if [ ! -f "$DATA/storage.json" ]; then
-  echo; echo "Stockage en ligne de Mes moments (Backblaze) :"; until iretro-web stockage; do :; done
-  systemctl restart iretro-web
 fi
 if ! iretro-web appareils | grep -q 'PC fixe'; then
   echo; echo "Jeton du PC, montré une seule fois :"; iretro-web jeton pc

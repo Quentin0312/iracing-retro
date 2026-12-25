@@ -1,11 +1,10 @@
-"""Accès à distance, du PC au navigateur : une vraie course envoyée à un faux VPS et un faux stockage, puis relue."""
+"""Accès à distance, du PC au navigateur : une vraie course envoyée à un faux VPS, puis relue."""
 import json
 import shutil
 import subprocess
 import sys
 import threading
 import time
-import urllib.request
 
 import pytest
 
@@ -17,7 +16,6 @@ from iretro.remote import one_send, server, sync
 from iretro.remote.access import Access
 from iretro.remote.publication import TYPES, remote_page
 
-from .remote_fakes import FakeStorage
 from .test_oulton_park import DONNEES
 from .test_remote_server import PASSWORD, Page
 
@@ -48,7 +46,7 @@ def race_root(tmp_path_factory):
 
 @pytest.fixture()
 def world(race_root, tmp_path):
-    """Le PC, le VPS et le stockage, prêts à se parler."""
+    """Le PC et le VPS, prêts à se parler."""
     root = tmp_path / "iRacingRetro"
     shutil.copytree(race_root, root)
     dist = tmp_path / "dist"
@@ -56,18 +54,17 @@ def world(race_root, tmp_path):
     (dist / "index.html").write_bytes(b'<!doctype html>\n<html lang="fr">\n<meta\n  http-equiv="Content-Security-Policy"\n content="x" />\n</html>')
     (dist / "assets" / "app.js").write_text("1")
     (dist / "assets" / "app.js.map").write_text("pas envoyé")
-    storage = FakeStorage()
     vps = tmp_path / "vps"
     vps.mkdir()
     access = Access(vps)
     access.set_password(PASSWORD)
-    srv = server.make_server(vps, 0, storage=(storage.bucket, 10 ** 9))
+    srv = server.make_server(vps, 0)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
 
     class World:
         pass
     w = World()
-    w.root, w.storage, w.server, w.said = root, storage, srv, []
+    w.root, w.server, w.said = root, srv, []
     w.address = f"http://127.0.0.1:{srv.server_address[1]}"
     w.token = access.add("pc", "PC fixe")
     w.tools = trouver_outils(None, "x264", False)
@@ -77,14 +74,13 @@ def world(race_root, tmp_path):
     yield w
     srv.shutdown()
     srv.server_close()
-    storage.close()
 
 
-def test_du_pc_a_la_page(world, tmp_path):
+def test_du_pc_a_la_page(world):
     mine = moments_view.build(world.root)["moments"]
     assert mine, "la course d'essai doit avoir de belles actions"
     sent = world.send()
-    assert (sent["clips"], sent["stars"], world.said) == (len(mine), 0, [])
+    assert (sent["stars"], world.said) == (0, [])
     # les mêmes réponses que l'appli
     assert world.page.json("GET", f"/api/races/{RACE}")[1] == json.loads(json.dumps(race_view.build(world.root / "courses" / RACE, world.root)))
     weeks = world.page.json("GET", "/api/weeks")[1]
@@ -94,23 +90,20 @@ def test_du_pc_a_la_page(world, tmp_path):
     # l'image de la course ne demande pas le PC
     poster = world.page.json("GET", "/api/races")[1]["courses"][0]["vignette"]["fichier"]
     assert world.page.ask("GET", f"/media/{poster}")[1][:2] == b"\xff\xd8"
-    # chaque moment, le même, avec sa copie dans le stockage
+    # chaque moment, le même, avec son image ; sa vidéo, comme toutes les autres, se lit sur le PC
     online = world.page.json("GET", "/api/moments")[1]["moments"]
-    assert [{**m, "video": None} for m in online] == [{**m, "video": None} for m in mine]
-    for m, before in zip(online, mine, strict=True):
-        assert m["video"]["path"] in world.storage.files and world.storage.types[m["video"]["path"]] == "video/mp4"
-        assert m["video"]["end_s"] == pytest.approx(before["video"]["end_s"] - before["video"]["start_s"])
-    _, _, headers = world.page.ask("GET", f"/media/{online[0]['video']['path']}")
-    copy = tmp_path / "copie.mp4"
-    with urllib.request.urlopen(headers["Location"]) as r:
-        copy.write_bytes(r.read())
-    seen = world.tools.sonder(copy)
-    assert seen["audio"] and seen["duree"] == pytest.approx(online[0]["video"]["end_s"] + 0.3, abs=0.6)
+    assert [{**m, "image": None} for m in online] == [{**m, "image": None} for m in mine]
+    assert len({m["image"] for m in online}) == len(mine)
+    for m in online:
+        status, image, headers = world.page.ask("GET", f"/media/{m['image']}")
+        assert (status, image[:2], headers["Content-Type"]) == (200, b"\xff\xd8", "image/jpeg")
+        assert world.page.ask("GET", f"/media/{m['video']['path']}")[0] == 503
+    assert not any(path.endswith((".mp4", ".webm")) for path in world.server.RequestHandlerClass.store._published["files"])
     # l'interface, repérée comme page web et sans la règle de sécurité du PC
     assert world.page.ask("GET", "/")[1].decode() == '<!doctype html>\n<html data-remote lang="fr">\n</html>'
     assert world.page.ask("GET", "/assets/app.js.map")[0] == 404
     # rien de nouveau : rien ne repart
-    assert world.send() == {"files": 0, "clips": 0, "stars": 0}
+    assert world.send() == {"files": 0, "stars": 0}
 
 
 def test_rien_du_pc_dans_ce_qui_part(world):
@@ -156,77 +149,27 @@ def test_une_etoile_d_un_moment_disparu_est_ignoree(world):
     assert not FAVORITES.path(world.root).exists()
 
 
-def test_la_place_en_ligne_reste_sous_la_limite(world):
-    """Mes préférés d'abord ; ce qui sort est effacé du stockage."""
-    world.send()
-    mine = moments_view.build(world.root)["moments"]
-    assert len(mine) > 1
-    moments_view.set_favorite(world.root, {"id": mine[-1]["id"], "favorite": True})
-    world.server.RequestHandlerClass.store.max_bytes = sync.clips.max_bytes(mine[-1]) + 1
-    world.send()
-    [kept] = world.page.json("GET", "/api/moments")[1]["moments"]
-    assert kept["id"] == mine[-1]["id"]
-    world.send()
-    world.server.RequestHandlerClass.store.cleaner.join(10)
-    assert list(world.storage.files) == [kept["video"]["path"]]
-
-
-def test_des_copies_toutes_refaites_ne_depassent_pas_la_limite(world, monkeypatch):
-    """Un réglage change, chaque copie a un nouveau nom : les anciennes s'effacent à temps, pas un envoi plus tard."""
-    world.send()
-    mine = moments_view.build(world.root)["moments"]
-    store = world.server.RequestHandlerClass.store
-    store.max_bytes = limit = sum(sync.clips.max_bytes(m) for m in mine)
-    store._clips = {path: limit // len(mine) for path in store._clips}          # déjà plein
-    monkeypatch.setattr(sync.clips, "ENCODING", 99)
-    assert world.send()["clips"] == len(mine)
-    assert len(world.page.json("GET", "/api/moments")[1]["moments"]) == len(mine)
-    store.cleaner.join(10)
-    assert len(world.storage.files) == len(mine)
-
-
-def test_ffmpeg_s_arrete_au_milieu(world, tmp_path):
-    """iRacing s'ouvre pendant une longue copie : elle ne va pas au bout."""
-    calls, start = [], time.monotonic()
-
-    def check():
-        calls.append(1)
-        raise sync.Stopped
-    with pytest.raises(sync.Stopped):
-        world.tools.lancer(["-re", "-f", "lavfi", "-i", "testsrc=d=60", str(tmp_path / "x.mp4")], verifier=check)
-    assert calls == [1] and time.monotonic() - start < 10
-
-
-def test_un_depot_s_arrete_au_milieu(tmp_path, monkeypatch):
-    monkeypatch.setattr(sync, "STOP_CHECK_S", -1)
-    source = tmp_path / "copie.mp4"
-    source.write_bytes(b"0" * 100_000)
-    storage, seen = FakeStorage(), []
-
-    def check():
-        seen.append(1)
-        if len(seen) > 3:
-            raise sync.Stopped
-    with pytest.raises(sync.Stopped):
-        sync.Site.upload(storage.bucket.url("PUT", "moments/a/b.mp4"), source, check)
-    storage.close()
-    assert storage.files == {}
-
-
 def test_iracing_s_ouvre_pendant_l_envoi(world):
-    """Tout s'arrête ; les copies déjà déposées se montrent, les autres partiront plus tard."""
-    total = len(moments_view.build(world.root)["moments"])
+    """Tout s'arrête, la page ne change pas ; l'envoi suivant ne refait pas les images déjà prêtes."""
+    asked = []
+
+    def stop():
+        asked.append(1)
+        return len(asked) > 5
     with pytest.raises(sync.Stopped):
-        world.send(stop=lambda: len(world.storage.files) >= 1)
-    assert len(world.page.json("GET", "/api/moments")[1]["moments"]) == 1
-    assert world.send()["clips"] == total - 1
+        world.send(stop=stop)
+    assert world.page.json("GET", "/api/moments")[0] == 404
+    ready = len(list((world.root / "distance").rglob("*")))
+    assert ready
+    world.send()
+    assert world.page.json("GET", "/api/moments")[1]["moments"]
 
 
 def test_une_video_abimee_n_empeche_pas_le_reste(world):
     (world.root / "courses" / RACE / "course_entiere.mp4").write_bytes(b"\0" * 5000)
-    sent = world.send()
-    assert world.page.json("GET", "/api/moments")[1]["moments"] == []
-    assert sent["clips"] == 0 and any("copie impossible" in s for s in world.said)
+    world.send()
+    moments = world.page.json("GET", "/api/moments")[1]["moments"]
+    assert moments and all(m["image"] is None for m in moments) and any("pas d'image" in s for s in world.said)
     assert world.page.json("GET", "/api/races")[1]["courses"][0]["vignette"] is None
     assert world.page.json("GET", f"/api/races/{RACE}")[0] == 200
 
@@ -236,10 +179,6 @@ def test_refus_et_pannes_sont_dits(world):
         sync.Site("http://ailleurs.example", "x")
     with pytest.raises(sync.SyncError, match="jeton refusé"):
         sync.Site(world.address, "faux").post("/sync/plan", {})
-    world.storage.refuse = True
-    with pytest.raises(sync.SyncError, match="stockage"):
-        world.send()
-    assert world.page.json("GET", f"/api/races/{RACE}")[0] == 200          # les données, elles, sont à jour
 
 
 # ---------------------------------------------------------------- quand il part
@@ -267,7 +206,7 @@ def test_relier_le_pc(settings, monkeypatch, capsys):
     shown = config.decrire(config.config())
     assert settings.address in shown and settings.token not in shown
     sent = []
-    monkeypatch.setattr(sync, "run", lambda *a, **k: sent.append(1) or {"files": 1, "clips": 0, "stars": 0})
+    monkeypatch.setattr(sync, "run", lambda *a, **k: sent.append(1) or {"files": 1, "stars": 0})
     assert sync.main([]) == 0 and sent == [1]
     with batch_state.Lock(settings.root / "lot"):                           # une analyse tourne : elle enverra à sa fin
         assert sync.main([]) == 3 and sync.main(["--lot"]) == 0

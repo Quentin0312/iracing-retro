@@ -30,9 +30,5 @@ export interface PublicationDoc {
         }
       | undefined;
   };
-  /**
-   * Les copies légères de Mes moments, dans le stockage en ligne.
-   */
-  clips: string[];
   [k: string]: unknown | undefined;
 }

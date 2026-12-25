@@ -26,7 +26,7 @@ from .season import season_week
 from .semaine.videos import fenetre_video
 
 FORMAT = "iretro.moments-view"
-VERSION = "1.1"
+VERSION = "1.2"
 
 # « Sort du lot » : à partir de quand le petit plus d'un moment vaut d'être dit.
 MIN_SIDE_S = 3.0

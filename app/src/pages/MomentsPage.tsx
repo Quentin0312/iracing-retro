@@ -48,6 +48,7 @@ function feedItem(moment: FineMoment): FeedItem {
     sentence: momentSentence(moment),
     track: trackLabel(moment.track),
     clip: momentClip(moment, mediaUrl),
+    image: moment.image ? mediaUrl(moment.image) : null,
     favorite: moment.favorite,
   };
 }

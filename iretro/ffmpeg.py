@@ -4,8 +4,6 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-import sys
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -19,25 +17,13 @@ class Outils:
     encodeur: str  # "x264" ou "nvenc"
     verbeux: bool = False
 
-    def lancer(self, args: list[str], cwd: Path | None = None, verifier: Callable[[], None] | None = None) -> None:
-        """`verifier` est appelé deux fois par seconde : s'il lève une exception, ffmpeg est arrêté net et elle remonte."""
+    def lancer(self, args: list[str], cwd: Path | None = None) -> None:
         cmd = [self.ffmpeg, "-hide_banner", "-y", "-loglevel", "info" if self.verbeux else "error", *args]
         if self.verbeux:
             print(" ".join(cmd))
-        sortie = None if self.verbeux else subprocess.PIPE
-        with subprocess.Popen(cmd, cwd=cwd, stdout=sortie, stderr=sortie, text=True) as p:
-            try:
-                while True:
-                    try:
-                        _, erreurs = p.communicate(timeout=None if verifier is None else 0.5)
-                        break
-                    except subprocess.TimeoutExpired:
-                        verifier()
-            except BaseException:
-                _arreter(p)
-                raise
-        if p.returncode != 0:
-            raise RuntimeError(f"ffmpeg a échoué ({p.returncode}) :\n{(erreurs or '')[-3000:]}")
+        r = subprocess.run(cmd, cwd=cwd, capture_output=not self.verbeux, text=True)
+        if r.returncode != 0:
+            raise RuntimeError(f"ffmpeg a échoué ({r.returncode}) :\n{(r.stderr or '')[-3000:]}")
 
     def sonder(self, fichier: Path) -> dict:
         r = subprocess.run([self.ffprobe, "-v", "error", "-show_entries",
@@ -71,17 +57,6 @@ class Outils:
         if qualite == "intermediaire":
             return ["-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-pix_fmt", "yuv420p"]
         return ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p"]
-
-
-def _arreter(p: subprocess.Popen) -> None:
-    """Arrête ffmpeg net. Sous Windows, avec ce qu'il a lancé : installé par Chocolatey ou Scoop, `ffmpeg.exe` n'est
-    qu'un petit lanceur, et le vrai ffmpeg lui survivrait en gardant ses fichiers ouverts."""
-    if sys.platform == "win32":
-        try:
-            subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
-        except OSError:
-            pass                     # p.kill() suffit pour un ffmpeg lancé directement
-    p.kill()
 
 
 def images_par_s(fraction: str | None) -> float | None:

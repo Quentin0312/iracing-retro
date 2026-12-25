@@ -1,11 +1,8 @@
 """Ce que le PC publie sur la page web : les réponses du serveur local, l'interface, et les images.
 
 La page web lit les mêmes réponses que l'appli (docs/api.md), calculées ici par les mêmes vues et envoyées
-toutes faites : le VPS ne sait rien d'une course. Deux choses changent, parce que les vidéos restent sur le PC :
-
-    l'image d'une course   une petite image envoyée avec le reste (`posters/`), au lieu d'un instant de la vidéo
-    un moment              sa copie légère (`moments/`) ; un moment sans copie en ligne n'est pas publié : la page Mes
-                           moments marche toujours, PC éteint. Il se revoit dans sa course, comme le reste
+toutes faites : le VPS ne sait rien d'une course. Toutes les vidéos restent sur le PC et se lisent là, une fois
+allumé. Pour que la page se parcoure sans lui, chaque course et chaque moment a une petite image (`posters/`).
 
 Ce qui coûte à calculer est gardé dans `iRacingRetro/distance/` ; tout s'y refait, rien n'y est à sauvegarder.
 """
@@ -22,7 +19,6 @@ from ..config import REPO_DIR
 from ..ffmpeg import Outils
 from ..formats import INDEX, PUBLICATION, FormatError, dumps, write_bytes_atomic
 from ..version import code_version
-from . import clips
 
 CACHE_DIR = "distance"
 DIST = REPO_DIR / "app" / "dist"
@@ -31,8 +27,9 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
          ".json": "application/json; charset=utf-8", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml",
          ".png": "image/png", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff"}
 JSON = TYPES[".json"]
+POSTER_WIDTH = 640           # assez pour un téléphone et pour une carte de Mes courses : une cinquantaine de Ko
 COMPRESSED = (".png", ".jpg", ".ico", ".woff2", ".woff")     # déjà compressés : gzip n'y gagnerait rien
-EMPTY = {"format": PUBLICATION.name, "version": PUBLICATION.version, "files": {}, "clips": []}     # rien : pour demander seulement ce qui attend
+EMPTY = {"format": PUBLICATION.name, "version": PUBLICATION.version, "files": {}}     # rien : pour demander seulement ce qui attend
 _CSP = re.compile(r"\s*<meta\s+http-equiv=\"Content-Security-Policy\".*?/>", re.S)
 
 
@@ -68,7 +65,6 @@ class Builder:
         self.cache = Cache(self.root / CACHE_DIR / "cache")
         self.files: dict[str, dict] = {}
         self.contents: dict[str, bytes] = {}
-        self.moments: list[dict] = []
 
     def _add(self, path: str, data: bytes, content_type: str, *, gzipped: bool = False) -> None:
         sha = hashlib.sha256(data).hexdigest()
@@ -83,9 +79,12 @@ class Builder:
         races = self._races()
         self._add_json("api/races", races)
         self._weeks()
-        self.moments = moments_view.build(self.root)["moments"]
+        self._moments()
         self.cache.clean()
         return self
+
+    def document(self) -> dict:
+        return {"format": PUBLICATION.name, "version": PUBLICATION.version, "files": self.files}
 
     # ---------------------------------------------------------------- ce qui est publié
     def _interface(self) -> None:
@@ -122,26 +121,42 @@ class Builder:
         self._add(f"api/races/{race}", view, JSON, gzipped=True)
 
     def _poster(self, race: str, thumbnail: dict | None) -> dict | None:
-        source = self.root / thumbnail["fichier"] if thumbnail else None
-        if source is None or not source.is_file():
+        path = self._image(race, thumbnail["fichier"], thumbnail["instant_s"]) if thumbnail else None
+        return {"fichier": path, "instant_s": 0} if path else None
+
+    def _image(self, name: str, video: str, at_s: float) -> str | None:
+        """L'image de cette vidéo à cet instant, prête à envoyer : son chemin, ou None si la vidéo ne se lit pas."""
+        source = self.root / video
+        if not source.is_file():
             return None
 
         def make() -> bytes:
             target = self.root / CACHE_DIR / "poster.tmp"
             target.parent.mkdir(parents=True, exist_ok=True)
             try:
-                clips.poster(self.tools, source, thumbnail["instant_s"], target)
+                self.tools.lancer(["-ss", f"{max(0.0, at_s):.3f}", "-i", str(source), "-frames:v", "1", "-vf", f"scale={POSTER_WIDTH}:-2",
+                                   "-q:v", "4", "-map_metadata", "-1", "-update", "1", "-f", "image2", str(target)])
                 return target.read_bytes()
             finally:
                 target.unlink(missing_ok=True)
         try:
-            image = self.cache.get(f"poster {race}", (thumbnail["fichier"], source.stat().st_size, thumbnail["instant_s"]), make)
+            image = self.cache.get(f"poster {name}", (video, source.stat().st_size, at_s), make)
         except (RuntimeError, FileNotFoundError) as e:
-            self.say(f"{race} : pas d'image ({e})")
+            self.say(f"{name} : pas d'image ({str(e)[-300:]})")
             return None
-        path = f"posters/{race}.jpg"
+        path = f"posters/{name}.jpg"
         self._add(path, image, TYPES[".jpg"])
-        return {"fichier": path, "instant_s": 0}
+        return path
+
+    def _moments(self) -> None:
+        """Mes moments, chacun avec l'image de son point fort : la page les montre tous, PC éteint."""
+        view = moments_view.build(self.root)
+        for m in view["moments"]:
+            self.check()
+            video = m["video"]
+            at = min(max(video["start_s"] + m["peak_s"] - m["start_s"], video["start_s"]), video["end_s"])
+            m["image"] = self._image(m["id"], video["path"], round(at, 3))
+        self._add_json("api/moments", view)
 
     def _weeks(self) -> None:
         listing = week_view.listing(self.root)
@@ -159,29 +174,6 @@ class Builder:
                 continue
             self._add(f"api/weeks/{key}", view, JSON, gzipped=True)
 
-    # ---------------------------------------------------------------- les moments et leurs copies
-    def wanted(self, max_bytes: int | None) -> list[tuple[str, dict]]:
-        """Les copies à tenir en ligne, (nom, moment), dans la place permise : mes préférés d'abord, puis les plus
-        récents."""
-        kept, total = [], 0
-        for m in sorted(self.moments, key=lambda m: not m["favorite"]):     # tri stable : le plus récent d'abord
-            total += clips.max_bytes(m)
-            if max_bytes is not None and total > max_bytes:
-                break
-            kept.append((clips.clip_path(self.root, m), m))
-        return kept
-
-    def document(self, online: dict[str, str]) -> dict:
-        """La publication, avec les copies en ligne : `online`, id du moment -> nom de sa copie."""
-        moments = []
-        for m in self.moments:
-            if m["id"] in online:
-                length = round(m["video"]["end_s"] - m["video"]["start_s"], 3)
-                moments.append({**m, "video": {"path": online[m["id"]], "start_s": 0, "end_s": length}})
-        self._add_json("api/moments", {"format": moments_view.FORMAT, "version": moments_view.VERSION, "moments": moments})
-        return {"format": PUBLICATION.name, "version": PUBLICATION.version, "files": dict(self.files),
-                "clips": sorted(set(online.values()))}
-
 
 def _state(folder: Path) -> list[tuple[str, int]]:
     """Ce qui change quand un fichier de ce dossier est refait."""
@@ -194,7 +186,7 @@ def _gzip(data: bytes) -> bytes:
 
 def remote_page(html: str) -> str:
     """index.html pour la page web : repérée par `data-remote`, et sans la règle de sécurité prévue pour le PC
-    (le VPS envoie la sienne, qui permet de lire les copies dans le stockage en ligne)."""
+    (le VPS envoie la sienne)."""
     page = _CSP.sub("", html, count=1).replace("<html", "<html data-remote", 1)
     if "data-remote" not in page or "Content-Security-Policy" in page:
         raise ValueError("index.html inattendu")

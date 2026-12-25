@@ -236,6 +236,13 @@
               "end_s"
             ]
           },
+          "image": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Une image du moment à son point fort, lisible PC éteint : seulement sur la page web (docs/acces-distance.md)."
+          },
           "favorite": {
             "type": "boolean"
           }

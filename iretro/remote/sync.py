@@ -1,4 +1,4 @@
-"""Envoi du PC vers la page web : étoiles reprises, données et interface envoyées, copies de Mes moments déposées.
+"""Envoi du PC vers la page web : étoiles reprises, données, interface et images envoyées. Aucune vidéo ne part.
 
     python -m iretro.remote.sync                          envoyer ce qui a changé
     python -m iretro.remote.sync --regler https://…       relier ce PC à la page (demande le jeton du PC)
@@ -28,14 +28,11 @@ from .. import batch_state, moments_view
 from ..config import REPO_DIR, ErreurConfig, config, write_setting
 from ..ffmpeg import Outils, trouver_outils
 from ..formats import FormatError, dumps
-from . import clips
 from .one_send import only_one, stop_asked
-from .publication import CACHE_DIR, DIST, EMPTY, Builder
+from .publication import DIST, EMPTY, Builder
 
 TIMEOUT_S = 60
-STOP_CHECK_S = 1.0               # pendant un dépôt
 STOP_LIMIT_S = 10                # prévenu depuis plus longtemps (réseau muet) : on sort sans attendre
-ROOM_WAIT_S = 30                 # le temps que le VPS efface les copies qui ne servent plus
 WATCH_EVERY_S = 60
 RETRY_S = 15 * 60                # rien de neuf sur le PC (les étoiles posées à distance sont reprises), ou envoi refusé
 
@@ -85,45 +82,12 @@ class Site:
     def put_file(self, sha: str, data: bytes) -> None:
         self._send("PUT", f"/sync/files/{sha}", data, "application/octet-stream")
 
-    @staticmethod
-    def upload(url: str, source: Path, check: Callable[[], None] = lambda: None) -> int:
-        """Dépose une copie dans le stockage, à l'adresse signée par le VPS. Rend sa taille."""
-        size = source.stat().st_size
-        with _Checked(source, check) as f:
-            request = urllib.request.Request(url, data=f, method="PUT", headers={"Content-Type": "video/mp4", "Content-Length": str(size)})
-            try:
-                with urllib.request.urlopen(request, timeout=TIMEOUT_S):
-                    return size
-            except urllib.error.HTTPError as e:
-                raise SyncError(f"stockage en ligne : dépôt refusé ({e.code})") from e
-            except OSError as e:
-                raise SyncError(f"stockage en ligne injoignable : {getattr(e, 'reason', e)}") from e
-
-
-class _Checked:
-    """Un fichier en cours de dépôt, lu par petits morceaux : `check` peut l'arrêter en route."""
-
-    def __init__(self, path: Path, check: Callable[[], None]):
-        self._file, self._check, self._last = path.open("rb"), check, time.monotonic()
-
-    def read(self, size: int = -1) -> bytes:
-        if time.monotonic() - self._last > STOP_CHECK_S:
-            self._check()
-            self._last = time.monotonic()
-        return self._file.read(size)
-
-    def __enter__(self) -> _Checked:
-        return self
-
-    def __exit__(self, *_) -> None:
-        self._file.close()
-
 
 # ---------------------------------------------------------------- un envoi
 def run(root: Path, site: Site, tools: Outils, *, dist: Path = DIST, stop: Callable[[], bool] = lambda: False,
         say: Callable[[str], None] = print) -> dict:
-    """Un envoi complet. Les données d'abord, les copies ensuite : la page est à jour en quelques secondes,
-    même quand il y a des dizaines de vidéos à préparer. Rend ce qui est parti."""
+    """Un envoi complet. Arrêté en route, il ne change rien à ce que montre la page, et le suivant repart de ce qui
+    est déjà calculé et déjà reçu. Rend ce qui est parti."""
     def check() -> None:
         if stop():
             raise Stopped
@@ -135,75 +99,13 @@ def run(root: Path, site: Site, tools: Outils, *, dist: Path = DIST, stop: Calla
         site.post("/sync/stars", {"last": waiting["stars_last"]})
     check()
     builder = Builder(root, tools, dist, say, check).build()
-    check()
-    wanted = builder.wanted(waiting["max_bytes"])
-    plan = site.post("/sync/plan", {"publication": builder.document({m["id"]: path for path, m in wanted})})
-    to_upload = {c["path"]: c["url"] for c in plan["clips"]}
-    online = {m["id"]: path for path, m in wanted if path not in to_upload} if waiting["max_bytes"] is not None else {}
-    sent = {"files": _publish(site, builder, online, waiting["stars_last"], check), "clips": 0, "stars": taken}
-
-    failed, used = 0, plan["used_bytes"]
-    try:
-        for path, m in wanted:
-            if path not in to_upload:
-                continue
-            check()
-            if used + clips.max_bytes(m) > waiting["max_bytes"]:
-                used = _make_room(site, builder, online, waiting, waiting["max_bytes"] - clips.max_bytes(m), check)
-                if used is None:
-                    say("Stockage en ligne plein le temps d'effacer les anciennes copies : la suite partira plus tard.")
-                    break
-            try:
-                size = _send_clip(site, tools, root, m, to_upload[path], check)
-            except RuntimeError as e:           # une vidéo abîmée n'empêche pas les autres
-                say(f"{m['id']} : copie impossible ({str(e)[-300:]})")
-                failed += 1
-                continue
-            site.post("/sync/clip", {"path": path, "bytes": size})
-            online[m["id"]] = path
-            used += size
-            sent["clips"] += 1
-    finally:
-        if sent["clips"]:                       # arrêté en route : ce qui est en ligne se montre déjà
-            _publish(site, builder, online, waiting["stars_last"], lambda: None)
-    if failed:
-        say(f"{failed} moment(s) pas en ligne : leur copie n'a pas pu se faire.")
-    return sent
-
-
-def _publish(site: Site, builder: Builder, online: dict[str, str], stars_last: int, check: Callable[[], None]) -> int:
-    doc = builder.document(online)
+    doc = builder.document()
     missing = site.post("/sync/plan", {"publication": doc})["files"]
     for sha in missing:
         check()
         site.put_file(sha, builder.contents[sha])
-    site.post("/sync/publish", {"publication": doc, "stars_last": stars_last})
-    return len(missing)
-
-
-def _make_room(site: Site, builder: Builder, online: dict[str, str], waiting: dict, limit: int,
-               check: Callable[[], None]) -> int | None:
-    """Fait effacer les copies qui ne servent plus, jusqu'à ce qu'il n'y ait pas plus de `limit` octets en ligne. Rend
-    ce qui y reste, None si c'est encore trop."""
-    for _ in range(2):                          # la publication d'avant garde ses copies : deux fois, c'est la même
-        _publish(site, builder, online, waiting["stars_last"], check)
-    end = time.monotonic() + ROOM_WAIT_S
-    while (used := site.post("/sync/plan", {"publication": EMPTY})["used_bytes"]) > limit:
-        if time.monotonic() > end:
-            return None
-        check()
-        time.sleep(1)
-    return used
-
-
-def _send_clip(site: Site, tools: Outils, root: Path, moment: dict, url: str, check: Callable[[], None]) -> int:
-    video, target = moment["video"], root / CACHE_DIR / "clip.tmp"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        clips.encode(tools, root / video["path"], video["start_s"], video["end_s"], target, check)
-        return site.upload(url, target, check)
-    finally:
-        target.unlink(missing_ok=True)
+    site.post("/sync/publish", {"publication": doc, "stars_last": waiting["stars_last"]})
+    return {"files": len(missing), "stars": taken}
 
 
 # ---------------------------------------------------------------- quand
@@ -287,7 +189,7 @@ def link(address: str) -> int:
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(description="Envoyer les données et Mes moments vers la page web privée.")
+    p = argparse.ArgumentParser(description="Envoyer les données vers la page web privée.")
     p.add_argument("--regler", metavar="ADRESSE", help="relier ce PC à la page à cette adresse")
     p.add_argument("--lot", action="store_true", help="appelé par l'analyse de nuit : son verrou est normal")
     a = p.parse_args(argv)
@@ -306,14 +208,14 @@ def main(argv=None) -> int:
                 return 3
             from ..common import lower_priority
             lower_priority()
-            sent = run(root, site, trouver_outils(None, "auto", False), stop=must_stop, say=say)
+            sent = run(root, site, trouver_outils(None, "x264", False), stop=must_stop, say=say)
     except Stopped:
         say("Arrêté en route (iRacing s'ouvre, ou l'appli a besoin des fichiers) : la suite partira plus tard.")
         return 3
     except (SyncError, FormatError, ErreurConfig, OSError, SystemExit) as e:      # SystemExit : ffmpeg introuvable
         say(f"Envoi impossible : {e}")
         return 1
-    say(f"Page à jour : {sent['files']} fichier(s), {sent['clips']} vidéo(s), {sent['stars']} étoile(s) reprise(s).")
+    say(f"Page à jour : {sent['files']} fichier(s), {sent['stars']} étoile(s) reprise(s).")
     return 0
 
 

@@ -1,5 +1,5 @@
 // À la place de l'image quand la vidéo est sur le PC fixe et qu'il dort : un bouton l'allume, l'anneau autour dit où
-// il en est. Le reste du lecteur (carte, classement, mes moments) marche sans lui.
+// il en est. Le reste (carte, classement, images de mes moments) marche sans lui.
 import { useState } from 'react';
 import { canWake, type PcStatus } from '@/lib/pc';
 import { Icon } from '../Icon';
