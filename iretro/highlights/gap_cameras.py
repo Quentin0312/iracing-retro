@@ -132,7 +132,8 @@ def race_camera_plan(clips: list[dict], cams: GapCameras, start: float, end: flo
     """Plan de caméras de toute la course, pour la prise unique (décision du 20/12/2026) : la course
     entière est filmée une fois, et les moments y sont découpés. Hors des clips, la caméra selon
     l'écart (GapCameras) ; dans chaque clip, exactement son plan (Chase quand je perds le contrôle
-    seul, Chase reculée sur un contact ou quand une voiture est collée), pour qu'un moment découpé soit
+    seul, Chase reculée sur un contact ou quand une voiture est collée, vue d'hélicoptère sur un choc
+    en chaîne), pour qu'un moment découpé soit
     filmé comme son clip l'aurait été.
     Un plan hors clip plus court que cam_min_shot_s est fondu dans son voisin."""
     windows = sorted((c["start_s"], c["end_s"], c["camera_plan"]) for c in clips if c.get("camera_plan"))

@@ -17,4 +17,8 @@ class Settings(DetectionSettings):
     cam_side_s: float = 0.1          # voiture devant à moins de 0,1 s : côte à côte, Chase reculée
     cam_lead_s: float = 1.0          # on passe sur la caméra plus large 1 s avant, pour voir arriver
     cam_min_shot_s: float = 3.0      # plan le plus court : une coupe trop rapide rend mal
-    contact_hold_s: float = 3.0      # contact : Chase reculée jusqu'à 3 s après, même si une faute mieux notée suit
+    contact_hold_s: float = 3.0      # contact : sa caméra jusqu'à 3 s après, même si une faute mieux notée suit
+    # Choc en chaîne (vue d'hélicoptère) : une troisième voiture à moins de 5 m derrière celle qui me touche.
+    # Une longueur, plus ce qui bouge entre deux relevés de la trace (0,27 s).
+    chain_push_m: float = 5.0
+    chain_lead_s: float = 3.0        # filmé dès 3 s avant cette poussée, pour voir les voitures arriver

@@ -25,3 +25,11 @@ def test_jamais_de_camera_tv_ni_lointaine():
         assert cameras.is_forbidden(n)
     for n in ["Chase", "Far Chase", "Rear Chase", "Gyro", "Cockpit", "LF Susp"]:
         assert not cameras.is_forbidden(n)
+
+
+def test_chopper_seulement_pour_un_choc_en_chaine():
+    groups = [{"num": i, "name": n} for i, n in enumerate(["Chase", "Far Chase", "Chopper", "Blimp"], 1)]
+    assert cameras.camera_group("above", groups) == "Chopper"
+    assert cameras.camera_group("above", groups[:2]) == "Far Chase"   # pas de Chopper dans ce replay
+    assert not cameras.is_forbidden("Chopper", "above")
+    assert cameras.is_forbidden("Chopper", "chase") and cameras.is_forbidden("Blimp", "above")

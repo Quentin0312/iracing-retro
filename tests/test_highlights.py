@@ -299,8 +299,10 @@ def test_fichier_et_ligne_de_commande(tmp_path, capsys):
 
 
 def test_deux_cameras_stables():
-    """Décision du 20/12/2026 : Chase et Chase reculée (Far Chase). Pas de caméra lointaine."""
-    groupes = {g for gs in cameras.CAMERA_GROUPS.values() for g in gs}
+    """Décision du 20/12/2026 : Chase et Chase reculée (Far Chase). Pas de caméra lointaine, sauf la
+    Chopper d'un choc en chaîne (25/12)."""
+    groupes = {g for role, gs in cameras.CAMERA_GROUPS.items() for g in gs if role != "above"}
+    assert [s for s, r in highlights.CAMERA_BY_SITUATION.items() if r == "above"] == ["chain_contact"]
     assert groupes == {"Chase", "Far Chase"}
     roles = set(highlights.CAMERA_BY_SITUATION.values())
     assert roles <= set(cameras.CAMERA_GROUPS) | {highlights.AUTO_ROLE}
@@ -341,6 +343,30 @@ def test_choc_subi_en_chase_reculee():
     passed = _event("overtaken", 547.9, 555.9, 559.9, 50, tags=["during_my_incident"])
     assert {role_at(_scene(contact, passed), t) for t in (548, 550, 556)} == {"chase_back"}
     assert role_at(_scene({**spin, "start_s": 550.0}, passed), 548) == "chase"   # seul : la Chase
+
+
+def _chain(third: float, opponent: int = 2):
+    """Percuté par la voiture 2, 0,1 s derrière moi ; la voiture 3 à `third` s derrière moi à partir de 551 s."""
+    cars = [Car("Léo Leader", "1", [(S, 0.0), (1000, 0.0)]), Car("Moi", "42", [(S, 20.0), (1000, 20.0)]),
+            Car("Rémi Gros", "3", [(S, 20.1), (1000, 20.1)]),
+            Car("Inès Faure", "66", [(S, 23.0), (545, 23.0), (551, 20.0 + third), (1000, 20.0 + third)])]
+    t = tr.from_rows(*simulate.generate(simulate.Scenario(cars=cars, player=1, start_s=S)))
+    contact = {**_event("incident", 550.4, 556.4, 568.0, 85, tags=["probable_contact"]), "id": "e01", "lap": 3,
+               "opponent": {"car_idx": opponent}, "details": {}, "key_windows": [], "children": []}
+    return highlights.detect(t, events={"events": [contact], "pit_stops": []})
+
+
+def test_choc_en_chaine_vu_d_helicoptere():
+    """Course du 24/12 : la voiture qui me percute est elle-même poussée. La Chopper, et seulement là."""
+    d = _chain(0.18)
+    m, plan = d["moments"][0], d["race_camera_plan"]
+    assert m["camera"]["group"] == "Chopper" and m["start_s"] < 549     # on voit les voitures arriver
+    chopper = [p for p in plan if p["group"] == "Chopper"]
+    assert [(p["from_s"], p["to_s"]) for p in chopper] == [(m["start_s"], m["end_s"])]
+    # troisième voiture trop loin, ou choc avec une voiture devant : la Chase reculée
+    for d in (_chain(0.6), _chain(0.18, opponent=0), _chain(-0.2)):
+        assert {p["role"] for p in d["race_camera_plan"]} <= {"chase", "chase_back"}
+        assert d["moments"][0]["camera"]["role"] == "chase_back" and d["moments"][0]["start_s"] == 550.4
 
 
 def test_incident_note_par_iracing_seul_suit_l_ecart():

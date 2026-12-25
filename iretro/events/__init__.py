@@ -24,10 +24,10 @@ from __future__ import annotations
 
 from .detection import Detection, detect_events
 from .event import Event
-from .neighbours import gap_s, neighbour_gaps, physical_gap_s
+from .neighbours import apart_m, gap_s, neighbour_gaps, physical_gap_s
 from .output import build, compute, document, for_moments, is_up_to_date
 from .race import Race, find_race, lap_of
 from .settings import Settings
 
-__all__ = ["Detection", "Event", "Race", "Settings", "build", "compute", "detect_events", "document", "find_race", "for_moments", "gap_s",
+__all__ = ["Detection", "Event", "Race", "Settings", "apart_m", "build", "compute", "detect_events", "document", "find_race", "for_moments", "gap_s",
            "is_up_to_date", "lap_of", "neighbour_gaps", "physical_gap_s"]

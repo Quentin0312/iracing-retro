@@ -37,7 +37,7 @@ Dernier tour : +15 et l'étiquette `dernier_tour` pour une bataille, un dépasse
 
 `moments.json` : format décrit dans [format-moments.md](format-moments.md) (moments, clips, plan de caméras, overlay, arrêts aux stands).
 
-Tous les temps sont en `SessionTime` de la session de course : c'est la valeur qu'attend `replay_search_session_time(session_num, ms)`. La caméra vise toujours ma voiture (`cam_switch_num(car_number, group_num, 0)`). Aucune caméra TV ni vue lointaine (TV, Blimp, Chopper, Scenic, Pit Lane), même en secours, décision du 19/12/2026. Cette règle, les rôles de caméra et leurs groupes iRacing vivent dans `iretro/cameras.py` (`is_forbidden`, `CAMERA_GROUPS`, `camera_group`), lu par la détection comme par la capture.
+Tous les temps sont en `SessionTime` de la session de course : c'est la valeur qu'attend `replay_search_session_time(session_num, ms)`. La caméra vise toujours ma voiture (`cam_switch_num(car_number, group_num, 0)`). Aucune caméra TV ni vue lointaine (TV, Blimp, Chopper, Scenic, Pit Lane), même en secours, décision du 19/12/2026 ; seule exception, la Chopper sur un choc en chaîne (25/12/2026, plus bas). Cette règle, les rôles de caméra et leurs groupes iRacing vivent dans `iretro/cameras.py` (`is_forbidden`, `CAMERA_GROUPS`, `camera_group`), lu par la détection comme par la capture.
 
 Caméra selon l'écart réel avec mes voisins, choisie par Quentin le 20/12/2026 après la vidéo d'Oulton Park 5 (`GapCameras` dans `highlights/`, seuils dans `Settings`). Deux caméras stables d'iRacing qui suivent ma voiture :
 
@@ -46,10 +46,13 @@ Caméra selon l'écart réel avec mes voisins, choisie par Quentin le 20/12/2026
 | Une voiture à moins de 0,5 s derrière moi (gardée jusqu'à 0,7 s), ou côte à côte (moins de 0,1 s devant) : défense, dépassement fait ou subi | **Chase reculée** (`chase_back`, Far Chase) |
 | Tout le reste : attaque devant, personne derrière, voiture trop loin pour être vue | **Chase** (`chase`) |
 | Contact avec une autre voiture, et dépassé pendant ce contact | **Chase reculée**, avant, pendant et après le choc |
+| Choc en chaîne : une voiture en pousse une autre contre la mienne | **Vue d'hélicoptère** (`above`, Chopper), et nulle part ailleurs |
 | Perte de contrôle seul, sortie de piste, erreur, incident évité, dépassé pendant une faute sans contact | **Chase**, toujours |
 | Incident noté par iRacing sans que je ralentisse (souvent un contact léger) | Selon l'écart |
 
 Contact (décision de Quentin du 25/12/2026) : dans la course du 24/12, la vidéo passait en Chase 1,3 s avant qu'on le percute par l'arrière, et l'on ne voyait pas qui poussait qui. La Chase reculée tient donc du début du moment (6 s avant que je perde ma vitesse) jusqu'à 3 s après cet instant au moins (`contact_hold_s`), même si une faute mieux notée suit de près ; ensuite, la règle du moment le mieux noté reprend.
+
+Choc en chaîne (décision de Quentin du 25/12/2026, après trois essais filmés sur l'accident du 24/12) : en Chase reculée, on voit la voiture qui me percute, mais pas celle qui la pousse ; en Rear Chase, la première cache la seconde ; en Chopper, on voit les trois du début à la fin, ma voiture restant petite. Un contact est en chaîne quand une troisième voiture arrive à moins de 5 m (`chain_push_m`) derrière celle qui me touche, elle-même derrière moi, entre le début du moment et l'instant où je perds ma vitesse (`highlights/chain.py`). La trace ne dit pas si deux voitures sont l'une derrière l'autre ou côte à côte : une troisième voiture à côté de celle qui me touche compte donc aussi. Le moment commence au plus tard 3 s avant la poussée (`chain_lead_s`). Sans groupe Chopper dans le replay : Chase reculée. Sur les 15 courses gardées, seul l'accident du 24/12 est concerné.
 
 On passe sur la Chase reculée 1 s avant que la voiture arrive. Aucun plan ne dure moins de 3 s : une Chase reculée trop brève est allongée, un autre plan trop court est fondu dans le précédent.
 
