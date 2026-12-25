@@ -290,7 +290,12 @@ export function Catalogue() {
             1x
           </Fact>
         </Facts>
-        <Weather weather={{ air_c: 18.6, track_c: 20.1, wind_kmh: 18, wind_from_deg: 303.7, rain_pct: 12 }} />
+        <Weather weather={{ air_c: 18.6, track_c: 20.1, wind_kmh: 18, wind_from_deg: 303.7, rain_pct: 12, sky: 'mostly_cloudy' }} />
+        <Inline>
+          {(['clear', 'partly_cloudy', 'mostly_cloudy', 'overcast'] as const).map((sky) => (
+            <Weather key={sky} weather={{ air_c: null, track_c: null, wind_kmh: null, wind_from_deg: null, rain_pct: null, sky }} />
+          ))}
+        </Inline>
         <VideoPlayer
           label="Vidéo de la course"
           segments={raceVideo}

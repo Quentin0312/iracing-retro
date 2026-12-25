@@ -291,6 +291,10 @@ export interface RaceViewDoc {
      */
     wind_from_deg: number | null;
     rain_pct: number | null;
+    /**
+     * ciel qu'il a fait le plus longtemps pendant la course (absent avant 3.6)
+     */
+    sky?: 'clear' | 'partly_cloudy' | 'mostly_cloudy' | 'overcast' | null;
   };
   winner: null | {
     car_idx: number;

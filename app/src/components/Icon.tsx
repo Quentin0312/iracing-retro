@@ -1,7 +1,7 @@
 // Icônes en SVG dessinées au trait : jamais d'emoji ni de caractère spécial (rendu variable selon l'écran).
 import type { ReactElement } from 'react';
 
-export type IconName = 'menu' | 'chevron-down' | 'home' | 'list' | 'calendar' | 'trend' | 'clock' | 'info' | 'play' | 'pause' | 'arrow-right' | 'arrow-left' | 'fullscreen' | 'close' | 'moments' | 'star' | 'star-filled' | 'flag' | 'climb' | 'side-by-side' | 'laps' | 'corner' | 'car' | 'battle' | 'driver' | 'previous' | 'next' | 'volume' | 'muted' | 'wind' | 'track' | 'air' | 'rain' | 'layers' | 'distance' | 'download' | 'warning' | 'share' | 'check';
+export type IconName = 'menu' | 'chevron-down' | 'home' | 'list' | 'calendar' | 'trend' | 'clock' | 'info' | 'play' | 'pause' | 'arrow-right' | 'arrow-left' | 'fullscreen' | 'close' | 'moments' | 'star' | 'star-filled' | 'flag' | 'climb' | 'side-by-side' | 'laps' | 'corner' | 'car' | 'battle' | 'driver' | 'previous' | 'next' | 'volume' | 'muted' | 'wind' | 'track' | 'air' | 'rain' | 'sky-clear' | 'sky-partly-cloudy' | 'sky-mostly-cloudy' | 'sky-overcast' | 'layers' | 'distance' | 'download' | 'warning' | 'share' | 'check';
 
 const paths: Record<IconName, ReactElement> = {
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
@@ -39,6 +39,32 @@ const paths: Record<IconName, ReactElement> = {
   track: <path d="M3 21 8 3h8l5 18zM12 6.5v2M12 11.5v3M12 17.5v2" />,
   air: <path d="M10 13.5V5a2 2 0 0 1 4 0v8.5a4.5 4.5 0 1 1-4 0zM12 11v6" />,
   rain: <path d="M12 3s-6 7-6 11.5a6 6 0 0 0 12 0C18 10 12 3 12 3z" />,
+  // Le ciel : plus il est couvert, plus le nuage cache le soleil.
+  'sky-clear': (
+    <g stroke="var(--color-sun)">
+      <circle cx={12} cy={12} r={4.2} fill="var(--color-sun)" />
+      <path d="M12 2.5v2.3M12 19.2v2.3M2.5 12h2.3M19.2 12h2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" />
+    </g>
+  ),
+  'sky-partly-cloudy': (
+    <>
+      <g stroke="var(--color-sun)">
+        <path d="M6.9 13.1A4.3 4.3 0 1 1 13.7 9.3A5.8 5.8 0 0 0 9.2 12.2A4.8 4.8 0 0 0 6.9 13.1z" fill="var(--color-sun)" />
+        <path d="M9.5 1.8v2M1.8 9.5h2M4 4l1.5 1.5M15 4l-1.5 1.5M4 15l1.2-1.2" />
+      </g>
+      <path d="M11 20.5a3.3 3.3 0 0 1-.3-6.6 4.3 4.3 0 0 1 8.2 1 2.9 2.9 0 0 1-.4 5.6z" />
+    </>
+  ),
+  'sky-mostly-cloudy': (
+    <>
+      <g stroke="var(--color-sun)">
+        <path d="M14.6 6.2a3.2 3.2 0 0 1 5 3.9A8 8 0 0 0 14.6 6.2z" fill="var(--color-sun)" />
+        <path d="M17 1.3v.9M21.4 3.8l-.7.6M23 8.4h-.9" />
+      </g>
+      <path d="M6.5 20a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.4 1.4A3.9 3.9 0 0 1 17 20z" />
+    </>
+  ),
+  'sky-overcast': <path d="M6.5 19a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.4 1.4A3.9 3.9 0 0 1 17 19z" fill="currentColor" />,
   download: <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />,
   share: <path d="M12 15.5V3.5M7 8l5-5 5 5M7.5 11.5H5v9h14v-9h-2.5" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
