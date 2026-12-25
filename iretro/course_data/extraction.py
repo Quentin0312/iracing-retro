@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .. import circuit as circuit_mod
 from .. import compat, iracing_laps
-from ..formats import (CIRCUIT, CLIP_CAPTURES, COURSE, FULL_RACE, IRACING_LAPS, MOMENTS, POSITIONS, REPLAY_ARCHIVE, TRACE,
+from ..formats import (CIRCUIT, CLIP_CAPTURES, COURSE, FULL_RACE, INDEX, IRACING_LAPS, MOMENTS, POSITIONS, REPLAY_ARCHIVE, TRACE,
                        clip_captures)
 from ..trace import Trace, from_rows, race_rows, read_raw
 from ..version import code_version
@@ -122,22 +122,42 @@ def result_doc(mine: dict, cars: list[dict], race_laps) -> dict:
     }
 
 
-def circuit_doc(trace: Trace, rows: list[dict], session: dict, my_laps: list[dict]) -> dict | None:
-    """Tracé du circuit reconstitué depuis mes tours propres, None sans le cap de la voiture : le replay ne
-    donne que celui de la voiture qui l'a enregistré, pas celui d'un autre pilote (`iretro.spectator`)."""
+def circuit_doc(trace: Trace, rows: list[dict], session: dict, my_laps: list[dict], clean: bool = True) -> dict | None:
+    """Tracé du circuit reconstitué depuis mes tours propres, ou (`clean=False`) depuis celui de mes autres tours
+    qui se referme le mieux. None sans le cap de la voiture : le replay ne donne que celui de la voiture qui l'a
+    enregistré, pas celui d'un autre pilote (`iretro.spectator`)."""
     if compat.to_int(compat.get(session, "DriverInfo", "DriverCarIdx")) not in (None, trace.player):
         return None
     heading = [compat.to_float(r.get("YawNorth")) for r in rows]
     if not any(h is not None for h in heading):
         return None
     me = trace.player
-    clean = [(lap["n"], lap["debut_s"], lap["fin_s"]) for lap in my_laps if lap["propre"]]
-    circ = circuit_mod.reconstruct(trace.t, trace.dist[me], heading, clean,
-                                   circuit_mod.track_length_m(session.get("WeekendInfo")),
-                                   [r.get("CamCarIdx") for r in rows] if "CamCarIdx" in rows[0] else None, me)
+    length_m = circuit_mod.track_length_m(session.get("WeekendInfo"))
+    followed = [r.get("CamCarIdx") for r in rows] if "CamCarIdx" in rows[0] else None
+
+    def drawn(laps: list[dict]) -> dict | None:
+        return circuit_mod.reconstruct(trace.t, trace.dist[me], heading,
+                                       [(lap["n"], lap["debut_s"], lap["fin_s"]) for lap in laps], length_m, followed, me)
+
+    if clean:
+        circ = drawn([lap for lap in my_laps if lap["propre"]])
+    else:
+        found = [c for c in (drawn([lap]) for lap in my_laps if not lap["propre"]) if c
+                 and c["fermeture_moyenne_m"] <= circuit_mod.MAX_CLOSURE * length_m]
+        circ = min(found, key=lambda c: c["fermeture_moyenne_m"], default=None)
     if circ:
         circ["iracing"] = trace.iracing
     return circ
+
+
+def known_circuit(folder: Path, circuit_id) -> dict | None:
+    """Tracé déjà fait par une autre de mes courses sur ce circuit (même id : même configuration), celui qui
+    vient du plus de tours."""
+    index = INDEX.read(folder.parent) if circuit_id is not None else None
+    same = [e["id"] for e in (index or {}).get("courses") or [] if e.get("id") != folder.name
+            and str(compat.get(e, "cles", "combo") or "").startswith(f"{circuit_id}-")]
+    found = [c for c in (CIRCUIT.read(folder.parent / name) for name in same) if c and c.get("points")]
+    return max(found, key=lambda c: c.get("tours_utilises") or 0, default=None)
 
 
 def race_date(replay: dict | None, trace_path: Path, root: Path, subsession_id=None) -> str:
@@ -199,9 +219,11 @@ def build(folder: Path) -> tuple[dict, dict, dict | None]:
     full_race = FULL_RACE.read(folder)
     replay = REPLAY_ARCHIVE.read(folder)
 
-    circ = circuit_doc(trace, rows, session, mine["tours"])
     pos = positions_doc(trace, rows, header)
     meta = metadata(session, me, rows)
+    # sans tour propre : le tracé d'une autre course ici, plus sûr qu'un tour avec une sortie de piste
+    circ = (circuit_doc(trace, rows, session, mine["tours"]) or known_circuit(folder, meta["circuit"]["id"])
+            or circuit_doc(trace, rows, session, mine["tours"], clean=False))
     rel = lambda name: relative(folder / name, root)  # noqa: E731
 
     course = {
