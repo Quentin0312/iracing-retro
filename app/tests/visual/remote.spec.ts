@@ -64,8 +64,10 @@ const RACE = `course/${encodeURIComponent(RACE_ID)}`;
 const gate = (page: Page, name: string) => page.locator('[data-video-player]').getByRole('button', { name, exact: true });
 const video = (page: Page) => page.getByLabel('Vidéo de la course');
 const current = (page: Page) => page.locator('article[data-offset="0"]');
-const freeze = (page: Page) =>
-  current(page).locator('video').evaluate(
+const freeze = async (page: Page) => {
+  // la suivante montre le début de sa vidéo, plus l'image qui l'attendait
+  await page.waitForFunction(() => [...document.querySelectorAll('video')].every((v) => v.readyState >= 2 && !v.seeking));
+  await current(page).locator('video').evaluate(
     (v: HTMLVideoElement) =>
       new Promise<void>((done) => {
         v.pause();
@@ -73,6 +75,7 @@ const freeze = (page: Page) =>
         v.currentTime = 8;
       }),
   );
+};
 
 test('le mot de passe se tape une fois, un mauvais est refusé', async ({ page }) => {
   await openRemote(page, 'courses', { signedIn: false });
@@ -212,6 +215,13 @@ test.describe('téléphone', () => {
     // la même en boucle depuis longtemps, sans un geste : elle s'arrête, le PC a le droit de s'éteindre
     await page.clock.fastForward(31 * 60_000);
     await expect(current(page).locator('video')).toHaveJSProperty('paused', true);
+    const told = remote.posted.length;
+    await page.clock.runFor(3 * 60_000);
+    expect(remote.posted).toHaveLength(told);
+    // un appui la relance, et le PC reste allumé
+    await current(page).locator('video').tap();
+    await expect(current(page).locator('video')).toHaveJSProperty('paused', false);
+    await expect.poll(() => remote.posted.length).toBeGreaterThan(told);
   });
 
   test('Mes moments seulement, tenu en hauteur : celui qui joue, les suivants dessous', async ({ page }) => {

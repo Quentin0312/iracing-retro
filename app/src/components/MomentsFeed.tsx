@@ -257,19 +257,30 @@ function SlideVideo({ item, active, onPc, sound, onControls, onRefused }: Pick<S
   const { from, to, src } = item.clip;
   const segments = useMemo(() => [{ src, videoStart: 0, from, to }], [src, from, to]);
   const { videoRef, videoProps, playing, failed, position, duration, controls } = usePlayback({ segments, sound, autoPlay: active, loop: true, pauseWhenHidden: true, onSoundRefused: onRefused });
+  // La boucle ne finit jamais seule : sans un geste pendant une demi-heure, elle s'arrête, et le PC peut s'éteindre.
+  const [gestures, setGestures] = useState(0);
+  const [idle, setIdle] = useState(false);
+  useKeepPcOn(onPc && active && !idle, playing);
+  useEffect(() => {
+    if (!onPc || !active) return undefined;
+    const timer = window.setTimeout(() => {
+      setIdle(true);
+      videoRef.current?.pause();
+    }, IDLE_MS);
+    return () => {
+      window.clearTimeout(timer);
+      setIdle(false);
+    };
+  }, [onPc, active, gestures, videoRef]);
+  const toggle = () => {
+    setGestures((n) => n + 1);
+    controls.toggle();
+  };
   useEffect(() => {
     if (!active) return undefined;
-    onControls(controls);
+    onControls({ ...controls, toggle });
     return () => onControls(null);
   });
-
-  // La boucle ne finit jamais seule : sans un geste, elle s'arrête, et le PC peut s'éteindre.
-  useKeepPcOn(onPc && active, playing);
-  useEffect(() => {
-    if (!onPc || !active || !playing) return undefined;
-    const idle = window.setTimeout(controls.toggle, IDLE_MS);
-    return () => window.clearTimeout(idle);
-  }, [onPc, active, playing, controls]);
 
   return (
     <>
@@ -280,7 +291,7 @@ function SlideVideo({ item, active, onPc, sound, onControls, onRefused }: Pick<S
         preload={onPc && !active ? 'metadata' : 'auto'}
         playsInline
         aria-label={item.sentence}
-        onClick={active ? controls.toggle : undefined}
+        onClick={active ? toggle : undefined}
       />
       {active && (
         <>
