@@ -89,6 +89,22 @@ def test_abandon_devant_sa_place_se_gagne_en_le_depassant():
     assert standing.position(1, trace.index_at(155)) is None
 
 
+def test_partir_des_stands_places_apres_la_ligne():
+    """Red Bull Ring, course 4 : deux voitures dans leur stand, juste après la ligne, comptaient devant le
+    peloton lancé, avec un écart de 197 s, jusqu'à ce qu'il passe à leur hauteur."""
+    t = [0.0, 1.0, 2.0, 3.0]
+    dist = {0: [-0.02, 0.0, 0.05, 0.1], 1: [-0.01, 0.01, 0.06, 0.11], 2: [0.03, 0.03, 0.03, 0.04]}
+    pit = {0: [0] * 4, 1: [0] * 4, 2: [1, 1, 1, 0]}
+    waiting = tr.waiting_in_pits(t, dist, pit, 0.5)
+    assert waiting == {2: 3.0}
+    s = Standing(t, dist, {}, waiting)
+    assert [s.position(0, k) for k in range(4)] == [2] * 4
+    assert [s.position(2, k) for k in range(4)] == [3] * 4
+    assert s.neighbours(0, 0) == (1, None) and s.neighbours(2, 0) == (None, None)
+    assert s.neighbours(0, 3) == (1, 2)      # sortie des stands derrière moi : voisine normale
+    assert tr.waiting_in_pits(t, dist, {2: [1] * 4}, 0.5) == {2: float("inf")}
+
+
 def test_arrivee_serree_ordre_de_passage_sur_la_ligne(tmp_path):
     # moins d'un échantillon d'écart avec le vainqueur, dans les deux sens
     for me, place in ((0, 1), (1, 2)):
