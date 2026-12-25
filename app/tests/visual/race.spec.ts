@@ -118,6 +118,27 @@ async function openPassage(page: Page): Promise<void> {
   await page.reload();
 }
 
+test('dans chaque virage, les mots au-dessus de nos gestes ne se touchent pas', async ({ page }) => {
+  await openRace(page);
+  const corners = page.getByRole('button', { name: /s par tour face à Mark Dawson3$/ });
+  await expect(corners).toHaveCount(7);
+  for (const corner of await corners.all()) {
+    await corner.dispatchEvent('click');
+    // Le mot lui-même, sans la marge de son cadre.
+    const words = await page.getByText(/^(Freinage|Trail|Reprise|Point lent|Sortie)$/).evaluateAll((all) =>
+      all.map((word) => {
+        const text = document.createRange();
+        text.selectNodeContents(word);
+        const { left, right } = text.getBoundingClientRect();
+        return { word: word.textContent, left, right };
+      }),
+    );
+    expect(words.length).toBeGreaterThan(1);
+    words.sort((a, b) => a.left - b.left);
+    words.slice(1).forEach((word, i) => expect(word.left, `${words[i]?.word} puis ${word.word}`).toBeGreaterThan((words[i]?.right ?? Infinity) + 3));
+  }
+});
+
 test('mon passage en vidéo correspond à sa capture de référence', async ({ page }) => {
   await openPassage(page);
   await page.getByRole('button', { name: 'Voir mon passage à Cascades' }).click();
