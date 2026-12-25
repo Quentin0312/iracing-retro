@@ -78,7 +78,7 @@ des variables et la présence de `hevc_nvenc`. La CI le fait à chaque PR (job �
 - **Journal** : après sa ligne prête, le serveur écrit ses messages dans
   `iRacingRetro\logs\serveur.log` (`--journal`, l'ancien passe en `serveur.1.log` au-delà de
   5 Mo).
-- **Arrêt** : à la fermeture de la fenêtre (`before-quit`). Si la fenêtre plante ou est tuée, le
+- **Arrêt** : quand l'appli se quitte (`before-quit`), pas à la fermeture de la fenêtre (section 5). Si la fenêtre plante ou est tuée, le
   serveur s'arrête de lui-même (`--parent` : sous Windows, il garde un handle sur le processus de la
   fenêtre et l'attend, ce qui empêche aussi Windows de redonner son numéro à un autre processus).
   S'il tombe pendant l'usage, la fenêtre le dit et se ferme. Une analyse lancée depuis l'appli
@@ -174,3 +174,33 @@ prochain chantier sur le lot.
 
 Choix de Quentin du 21/12 : la version installée et le bouton « Mettre à jour » sont à droite de la
 barre du haut de l'appli.
+
+## 5. Près de l'horloge, fenêtre fermée (`app/electron/background.ts`, `tray.ts`)
+
+Demande de Quentin du 19/12 : sous Windows, fermer la fenêtre ne quitte plus l'appli, qui reste près de l'horloge.
+
+- **Icône** (`icon.ts`, dessinée à la taille que Windows demande) : un anneau, le tour de piste, autour d'un
+  bouton lecture. Pendant une analyse, l'anneau se remplit en orange. Au survol : la course, l'étape et
+  l'avancement, avec les mots de la page Analyses. Clic : la fenêtre se rouvre où elle était. Clic droit :
+  Ouvrir, Analyser maintenant, Quitter. La même forme sert d'icône à l'appli (`npm run icon`).
+- **Notification** à la fin d'une analyse (prête, échec, ou aucune course traitée faute d'écran virtuel ou de place), sans son ; un clic ouvre la course, Mes courses ou
+  Analyses. Une analyse arrêtée à la demande n'en a pas.
+- **Rien pendant une course** : l'appli demande toutes les 10 s à son serveur si le simulateur est ouvert (liste
+  des processus de Windows, `iretro.iracing.running`). S'il l'est sans analyse en cours (une analyse qui attend la fin de la course ne compte pas) et que la fenêtre est
+  fermée, l'appli et son serveur se quittent d'eux-mêmes ; l'icône disparaît, et l'appli se relance à la main
+  après la course. Fenêtre laissée ouverte : on ne la ferme pas à la place de Quentin, mais l'appli ne demande
+  plus qu'une fois par minute, ne cherche aucune mise à jour et n'affiche aucune notification.
+- Rien ne démarre à l'ouverture de session. Une fenêtre fermée est détruite, pas cachée : seuls restent le processus
+  principal d'Electron et le serveur.
+- **Limite connue** : l'analyse de chaque nuit est lancée par Windows, pas par l'appli. Si l'appli est quittée à ce
+  moment-là, ni icône ni notification ; le résultat est dans Analyses.
+
+- **Essai** à chaque PR, sur l'appli construite sous Windows (`app/scripts/try-tray.mjs`) : fermer, être prévenu,
+  rouvrir, et se quitter quand un faux simulateur démarre.
+
+## 6. Ce qui manque sur le PC (`app/electron/pcCheck.ts`, `iretro/pc_view.py`)
+
+Au lancement, la fenêtre demande `GET /api/pc-check`. S'il manque quelque chose qui n'a pas encore été montré (premier
+lancement, pilote perdu après une mise à jour de Windows), elle s'ouvre sur Réglages, où une carte « Ce qui manque »
+le liste avec de quoi y remédier. Ce qui a été montré est noté dans `%LOCALAPPDATA%\iRacingRetro\electron\pc.json`.
+Rien ne manque : rien ne s'affiche.

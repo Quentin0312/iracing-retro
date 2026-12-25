@@ -18,6 +18,8 @@ extraResources:
     to: runtime/code/app/dist
 win:
   target: nsis
+  # Dessinée par electron/icon.ts, comme l'icône près de l'horloge (`npm run icon`).
+  icon: electron/icon.png
   # Sans espace : le nom reste le même une fois déposé dans une release GitHub (latest.yml le cite).
   artifactName: iRacingRetro-Setup-${version}.${ext}
 nsis:

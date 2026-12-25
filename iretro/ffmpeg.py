@@ -58,7 +58,13 @@ class Outils:
                 "video": any(s.get("codec_type") == "video" for s in streams)}
 
     def options_video(self, qualite: str) -> list[str]:
-        """qualite : 'intermediaire' (quasi sans perte) ou 'final'."""
+        """qualite : 'intermediaire' (quasi sans perte), 'final', ou 'partage' (fichier à envoyer : au plus
+        16 Mbit/s, au-dessus de ce que YouTube conseille en 1080p à 60 i/s)."""
+        if qualite == "partage":
+            plafond = ["-maxrate", "16M", "-bufsize", "32M", "-pix_fmt", "yuv420p"]
+            if self.encodeur == "nvenc":
+                return ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "23", "-b:v", "0", *plafond]
+            return ["-c:v", "libx264", "-preset", "medium", "-crf", "20", *plafond]
         if self.encodeur == "nvenc":
             cq = "16" if qualite == "intermediaire" else "20"
             return ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", cq, "-b:v", "0", "-pix_fmt", "yuv420p"]
