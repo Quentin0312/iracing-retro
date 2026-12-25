@@ -2,7 +2,9 @@
 chaîne entière avec le vrai programme de l'ESP32 compilé pour cette machine."""
 import http.client
 import json
+import os
 import random
+import re
 import shutil
 import socket
 import subprocess
@@ -18,7 +20,8 @@ from urllib.parse import unquote, urlsplit
 import pytest
 
 from iretro import batch_state
-from iretro.config import ErreurConfig
+from iretro.config import ErreurConfig, user_file
+from iretro.planification import PlanificationError, current_user, register
 from iretro.remote_pc import agent as ag
 from iretro.remote_pc import boot, hub as hb, power
 
@@ -392,7 +395,7 @@ def test_sans_reglage_rien_ne_tourne(capsys):
 
 
 def test_tache_au_demarrage_sans_session():
-    root = ET.fromstring(boot.task_xml("PC\\A & B", executable="C:\\appli\\python.exe", workdir=Path("code")))
+    root = ET.fromstring(boot.task_xml("PC\\A & B", "S-1-5-21-1-2", executable="C:\\appli\\python.exe", workdir=Path("code")))
     ns = {"t": boot.TASK_NS}
     assert root.find("t:Triggers/t:BootTrigger", ns) is not None
     assert root.findtext(".//t:LogonType", namespaces=ns) == "S4U"
@@ -400,6 +403,68 @@ def test_tache_au_demarrage_sans_session():
     assert root.findtext(".//t:UserId", namespaces=ns) == "PC\\A & B"
     assert root.findtext(".//t:Arguments", namespaces=ns) == "-m iretro.remote_pc.agent"
     assert root.findtext(".//t:ExecutionTimeLimit", namespaces=ns) == "PT0S"
+    assert "(A;;FA;;;S-1-5-21-1-2)" in root.findtext(".//t:SecurityDescriptor", namespaces=ns)
+
+
+def test_identifiant_du_compte():
+    assert boot.parse_sid('"pc\\quelqu\'un","S-1-5-21-10-20-30-1001"\n') == "S-1-5-21-10-20-30-1001"
+    with pytest.raises(PlanificationError):
+        boot.parse_sid("")
+
+
+def test_l_installateur_vise_la_meme_tache():
+    script = (FIRMWARE.parent.parent / "app" / "installer.nsh").read_text(encoding="utf-8-sig")
+    assert script.count(f'"{boot.TASK_NAME}"') == 4
+
+
+@pytest.mark.windows
+@pytest.mark.skipif(os.environ.get("IRETRO_CI") != "1", reason="crée une vraie tâche Windows : en CI seulement")
+def test_vraie_tache_windows(vps, data, tmp_path):
+    """La vraie tâche, sans session ouverte (« S4U ») : elle relie ce PC au VPS et sert une vidéo, elle a le droit
+    d'éteindre le PC, et l'installateur, qui n'est pas administrateur, peut l'arrêter et la supprimer."""
+    settings = user_file({**os.environ, "IRETRO_CONFIG_DIR": ""})      # le vrai : la tâche n'hérite pas de l'environnement
+    assert not settings.exists()
+    rights = tmp_path / "droits.txt"
+
+    def tasks(*args):
+        return subprocess.run(["schtasks", *args], capture_output=True, text=True, errors="replace")
+
+    def as_user(line):
+        """Sans les droits d'administrateur du compte de la CI (« utilisateur de base »)."""
+        done = tmp_path / f"fait-{len(line)}.txt"
+        script = tmp_path / f"fait-{len(line)}.cmd"
+        script.write_text(f"@{line} > \"{done}.tmp\" 2>&1\n@echo %errorlevel%>> \"{done}.tmp\"\n@move \"{done}.tmp\" \"{done}\"\n",
+                          encoding="utf-8")
+        subprocess.run(["runas", "/trustlevel:0x20000", f'cmd /c "{script}"'], check=True, timeout=30)
+        wait_for(done.exists, 30)
+        out = done.read_text(encoding="utf-8", errors="replace")
+        assert out.split()[-1] == "0", out
+
+    settings.parent.mkdir(parents=True, exist_ok=True)
+    settings.write_text(f"[dossiers]\nsorties = '{data}'\n[reveil]\nadresse = 'http://127.0.0.1:{vps.server_address[1]}'\n"
+                        "jeton = 'jeton-pc'\n", encoding="utf-8")
+    probe = boot.TASK_NAME + " essai"
+    xml = boot.task_xml(current_user(), boot.current_sid())
+    try:
+        command = re.sub(r"<Command>.*</Arguments>", lambda m: "<Command>cmd.exe</Command><Arguments>/c whoami /priv &gt; "
+                         f'"{rights}.tmp" &amp; move "{rights}.tmp" "{rights}"</Arguments>', xml, flags=re.S)
+        assert register(probe, command) == 0 and tasks("/Run", "/TN", probe).returncode == 0
+        wait_for(rights.exists, 30)
+        assert "SeShutdownPrivilege" in rights.read_text(encoding="utf-8", errors="replace")
+
+        assert register(boot.TASK_NAME, xml) == 0
+        as_user(f'schtasks /Run /TN "{boot.TASK_NAME}"')
+        wait_for(lambda: vps.hub.state()["state"] == "on", 60)
+        assert ask(vps, "GET", "/media/videos/course%201/course_entiere.mp4")[2] == (data / VIDEO).read_bytes()
+        as_user(f'schtasks /End /TN "{boot.TASK_NAME}"')
+        wait_for(lambda: vps.hub.state()["state"] == "off", 60)      # plus aucun agent n'appelle
+        as_user(f'schtasks /Delete /F /TN "{boot.TASK_NAME}"')
+        assert tasks("/Query", "/TN", boot.TASK_NAME).returncode != 0
+    finally:
+        for name in (probe, boot.TASK_NAME):
+            tasks("/End", "/TN", name)
+            tasks("/Delete", "/TN", name, "/F")
+        settings.unlink()
 
 
 # ---------------------------------------------------------------- ESP32

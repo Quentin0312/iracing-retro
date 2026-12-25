@@ -13,6 +13,8 @@ Rien ne crée cette tâche tout seul : c'est une commande à lancer, avec l'acco
 from __future__ import annotations
 
 import argparse
+import re
+import subprocess
 import sys
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -21,13 +23,19 @@ from ..config import config
 from ..planification import TASK_NS, PlanificationError, code_dir, console_python, current_user, register, run_schtasks
 from .agent import configured, link_address
 
-TASK_NAME = r"iRacingRetro\Accès à distance"
+TASK_NAME = r"iRacingRetro\Allumage distant"      # aussi dans app/installer.nsh
 
 
-def task_xml(user: str, *, executable: str | None = None, workdir: Path | None = None) -> str:
-    """ExecutionTimeLimit PT0S : sans limite (72 h par défaut). RestartOnFailure : relancé s'il plante."""
+def task_xml(user: str, sid: str, *, executable: str | None = None, workdir: Path | None = None) -> str:
+    """ExecutionTimeLimit PT0S : sans limite (72 h par défaut). RestartOnFailure : relancé s'il plante.
+    SecurityDescriptor : créée par un administrateur, la tâche resterait fermée à l'installateur de l'appli, qui
+    n'en est pas un et doit l'arrêter le temps d'une mise à jour. Elle ne donne à l'utilisateur aucun droit de plus :
+    elle tourne sous son compte, sans privilège."""
     return f"""<Task version="1.2" xmlns="{TASK_NS}">
-  <RegistrationInfo><Description>Accès à distance aux courses iRacing : relie ce PC au VPS.</Description></RegistrationInfo>
+  <RegistrationInfo>
+    <Description>Accès à distance aux courses iRacing : relie ce PC au VPS.</Description>
+    <SecurityDescriptor>D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;{escape(sid)})</SecurityDescriptor>
+  </RegistrationInfo>
   <Triggers><BootTrigger><Enabled>true</Enabled></BootTrigger></Triggers>
   <Principals><Principal id="Author">
     <UserId>{escape(user)}</UserId><LogonType>S4U</LogonType><RunLevel>LeastPrivilege</RunLevel>
@@ -51,6 +59,18 @@ def task_xml(user: str, *, executable: str | None = None, workdir: Path | None =
 </Task>"""
 
 
+def parse_sid(csv_line: str) -> str:
+    """« "PC\\nom","S-1-5-21-…" » (whoami /user /fo csv /nh) -> l'identifiant du compte."""
+    found = re.search(r"S-1-[0-9-]+", csv_line)
+    if not found:
+        raise PlanificationError("Compte Windows inconnu.")
+    return found[0]
+
+
+def current_sid() -> str:
+    return parse_sid(subprocess.run(["whoami", "/user", "/fo", "csv", "/nh"], capture_output=True, text=True).stdout)
+
+
 def install() -> int:
     settings = config().reveil
     if not configured(settings):
@@ -59,7 +79,7 @@ def install() -> int:
     user = current_user()
     if not user:
         raise PlanificationError("Compte Windows inconnu.")
-    return register(TASK_NAME, task_xml(user))
+    return register(TASK_NAME, task_xml(user, current_sid()))
 
 
 def main(argv=None) -> int:

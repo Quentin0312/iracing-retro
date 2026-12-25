@@ -91,10 +91,15 @@ faible, prêt ; bleu, paquet envoyé.
 le hub, un faux PC qui « démarre » en recevant le vrai paquet, la vidéo comparée octet par octet, l'extinction,
 puis un second réveil. Le programme de l'Atom est compilé par la CI, jamais encore exécuté sur un vrai Atom.
 
+La CI Windows crée la vraie tâche, la lance sans session, lit une vidéo à travers elle, vérifie son droit
+d'éteindre le PC, puis l'arrête et la supprime depuis un compte sans droits d'administrateur
+(`test_vraie_tache_windows`).
+
+**Mises à jour de l'appli.** L'agent utilise le Python installé. L'installateur arrête la tâche avant de remplacer
+les fichiers et la relance après ; la désinstallation la supprime (`app/installer.nsh`).
+
 Ne se vérifie que chez Quentin :
 
 - le réveil PC éteint (carte mère) et le passage du paquet du Wi-Fi vers le câble par la box ;
-- la tâche « S4U » : départ sans session, lecture des vidéos, droit d'éteindre le PC ;
-- **avant d'installer la tâche** : l'agent utilise le Python de l'appli installée. S'il tourne pendant une mise à
-  jour, Windows peut refuser de remplacer ses fichiers : l'installateur devra l'arrêter puis le relancer ;
+- le départ de la tâche à un vrai allumage, avant toute session, et l'extinction elle-même ;
 - le débit réel à travers le VPS (la connexion envoie environ 75 Mbit/s, une vidéo en demande 15).

@@ -168,6 +168,7 @@ class Config:
 SECTIONS = {"dossiers": Dossiers, "outils": Outils, "capture": Capture, "lot": Lot, "appli": Appli, "reveil": Reveil}
 # Réglages retirés : encore acceptés, sans effet, dans le config.toml d'un utilisateur.
 RETIRED = {("capture", "prise_unique")}   # 22/12 : une seule façon de filmer
+SECRETS = {("reveil", "jeton")}         # jamais affichés
 VALEURS_CAPTURE = {"images_par_s": (30, 60)}
 
 
@@ -601,8 +602,8 @@ def decrire(c: Config) -> str:
         lignes.append(f"\n[{s}]")
         for f in fields(SECTIONS[s]):
             v = getattr(getattr(c, s), f.name)
-            v = "(secret)" if v and f.name == "jeton" else v
-            lignes.append(f"  {f.name:<20} {str(v) if v is not None else '(détection automatique)'}"
+            montre = "(détection automatique)" if v is None else "(réglé)" if (s, f.name) in SECRETS else str(v)
+            lignes.append(f"  {f.name:<20} {montre}"
                           f"   <- {c.origines.get(f'{s}.{f.name}', 'défaut')}")
     return "\n".join(lignes)
 
