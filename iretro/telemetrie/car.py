@@ -34,8 +34,10 @@ AXLES = ("front", "rear")
 MIN_SAMPLES = 600           # 10 s de virage : en dessous, rien n'est mesuré
 ENOUGH_SAMPLES = 3600       # une minute : en dessous, mes autres séances avec la voiture en disent plus (references.py)
 BENT_DEG = 0.3              # voiture faussée : son travers en ligne droite a changé d'autant
-GENTLE = 0.6                # moments sûrs pour la géométrie : moins de 60 % de la plus grande force du lot
-SOFTNESS = (0.5, 0.7, 1.0, 1.4, 2.0)        # souplesse de l'essieu avant, en part de celle de l'arrière
+GENTLE = 0.6                # la géométrie se lit sous 60 % de la plus grande force du lot
+GENTLE_SAMPLES = 1500
+USUAL_SOFTNESS = 1.15       # souplesse de l'essieu avant, en part de celle de l'arrière : 1,0 à 1,5 sur sept vraies voitures
+SOFTNESS_SPREAD = 0.3       # et son écart d'une voiture à l'autre (logarithme)
 REAR_SHARE = (0.42, 0.62)   # du centre à l'essieu arrière, en part de l'empattement : toutes les voitures de course y tiennent
 RATIO = (4, 40)             # degrés de volant pour 1° de roue : au-delà, la mesure n'a pas de sens
 CALM_SAMPLES = 6000         # assez pour la géométrie ; au-delà, seulement plus long
@@ -112,15 +114,14 @@ def _solve(m: list[list[float]], y: list[float]) -> list[float]:
     return out
 
 
-def _robust_fit(rows: list[tuple[float, ...]], ys: list[float], start: list[float] | None = None) -> list[float] | None:
-    """Coefficients de y = somme des c x, sans se laisser tirer par les moments où la voiture glisse (poids de Tukey).
-    `start` : poids de départ, pour partir des moments sûrs quand ceux à écarter sont nombreux."""
+def _robust_fit(rows: list[tuple[float, ...]], ys: list[float]) -> list[float] | None:
+    """Coefficients de y = somme des c x, sans se laisser tirer par les moments où la voiture glisse (poids de Tukey)."""
     n = len(rows[0])
     scale = [math.sqrt(statistics.fmean(r[k] * r[k] for r in rows)) for k in range(n)]
     if min(scale) <= 0:
         return None
     rows = [tuple(x / z for x, z in zip(r, scale)) for r in rows]
-    weights, found = start or [1.0] * len(rows), [0.0] * n
+    weights, found = [1.0] * len(rows), [0.0] * n
     for _ in range(25):
         m, y = [[0.0] * n for _ in range(n)], [0.0] * n
         for w, r, target in zip(weights, rows, ys):
@@ -210,41 +211,40 @@ def geometry(s, calm: list[int], aero: float, front_weight: float | None) -> tup
     """(distance du centre à l'essieu arrière en m, degrés de volant pour 1° de roue) ; None si illisible.
     La mise en rotation et l'accélération comptent à part : sans elles, une voiture qui entre en virage ou une traction
     qui en sort fausserait la démultiplication."""
-    curve = [s.curve[i] for i in calm]
-    lat = [s.lat[i] / max(0.3, s.load[i] + aero * s.vx[i] ** 2) for i in calm]
-    others = [(s.yaw_accel[i], a * s.lon[i]) for i, a in zip(calm, lat)]
-    rows = [(k, a, *o) for k, a, o in zip(curve, lat, others)]
-    # on part des moments à faible force : au-delà, un pilote qui braque à fond dans le vide peut être majoritaire
-    gentle = GENTLE * quantile([abs(a) for a in lat], 0.98)
-    start = [1.0 if abs(a) < gentle else 0.0 for a in lat]
-    if sum(start) < MIN_SAMPLES // 3:
-        start = None
+    side = {i: s.lat[i] / max(0.3, s.load[i] + aero * s.vx[i] ** 2) for i in calm}
+    # loin de la limite seulement : au-delà le pneu s'assouplit, et un volant braqué à fond dans le vide peut être majoritaire
+    most = GENTLE * quantile([abs(x) for x in side.values()], 0.98)
+    idx = [i for i in calm if abs(side[i]) < most]
+    if len(idx) < MIN_SAMPLES // 3:
+        idx = calm
+    idx = idx[::max(1, len(idx) // GENTLE_SAMPLES)]
+    others = [(s.yaw_accel[i], side[i] * s.lon[i]) for i in idx]
+    drift = [s.vy[i] / s.vx[i] for i in idx]
     if front_weight:
         rear_m = front_weight * WHEELBASE_M
     else:
-        found = _robust_fit(rows, [s.vy[i] / s.vx[i] for i in calm], start)
+        found = _robust_fit([(s.curve[i], side[i], *o) for i, o in zip(idx, others)], drift)
         if not found:
             return None
         rear_m = min(REAR_SHARE[1], max(REAR_SHARE[0], found[0] / WHEELBASE_M)) * WHEELBASE_M
-    soft = _robust_fit([(a, *o) for a, o in zip(lat, others)], [rear_m * s.curve[i] - s.vy[i] / s.vx[i] for i in calm], start)
-    steer = [s.steer[i] for i in calm]
-    wheel = _robust_fit(rows, steer, start)
-    if not soft or not wheel:
+    soft = _robust_fit([(side[i], *o) for i, o in zip(idx, others)], [rear_m * s.curve[i] - d for i, d in zip(idx, drift)])
+    if not soft:
         return None
-    # le volant : l'angle de la courbe, plus ce dont l'avant glisse de plus que l'arrière. À fort appui, les deux varient presque
-    # ensemble ; l'avant n'est alors cherché qu'entre deux fois plus raide et deux fois plus souple que l'arrière
-    ratio, extra = wheel[0] / WHEELBASE_M, wheel[1]
-    if soft[0] <= 0:            # arrière trop raide pour l'empattement supposé : rien à quoi comparer l'avant
-        return rear_m, math.radians(ratio)
-    if ratio <= 0 or not SOFTNESS[0] <= 1 + extra / ratio / soft[0] <= SOFTNESS[-1]:
-        best = math.inf
-        for softness in SOFTNESS:
-            turn = [WHEELBASE_M * k + (softness - 1) * soft[0] * a for k, a in zip(curve, lat)]
-            found = _robust_fit([(x, *o) for x, o in zip(turn, others)], steer, start)
-            error = statistics.median(abs(y - found[0] * x) for x, y in zip(turn, steer)) if found else math.inf
-            if error < best:
-                best, ratio = error, found[0]
-    return rear_m, math.radians(ratio)
+    # le volant : l'angle de la courbe, plus ce dont l'avant dérive de plus que l'arrière. Les deux varient presque ensemble, et
+    # bien des démultiplications expliquent aussi bien le volant : à écart égal, l'avant est supposé aussi souple que d'ordinaire
+    steer = [s.steer[i] for i in idx]
+    best, ratio = math.inf, 0.0
+    for k in range(-8, 9):
+        softness = USUAL_SOFTNESS * math.exp(0.1 * k)
+        turn = [WHEELBASE_M * s.curve[i] + (softness - 1) * max(0.0, soft[0]) * side[i] for i in idx]
+        found = _robust_fit([(x, *o) for x, o in zip(turn, others)], steer)
+        if not found or found[0] <= 0:
+            continue
+        error = statistics.median(abs(y - sum(c * x for c, x in zip(found, (t, *o)))) for y, t, o in zip(steer, turn, others))
+        cost = 3 * math.log(max(1e-9, error)) + (0.1 * k / SOFTNESS_SPREAD) ** 2 / 2
+        if cost < best:
+            best, ratio = cost, found[0]
+    return (rear_m, math.radians(ratio)) if ratio else None
 
 
 # ---------------------------------------------------------------- 3. dérives
