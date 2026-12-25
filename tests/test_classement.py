@@ -105,6 +105,21 @@ def test_partir_des_stands_places_apres_la_ligne():
     assert tr.waiting_in_pits(t, dist, {2: [1] * 4}, 0.5) == {2: float("inf")}
 
 
+def test_une_voiture_perdue_de_vue_un_instant_garde_sa_place():
+    """Red Bull Ring, course 4 : devant moi, une voiture disparaît 2,7 s du replay puis réapparaît devant."""
+    t = [float(k) for k in range(8)]
+    me = [0.01 * k for k in range(8)]
+    ahead = [0.015 + 0.01 * k for k in range(8)]
+    lost = [*ahead[:3], None, None, None, *ahead[6:]]
+    s = Standing(t, {0: me, 1: lost}, {})
+    assert [s.position(0, k) for k in range(8)] == [2] * 8
+    assert {s.neighbours(0, k) for k in range(8)} == {(1, None)}
+    # remorquée au stand (en arrière), ou réapparue bien trop loin : le trou reste
+    for back in (0.0, 0.5):
+        towed = [*ahead[:3], None, None, None, back, back]
+        assert tr.without_blinks(t, towed) == towed
+
+
 def test_arrivee_serree_ordre_de_passage_sur_la_ligne(tmp_path):
     # moins d'un échantillon d'écart avec le vainqueur, dans les deux sens
     for me, place in ((0, 1), (1, 2)):
