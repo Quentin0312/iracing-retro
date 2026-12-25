@@ -22,6 +22,7 @@ course.json 1.6 : mêmes champs, valeurs corrigées (le tour de formation d'un d
 plus : numéros de tour, tours, place à l'arrivée, distances de positions.json.gz).
 course.json 1.7 : mêmes champs, valeurs corrigées (voiture qui disparaît un instant : son tour de
 formation retiré une seule fois, son heure de damier et sa place retrouvées).
+course.json 1.8 : ciel pendant la course (`conditions.sky`), null dans un fichier plus ancien.
 Index 1.2 : écart au meilleur tour en secondes, catégorie et vignette (page
 « Mes courses »), null dans un index plus ancien. Index 1.3 : saison et semaine de course
 (`season_week`), recalculées à chaque lecture depuis la date.
@@ -60,6 +61,9 @@ def _upgrade_course(doc: dict) -> dict:
     for m in compat.as_list(doc.get("moments")):
         if isinstance(m, dict):
             m.setdefault("event_id", None)
+    # 1.7 → 1.8 : ciel pendant la course, inconnu avant
+    if isinstance(doc.get("conditions"), dict):
+        doc["conditions"].setdefault("sky", None)
     return doc
 
 
@@ -84,7 +88,7 @@ def _upgrade_index(doc: dict) -> dict:
     return doc
 
 
-COURSE = Format(name="iretro.course", version="1.7", filename="course.json", page="format-course.md",
+COURSE = Format(name="iretro.course", version="1.8", filename="course.json", page="format-course.md",
                 upgrade=_upgrade_course)
 POSITIONS = Format(name="iretro.positions", version="1.1", filename="positions.json.gz",
                    page="format-course.md#positionsjsongz", compact=True, upgrade=_upgrade_iracing_block)

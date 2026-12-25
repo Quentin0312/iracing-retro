@@ -58,6 +58,9 @@ Usage :
   python -m iretro.lot --eteindre            ... puis éteindre le PC
   python -m iretro.lot --simulation          dire ce qui serait fait, sans rien faire
   python -m iretro.lot --replay "nom.rpy"    un replay précis (même déjà fait : reprise)
+  python -m iretro.lot --replay "nom.rpy" --sans-rattrapage
+                                             ... et rien d'autre : sans l'option, tout lot remet à jour
+                                             à la fin les données périmées des autres courses
   python -m iretro.lot --depuis 2026-12-18   les replays depuis cette date
   python -m iretro.lot --etat                où en est chaque replay
   python -m iretro.lot --detache [options]   le lancer à part, sans fenêtre : il survit au terminal
