@@ -111,47 +111,79 @@ def _doc(vehicle, full, source="race", samples=9000, rear_seen=True, aero=0.0, a
                                  "front": axle, "rear": {**axle, "limit_seen": rear_seen}}}}
 
 
-def test_reperes_de_mes_autres_courses(tmp_path):
-    new, old = ({"id": 7, "version": v} for v in ("2026.12", "2026.09"))
-    docs = {"a": _doc(new, 5.0), "b": _doc(new, 6.0), "c": _doc(new, 7.0), "ancienne": _doc(old, 20.0),
-            "autre": _doc({"id": 8, "version": "2026.12"}, 30.0), "empruntee": _doc(new, 40.0, source="other races"), "courte": _doc(new, 50.0, samples=3000)}
-    for name, doc in docs.items():
-        (tmp_path / "courses" / name).mkdir(parents=True)
-        write_json(DRIVING.path(tmp_path / "courses" / name), doc)
-    ref, races = references.from_other_races(tmp_path, new, "c")
-    assert ref["front"]["full_deg"] == 5.5 and races == ["a", "b"]          # ni elle-même, ni l'ancienne physique
-    ref, races = references.from_other_races(tmp_path, {"id": 7, "version": "2027.03"}, "c")
-    assert set(races) == {"a", "b", "ancienne"}                              # nouvelle physique : faute de mieux
-    assert references.from_other_races(tmp_path, {"id": 9}, "c") is None
-    assert references.from_other_races(tmp_path, {}, "c") is None
-
-
 def _write(root, **docs):
     for name, doc in docs.items():
         (root / "courses" / name).mkdir(parents=True, exist_ok=True)
         write_json(DRIVING.path(root / "courses" / name), doc)
 
 
+CAR = {"id": 7, "version": "2026.12"}
+
+
+def _refs(full, **kw):
+    return _doc(CAR, full, **kw)["car"]["measured"]
+
+
+def test_reperes_de_mes_autres_courses(tmp_path):
+    """Course trop courte pour mesurer la voiture : ni elle-même, ni une autre voiture, ni une course qui a emprunté."""
+    old = {"id": 7, "version": "2026.09"}
+    _write(tmp_path, a=_doc(CAR, 5.0), b=_doc(CAR, 6.0), c=_doc(CAR, 7.0), ancienne=_doc(old, 20.0),
+           autre=_doc({"id": 8, "version": "2026.12"}, 30.0), empruntee=_doc(CAR, 40.0, source="other races"),
+           courte=_doc(CAR, 50.0, samples=3000), avant={**_doc(CAR, 60.0), "version": "1.4"})
+    refs, source, races = references.complete(tmp_path, CAR, "c", None)
+    assert refs["front"]["full_deg"] == 5.5 and races == ["a", "b"] and source == "other races"
+    new = {"id": 7, "version": "2027.03"}                                   # nouvelle physique : faute de mieux...
+    assert references.complete(tmp_path, new, "c", None)[2] == ["a", "ancienne", "b"]
+    own = _refs(9.0, samples=3000)                                          # ... mais une mesure, même courte, vaut mieux
+    assert references.complete(tmp_path, new, "c", own) == (own, "race", [])
+    assert references.complete(tmp_path, CAR, "c", own)[1] == "other races"
+    for unknown in ({"id": 9}, {}):
+        assert references.complete(tmp_path, unknown, "c", None) == (None, None, [])
+
+
 def test_essieu_loin_de_sa_limite_repris_a_mes_autres_courses(tmp_path):
     """Course assez longue, mais arrière jamais poussé : son pneu vient d'une autre course, mon ordinaire reste le mien."""
-    car = {"id": 7, "version": "2026.12"}
-    own = _doc(car, 5.0, rear_seen=False)["car"]["measured"]
-    assert references.complete(tmp_path, car, "c", own) == (own, "race", [])
-    _write(tmp_path, a=_doc(car, 10.0))
-    refs, source, races = references.complete(tmp_path, car, "c", own)
+    own = _refs(5.0, rear_seen=False)
+    assert references.complete(tmp_path, CAR, "c", own) == (own, "race", [])
+    _write(tmp_path, a=_doc(CAR, 10.0), devine=_doc(CAR, 30.0, aero_source="grip"))
+    # six courses plus récentes qui n'ont pas montré la limite non plus ne cachent pas celle qui l'a montrée
+    _write(tmp_path, **{f"prudente{k}": _doc(CAR, 20.0, rear_seen=False) for k in range(6)})
+    refs, source, races = references.complete(tmp_path, CAR, "c", own)
     assert (source, races, refs["front"]) == ("race", ["a"], own["front"])
     assert refs["rear"] == {**own["rear"], "full_deg": 10.0, "usual": 0.2, "usual_p90": 0.3}
-    seen = _doc(car, 5.0)["car"]["measured"]
-    assert references.complete(tmp_path, car, "c", seen) == (seen, "race", [])
+    assert references.complete(tmp_path, CAR, "c", None)[0]["rear"]["full_deg"] == 10.0
+    assert references.complete(tmp_path, CAR, "c", _refs(5.0)) == (_refs(5.0), "race", [])
 
 
-def test_appui_devine_et_fichier_ancien_ne_pretent_rien_s_il_y_a_mieux(tmp_path):
-    car = {"id": 7, "version": "2026.12"}
-    _write(tmp_path, devine=_doc(car, 9.0, aero=0.0002, aero_source="grip"), avant={**_doc(car, 20.0), "version": "1.4"})
-    assert references.from_other_races(tmp_path, car, "c")[1] == ["devine"]
-    _write(tmp_path, mesure=_doc(car, 5.0, aero=0.0007))
-    ref, races = references.from_other_races(tmp_path, car, "c")
-    assert races == ["mesure"] and ref["aero_per_ms2"] == 0.0007 and ref["aero_source"] == "ride height"
+def test_appui_lu_sur_la_caisse_prefere_a_l_appui_devine(tmp_path):
+    _write(tmp_path, devine=_doc(CAR, 9.0, aero=0.0002, aero_source="grip"))
+    assert references.complete(tmp_path, CAR, "c", None)[2] == ["devine"]
+    _write(tmp_path, mesure=_doc(CAR, 5.0, aero=0.0007))
+    refs, _, races = references.complete(tmp_path, CAR, "c", None)
+    assert races == ["mesure"] and refs["aero_per_ms2"] == 0.0007 and refs["aero_source"] == "ride height"
+
+
+def test_une_course_de_plus_ne_refait_pas_toutes_les_autres(tmp_path):
+    own = _refs(5.0, rear_seen=False)
+    _write(tmp_path, **{f"r{k}": _doc(CAR, 6.0) for k in range(4)})
+    races = references.complete(tmp_path, CAR, "c", own)[2]
+    assert len(races) == 4 and references.settled(tmp_path, CAR, "c", own, races)
+    _write(tmp_path, r4=_doc(CAR, 6.0))                                     # moins de cinq prêteuses : elle compte
+    assert not references.settled(tmp_path, CAR, "c", own, races)
+    races = references.complete(tmp_path, CAR, "c", own)[2]
+    _write(tmp_path, r5=_doc(CAR, 6.0), r6=_doc(CAR, 6.0))                  # déjà cinq : rien à refaire
+    assert references.settled(tmp_path, CAR, "c", own, races)
+    _write(tmp_path, r0=_doc(CAR, 6.0, rear_seen=False))                    # une prêteuse ne l'est plus
+    assert not references.settled(tmp_path, CAR, "c", own, races)
+
+
+def test_circuit_plat_appui_non_lu_sur_la_caisse():
+    """Sans relief, rien ne dit de combien la caisse s'enfonce pour un poids connu : l'appui se devine comme avant."""
+    track = sim.TRACKS["examen-7"]()
+    track.crest = [0.05 * x for x in track.crest]
+    run = sim.race(CARS["sport-prototype"], track, 5, 9)
+    s = Signals(run["channels"], run["front_weight"])
+    assert s.heights and car_refs.downforce(s) is None and s.car["aero_source"] == "grip"
 
 
 def test_portance_ne_renverse_pas_le_freinage():
@@ -164,15 +196,6 @@ def test_portance_ne_renverse_pas_le_freinage():
 @pytest.mark.parametrize("name, laps", [("berline-course", 2), ("stock-car", 4)])
 def test_voiture_lourde_toujours_lisible(name, laps):
     assert Signals((run := sim.race(CARS[name], sim.TRACKS["examen-10"](), laps, 9))["channels"], run["front_weight"]).car
-
-
-def test_essieu_loin_de_sa_limite_ne_compte_pas_dans_les_reperes(tmp_path):
-    car = {"id": 7, "version": "2026.12"}
-    for name, doc in {"a": _doc(car, 5.0), "b": _doc(car, 7.0, rear_seen=False)}.items():
-        (tmp_path / "courses" / name).mkdir(parents=True)
-        write_json(DRIVING.path(tmp_path / "courses" / name), doc)
-    ref, _ = references.from_other_races(tmp_path, car, "c")
-    assert ref["front"]["full_deg"] == 6.0 and ref["rear"]["full_deg"] == 5.0 and ref["rear"]["limit_seen"] is True
 
 
 def test_reperes_repris_servent_aussi_au_freinage():

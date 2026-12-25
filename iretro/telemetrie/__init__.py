@@ -265,8 +265,7 @@ def a_jour(dossier: Path, racine: Path | None = None) -> bool:
     if voiture.get("bent_deg") is None:
         return True
     mesures = voiture["measured"] if voiture["source"] == "race" else None
-    preteuses = references.complete(racine or _racine_de(dossier), voiture["vehicle"], doc.get("race"), mesures)[2]
-    return set(preteuses) == set(voiture["races"])
+    return references.settled(racine or _racine_de(dossier), voiture["vehicle"], doc.get("race"), mesures, voiture["races"])
 
 
 def comparer(dossier: Path, a: str, b: str) -> dict:

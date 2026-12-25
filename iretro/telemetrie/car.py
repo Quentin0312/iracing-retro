@@ -46,6 +46,7 @@ AERO_STEPS = (0.0, 1e-4, 2e-4, 3e-4, 4.5e-4, 6e-4, 8e-4, 1.1e-3, 1.5e-3)       #
 AERO_MAX = 3e-3             # au-delà, la lecture n'a pas de sens
 HEAVE_SMOOTH_S = 0.5        # la caisse suit la charge, pas les vibreurs
 HEAVE_SAMPLES = 4000
+LOAD_RANGE = 0.05           # le relief doit faire varier la charge d'au moins 5 % (mes séances : 6 à 37 %) ; à 2 %, l'appui lu double
 AERO_SPEEDS = 2.0           # l'appui se lit en comparant des virages lents et rapides : v² deux fois plus grand au moins
 AERO_GAIN = 0.75            # de l'appui seulement s'il réduit l'écart d'un quart : sans appui, il varie de ± 15 % d'une course à l'autre
 
@@ -175,6 +176,9 @@ def downforce(s) -> tuple[float, float] | None:
     if len(idx) < MIN_SAMPLES:
         return None
     idx = idx[::max(1, len(idx) // HEAVE_SAMPLES)]
+    felt = [load[i] for i in idx]
+    if quantile(felt, 0.9) - quantile(felt, 0.1) < LOAD_RANGE:
+        return None                 # circuit plat : rien ne dit de combien la caisse s'enfonce pour un poids connu
     rows = [(1.0, load[i], speed2[i], lon[i], lat2[i]) for i in idx]
     out = []
     for axle in AXLES:
