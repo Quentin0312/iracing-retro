@@ -67,6 +67,7 @@ SEUIL_REPERE = 0.02          # sur la grille rien ne bouge : bruit sous 0,005 (2
 CONTRASTE_REPERE = 3.0
 ETAT_COURSE_LANCEE = 4       # SessionState : 4 = départ donné
 ABSENTE = -1                 # CarIdxTrackSurface d'une voiture hors du décor (garage, pas encore arrivée)
+RESERVE_FIN_S = 1.5       # filmées après la fin du dernier moment
 PAS_BOUCLE_S = 0.02          # changements de caméra à 20 ms près, comme les clips
 CONTROLES_SYNCHRO = 8        # changements de caméra cherchés dans la vidéo pour contrôler la synchro
 ECART_SYNCHRO_S = 0.1        # au-delà, la synchro est signalée (décalage entre image et données)
@@ -244,6 +245,16 @@ def fin_de_course(race: dict | None, retired_s: float | None = None) -> float | 
     if race.get("finish_s") is None and retired_s is not None:
         return min(retired_s, race["checkered_s"]) if race.get("checkered_s") is not None else retired_s
     return max((x for x in (race.get("finish_s"), race.get("checkered_s")) if x is not None), default=None)
+
+
+def marge_de_fin(fin_course_s: float | None, moments: list[dict]) -> float:
+    """Secondes filmées après la fin de ma course : la marge réglée, allongée pour qu'un moment commencé avant
+    cette fin soit dans la vidéo jusqu'au bout. La dernière image sort jusqu'à 0,9 s avant l'arrêt demandé
+    (Red Bull Ring, 23 et 25/12), d'où `RESERVE_FIN_S`."""
+    marge = config().capture.marge_apres_damier_s
+    if fin_course_s is None:
+        return marge
+    return max([marge, *(m["end_s"] - fin_course_s + RESERVE_FIN_S for m in moments if m["start_s"] <= fin_course_s)])
 
 
 def rien_a_filmer(t: float, fin_course_s: float | None, marge_s: float, presente: bool) -> bool:
