@@ -200,7 +200,7 @@ def main(argv=None):
             m = filmer(ir, folder, a.camera_course, result["player"].get("car_number"),
                        result.get("race", {}).get("session_num"), say=log, son=nom_son,
                        max_s=a.course_max_min * 60 if a.course_max_min else None,
-                       fin_course_s=fin_de_course(result.get("race"), trace.left_s(trace.player)),
+                       fin_course_s=fin_de_course(result.get("race"), trace.retired_s(trace.player)),
                        plan=result.get("race_camera_plan"),
                        taille=(ecran_ui.largeur, ecran_ui.hauteur) if ecran_ui else None)
             if capture_ratee(m, essai=bool(a.course_max_min)):

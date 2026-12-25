@@ -178,6 +178,20 @@ class Trace:
         last = next((k for k in range(len(self.t) - 1, -1, -1) if self.dist[car][k] is not None), None)
         return None if last is None or last == len(self.t) - 1 else self.t[last]
 
+    def parked_s(self, car: int) -> float | None:
+        """Instant où la voiture s'arrête à son stand pour ne plus en bouger ; None si sa dernière position
+        n'est pas à son stand, ou si elle ne l'a jamais quitté. La suite de la trace est connue : un arrêt suivi d'un départ, aussi long que
+        soit la réparation, ne compte jamais. Jugé sur la place à son stand, pas sur la distance : iRacing
+        peut compter un tour à une voiture remorquée qui n'a pas bougé (Red Bull Ring, 24/12)."""
+        seen = [k for k in range(len(self.t)) if self.dist[car][k] is not None]
+        away = next((i for i in range(len(seen) - 1, -1, -1) if self.surface[car][seen[i]] != IN_PIT_STALL), None)
+        return None if away is None or away == len(seen) - 1 else self.t[seen[away + 1]]
+
+    def retired_s(self, car: int) -> float | None:
+        """Instant où la voiture n'a plus rien à montrer : arrêtée à son stand pour de bon, ou disparue."""
+        parked = self.parked_s(car)
+        return self.left_s(car) if parked is None else parked
+
     def name(self, car: int) -> str:
         d = self.drivers.get(car, {})
         return d.get("UserName") or f"voiture {car}"

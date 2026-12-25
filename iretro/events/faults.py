@@ -5,7 +5,7 @@ Bibliothèque standard seulement : tourne sous Windows et Linux, sans iRacing.
 """
 from __future__ import annotations
 
-from ..trace import Trace
+from ..trace import IN_PIT_STALL, Trace
 from . import reaction
 from .event import Event
 from .neighbours import apart_m
@@ -147,9 +147,9 @@ def detect_my_incidents(trace: Trace, race: Race, s: Settings, incidents: dict[i
     for mt in first_markers([mt for mt, car in trace.markers if car == me and race.racing(me, mt)], s):
         extra.append((mt, {"replay_marker": True}))
     for tt, det in extra:
-        if not race.racing(me, tt) or any(a <= tt <= b for a, b in covered):
-            continue
         k = trace.index_at(tt)
+        if not race.racing(me, tt) or trace.surface[me][k] == IN_PIT_STALL or any(a <= tt <= b for a, b in covered):
+            continue        # à mon stand, rien n'arrive en course (marqueur une minute après un abandon, 24/12)
         out.append(Event("incident", tt - 6, tt + 6, tt, 65, lap=lap_of(trace, k),
                          details=det))
         covered.append((tt - 6, tt + 6))
