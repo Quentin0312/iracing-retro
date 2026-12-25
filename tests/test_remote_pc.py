@@ -434,7 +434,7 @@ def test_vraie_tache_windows(vps, data, tmp_path):
         """Sans les droits d'administrateur du compte de la CI (« utilisateur de base »)."""
         done = open_dir / f"fait-{len(line)}.txt"
         script = open_dir / f"fait-{len(line)}.cmd"
-        script.write_text(f"@{line} > \"{done}.tmp\" 2>&1\n@echo %errorlevel%>> \"{done}.tmp\"\n@move \"{done}.tmp\" \"{done}\"\n",
+        script.write_text(f"@{line} > \"{done}.tmp\" 2>&1\n@>> \"{done}.tmp\" echo %errorlevel%\n@move \"{done}.tmp\" \"{done}\"\n",
                           encoding="utf-8")
         ran = subprocess.run(["runas", "/trustlevel:0x20000", f'cmd /c "{script}"'], capture_output=True, timeout=30)
         try:
