@@ -1,7 +1,7 @@
 /* Fichier généré par `npm run gen:types` depuis docs/schemas/montage-plan.schema.json. Ne pas modifier à la main. */
 
 /**
- * Plan de montage (courses/<course>/clips/plan.json)
+ * Plan de montage (courses/<course>/clips/plan.json, semaines/<clé>/plan.json)
  *
  * Écrit par le plan de montage (iretro.plan_montage, retro), lu par le montage (iretro.montage). Les premiers plans notaient "version": 1 sans champ format. Voir docs/format-montage.md.
  */
@@ -43,6 +43,27 @@ export interface MontagePlanDoc {
         derriere?: string;
         [k: string]: unknown | undefined;
       }[];
+      /**
+       * Nombre de tours de la course du passage, quand le plan réunit plusieurs courses (1.1).
+       */
+      tours_total?: number | null;
+      /**
+       * Un titre par moment du clip, à son instant.
+       */
+      bandeaux?: {
+        t: number;
+        titre: string;
+        note?: string;
+        /**
+         * L'approche de l'adversaire avant l'action (1.2) : mon temps au tour face au sien, depuis combien de tours.
+         */
+        rythme?: {
+          s_par_tour: number;
+          tours: number;
+          [k: string]: unknown | undefined;
+        } | null;
+        [k: string]: unknown | undefined;
+      }[];
       [k: string]: unknown | undefined;
     },
     ...{
@@ -67,6 +88,27 @@ export interface MontagePlanDoc {
         devant?: string;
         ecart_derriere_s?: number;
         derriere?: string;
+        [k: string]: unknown | undefined;
+      }[];
+      /**
+       * Nombre de tours de la course du passage, quand le plan réunit plusieurs courses (1.1).
+       */
+      tours_total?: number | null;
+      /**
+       * Un titre par moment du clip, à son instant.
+       */
+      bandeaux?: {
+        t: number;
+        titre: string;
+        note?: string;
+        /**
+         * L'approche de l'adversaire avant l'action (1.2) : mon temps au tour face au sien, depuis combien de tours.
+         */
+        rythme?: {
+          s_par_tour: number;
+          tours: number;
+          [k: string]: unknown | undefined;
+        } | null;
         [k: string]: unknown | undefined;
       }[];
       [k: string]: unknown | undefined;

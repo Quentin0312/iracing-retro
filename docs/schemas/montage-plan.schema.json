@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Quentin0312/iracing-retrospectives/docs/schemas/montage-plan.schema.json",
-  "title": "Plan de montage (courses/<course>/clips/plan.json)",
+  "title": "Plan de montage (courses/<course>/clips/plan.json, semaines/<clé>/plan.json)",
   "description": "Écrit par le plan de montage (iretro.plan_montage, retro), lu par le montage (iretro.montage). Les premiers plans notaient \"version\": 1 sans champ format. Voir docs/format-montage.md.",
   "type": "object",
   "properties": {
@@ -115,6 +115,54 @@
               },
               "required": [
                 "t"
+              ]
+            }
+          },
+          "tours_total": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Nombre de tours de la course du passage, quand le plan réunit plusieurs courses (1.1)."
+          },
+          "bandeaux": {
+            "type": "array",
+            "description": "Un titre par moment du clip, à son instant.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "t": {
+                  "type": "number"
+                },
+                "titre": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "rythme": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "L'approche de l'adversaire avant l'action (1.2) : mon temps au tour face au sien, depuis combien de tours.",
+                  "properties": {
+                    "s_par_tour": {
+                      "type": "number"
+                    },
+                    "tours": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "s_par_tour",
+                    "tours"
+                  ]
+                }
+              },
+              "required": [
+                "t",
+                "titre"
               ]
             }
           }

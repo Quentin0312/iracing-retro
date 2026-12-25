@@ -31,6 +31,8 @@ PROFILE_BINS = 100
 MAX_BLINK_S = 5.0       # absence brève (déconnexion d'un instant) : la voiture a continué de rouler…
 BLINK_SPEED = 2.0       # … si elle n'a pas avancé plus de deux fois plus vite qu'avant, sinon elle a été remorquée
 
+STANDING_GAP_S = 10.0   # trou du replay comblé au classement (vu jusqu'à 9,9 s au Red Bull Ring, course 4)
+
 
 class Reach:
     """Instant où une voiture a atteint chaque distance (distance maximale atteinte, interpolée) :
@@ -55,6 +57,42 @@ class Reach:
         return self.t[i - 1] + (self.t[i] - self.t[i - 1]) * (target - d0) / (d1 - d0)
 
 
+def waiting_in_pits(t: list[float], dist: dict[int, list[float | None]], pit: dict[int, list], start_s: float) -> dict[int, float]:
+    """Les voitures encore dans la voie des stands au feu vert, et l'instant où chacune en sort (infini si
+    elle n'en sort jamais). Au Red Bull Ring, leur stand est après la ligne : sans cela, elles
+    compteraient devant tout le peloton lancé jusqu'à ce qu'il passe à leur hauteur."""
+    green = next((k for k, x in enumerate(t) if x >= start_s), None)
+    if green is None:
+        return {}
+    out = {}
+    for c, d in dist.items():
+        p = pit.get(c) or []
+        if green < min(len(p), len(d)) and p[green] and d[green] is not None:
+            out[c] = next((t[k] for k in range(green, min(len(p), len(d))) if d[k] is not None and not p[k]), float("inf"))
+    return out
+
+
+def without_blinks(t: list[float], dist: list[float | None]) -> list[float | None]:
+    """La distance d'une voiture, ses courtes absences comblées en ligne droite : le replay la perd de vue
+    quelques secondes, puis elle réapparaît plus loin. Figée entre-temps, elle se ferait « doubler » par
+    ceux qui la suivent. Une voiture remorquée, qui recule ou avance bien plus vite qu'elle ne roulait,
+    garde son trou."""
+    out, last = list(dist), None
+    for k, x in enumerate(dist):
+        if x is None:
+            continue
+        if last is not None and k - last > 1:
+            before = next((j for j in range(last - 1, -1, -1) if t[last] - t[j] >= 0.5), None)
+            dt = t[k] - t[last]
+            if before is not None and dist[before] is not None and dt <= STANDING_GAP_S:
+                speed = (dist[last] - dist[before]) / (t[last] - t[before])
+                if 0 <= x - dist[last] <= BLINK_SPEED * speed * dt:
+                    for j in range(last + 1, k):
+                        out[j] = dist[last] + (x - dist[last]) * (t[j] - t[last]) / dt
+        last = k
+    return out
+
+
 class Standing:
     """Classement en course à chaque échantillon : seule définition de la place du projet, pour la
     trace comme pour positions.json.
@@ -64,10 +102,14 @@ class Standing:
     personne. À distance égale à la ligne, la première passée est devant ; une voiture à un tour
     reste derrière même si elle est passée avant. Une voiture qui disparaît sans avoir fini
     (abandon, déconnexion) garde la dernière distance relevée : on ne gagne sa place qu'en la
-    dépassant, comme au classement d'iRacing."""
+    dépassant, comme au classement d'iRacing. Une voiture qui part des stands (`waiting` :
+    `waiting_in_pits`) est derrière toutes les autres, et voisine de personne, jusqu'à sa sortie. Les
+    courtes absences d'une voiture qui roule sont comblées (`without_blinks`)."""
 
-    def __init__(self, t: list[float], dist: dict[int, list[float | None]], finish_s: dict[int, float]):
-        self.t, self.dist = t, dist
+    def __init__(self, t: list[float], dist: dict[int, list[float | None]], finish_s: dict[int, float],
+                 waiting: dict[int, float] | None = None):
+        dist = {c: without_blinks(t, d) for c, d in dist.items()}
+        self.t, self.dist, self.waiting = t, dist, waiting or {}
         self.finish_s: dict[int, float] = {}
         self._line: dict[int, float] = {}                  # distance (tours entiers) à l'arrivée
         self._held: dict[int, list[float | None]] = {}     # dernière distance relevée
@@ -103,9 +145,12 @@ class Standing:
             return None
         return int(d) if self.finished(car, k) else int(d) + 1 if d >= 0 else 1
 
-    def _key(self, car: int, k: int) -> tuple[float, float] | None:
+    def _waits(self, car: int, k: int) -> bool:
+        return self.t[k] < self.waiting.get(car, float("-inf"))
+
+    def _key(self, car: int, k: int) -> tuple[bool, float, float] | None:
         d = self.distance(car, k)
-        return None if d is None else (d, -self.finish_s[car] if self.finished(car, k) else float("-inf"))
+        return None if d is None else (not self._waits(car, k), d, -self.finish_s[car] if self.finished(car, k) else float("-inf"))
 
     def _present(self, car: int, k: int) -> bool:
         return self.finished(car, k) or (k < len(self.dist[car]) and self.dist[car][k] is not None)
@@ -120,9 +165,9 @@ class Standing:
     def neighbours(self, car: int, k: int) -> tuple[int | None, int | None]:
         """Voitures juste devant et juste derrière au classement, sans celles qui ont quitté la course."""
         mine = self._key(car, k)
-        if mine is None:
+        if mine is None or self._waits(car, k):
             return None, None
-        keys = {c: self._key(c, k) for c in self.dist if c != car and self._present(c, k)}
+        keys = {c: self._key(c, k) for c in self.dist if c != car and self._present(c, k) and not self._waits(c, k)}
         return (min((c for c, x in keys.items() if x > mine), key=keys.get, default=None),
                 max((c for c, x in keys.items() if x < mine), key=keys.get, default=None))
 

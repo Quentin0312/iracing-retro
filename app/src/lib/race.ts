@@ -114,13 +114,16 @@ export function shownPlaces({ kind, position_before: before, position_after: aft
 
 type LabelFacts = MomentFacts & Pick<RaceMoment, 'opponent' | 'position_before' | 'position_after' | 'tags'>;
 
+/** « de Keller », « d’Alvarez » : le nom d'un pilote après « de ». */
+const ofName = (name: string) => (/^[aeiou]/i.test(name.normalize('NFD')) ? `d’${name}` : `de ${name}`);
+
 /** Libellé court d'un moment, comme le dirait le pilote (« Je dépasse Søren Holm, P3 à P2 »). */
 export function momentLabel(moment: LabelFacts): string {
   const who = moment.opponent ?? 'un pilote';
   const places = shownPlaces(moment);
   const positions = places ? `, ${formatPosition(places.before)} à ${formatPosition(places.after)}` : '';
   const tags = new Set(moment.tags);
-  if (avoided(moment)) return `${moment.opponent ? `J’évite l’incident de ${moment.opponent}` : 'Incident évité'}${positions}`;
+  if (avoided(moment)) return `${moment.opponent ? `J’évite l’incident ${ofName(moment.opponent)}` : 'Incident évité'}${positions}`;
   if (passedInTrouble(moment)) return `Je passe ${who}, en difficulté${positions}`;
   switch (moment.kind) {
     case 'start':
@@ -144,7 +147,7 @@ export function momentLabel(moment: LabelFacts): string {
     case 'mistake':
       return 'Erreur de pilotage';
     case 'avoidance':
-      return `${moment.opponent ? `J’évite l’incident de ${moment.opponent}` : 'Incident évité'}${positions}`;
+      return `${moment.opponent ? `J’évite l’incident ${ofName(moment.opponent)}` : 'Incident évité'}${positions}`;
     case 'pit_exit':
       return 'Sortie des stands';
     default:

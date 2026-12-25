@@ -23,12 +23,12 @@ from .events import Settings
 from .events.gaps import NeighbourGaps, Reach, lap_context, standing_gap_s
 from .corner_names import corner_name
 from .actions import MOMENT_LONG_S, PASS_LEAD_S, START_LEAD_S, actions, clip_window
-from .formats import ANALYSE, CIRCUIT, COURSE, EVENTS, POSITIONS, TELEMETRY
+from .formats import ANALYSE, CIRCUIT, COURSE, EVENTS, POSITIONS, REFERENCE_GAP, TELEMETRY
 from .formats.events import shown_events
-from .trace import Standing
+from .trace import Standing, waiting_in_pits
 from .values import rounded
 
-VERSION = "3.2"
+VERSION = "3.3"
 HIGHLIGHT_JOIN_S = 2.0  # deux moments forts plus proches que cela s'enchaînent sans coupe
 TIMELINE_STEP_S = 1.0   # un échantillon par seconde ; l'appli interpole entre deux
 STEADY_S = 3.0          # une place tenue moins longtemps que cela ne se montre pas
@@ -51,7 +51,8 @@ def timeline(positions: dict, me: int, start_s: float, end_s: float, laps: int |
     if not t or me not in cars:
         return out
     reach = {c: Reach(t, d) for c, d in cars.items()}
-    standing = Standing(t, cars, finish_s)
+    pits = {int(k): v.get("stand") or [] for k, v in (positions.get("voitures") or {}).items()}
+    standing = Standing(t, cars, finish_s, waiting_in_pits(t, cars, pits, start_s if green_s is None else green_s))
     on_grid = {place: c for c, place in (grid or {}).items() if c in cars}
     slot = (grid or {}).get(me)
     n = int((end_s - start_s) / step_s) + 1
@@ -252,6 +253,34 @@ def corners(analyse: dict | None, circuit_id: int | None = None) -> list[dict]:
              "gap_s": rounded(even_pace.get(c["id"]))} for c in cut]
 
 
+DRIVING_KEYS = ("brake_m", "min_speed_kmh", "exit_speed_kmh")
+
+
+def reference(gap: dict | None, circuit: dict | None = None) -> dict | None:
+    """Moi face au pilote plus rapide que `iretro.reference` a choisi dans ma course, virage par virage : ce que
+    j'y perds d'habitude, à l'entrée et à la sortie, et les freinages et vitesses des deux. `None` face à
+    moi-même (personne de plus rapide), ou tant que le fichier d'une ancienne version n'est pas recalculé."""
+    chosen = (gap or {}).get("reference") or {}
+    if chosen.get("kind") != "driver":
+        return None
+    cut = [c for c in gap.get("corners") or [] if None not in (c.get("start_pct"), c.get("apex_pct"), c.get("end_pct"))]
+    if not any(c.get("loss_s") is not None for c in cut):
+        return None
+    return {"name": chosen.get("name"), "gap_s": rounded(chosen.get("gap_s")),
+            "my_lap": ((gap.get("me") or {}).get("best_lap") or {}).get("n"),
+            "track_m": (circuit or {}).get("longueur_m"),
+            "corners": [{"id": c["id"], "name": corner_name((circuit or {}).get("id"), {**c, "nom": c.get("name")}),
+                         **{k: rounded(c[k], 4) for k in ("start_pct", "apex_pct", "end_pct")},
+                         **{k: rounded(c.get(k)) for k in ("loss_s", "entry_loss_s", "exit_loss_s")},
+                         "me": driving(c, "my_"), "ref": driving(c, "ref_")} for c in cut]}
+
+
+def driving(corner: dict, who: str) -> dict:
+    """Freinage et vitesses d'un pilote (`my_` ou `ref_`) dans un virage de reference_gap.json. Un `brake_m` absent
+    veut dire « pas de vrai freinage » seulement si les freinages ont pu être mesurés (`braking_known`)."""
+    return {**{k: rounded(corner.get(who + k), 1) for k in DRIVING_KEYS}, "braking_known": corner.get(who + "brakings") is not None}
+
+
 CONTEXT_KEYS = ("pressing_share", "pressed_share", "pressing", "pressed")
 CLOSE_CAR = {"attack": "ahead", "defense": "behind"}
 
@@ -411,5 +440,6 @@ def build(folder: Path, root: Path) -> dict:
         "corners": cut,
         "field": field(course, laps),
         "winner": winner(course, positions, ref_lap_s),
+        "reference": reference(REFERENCE_GAP.read(folder), circ),
         "weather": weather.of_course(course),
     }

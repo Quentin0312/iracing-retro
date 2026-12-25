@@ -108,7 +108,7 @@ En attendant, chaque besoin a un seul endroit :
 | Règle des caméras (jamais de TV), rôles de caméra et leurs groupes iRacing | `cameras.py` (`is_forbidden`, `CAMERA_GROUPS`, `camera_group`) ; liste des groupes d'un replay : `common.camera_groups` |
 | Arrêts au stand de toutes les voitures | `stands.py` |
 | Filmage : course entière filmée une fois avec le plan de caméras de toute la course (prise unique, moments découpés dedans) | `course_entiere.py` (manifeste `course_entiere.json`, format `iretro.full-race`) ; plan : `race_camera_plan` de `highlights/` |
-| Plan de montage, montage ffmpeg, compression HEVC | `plan_montage.py`, `montage/` (ffmpeg : `ffmpeg.py`), `compression.py` |
+| Plan de montage (une course ; résumé de la semaine en un fichier à partager : `plan_semaine.py`), montage ffmpeg, compression HEVC | `plan_montage.py`, `montage/` (ffmpeg : `ffmpeg.py`), `compression.py` |
 | Formats de données : noms de fichiers, versions, lecture, écriture, montée de version, « ce fichier est-il à jour ? » | `formats/` (`COURSE.load`, `ANALYSE.read`, `MOMENTS.write`, `EVENTS.up_to_date`…) ; arrondi commun : `values.py` ; vue d'ensemble `docs/formats.md` |
 | Extraction des données durables d'une course (`course.json`, positions, circuit) | `course_data/` (`extraire` ; un module par sujet : tours, moments, index…) ; relecture par `formats/` |
 | Verdict d'iRacing tour par tour (incidents, sorties de piste : source de vérité du « tour propre ») | `iracing_laps.py` → `iracing_laps.json` ; à défaut, meilleur tour d'iRacing puis relevé du replay (`course_data/laps.py`, `laps_of`) |
@@ -124,6 +124,8 @@ En attendant, chaque besoin a un seul endroit :
 | Déplacer le dossier des données (copie contrôlée, reprise après coupure) | `data_move.py` ; principe : `docs/api.md` |
 | Serveur local de l'appli (données par `iretro.formats`, vidéos par morceaux) ; vue « Une course » | `server.py` (`python -m iretro.server`), `race_view.py` ; contrat `docs/api.md` |
 | Mes belles actions d'une course (choix dans `events.json`, extrait qui les montre) et ce qu'elles valent (`rank` : places gagnées côte à côte et gardées, puis temps côte à côte), pour Mes moments, Une course et La semaine | `actions.py` |
+| Icône près de l'horloge : ce qu'elle montre (`GET /api/background`) ; iRacing est-il ouvert, demandé souvent sans rien coûter | `background_view.py` ; `iracing/running.py` ; affichage : `app/electron/` (`background.ts`, `tray.ts`, `icon.ts`), règles : `docs/installation.md`, section 5 |
+| Ce qui manque sur le PC pour analyser (pilotes, télémétrie d'iRacing) | `pc_view.py` ; ouverture sur Réglages : `app/electron/pcCheck.ts` |
 | Page « Mes moments » : petit plus, étoiles (`favorites.json`, seul fichier que l'utilisateur écrit et que rien ne recalcule) | `moments_view.py`, `formats/favorites.py` |
 | Saison et semaine de course d'iRacing d'une date (servies dans `season_week` ; écriture et regroupement côté appli : `app/src/lib/seasonWeek.ts`) | `season.py` ; une saison à rallonge s'y ajoute dans `LONG_SEASONS` |
 | Appli graphique : composants, design tokens, mise en forme des valeurs, types des formats | `app/` (voir « Appli graphique » plus bas) |
@@ -214,7 +216,8 @@ l'exemple à suivre, et le catalogue (`#/catalogue`) montre chaque composant.
 | De la vue d'une course à ce que montre son lecteur (vidéo, tours, moments forts, mes moments, ma place) | `src/lib/racePlayer.ts` ; mise en place du calque Mes moments : `src/lib/player/momentsBand.ts` |
 | Forme d'un moment, carte du circuit (dans une carte, ou `overlay` sur la vidéo ; un virage sans `value` n'y est qu'un numéro), légende (seulement ce que la carte montre) | `MomentShape`, `TrackMap`, `Legend` |
 | Ligne de données en icône + valeur (chiffres du haut d'Une course et de La semaine, meilleur tour d'une carte de Mes courses, moment de la semaine, météo) ; fenêtre par-dessus la page | `Facts`, `Fact`, `Weather` ; `Dialog` |
-| Une belle action en grand, une à la fois et en boucle, filtres au-dessus (page plein cadre par `data-full-page`) ; filtre des favoris, vignette d'une vidéo | `MomentsFeed`, `StarToggle`, `VideoThumb` |
+| Un virage, deux pilotes (freinage, vitesses, écart à l'entrée et à la sortie), dans une carte ou sur la vidéo ; tronçons de la carte colorés par l'écart | `CornerDuel`, `TrackMap` (`colorZones`) ; calculs : `src/lib/duel.ts` |
+| Une belle action en grand, une à la fois et en boucle, filtres au-dessus (page plein cadre par `data-full-page`) ; filtre des favoris, vignette d'une vidéo (`VideoThumbButton` : cliquable, en grand) | `MomentsFeed`, `StarToggle`, `VideoThumb` |
 | Lecture d'une vidéo, partout dans l'appli : un seul moteur, sans affichage (morceaux bout à bout, sauts, image par image, boucle, son), posé sur l'élément `<video>` du lecteur ; clavier et plein écran à côté. Jamais une autre balise vidéo qui lit avec sa propre logique | `src/lib/player/` (`usePlayback.ts`, `playlist.ts`, `playerContext.ts`, `layerChoice.ts`, `usePlayerKeys.ts`, `useFullscreen.ts`, `videoSound.ts`) ; affichage : `src/components/player/` |
 | Tableau | `DataTable` |
 | Détail d'un libellé | `InfoTip` (icône i) |

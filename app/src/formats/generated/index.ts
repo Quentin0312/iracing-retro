@@ -2,6 +2,7 @@
 export type { AnalyseDoc } from './analyse.schema';
 export type { AnalysesViewDoc } from './analyses-view.schema';
 export type { AnalysisSettingsDoc } from './analysis-settings.schema';
+export type { BackgroundViewDoc } from './background-view.schema';
 export type { BatchStateDoc } from './batch-state.schema';
 export type { CircuitDoc } from './circuit.schema';
 export type { ClipCapturesDoc } from './clip-captures.schema';
@@ -15,6 +16,7 @@ export type { IracingLapsDoc } from './iracing-laps.schema';
 export type { MomentsViewDoc } from './moments-view.schema';
 export type { MomentsDoc } from './moments.schema';
 export type { MontagePlanDoc } from './montage-plan.schema';
+export type { PcViewDoc } from './pc-view.schema';
 export type { PilotageDoc } from './pilotage.schema';
 export type { PositionsDoc } from './positions.schema';
 export type { RaceViewDoc } from './race-view.schema';

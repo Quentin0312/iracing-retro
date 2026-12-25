@@ -9,6 +9,7 @@ import json
 import os
 import time
 import math
+import shutil
 
 import pytest
 
@@ -171,6 +172,37 @@ def test_date_de_l_archive_pas_du_replay_qui_a_repris_son_nom(tmp_path):
     assert course_data.extraire(folder, say=lambda *_: None)["date"] == "2026-12-20T20:00:00"
 
 
+def test_date_gardee_quand_le_replay_a_ete_efface(tmp_path):
+    """Refaire une course dont l'archive n'est plus là ne la change ni de jour ni de semaine : la trace, elle,
+    porte la date de sa dernière copie."""
+    folder, _ = make_course(tmp_path, score_min=80)
+
+    def dated(f, day):
+        f.parent.mkdir(exist_ok=True)
+        f.touch()
+        t = time.mktime((2026, 12, day, 20, 0, 0, 0, 0, -1))
+        os.utime(f, (t, t))
+
+    archive, origin = tmp_path / "replays" / "spa.rpy", tmp_path / "iracing" / "spa.rpy"
+    dated(archive, 20)
+    dated(origin, 22)   # iRacing a donné le même nom à une autre course
+    (folder / "replay.json").write_text(json.dumps({"version": 1, "replay": "spa.rpy", "replay_archive": "replays/spa.rpy",
+                                                    "origine": str(origin), "sha256": "ab", "taille": 3}))
+    extract = lambda: course_data.extraire(folder, say=lambda *_: None)["date"]  # noqa: E731
+    assert extract() == "2026-12-20T20:00:00"
+    archive.unlink()
+    dated(folder / "trace.jsonl.gz", 24)
+    assert extract() == "2026-12-20T20:00:00"
+    # Le dossier a servi à une autre course : sa date ne vaut rien ici
+    doc = json.loads((folder / "course.json").read_text(encoding="utf-8"))
+    doc["session"]["subsession_id"] = 999
+    (folder / "course.json").write_text(json.dumps(doc), encoding="utf-8")
+    assert extract() == "2026-12-22T20:00:00"
+    origin.unlink()
+    (folder / "course.json").unlink()
+    assert extract() == "2026-12-24T20:00:00"
+
+
 def test_moments_retenus_et_clips_videos(tmp_path):
     folder, kept = make_course(tmp_path, score_min=80)
     (folder / "clips").mkdir()
@@ -288,6 +320,31 @@ def test_trace_du_circuit(tmp_path):
         rx, ry = circuit.position_on_map(m, pct)
         errs.append(math.dist((rx, ry), (x - x0, y - y0)))
     assert max(errs) < 5, f"écart au vrai tracé : {max(errs):.1f} m"
+
+
+def test_trace_du_circuit_sans_tour_propre(tmp_path, monkeypatch):
+    """Abandon après trois tours tous sortis de la piste (Red Bull Ring, 24/12) : la carte est là quand même."""
+    from iretro.course_data import laps
+    length, at = ellipse()
+    first, _ = make_course(tmp_path, transform=with_heading(length, at))
+    course_data.extraire(first, say=lambda *_: None)
+    known = json.loads((first / "circuit.json").read_text(encoding="utf-8"))
+
+    monkeypatch.setattr(laps, "is_clean_lap", lambda *a, **k: False)
+    # une autre course sur ce circuit : son tracé, fait sur des tours propres
+    second = first.parent / "spa_course2"
+    shutil.copytree(first, second, ignore=shutil.ignore_patterns("circuit.json", "course.json"))
+    c = course_data.extraire(second, say=lambda *_: None)
+    assert c["fichiers"]["circuit"] == "courses/spa_course2/circuit.json"
+    assert json.loads((second / "circuit.json").read_text(encoding="utf-8")) == known
+
+    # première course sur ce circuit : un seul de mes tours, celui qui se referme le mieux
+    shutil.rmtree(first)
+    (second / "circuit.json").unlink()
+    course_data.extraire(second, say=lambda *_: None)
+    alone = json.loads((second / "circuit.json").read_text(encoding="utf-8"))
+    assert alone["tours_utilises"] == 1
+    assert max(math.dist(a[1:], b[1:]) for a, b in zip(alone["points"], known["points"])) < 10
 
 
 def test_pas_de_trace_sans_cap(demo):

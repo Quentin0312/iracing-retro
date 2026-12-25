@@ -119,7 +119,7 @@ Tirées des infos de session du replay (`WeekendInfo`, `DriverInfo`, `SessionInf
 
 | Champ | Contenu |
 |---|---|
-| `date` | Date réelle de la course : date du fichier replay (original, sinon archive), à défaut celle de la trace. |
+| `date` | Date réelle de la course : date du replay archivé ; l'archive effacée, celle déjà écrite ici pour la même course (`subsession_id`) ; sinon date du replay d'origine, à défaut celle de la trace. |
 | `circuit`, `voiture`, `serie` | Identifiants iRacing et noms. Le nom de la série n'est pas dans le replay : seul son `id` l'est (le nom viendra de l'API). `serie.semaine` = semaine de la saison (`RaceWeek`). |
 | `cles.week_end` | `saison_id-semaine` : regroupe les courses d'une même semaine de course (même voiture, même circuit). |
 | `cles.combo` | `circuit.id-voiture.id` : ce qui est comparable d'une semaine à l'autre. |
@@ -218,7 +218,9 @@ Toutes les séries ont la même longueur que `t` ; l'élément `i` de chaque sé
 
 Le replay ne donne pas de coordonnées GPS. Le tracé est redessiné à partir du cap de ma voiture (`YawNorth`) et de la distance parcourue sur chaque tour propre, puis refermé sur la ligne et moyenné (`iretro/circuit.py`). `points` donne 500 points `[avancement, x, y]` en mètres, x vers l'est, y vers le nord, la ligne de départ en (0, 0). Une voiture se place sur la carte à partir de son seul avancement : `circuit.position_on_map(circuit, pct)`. `fermeture_moyenne_m` (écart entre le début et la fin d'un tour avant correction) dit si le tracé est fiable : quelques dizaines de mètres au plus sur un vrai circuit.
 
-Pas de `circuit.json` si la trace n'a pas le cap (traces lues avant cette version, ou simulateur qui ne le donne pas en replay).
+Sans aucun tour propre, `circuit.json` reprend le tracé d'une autre de mes courses sur le même circuit (même `circuit.id`, celui fait avec le plus de tours) ; à défaut, il est dessiné depuis celui de mes tours qui se referme le mieux, à moins de 1 % de la longueur du circuit.
+
+Pas de `circuit.json` si aucun de ces tracés n'existe : première course sur ce circuit sans un tour complet exploitable, ou trace sans le cap (lue avant cette version, ou simulateur qui ne le donne pas en replay).
 
 Vérifié le 19/12 sur un vrai replay (Oulton Park) : pendant la lecture, la caméra suit bien ma voiture, et `YawNorth` fait le tour complet (0 à 2π), sans saut, avec la même valeur au même endroit d'un tour à l'autre. Les 7 secteurs officiels (`SplitTimeInfo`) et les conditions sont présents ; `Lat`, `Lon` et `Alt` ne le sont pas. **Reste à vérifier** sur le premier tracé complet : le sens de rotation du cap (si la carte sort en miroir, changer `HEADING_CLOCKWISE` dans `circuit.py`).
 

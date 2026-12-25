@@ -1,7 +1,7 @@
 // Icônes en SVG dessinées au trait : jamais d'emoji ni de caractère spécial (rendu variable selon l'écran).
 import type { ReactElement } from 'react';
 
-export type IconName = 'menu' | 'chevron-down' | 'home' | 'list' | 'calendar' | 'trend' | 'clock' | 'info' | 'play' | 'pause' | 'arrow-right' | 'arrow-left' | 'fullscreen' | 'close' | 'moments' | 'star' | 'star-filled' | 'flag' | 'climb' | 'side-by-side' | 'laps' | 'corner' | 'battle' | 'driver' | 'previous' | 'next' | 'volume' | 'muted' | 'wind' | 'track' | 'air' | 'rain' | 'layers' | 'distance' | 'download';
+export type IconName = 'menu' | 'chevron-down' | 'home' | 'list' | 'calendar' | 'trend' | 'clock' | 'info' | 'play' | 'pause' | 'arrow-right' | 'arrow-left' | 'fullscreen' | 'close' | 'moments' | 'star' | 'star-filled' | 'flag' | 'climb' | 'side-by-side' | 'laps' | 'corner' | 'car' | 'battle' | 'driver' | 'previous' | 'next' | 'volume' | 'muted' | 'wind' | 'track' | 'air' | 'rain' | 'layers' | 'distance' | 'download' | 'warning';
 
 const paths: Record<IconName, ReactElement> = {
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
@@ -17,6 +17,7 @@ const paths: Record<IconName, ReactElement> = {
   'arrow-right': <path d="M5 12h14M13 6l6 6-6 6" />,
   'arrow-left': <path d="M19 12H5M11 6l-6 6 6 6" />,
   fullscreen: <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />,
+  warning: <path d="M12 4 21 19.5H3zM12 10v4.5M12 17h.01" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   star: <path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z" />,
   'star-filled': <path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z" fill="currentColor" />,
@@ -31,6 +32,8 @@ const paths: Record<IconName, ReactElement> = {
   // Un casque : le niveau de l'autre pilote.
   driver: <path d="M4 14.5a8 8 0 0 1 16 0V18a1.5 1.5 0 0 1-1.5 1.5h-9L4 16.5zM20 12h-7.5a2 2 0 0 0 0 4H20" />,
   corner: <path d="M6 20v-7a6 6 0 0 1 6-6h7M15.5 3.5L19 7l-3.5 3.5" />,
+  // Une voiture vue de dessus, qui va vers la droite.
+  car: <path d="M1 7.5h2.2V10H6l1.5-1.2h6L16 10.6l6.5.6v1.6l-6.5.6-2.5 1.8h-6L6 14H3.2v2.5H1zM4 5h5.2v3H4zM15.5 5.4h4.4v2.7h-4.4zM4 16h5.2v3H4zM15.5 15.9h4.4v2.7h-4.4z" fill="currentColor" stroke="none" />,
   wind: <path d="M3 8.5h10.5a2.5 2.5 0 1 0-2.5-2.5M3 12.5h15a2.8 2.8 0 1 1-2.8 2.8M3 16.5h7" />,
   // La piste : la route qui s'éloigne, avec sa ligne médiane.
   track: <path d="M3 21 8 3h8l5 18zM12 6.5v2M12 11.5v3M12 17.5v2" />,

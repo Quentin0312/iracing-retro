@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .. import circuit as circuit_mod
 from .. import compat, iracing_laps
-from ..formats import (CIRCUIT, CLIP_CAPTURES, COURSE, FULL_RACE, IRACING_LAPS, MOMENTS, POSITIONS, REPLAY_ARCHIVE, TRACE,
+from ..formats import (CIRCUIT, CLIP_CAPTURES, COURSE, FULL_RACE, INDEX, IRACING_LAPS, MOMENTS, POSITIONS, REPLAY_ARCHIVE, TRACE,
                        clip_captures)
 from ..trace import Trace, from_rows, race_rows, read_raw
 from ..version import code_version
@@ -122,33 +122,62 @@ def result_doc(mine: dict, cars: list[dict], race_laps) -> dict:
     }
 
 
-def circuit_doc(trace: Trace, rows: list[dict], session: dict, my_laps: list[dict]) -> dict | None:
-    """Tracé du circuit reconstitué depuis mes tours propres, None sans le cap de la voiture : le replay ne
-    donne que celui de la voiture qui l'a enregistré, pas celui d'un autre pilote (`iretro.spectator`)."""
+def circuit_doc(trace: Trace, rows: list[dict], session: dict, my_laps: list[dict], clean: bool = True) -> dict | None:
+    """Tracé du circuit reconstitué depuis mes tours propres, ou (`clean=False`) depuis celui de mes autres tours
+    qui se referme le mieux. None sans le cap de la voiture : le replay ne donne que celui de la voiture qui l'a
+    enregistré, pas celui d'un autre pilote (`iretro.spectator`)."""
     if compat.to_int(compat.get(session, "DriverInfo", "DriverCarIdx")) not in (None, trace.player):
         return None
     heading = [compat.to_float(r.get("YawNorth")) for r in rows]
     if not any(h is not None for h in heading):
         return None
     me = trace.player
-    clean = [(lap["n"], lap["debut_s"], lap["fin_s"]) for lap in my_laps if lap["propre"]]
-    circ = circuit_mod.reconstruct(trace.t, trace.dist[me], heading, clean,
-                                   circuit_mod.track_length_m(session.get("WeekendInfo")),
-                                   [r.get("CamCarIdx") for r in rows] if "CamCarIdx" in rows[0] else None, me)
+    length_m = circuit_mod.track_length_m(session.get("WeekendInfo"))
+    followed = [r.get("CamCarIdx") for r in rows] if "CamCarIdx" in rows[0] else None
+
+    def drawn(laps: list[dict]) -> dict | None:
+        return circuit_mod.reconstruct(trace.t, trace.dist[me], heading,
+                                       [(lap["n"], lap["debut_s"], lap["fin_s"]) for lap in laps], length_m, followed, me)
+
+    if clean:
+        circ = drawn([lap for lap in my_laps if lap["propre"]])
+    else:
+        found = [c for c in (drawn([lap]) for lap in my_laps if not lap["propre"]) if c
+                 and c["fermeture_moyenne_m"] <= circuit_mod.MAX_CLOSURE * length_m]
+        circ = min(found, key=lambda c: c["fermeture_moyenne_m"], default=None)
     if circ:
         circ["iracing"] = trace.iracing
     return circ
 
 
-def race_date(replay: dict | None, trace_path: Path, root: Path) -> float:
-    """Date de la course : celle du fichier replay (l'archive, copiée avec sa date, sinon l'original,
-    qui peut être une autre course : iRacing réutilise ses noms), à défaut celle de la trace."""
-    for cand in ((replay or {}).get("replay_archive"), (replay or {}).get("origine")):
-        if cand:
-            path = Path(cand) if Path(cand).is_absolute() else root / cand
-            if path.exists():
-                return path.stat().st_mtime
-    return trace_path.stat().st_mtime
+def known_circuit(folder: Path, circuit_id) -> dict | None:
+    """Tracé déjà fait par une autre de mes courses sur ce circuit (même id : même configuration), celui qui
+    vient du plus de tours."""
+    index = INDEX.read(folder.parent) if circuit_id is not None else None
+    same = [e["id"] for e in (index or {}).get("courses") or [] if e.get("id") != folder.name
+            and str(compat.get(e, "cles", "combo") or "").startswith(f"{circuit_id}-")]
+    found = [c for c in (CIRCUIT.read(folder.parent / name) for name in same) if c and c.get("points")]
+    return max(found, key=lambda c: c.get("tours_utilises") or 0, default=None)
+
+
+def race_date(replay: dict | None, trace_path: Path, root: Path, subsession_id=None) -> str:
+    """Date de la course : celle du replay archivé (copié avec sa date) ; l'archive effacée, celle déjà écrite dans
+    course.json pour cette même course, sinon un nouveau calcul la changerait de jour ; puis celle du replay
+    d'origine, qui peut être une autre course (iRacing réutilise ses noms), et à défaut celle de la trace."""
+    def file_date(cand) -> str | None:
+        if not cand:
+            return None
+        path = root / cand   # un chemin absolu reste tel quel
+        return time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(path.stat().st_mtime)) if path.exists() else None
+
+    def written_date() -> str | None:
+        known = COURSE.read(trace_path.parent) if subsession_id else None
+        same_race = known and compat.get(known, "session", "subsession_id") == subsession_id
+        return known.get("date") if same_race else None
+
+    replay = replay or {}
+    return (file_date(replay.get("replay_archive")) or written_date() or file_date(replay.get("origine"))
+            or file_date(trace_path.absolute()))
 
 
 def build(folder: Path) -> tuple[dict, dict, dict | None]:
@@ -190,9 +219,11 @@ def build(folder: Path) -> tuple[dict, dict, dict | None]:
     full_race = FULL_RACE.read(folder)
     replay = REPLAY_ARCHIVE.read(folder)
 
-    circ = circuit_doc(trace, rows, session, mine["tours"])
     pos = positions_doc(trace, rows, header)
     meta = metadata(session, me, rows)
+    # sans tour propre : le tracé d'une autre course ici, plus sûr qu'un tour avec une sortie de piste
+    circ = (circuit_doc(trace, rows, session, mine["tours"]) or known_circuit(folder, meta["circuit"]["id"])
+            or circuit_doc(trace, rows, session, mine["tours"], clean=False))
     rel = lambda name: relative(folder / name, root)  # noqa: E731
 
     course = {
@@ -208,7 +239,7 @@ def build(folder: Path) -> tuple[dict, dict, dict | None]:
                 "lignes_illisibles": header["read_issues"].get("bad_lines"),
                 "tronquee": header["read_issues"].get("truncated")},
         },
-        "date": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(race_date(replay, trace_path, root))),
+        "date": race_date(replay, trace_path, root, meta["session"]["subsession_id"]),
         **meta,
         "cles": {
             "week_end": f"{meta['serie']['saison_id']}-{meta['serie']['semaine']}"

@@ -1,13 +1,13 @@
 // Page « Réglages », contenu validé par Quentin le 21/12 : vidéos, limites de l'analyse, dossiers et
-// programmes, mes données (les déplacer, tout supprimer). Ni seuil de détection ni caméra : toutes les
+// programmes, mes données (les déplacer, tout supprimer). En tête, ce qui manque sur ce PC pour analyser, s'il manque quelque chose. Ni seuil de détection ni caméra : toutes les
 // vidéos doivent rester cohérentes entre elles. L'analyse de chaque nuit se règle dans Analyses.
 // Un réglage s'applique dès qu'on le change, sans bouton Enregistrer.
 import { useState } from 'react';
-import { Button, Card, ConfirmDialog, DataTable, EmptyState, OfflineState, Grid, Inline, PageHeader, ProgressBar, Select, Stack } from '@/components';
+import { Button, Card, ConfirmDialog, DataTable, EmptyState, Fact, Facts, OfflineState, Grid, Inline, PageHeader, ProgressBar, Select, Stack } from '@/components';
 import { isResetAnswer, RESET_QUESTION } from '@/lib/analyses';
-import { postAction, useSettings, type ActionPath } from '@/lib/api';
+import { postAction, usePc, useSettings, type ActionPath } from '@/lib/api';
 import { nativeChooser } from '@/lib/choosePath';
-import { moveDetail, moveSentence, numberOptions, PATH_LABELS, PATH_ORDER, SOUND_OPTIONS, type NumberSetting, type PathSetting } from '@/lib/settings';
+import { moveDetail, moveSentence, numberOptions, PATH_LABELS, PATH_ORDER, PC_ITEMS, SOUND_OPTIONS, type NumberSetting, type PathSetting } from '@/lib/settings';
 
 interface MoveCheck {
   target: string;
@@ -16,7 +16,7 @@ interface MoveCheck {
 }
 
 /** Les cartes de la page : un refus se lit dans celle où l'on a cliqué. */
-type Place = 'videos' | 'limits' | 'data' | 'paths';
+type Place = 'pc' | 'videos' | 'limits' | 'data' | 'paths';
 const NUMBER_PLACE: Record<NumberSetting, Place> = {
   frame_rate: 'videos',
   video_lead_s: 'videos',
@@ -31,6 +31,7 @@ type Asked = { id: PathSetting['id'] | 'data'; kind: PathSetting['kind']; title:
 
 export function SettingsPage() {
   const { resource, reload } = useSettings();
+  const pc = usePc();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ place: Place; message: string } | null>(null);
   const [typing, setTyping] = useState<Asked | null>(null);
@@ -62,6 +63,7 @@ export function SettingsPage() {
     if (!result.ok) setProblem({ place, message: result.message });
     setBusy(false);
     reload();
+    pc.reload(); // un emplacement ou le choix du son peut avoir réglé ce qui manquait
     return result.ok ? result.data : null;
   };
   const save = (place: Place, id: string, value: string | number | null) => void act(place, '/api/settings', { id, value });
@@ -88,12 +90,34 @@ export function SettingsPage() {
     <Select label={label} options={numberOptions(id, values[id])} value={String(values[id])} disabled={disabled} onChange={(value) => save(NUMBER_PLACE[id], id, Number(value))} />
   );
   const refusal = (place: Place) => problem?.place === place && <EmptyState title="L’action n’a pas été faite.">{problem.message}</EmptyState>;
+  const missing = pc.resource.status === 'ready' ? pc.resource.data.items.filter((item) => item.ok === false) : [];
   const paths = PATH_ORDER.flatMap((id) => view.paths.find((path) => path.id === id) ?? []);
 
   return (
     <Stack>
       <PageHeader title="Réglages" />
       {view.analysis_running && <EmptyState title="Analyse en cours : les réglages grisés se débloquent à la fin." />}
+      {missing.length > 0 && (
+        <Card title="Ce qui manque" info="Pour bien filmer et analyser une course sur ce PC.">
+          {refusal('pc')}
+          <Facts label="Ce qui manque sur ce PC">
+            {missing.map(({ id }) => {
+              const { label, use, url } = PC_ITEMS[id];
+              return (
+                <Fact key={id} icon="warning" tone="incident" name="Manque" detail={use}>
+                  {label}
+                  {url && <Button onClick={() => window.open(url)}>Installer</Button>}
+                  {id === 'telemetry' && (
+                    <Button disabled={locked} onClick={() => void act('pc', '/api/pc-check/telemetry', {})}>
+                      Activer
+                    </Button>
+                  )}
+                </Fact>
+              );
+            })}
+          </Facts>
+        </Card>
+      )}
       <Grid columns={2}>
         <Card title="Vidéos" info="Images par seconde et son : pour les prochaines courses filmées.">
           {refusal('videos')}
