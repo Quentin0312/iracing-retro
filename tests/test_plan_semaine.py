@@ -51,6 +51,21 @@ def test_tous_les_types_d_action_ont_un_titre(root):
     assert [m["titre"] for m in plan["moments"]] == ["Départ", "Dépassement", "Bataille", "Incident évité", "Arrivée serrée"]
 
 
+def test_l_approche_de_l_adversaire(root, monkeypatch):
+    """Dite pour un duel, avec l'adversaire et le début de l'événement ; jamais pour un départ."""
+    seen = []
+    monkeypatch.setattr(plan_semaine, "closing_pace", lambda trace, car, before, faults:
+                        seen.append((car, before, faults)) or {"s_per_lap": -0.7, "laps": 3})
+    event = {"id": "e01", "kind": "battle", "start_s": 298.0, "peak_s": 310.0, "opponent": {"car_idx": 4, "name": "Anna Keller"}}
+    fault = {"id": "e02", "kind": "mistake", "start_s": 200.0, "peak_s": 201.0, "end_s": 207.0, "opponent": None}
+    doc = {"montage": {"moments": [_moment("a", "battle", 300.0)]}}
+    for kind, pace in (("battle", {"s_par_tour": -0.7, "tours": 3}), ("start", None)):
+        monkeypatch.setattr(plan_semaine.EVENTS.__class__, "read", lambda self, folder, k=kind: {"events": [{**event, "kind": k}, fault]})
+        moment = plan_semaine.build(doc, root)[0]["moments"][0]
+        assert (moment.get("bandeaux") or [{}])[0].get("rythme") == pace
+    assert seen == [(4, 298.0, [(201.0, 207.0)])]
+
+
 def test_une_trace_illisible_ne_prive_que_de_ses_donnees(root):
     (root / "courses" / "b" / "trace.jsonl.gz").write_bytes(b"coupee")
     plan, warnings = plan_semaine.build({"montage": {"moments": [_moment("b", "battle", 300.0)]}}, root)
