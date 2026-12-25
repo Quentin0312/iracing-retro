@@ -32,7 +32,9 @@
               "en_cours",
               "fait",
               "echec",
-              "abandonne"
+              "abandonne",
+              "spectateur",
+              "sans_course"
             ]
           },
           "essais": {

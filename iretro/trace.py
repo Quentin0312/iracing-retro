@@ -172,6 +172,26 @@ class Trace:
         """La voiture roule en piste (ni au stand, ni absente)."""
         return self.dist[car][k] is not None and not self.pit[car][k]
 
+    def left_s(self, car: int) -> float | None:
+        """Instant où la voiture disparaît pour ne plus revenir (abandon, retour au garage) ; None si elle est
+        encore là à la fin de la trace. Une absence suivie d'un retour (remorquage, déconnexion) ne compte pas."""
+        last = next((k for k in range(len(self.t) - 1, -1, -1) if self.dist[car][k] is not None), None)
+        return None if last is None or last == len(self.t) - 1 else self.t[last]
+
+    def parked_s(self, car: int) -> float | None:
+        """Instant où la voiture s'arrête à son stand pour ne plus en bouger ; None si sa dernière position
+        n'est pas à son stand, ou si elle ne l'a jamais quitté. La suite de la trace est connue : un arrêt suivi d'un départ, aussi long que
+        soit la réparation, ne compte jamais. Jugé sur la place à son stand, pas sur la distance : iRacing
+        peut compter un tour à une voiture remorquée qui n'a pas bougé (Red Bull Ring, 24/12)."""
+        seen = [k for k in range(len(self.t)) if self.dist[car][k] is not None]
+        away = next((i for i in range(len(seen) - 1, -1, -1) if self.surface[car][seen[i]] != IN_PIT_STALL), None)
+        return None if away is None or away == len(seen) - 1 else self.t[seen[away + 1]]
+
+    def retired_s(self, car: int) -> float | None:
+        """Instant où la voiture n'a plus rien à montrer : arrêtée à son stand pour de bon, ou disparue."""
+        parked = self.parked_s(car)
+        return self.left_s(car) if parked is None else parked
+
     def name(self, car: int) -> str:
         d = self.drivers.get(car, {})
         return d.get("UserName") or f"voiture {car}"
@@ -324,6 +344,13 @@ def _race_session_num(session: dict | None) -> int | None:
     return None
 
 
+def without_race(session: dict | None) -> bool:
+    """Séance sans course (essais libres, qualification seule, essai hors ligne) : toutes ses sessions sont
+    connues et aucune n'est une course. Des infos de session absentes ou abîmées ne permettent pas de le dire."""
+    types = [compat.as_dict(s).get("SessionType") for s in compat.as_list(compat.get(session, "SessionInfo", "Sessions"))]
+    return bool(types) and all(isinstance(t, str) and t.strip() for t in types) and _race_session_num(session) is None
+
+
 def _qualifying(session: dict | None) -> dict[int, int]:
     """Place de chaque voiture en qualification, d'après la session de qualification du replay."""
     for s in compat.as_list(compat.get(session, "SessionInfo", "Sessions")):
@@ -349,6 +376,10 @@ def race_drivers(session: dict | None) -> dict[int, dict]:
 
 class SpectatorReplay(ValueError):
     """Celui qui a enregistré le replay n'a pas couru : la course à raconter est celle d'un autre pilote."""
+
+
+class NoRaceReplay(ValueError):
+    """Le replay est celui d'une séance sans course (essais libres…) : il n'y a pas de course à raconter."""
 
 
 def load(path: str | Path) -> Trace:
@@ -408,6 +439,8 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
         if isinstance(r.get("session"), dict):
             session = r["session"]
     race_num = _race_session_num(session)
+    if without_race(session):
+        raise NoRaceReplay("replay d'une séance sans course")
     rows = race_rows(header, rows)
     if not rows:
         raise ValueError("trace vide : aucun échantillon de course")

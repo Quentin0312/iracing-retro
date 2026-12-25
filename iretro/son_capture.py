@@ -11,10 +11,13 @@ Brique indépendante. Ce qu'on a appris sur le PC (essais du 19/12) :
 La solution, qui ne touche ni au son ni à l'affichage de Quentin :
 1. une sortie audio virtuelle (pilote VB-CABLE, « CABLE Input ») que personne n'écoute ;
 2. dès que le simulateur ouvre sa session audio, il est envoyé (lui seul) sur cette
-   sortie par le réglage par application de Windows ;
+   sortie par le réglage par application de Windows, puis surveillé : s'il s'entend encore
+   sur une autre sortie, le journal la nomme et le réglage est reposé ;
 3. iretro.enregistreur_son enregistre cette sortie pendant chaque capture, et le son est
    remis dans le clip, recalé sur l'image ;
-4. avant de fermer le simulateur, `lacher` le rend à la sortie par défaut.
+4. avant de fermer le simulateur, `lacher` le rend à la sortie par défaut. Il jouerait
+   alors dans les enceintes : le replay est mis en pause juste avant, et le simulateur
+   fermé aussitôt après (iretro.fermeture).
 
 Windows retient ce réglage pour l'exécutable, et ne le laisse changer que pendant que le
 simulateur tourne. Pour que Quentin n'ait jamais un iRacing muet quand il joue :
@@ -210,40 +213,100 @@ def _attendre_et_rendre(chaine_pid: int | None = None) -> None:
         time.sleep(1.0)
 
 
+ATTENTE_SIM_S = 0.2      # le simulateur n'est pas encore lancé
+ESSAI_S = 0.05           # il l'est : Windows refuse le réglage jusqu'à sa première session audio
+CONTROLE_S = 2.0         # réglage posé : est-il toujours là, et entend-on le simulateur ailleurs ?
+
+
 class _Routeur(threading.Thread):
-    """Pendant la chaîne : dès que le simulateur a une session audio, il part sur la sortie."""
+    """Pendant la chaîne : le simulateur part sur la sortie à l'instant où Windows l'accepte. Tout ce qui
+    passe avant s'entend dans les enceintes : on essaie donc sans attendre de voir sa session audio, dont
+    la recherche parcourt toutes les sorties. Ensuite, on vérifie qu'il n'est entendu nulle part ailleurs."""
 
     def __init__(self, sortie: Sortie, say):
         super().__init__(daemon=True, name="routeur-son")
         self.sortie, self.say = sortie, say
         self.arret = threading.Event()
-        self.pid = None
+        self.verrou = threading.Lock()   # plus rien n'est posé ni noté une fois `arreter` revenu
+        self.pid = None              # simulateur suivi
+        self.pose = False            # réglage accepté par Windows
+        self.vu_a = 0.0
+        self.du = False              # un réglage d'avant restait à rendre
         self.erreur = None
+        self.fuites: set[str] = set()
+
+    def _noter(self, impose: bool) -> None:
+        with self.verrou:
+            if not self.arret.is_set():
+                _ecrire_etat({"sortie_id": self.sortie.id, "sortie": self.sortie.nom, "impose": impose,
+                              "chaine_pid": os.getpid()})
+
+    def _imposer(self, *sorties: str) -> bool:
+        """Les réglages demandés, l'un après l'autre ; False, sans rien poser, si la chaîne a fini."""
+        from . import routage_audio
+        with self.verrou:
+            if self.arret.is_set():
+                return False
+            for s in sorties:
+                routage_audio.imposer(self.pid, s)
+        return True
+
+    def arreter(self) -> None:
+        """Le fil peut finir plus tard (sorties audio lentes à lister), mais il ne posera plus rien : le
+        simulateur rendu à la sortie par défaut y reste."""
+        self.arret.set()
+        if self.verrou.acquire(timeout=3):       # un réglage en cours se termine
+            self.verrou.release()
+        self.join(3)
+
+    def tour(self) -> float:
+        """Un passage ; renvoie l'attente avant le suivant."""
+        from . import routage_audio
+        if self.pid is None or not pid_vivant(self.pid):
+            pid = sim_pid()
+            if self.pid is not None and not self.pose:
+                self._noter(self.du)       # fermé avant d'avoir accepté le réglage : rien de plus à rendre
+            self.pid, self.pose = pid, False
+            if pid is None:
+                return ATTENTE_SIM_S
+            self.vu_a = time.monotonic()
+            self.du = doit_rendre(lire_etat())
+            self._noter(True)              # avant le premier essai : la chaîne peut être tuée juste après
+        if not self.pose:
+            try:
+                if not self._imposer(self.sortie.id):
+                    return CONTROLE_S
+            except OSError as e:
+                self.erreur = e
+                return ESSAI_S
+            self.pose = True
+            self.say(f"Son : simulateur envoyé sur « {self.sortie.nom} » "
+                     f"({time.monotonic() - self.vu_a:.1f} s après son démarrage).")
+            return CONTROLE_S
+        try:
+            if routage_audio.lire(self.pid) != self.sortie.id:
+                self.pose = False          # réglage perdu : reposé tout de suite
+                return 0.0
+        except OSError:
+            return CONTROLE_S
+        ailleurs = routage_audio.entendu_ailleurs(self.pid, self.sortie.id)
+        if ailleurs and ailleurs not in self.fuites:
+            self.fuites.add(ailleurs)      # une seule fois par sortie : chaque essai coupe un peu le son enregistré
+            self.say(f"Son : le simulateur s'entend encore sur « {ailleurs} », réglage reposé.")
+            try:                           # un aller-retour : le même réglage reposé ne déplace rien
+                self._imposer("", self.sortie.id)
+            except OSError:
+                self.pose = False
+        return CONTROLE_S
 
     def run(self):
-        from . import routage_audio
         _com_ici()
-        verifie = 0.0
         while not self.arret.is_set():
-            pid = sim_pid()
-            if pid and pid == self.pid and time.time() - verifie > 2.0:
-                verifie = time.time()            # toujours en place ? (sinon on le repose)
-                try:
-                    if routage_audio.lire(pid) != self.sortie.id:
-                        self.pid = None
-                except OSError:
-                    pass
-            if pid and pid != self.pid and routage_audio.a_une_session(pid):
-                try:
-                    _ecrire_etat({"sortie_id": self.sortie.id, "sortie": self.sortie.nom, "impose": True,
-                                  "chaine_pid": os.getpid()})
-                    routage_audio.imposer(pid, self.sortie.id)
-                    self.pid = pid
-                    self.say(f"Son : simulateur envoyé sur « {self.sortie.nom} ».")
-                except OSError as e:
-                    self.erreur = e
-                    time.sleep(1.0)
-            self.arret.wait(0.2)
+            try:
+                attente = self.tour()
+            except Exception as e:  # noqa: BLE001  (le fil doit vivre aussi longtemps que la chaîne)
+                self.erreur, attente = e, ATTENTE_SIM_S
+            self.arret.wait(attente)
 
 
 _routeur: _Routeur | None = None
@@ -292,8 +355,7 @@ def lacher(say=print) -> bool:
     True si rien ne reste à remettre."""
     global _routeur
     if _routeur is not None:
-        _routeur.arret.set()
-        _routeur.join(3)
+        _routeur.arreter()
         _routeur = None
     if sys.platform != "win32":
         return True
@@ -411,6 +473,8 @@ def _essai(replay: str | None) -> None:
         fuite = enceintes.prise
     finally:
         from .fenetres_ui import liberer, remettre_appli
+        from .fermeture import mettre_en_pause
+        mettre_en_pause(ir)
         lacher(say=print)
         fermer_iracing(avant, ir, say=print, avant_appli=liberer)
         remettre_appli(say=print)

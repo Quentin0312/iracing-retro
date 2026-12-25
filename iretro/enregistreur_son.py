@@ -148,6 +148,19 @@ def duree_video(video: Path) -> float | None:
         return None
 
 
+def taille_video(video: Path) -> tuple[int, int] | None:
+    """(largeur, hauteur) de l'image ; None si ffprobe ne le dit pas."""
+    probe = ffprobe_voisin(chemin_ffmpeg())
+    try:
+        r = subprocess.run([str(probe) if probe.exists() else "ffprobe", "-v", "error", "-select_streams", "v:0",
+                            "-show_entries", "stream=width,height", "-of", "csv=p=0", str(video)],
+                           capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=DELAI_FFPROBE_S)
+        largeur, hauteur = r.stdout.strip().split(",")[:2]
+        return int(largeur), int(hauteur)
+    except (subprocess.TimeoutExpired, ValueError):
+        return None
+
+
 def remettre_son(video: Path, prise: Prise, t_ordre: float, retard_s: float | None = None,
                  garder_wav: bool = False) -> None:
     """Remplace la piste son de `video` par l'enregistrement, recalé : la première image

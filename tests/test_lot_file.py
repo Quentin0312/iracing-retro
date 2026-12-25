@@ -64,6 +64,16 @@ def test_place_manquante_les_courses_restantes_seront_reprises(pc, monkeypatch):
     assert [n for n, _ in faits] == ["a.rpy", "b.rpy", "c.rpy"]
 
 
+@pytest.mark.parametrize("options, rattrapages", [([], 1), (["--sans-rattrapage"], 0)])
+def test_sans_rattrapage_ne_touche_pas_aux_autres_courses(pc, monkeypatch, options, rattrapages):
+    rdir, _, faits = pc
+    replay(rdir, "a.rpy", b"a")
+    appels = []
+    monkeypatch.setattr(steps, "rattraper_extractions", lambda *a: appels.append(a))
+    assert main(["--replay", "a.rpy", *options]) == 0
+    assert [n for n, _ in faits] == ["a.rpy"] and len(appels) == rattrapages
+
+
 @pytest.mark.parametrize("nouveau", [b"autre course, autre taille", b"BBBB"])      # même taille ou non
 def test_nom_de_replay_reutilise_est_une_nouvelle_course(pc, nouveau):
     rdir, root, faits = pc
