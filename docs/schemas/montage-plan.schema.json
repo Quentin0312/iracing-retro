@@ -139,6 +139,25 @@
                 },
                 "note": {
                   "type": "string"
+                },
+                "rythme": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "L'approche de l'adversaire avant l'action (1.2) : mon temps au tour face au sien, depuis combien de tours.",
+                  "properties": {
+                    "s_par_tour": {
+                      "type": "number"
+                    },
+                    "tours": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "s_par_tour",
+                    "tours"
+                  ]
                 }
               },
               "required": [

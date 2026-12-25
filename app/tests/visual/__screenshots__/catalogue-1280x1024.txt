@@ -305,6 +305,75 @@ Tour
 3:16.240
 défense au virage 1
 +0,25 s
+Face à un pilote plus rapide
+·
+TrackMap aux tronçons colorés (colorZones), CornerDuel
+Mes virages face à Keller
+1
+−0,21 s
+2
++0,02 s
+3
++0,26 s
+4
++0,15 s
+Nos pilotages
+à
+3
+Shell Oils
+Freinage
+Point lent
+Sortie
+Moi
+134
+m
+95
+km/h
+161
+km/h
+Keller
+123
+m
+87
+km/h
+161
+km/h
++0,33 s
+−0,07 s
+Freinage
+Point lent
+Sortie
+Moi
+168
+km/h
+190
+km/h
+Keller
+62
+m
+171
+km/h
++0,02 s
++0,13 s
+Freinage
+Point lent
+Sortie
+Moi
+120
+m
+88
+km/h
+170
+km/h
+Keller
+20
+m
+171
+km/h
+172
+km/h
++0,38 s
++0,03 s
 La semaine
 ·
 TrackMap avec zones de virages et repères, PassageList, VideoDialog, Chart avec valeurs sur les points

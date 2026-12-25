@@ -9,6 +9,7 @@ import json
 import os
 import time
 import math
+import shutil
 
 import pytest
 
@@ -319,6 +320,31 @@ def test_trace_du_circuit(tmp_path):
         rx, ry = circuit.position_on_map(m, pct)
         errs.append(math.dist((rx, ry), (x - x0, y - y0)))
     assert max(errs) < 5, f"écart au vrai tracé : {max(errs):.1f} m"
+
+
+def test_trace_du_circuit_sans_tour_propre(tmp_path, monkeypatch):
+    """Abandon après trois tours tous sortis de la piste (Red Bull Ring, 24/12) : la carte est là quand même."""
+    from iretro.course_data import laps
+    length, at = ellipse()
+    first, _ = make_course(tmp_path, transform=with_heading(length, at))
+    course_data.extraire(first, say=lambda *_: None)
+    known = json.loads((first / "circuit.json").read_text(encoding="utf-8"))
+
+    monkeypatch.setattr(laps, "is_clean_lap", lambda *a, **k: False)
+    # une autre course sur ce circuit : son tracé, fait sur des tours propres
+    second = first.parent / "spa_course2"
+    shutil.copytree(first, second, ignore=shutil.ignore_patterns("circuit.json", "course.json"))
+    c = course_data.extraire(second, say=lambda *_: None)
+    assert c["fichiers"]["circuit"] == "courses/spa_course2/circuit.json"
+    assert json.loads((second / "circuit.json").read_text(encoding="utf-8")) == known
+
+    # première course sur ce circuit : un seul de mes tours, celui qui se referme le mieux
+    shutil.rmtree(first)
+    (second / "circuit.json").unlink()
+    course_data.extraire(second, say=lambda *_: None)
+    alone = json.loads((second / "circuit.json").read_text(encoding="utf-8"))
+    assert alone["tours_utilises"] == 1
+    assert max(math.dist(a[1:], b[1:]) for a, b in zip(alone["points"], known["points"])) < 10
 
 
 def test_pas_de_trace_sans_cap(demo):
