@@ -108,7 +108,7 @@ export function AnalysesPage() {
           }
         >
           {view.moving && <EmptyState title="Tes données sont en cours de déplacement : les analyses reprennent après." />}
-          {!view.can_run && !view.moving && <EmptyState title="Les analyses se lancent depuis le PC Windows qui pilote iRacing.">Ici, tu peux regarder tes courses et l’historique.</EmptyState>}
+          {!view.can_run && !view.moving && <EmptyState title="Les analyses se lancent depuis le PC Windows qui pilote iRacing." />}
           {running && (
             <ProgressBar
               label={`Analyse en cours · ${raceLabel(running, now)}`}
@@ -149,10 +149,10 @@ export function AnalysesPage() {
             <Stat
               label="Prochaine analyse automatique"
               value={formatNextRun(auto.next_run, new Date(view.generated_at))}
-              detail={waiting > 0 ? `${waiting} ${waiting > 1 ? 'courses prêtes' : 'course prête'} vers ${formatClock(auto.ready_at)}` : 'Aucune course n’attend'}
+              detail={waiting > 0 ? `${waiting} ${waiting > 1 ? 'courses prêtes' : 'course prête'} vers ${formatClock(auto.ready_at)}` : undefined}
             />
           ) : (
-            <Stat label="Prochaine analyse automatique" value="aucune" detail="Coche « Analyser chaque nuit » pour en programmer une." />
+            <Stat label="Prochaine analyse automatique" value="aucune" />
           )}
         </Card>
       </Grid>

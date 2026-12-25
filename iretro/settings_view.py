@@ -17,7 +17,7 @@ from . import batch_state
 from .config import Config, ErreurConfig, config, write_setting
 
 FORMAT = "iretro.settings-view"
-VERSION = "1.0"
+VERSION = "2.0"
 
 
 class SettingError(Exception):
@@ -56,7 +56,6 @@ PATHS = {
 }
 VALUES = {
     "frame_rate": ValueSetting("capture", "images_par_s", choices={60: 60, 30: 30}),
-    "sound": ValueSetting("capture", "son", choices={"virtual": "virtuel", "speakers": "enceintes"}),
     "max_tries": ValueSetting("lot", "max_essais", 1, 20, integer=True),
     "max_race_hours": ValueSetting("lot", "duree_max_course_h", 0.5, 24),
     "max_wait_hours": ValueSetting("lot", "attente_sim_max_h", 0, 24),

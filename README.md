@@ -133,7 +133,7 @@ Synchro : la capture d'iRacing démarre avec un retard variable (jusqu'à 1,3 s)
 
 Quand tu joues, rien ne change : ta sortie par défaut n'est jamais modifiée, et le simulateur est rendu à la sortie par défaut juste avant d'être fermé. Windows ne laisse changer ce réglage que pendant que le simulateur tourne : après un plantage, un gardien attend donc le prochain lancement d'iRacing pour le remettre aussitôt, et si le PC est coupé net, une entrée « RunOnce » de Windows relance ce gardien à l'ouverture de session suivante. À la main : `python -m iretro.son_capture --remettre`.
 
-`python -m iretro.son_capture` montre la sortie virtuelle trouvée ; `--essai` fait un essai complet (clip de 10 s en fond, vérifications). `python -m iretro.controle_son DOSSIER_DE_LA_COURSE` mesure le calage du son sur l'image, d'après le bruit du moteur et le régime de la télémétrie ; le lot le fait après chaque course filmée et l'écrit dans son journal. Sans VB-CABLE, rien n'est changé et le son sort dans les enceintes. `--son enceintes` force ce comportement ; `IRETRO_SORTIE_SON` impose une autre sortie virtuelle (morceau de son nom).
+`python -m iretro.son_capture` montre la sortie virtuelle trouvée ; `--essai` fait un essai complet (clip de 10 s en fond, vérifications). `python -m iretro.controle_son DOSSIER_DE_LA_COURSE` mesure le calage du son sur l'image, d'après le bruit du moteur et le régime de la télémétrie ; le lot le fait après chaque course filmée et l'écrit dans son journal. Sans VB-CABLE, rien n'est changé et le son sort dans les enceintes. `IRETRO_SORTIE_SON` impose une autre sortie virtuelle (morceau de son nom).
 
 ## Détection des moments forts
 

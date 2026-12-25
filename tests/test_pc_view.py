@@ -66,12 +66,6 @@ def test_reglage_ou_fichier_absent(ini, tmp_path):
         pc_view.enable_telemetry(tmp_path, closed)
 
 
-def test_son_dans_les_enceintes_ne_demande_rien():
-    from dataclasses import replace
-    cfg = cf.config()
-    assert pc_view.has_sound(replace(cfg, capture=replace(cfg.capture, son="enceintes")))
-
-
 def test_cable_audio_installe_mais_par_defaut(monkeypatch):
     from iretro import son_capture
     outputs = [son_capture.Sortie("a", "Enceintes"), son_capture.Sortie("b", "CABLE Input (VB-Audio Virtual Cable)")]
