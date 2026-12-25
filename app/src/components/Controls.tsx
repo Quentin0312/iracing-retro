@@ -53,21 +53,23 @@ export function SegmentedControl<Value extends string>({ label, options, value, 
 }
 
 export interface StarToggleProps {
-  /** Ce que l'étoile garde ou filtre, au survol et pour les lecteurs d'écran (« Mes favoris »). */
+  /** Ce que l'étoile filtre, au survol et pour les lecteurs d'écran (« Mes favoris seulement »). */
   label: string;
   on: boolean;
   onChange: (on: boolean) => void;
-  /** Combien de favoris, quand l'étoile filtre. */
+  /** Combien de favoris. */
   count?: number;
 }
 
-/** Étoile : pleine quand elle est posée. Garde un favori, ou ne montre qu'eux. */
+/** Ne montrer que les favoris : s'allume comme le choix retenu d'un `SegmentedControl`, à côté duquel il se pose. */
 export function StarToggle({ label, on, onChange, count }: StarToggleProps) {
   return (
-    <button type="button" className={styles.star} aria-pressed={on} aria-label={label} title={label} onClick={() => onChange(!on)}>
-      <Icon name={on ? 'star-filled' : 'star'} size={20} />
-      {count !== undefined && <span className={styles.count}>{count}</span>}
-    </button>
+    <div className={styles.segmented}>
+      <button type="button" className={`${styles.segment} ${styles.favorites}`} aria-pressed={on} aria-label={label} title={label} onClick={() => onChange(!on)}>
+        <Icon name={on ? 'star-filled' : 'star'} size={16} />
+        {count !== undefined && <span className={styles.count}>{count}</span>}
+      </button>
+    </div>
   );
 }
 
