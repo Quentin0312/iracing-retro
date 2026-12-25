@@ -55,6 +55,7 @@ from . import (analyses_actions, analyses_view, background_view, batch_state, da
                settings_view, share, week_view)
 from .config import REPO_DIR, ErreurConfig, config
 from .formats import INDEX, FormatError, dumps
+from .media import inside, media_file
 from .remote import sync as remote_sync
 from .remote.one_send import stop_running
 from .version import app_version, code_version
@@ -62,7 +63,6 @@ from .version import app_version, code_version
 APP_DIST = REPO_DIR / "app" / "dist"
 WEEK_KEY = re.compile(r"^[\w.\-]+$")
 CHUNK = 1 << 20
-MEDIA_TYPES = {".mp4": "video/mp4", ".webm": "video/webm", ".mkv": "video/x-matroska", ".mov": "video/quicktime"}
 
 
 def race_list(root: Path) -> dict:
@@ -363,24 +363,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(404, f"semaine inconnue : {key}")
         self._json(view)
 
-    def _inside(self, base: Path, rel: str) -> Path | None:
-        try:
-            target = (base / rel).resolve()
-            target.relative_to(base.resolve())
-        except (ValueError, OSError):
-            return None
-        return target if target.is_file() else None
-
     def _media(self, rel: str):
-        target = self._inside(self.root, rel)
-        if target is None or target.suffix.lower() not in MEDIA_TYPES:
+        found = media_file(self.root, rel)
+        if found is None:
             return self._error(404, "vidéo introuvable")
-        self._file(target, MEDIA_TYPES[target.suffix.lower()])
+        self._file(*found)
 
     def _static(self, path: str):
         if not (self.dist / "index.html").is_file():
             return self._error(404, "interface non construite : lancer « npm run build » dans app/")
-        target = self._inside(self.dist, path.lstrip("/")) or (self.dist / "index.html")
+        target = inside(self.dist, path.lstrip("/")) or (self.dist / "index.html")
         self._file(target, mimetypes.guess_type(target.name)[0] or "application/octet-stream")
 
     def _file(self, target: Path, content_type: str):

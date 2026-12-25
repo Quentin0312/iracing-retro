@@ -179,8 +179,10 @@ def link(address: str) -> int:
     token = getpass.getpass("Jeton du PC (ne s'affiche pas) : ").strip()
     try:
         Site(address, token).post("/sync/plan", {"publication": EMPTY})
-        write_setting("distance", "adresse", address)
-        write_setting("distance", "jeton", token)
+        # Le même jeton sert à lire les vidéos du PC : rien ne tourne pour autant sans la tâche de l'allumage.
+        for section in ("distance", "reveil"):
+            write_setting(section, "adresse", address)
+            write_setting(section, "jeton", token)
     except (SyncError, ErreurConfig) as e:
         print(f"Rien n'est enregistré : {e}", file=sys.stderr)
         return 1

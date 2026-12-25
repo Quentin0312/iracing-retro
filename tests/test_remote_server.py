@@ -3,6 +3,7 @@ import gzip
 import hashlib
 import json
 import threading
+import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -15,6 +16,7 @@ from iretro.formats import PUBLICATION, SCHEMAS_DIR
 from iretro.remote import server
 from iretro.remote.access import BROWSER, SESSION_S, Access, Throttle
 from iretro.remote.store import Store, StoreError
+from iretro.remote_pc import agent
 
 PASSWORD = "un mot de passe long"
 MOMENT = {"id": "course/e01", "race": "course", "type": "overtake", "peak_s": 100.5, "opponent_car_idx": 3, "favorite": False,
@@ -214,6 +216,25 @@ def test_les_videos_viennent_du_pc_et_les_images_du_vps(site):
     assert site.ask("GET", "/api/pc")[0] == 401
     site.ask("GET", "/device/relay/next")                                           # sans cookie : le PC et l'ESP32 ont leur jeton
     assert seen == [("media", "courses/ma course/course_entiere.mp4"), ("GET", "/api/pc"), ("GET", "/device/relay/next")]
+
+
+def test_la_page_lit_la_video_sur_le_vrai_allumage(site, tmp_path):
+    data = tmp_path / "pc"
+    (data / "courses" / "x").mkdir(parents=True)
+    (data / "courses" / "x" / "course_entiere.mp4").write_bytes(b"du vrai pc")
+    site.sign_in()
+    assert site.json("GET", "/api/pc")[1]["state"] == "off"
+    pc = agent.Agent(site.base, site.pc["Authorization"].removeprefix("Bearer "), lambda: data, keep_awake=lambda *_: None,
+                     say=lambda _: None)
+    threading.Thread(target=pc.run, daemon=True).start()
+    try:
+        for _ in range(100):
+            if site.json("GET", "/api/pc")[1]["state"] == "on":
+                break
+            time.sleep(0.05)
+        assert site.ask("GET", "/media/courses/x/course_entiere.mp4")[1] == b"du vrai pc"
+    finally:
+        pc.stop()
 
 
 def test_en_tetes_de_protection(site):

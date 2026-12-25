@@ -30,7 +30,8 @@ PC                      <── étoiles posées à distance ── VPS
 
    Il demande le mot de passe de la page (10 caractères au moins) et montre le jeton du PC. Un serveur web déjà en place sur le port 443 n'est pas touché : le bloc nginx à lui ajouter s'affiche.
 2. **PC** : `python -m iretro.remote.sync --regler https://retro.exemple.fr`, coller le jeton, puis
-   `python -m iretro.remote.sync` pour le premier envoi.
+   `python -m iretro.remote.sync` pour le premier envoi. La même commande règle l'allumage à distance (`[reveil]`),
+   qui ne tourne que si on l'installe ensuite (`docs/allumage-a-distance.md`).
 
 Ensuite tout est automatique : à la fin de chaque analyse de nuit, et dès qu'une course ou une étoile change quand
 l'appli est ouverte. Journal : `iRacingRetro/logs/distance.log`.
@@ -60,7 +61,7 @@ Rien n'est à sauvegarder sur le VPS : s'il est perdu, on réinstalle et le PC r
 | `remote/admin.py`, `installer/vps/` | Installation et gestion | VPS |
 
 Le VPS ne sait rien d'une course : il sert des réponses toutes faites. Une page de l'appli marche donc à distance sans
-rien ajouter ici. Les modules du VPS n'utilisent que la bibliothèque standard de Python et `iretro.formats`
+rien ajouter ici. Les modules du VPS n'utilisent que la bibliothèque standard de Python, `iretro.formats` et `iretro.remote_pc.hub`
 (`tests/test_architecture.py`).
 
 L'interface est celle de l'appli, envoyée par le PC avec le reste : la page web a toujours la même version. Le PC marque

@@ -134,6 +134,8 @@ En attendant, chaque besoin a un seul endroit :
 | Appli graphique : composants, design tokens, mise en forme des valeurs, types des formats | `app/` (voir « Appli graphique » plus bas) |
 | Page web privée (V2) : ce que le PC publie (`publication.py`, jamais une vidéo : elles se lisent sur le PC), l'envoi (`sync.py`, section `[distance]`) et son arrêt avant de toucher aux données ou à l'appli (`one_send.py`), le serveur du VPS (`server.py`, `store.py`, `access.py`, `admin.py`) ; installation du VPS | `remote/`, `installer/vps/` ; contrat et mise en route : `docs/acces-distance.md` |
 | Appli installée : Python embarqué, ffmpeg, installateur, mises à jour ; version du code qui tourne | `installer/` (`build_runtime.py`), `iretro/version.py` ; conception et raisons : `docs/installation.md` |
+| Allumage du PC à distance (V2, inactif sans réglage) : partie du VPS (`hub.py`, bibliothèque standard seule), agent du PC, extinction, tâche au démarrage ; programme de l'ESP32 | `remote_pc/`, `firmware/atom-wake/` ; protocole et raisons : `docs/allumage-a-distance.md` |
+| Vidéos que l'appli a le droit de servir, chez soi et à distance | `media.py` (`media_file`) |
 
 ## Règles de conception
 

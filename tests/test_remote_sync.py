@@ -203,6 +203,7 @@ def test_relier_le_pc(settings, monkeypatch, capsys):
     monkeypatch.setattr(sync.getpass, "getpass", lambda _: settings.token)
     assert sync.main(["--regler", settings.address]) == 0
     assert config.config().distance == config.Distance(settings.address, settings.token)
+    assert config.config().reveil == config.Reveil(settings.address, settings.token)          # un seul jeton à coller
     shown = config.decrire(config.config())
     assert settings.address in shown and settings.token not in shown
     sent = []

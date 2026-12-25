@@ -101,3 +101,17 @@
 # python -m iretro.remote.sync --regler <adresse>. Sans elles, rien ne quitte ce PC.
 # adresse = 'https://retro.exemple.fr'
 # jeton = 'donné par le VPS'
+
+[reveil]
+# Allumage de ce PC à distance (docs/allumage-a-distance.md). Sans adresse ni jeton, rien ne tourne.
+# adresse = 'https://courses.exemple.fr'
+
+# Jeton de ce PC, donné par le VPS. Secret : ne le copier nulle part ailleurs.
+# jeton = 'colle-le-jeton-ici'
+
+# Éteindre ce PC s'il a été allumé à distance et que plus personne ne regarde. Jamais si une session
+# Windows est ouverte ou si une analyse tourne.
+# extinction = false
+
+# Minutes sans personne avant l'extinction.
+# delai_extinction_min = 15.0

@@ -17,7 +17,6 @@ Tout le reste demande un appareil connecté. Bibliothèque standard seulement.
 from __future__ import annotations
 
 import argparse
-import importlib
 import json
 import re
 import sys
@@ -30,6 +29,7 @@ from typing import Protocol
 from urllib.parse import unquote, urlsplit
 
 from ..formats import dumps
+from ..remote_pc import hub
 from .access import BROWSER, SESSION_S, Access, Throttle
 from .store import MAX_FILE, Store, StoreError
 
@@ -316,20 +316,12 @@ class RemoteServer(ThreadingHTTPServer):
 class _Pc:
     """Le hub de l'allumage du PC, sous la forme attendue ici."""
 
-    def __init__(self, hub, route):
-        self.media, self._hub, self._route = hub.media, hub, route
+    def __init__(self, access: Access):
+        self._hub = hub.WakeHub(lambda role, token: access.device(token, role) is not None)
+        self.media = self._hub.media
 
     def route(self, request: BaseHTTPRequestHandler, method: str, path: str) -> bool:
-        return self._route(self._hub, request, method, path)
-
-
-def pc_link(access: Access) -> PcLink | None:
-    """L'allumage du PC (`iretro.remote_pc`), ou None tant que cette version du code ne l'a pas."""
-    try:
-        hub = importlib.import_module("iretro.remote_pc.hub")
-    except ModuleNotFoundError:
-        return None
-    return _Pc(hub.WakeHub(lambda role, token: access.device(token, role) is not None), hub.route)
+        return hub.route(self._hub, request, method, path)
 
 
 def make_server(folder: Path, port: int, *, pc: PcLink | None = None, secure: bool = True) -> RemoteServer:
@@ -337,7 +329,7 @@ def make_server(folder: Path, port: int, *, pc: PcLink | None = None, secure: bo
     folder = Path(folder)
     access = Access(folder)
     handler = type("BoundHandler", (Handler,), {"store": Store(folder), "access": access,
-                                                "throttle": Throttle(), "pc": pc or pc_link(access), "secure": secure})
+                                                "throttle": Throttle(), "pc": pc or _Pc(access), "secure": secure})
     return RemoteServer(("127.0.0.1", port), handler)
 
 

@@ -9,7 +9,9 @@ découplage des briques ne régresse pas sans qu'on le voie.
   se partagent par `iracing.videos`, les groupes de caméras par `common`).
 - Le serveur local et ses vues ne connaissent le lot de nuit que par son interface publique
   (`batch_state`), jamais par `lot`.
-- Le serveur de la page web, sur le VPS, ne charge rien d'autre du paquet que les formats.
+- Le serveur de la page web, sur le VPS, ne charge rien d'autre du paquet que les formats et l'allumage du PC.
+- L'allumage à distance (`remote_pc`) ne se lance que par sa propre tâche : rien d'autre ne le charge, et sa
+  partie du VPS (`remote_pc.hub`) s'y copie seule, sans le reste d'iretro.
 
 Analyse statique (ast) : aucun module n'est importé, rien ne dépend de Windows.
 """
@@ -116,12 +118,12 @@ def test_la_capture_ne_charge_pas_la_detection():
     assert found == [], repr(found)
 
 
-# Ce qui tourne sur le VPS : aucun réglage du PC, aucune donnée de course, seulement les formats.
+# Ce qui tourne sur le VPS : aucun réglage du PC, aucune donnée de course, seulement les formats et l'allumage du PC.
 VPS = {"iretro.remote.server", "iretro.remote.store", "iretro.remote.access", "iretro.remote.admin"}
 
 
 def test_le_vps_ne_charge_que_les_formats():
-    found = sorted({(m, t) for m, t in IMPORTS if m in VPS and not _within(t, VPS | {"iretro.formats"})} - {(m, "iretro.remote") for m in VPS})
+    found = sorted({(m, t) for m, t in IMPORTS if m in VPS and not _within(t, VPS | {"iretro.formats", "iretro.remote_pc.hub"})} - {(m, t) for m in VPS for t in ("iretro.remote", "iretro.remote_pc")})
     assert found == [], repr(found)
 
 
@@ -170,6 +172,12 @@ def test_la_capture_n_a_pas_d_import_circulaire():
 def test_le_serveur_ne_connait_le_lot_que_par_son_interface_publique():
     found = sorted({(m, t) for m, t in IMPORTS if m in SERVER and _within(t, ("iretro.lot",))})
     assert found == [], "le serveur passe par iretro.batch_state, jamais par iretro.lot : " + repr(found)
+
+
+def test_l_allumage_a_distance_reste_a_part():
+    assert sorted({(m, t) for m, t in IMPORTS if m == "iretro.remote_pc.hub"}) == []
+    outside = sorted({(m, t) for m, t in IMPORTS if _within(t, ("iretro.remote_pc",)) and not _within(m, ("iretro.remote_pc", "iretro.remote"))})
+    assert outside == [], repr(outside)
 
 
 def test_le_detecteur_voit_les_violations(tmp_path):

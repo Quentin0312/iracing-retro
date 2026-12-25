@@ -112,8 +112,8 @@ def task_xml(heure: str, options: list[str], *, user: str | None = None, workdir
     return ET.tostring(task, encoding="unicode", xml_declaration=False)
 
 
-def commande_installer(xml_file: Path) -> list[str]:
-    return ["schtasks", "/Create", "/TN", NOM_TACHE, "/XML", str(xml_file), "/F"]
+def commande_installer(xml_file: Path, nom: str = NOM_TACHE) -> list[str]:
+    return ["schtasks", "/Create", "/TN", nom, "/XML", str(xml_file), "/F"]
 
 
 def options_du_lot(reglages: dict) -> list[str]:
@@ -126,7 +126,7 @@ class PlanificationError(RuntimeError):
 
 
 # ---------- Windows ----------
-def _current_user() -> str | None:
+def current_user() -> str | None:
     user = os.environ.get("USERNAME")
     domain = os.environ.get("USERDOMAIN")
     return f"{domain}\\{user}" if user and domain else user
@@ -153,15 +153,19 @@ def verifier_python(executable: str | None = None) -> None:
 
 
 def installer(heure: str, options: list[str]) -> int:
-    """Crée ou remplace la tâche quotidienne, après avoir vérifié son Python. Le XML passe par un
-    fichier temporaire, en UTF-16 comme le Planificateur l'attend, supprimé aussitôt."""
+    """Crée ou remplace la tâche quotidienne, après avoir vérifié son Python."""
     verifier_python()
-    xml = task_xml(heure, options, user=_current_user())
+    return register(NOM_TACHE, task_xml(heure, options, user=current_user()))
+
+
+def register(nom: str, xml: str) -> int:
+    """Crée ou remplace la tâche `nom`. Le XML passe par un fichier temporaire, en UTF-16 comme le
+    Planificateur l'attend, supprimé aussitôt."""
     fd, chemin = tempfile.mkstemp(prefix="iretro-tache-", suffix=".xml")
     try:
         with os.fdopen(fd, "w", encoding="utf-16") as f:
             f.write('<?xml version="1.0" encoding="UTF-16"?>\n' + xml)
-        return _run(commande_installer(Path(chemin)))
+        return run_schtasks(commande_installer(Path(chemin), nom))
     finally:
         Path(chemin).unlink(missing_ok=True)
 
@@ -173,13 +177,13 @@ def appliquer(reglages: dict) -> None:
     if reglages["nightly"]:
         code = installer(reglages["time"], options_du_lot(reglages))
     else:
-        code = _run(["schtasks", "/Delete", "/TN", NOM_TACHE, "/F"])
+        code = run_schtasks(["schtasks", "/Delete", "/TN", NOM_TACHE, "/F"])
         code = 0 if code in (0, 1) else code   # 1 : la tâche n'existait pas, rien à retirer
     if code != 0:
         raise PlanificationError("Le Planificateur de tâches de Windows a refusé le réglage.")
 
 
-def _run(args) -> int:
+def run_schtasks(args) -> int:
     r = subprocess.run(args, capture_output=True, text=True)
     out = (r.stdout + r.stderr).strip()
     if out:
@@ -211,11 +215,11 @@ def main(argv=None):
                   + (", puis extinction du PC." if a.eteindre else "."))
         return code
     if a.action == "etat":
-        return _run(["schtasks", "/Query", "/TN", NOM_TACHE, "/V", "/FO", "LIST"])
+        return run_schtasks(["schtasks", "/Query", "/TN", NOM_TACHE, "/V", "/FO", "LIST"])
     if a.action == "retirer":
-        return _run(["schtasks", "/Delete", "/TN", NOM_TACHE, "/F"])
+        return run_schtasks(["schtasks", "/Delete", "/TN", NOM_TACHE, "/F"])
     if a.action == "lancer":
-        return _run(["schtasks", "/Run", "/TN", NOM_TACHE])
+        return run_schtasks(["schtasks", "/Run", "/TN", NOM_TACHE])
 
 
 if __name__ == "__main__":
