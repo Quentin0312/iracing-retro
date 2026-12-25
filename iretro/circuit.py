@@ -28,6 +28,7 @@ FORMAT, VERSION = CIRCUIT.name, CIRCUIT.version   # format décrit dans iretro.f
 POINTS = 500                 # points du tracé (un tous les 10 m sur un circuit de 5 km)
 HEADING_CLOCKWISE = True     # YawNorth croît dans le sens horaire (cap de boussole)
 MIN_LAPS = 1
+MAX_CLOSURE = 0.01           # un tour non propre ne sert que s'il se referme à moins de 1 % de la longueur du circuit
 
 
 def track_length_m(weekend: dict | None) -> float | None:
@@ -108,7 +109,7 @@ def reconstruct(times: list[float], dist: list[float | None], heading: list[floa
     """Tracé moyen sur les tours donnés.
 
     times, dist, heading : échantillons de ma voiture (distance en tours depuis
-    le départ, cap YawNorth). laps : tours propres (numéro, début, fin).
+    le départ, cap YawNorth). laps : tours à redessiner (numéro, début, fin).
     followed : CamCarIdx de chaque échantillon ; seuls ceux où la caméra suit
     bien ma voiture sont utilisés. Renvoie None si les données manquent.
     """
