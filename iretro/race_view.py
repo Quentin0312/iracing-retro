@@ -23,12 +23,12 @@ from .events import Settings
 from .events.gaps import NeighbourGaps, Reach, lap_context, standing_gap_s
 from .corner_names import corner_name
 from .actions import MOMENT_LONG_S, PASS_LEAD_S, START_LEAD_S, actions, clip_window
-from .formats import ANALYSE, CIRCUIT, COURSE, EVENTS, POSITIONS, REFERENCE_GAP, TELEMETRY
+from .formats import ANALYSE, CIRCUIT, COURSE, DRIVING, EVENTS, POSITIONS, REFERENCE_GAP, TELEMETRY
 from .formats.events import shown_events
 from .trace import Standing, waiting_in_pits
 from .values import rounded
 
-VERSION = "3.5"
+VERSION = "3.6"
 HIGHLIGHT_JOIN_S = 2.0  # deux moments forts plus proches que cela s'enchaînent sans coupe
 TIMELINE_STEP_S = 1.0   # un échantillon par seconde ; l'appli interpole entre deux
 STEADY_S = 3.0          # une place tenue moins longtemps que cela ne se montre pas
@@ -270,25 +270,39 @@ def corners(analyse: dict | None, circuit_id: int | None = None) -> list[dict]:
 
 
 DRIVING_KEYS = ("brake_m", "min_speed_kmh", "exit_speed_kmh")
+PHASE_KEYS = ("brake_m", "turn_in_m", "release_m", "throttle_m", "first_drop_m", "full_throttle_m")
+
+SAME_APEX_PCT = 0.0002   # deux arrondis du même point
 
 
-def reference(gap: dict | None, circuit: dict | None = None) -> dict | None:
+def reference(gap: dict | None, circuit: dict | None = None, pilotage: dict | None = None) -> dict | None:
     """Moi face au pilote plus rapide que `iretro.reference` a choisi dans ma course, virage par virage : ce que
     j'y perds d'habitude, à l'entrée et à la sortie, et les freinages et vitesses des deux. `None` face à
-    moi-même (personne de plus rapide), ou tant que le fichier d'une ancienne version n'est pas recalculé."""
+    moi-même (personne de plus rapide), ou tant que le fichier d'une ancienne version n'est pas recalculé.
+    Mes gestes (`phases`) viennent de ma télémétrie (`pilotage.json`) : `None` sans elle."""
     chosen = (gap or {}).get("reference") or {}
     if chosen.get("kind") != "driver":
         return None
     cut = [c for c in gap.get("corners") or [] if None not in (c.get("start_pct"), c.get("apex_pct"), c.get("end_pct"))]
     if not any(c.get("loss_s") is not None for c in cut):
         return None
+    # Mes gestes se mesurent depuis le point le plus lent : un pilotage calculé sur un autre découpage ne vaut plus rien ici.
+    same = {c["id"] for c in ((pilotage or {}).get("segmentation") or {}).get("corners") or [] for d in cut
+            if c["id"] == d["id"] and c.get("apex_pct") is not None and abs(c["apex_pct"] - d["apex_pct"]) <= SAME_APEX_PCT}
+    mine = {c["corner"]: c.get("usual") for c in (pilotage or {}).get("corners") or [] if c["corner"] in same}
     return {"name": chosen.get("name"), "gap_s": rounded(chosen.get("gap_s")),
             "my_lap": ((gap.get("me") or {}).get("best_lap") or {}).get("n"),
             "track_m": (circuit or {}).get("longueur_m"),
             "corners": [{"id": c["id"], "name": corner_name((circuit or {}).get("id"), {**c, "nom": c.get("name")}),
                          **{k: rounded(c[k], 4) for k in ("start_pct", "apex_pct", "end_pct")},
                          **{k: rounded(c.get(k)) for k in ("loss_s", "entry_loss_s", "exit_loss_s")},
-                         "me": driving(c, "my_"), "ref": driving(c, "ref_")} for c in cut]}
+                         "me": {**driving(c, "my_"), "phases": phases(mine.get(c["id"]))}, "ref": driving(c, "ref_"),
+                         "speed": c.get("speed")} for c in cut]}
+
+
+def phases(usual: dict | None) -> dict | None:
+    """Mes gestes habituels dans un virage, de `pilotage.json`, en mètres avant le point le plus lent."""
+    return {k: rounded(usual.get(k), 1) for k in PHASE_KEYS} if usual else None
 
 
 def driving(corner: dict, who: str) -> dict:
@@ -456,6 +470,6 @@ def build(folder: Path, root: Path) -> dict:
         "corners": cut,
         "field": field(course, laps),
         "winner": winner(course, positions, ref_lap_s),
-        "reference": reference(REFERENCE_GAP.read(folder), circ),
+        "reference": reference(REFERENCE_GAP.read(folder), circ, DRIVING.read(folder)),
         "weather": _weather(course),
     }

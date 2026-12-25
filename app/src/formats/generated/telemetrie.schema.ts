@@ -8,7 +8,7 @@
 export interface TelemetrieDoc {
   format: 'iretro.telemetrie';
   /**
-   * « majeur.mineur » ; version courante 1.3, toute 1.x se lit
+   * « majeur.mineur » ; version courante 1.4, toute 1.x se lit
    */
   version: string | number;
   race: string;
@@ -155,6 +155,22 @@ export interface TelemetrieDoc {
      * PlayerTrackSurfaceMaterial du .ibt (depuis 1.3)
      */
     surface_material?: (number | null)[];
+    /**
+     * LFrideHeight du .ibt (depuis 1.4)
+     */
+    lf_height_mm?: (number | null)[];
+    /**
+     * RFrideHeight du .ibt (depuis 1.4)
+     */
+    rf_height_mm?: (number | null)[];
+    /**
+     * LRrideHeight du .ibt (depuis 1.4)
+     */
+    lr_height_mm?: (number | null)[];
+    /**
+     * RRrideHeight du .ibt (depuis 1.4)
+     */
+    rr_height_mm?: (number | null)[];
     [k: string]: unknown[] | number[] | (number | null)[] | undefined;
   };
   [k: string]: unknown | undefined;

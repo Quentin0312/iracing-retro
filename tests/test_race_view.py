@@ -366,10 +366,25 @@ def test_la_vue_me_compare_a_un_pilote_plus_rapide(view):
 def test_pas_de_comparaison_sans_pilote_plus_rapide_ni_avec_un_vieux_fichier():
     corner = {"id": "V1", "name": "V1", "start_pct": 0.1, "apex_pct": 0.2, "end_pct": 0.3, "loss_s": 0.1}
     doc = {"reference": {"kind": "driver", "name": "Keller", "gap_s": 1.0}, "corners": [corner]}
-    assert race_view.reference(doc)["corners"][0]["me"] == {"brake_m": None, "min_speed_kmh": None, "exit_speed_kmh": None, "braking_known": False}
+    assert race_view.reference(doc)["corners"][0]["me"] == {"brake_m": None, "min_speed_kmh": None, "exit_speed_kmh": None, "braking_known": False, "phases": None}
     assert race_view.reference(None) is None
     assert race_view.reference({**doc, "reference": {"kind": "my_best_lap"}}) is None
     assert race_view.reference({**doc, "corners": [{**corner, "apex_pct": None}]}) is None   # version 1.0 relue
+
+
+def test_mes_gestes_viennent_de_ma_telemetrie_et_de_moi_seul():
+    corner = {"id": "V1", "name": "V1", "start_pct": 0.1, "apex_pct": 0.2, "end_pct": 0.3, "loss_s": 0.1,
+              "speed": {"from_m": -100.0, "step_m": 5.0, "my_kmh": [150.0], "ref_kmh": [151.0]}}
+    usual = {"passes": 5, "brake_m": 105.0, "turn_in_m": 60.0, "release_m": 30.0, "throttle_m": 25.0, "first_drop_m": None, "full_throttle_m": -20.0}
+
+    def pilotage(apex):
+        return {"segmentation": {"corners": [{"id": "V1", "apex_pct": apex}]}, "corners": [{"corner": "V1", "usual": usual}]}
+    gap = {"reference": {"kind": "driver"}, "corners": [corner]}
+    shown = race_view.reference(gap, pilotage=pilotage(0.2))["corners"][0]
+    assert shown["me"]["phases"] == {k: v for k, v in usual.items() if k != "passes"}
+    assert "phases" not in shown["ref"] and shown["speed"] == corner["speed"]
+    # le circuit a été redécoupé depuis : ces mètres se comptaient depuis un autre point
+    assert race_view.reference(gap, pilotage=pilotage(0.25))["corners"][0]["me"]["phases"] is None
 
 
 def test_la_comparaison_garde_mes_noms_de_virages_et_dit_si_le_freinage_est_mesure():
