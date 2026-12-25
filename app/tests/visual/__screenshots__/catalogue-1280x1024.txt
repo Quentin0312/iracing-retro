@@ -243,6 +243,22 @@ Grille
 14
 15
 Tour
+Ma place, course par course
+Au rythme
+À l’arrivée
+P1
+P4
+P8
+P12
+P16
+1
+P8
+2
+P5
+3
+P14
+4
+P12
 Chronos et places
 meilleur tour
 meilleur secteur

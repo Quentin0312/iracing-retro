@@ -52,5 +52,23 @@ export interface WeekViewDoc {
         }
       | undefined;
   };
+  /**
+   * Mes places dans chaque course de la semaine, par identifiant de course (depuis 1.3).
+   */
+  places: {
+    [k: string]:
+      | null
+      | {
+          /**
+           * ma place à l'arrivée, dans ma classe quand il y en a plusieurs
+           */
+          finish: number | null;
+          /**
+           * ma place si seul le rythme comptait : mon tour médian face à celui des pilotes de ma classe, sans le premier tour ni les tours passés par le stand ; null avec moins de 3 tours
+           */
+          pace: number | null;
+        }
+      | undefined;
+  };
   [k: string]: unknown | undefined;
 }
