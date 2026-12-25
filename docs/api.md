@@ -36,6 +36,7 @@ En développement, `npm run dev` (dans `app/`) relaie `/api` et `/media` vers ce
 | `GET /api/weeks` | Mes semaines de course (même circuit, même voiture), la plus récente d'abord : clé, saison et semaine de course (`season_week`, depuis 1.2), circuit, voiture, catégorie, dates, nombre de courses. Schéma [week-list.schema.json](schemas/week-list.schema.json) |
 | `GET /api/weeks/<clé>` | La vue « La semaine » (ci-dessous) ; 404 si aucune course n'en fait partie, 422 si un fichier est d'une version illisible |
 | `GET /api/moments` | La vue « Mes moments » (ci-dessous) ; 503 si `favorites.json` ne se lit pas |
+| `POST /api/remote/stop` | Arrête l'envoi en cours vers la page web, s'il y en a un, et attend qu'il soit sorti (`{}`, répond `{"stopped": bool}`, 20 s au plus) : la fenêtre le demande avant d'installer une mise à jour ([acces-distance.md](acces-distance.md)) |
 | `POST /api/moments/favorite` | Pose ou retire l'étoile d'un moment (`{"id": "<course>/e07", "favorite": true}`), répond `{"id", "favorite"}` ; 404 si le moment n'existe plus, 422 sans `favorite` vrai ou faux. Écrit `favorites.json` ([format-favoris.md](format-favoris.md)) |
 | `POST /api/moments/share` | Prépare l'extrait d'un moment en H.264, 20 Mo au plus, et met le fichier dans le presse-papiers de Windows (`{"id": "<course>/e07"}`), répond `{"id", "file", "size_bytes"}` une fois prêt ; 404 si le moment n'existe plus, 503 avec la raison sinon. `partage/` ne garde que la dernière copie |
 | `GET /media/<chemin>` | Une vidéo (`.mp4`, `.mkv`, `.webm`, `.mov`), chemin relatif à `iRacingRetro/`. Lecture par morceaux (`Range`) : le lecteur avance directement à un instant |
@@ -125,7 +126,7 @@ bilan (`videos`, `video`) se lisent par `/media/<fichier>` à partir de `debut_v
 ## Vue « Mes moments » (`iretro.moments-view`)
 
 Calculée par `iretro/moments_view.py` : mes plus belles actions de toutes les courses, la course la plus
-récente d'abord, chacune dans l'ordre du temps. Schéma : [moments-view.schema.json](schemas/moments-view.schema.json), version **1.1** (1.1 : `season_week`, comme dans [index.json](format-course.md#indexjson)). Rien n'y est
+récente d'abord, chacune dans l'ordre du temps. Schéma : [moments-view.schema.json](schemas/moments-view.schema.json), version **1.2** (1.1 : `season_week`, comme dans [index.json](format-course.md#indexjson) ; 1.2 : `image`, une image du moment, seulement sur la page web). Rien n'y est
 détecté : elle choisit parmi les événements d'`events.json` ([format-events.md](format-events.md)).
 
 | `type` | Gardé |

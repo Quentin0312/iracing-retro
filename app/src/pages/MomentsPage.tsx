@@ -3,7 +3,7 @@
 // action à la fois, en grand (MomentsFeed), et les filtres au-dessus. Le filtre par action sert de légende
 // aux marques, celles de la frise.
 import { useMemo, useRef, useState } from 'react';
-import { Button, EmptyState, FilterMenu, Inline, MomentShape, MomentsFeed, OfflineState, PageHeader, SegmentedControl, StarToggle, type FeedItem } from '@/components';
+import { Button, EmptyState, FilterMenu, Inline, MomentShape, MomentsFeed, OfflineState, PageHeader, PhoneFilters, SegmentedControl, StarToggle, type FeedItem } from '@/components';
 import { mediaUrl, postAction, useMoments } from '@/lib/api';
 import {
   chooseFilter,
@@ -26,6 +26,8 @@ import {
 } from '@/lib/moments';
 import { trackLabel } from '@/lib/format';
 import { ALL } from '@/lib/races';
+import { isRemote } from '@/lib/remote';
+import { usePhone } from '@/lib/usePhone';
 
 const TITLE = 'Mes moments';
 
@@ -47,6 +49,7 @@ function feedItem(moment: FineMoment): FeedItem {
     sentence: momentSentence(moment),
     track: trackLabel(moment.track),
     clip: momentClip(moment, mediaUrl),
+    image: moment.image ? mediaUrl(moment.image) : null,
     favorite: moment.favorite,
   };
 }
@@ -63,6 +66,7 @@ const inGroup = (group: Choice['group']) => (m: FineMoment) => group === ALL || 
 
 export function MomentsPage() {
   const view = useMoments();
+  const phone = usePhone() !== null;
   const [choice, setChoice] = useState(EVERYTHING);
   // L'action que je regarde, par son identifiant : une nouvelle analyse peut en ajouter devant elle.
   const [watched, setWatched] = useState<string | null>(null);
@@ -138,13 +142,32 @@ export function MomentsPage() {
     );
   }
 
+  const star = (
+    <StarToggle
+      label="Mes favoris seulement"
+      count={kept.filter((m) => m.favorite && inGroup(choice.group)(m)).length}
+      on={choice.favorites}
+      onChange={(favorites) => choose({ favorites })}
+    />
+  );
+  const menus = MENUS.map(({ id, label }) => (
+    <FilterMenu
+      key={id}
+      label={label}
+      options={facetOptions(all, choice.filters, id)}
+      value={choice.filters[id]}
+      onChange={(value) => choose({ filters: chooseFilter(all, choice.filters, id, value) })}
+    />
+  ));
+
   return (
     <MomentsFeed
       items={shown.map(feedItem)}
       index={Math.max(0, shown.findIndex((m) => m.id === watched))}
       onIndex={(next) => setWatched(shown[next]?.id ?? null)}
       onFavorite={setFavorite}
-      onShare={(id) => void share(id)}
+      // La copie va dans le presse-papiers du PC : rien à coller depuis la page web.
+      {...(!isRemote && { onShare: (id: string) => void share(id) })}
       sharing={sharing}
       alert={failed}
       empty={
@@ -153,6 +176,17 @@ export function MomentsPage() {
         </EmptyState>
       }
       filters={
+        phone ? (
+          <PhoneFilters
+            marks={MOMENT_GROUPS.map((g) => ({ id: g.id, label: g.label, shape: g.shape }))}
+            value={choice.group === ALL ? null : choice.group}
+            onChange={(group) => choose({ group: group ?? ALL })}
+            star={star}
+            chosen={MENUS.some(({ id }) => choice.filters[id] !== ALL)}
+          >
+            {menus}
+          </PhoneFilters>
+        ) : (
         <>
           <Inline>
             <SegmentedControl
@@ -164,25 +198,13 @@ export function MomentsPage() {
               value={choice.group}
               onChange={(group) => choose({ group })}
             />
-            <StarToggle
-              label="Mes favoris seulement"
-              count={kept.filter((m) => m.favorite && inGroup(choice.group)(m)).length}
-              on={choice.favorites}
-              onChange={(favorites) => choose({ favorites })}
-            />
+            {star}
           </Inline>
           <Inline>
-            {MENUS.map(({ id, label }) => (
-              <FilterMenu
-                key={id}
-                label={label}
-                options={facetOptions(all, choice.filters, id)}
-                value={choice.filters[id]}
-                onChange={(value) => choose({ filters: chooseFilter(all, choice.filters, id, value) })}
-              />
-            ))}
+            {menus}
           </Inline>
         </>
+        )
       }
     />
   );

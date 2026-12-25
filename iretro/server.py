@@ -56,6 +56,8 @@ from . import (analyses_actions, analyses_view, background_view, batch_state, da
 from .config import REPO_DIR, ErreurConfig, config
 from .formats import INDEX, FormatError, dumps
 from .media import inside, media_file
+from .remote import sync as remote_sync
+from .remote.one_send import stop_running
 from .version import app_version, code_version
 
 APP_DIST = REPO_DIR / "app" / "dist"
@@ -267,6 +269,8 @@ class Handler(BaseHTTPRequestHandler):
                 if path == "/api/analyses/settings":
                     analyses_actions.save_settings(self.root, body, apply_schedule=self.apply_schedule, runnable=self.runnable)
                     return self._json(self._analyses())
+                if path == "/api/remote/stop":
+                    return self._json({"stopped": stop_running()})
                 if path == "/api/moments/favorite":
                     try:
                         return self._json(moments_view.set_favorite(self.root, body))
@@ -552,6 +556,7 @@ def main(argv=None) -> int:
     if a.parent:
         watch_parent(server, a.parent)
         remove_leftover_screen(a.dossier)
+        remote_sync.watch()
     print(f"Appli : http://127.0.0.1:{server.server_address[1]}  (données : {a.dossier}). Ctrl+C pour arrêter.")
     try:
         server.serve_forever()

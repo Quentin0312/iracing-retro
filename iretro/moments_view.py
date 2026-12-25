@@ -20,12 +20,13 @@ from pathlib import Path
 
 from .actions import SAME_MOMENT_S, SAME_PASS_S, actions, clip_window, peak_of, rival_of
 from .corner_names import corner_name
+from .file_lock import file_lock
 from .formats import ANALYSE, COURSE, EVENTS, FAVORITES, FormatError
 from .season import season_week
 from .semaine.videos import fenetre_video
 
 FORMAT = "iretro.moments-view"
-VERSION = "1.1"
+VERSION = "1.2"
 
 # « Sort du lot » : à partir de quand le petit plus d'un moment vaut d'être dit.
 MIN_SIDE_S = 3.0
@@ -35,6 +36,7 @@ MIN_PLACES = 2
 
 _cache: dict[Path, tuple[tuple, list[dict]]] = {}
 _lock = threading.Lock()
+FAVORITES_LOCK = "iretro-preferes.lock"      # l'envoi à la page web, un autre programme, y écrit aussi
 
 
 def highlight(m: dict, irating_gap: int | None, ref_lap_s: float | None) -> dict | None:
@@ -199,7 +201,9 @@ def set_favorite(root: Path, body: dict) -> dict:
         raise ValueError("favorite : true ou false attendu")
     moments = _moments(root)
     m = _pick(moments, body.get("id"))
-    with _lock:
+    with _lock, file_lock(FAVORITES_LOCK, 10) as mine:
+        if not mine:
+            raise OSError("le fichier est déjà en train d'être écrit")
         stars = _favorites(root)
         star = _starred(moments, stars).get(m["id"])
         if wanted and star is None:
@@ -208,3 +212,19 @@ def set_favorite(root: Path, body: dict) -> dict:
             stars.remove(star)
         FAVORITES.write(root, {"favorites": stars})
     return {"id": m["id"], "favorite": wanted}
+
+
+def apply_stars(root: Path, changes: list[dict]) -> int:
+    """Reprend les étoiles posées ou retirées sur la page web ({race, type, peak_s, opponent_car_idx, favorite},
+    dans l'ordre). Le moment est retrouvé comme une étoile gardée ; disparu depuis, son étoile est ignorée.
+    Rend combien ont été reprises."""
+    root, taken = Path(root), 0
+    if not changes:
+        return 0
+    moments = _moments(root)
+    for change in changes:
+        moment = next(iter(_starred(moments, [change])), None)
+        if moment is not None:
+            set_favorite(root, {"id": moment, "favorite": change["favorite"]})
+            taken += 1
+    return taken

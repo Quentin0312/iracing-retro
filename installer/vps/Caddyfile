@@ -1,0 +1,6 @@
+DOMAINE { # iretro
+	reverse_proxy 127.0.0.1:PORT {
+		# Les vidéos et les longues attentes du PC et de l'ESP32 passent sans être retenues.
+		flush_interval -1
+	}
+}

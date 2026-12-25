@@ -1,5 +1,3 @@
-Rétro iRacing
-Catalogue
 Données inventées
 Catalogue des composants
 Circuit et voiture
@@ -449,6 +447,22 @@ Confirmation sans choix
 Confirmation avec question
 Aucune course analysée pour l’instant.
 Tes courses apparaîtront ici après la prochaine analyse.
+Page web privée
+·
+PcGate, à la place de l’image quand la vidéo est sur le PC ; SignIn ; PhoneFilters, sur téléphone
+PC éteint
+Allumer le PC
+PC qui s’allume
+45 s
+PC resté éteint
+Le PC ne s’est pas allumé
+Connexion
+Rétro iRacing
+Entrer
+Filtres sur téléphone
+Dépassements
+Batailles
+5
 Version de l’appli
 ·
 AppVersion, à droite de la barre du haut (aside d’AppShell)
