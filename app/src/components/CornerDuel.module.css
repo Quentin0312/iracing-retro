@@ -10,6 +10,52 @@
   padding: var(--space-2) var(--space-4);
 }
 
+/* Nos deux vitesses, sur la même piste que les lignes dessous. Au-dessus et au-dessous, la place des deux nombres. */
+.speeds {
+  position: relative;
+  grid-column: 2;
+  height: 72px;
+  margin: 14px 0;
+}
+
+.speeds svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.speeds path {
+  fill: none;
+  stroke: var(--color-series-main);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.speeds path[data-of='ref'] {
+  stroke: var(--color-series-amber);
+}
+
+.lowest {
+  position: absolute;
+  color: var(--color-series-main);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-md);
+  line-height: 16px;
+  white-space: nowrap;
+  transform: translate(-50%, 4px);
+}
+
+.lowest[data-above='true'] {
+  transform: translate(-50%, calc(-100% - 4px));
+}
+
+.lowest[data-of='ref'] {
+  color: var(--color-series-amber);
+}
+
 .head {
   position: relative;
   grid-column: 2;
@@ -21,7 +67,11 @@
 
 /* Sur la vidéo, ma voiture roule entre les mots et ma ligne, sans rien couvrir. */
 .duel[data-overlay='true'] .head {
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.duel[data-overlay='true'] .speeds {
+  height: 48px;
 }
 
 .head > span {
@@ -32,8 +82,13 @@
   align-items: center;
 }
 
-.brakeHead {
-  padding-left: var(--space-2);
+/* « Trail » finit où « Reprise » commence, souvent au même mètre. */
+.trailHead {
+  padding-right: var(--space-1);
+}
+
+.pickUpHead {
+  padding-left: var(--space-1);
 }
 
 .slowestHead {
@@ -56,6 +111,8 @@
 
 /* La piste, du freinage au bout de la ligne droite qui suit. */
 .line {
+  --pedal: color-mix(in srgb, var(--color-series-amber) 45%, transparent);
+
   position: relative;
   height: 28px;
   border-radius: 4px;
@@ -66,6 +123,35 @@
   line-height: 28px;
 }
 
+.line[data-mine='true'] {
+  --pedal: color-mix(in srgb, var(--color-series-main) 40%, transparent);
+}
+
+/* Mes gestes, à la forme de la pédale : pleine, relâchée peu à peu, reprise peu à peu. La hauteur est un dessin, pas une mesure. */
+.phase {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--pedal);
+}
+
+.phase[data-kind='trail'] {
+  clip-path: polygon(0 0, 100% 100%, 0 100%);
+}
+
+.phase[data-kind='pickup'] {
+  clip-path: polygon(0 100%, 100% 0, 100% 100%);
+}
+
+/* Je relâche en route, puis je reprends. */
+.phase[data-kind='lift'] {
+  clip-path: polygon(0 100%, 100% 30%, 100% 100%);
+}
+
+.phase[data-kind='again'] {
+  clip-path: polygon(0 75%, 100% 0, 100% 100%, 0 100%);
+}
+
 /* Le début du freinage est net, sa fin n'est pas connue : la barre s'efface. */
 .brake {
   position: absolute;
@@ -73,8 +159,8 @@
   right: calc(100% - var(--apex));
   bottom: 0;
   padding-left: var(--space-2);
-  border-left: 3px solid var(--color-text-secondary);
-  background: linear-gradient(to right, var(--color-battle), transparent);
+  border-left: 3px solid var(--color-series-amber);
+  background: linear-gradient(to right, var(--pedal), transparent);
   white-space: nowrap;
 }
 
@@ -84,7 +170,11 @@
 }
 
 .line[data-mine='true'] .brake {
-  border-left-color: var(--color-text);
+  border-left-color: var(--color-series-main);
+}
+
+.line .brake[data-measured='true'] {
+  background: none;
 }
 
 .slowest,
@@ -123,6 +213,14 @@
 
 .gaps > span + span {
   margin-left: var(--space-1);
+}
+
+.cursor {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--color-accent);
 }
 
 /* Ma voiture pendant la vidéo : elle roule au-dessus de ma ligne, son trait traverse les deux. */

@@ -34,6 +34,7 @@ from ..values import rounded
 from . import extraction, grip, pilotage, references, techniques
 from .comparaison import comparer as comparer_passages
 from .signals import Signals
+from .usual import usual
 
 FORMAT, VERSION, FICHIER = DRIVING.name, DRIVING.version, DRIVING.filename
 
@@ -159,6 +160,10 @@ def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: 
             apex = a.get("min_speed_m") or (vir.get("apex_pct") or 0) * longueur or None
             e.update(best=a["id"], worst=b["id"], comparison=comparer_passages(a, b, ta, tb, apex))
         resume.append(e)
+    gestes = techniques.detect(s, longueur, tours, virages)
+    habitudes = usual(gestes, ps, virages, ch, longueur)
+    for e in resume:
+        e["usual"] = habitudes[e["corner"]]
     return {
         "format": DRIVING.name, "version": DRIVING.version, "race": telem.get("race"),
         "computed": {"at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "tool": version_outil(),
@@ -174,7 +179,7 @@ def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: 
         "passes": ps,
         "grip": adherence,
         "car": voiture,
-        "techniques": techniques.detect(s, longueur, tours, virages),
+        "techniques": gestes,
     }
 
 

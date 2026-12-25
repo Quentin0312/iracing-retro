@@ -8,7 +8,7 @@
 export interface PilotageDoc {
   format: 'iretro.pilotage';
   /**
-   * « majeur.mineur » ; version courante 1.5, toute 1.x se lit
+   * « majeur.mineur » ; version courante 1.6, toute 1.x se lit
    */
   version: string | number;
   race: string;
@@ -78,6 +78,39 @@ export interface PilotageDoc {
       };
       findings: string[];
       [k: string]: unknown | undefined;
+    } | null;
+    /**
+     * mes gestes habituels, médiane des passages propres, en mètres avant le point le plus lent (négatif : après) ; null sans vrai freinage ou avec moins de deux passages (1.5)
+     */
+    usual?: {
+      /**
+       * passages propres
+       */
+      passes: number;
+      /**
+       * je commence à freiner, d'après ma pédale ; le brake_m comparé à l'autre pilote vient des positions et se voit quelques mètres plus tard
+       */
+      brake_m: number | null;
+      /**
+       * je tourne en gardant du frein (trail braking) ; null si ce n'est pas mon habitude ici
+       */
+      turn_in_m: number | null;
+      /**
+       * je lâche le frein
+       */
+      release_m: number | null;
+      /**
+       * je reprends l'accélérateur
+       */
+      throttle_m: number | null;
+      /**
+       * je relâche l'accélérateur une première fois pendant la reprise ; null si ce n'est pas mon habitude
+       */
+      first_drop_m: number | null;
+      /**
+       * je suis à pleine charge, sans plus relâcher
+       */
+      full_throttle_m: number | null;
     } | null;
     [k: string]: unknown | undefined;
   }[];
@@ -187,7 +220,7 @@ export interface PilotageDoc {
        */
       aero_per_ms2: number;
       /**
-       * D'où vient l'appui : la hauteur de caisse, ou à défaut l'adhérence qui monte avec la vitesse, bien moins sûre (depuis 1.5)
+       * D'où vient l'appui : la hauteur de caisse, ou à défaut l'adhérence qui monte avec la vitesse, bien moins sûre (depuis 1.6)
        */
       aero_source: 'ride height' | 'grip';
       /**
@@ -204,11 +237,11 @@ export interface PilotageDoc {
          */
         grip_g: number;
         /**
-         * Appui sur cet essieu, en part du poids qu'il porte par (m/s)² ; négatif : l'air le soulève (depuis 1.5)
+         * Appui sur cet essieu, en part du poids qu'il porte par (m/s)² ; négatif : l'air le soulève (depuis 1.6)
          */
         aero_per_ms2: number;
         /**
-         * Faux : cet essieu est resté loin de sa limite dans cette course ; `full_deg` et `grip_g` viennent de `races`, ou sont un minimum si `races` est vide (depuis 1.5)
+         * Faux : cet essieu est resté loin de sa limite dans cette course ; `full_deg` et `grip_g` viennent de `races`, ou sont un minimum si `races` est vide (depuis 1.6)
          */
         limit_seen: boolean;
         /**
@@ -231,11 +264,11 @@ export interface PilotageDoc {
          */
         grip_g: number;
         /**
-         * Appui sur cet essieu, en part du poids qu'il porte par (m/s)² ; négatif : l'air le soulève (depuis 1.5)
+         * Appui sur cet essieu, en part du poids qu'il porte par (m/s)² ; négatif : l'air le soulève (depuis 1.6)
          */
         aero_per_ms2: number;
         /**
-         * Faux : cet essieu est resté loin de sa limite dans cette course ; `full_deg` et `grip_g` viennent de `races`, ou sont un minimum si `races` est vide (depuis 1.5)
+         * Faux : cet essieu est resté loin de sa limite dans cette course ; `full_deg` et `grip_g` viennent de `races`, ou sont un minimum si `races` est vide (depuis 1.6)
          */
         limit_seen: boolean;
         /**

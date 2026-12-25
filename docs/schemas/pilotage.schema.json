@@ -23,7 +23,7 @@
         "string",
         "integer"
       ],
-      "description": "« majeur.mineur » ; version courante 1.5, toute 1.x se lit"
+      "description": "« majeur.mineur » ; version courante 1.6, toute 1.x se lit"
     },
     "race": {
       "type": "string"
@@ -314,6 +314,71 @@
                 }
               }
             }
+          },
+          "usual": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "mes gestes habituels, médiane des passages propres, en mètres avant le point le plus lent (négatif : après) ; null sans vrai freinage ou avec moins de deux passages (1.5)",
+            "properties": {
+              "passes": {
+                "type": "integer",
+                "description": "passages propres"
+              },
+              "brake_m": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "je commence à freiner, d'après ma pédale ; le brake_m comparé à l'autre pilote vient des positions et se voit quelques mètres plus tard"
+              },
+              "turn_in_m": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "je tourne en gardant du frein (trail braking) ; null si ce n'est pas mon habitude ici"
+              },
+              "release_m": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "je lâche le frein"
+              },
+              "throttle_m": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "je reprends l'accélérateur"
+              },
+              "first_drop_m": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "je relâche l'accélérateur une première fois pendant la reprise ; null si ce n'est pas mon habitude"
+              },
+              "full_throttle_m": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "je suis à pleine charge, sans plus relâcher"
+              }
+            },
+            "required": [
+              "passes",
+              "brake_m",
+              "turn_in_m",
+              "release_m",
+              "throttle_m",
+              "first_drop_m",
+              "full_throttle_m"
+            ],
+            "additionalProperties": false
           }
         }
       }
@@ -649,7 +714,7 @@
                 "ride height",
                 "grip"
               ],
-              "description": "D'où vient l'appui : la hauteur de caisse, ou à défaut l'adhérence qui monte avec la vitesse, bien moins sûre (depuis 1.5)"
+              "description": "D'où vient l'appui : la hauteur de caisse, ou à défaut l'adhérence qui monte avec la vitesse, bien moins sûre (depuis 1.6)"
             },
             "samples": {
               "type": "number",
@@ -676,11 +741,11 @@
                 },
                 "aero_per_ms2": {
                   "type": "number",
-                  "description": "Appui sur cet essieu, en part du poids qu'il porte par (m/s)² ; négatif : l'air le soulève (depuis 1.5)"
+                  "description": "Appui sur cet essieu, en part du poids qu'il porte par (m/s)² ; négatif : l'air le soulève (depuis 1.6)"
                 },
                 "limit_seen": {
                   "type": "boolean",
-                  "description": "Faux : cet essieu est resté loin de sa limite dans cette course ; `full_deg` et `grip_g` viennent de `races`, ou sont un minimum si `races` est vide (depuis 1.5)"
+                  "description": "Faux : cet essieu est resté loin de sa limite dans cette course ; `full_deg` et `grip_g` viennent de `races`, ou sont un minimum si `races` est vide (depuis 1.6)"
                 },
                 "usual": {
                   "type": "number",
@@ -713,11 +778,11 @@
                 },
                 "aero_per_ms2": {
                   "type": "number",
-                  "description": "Appui sur cet essieu, en part du poids qu'il porte par (m/s)² ; négatif : l'air le soulève (depuis 1.5)"
+                  "description": "Appui sur cet essieu, en part du poids qu'il porte par (m/s)² ; négatif : l'air le soulève (depuis 1.6)"
                 },
                 "limit_seen": {
                   "type": "boolean",
-                  "description": "Faux : cet essieu est resté loin de sa limite dans cette course ; `full_deg` et `grip_g` viennent de `races`, ou sont un minimum si `races` est vide (depuis 1.5)"
+                  "description": "Faux : cet essieu est resté loin de sa limite dans cette course ; `full_deg` et `grip_g` viennent de `races`, ou sont un minimum si `races` est vide (depuis 1.6)"
                 },
                 "usual": {
                   "type": "number",

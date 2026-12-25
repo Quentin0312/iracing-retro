@@ -103,7 +103,7 @@ Les mouvements de la voiture et les roues datent de la 1.1. Une course extraite 
 Lu et écrit par `iretro.formats.DRIVING`.
 
 ```json
-{"format": "iretro.pilotage", "version": "1.5", "race": "spa_course",
+{"format": "iretro.pilotage", "version": "1.6", "race": "spa_course",
  "computed": {"at": "...", "tool": "abc1234", "telemetry_version": "1.1"},
  "iracing": {"version": "2026.12.10.01", "source": "WeekendInfo", "build": "Release", "sdk": null},
  "telemetry": {"sources": ["....ibt"], "rate_hz": 60, "channels": ["brake", "throttle", ...]},
@@ -144,6 +144,7 @@ Lu et écrit par `iretro.formats.DRIVING`.
 ```json
 {"corner": "V3", "name": "V3", "clean_passes": 7, "best": "V3-T6", "worst": "V3-T4",
  "median_brake_start_m": 1180.2, "median_min_speed_kmh": 85.1, "median_full_throttle_m": 1362.4,
+ "usual": {"passes": 7, "brake_m": 126.5, "turn_in_m": 48.8, "release_m": 23.5, "throttle_m": 18.7, "first_drop_m": 2.9, "full_throttle_m": -11.0},
  "comparison": {
    "a": "V3-T6", "b": "V3-T4",
    "deltas": {"time_s": 0.87, "brake_start_m": -25.8, "brake_end_m": -2.1, "brake_duration_s": 0.4,
@@ -159,6 +160,7 @@ Lu et écrit par `iretro.formats.DRIVING`.
 - Les écarts sont toujours **B moins A** (A = meilleur, B = pire) : un `time_s` positif est du temps perdu, un `brake_start_m` négatif un freinage plus tôt, une `min_speed_kmh` négative un passage plus lent au point le plus lent.
 - `traces` : les voies des deux passages rééchantillonnées sur les mêmes positions (tous les 5 m du début à la fin du tronçon), prêtes à superposer sur un graphique. `t_s` : temps écoulé depuis le début du tronçon. `time_delta_s` : B moins A à chaque position, l'écart qui se creuse mètre après mètre. `loss_before_apex_s` et `loss_after_apex_s` coupent l'écart au point le plus lent de A (entrée contre sortie).
 - `findings` : les différences marquantes en clair, en français, de la plus forte à la plus faible (seuils : 5 m de freinage, 5 points de pression, 2 km/h, 10 m de remise des gaz, 0,1 s de roue libre).
+- `usual` (1.5, `usual.py`) : mes gestes habituels, d'après `techniques`, en **mètres avant le point le plus lent** du virage (négatif : après), comme dans [reference_gap.json](format-reference.md). `brake_m` : je commence à freiner, d'après ma pédale (quelques mètres plus tôt que le `brake_m` de reference_gap.json, vu dans les positions) ; `turn_in_m` : je tourne en gardant du frein (début du trail braking) ; `release_m` : je lâche le frein ; `throttle_m` : je reprends l'accélérateur ; `first_drop_m` : je le relâche une première fois ; `full_throttle_m` : pleine charge tenue. Médiane des passages propres ; un geste absent de plus de la moitié d'entre eux vaut `null`. `usual` vaut `null` sans vrai freinage, ou sous deux passages propres. Le freinage retenu est le plus long de ceux commencés entre le point le plus lent du virage d'avant et celui-ci.
 - `comparison` vaut `null` sous deux passages propres. N'importe quelle paire se compare à la demande avec `telemetrie.comparer` ou `--comparer V3-T4 V3-T7`.
 
 ### `grip` : la référence du budget d'adhérence
@@ -209,12 +211,14 @@ Le moteur de détection (`techniques.py`) lit ensemble frein, accélérateur, vo
 - « Tourner » se lit dans la force latérale, pas dans le tronçon : un tronçon contient parfois plusieurs virages.
 - **Un essieu glisse** quand sa dérive dépasse mon neuvième décile à l'avant (1,6 fois cet écart à l'arrière), jamais sous 60 % de sa dérive complète. Au-delà de 100 %, il glisse toujours, même si c'est mon habitude : un défaut constant ne devient pas normal. Aucun réglage par voiture ni par circuit.
 - Sous une minute de virage au total, les repères viennent de mes autres courses avec la voiture ; à défaut, de cette course dès 10 s de virage ; sinon l'équilibre n'est pas détecté.
+- Un survirage où `max_rear_slip_deg` reste sous 75 % du `full_deg` de l'arrière est une glisse légère, peu sûre (un tiers des annonces sur une monoplace légère à l'examen) : il reste dans les données, aucun écran ne l'affiche.
 - Les coups d'accélérateur du rétrogradage, frein appuyé, sont ignorés.
 - Seuls les tours de la course comptent, au-dessus de 40 km/h et sur la piste. `techniques` vaut `null` dans un fichier relu en 1.0 : à recalculer.
 
 ## Historique des versions
 
-- `iretro.telemetrie` 1.4 : hauteur de caisse aux quatre roues. `iretro.pilotage` 1.5 : appui de chaque essieu et `limit_seen` dans `car` (25/12/2026). Les `.ibt` encore là sont relus ; un fichier plus ancien garde son appui unique.
+- `iretro.telemetrie` 1.4 : hauteur de caisse aux quatre roues. `iretro.pilotage` 1.6 : appui de chaque essieu et `limit_seen` dans `car` (25/12/2026). Les `.ibt` encore là sont relus ; un fichier plus ancien garde son appui unique.
+- `iretro.pilotage` 1.5 : `corners[].usual` (25/12/2026).
 - `iretro.telemetrie` 1.3 : charge verticale, inclinaison, revêtement, `vehicle`. `iretro.pilotage` 1.4 : équilibre jugé par la dérive de chaque essieu, `car`, `grip` (24/12/2026). Les noms et les champs de `techniques` n'ont pas changé ; le lot refait les courses dont les `.ibt` sont encore là, les autres gardent leurs voies et supposent une piste plate.
 - `iretro.pilotage` 1.2 : une perte de contrôle restée sur la piste n'est plus un passage propre (22/12/2026).
 - `iretro.telemetrie` 1.2 : compteur de points d'incident. `iretro.pilotage` 1.3 : même contenu, pour que le lot relise les `.ibt` des courses déjà analysées (23/12/2026).
