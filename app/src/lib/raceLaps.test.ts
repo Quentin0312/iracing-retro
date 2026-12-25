@@ -17,6 +17,14 @@ describe('mes tours sur cette course', () => {
     expect(why).toEqual(['départ', null, null, 'sortie de piste', 'incident', null]);   // tour 5 : la perte de contrôle l'emporte, comme sur la frise
   });
 
+  it('dit la sortie de piste avant un virage raté dans le même tour', () => {
+    const lap = race.laps.find(({ n }) => n === 4);
+    const any = race.moments[0];
+    if (!lap || !any) throw new Error('fixture sans tour 4');
+    const missed = { ...any, id: 'e99', kind: 'mistake', lap: 4, part_of: null };
+    expect(exclusionReason(lap, [missed])).toBe('sortie de piste');
+  });
+
   it('colore un virage selon son écart, gris en dessous de 0,15 s', () => {
     expect(cornerTone(0.6)).toBe('loss');
     expect(cornerTone(-0.37)).toBe('gain');

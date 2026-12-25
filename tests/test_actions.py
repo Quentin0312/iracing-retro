@@ -148,3 +148,15 @@ def test_un_duel_qui_tourne_mal_juste_apres_finit_mal():
     assert well(*duel, repassed(2, 217, 5))                              # un autre pilote
     assert not well(*duel, repassed(3, 290, 1), event(2, "off_track", 212))
     assert well(*duel, event(2, "off_track", 212))                       # la place, elle, est gardée
+
+
+def test_un_virage_rate_seul_ne_gache_pas_une_action():
+    """Une petite erreur d'après l'analyse (`corner`) n'a pas le poids d'une vraie faute."""
+    assert actions.is_fault(event(1, "mistake", 100.0)) and actions.is_fault(event(1, "off_track", 100.0))
+    assert not actions.is_fault(event(1, "mistake", 100.0, corner="V5"))
+
+
+def test_une_place_gagnee_en_evitant_reste_belle_si_la_sortie_de_piste_la_reprend():
+    dodge = passed(1, 200, 1, position_before=10, position_after=9) | {"counted": False, "my_reaction": "reaction"}
+    off = event(2, "off_track", 202, position_before=9, position_after=12, caused_by="e01")
+    assert "e01" in ranked(dodge, off)
