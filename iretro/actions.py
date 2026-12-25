@@ -57,6 +57,11 @@ SPOILED_S = 20.0             # ma faute ou la place reperdue si peu après l'ext
 SIDE_TO_PASS_S = 8.0         # un côte à côte qui finit par ma place gagnée peu après la montre aussi
 
 
+def is_fault(e: dict) -> bool:
+    """Une faute qui gâche une belle action. Un virage raté seul (`corner`) coûte trop peu pour cela."""
+    return e.get("kind") in FAULT_KINDS and e.get("corner") is None
+
+
 def peak_of(e: dict) -> float:
     return e["peak_s"] if e.get("peak_s") is not None else e["start_s"]
 
@@ -123,7 +128,7 @@ def actions(events_doc: dict | None) -> list[dict]:
     sides = {e["id"]: e for e in every if e.get("kind") == "side_by_side"}
     attacks = {e["id"]: e for e in every if e.get("kind") == "attack"}
     lost = [(rival_of(e), peak_of(e)) for e in every if e.get("kind") == "overtaken"]
-    faults = [(e["start_s"], e["end_s"]) for e in every if e.get("kind") in FAULT_KINDS]
+    faults = [(e["start_s"], e["end_s"]) for e in every if is_fault(e)]
     battles = join_battles(shown)
     out = []
     for e in shown:
@@ -164,9 +169,9 @@ def actions(events_doc: dict | None) -> list[dict]:
         else:
             continue
         m = {**e, **extra}
-        if m["type"] == "avoidance" and any(_caught(m, f) for f in every if f.get("kind") in FAULT_KINDS):
+        if m["type"] == "avoidance" and any(_caught(m, f) for f in every if is_fault(f)):
             continue   # pris dedans : cela reste dans les pages d'analyse
-        after = min((f["start_s"] for f in every if f.get("kind") in FAULT_KINDS and peak_of(f) > peak_of(m)), default=None)
+        after = min((f["start_s"] for f in every if is_fault(f) and peak_of(f) > peak_of(m)), default=None)
         if after is not None:
             m["to_s"] = min(m["to_s"], max(peak_of(m) + AFTER_PEAK_S, after - BEFORE_FAULT_S))
         out.append(m)
@@ -257,7 +262,7 @@ def _pass_end(every: list[dict], car: int | None, t: float, apexes: list[float])
     start, end = _duel_span(every, car, t)
     if start == end:
         return t + CLIP_TAIL_S
-    fault = min((e["start_s"] for e in every if e.get("kind") in FAULT_KINDS and peak_of(e) > t), default=float("inf"))
+    fault = min((e["start_s"] for e in every if is_fault(e) and peak_of(e) > t), default=float("inf"))
     shown = min(end + PASS_TAIL_S, t + APRES_PIC_S)
     corner = max((a for a in apexes if end < a <= shown + CORNER_WAIT_S), default=None)
     if corner is not None:
@@ -270,7 +275,7 @@ def story_window(m: dict, every: list[dict], apexes: list[float]) -> tuple[float
     arriver vite : le virage où elle se prépare, puis la voiture passée rangée derrière moi. Un
     départ, une arrivée, un incident évité : le même. Il ne commence jamais sur ma faute d'avant."""
     start, end = clip_window(m)
-    earliest = max((e["end_s"] for e in every if e.get("kind") in FAULT_KINDS and e["end_s"] <= start), default=float("-inf"))
+    earliest = max((e["end_s"] for e in every if is_fault(e) and e["end_s"] <= start), default=float("-inf"))
     if m["type"] == "battle" and m["side"]:
         return min(start, max(earliest, m["side"]["start_s"] - BUILD_LEAD_S)), end
     if m["type"] != "overtake":
@@ -320,7 +325,7 @@ def _ends_well(m: dict, every: list[dict], end: float, places: int) -> bool:
     repasse. Le montrer laisserait croire à une réussite (relecture des vidéos du Red Bull Ring, 23/12)."""
     if m["type"] not in ("overtake", "battle") or places > 0:
         return True
-    return not any(e["start_s"] <= end + SPOILED_S and e["end_s"] >= end if e.get("kind") in FAULT_KINDS
+    return not any(e["start_s"] <= end + SPOILED_S and e["end_s"] >= end if is_fault(e)
                    else e.get("kind") == "overtaken" and rival_of(e) == rival_of(m) and end < peak_of(e) <= end + SPOILED_S
                    for e in every)
 
@@ -342,7 +347,7 @@ def rank(events_doc: dict | None, apexes: list[float] | None = None) -> list[dic
     out = []
     for m in actions(events_doc):
         start, end = story_window(m, every, apexes or [])
-        fault = min((e["start_s"] for e in every if e.get("kind") in FAULT_KINDS and peak_of(e) > peak_of(m)), default=float("inf"))
+        fault = min((e["start_s"] for e in every if is_fault(e) and peak_of(e) > peak_of(m)), default=float("inf"))
         won = [(t, car) for t, car in passes if start <= t <= start + MOMENT_LONG_S and (t <= peak_of(m) or t < fault)]
         end = max([end, *(_pass_end(every, car, t, apexes or []) for t, car in won)])
         gained = {car for _, car in won}

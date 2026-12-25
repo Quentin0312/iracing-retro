@@ -99,8 +99,11 @@ def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dic
     used_verdict = verdict.qualify_faults(trace, events, iracing_laps) or used_verdict
     events.sort(key=lambda e: (e.start_s, -e.score))
     gaps = racing_gaps(trace, race)
-    moments = (detect_contested(trace, race, s, events, analyse, gaps) + detect_side_by_side(trace, race, s, near)
-               + detect_missed_corners(trace, race, s, events, analyse, gaps))
+    missed = detect_missed_corners(trace, race, s, events, analyse, stops)
+    # un tour où iRacing note une faute que le replay n'a pas vue : le virage raté en est l'instant probable
+    faulty = {e.lap for e in events if e.type in verdict.MY_FAULTS}
+    verdict.qualify_faults(trace, [e for e in missed if e.lap not in faulty], iracing_laps)
+    moments = detect_contested(trace, race, s, events, analyse, gaps) + detect_side_by_side(trace, race, s, near) + missed
     moments.sort(key=lambda e: (e.start_s, -e.score))
     for i, e in enumerate(moments):   # après tous les numéros donnés, même celui d'une faute retirée
         e.number = added + i + 1
