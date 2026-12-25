@@ -15,7 +15,7 @@ from .season import season_week
 from .semaine.donnees import lire_course, summaries_by_week
 
 FORMAT = "iretro.week-view"
-VERSION = "1.3"
+VERSION = "1.4"
 LIST_FORMAT = "iretro.week-list"
 
 

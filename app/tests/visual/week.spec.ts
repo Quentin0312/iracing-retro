@@ -104,10 +104,13 @@ test('une course sans chrono garde sa colonne, avec sa météo', async ({ page }
   await expect(row).toContainText('19°');
   expect(await layoutProblems(page)).toEqual([]);
   const chart = await page.getByRole('group', { name: /^Mes chronos/ }).first().boundingBox();
-  const icons = await page.locator('svg[class*="xRowIcon"]').first().boundingBox();
+  const icons = await page.locator('[data-tone="track"] svg[class*="xRowIcon"]').first().boundingBox();
+  const sky = await page.locator('[data-tone="sky"] svg').first().boundingBox();
   const value = await page.getByRole('group', { name: /^Mes chronos/ }).first().getByText('19°', { exact: true }).first().boundingBox();
-  expect(chart && icons && value).toBeTruthy();
-  expect(value?.x ?? 0).toBeGreaterThan((icons?.x ?? 0) + (icons?.width ?? 0));
+  expect(chart && icons && sky && value).toBeTruthy();
+  const left = (icons?.x ?? 0) + (icons?.width ?? 0);
+  expect(value?.x ?? 0).toBeGreaterThan(left);
+  expect(sky?.x ?? 0).toBeGreaterThan(left);
 });
 
 test('ma place au rythme face à l’arrivée, même avec un grand peloton ou une course sans rythme', async ({ page }) => {
@@ -176,7 +179,7 @@ test('le choix de la semaine dit la saison, la semaine et le circuit, sans croix
 test('mes chronos : la météo de chaque course dessous, rien ne s’ouvre au survol', async ({ page }) => {
   await openWeek(page);
   const chart = page.getByRole('figure', { name: 'Mes chronos, course par course' });
-  await expect(chart.getByRole('row').nth(1).getByRole('cell')).toHaveText([/^1:/, /^1:/, '7', '19°', '19°']);
+  await expect(chart.getByRole('row').nth(1).getByRole('cell')).toHaveText([/^1:/, /^1:/, 'Quelques nuages', '7', '19°', '19°']);
   const plot = chart.getByRole('group').first();
   await plot.hover();
   await expect(plot.locator('svg').first()).toHaveCSS('cursor', 'auto');

@@ -330,6 +330,10 @@
   font-size: var(--font-size-sm);
 }
 
+.xRow[data-tone='sky'] {
+  color: var(--color-text-secondary);
+}
+
 .xRow[data-tone='track'] {
   color: var(--color-track-temp);
   fill: var(--color-track-temp);
@@ -351,6 +355,11 @@
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.xRowHit {
+  fill: transparent;
+  stroke: none;
 }
 
 /* Une valeur qui se clique : elle prend la couleur du clic sous la souris. */

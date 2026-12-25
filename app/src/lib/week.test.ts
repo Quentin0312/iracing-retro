@@ -103,6 +103,11 @@ describe('météo de chaque course', () => {
     ]);
   });
 
+  it('montre le ciel de chaque course en icône, et rien pour une course qui ne le connaît pas', () => {
+    const [sky] = weatherRows([{ x: 1, weather: { ...weather, sky: 'overcast' } }, { x: 2, weather: { ...weather, sky: null } }]);
+    expect(sky).toEqual({ name: 'Ciel', tone: 'sky', values: [{ x: 1, text: 'Couvert', icon: 'sky-overcast' }] });
+  });
+
   it('laisse vide la course dont la température manque', () => {
     const rows = weatherRows([{ x: 1, weather: { ...weather, track_c: null } }, { x: 2, weather }]);
     expect(rows.find((row) => row.name === 'Piste')?.values).toEqual([{ x: 2, text: '19°' }]);

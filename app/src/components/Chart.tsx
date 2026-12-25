@@ -109,16 +109,19 @@ export interface ChartReference {
   label: string;
 }
 
-/** Une rangée de valeurs sous les graduations (le vent de chaque course) : l'icône et l'unité une seule fois, à gauche. */
+/** Une rangée de valeurs sous les graduations (le vent de chaque course) : l'icône et l'unité une seule fois, à gauche.
+ * Une rangée d'icônes (le ciel) se passe des deux. */
 export interface ChartXRow {
   /** Ce que sont ces valeurs : l'icône le montre, ce nom est pour les lecteurs d'écran. */
   name: string;
-  icon: IconName;
-  tone: 'wind' | 'track' | 'air' | 'rain';
+  icon?: IconName;
+  tone: 'sky' | 'wind' | 'track' | 'air' | 'rain';
   unit?: string;
   values: readonly {
     x: number;
     text: string;
+    /** Dessinée à la place du texte, qui n'est plus lu qu'au survol et par les lecteurs d'écran. */
+    icon?: IconName;
     /** Une flèche au-dessus de la valeur : sa direction (degrés depuis le haut, sens horaire) et sa force, de 0 à 1. */
     arrow?: { deg: number; strength: number };
   }[];
@@ -638,9 +641,11 @@ export function Chart({
                 const baseline = rowTop + (hasArrows ? ROW_ARROW : 0) + 16;
                 return (
                   <g key={row.tone} className={styles.xRow} data-tone={row.tone}>
-                    <svg className={styles.xRowIcon} x={marginLeft - 34} y={hasArrows ? rowTop + 14 : baseline - 14} width={ROW_ICON} height={ROW_ICON} viewBox="0 0 24 24">
-                      {iconShape(row.icon)}
-                    </svg>
+                    {row.icon && (
+                      <svg className={styles.xRowIcon} x={marginLeft - 34} y={hasArrows ? rowTop + 14 : baseline - 14} width={ROW_ICON} height={ROW_ICON} viewBox="0 0 24 24">
+                        {iconShape(row.icon)}
+                      </svg>
+                    )}
                     {row.unit && (
                       <text x={marginLeft - 10} y={baseline} textAnchor="end">
                         {row.unit}
@@ -649,9 +654,17 @@ export function Chart({
                     {row.values.map((value) => (
                       <g key={value.x}>
                         {value.arrow && <path transform={`translate(${px(value.x)} ${rowTop + 24}) rotate(${value.arrow.deg})`} d={strengthArrow(value.arrow.strength)} />}
-                        <text x={px(value.x)} y={baseline} textAnchor="middle">
-                          {value.text}
-                        </text>
+                        {value.icon ? (
+                          <svg className={styles.xRowIcon} x={px(value.x) - ROW_ICON / 2} y={baseline - 14} width={ROW_ICON} height={ROW_ICON} viewBox="0 0 24 24">
+                            <title>{value.text}</title>
+                            <rect className={styles.xRowHit} width="24" height="24" />
+                            {iconShape(value.icon)}
+                          </svg>
+                        ) : (
+                          <text x={px(value.x)} y={baseline} textAnchor="middle">
+                            {value.text}
+                          </text>
+                        )}
                       </g>
                     ))}
                   </g>

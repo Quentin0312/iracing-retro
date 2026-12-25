@@ -1,17 +1,8 @@
 // Météo d'une course, une icône et une valeur par donnée : le vent (sa direction se lit sur la carte du
 // circuit, voir TrackMap), la piste, l'air, et la pluie seulement quand il y en a. Le ciel est son icône, sans mot.
 import { formatPercent, formatTemperature, formatWindSpeed, formatWindTo } from '@/lib/format';
-import type { IconName } from './Icon';
+import { SKIES, type Sky } from '@/lib/sky';
 import { Fact, Facts } from './Facts';
-
-type Sky = 'clear' | 'partly_cloudy' | 'mostly_cloudy' | 'overcast';
-
-const SKIES: Record<Sky, { icon: IconName; name: string }> = {
-  clear: { icon: 'sky-clear', name: 'Ciel dégagé' },
-  partly_cloudy: { icon: 'sky-partly-cloudy', name: 'Quelques nuages' },
-  mostly_cloudy: { icon: 'sky-mostly-cloudy', name: 'Très nuageux' },
-  overcast: { icon: 'sky-overcast', name: 'Couvert' },
-};
 
 export interface WeatherValues {
   air_c: number | null;
