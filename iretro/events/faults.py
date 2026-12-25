@@ -8,10 +8,12 @@ from __future__ import annotations
 from ..trace import IN_PIT_STALL, Trace
 from . import reaction
 from .event import Event
+from .laps import Proximity
 from .neighbours import apart_m
 from .race import Race, lap_of
 from .settings import Settings
 from .slowdowns import fault_windows, loss_of_control_onset
+from .verdict import MY_FAULTS
 
 
 def contact_car(trace: Trace, race: Race, s: Settings, onset: int) -> int | None:
@@ -153,4 +155,41 @@ def detect_my_incidents(trace: Trace, race: Race, s: Settings, incidents: dict[i
         out.append(Event("incident", tt - 6, tt + 6, tt, 65, lap=lap_of(trace, k),
                          details=det))
         covered.append((tt - 6, tt + 6))
+    return out
+
+
+def detect_missed_corners(trace: Trace, race: Race, s: Settings, events: list[Event], analyse: dict | None,
+                          stops: list[dict]) -> list[Event]:
+    """Mes virages ratés seul : au moins missed_corner_loss_s de plus que mon temps médian dans ce virage, aucune
+    voiture à moins de missed_corner_gap_s en piste (même un attardé, ou un leader qui me prend un tour). Trop peu
+    ralenti pour `detect_my_incidents` (60 % de la vitesse habituelle) : sur 14 courses, aucune erreur n'y est
+    trouvée. Virages de l'analyse de performance, passages propres seulement.
+
+    N'en est pas un le virage qu'autre chose explique : une faute, un incident évité, un autre virage raté ou mon
+    arrêt au stand, jusqu'à missed_corner_calm_s après (j'arrive encore lent au suivant), ni aucun virage après
+    des dégâts, toute la fin de course se comparant à des tours roulés avec une voiture saine.
+    Seul events.json les connaît : le montage ne les filme pas."""
+    if not analyse:
+        return []
+    me, proximity = trace.player, Proximity(trace)
+    median = {v["virage"]: v.get("median_s") for v in analyse.get("virages") or []}
+    explained = [(e.start_s, float("inf") if "damage" in e.tags else e.end_s) for e in events if e.type in MY_FAULTS
+                 or (e.type == "avoidance" and e.my_reaction != reaction.NONE)]
+    explained += [(st["entry_s"], st["exit_s"]) for st in stops if st["car_idx"] == me]
+    out: list[Event] = []
+    for p in sorted(analyse.get("passages") or [], key=lambda p: p.get("debut_s") or 0.0):
+        ref, a, b = median.get(p["virage"]), p.get("debut_s"), p.get("fin_s")
+        if not p.get("propre") or ref is None or p.get("temps_s") is None or a is None:
+            continue
+        cost = p["temps_s"] - ref
+        if cost < s.missed_corner_loss_s or any(x <= b and y + s.missed_corner_calm_s >= a for x, y in explained):
+            continue
+        ka, kb = trace.index_at(a), trace.index_at(b)
+        if any(proximity.near(k, s.missed_corner_gap_s, race.ref_lap_s) for k in range(ka, kb + 1)):
+            continue
+        explained.append((a, b))
+        out.append(Event("mistake", a, b, (a + b) / 2, int(min(65, 40 + cost * 5)), lap=p["tour"],
+                         details={"time_lost_s": round(cost, 1)},
+                         position_before=race.standing.position(me, ka), position_after=race.standing.position(me, kb),
+                         cost_s=cost, corner=p["virage"]))
     return out

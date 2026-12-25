@@ -14,7 +14,8 @@ mémoire à la lecture : les lecteurs voient toujours `doc["clips"]`.
 
 plan.json — versions : 1.0 = `"version": 1` sans champ « format » (premiers plans, lus tels quels) ;
 1.0 avec champ « format » ensuite ; 1.1 = `tours_total` sur un moment (facultatif : un plan qui réunit
-plusieurs courses) ; 1.2 = `rythme` sur un bandeau (facultatif : l'approche de l'adversaire). Les clés restent en français (pas de renommage hors version
+plusieurs courses) ; 1.2 = `rythme` sur un bandeau (facultatif : l'approche de l'adversaire) ;
+1.3 = `place_devant`, `place_derriere` sur une donnée (facultatifs). Les clés restent en français (pas de renommage hors version
 majeure).
 """
 from __future__ import annotations
@@ -37,7 +38,7 @@ def _upgrade_captures(doc: dict) -> dict:
 CLIP_CAPTURES = Format(name=CLIP_CAPTURES_NAME, version="2.0", filename="captures.json",
                        page="format-montage.md", legacy_unnamed=True, upgrade=_upgrade_captures)
 
-MONTAGE_PLAN = Format(name="iretro.montage-plan", version="1.2", filename="plan.json", page="format-montage.md",
+MONTAGE_PLAN = Format(name="iretro.montage-plan", version="1.3", filename="plan.json", page="format-montage.md",
                       legacy_unnamed=True)
 
 

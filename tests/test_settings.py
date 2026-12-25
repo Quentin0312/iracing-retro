@@ -79,7 +79,7 @@ def test_fichier_ecrit_autrement_a_la_main_jamais_abime(root):
 # ---------------------------------------------------------------- la vue et l'enregistrement
 def test_vue_par_defaut(root):
     view = valid(settings_view.build(root))
-    assert view["values"] == {"frame_rate": 60, "sound": "virtual", "max_tries": 3, "max_race_hours": 4.0,
+    assert view["values"] == {"frame_rate": 60, "max_tries": 3, "max_race_hours": 4.0,
                               "max_wait_hours": 2.0, "min_free_gb": 30.0, "video_lead_s": 5.0}
     assert view["data"] == {"path": str(root), "locked": False}
     assert view["move"] is None and not view["analysis_running"]
@@ -87,16 +87,28 @@ def test_vue_par_defaut(root):
 
 
 def test_enregistrer_puis_revenir_au_dossier_trouve_tout_seul(root, tmp_path):
-    settings_view.save(root, {"id": "sound", "value": "speakers"})
+    settings_view.save(root, {"id": "frame_rate", "value": 30})
     settings_view.save(root, {"id": "max_race_hours", "value": 6})
     settings_view.save(root, {"id": "replays", "value": str(tmp_path)})
     cfg = cf.config()
-    assert (cfg.capture.son, cfg.lot.duree_max_course_h, cfg.dossiers.replays) == ("enceintes", 6.0, tmp_path)
+    assert (cfg.capture.images_par_s, cfg.lot.duree_max_course_h, cfg.dossiers.replays) == (30, 6.0, tmp_path)
     view = valid(settings_view.build(root))
     replays = next(p for p in view["paths"] if p["id"] == "replays")
     assert replays == {"id": "replays", "kind": "folder", "path": str(tmp_path), "exists": True, "custom": True, "locked": False}
     settings_view.save(root, {"id": "replays", "value": None})
     assert cf.config().dossiers.replays == cf.config().dossiers.iracing / "replay"
+
+
+def test_ancien_choix_du_son_sans_effet(root):
+    """« enceintes », enregistré avant le retrait du réglage : ignoré, et les autres réglages s'écrivent toujours."""
+    fichier = cf.config().fichier
+    fichier.write_text(cf.set_in_text(text(), "capture", "son", "enceintes"), encoding="utf-8")
+    cf._cache.clear()
+    assert "son = 'enceintes'" in text() and not hasattr(cf.config().capture, "son")
+    settings_view.save(root, {"id": "frame_rate", "value": 30})
+    assert "sound" not in valid(settings_view.build(root))["values"] and cf.config().capture.images_par_s == 30
+    with pytest.raises(SettingError, match="inconnu"):
+        settings_view.save(root, {"id": "sound", "value": "speakers"})
 
 
 def test_ffmpeg_avec_ffprobe_a_cote(root, tmp_path):

@@ -71,6 +71,8 @@ async function open(version, name) {
   const app = await electron.launch({ executablePath: exe, timeout: 90_000 });
   const page = await app.firstWindow({ timeout: 90_000 });
   await page.getByText(`Version ${version}`).waitFor({ timeout: 60_000 });
+  // Sur un Windows neuf, il manque de quoi analyser : l'appli s'ouvre alors sur Réglages (electron/pcCheck.ts).
+  await page.getByRole('navigation').getByText('Mes courses', { exact: true }).click();
   await page.getByRole('article').first().waitFor({ timeout: 30_000 });
   await page.screenshot({ path: path.join(shots, `${name}.png`) });
   step(`ok : l'appli s'ouvre en version ${version}, avec ma course`);

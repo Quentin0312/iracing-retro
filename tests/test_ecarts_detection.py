@@ -221,7 +221,7 @@ def test_events_json_1_5_lu_tel_quel_et_a_refaire():
     doc = EVENTS.check({"format": "iretro.events", "version": "1.5", "sources": ["replay"], "laps": [],
                         "settings": {"start_grace_s": 20.0},
                         "events": [{"id": "e01", "kind": "overtake", "counted": False, "my_reaction": None}]})
-    assert doc["events"][0]["counted"] is False and EVENTS.version == "1.12"
+    assert doc["events"][0]["counted"] is False and EVENTS.version == "1.14"
 
 
 # ---------------------------------------------------------------- N°12 : ma réaction, jusqu'au passage

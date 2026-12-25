@@ -114,6 +114,14 @@ export interface Clip {
     ahead?: string | null;
     gap_behind_s?: number | null;
     behind?: string | null;
+    /**
+     * Place de cette voiture, seulement quand ce n'est pas la mienne plus ou moins un
+     */
+    ahead_position?: number;
+    /**
+     * Place de cette voiture, seulement quand ce n'est pas la mienne plus ou moins un
+     */
+    behind_position?: number;
     [k: string]: unknown | undefined;
   }[];
   [k: string]: unknown | undefined;
