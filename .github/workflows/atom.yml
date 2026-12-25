@@ -1,0 +1,40 @@
+# Programme de l'Atom Lite (docs/allumage-a-distance.md) : compilé seulement quand il change. Le .bin, sans aucun
+# secret, reste téléchargeable dans les artefacts ; firmware/atom-wake/configure.py l'écrit dans l'Atom.
+name: Atom
+
+on:
+  pull_request:
+    paths: ["firmware/**", ".github/workflows/atom.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atom-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  atom:
+    name: Atom Lite
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+    steps:
+      - uses: actions/checkout@v5
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Outils de l'ESP32
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.3.13
+      - name: Compilation
+        run: |
+          arduino-cli compile --fqbn esp32:esp32:m5stack_atom --warnings all --output-dir build firmware/atom-wake
+          cp build/atom-wake.ino.merged.bin atom-wake.bin
+      - uses: actions/upload-artifact@v6
+        with:
+          name: atom-wake
+          path: atom-wake.bin
+          if-no-files-found: error
+          retention-days: 90
