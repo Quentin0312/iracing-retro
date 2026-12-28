@@ -109,7 +109,7 @@ class Agent:
     def __init__(self, address: str, token: str, root: Callable[[], Path], *, extinction: bool = False,
                  delay_s: float = 900.0, in_use=power.in_use, analysing=power.analysing, uptime_s=power.uptime_s,
                  keep_awake=power.keep_awake, shut_down=power.shut_down, say=print, clock=time.monotonic,
-                 settled: Callable[[], bool] = lambda: True):
+                 settled: Callable[[], bool] = lambda: True, woken: bool = False):
         self._link = lambda: Link(address, token)
         self._link()                    # adresse invalide : dit tout de suite
         self._root, self._extinction, self._delay_s = root, extinction, delay_s
@@ -120,7 +120,7 @@ class Agent:
         self._stop, self._leaving = threading.Event(), threading.Event()
         self._started = clock()
         self._watched: float | None = None
-        self._woken = False
+        self.woken = woken              # allumé à distance : le reste après un changement de réglages
         self._met = False               # le VPS a déjà répondu
         self._not_before = 0.0
         self._last_error = ""
@@ -133,7 +133,7 @@ class Agent:
                 self._watched = max(self._watched or 0.0, self._clock() - idle)
             # Retenu une fois pour toutes : le VPS l'oublie s'il redémarre ou si la liaison se coupe.
             if doc.get("woken") is True and self._uptime_s() < power.FRESH_BOOT_S:
-                self._woken = True
+                self.woken = True
             first, self._met = not self._met, True
             recovered, self._last_error = self._last_error, ""
         if first or recovered:
@@ -180,7 +180,7 @@ class Agent:
         """Tient le PC éveillé si quelqu'un regarde, l'éteint sinon. Vrai quand l'arrêt est lancé."""
         now = self._clock()
         with self._lock:
-            watched, woken = self._watched, self._woken
+            watched, woken = self._watched, self.woken
         idle = now - max(self._started, watched or 0.0)
         self._keep_awake(watched is not None and now - watched < self._delay_s)
         if now < self._not_before or not self._extinction or not woken or idle < self._delay_s:
@@ -256,9 +256,10 @@ def _unchanged(settings: Reveil) -> bool:
 
 
 def main() -> int:
+    woken = False
     while configured(settings := config().reveil):
         agent = Agent(settings.adresse, settings.jeton, lambda: config().sorties, extinction=settings.extinction,
-                      delay_s=settings.delai_extinction_min * 60, say=journal, settled=lambda s=settings: _unchanged(s))
+                      delay_s=settings.delai_extinction_min * 60, say=journal, woken=woken, settled=lambda s=settings: _unchanged(s))
         journal("Agent démarré" + (", extinction seule activée." if settings.extinction else "."))
         try:
             if agent.run():
@@ -266,6 +267,7 @@ def main() -> int:
         except KeyboardInterrupt:
             agent.stop()
             return 0
+        woken = agent.woken
         journal("Réglages changés.")
     print("Accès à distance non réglé ([reveil] adresse et jeton de config.toml) : rien à faire.")
     return 0

@@ -6,7 +6,7 @@ PC='& "$env:LOCALAPPDATA\Programs\iretro-app\resources\runtime\python\python.exe
 
 admin() {
   cd "$CODE"
-  runuser -u iretro -- env PYTHONDONTWRITEBYTECODE=1 python3 -m iretro.remote.admin --dossier /var/lib/iretro "$@"
+  exec runuser -u iretro -- env PYTHONDONTWRITEBYTECODE=1 python3 -m iretro.remote.admin --dossier /var/lib/iretro "$@"
 }
 
 healthy() {
@@ -19,25 +19,31 @@ healthy() {
 
 # Lancé chaque nuit (iretro-web-maj.timer). Le code de la page seulement, qui tourne sans aucun droit : ce qui tourne en
 # administrateur, ce fichier et les services, ne change que par « mise-a-jour », lancée à la main. Une version qui ne
-# démarre pas est abandonnée pour celle d'avant.
+# démarre pas est abandonnée pour celle d'avant, retenue sous « refs/iretro/avant » le temps de l'essai : si le VPS
+# s'éteint au milieu, la nuit suivante le reprend.
 update_code() {
   branch=$(git -C "$CODE" symbolic-ref --short HEAD)
-  old=$(git -C "$CODE" rev-parse HEAD)
+  old=$(git -C "$CODE" rev-parse -q --verify refs/iretro/avant || git -C "$CODE" rev-parse HEAD)
   git -C "$CODE" fetch -q --depth 1 origin "$branch"
   new=$(git -C "$CODE" rev-parse FETCH_HEAD)
   [ "$new" != "$old" ] || return 0
+  git -C "$CODE" update-ref refs/iretro/avant "$old"
   git -C "$CODE" checkout -q -f -B "$branch" "$new"
-  git -C "$CODE" diff --quiet "$old" "$new" -- iretro && return 0
-  systemctl restart iretro-web
-  if healthy; then
-    echo "Page web mise à jour."
-    return 0
+  failed=
+  if ! git -C "$CODE" diff --quiet "$old" "$new" -- iretro; then
+    systemctl restart iretro-web
+    if healthy; then
+      echo "Page web mise à jour."
+    else
+      failed=oui
+      git -C "$CODE" checkout -q -f -B "$branch" "$old"
+      systemctl restart iretro-web
+      healthy || true
+      echo "La nouvelle version ne démarre pas : retour à celle d'avant, nouvel essai la nuit prochaine." >&2
+    fi
   fi
-  git -C "$CODE" checkout -q -f -B "$branch" "$old"
-  systemctl restart iretro-web
-  healthy || true
-  echo "La nouvelle version ne démarre pas : retour à celle d'avant, nouvel essai la nuit prochaine." >&2
-  return 1
+  git -C "$CODE" update-ref -d refs/iretro/avant
+  [ -z "$failed" ]
 }
 
 if [ "$(id -u)" != 0 ]; then
@@ -59,7 +65,8 @@ case "${1:-}" in
   repond) healthy ;;
   jeton)
     token=$(admin "$@")
-    [ "$2" != pc ] || cat <<FIN
+    if [ "$2" = pc ]; then
+      cat <<FIN
 Sur le PC, dans PowerShell :
 
   $PC --regler https://$(cat /etc/iretro/adresse)
@@ -67,6 +74,8 @@ Sur le PC, dans PowerShell :
 puis coller ce jeton, montré une seule fois (ne l'envoyer à personne) :
 
 FIN
+      cp /etc/iretro/adresse /etc/iretro/pc      # l'adresse que le PC connaît
+    fi
     echo "  $token" ;;
   mot-de-passe | appareils | retirer | manque) admin "$@" ;;
   *) cat <<'AIDE'

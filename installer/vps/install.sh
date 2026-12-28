@@ -11,7 +11,7 @@ set -euo pipefail
 REPO=https://github.com/Quentin0312/iracing-retro.git
 CODE=/opt/iretro
 DATA=/var/lib/iretro
-NOTES=/etc/iretro               # l'adresse de la page, et ce qu'il faudra défaire pour tout retirer
+NOTES=/etc/iretro               # l'adresse de la page, celle donnée au PC, et ce qu'il faudra défaire pour tout retirer
 CADDY=/etc/caddy
 
 fail() { echo "Arrêt : $*" >&2; exit 1; }
@@ -117,7 +117,8 @@ install_caddy() {
   packages install caddy || fail "Caddy ne s'installe pas (voir au-dessus)."
 }
 
-# La page a son fichier à elle, que le Caddyfile lit : les autres sites de ce VPS n'y sont jamais touchés.
+# La page a son fichier à elle, que le Caddyfile lit : les autres sites de ce VPS n'y sont jamais touchés. C'est Caddy
+# qui juge : tant qu'il refuse, il continue avec ses réglages d'avant.
 configure_caddy() {
   local file=$CADDY/Caddyfile page=$CADDY/iretro.caddy shipped said
   touch "$file"
@@ -134,16 +135,17 @@ configure_caddy() {
     echo 'import iretro.caddy  # la page web privée de Rétro iRacing' >> "$file"
   fi
   sed "s/DOMAINE/$1/" "$CODE/installer/vps/Caddyfile" > "$page"
-  if ! said=$(runuser -u caddy -- env HOME=/var/lib/caddy caddy validate --config "$file" --adapter caddyfile 2>&1); then
+  systemctl -q enable caddy
+  if ! systemctl reload-or-restart caddy 2>/dev/null; then
+    said=$(journalctl -u caddy -n 50 -o cat --no-pager | grep '^Error' | tail -1) || true
     mv "$file.avant" "$file"
     rm -f "$page"
     [ ! -f "$page.avant" ] || mv "$page.avant" "$page"
-    echo "${said##*$'\n'}" >&2
+    systemctl reload-or-restart caddy 2>/dev/null || true
+    echo "$said" >&2
     fail "Caddy refuse d'ajouter $1 à ses sites. Ses réglages sont remis comme avant."
   fi
   rm -f "$file.avant" "$page.avant"
-  systemctl -q enable caddy
-  systemctl reload-or-restart caddy
 }
 
 page_answers() { curl -fsS --max-time 5 --resolve "$1:443:127.0.0.1" "https://$1/api/session" >/dev/null 2>&1; }
@@ -197,16 +199,16 @@ first_password() {
   done
 }
 
-# Le PC a besoin de l'adresse et d'un jeton : la première fois, et quand l'adresse change.
+# Le PC a besoin de l'adresse et d'un jeton : la première fois, et quand l'adresse n'est plus celle qu'il connaît.
 link_pc() {
-  [[ $(iretro-web manque) == *jeton* || $1 != "$2" ]] || return 0
+  [[ $(iretro-web manque) == *jeton* ]] || ! cmp -s "$NOTES/adresse" "$NOTES/pc" || return 0
   echo
   iretro-web jeton pc
 }
 
 # ---------------------------------------------------------------- tout retirer
 uninstall() {
-  local answer='' port
+  local answer='' caddy_gone='' port
   echo "La page, ses accès et ce qu'elle garde ici seront effacés. Tes données restent sur le PC."
   read -r -p "Tout retirer de ce VPS ? (oui/non) " answer || true
   [ "$answer" = oui ] || fail "rien n'est retiré."
@@ -216,21 +218,26 @@ uninstall() {
     sed -i -e '/^$/{N;/\nimport iretro\.caddy/d}' -e '/^import iretro\.caddy/d' "$CADDY/Caddyfile"
     if [ -f "$NOTES/caddy" ] && ! grep -q '[^[:space:]]' "$CADDY/Caddyfile"; then
       # Installé pour la page, et rien d'autre ne s'en sert.
+      caddy_gone=oui
       systemctl -q disable --now caddy || true
       packages purge caddy
       rm -rf /var/lib/caddy
       rm -f "$CADDY"/Caddyfile{,.origine} /usr/share/keyrings/caddy-stable.asc /etc/apt/sources.list.d/caddy-stable.list \
         /etc/apt/apt.conf.d/52caddy-stable /var/lib/apt/lists/dl.cloudsmith.io_public_caddy_*
       rmdir "$CADDY" 2>/dev/null || true
-      while read -r port; do
-        ufw delete allow "$port" >/dev/null || true
-      done < <(cat "$NOTES/ufw" 2>/dev/null)
     else
       grep -q '[^[:space:]]' "$CADDY/Caddyfile" || [ ! -f "$CADDY/Caddyfile.origine" ] || mv "$CADDY/Caddyfile.origine" "$CADDY/Caddyfile"
       systemctl reload-or-restart caddy || true
     fi
   elif [ -f /etc/nginx/conf.d/iretro.conf ]; then
     echo "Le réglage de nginx reste : /etc/nginx/conf.d/iretro.conf"
+  fi
+  if [ -n "$caddy_gone" ] && [ -f "$NOTES/ufw" ]; then
+    while read -r port; do
+      ufw delete allow "$port" >/dev/null || true
+    done < "$NOTES/ufw"
+  elif [ -f "$NOTES/ufw" ]; then
+    echo "Ouverts dans le pare-feu pour la page, ces ports le restent, pour l'autre site : $(paste -sd' ' "$NOTES/ufw")"
   fi
   rm -f /etc/systemd/system/iretro-web{.service,-maj.service,-maj.timer} /var/lib/systemd/timers/stamp-iretro-web-maj.timer /usr/local/bin/iretro-web
   systemctl daemon-reload
@@ -257,15 +264,14 @@ main() {
     IRETRO_SUITE=oui exec bash "$CODE/installer/vps/install.sh" "$@"
   fi
   install -d "$NOTES"
-  local domain before
+  local domain
   domain=$(choose_domain "${1:-}")
   [ -f "$NOTES/adresse" ] || echo "$domain" > "$NOTES/adresse"      # retenue même si la suite est coupée
-  before=$(cat "$NOTES/adresse")
   install_service
   open_firewall
   first_password
   serve_https "$domain"
-  link_pc "$before" "$domain"
+  link_pc
   echo
   [[ $(iretro-web manque) != *mot-de-passe* ]] || echo "Il reste à choisir le mot de passe de la page : sudo iretro-web mot-de-passe"
   if [[ $(apt-config dump APT::Periodic::Unattended-Upgrade) != *'"1"'* ]]; then

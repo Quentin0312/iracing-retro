@@ -16,7 +16,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from iretro.formats import PUBLICATION, SCHEMAS_DIR
-from iretro.remote import admin, server
+from iretro.remote import access, admin, server
 from iretro.remote.access import BROWSER, SEEN_EVERY_S, SESSION_S, Access, Throttle, random_password
 from iretro.remote.store import Store, StoreError
 from iretro.remote_pc import agent
@@ -205,7 +205,8 @@ def test_seules_des_empreintes_sont_gardees(tmp_path):
     assert a.device(token, "pc") and a.device(a.add("pc", "PC fixe"), "pc") and a.device(token, "pc") is None    # un seul jeton par machine
 
 
-@pytest.mark.parametrize("password", ["court", "motdepasse", "Mot de passe", "1234567890", "azertyuiop1", "iracing2024", "aaaaaaaaaaaa"])
+@pytest.mark.parametrize("password", ["court", "motdepasse", "Mot de passe", "1234567890", "azertyuiop1", "iracing2024", "aaaaaaaaaaaa",
+                                      "Password12345", "motdepasse12345", "azerty12345", "0987654321", "abcdefghijkl", "1q2w3e4r5t"])
 def test_un_mot_de_passe_trop_facile_est_refuse(tmp_path, password):
     a = Access(tmp_path)
     with pytest.raises(ValueError, match="trop"):
@@ -236,6 +237,19 @@ def test_un_appareil_retire_ne_revient_pas(tmp_path):
             doc["devices"].clear()
         assert visit.result(10) is None
     assert service.devices() == mine.devices() == []
+
+
+def test_un_disque_plein_ne_ferme_pas_la_page(tmp_path, monkeypatch):
+    """La visite n'est pas notée, chaque demande passe quand même."""
+    a = Access(tmp_path)
+    token = a.add(BROWSER, "téléphone", now=0)
+
+    def no_space(*_):
+        raise OSError("disque plein")
+    monkeypatch.setattr(access, "write_bytes_atomic", no_space)
+    assert a.device(token, BROWSER, now=SEEN_EVERY_S + 1) and a.device(token, BROWSER, now=SEEN_EVERY_S + 2)
+    with pytest.raises(OSError, match="plein"):
+        a.revoke(a.devices()[0]["id"])                      # un retrait raté, lui, se dit
 
 
 def test_un_nouveau_mot_de_passe_deconnecte_les_navigateurs(tmp_path):

@@ -34,7 +34,8 @@ SESSION_S = 400 * 24 * 3600         # la plus longue vie qu'un navigateur accord
 SEEN_EVERY_S = 6 * 3600             # la dernière visite n'est réécrite qu'à ce rythme
 MIN_PASSWORD = 10
 MIN_VARIETY = 5                     # caractères différents, une fois retiré ce qu'un robot essaie en premier
-KNOWN = ("motdepasse", "password", "azertyuiop", "qwertyuiop", "1234567890", "0987654321", "123456789", "azerty", "qwerty", "iracing", "retro")
+KNOWN = ("motdepasse", "password", "azertyuiop", "qwertyuiop", "azerty", "qwerty", "wxcvbn", "1qaz2wsx3edc", "1qaz2wsx", "qazwsxedc",
+         "1q2w3e4r5t", "q1w2e3r4t5", "1a2z3e4r5t", "a1z2e3r4t5", "iloveyou", "jetaime", "bonjour", "football", "marseille", "iracing", "retro")
 LETTERS = "abcdefghjkmnpqrstuvwxyz"  # sans i, l ni o : un mot de passe tiré au hasard se recopie sans hésiter
 _HASHING = threading.BoundedSemaphore(2)     # une empreinte prend 32 Mo : cent demandes à la fois videraient la mémoire du VPS
 SCRYPT = {"n": 2 ** 15, "r": 8, "p": 1, "maxmem": 64 << 20}
@@ -56,7 +57,8 @@ def check_strength(password: str) -> None:
     rest = "".join(password.lower().split())
     for word in KNOWN:
         rest = rest.replace(word, "")
-    if len(set(rest)) < MIN_VARIETY:
+    # Dans une suite (« 12345 », « edcba »), seul le premier caractère compte.
+    if len({c for before, c in zip(" " + rest, rest) if abs(ord(c) - ord(before)) != 1}) < MIN_VARIETY:
         raise ValueError("Mot de passe trop facile à deviner.")
 
 
@@ -152,9 +154,12 @@ class Access:
         with self._lock:
             found = find(self._load())
             if found and now - found["seen"] > SEEN_EVERY_S:
-                with self._changing() as doc:
-                    if found := find(doc):            # retiré entre-temps : il ne revient pas
-                        found["seen"] = int(now)
+                try:
+                    with self._changing() as doc:
+                        if found := find(doc):        # retiré entre-temps : il ne revient pas
+                            found["seen"] = int(now)
+                except OSError:                       # disque plein : la visite n'est pas notée, l'appareil entre
+                    pass
             return dict(found) if found else None
 
     def missing(self) -> list[str]:

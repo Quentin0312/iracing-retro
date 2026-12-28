@@ -192,10 +192,17 @@ def link(address: str) -> int:
     except (SyncError, ErreurConfig) as e:
         print(f"Rien n'est enregistré : {e}", file=sys.stderr)
         return 1
+    _start_agent()
     print("PC relié à la page. Premier envoi, quelques minutes au plus…", flush=True)
     if main([]) != 0:
         print("Il partira tout seul, l'appli ouverte ou à la fin de la prochaine analyse.")
     return 0
+
+
+def _start_agent() -> None:
+    """La tâche qui envoie les vidéos, si elle est installée : un PC délié l'avait arrêtée. Déjà lancée, rien ne change."""
+    if sys.platform == "win32":
+        subprocess.run([sys.executable, "-m", "iretro.remote_pc.boot", "lancer"], cwd=REPO_DIR, capture_output=True)
 
 
 def unlink() -> int:

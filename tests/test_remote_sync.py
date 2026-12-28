@@ -198,14 +198,15 @@ def test_sans_reglage_rien_ne_part(settings, monkeypatch):
 
 
 def test_relier_le_pc(settings, monkeypatch, capsys):
-    sent = []
+    sent, started = [], []
     monkeypatch.setattr(sync, "run", lambda *a, **k: sent.append(1) or {"files": 1, "stars": 0})
+    monkeypatch.setattr(sync, "_start_agent", lambda: started.append(1))
     for wrong, why in (("\x16", "pas un jeton"), ("x" * 43, "jeton refusé")):    # Ctrl+V qui n'a rien collé ; jeton d'avant
         monkeypatch.setattr(sync.getpass, "getpass", lambda _, wrong=wrong: wrong)
-        assert sync.main(["--regler", settings.address]) == 1 and config.config().distance.jeton is None and not sent
+        assert sync.main(["--regler", settings.address]) == 1 and config.config().distance.jeton is None and not sent + started
         assert why in capsys.readouterr().err
     monkeypatch.setattr(sync.getpass, "getpass", lambda _: settings.token)
-    assert sync.main(["--regler", settings.address]) == 0 and sent == [1]                     # tout part, sans autre commande
+    assert sync.main(["--regler", settings.address]) == 0 and sent == started == [1]          # tout part, sans autre commande
     assert config.config().distance == config.Distance(settings.address, settings.token)
     assert config.config().reveil == config.Reveil(settings.address, settings.token)          # un seul jeton à coller
     shown = config.decrire(config.config())

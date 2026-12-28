@@ -24,9 +24,10 @@ RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq 
  && rm -f /usr/sbin/policy-rc.d
 CMD ["/sbin/init"]
 DOCKERFILE
-docker run -d --name "$NOM" --hostname vps --privileged --cgroupns=private --tmpfs /run --tmpfs /tmp:exec \
-  -v "$TRAVAIL/github.git:/srv/github.git" -v "$DEPOT/tests/vps/essai.sh:/srv/essai.sh:ro" \
-  -v "$DEPOT/installer/vps/install.sh:/srv/install.sh:ro" "$NOM" >/dev/null
+docker run -d --name "$NOM" --hostname vps --privileged --cgroupns=private --tmpfs /run --tmpfs /tmp:exec "$NOM" >/dev/null
+docker cp -q "$TRAVAIL/github.git" "$NOM:/srv/github.git"
+docker cp -q "$DEPOT/tests/vps/essai.sh" "$NOM:/srv/essai.sh"
+docker cp -q "$DEPOT/installer/vps/install.sh" "$NOM:/srv/install.sh"
 docker exec "$NOM" bash -c 'until [[ $(systemctl is-system-running 2>/dev/null) =~ running|degraded ]]; do sleep 0.3; done'
 docker exec "$NOM" bash /srv/essai.sh || {
   docker exec "$NOM" bash -c 'journalctl -u iretro-web -u iretro-web-maj -u caddy --no-pager -o cat | tail -40'

@@ -438,6 +438,25 @@ def test_les_reglages_changes_comptent_tout_de_suite(vps, data, tmp_path, monkey
     assert ended == [0]
 
 
+def test_un_changement_de_reglages_garde_le_reveil(tmp_path, monkeypatch):
+    """Allumé à distance puis relié avec un nouveau jeton, le PC s'éteindra encore tout seul."""
+    monkeypatch.setenv("IRETRO_CONFIG_DIR", str(tmp_path))
+    write_setting("reveil", "adresse", "https://retro.exemple.fr")
+    write_setting("reveil", "jeton", "jeton-pc")
+    before = []
+
+    class Agent:
+        def __init__(self, *_, woken, **__):
+            before.append(woken)
+            self.woken = True               # le VPS vient de le dire
+
+        def run(self):
+            return len(before) == 2         # réglages changés, puis extinction
+    monkeypatch.setattr(ag, "Agent", Agent)
+    monkeypatch.setattr(ag, "journal", lambda _: None)
+    assert ag.main() == 0 and before == [False, True]
+
+
 def test_tache_au_demarrage_sans_session():
     root = ET.fromstring(boot.task_xml("PC\\A & B", "S-1-5-21-1-2", executable="C:\\appli\\python.exe", workdir=Path("code")))
     ns = {"t": boot.TASK_NS}
