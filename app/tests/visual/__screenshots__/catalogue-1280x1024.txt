@@ -78,6 +78,8 @@ min:s
 12
 14
 Tour
+km/h
+18
 Sans données
 iRating (points)
 23 nov.
