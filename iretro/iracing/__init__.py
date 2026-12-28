@@ -6,4 +6,5 @@ montage, données) ne l'importent pas.
 - `running` : le simulateur est-il ouvert, sans lancer de programme ; la ligne de commande d'un programme.
 - `app_ui` : l'application iRacing lue et actionnée sans souris.
 - `display_mode` : le jeu ouvert à l'écran le temps du filmage, jamais dans le casque VR.
+- `mode_selector` : le menu et la fenêtre de l'application où il se choisit.
 """
