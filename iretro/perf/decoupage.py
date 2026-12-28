@@ -46,6 +46,7 @@ MAX_SHIFT_PCT = 0.025      # la ligne d'arrivée d'iRacing n'est pas toujours à
 MIN_MATCH = 0.75           # part des changements de direction du tracé qui doivent tomber, dans le bon sens, dans les
                            # virages livrés : mesuré, de 0,86 à 0,97 sur le bon tracé, 0,65 au plus sur un autre
 MIN_DIP = 0.01             # creux qui donne l'apex d'un virage livré : le virage est connu, seul le bruit est à écarter
+BY_SPEED = "profil de vitesse"     # `source` d'un découpage calculé, quand l'appli ne livre pas les virages du circuit
 DOSSIER_REFERENCES = "circuits"
 FICHIER_REFERENCE = DECOUPAGE.filename
 
@@ -215,12 +216,12 @@ def first_split(v: list[float], longueur_m: float | None, circuit_id, outline: d
     vont au tracé (sans tracé, rien à vérifier), sinon les creux du profil de vitesse."""
     shipped = corner_names.corners(circuit_id)
     if not shipped:
-        return depuis_profil(v, longueur_m), "profil de vitesse"
+        return depuis_profil(v, longueur_m), BY_SPEED
     shift = align(shipped, outline) if outline else 0.0
     if shift is None:
         # nom : null, pour que personne n'en cherche un parmi des virages livrés qui ne sont pas ceux-là
         return [x | {"nom": None} for x in depuis_profil(v, longueur_m)], \
-            "profil de vitesse (le tracé n'est pas celui des virages livrés)"
+            f"{BY_SPEED} (le tracé n'est pas celui des virages livrés)"
     return from_shipped(shipped, shift, v, longueur_m), "virages livrés avec l'appli"
 
 
@@ -274,6 +275,14 @@ def ecrire_reference(chemin: Path, course: Course, virages: list[dict], source: 
     return ref
 
 
+def outdated(ref: dict, circuit_id) -> bool:
+    """Référence calculée sur la vitesse, jamais renommée, alors que l'appli livre maintenant les virages du circuit :
+    il a été découpé par une version plus ancienne. Un découpage figé dans les virages livrés (`from_pct`) ne bouge pas."""
+    shipped = corner_names.corners(circuit_id)
+    return bool(shipped) and not any("from_pct" in c for c in shipped) \
+        and ref.get("source") == BY_SPEED and all(x.get("nom") == x["id"] for x in ref["virages"])
+
+
 def decouper(course: Course, racine: Path | None, redecouper: bool = False) -> tuple[list[dict], dict]:
     """Virages de la course : la référence du circuit si elle existe, sinon un
     premier découpage, gardé comme référence. Renvoie les virages et la
@@ -283,13 +292,15 @@ def decouper(course: Course, racine: Path | None, redecouper: bool = False) -> t
     ref = None if redecouper else lire_reference(chemin)
     n = nb_cases(course.longueur_m)
     profil = profil_vitesse(course, n)
+    # sans tour propre, le tracé peut contenir un tête-à-queue : il ne prouve rien pour ou contre les virages livrés.
+    # Ils servent alors tels quels, et la référence attend une course qui les contrôle.
+    outline = course.circuit if any(x.get("propre") for x in course.moi.tours) else None
+    if ref and outline and outdated(ref, circuit_id):
+        ref = None        # refaite une seule fois ; le lot remet ensuite à jour les courses d'avant (`perf.a_jour`)
     if ref:
         virages = ref["virages"]
         origine = "référence du circuit"
     else:
-        # sans tour propre, le tracé peut contenir un tête-à-queue : il ne prouve rien pour ou contre les virages livrés.
-        # Ils servent alors tels quels, et la référence attend une course qui les contrôle.
-        outline = course.circuit if any(x.get("propre") for x in course.moi.tours) else None
         virages, origine = first_split(profil, course.longueur_m, circuit_id, outline)
         if chemin and (outline or not corner_names.corners(circuit_id)):
             ecrire_reference(chemin, course, virages, origine)

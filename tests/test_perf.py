@@ -149,6 +149,26 @@ def test_la_reference_attend_un_trace_qui_controle_les_virages_livres(synth, tmp
     assert set(names(circuit=circle)) == {None} and ref.exists()
 
 
+def test_un_circuit_decoupe_avant_la_mise_a_jour_recoit_ses_virages_livres(synth, tmp_path, monkeypatch):
+    course = donnees.charger(synth[1])
+    ref = decoupage.chemin_reference(tmp_path, 9999)
+    shipped = [{"id": "V9", "name": "Épingle", "start_pct": 0.4, "end_pct": 0.5}]
+    monkeypatch.setattr(decoupage, "align", lambda *_: 0.0)             # c'est bien ce tracé
+
+    def names() -> list:
+        return [v["nom"] for v in decoupage.decouper(course, tmp_path)[0]]
+    monkeypatch.setattr(corner_names, "corners", lambda _: [])          # l'ancienne version ne connaît pas ce circuit
+    before, calculated = names(), ref.read_text(encoding="utf-8")
+    monkeypatch.setattr(corner_names, "corners", lambda _: shipped)
+    assert before[0] == "V1" and names() == ["Épingle"] and json.loads(ref.read_text(encoding="utf-8"))["virages"][0]["id"] == "V9"
+    # corrigée à la main, ou déjà figée dans les virages livrés : elle ne bouge pas
+    ref.write_text(calculated.replace('"nom": "V1"', '"nom": "Mon virage"'), encoding="utf-8")
+    assert names()[0] == "Mon virage"
+    ref.write_text(calculated, encoding="utf-8")
+    monkeypatch.setattr(corner_names, "corners", lambda _: [shipped[0] | {"from_pct": 0.3}])
+    assert names() == before
+
+
 def test_fichier_relu_et_a_jour(synth):
     _, dossier, _, _ = synth
     doc = perf.analyser_dossier(dossier)      # la référence du circuit a pu changer depuis
