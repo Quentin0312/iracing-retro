@@ -31,7 +31,7 @@ def thumbnail(c: dict) -> dict | None:
         return {"fichier": clip["fichier"], "instant_s": at(clip, m.get("peak_s") if m.get("peak_s") is not None else m.get("start_s"))}
     if clips:  # seulement le départ ou l'arrivée filmés : quelques secondes après le début du clip
         clip = next(iter(clips.values()))
-        return {"fichier": clip["fichier"], "instant_s": 5.0}
+        return {"fichier": clip["fichier"], "instant_s": at(clip, (clip.get("debut_s") or 0.0) + 5.0)}
     full = (c.get("videos") or {}).get("course_entiere") or {}
     if full.get("fichier"):
         length = (full.get("video_fin_s") or 0) - (full.get("video_debut_s") or 0)
