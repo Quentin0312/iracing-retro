@@ -410,6 +410,15 @@ def test_la_comparaison_garde_mes_noms_de_virages_et_dit_si_le_freinage_est_mesu
     assert (shown["me"]["braking_known"], shown["ref"]["braking_known"]) == (True, False)
 
 
+def test_la_comparaison_nomme_ses_virages_comme_la_page():
+    gap = {"reference": {"kind": "driver"}, "corners": [{"id": "V3", "name": "V3", "start_pct": 0.47, "apex_pct": 0.5129, "end_pct": 0.6, "loss_s": 0.1}]}
+
+    def name(page: dict) -> str:
+        return race_view.reference(gap, {"id": 403}, shown=[{"id": "V3", **page}])["corners"][0]["name"]
+    assert name({"name": "V3", "apex_pct": 0.5129}) == "V3"                  # la page n'a pas de nom sûr : la comparaison non plus
+    assert name({"name": "Interwetten", "apex_pct": 0.3259}) == "Rauch"      # comparaison faite avant un nouveau découpage
+
+
 def test_mes_incidents_apres_un_abandon(tmp_path):
     """Red Bull Ring, 24/12 : sorti avant la fin, mon arrivée est inconnue et l'en-tête perdait mes incidents."""
     TELEMETRY.write(tmp_path, {"channels": {"t": [10.0, 300.0, 500.0], "incident_count": [0, 4, 6]}})

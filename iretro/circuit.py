@@ -160,3 +160,10 @@ def position_on_map(circuit: dict, pct: float) -> tuple[float, float]:
     j = (i + 1) % n
     w = f - int(f)
     return pts[i][1] + (pts[j][1] - pts[i][1]) * w, pts[i][2] + (pts[j][2] - pts[i][2]) * w
+
+
+def turning(circuit: dict) -> list[float]:
+    """De combien la piste tourne à chaque point du tracé, en degrés : positif à droite, négatif à gauche."""
+    pts = [(x, y) for _, x, y in circuit["points"]]
+    headings = [math.degrees(math.atan2(x1 - x0, y1 - y0)) for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1])]
+    return [(b - a + 180.0) % 360.0 - 180.0 for a, b in zip(headings[-1:] + headings, headings)]

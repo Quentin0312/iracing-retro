@@ -96,7 +96,7 @@ def virages_de(dossier: Path | None, racine: Path | None, circuit_id, ch: dict, 
         ref = DECOUPAGE.read(chemin) if chemin else None
         if ref and ref.get("virages"):
             return ref["virages"], {"source": "circuit reference", "reference": chemin.relative_to(racine).as_posix()}
-    virages = decoupage.numeroter(decoupage.depuis_profil(_profil(ch, longueur, tours), longueur), circuit_id)
+    virages, _ = decoupage.first_split(_profil(ch, longueur, tours), longueur, circuit_id)
     return virages, {"source": "telemetry speed (provisional)", "reference": None}
 
 
@@ -144,7 +144,7 @@ def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: 
     resume = []
     for vir in virages:
         propres = [p for p in ps if p["corner"] == vir["id"] and p.get("clean") and p.get("time_s")]
-        e = {"corner": vir["id"], "name": vir.get("nom", vir["id"]), "clean_passes": len(propres),
+        e = {"corner": vir["id"], "name": vir.get("nom") or vir["id"], "clean_passes": len(propres),
              "best": None, "worst": None, "median_brake_start_m": None, "median_min_speed_kmh": None,
              "median_full_throttle_m": None, "comparison": None}
         if propres:
@@ -173,7 +173,7 @@ def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: 
                       "rate_hz": telem.get("rate_hz"), "channels": sorted(ch)},
         "track_length_m": longueur,
         "segmentation": {**info_virages, "corners": [
-            {"id": x["id"], "name": x.get("nom", x["id"]), "start_pct": x["debut_pct"], "end_pct": x["fin_pct"],
+            {"id": x["id"], "name": x.get("nom") or x["id"], "start_pct": x["debut_pct"], "end_pct": x["fin_pct"],
              "apex_pct": x.get("apex_pct")} for x in virages]},
         "corners": resume,
         "passes": ps,
