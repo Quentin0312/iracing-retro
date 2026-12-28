@@ -83,11 +83,33 @@ Limites :
 
 Théorie : [reconnaitre-sans-telemetrie.md](connaissances/reconnaitre-sans-telemetrie.md). Données : [format-trace.md](format-trace.md).
 
-- **Les fichiers gardés aujourd'hui ne suffisent pas** : la trace est lue en x16 (une valeur toutes les 0,27 s environ), sans volant ni rapport des autres, et le `lap_pct` de `telemetrie.json.gz` est arrondi à 5 décimales, soit 4 cm : trop grossier pour en tirer une accélération fine. Il faut une relecture en vitesse normale pour les pédales. **Deux choses y sont quand même** : la vitesse partout sur le tour, et le début de chaque vrai freinage de chaque voiture, à 1 ou 2 m près (`iretro/perf/driving.py`, mesuré dans [format-reference.md](format-reference.md#ce-que-valent-ces-mesures)).
+- **Les fichiers gardés aujourd'hui ne suffisent pas** : la trace est lue en x16 (une valeur toutes les 0,27 s environ), sans volant ni rapport des autres, et le `lap_pct` de `telemetrie.json.gz` est arrondi à 5 décimales, soit 4 cm : trop grossier pour en tirer une accélération fine. Il faut une relecture en vitesse normale pour les pédales ([ci-dessous](#son-trail-braking)). **Deux choses y sont quand même** : la vitesse partout sur le tour, et le début de chaque vrai freinage de chaque voiture, à 1 ou 2 m près (`iretro/perf/driving.py`, mesuré dans [format-reference.md](format-reference.md#ce-que-valent-ces-mesures)).
 - Le régime d'un autre pilote (`CarIdxRPM`) est figé : il ne vient que du son.
 - Le volant d'un autre pilote est grossier (pas de 0,47° au centre, plus gros quand le volant tourne, environ 28 changements par seconde) : les petites corrections disparaissent, le contre-braquage franc reste.
 - Les calculs d'ordre de grandeur de la base se vérifient sur ma voiture, dont le `.ibt` donne la vérité (`rpm`, `throttle`, accélération, latitude et longitude).
 - Exclure 0,2 à 0,3 s autour de chaque changement de rapport (`CarIdxGear`).
+- **L'heure lue avec une image du replay est en retard d'une image environ 3 fois sur 100** : la voiture semble sauter de 80 cm. Dater par le numéro d'image (`ReplayFrameNum`), jamais par `SessionTime`.
+
+### Son trail braking
+
+`iretro/other_driver/` (28/12/2026) le lit à partir de l'avancement, du volant et du rapport relevés 60 fois par seconde, et de mes propres `.ibt` avec la même voiture sur le même circuit. Ses pédales passent ensuite par le même moteur que les miennes. Rien n'est affiché : la chaîne de capture ne relève pas encore les autres voitures à cette cadence.
+
+**Examen** : critères écrits avant, code figé, quinze séances sur le sec jamais regardées (onze avec des passages propres, 201 en tout), comparé chaque fois à « il fait comme moi ». Les nombres sont dans [la base](connaissances/reconnaitre-sans-telemetrie.md#ce-que-donne-la-mesure).
+
+| Ce que l'appli pourrait dire de lui | Verdict |
+|---|---|
+| Où il freine, commence son trail braking et lâche le frein ; combien il en garde en tournant | **réussi**, sauf un critère que l'examen n'a pas pu juger : voir qu'une de ses habitudes s'écarte de la mienne de 5 m ou plus. Bon sens 19 fois sur 19, à 5 m près 16 fois, mais il fallait 20 cas |
+| Où il reprend l'accélérateur | raté : le repère est juste (0,8 m), mais une touche légère ne se voit pas, et une habitude sur sept est lue plus de 5 m trop tard |
+| Où il est à fond, s'il lève le pied, s'il hésite | raté |
+| Où il passe dans la largeur | raté : 0,35 m d'erreur pour 0,3 exigé. Le côté est bon 34 fois sur 35 quand il passe à 50 cm ou plus de ma ligne ; la distance n'est pas sûre |
+
+Bornes :
+
+- **Sur le sec.** Sous la pluie, avec ce que j'ai appris sur le sec, le début du trail braking n'est plus sûr (3,2 m, 8,5 m neuf fois sur dix), sa fin et le dosage si.
+- Il faut quatre de mes tours entiers et propres sur ce circuit avec cette voiture ; ma course du jour suffit. En dessous, `NotEnoughLaps`.
+- `Drive.familiar` refuse une voiture qui n'est pas la mienne : la Ray lue avec ce qu'a appris la Formula Vee, et l'inverse, sont refusées. Une voiture faussée par un choc est redressée jusqu'à 5° de volant, puis n'est plus lue.
+- Une seule voiture a passé l'examen, la GR86 au Red Bull Ring. La Ray à Oulton Park donne les mêmes résultats sauf pour le début du trail braking ; en Formula Vee et en Ferrari, mes séances n'ont pas assez de tours propres.
+- Toucher à la lecture (`pedals.py`, `smoother.py`, `track.py`, `regression.py`, `recording.py`) demande un nouvel examen, sur des séances jamais vues : celles-ci sont usées. Aucun écart de geste ne se chiffre en temps : ce n'est pas démontré.
 
 ## Événements de course
 
