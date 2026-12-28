@@ -61,12 +61,13 @@ jobs:
             echo "ffmpeg : paquets gardés, miroir jamais demandé"
             exit 0
           fi
-          # Le téléchargement est coupé puis repris, l'installation jamais interrompue.
+          # Le téléchargement est coupé, puis repris sans le miroir que l'image de GitHub essaie en premier, celui du
+          # centre de données de la machine : apt passe à celui d'Ubuntu. L'installation, elle, n'est jamais interrompue.
           download() {
             sudo timeout -k 5 60 apt-get update -qq &&
-              sudo timeout -k 5 90 apt-get install -y -qq --download-only ffmpeg
+              sudo timeout -k 5 "$1" apt-get install -y -qq --download-only ffmpeg
           }
-          download || download || download
+          download 90 || { sudo sed -i '/priority:1$/d' /etc/apt/apt-mirrors.txt; download 180; } || download 180
           rm -rf "$kept" && mkdir -p "$kept" && cp /var/cache/apt/archives/*.deb "$kept"
           sudo apt-get install -y -qq ffmpeg
 
