@@ -327,17 +327,21 @@ class Trace:
         return out
 
     def _class_profile(self, car: int) -> list[float]:
-        """Vitesse à chaque endroit des autres voitures de sa classe : la médiane de leurs médianes. Là où aucune n'a
-        fait de deuxième tour, celle de leur premier, puis la sienne, puis celle des endroits voisins."""
+        """Vitesse à chaque endroit des autres voitures de sa classe : la médiane de leurs médianes. Là où moins de
+        USUAL_LAPS d'entre elles ont fait un deuxième tour, celle de tous les tours connus, un par un, le premier et
+        les siens compris : une seule autre voiture peut y avoir eu un accident. À défaut, celle des endroits voisins."""
         def class_of(c: int):
             return self.drivers.get(c, {}).get("CarClassID")
 
         others = [c for c in self.cars if c != car and class_of(c) == class_of(car)]
-        out: list[float | None] = [None] * PROFILE_BINS
-        for cars, first_lap in ((others, False), (others, True), ([car], False), ([car], True)):
-            speeds = [self._lap_speeds(c, first_lap) for c in cars]
-            here = [[statistics.median(laps[i]) for laps in speeds if laps[i]] for i in range(PROFILE_BINS)]
-            out = [x or (statistics.median(xs) if xs else None) for x, xs in zip(out, here)]
+        later = [self._lap_speeds(c, False) for c in others]
+        every = [self._lap_speeds(c, first_lap) for c in (*others, car) for first_lap in (True, False)]
+        out: list[float | None] = []
+        for i in range(PROFILE_BINS):
+            here = [statistics.median(laps[i]) for laps in later if laps[i]]
+            if len(here) < USUAL_LAPS:
+                here = [x for laps in every for x in laps[i]]
+            out.append(statistics.median(here) if here else None)
         overall = statistics.median([x for x in out if x] or [0.0])
         near = [[x for j in range(-5, 6) if (x := out[(i + j) % PROFILE_BINS])] for i in range(PROFILE_BINS)]
         return [x or (statistics.median(xs) if xs else overall) for x, xs in zip(out, near)]

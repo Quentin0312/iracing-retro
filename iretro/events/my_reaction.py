@@ -14,21 +14,27 @@ from .settings import Settings
 
 
 def my_reaction(trace: Trace, race: Race, s: Settings, incidents: dict[int, list[dict]], car: int,
-                window: tuple[float, float], gap: float, channels: dict | None) -> reaction.Reaction:
+                window: tuple[float, float], gap: float, channels: dict | None) -> reaction.Reaction | None:
     """Ce que j'ai fait face à l'incident de `car` (`window` : de sa perte de contrôle à son retour au
     rythme), `gap` secondes devant moi : mesuré jusqu'à reaction_window_s après être arrivé là où elle a
     perdu le contrôle, et au moins jusqu'à ce que je la passe. Elle roule encore après l'avoir perdu :
-    je peux ne la rejoindre, et ne freiner, que plus loin."""
+    je peux ne la rejoindre, et ne freiner, que plus loin.
+
+    À mon stand ou tout près, ma vitesse est celle de l'arrêt : la mesure s'y arrête, ou en part. None quand il la
+    cache : je suis au stand au moment de passer cette voiture, ou d'arriver là où elle a perdu le contrôle."""
     me = trace.player
-    until = window[0] + max(0.0, gap) + s.reaction_window_s
+    there = window[0] + max(0.0, gap)
+    since, until = window[0], there + s.reaction_window_s
     passed = passing_s(trace, race, car, window)
     if passed is not None:
-        until = max(until, passed)
+        there, until = passed, max(until, passed)
     stops = pit_times(trace, me, s.pit_margin_s)
-    if any(a <= until and b >= window[0] for a, b in stops):
-        return reaction.Reaction(None, None, {}, ["replay"])   # ma vitesse est celle de mon arrêt au stand
+    if any(a <= there <= b for a, b in stops):
+        return None
+    since = max([since] + [b for _, b in stops if b < there])
+    until = min([until] + [a for a, _ in stops if a > there])
     excluded = [(x["start"] - 2.0, x["end"] + 2.0) for x in incidents.get(me, [])] + stops
-    return reaction.measure(trace, me, window[0], until, excluded, race.player_end(trace), s, channels)
+    return reaction.measure(trace, me, since, until, excluded, race.player_end(trace), s, channels)
 
 
 def passing_s(trace: Trace, race: Race, car: int, window: tuple[float, float]) -> float | None:

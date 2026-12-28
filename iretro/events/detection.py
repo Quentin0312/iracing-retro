@@ -26,7 +26,7 @@ from .neighbours import gap_s, neighbour_gaps, racing_gaps
 from .passes import detect_overtakes
 from .race import Race, find_race
 from .settings import Settings
-from .slowdowns import anomalies, incident_window
+from .slowdowns import anomalies
 
 
 @dataclass
@@ -58,10 +58,7 @@ def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dic
     s = settings or Settings()
     race = find_race(trace)
     me = trace.player
-    slowdowns = {c: anomalies(trace, race, c, s) for c in trace.cars}
-    # ralentir pour un arrêt au stand n'est pas un incident, mais explique une place perdue ou gagnée
-    incidents = {c: [x for x in xs if not x["pits"]] for c, xs in slowdowns.items()}
-    stopping = {c: [incident_window(trace, c, x, s) for x in xs if x["pits"]] for c, xs in slowdowns.items()}
+    incidents = {c: [x for x in anomalies(trace, race, c, s) if not x["pits"]] for c in trace.cars}
     near = neighbour_gaps(trace, race, race.start_s + 5)
     faults = detect_my_incidents(trace, race, s, incidents)
     stops = pit_stops(trace, lambda c, k: gap_s(trace, race, c, k), race.start_s, race.standing, s.stands)
@@ -70,7 +67,7 @@ def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dic
               + pit_exits)
 
     def scene(faults: list[Event], incidents: dict[int, list[dict]]) -> list[Event]:
-        passes = detect_overtakes(trace, race, s, incidents, stopping, telemetry)
+        passes = detect_overtakes(trace, race, s, incidents, telemetry)
         # Un dépassement déjà raconté par l'action en sortie de stand n'est pas répété
         passes = [e for e in passes if not any(p.opponent == e.opponent and p.details["exchange"]
                                                and p.start_s <= e.peak_s <= p.end_s for p in pit_exits)]

@@ -205,6 +205,15 @@ def test_accident_des_premiers_tours(lap):
     assert not over["counted"] and "opponent_in_trouble" in over["tags"]
 
 
+def test_accident_la_ou_la_seule_voiture_de_ma_classe_a_eu_le_sien():
+    """Rémi s'arrête au deuxième tour et abandonne là où je pars au troisième : sa vitesse n'est pas l'habitude."""
+    crash = lambda at, me_s: [(at, me_s), (at + 12, me_s + 11.0)]  # noqa: E731
+    cars = [simulate.Car("Moi", "42", [(S, 2.0), *crash(S + 225, 2.0)], absent=[(S + 237, 1e9)]),
+            simulate.Car("Rémi Gros", "3", [(S, 1.0), *crash(S + 135, 1.0)], absent=[(S + 147, 1e9)])]
+    (mine,) = my_faults(simulate.generate(simulate.Scenario(cars=cars, player=0, start_s=S, laps=4)))
+    assert mine["kind"] == "incident" and mine["peak_s"] == pytest.approx(S + 225, abs=1.5) and mine["details"]["time_lost_s"] >= 9
+
+
 def test_gare_a_mon_stand_je_n_evite_plus_rien():
     """Après mon abandon, chaque accident d'une voiture qui passait près de mon stand était un incident évité."""
     parked = [(S, 2.0), (300, 2.0), (1000, 702.0)]                         # à l'arrêt, au stand, depuis 300 s
@@ -237,22 +246,32 @@ def test_faute_juste_avant_mon_arret():
     assert "damage" in mine["tags"]
 
 
+def test_choc_en_entrant_au_stand_vu_par_la_telemetrie():
+    """Dans le replay, il se confond avec mon freinage ; le compteur d'iRacing le date."""
+    trace = tr.from_rows(*on_track(my_stop(10.0), [(S, 10.05), (397, 10.05), (400, 11.55), (410, 12.0)], pit=LANE))
+    times = [380 + k / 10 for k in range(400)]
+    channels = {"t": times, "lap_pct": [None] * len(times), "incident_count": [4 if x >= 398 else 0 for x in times]}
+    (hit,) = [e for e in events.document(trace, telemetry=channels)["events"] if e["kind"] == "incident"]
+    assert hit["opponent"]["car_idx"] == 2 and "probable_contact" in hit["tags"] and hit["peak_s"] == pytest.approx(398, abs=0.2)
+    assert not [e for e in events.document(trace)["events"] if e["kind"] == "incident"]
+
+
 @pytest.mark.parametrize("brake", [((397, 0.0), (400, 1.5)), ((396, 0.0), (400, 1.0))], ids=["fort", "doux"])
 def test_freiner_pour_mon_arret_n_est_pas_une_reaction(brake):
-    remi_spins = [(S, 1.0), (395.5, 1.0), (399.5, 4.6), (404, 5.0)]
+    remi_spins = [(S, 1.0), (395.5, 1.0), (399.5, 4.6), (404, 5.0)]   # j'arrive sur lui 3 à 5 s avant d'entrer
     doc = events.document(tr.from_rows(*on_track(my_stop(2.0, brake), remi_spins, pit=LANE)))
     assert not remi(doc, "avoidance") and not remi(doc, "nearby_incident")
 
 
-def test_places_perdues_en_repartant_du_stand():
-    """Rémi et Inès me passent 6 et 7 s après ma sortie, quand j'accélère encore : l'un fait l'action de ma sortie,
-    l'autre ne m'a pas dépassé en piste pour autant."""
-    cars = [simulate.Car("Léo Leader", "1", [(S, 0.0)]), simulate.Car("Rémi Gros", "3", [(S, 34.8)]),
-            simulate.Car("Moi", "42", my_stop(5.0, leave=[(437, 29.3), (442, 30.3)]), pit=LANE),
-            simulate.Car("Inès Faure", "66", [(S, 35.0)])]
-    doc = events.document(tr.from_rows(*simulate.generate(simulate.Scenario(cars=cars, player=2, start_s=S))))
-    (out,) = [e for e in doc["events"] if e["kind"] == "pit_exit"]
-    assert out["details"]["exchange"] == "lost" and not [e for e in doc["events"] if e["kind"] == "overtaken"]
+def test_incident_devant_moi_peu_avant_mon_arret():
+    """Ma réaction se mesure jusqu'à mon arrêt : je passe Rémi à mon rythme, ou je lève pour l'éviter."""
+    def around(spin_s, brake):
+        remi_spins = [(S, 1.0), (spin_s, 1.0), (spin_s + 4, 8.0)]
+        doc = events.document(tr.from_rows(*on_track(my_stop(2.0, brake), remi_spins, pit=LANE)))
+        assert remi(doc, "overtake")[0]["counted"] is False
+        return [(e["kind"], e["my_reaction"]) for e in doc["events"] if e["kind"] in ("avoidance", "nearby_incident")]
+    assert around(391, [(397, 0.0), (400, 1.5)]) == [("nearby_incident", "none")]
+    assert around(388, [(388.5, 0.0), (391, 0.6), (397, 0.6), (400, 2.1)]) == [("avoidance", "reaction")]
 
 
 def test_ralentir_puis_etre_remorque_n_est_pas_une_entree_au_stand():
