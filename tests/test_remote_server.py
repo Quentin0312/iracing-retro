@@ -1,7 +1,10 @@
 """Accès à distance, côté VPS : qui entre, ce qui est servi, les étoiles."""
 import gzip
 import hashlib
+import http.client
 import json
+import socket
+import sys
 import threading
 import time
 import urllib.error
@@ -13,8 +16,8 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from iretro.formats import PUBLICATION, SCHEMAS_DIR
-from iretro.remote import server
-from iretro.remote.access import BROWSER, SESSION_S, Access, Throttle
+from iretro.remote import access, admin, server
+from iretro.remote.access import BROWSER, SEEN_EVERY_S, SESSION_S, Access, Throttle, random_password
 from iretro.remote.store import Store, StoreError
 from iretro.remote_pc import agent
 
@@ -139,6 +142,16 @@ def test_le_frein_se_relache():
     assert not t.attempt("a", now=10) and t.attempt("b", now=10) and t.attempt("a", now=905)
 
 
+def test_un_abonne_ipv6_compte_pour_une_adresse():
+    """Il en a des milliards : en changer à chaque essai ne contourne pas le frein."""
+    t = Throttle()
+    assert [t.attempt(f"2001:db8:1:2:{i:x}::1", now=0) for i in range(1, 7)] == [True] * 5 + [False]
+    assert t.attempt("2001:db8:1:3::1", now=0)                                      # un autre abonné
+    for _ in range(5):
+        t.attempt("203.0.113.9", now=0)
+    assert not t.attempt("::ffff:203.0.113.9", now=0)                               # la même adresse IPv4, écrite en IPv6
+
+
 def test_cent_mots_de_passe_envoyes_ensemble_comptent_pour_cent(site):
     ici = {"X-Forwarded-For": "203.0.113.9"}
     with ThreadPoolExecutor(20) as pool:
@@ -154,13 +167,32 @@ def test_une_action_vient_de_la_page(site):
     assert site.ask("POST", "/api/moments/favorite", star, {"Origin": site.base})[0] == 200
 
 
+@pytest.mark.parametrize("where", ["cross-site", "same-site"])
+def test_une_autre_page_ne_lit_ni_donnee_ni_video(site, where):
+    """« same-site » : une adresse voisine en sslip.io, à qui le navigateur confierait notre cookie."""
+    site.sign_in()
+    for path in ("/api/session", "/api/races", "/media/posters/course.jpg", "/media/courses/x.mp4"):
+        assert site.ask("GET", path, headers={"Sec-Fetch-Site": where})[0] == 403, path
+    assert site.ask("GET", "/moments", headers={"Sec-Fetch-Site": where})[0] == 200          # un lien vers la page s'ouvre
+    assert site.ask("GET", "/api/races", headers={"Sec-Fetch-Site": "same-origin"})[0] == 200
+
+
+def test_un_cookie_pose_par_une_page_voisine_ne_deconnecte_pas(site):
+    site.sign_in()
+    mine = site.cookie
+    assert mine.startswith("__Host-iretro=")                    # le navigateur n'en accepte un que de cette adresse, en HTTPS
+    for others in ('a="; ', "iretro=faux; ", "=; ;; ", "Path=/; __Host-iretro-2=x; "):
+        site.cookie = others + mine
+        assert site.ask("GET", "/api/races")[0] == 200, others
+
+
 def test_les_jetons_ne_servent_qu_a_leur_role(site):
     """Le cookie d'un navigateur n'envoie rien, le jeton du PC n'ouvre pas la page, celui de l'ESP32 n'est pas celui du PC."""
     relay = Access(site.folder).add("relay", "ESP32")
     doc = {"publication": publication()[0]}
     assert site.ask("POST", "/sync/plan", doc)[0] == 401
     assert site.ask("POST", "/sync/plan", doc, {"Authorization": f"Bearer {relay}"})[0] == 401
-    site.cookie = f"iretro={site.pc['Authorization'].split()[1]}"
+    site.cookie = f"__Host-iretro={site.pc['Authorization'].split()[1]}"
     assert site.ask("GET", "/api/races")[0] == 401
 
 
@@ -171,8 +203,53 @@ def test_seules_des_empreintes_sont_gardees(tmp_path):
     text = (tmp_path / "access.json").read_text()
     assert PASSWORD not in text and token not in text
     assert a.device(token, "pc") and a.device(a.add("pc", "PC fixe"), "pc") and a.device(token, "pc") is None    # un seul jeton par machine
-    with pytest.raises(ValueError):
-        a.set_password("court")
+
+
+@pytest.mark.parametrize("password", ["court", "motdepasse", "Mot de passe", "1234567890", "azertyuiop1", "iracing2024", "aaaaaaaaaaaa",
+                                      "Password12345", "motdepasse12345", "azerty12345", "0987654321", "abcdefghijkl", "1q2w3e4r5t"])
+def test_un_mot_de_passe_trop_facile_est_refuse(tmp_path, password):
+    a = Access(tmp_path)
+    with pytest.raises(ValueError, match="trop"):
+        a.set_password(password)
+    assert not a.check_password(password)
+
+
+def test_entree_tire_un_mot_de_passe_au_hasard(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(admin.getpass, "getpass", lambda _: "")
+    assert admin.main(["--dossier", str(tmp_path), "mot-de-passe"]) == 0
+    drawn = capsys.readouterr().out.split()[-1]
+    assert Access(tmp_path).check_password(drawn) and len({random_password() for _ in range(50)}) == 50
+    answers = iter(["un mot de passe long", "un autre, long aussi"])
+    monkeypatch.setattr(admin.getpass, "getpass", lambda _: next(answers))
+    assert admin.main(["--dossier", str(tmp_path), "mot-de-passe"]) == 1 and Access(tmp_path).check_password(drawn)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="le VPS est sous Linux")
+def test_un_appareil_retire_ne_revient_pas(tmp_path):
+    """Le service note une visite pendant que je retire le téléphone perdu, dans un autre programme."""
+    service, mine = Access(tmp_path), Access(tmp_path)
+    token = service.add(BROWSER, "téléphone", now=0)
+    assert service.device(token, BROWSER, now=1)
+    with ThreadPoolExecutor(1) as pool:
+        with mine._changing() as doc:
+            visit = pool.submit(service.device, token, BROWSER, SEEN_EVERY_S + 1)
+            time.sleep(0.2)
+            doc["devices"].clear()
+        assert visit.result(10) is None
+    assert service.devices() == mine.devices() == []
+
+
+def test_un_disque_plein_ne_ferme_pas_la_page(tmp_path, monkeypatch):
+    """La visite n'est pas notée, chaque demande passe quand même."""
+    a = Access(tmp_path)
+    token = a.add(BROWSER, "téléphone", now=0)
+
+    def no_space(*_):
+        raise OSError("disque plein")
+    monkeypatch.setattr(access, "write_bytes_atomic", no_space)
+    assert a.device(token, BROWSER, now=SEEN_EVERY_S + 1) and a.device(token, BROWSER, now=SEEN_EVERY_S + 2)
+    with pytest.raises(OSError, match="plein"):
+        a.revoke(a.devices()[0]["id"])                      # un retrait raté, lui, se dit
 
 
 def test_un_nouveau_mot_de_passe_deconnecte_les_navigateurs(tmp_path):
@@ -238,11 +315,103 @@ def test_la_page_lit_la_video_sur_le_vrai_allumage(site, tmp_path):
 
 
 def test_en_tetes_de_protection(site):
-    _, _, h = site.ask("GET", "/")
-    assert "noindex" in h["X-Robots-Tag"] and "frame-ancestors 'none'" in h["Content-Security-Policy"] and h["Referrer-Policy"] == "no-referrer"
+    site.sign_in()
+    for method, path, status in (("GET", "/", 200), ("GET", "/api/races", 200), ("GET", "/media/courses/x.mp4", 503), ("GET", "/api/pc", 200),
+                                 ("GET", "/device/wake", 401), ("DELETE", "/", 501)):
+        got, _, h = site.ask(method, path)
+        assert got == status, path
+        assert "noindex" in h["X-Robots-Tag"] and "frame-ancestors 'none'" in h["Content-Security-Policy"] and h["Referrer-Policy"] == "no-referrer"
+        assert h["X-Content-Type-Options"] == "nosniff" and h["Cross-Origin-Resource-Policy"] == "same-origin" and h["Strict-Transport-Security"]
     assert "immutable" in site.ask("GET", "/assets/app-1a2b.js")[2]["Cache-Control"]
     assert site.ask("GET", "/assets/absent.js")[0] == 404
     assert site.ask("GET", "/../access.json")[0] == 404
+
+
+# ---------------------------------------------------------------- demandes mal faites
+
+def raw(site, head, body=b""):
+    """(statut, le serveur a fermé) : la connexion que le proxy garde ouverte et partage entre visiteurs."""
+    with socket.create_connection(("127.0.0.1", site.server.server_address[1]), timeout=10) as s:
+        s.sendall(head.replace("\n", "\r\n").encode() + b"\r\n\r\n" + body)
+        r = http.client.HTTPResponse(s, method=head.split()[0])
+        r.begin()
+        r.read()
+        s.settimeout(0.5)
+        try:
+            closed = s.recv(1) == b""
+        except TimeoutError:
+            closed = False
+        except ConnectionError:
+            closed = True
+        return r.status, closed
+
+
+@pytest.mark.parametrize(("head", "status"), [
+    ("GET /api/session HTTP/1.1\nHost: x\nContent-Length: 4", 400),
+    ("GET /api/session HTTP/1.1\nHost: x\nTransfer-Encoding: chunked", 411),
+    ("POST /api/session HTTP/1.1\nHost: x\nContent-Type: application/json\nTransfer-Encoding: chunked", 411),
+    ("POST /api/session HTTP/1.1\nHost: x\nContent-Type: application/json\nContent-Length: 2\nContent-Length: 4", 411),
+    ("POST /api/session HTTP/1.1\nHost: x\nContent-Type: application/json\nContent-Length: +4", 411),
+    ("POST /api/races HTTP/1.1\nHost: x\nContent-Type: application/json\nContent-Length: 4", 401)])
+def test_une_connexion_ou_reste_un_corps_ne_ressert_pas(site, head, status):
+    """Le proxy partage ses connexions entre visiteurs : il ne doit rien rester de l'un pour l'autre."""
+    assert raw(site, head, b"abcd") == (status, True)
+
+
+def test_une_connexion_propre_ressert(site):
+    assert raw(site, "GET /api/session HTTP/1.1\nHost: x") == (200, False)
+    wrong = b'{"password": "non"}'
+    assert raw(site, f"POST /api/session HTTP/1.1\nHost: x\nContent-Type: application/json\nContent-Length: {len(wrong)}", wrong) == (401, False)
+
+
+def test_un_corps_au_compte_gouttes_est_coupe(site, monkeypatch):
+    """Il n'occupe pas un fil du serveur : la durée compte en tout, pas à chaque goutte."""
+    monkeypatch.setattr(server, "BODY_S", 0.5)
+    with socket.create_connection(("127.0.0.1", site.server.server_address[1]), timeout=10) as s:
+        s.sendall(b"POST /api/session HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 1000\r\n\r\n")
+        started = time.monotonic()
+        with pytest.raises(ConnectionError):
+            while time.monotonic() - started < 5:
+                s.sendall(b" ")
+                time.sleep(0.05)
+        assert time.monotonic() - started < 3
+
+
+@pytest.mark.parametrize("body", [b"[" * 4000, b"1" * 4096, b"\xff\xfe", b"[]"])
+def test_une_demande_illisible_se_refuse_sans_bruit(site, capsys, body):
+    assert site.ask("POST", "/api/session", body)[0] == 400
+    assert capsys.readouterr().err == ""
+
+
+def test_trop_de_connexions_a_la_fois(tmp_path, monkeypatch):
+    """Au-delà, une connexion est fermée aussitôt ; une place libérée ressert."""
+    monkeypatch.setattr(server, "MAX_CONNECTIONS", 2)
+    srv = server.make_server(tmp_path, 0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    def answered(s):
+        try:
+            s.sendall(b"GET /api/session HTTP/1.1\r\nHost: x\r\n\r\n")
+            return s.recv(1) != b""
+        except ConnectionError:
+            return False
+    try:
+        held = [socket.create_connection(srv.server_address, timeout=10) for _ in range(2)]
+        assert all(answered(s) for s in held)
+        with socket.create_connection(srv.server_address, timeout=10) as third:
+            assert not answered(third)
+        for s in held:
+            s.close()
+        for _ in range(100):
+            with socket.create_connection(srv.server_address, timeout=10) as again:
+                if answered(again):
+                    break
+            time.sleep(0.05)
+        else:
+            pytest.fail("la place n'est pas rendue")
+    finally:
+        srv.shutdown()
+        srv.server_close()
 
 
 # ---------------------------------------------------------------- étoiles
