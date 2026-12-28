@@ -47,7 +47,7 @@ def _measured(rows: list[dict]) -> dict:
         "air_moyen_c": mean("AirTemp"), "piste_moyenne_c": mean("TrackTempCrew") or mean("TrackTemp"),
         "measured_wind_ms": mean("WindVel"),
         "measured_wind_from_deg": rounded(math.degrees(math.atan2(east, north)) % 360, 1) if east or north else None,
-        "measured_rain_pct": mean("Precipitation", 1, 100),
+        "measured_rain_pct": mean("Precipitation", 0, 100),       # entier, comme l'annonce : trois gouttes ne s'affichent pas « 0 % »
         "wet_track_pct": rounded(100 * statistics.fmean(v >= WET_FROM for v in wetness), 1) if wetness else None,
         # le ciel qu'il a fait le plus longtemps : l'annonce dit seulement « Dynamic » quand il change
         "sky": SKIES[statistics.mode(skies)] if skies else None,

@@ -830,17 +830,19 @@ def test_vent_pluie_et_piste_mesures_pendant_la_course():
         assert not any(unknown[k] is not None for k in ("measured_wind_ms", "measured_wind_from_deg", "measured_rain_pct", "wet_track_pct"))
 
 
-def test_averse_apres_mon_arrivee(tmp_path, demo):
-    """Seule compte la météo de ma course : ni ce qui la précède, ni ce qui suit mon arrivée."""
-    chrono = demo[1]["chrono"]
+@pytest.mark.parametrize("retires", [False, True])
+def test_averse_hors_de_ma_course(tmp_path, demo, retires):
+    """Seule compte la météo de ma course : ni ce qui la précède, ni ce qui suit mon arrivée ou mon abandon."""
+    _, before = demo
+    me, laps = before["pilote"]["car_idx"], next(v for v in before["voitures"] if v["car_idx"] == before["pilote"]["car_idx"])["tours"]
+    start, end = before["chrono"]["depart_s"], laps[4 if retires else -1]["fin_s"]
 
     def shower(header, rows):
         for r in rows:
-            r["TrackWetness"] = 1 if chrono["depart_s"] <= r["SessionTime"] <= chrono["damier_s"] else 6
+            r["TrackWetness"] = 1 if start <= r["SessionTime"] <= end else 6
+            if retires and r["SessionTime"] > end:
+                r["CarIdxLapDistPct"][me], r["CarIdxTrackSurface"][me] = -1, tr.NOT_IN_WORLD
         return header, rows
 
     folder, _ = make_course(tmp_path, transform=shower)
-    course = course_data.extraire(folder, say=lambda *_: None)
-    me = next(v for v in course["voitures"] if v["car_idx"] == course["pilote"]["car_idx"])
-    late = me["tours"][-1]["debut_s"] + me["tours"][-1]["temps_s"] - chrono["damier_s"]     # je finis après le vainqueur, sous l'eau
-    assert 0 < course["conditions"]["wet_track_pct"] < 100 * (late + 1) / (chrono["damier_s"] - chrono["depart_s"])
+    assert course_data.extraire(folder, say=lambda *_: None)["conditions"]["wet_track_pct"] == 0
