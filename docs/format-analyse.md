@@ -33,7 +33,7 @@ Le replay ne dit pas où sont les virages. Deux façons de le savoir :
 
 **Contrôle des virages livrés** (`decoupage.align`) : ils sont posés sur le tracé relevé dans le replay (`circuit.json`), à 2,5 % du tour près (la ligne d'arrivée d'iRacing n'est pas toujours à la place exacte de la vraie). Au moins 75 % des changements de direction du tracé doivent tomber dans ces virages, dans le bon sens. Sinon ce n'est pas le même tracé : le circuit est découpé sur la vitesse, sans aucun nom (`nom` : `null`), car un nom faux est pire qu'un numéro.
 
-**Référence du circuit** : pour que les virages restent les mêmes d'une course à l'autre (comparaison d'une semaine à l'autre), le premier découpage d'un circuit est gardé dans `iRacingRetro/circuits/<id du circuit>/decoupage.json` et réutilisé ensuite. Ce fichier peut être corrigé à la main : noms (« Eau Rouge »), virages fusionnés ou ajoutés, tant que les tronçons restent contigus de 0 à 1. `--redecouper` le recalcule. `source` dit d'où il vient.
+**Référence du circuit** : pour que les virages restent les mêmes d'une course à l'autre (comparaison d'une semaine à l'autre), le premier découpage d'un circuit est gardé dans `iRacingRetro/circuits/<id du circuit>/decoupage.json` et réutilisé ensuite. Ce fichier peut être corrigé à la main : noms (« Eau Rouge »), virages fusionnés ou ajoutés, tant que les tronçons restent contigus de 0 à 1. `--redecouper` le recalcule. `source` dit d'où il vient. Des virages livrés n'y sont gardés qu'une fois contrôlés sur le tracé d'une course où j'ai un tour propre (un tête-à-queue déforme le tracé) ; d'ici là, ils servent tels quels.
 
 ```json
 {"format": "iretro.decoupage", "version": "1.0", "circuit_id": 341, "circuit": "Circuit de Spa-Francorchamps",

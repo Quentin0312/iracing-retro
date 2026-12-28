@@ -18,7 +18,7 @@ from functools import lru_cache
 from pathlib import Path
 
 NAMES_FILE = Path(__file__).with_name("data") / "corner_names.json"
-MARGIN_PCT = 0.01   # freinage et sortie : environ 40 m sur un tour de 4 km
+MARGIN_PCT = 0.01   # freinage, apex et sortie : environ 40 m sur un tour de 4 km
 
 
 @lru_cache(maxsize=1)
@@ -31,17 +31,19 @@ def corners(circuit_id: int | None) -> list[dict]:
     return _tracks().get(str(circuit_id), {}).get("corners", [])
 
 
-def name_at(circuit_id: int | None, pct: float | None) -> str | None:
-    """Nom du virage à cet avancement (0 à 1), None s'il n'en a pas, en ligne droite ou hors des circuits
-    saisis. Pour un tronçon « Vn » du découpage, donner son apex (`apex_pct`)."""
-    if pct is None:
-        return None
-
+def closest(corners: list[dict], pct: float) -> dict | None:
+    """Le virage livré à cet avancement (0 à 1), ou le plus proche à `MARGIN_PCT` près ; None en ligne droite."""
     def distance(corner: dict) -> float:
         return max(corner["start_pct"] - pct, pct - corner["end_pct"], 0.0)
 
-    closest = min(corners(circuit_id), key=distance, default=None)
-    return closest.get("name") if closest and distance(closest) <= MARGIN_PCT else None
+    found = min(corners, key=distance, default=None)
+    return found if found and distance(found) <= MARGIN_PCT else None
+
+
+def name_at(circuit_id: int | None, pct: float | None) -> str | None:
+    """Nom du virage à cet avancement, None s'il n'en a pas, en ligne droite ou hors des circuits saisis.
+    Pour un tronçon « Vn » du découpage, donner son apex (`apex_pct`)."""
+    return None if pct is None else (closest(corners(circuit_id), pct) or {}).get("name")
 
 
 def corner_name(circuit_id: int | None, corner: dict) -> str:

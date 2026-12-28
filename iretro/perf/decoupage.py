@@ -181,22 +181,28 @@ def align(shipped: list[dict], outline: dict) -> float | None:
 
 def from_shipped(shipped: list[dict], shift: float, v: list[float], longueur_m: float | None) -> list[dict]:
     """Virages (tronçons qui couvrent le tour) livrés avec l'appli. Ce qui n'y est pas déjà mesuré l'est sur le
-    profil de vitesse : l'apex, dans le virage, et le début du tronçon, entre deux virages."""
+    profil de vitesse : l'apex est le creux le plus lent du virage (son milieu s'il se passe à fond), et le tronçon
+    commence au point le plus rapide depuis le dernier creux du virage d'avant."""
     n = len(v)
+    slow: dict[float, list[int]] = {}       # creux de chaque virage, rangés sous son début
+    for i in creux(v, MIN_DIP):
+        c = corner_names.closest(shipped, (i + 0.5) / n - shift)
+        if c:
+            slow.setdefault(c["start_pct"], []).append(i)
     corners = [c for c in shipped if "id" in c]
-    dips = creux(v, MIN_DIP)
 
-    def pick(cells, best, start: float, end: float) -> float:
-        """La case choisie entre deux points du tour, ou celle du milieu s'il n'y en a aucune."""
-        inside = [i for i in cells if start <= (i + 0.5) / n - shift <= end]
-        i = best(inside, key=lambda i: v[i], default=int(((start + end) / 2 + shift) * n))
-        return (min(i, n - 1) + 0.5) / n
+    def cell(pct: float) -> int:
+        return min(max(int((pct + shift) * n), 0), n - 1)
 
-    def start_of(previous: dict, c: dict) -> float:
-        return c.get("from_pct") or pick(range(n), max, previous["end_pct"], c["start_pct"])
+    def dips(c: dict, otherwise: float) -> list[int]:
+        return slow.get(c["start_pct"]) or [cell(otherwise)]
 
     def apex_of(c: dict) -> float:
-        return c.get("apex_pct") or pick(dips, min, c["start_pct"], c["end_pct"])
+        return c.get("apex_pct") or (min(dips(c, (c["start_pct"] + c["end_pct"]) / 2), key=lambda i: v[i]) + 0.5) / n
+
+    def start_of(previous: dict, c: dict) -> float:
+        between = range(max(dips(previous, previous["end_pct"])), min(dips(c, c["start_pct"])) + 1)
+        return c.get("from_pct") or (max(between, key=lambda i: v[i]) + 0.5) / n
 
     bounds = [0.0] + [start_of(a, b) for a, b in pairwise(corners)] + [1.0]
     return [_segment(v, longueur_m, c["id"], c.get("name"), start, end, apex_of(c))
@@ -281,8 +287,11 @@ def decouper(course: Course, racine: Path | None, redecouper: bool = False) -> t
         virages = ref["virages"]
         origine = "référence du circuit"
     else:
-        virages, origine = first_split(profil, course.longueur_m, circuit_id, course.circuit)
-        if chemin:
+        # sans tour propre, le tracé peut contenir un tête-à-queue : il ne prouve rien pour ou contre les virages livrés.
+        # Ils servent alors tels quels, et la référence attend une course qui les contrôle.
+        outline = course.circuit if any(x.get("propre") for x in course.moi.tours) else None
+        virages, origine = first_split(profil, course.longueur_m, circuit_id, outline)
+        if chemin and (outline or not corner_names.corners(circuit_id)):
             ecrire_reference(chemin, course, virages, origine)
     info = {
         "source": origine,

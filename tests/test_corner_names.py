@@ -85,6 +85,13 @@ def test_the_split_follows_a_start_line_that_is_not_quite_there(rectangle):
     assert [c["apex_pct"] for c in cut] == pytest.approx([0.115, 0.615, 0.915], abs=0.003)
 
 
+def test_linked_corners_are_cut_where_the_car_is_fastest():
+    linked = [{"id": "V1", "start_pct": 0.30, "end_pct": 0.40}, {"id": "V2", "start_pct": 0.41, "end_pct": 0.44}]
+    first, second = from_shipped(linked, 0.0, speeds(0.34, 0.445), 4000.0)
+    assert first["fin_pct"] == second["debut_pct"] == pytest.approx(0.39, abs=0.002)     # V2 se freine avant la fin de V1
+    assert second["apex_pct"] == pytest.approx(0.445, abs=0.002)                         # le plus lent, juste après V2
+
+
 @pytest.mark.parametrize("other", [outline(0.2, 0.3, 0.7, 0.8), outline(0.1, 0.4, 0.6, 0.9, turn=-90.0)],
                          ids=["autre tracé", "virages à gauche"])
 def test_another_track_is_never_given_these_names(rectangle, other):
