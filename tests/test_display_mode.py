@@ -1,15 +1,12 @@
 """Le jeu s'ouvre à l'écran pour filmer, et le choix de Quentin (OpenXR) revient, même après un arrêt brutal.
-L'application iRacing est imitée ; ce qui n'est vérifiable que sur le PC est décrit dans la PR."""
+L'application iRacing est imitée ; avec de vrais programmes sous Windows : test_display_mode_windows.py."""
 from __future__ import annotations
 
 import os
-import subprocess
-import sys
-import time
 
 import pytest
 
-from iretro.iracing import app_ui, display_mode as dm, running
+from iretro.iracing import app_ui, display_mode as dm
 
 DEAD_PID = 2 ** 22 + 12345
 SIM, UI = dm.SIM_EXE.lower(), dm.UI_EXE.lower()
@@ -17,28 +14,35 @@ FILLER = [(f"élément {i}", "Text") for i in range(app_ui.MIN_NODES + 5)]
 
 
 class FakeApp:
-    """L'application : un bouton qui dit le mode, et le menu qu'il ouvre."""
+    """L'application : un sélecteur qui dit le mode, et le menu qu'il ouvre. `selector` et `entry` : les éléments
+    emboîtés qui portent chacun ce nom, dont seul celui marqué d'un astérisque réagit au clic."""
 
-    def __init__(self, mode="openxr", known=True, stuck=False):
-        self.mode, self.known, self.stuck = mode, known, stuck
+    def __init__(self, mode="openxr", known=True, stuck=False, selector=("Button*", "Text"), entry=("MenuItem*",)):
+        self.mode, self.known, self.stuck, self.selector, self.entry = mode, known, stuck, selector, entry
         self.open, self.clicks, self.history = False, 0, [mode]
 
-    def read(self):
-        nodes = [*FILLER, ("\ue01c " + self.mode.upper() if self.known else "\ue01c", "Button"), (self.mode, "Text")]
+    def _elements(self):
+        found = [(name, ctype, None) for name, ctype in FILLER]
+        label = "\ue01c " + self.mode.upper() if self.known else "\ue01c"
+        found += [(label, t.rstrip("*"), "menu" if "*" in t else None) for t in self.selector]
         if self.open and self.known:
-            nodes += [(m, "MenuItem") for m in ("Monitor", "Oculus", "OpenVR", "OpenXR")]
-        return nodes
+            found += [(m, t.rstrip("*"), m.lower() if "*" in t else None)
+                      for m in ("Monitor", "Oculus", "OpenVR", "OpenXR") for t in self.entry]
+        return found
+
+    def read(self):
+        return [(name, ctype) for name, ctype, _action in self._elements()]
 
     def activate(self, i):
         self.clicks += 1
-        name, ctype = self.read()[i]
-        if ctype == "MenuItem":
+        action = self._elements()[i][2]
+        if action == "menu":
+            self.open = not self.open
+        elif action:
             self.open = False
             if not self.stuck:
-                self.mode = name.lower()
+                self.mode = action
                 self.history.append(self.mode)
-        else:
-            self.open = not self.open
         return True
 
 
@@ -67,7 +71,7 @@ def pc(tmp_path, monkeypatch):
         p.games.pop(int(cmd[2]), None)
     monkeypatch.setattr(dm, "time", p)
     monkeypatch.setattr(dm, "_note_path", lambda: p.note)
-    monkeypatch.setattr(dm, "save_tree", lambda nodes, name: tmp_path / name)
+    monkeypatch.setattr(dm, "save_tree", lambda app, name: tmp_path / name)
     monkeypatch.setattr(dm, "lancer_gardien", lambda module, args, say=print: p.guards.append(args))
     monkeypatch.setattr(dm, "runonce", lambda nom, module, args, actif: p.runonce.append(actif))
     monkeypatch.setattr(dm, "processes", lambda: [(name, pid) for pid, (name, _c) in p.games.items()])
@@ -84,14 +88,15 @@ def write_note(mode, pid):
 
 # ---------- lire l'application et le jeu ----------
 @pytest.mark.parametrize("name, mode", [("OpenXR", "openxr"), ("\ue01c Monitor ", "monitor"), ("Display Mode: OpenXR", "openxr"),
+                                        ("Current display mode is Monitor", "monitor"), ("OpenVR mode", "openvr"),
                                         ("Monitor setup", None), ("Triple Monitor", None), ("", None)])
 def test_mode_nomme_par_un_element(name, mode):
     assert dm.mode_of(name) == mode
 
 
 def test_choix_lu_seulement_s_il_est_certain():
-    assert dm.current([("OpenXR", "Button"), ("OpenXR", "Text")]) == "openxr"
-    assert dm.current([("OpenXR", "Text")]) is None                              # un texte n'est pas le sélecteur
+    assert dm.current([("OpenXR", "Text"), ("OpenXR", "Button")]) == "openxr"
+    assert dm.shown([("OpenXR", "Text"), ("OpenXR", "Button")]) == {"openxr": [1, 0]}     # le bouton d'abord
     assert dm.current([("OpenXR", "Button"), ("Monitor", "MenuItem")]) is None   # menu ouvert : lequel est choisi ?
     assert dm.current([]) is None and dm.current(None) is None
 
@@ -111,6 +116,15 @@ def test_openxr_mis_sur_l_ecran_puis_rendu(pc):
     assert dm.restore(app, pc.say) and app.mode == "openxr" and not app.open
     assert dm.read_note() is None and pc.runonce == [True, False]
     assert app.history == ["openxr", "monitor", "openxr"]
+
+
+@pytest.mark.parametrize("selector, entry", [(("Text*",), ("Text*",)),                       # page faite sans vrais boutons
+                                             (("Button", "Hyperlink*", "Text"), ("ListItem", "Hyperlink*", "Text")),
+                                             (("Group", "Text*"), ("Custom", "Group", "Text*"))])
+def test_seul_un_des_elements_emboites_reagit_au_clic(pc, selector, entry):
+    app = FakeApp("openxr", selector=selector, entry=entry)
+    assert dm.force_monitor(app, pc.say) == dm.MONITOR and dm.restore(app, pc.say)
+    assert app.history == ["openxr", "monitor", "openxr"] and not app.open
 
 
 def test_note_ecrite_avant_le_premier_clic(pc):
@@ -303,24 +317,46 @@ def test_jeu_jamais_venu(pc):
 
 # ---------- dans l'ouverture d'un replay ----------
 class ReplayPage(FakeApp):
-    """La page Replays ; Launch lance le jeu avec le mode affiché à cet instant."""
+    """L'application, de l'accueil à la page Replays, dont la recherche trouve `a.rpy`. Launch lance le jeu avec le
+    mode affiché à cet instant."""
 
-    def __init__(self, pc, **k):
+    def __init__(self, pc, page="replays", search=True, starts=True, **k):
         super().__init__(**k)
-        self.pc = pc
+        self.pc, self.page, self.search, self.starts, self.row = pc, page, search, starts, 1
 
-    def read(self):
-        return [*super().read(), ("a.rpy", "DataItem"), ("\ue01eLaunch", "Hyperlink")]
+    def _elements(self):
+        found = [*super()._elements(), ("Replays", "Hyperlink", "open")]
+        if self.page == "replays":
+            found += [("Search", "Edit", "search")] * self.search
+            found += [(("a.rpy" if self.row == 2 else f"autre{self.row}.rpy"), "DataItem", None), ("\ue01eLaunch", "Hyperlink", "launch")]
+            found += [("Next Page", "Button", "next")]
+        return found
+
+    def set_value(self, i, text):
+        assert self._elements()[i][2] == "search" and text == "a"
+        self.row = 2
+        return True
+
+    def enabled(self, i):
+        return True
 
     def invoke(self, i):
-        assert self.read()[i][0].endswith("Launch")
-        self.pc.games[10] = (SIM, f"x -display_mode={self.mode}")
+        action = self._elements()[i][2]
+        if action == "open":
+            self.page = "replays"
+        elif action == "next":
+            self.row += 1
+        elif self.starts:
+            assert self.row == 2 and action == "launch"
+            self.pc.games[10] = (SIM, f"x -display_mode={self.mode}")
         return True
 
 
 @pytest.fixture
 def replay(pc, monkeypatch):
     from iretro import fenetres_ui, launch_replay as lr
+    monkeypatch.setattr(lr, "time", type("Horloge", (), {"time": staticmethod(pc.monotonic), "sleep": staticmethod(pc.sleep)}))
+    monkeypatch.setattr(lr, "save_tree", lambda app, name: name)
     monkeypatch.setattr(lr, "process_running", lambda exe: exe == dm.UI_EXE)
     monkeypatch.setattr(lr, "resolve_replay", lambda r: "a.rpy")
     monkeypatch.setattr(fenetres_ui, "garder", lambda ecran: None)
@@ -332,8 +368,10 @@ def replay(pc, monkeypatch):
     return run
 
 
-def test_replay_ouvert_a_l_ecran_et_openxr_deja_rendu(pc, replay):
-    app = ReplayPage(pc, mode="openxr")
+@pytest.mark.parametrize("search", [True, False])                      # par la recherche, sinon page par page
+@pytest.mark.parametrize("page", ["home", "replays"])
+def test_replay_ouvert_a_l_ecran_et_openxr_deja_rendu(pc, replay, page, search):
+    app = ReplayPage(pc, page, search, mode="openxr")
     assert replay(app) == "connexion"
     assert pc.games[10][1].endswith("=monitor") and app.mode == "openxr" and dm.read_note() is None
 
@@ -342,6 +380,12 @@ def test_replay_au_selecteur_inconnu_referme_s_il_part_dans_le_casque(pc, replay
     with pytest.raises(dm.NotOnMonitor):
         replay(ReplayPage(pc, mode="openxr", known=False))
     assert pc.killed == [10]
+
+
+def test_replay_qui_ne_demarre_pas(pc, replay):
+    app = ReplayPage(pc, starts=False)
+    assert replay(app) is None and "arbre-lancement.json" in pc.said[-1]
+    assert app.mode == "monitor" and dm.read_note()["mode"] == "openxr"          # rendu avant de fermer l'application
 
 
 def test_retro_sort_avec_son_code_et_rend_le_choix_avant_de_fermer(tmp_path, monkeypatch):
@@ -368,78 +412,3 @@ def test_retro_sort_avec_son_code_et_rend_le_choix_avant_de_fermer(tmp_path, mon
     with pytest.raises(SystemExit) as end:
         retro.lancer(["r.rpy", "--course", "r"])
     assert end.value.code == dm.CODE_NOT_ON_MONITOR and done == ["choix", "place", "fermée"]
-
-
-# ---------- le vrai Windows ----------
-@pytest.mark.windows
-def test_ligne_de_commande_d_un_vrai_programme():
-    p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", "-ui_port=1", "-display_mode=openxr"])
-    try:
-        assert dm.mode_in(running.command_line(p.pid)) == "openxr"
-        assert p.pid in {pid for _name, pid in running.processes()}
-    finally:
-        p.kill()
-        p.wait()
-    assert running.command_line(0) is None
-
-
-# Une fausse application iRacing en vraies fenêtres Windows : un bouton qui dit le mode, son menu dessous.
-FAKE_WINDOW = r"""
-import ctypes, sys
-from ctypes import wintypes as w
-u = ctypes.WinDLL("user32")
-Proc = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
-u.DefWindowProcW.argtypes, u.DefWindowProcW.restype = [w.HWND, w.UINT, w.WPARAM, w.LPARAM], ctypes.c_ssize_t
-u.CreateWindowExW.restype = w.HWND
-u.CreateWindowExW.argtypes = [w.DWORD, w.LPCWSTR, w.LPCWSTR, w.DWORD] + [ctypes.c_int] * 4 + [w.HWND, w.HMENU, w.HINSTANCE, w.LPVOID]
-class WNDCLASS(ctypes.Structure):
-    _fields_ = [("style", w.UINT), ("proc", Proc), ("a", ctypes.c_int), ("b", ctypes.c_int), ("inst", w.HINSTANCE),
-                ("icon", w.HANDLE), ("cursor", w.HANDLE), ("brush", w.HANDLE), ("menu", w.LPCWSTR), ("name", w.LPCWSTR)]
-MODES = {2: "Monitor", 3: "OpenXR"}
-state = {"open": False}
-def show(open_):
-    state["open"] = open_
-    for i in MODES:
-        u.ShowWindow(u.GetDlgItem(top, i), 5 if open_ else 0)
-def proc(h, msg, wp, lp):
-    if msg == 0x0111:
-        i = wp & 0xFFFF
-        if i in MODES:
-            u.SetWindowTextW(u.GetDlgItem(top, 1), MODES[i])
-        show(i == 1 and not state["open"])
-        return 0
-    return u.DefWindowProcW(h, msg, wp, lp)
-cb = Proc(proc)
-c = WNDCLASS(proc=cb, name="iretro-essai-appli")
-u.RegisterClassW(ctypes.byref(c))
-top = u.CreateWindowExW(0x08000080, "iretro-essai-appli", "iRacing", 0x10C00000, 40, 40, 320, 200, None, None, None, None)
-for i, text in ((1, "OpenXR"), *MODES.items()):
-    u.CreateWindowExW(0, "BUTTON", text, 0x40000000 | (0x10000000 if i == 1 else 0), 10, 30 * i, 200, 26, top, i, None, None)
-print("prête", flush=True)
-m = w.MSG()
-while u.GetMessageW(ctypes.byref(m), None, 0, 0) > 0:
-    u.TranslateMessage(ctypes.byref(m)); u.DispatchMessageW(ctypes.byref(m))
-"""
-
-
-@pytest.mark.windows
-def test_vraie_fenetre_windows_lue_et_actionnee(tmp_path, monkeypatch):
-    """Lecture et clics par l'accessibilité de Windows, sans souris : OpenXR, Monitor, puis OpenXR."""
-    monkeypatch.setattr(dm, "_note_path", lambda: tmp_path / "note.json")
-    monkeypatch.setattr(dm, "lancer_gardien", lambda *a, **k: None)
-    monkeypatch.setattr(dm, "runonce", lambda *a, **k: None)
-    p = subprocess.Popen([sys.executable, "-c", FAKE_WINDOW], stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
-    try:
-        p.stdout.readline()
-        # le Python d'un venv est un relais : la fenêtre est à l'enfant, du même nom ou presque
-        monkeypatch.setattr(app_ui, "exe_of", lambda pid, real=app_ui.exe_of: app_ui.UI_EXE if real(pid).lower().startswith("python") else real(pid))
-        app = app_ui.App()
-        end = time.monotonic() + 10
-        while dm.current(app.read()) != "openxr" and time.monotonic() < end:
-            time.sleep(0.2)
-        assert dm.current(app.read()) == "openxr", app.read()
-        assert dm.force_monitor(app) == dm.MONITOR and dm.current(app.read()) == "monitor"
-        assert dm.restore(app) and dm.current(app.read()) == "openxr"
-    finally:
-        subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
-        p.wait()

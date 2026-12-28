@@ -258,18 +258,18 @@ def open_replay(replay=None, say=print, ecran=None):
         return None
     say("Launch activé, chargement du simulateur…")
     if not display_mode.check_launch(vu["mode"], deja, say=say, tick=lambda: ranger(ecran)):
-        say("Le simulateur n'a pas démarré.")
+        say(f"Le simulateur n'a pas démarré (ce que l'application montre : {save_tree(vu['app'], 'arbre-lancement.json')}).")
         return None
     display_mode.try_restore(vu["app"], say=say)    # le jeu a reçu son mode : le choix de Quentin revient tout de suite
     return wait_for_replay(say=say, ecran=ecran)
 
 
 def dump_tree(say=print):
-    nodes = App().read()
-    if nodes is None:
+    app = App()
+    if app.read() is None:
         say("Fenêtre de l'application iRacing introuvable.")
         return
-    say(f"Arbre enregistré : {save_tree(nodes, f'arbre-{datetime.now():%Y%m%d-%H%M%S}.json')}")
+    say(f"Arbre enregistré : {save_tree(app, f'arbre-{datetime.now():%Y%m%d-%H%M%S}.json')}")
 
 
 def main():

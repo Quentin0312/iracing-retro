@@ -6,6 +6,7 @@ plan. Technique reprise de stevencase243/iracing-benchmark (code réécrit ici).
 
 - `launch_replay` y ouvre un replay ; `display_mode` y règle où le jeu s'ouvre (écran ou casque VR).
 - `App` : `read()` puis `invoke`, `activate`, `set_value` sur l'index d'un élément lu.
+- `save_tree` : tout ce que l'application montre, dans un fichier, pour comprendre une page jamais vue.
 """
 from __future__ import annotations
 
@@ -26,8 +27,11 @@ CONTROL_TYPES = {50000: "Button", 50002: "CheckBox", 50003: "ComboBox", 50004: "
                  50006: "Image", 50007: "ListItem", 50008: "List", 50009: "Menu", 50010: "MenuBar", 50011: "MenuItem",
                  50013: "RadioButton", 50018: "Tab", 50019: "TabItem", 50020: "Text", 50025: "Custom", 50026: "Group",
                  50029: "DataItem", 50030: "Document", 50031: "SplitButton", 50032: "Window", 50033: "Pane"}
-INVOKE_PATTERN, VALUE_PATTERN, EXPAND_PATTERN = 10000, 10002, 10005
-SELECTION_ITEM_PATTERN, SCROLL_ITEM_PATTERN = 10010, 10017
+PATTERNS = {"Invoke": 10000, "Value": 10002, "ExpandCollapse": 10005, "SelectionItem": 10010, "Toggle": 10015,
+            "ScrollItem": 10017, "LegacyIAccessible": 10018}
+# Façons d'activer un élément, la plus précise d'abord ; la dernière est le clic des anciennes applications.
+ACTIONS = (("Invoke", "Invoke"), ("ExpandCollapse", "Expand"), ("SelectionItem", "Select"), ("Toggle", "Toggle"),
+           ("LegacyIAccessible", "DoDefaultAction"))
 SCOPE_CHILDREN, SCOPE_DESCENDANTS = 2, 4
 
 
@@ -41,11 +45,12 @@ def find_by_label(nodes, labels, ctype_suffix):
     return next((i for i, (n, t) in enumerate(nodes) if t.endswith(ctype_suffix) and letters(n) in labels), None)
 
 
-def save_tree(nodes, name: str) -> Path:
-    """Ce que l'application montre, gardé dans `iRacingRetro/diagnostics` pour comprendre un échec."""
+def save_tree(app: App, name: str) -> Path:
+    """Ce que l'application montre, gardé dans `iRacingRetro/diagnostics` : un élément par ligne."""
     from ..common import data_dir
     out = data_dir("diagnostics") / name
-    out.write_text(json.dumps(nodes, ensure_ascii=False, indent=0), encoding="utf-8")
+    lines = ",\n".join(json.dumps(e, ensure_ascii=False) for e in app.describe())
+    out.write_text(f"[\n{lines}\n]\n", encoding="utf-8")
     return out
 
 
@@ -116,8 +121,23 @@ class App:
                 continue
         return nodes
 
-    def _pattern(self, i: int, pattern_id: int, name: str):
-        pat = self._els[i].GetCurrentPattern(pattern_id)
+    def describe(self) -> list[dict]:
+        """Tout ce que Windows sait de chaque élément affiché : nom, type, identifiants, place, façons de l'activer."""
+        found = []
+        for i, (name, ctype) in enumerate(self.read() or []):
+            try:
+                e = self._els[i]
+                r = e.CurrentBoundingRectangle
+                found.append({"name": name, "type": ctype, "id": e.CurrentAutomationId, "class": e.CurrentClassName,
+                              "help": e.CurrentHelpText, "rect": [r.left, r.top, r.right, r.bottom],
+                              "hidden": bool(e.CurrentIsOffscreen), "enabled": bool(e.CurrentIsEnabled),
+                              "patterns": [p for p, pattern_id in PATTERNS.items() if e.GetCurrentPattern(pattern_id)]})
+            except Exception:  # noqa: BLE001  (élément disparu entre-temps)
+                found.append({"name": name, "type": ctype})
+        return found
+
+    def _pattern(self, i: int, name: str):
+        pat = self._els[i].GetCurrentPattern(PATTERNS[name])
         return pat.QueryInterface(getattr(self._U, f"IUIAutomation{name}Pattern")) if pat else None
 
     def enabled(self, i: int) -> bool:
@@ -126,12 +146,12 @@ class App:
     def invoke(self, i: int) -> bool:
         """Active l'élément `i` de la dernière lecture (lien, bouton). False s'il ne s'active pas."""
         try:
-            pat = self._pattern(i, SCROLL_ITEM_PATTERN, "ScrollItem")
+            pat = self._pattern(i, "ScrollItem")
             if pat:
                 pat.ScrollIntoView()
         except Exception:  # noqa: BLE001
             pass
-        pat = self._pattern(i, INVOKE_PATTERN, "Invoke")
+        pat = self._pattern(i, "Invoke")
         if not pat:
             return False
         pat.Invoke()
@@ -139,10 +159,9 @@ class App:
 
     def activate(self, i: int) -> bool:
         """Comme `invoke`, pour un élément de menu ou de liste aussi : l'ouvre ou le choisit. Ne lève jamais."""
-        for pattern_id, name, action in ((INVOKE_PATTERN, "Invoke", "Invoke"), (EXPAND_PATTERN, "ExpandCollapse", "Expand"),
-                                         (SELECTION_ITEM_PATTERN, "SelectionItem", "Select")):
+        for name, action in ACTIONS:
             try:
-                pat = self._pattern(i, pattern_id, name)
+                pat = self._pattern(i, name)
                 if pat:
                     getattr(pat, action)()
                     return True
@@ -151,7 +170,7 @@ class App:
         return False
 
     def set_value(self, i: int, text: str) -> bool:
-        pat = self._pattern(i, VALUE_PATTERN, "Value")
+        pat = self._pattern(i, "Value")
         if not pat:
             return False
         pat.SetValue(text)

@@ -15,7 +15,8 @@ ouverte, puisqu'il ne se règle que là. La note vaut mieux que ce que l'applica
 chaîne qui passe après une chaîne tuée rend bien OpenXR, pas le Monitor resté.
 
   python -m iretro.iracing.display_mode           ce que l'application et le jeu ouverts disent (ne change rien)
-  python -m iretro.iracing.display_mode --essai   passe sur Monitor puis remet le choix, sans lancer le jeu
+  python -m iretro.iracing.display_mode --essai   passe sur Monitor puis remet le choix, sans lancer le jeu ; et
+                                                  recommence avec un programme tué en route
 """
 from __future__ import annotations
 
@@ -26,26 +27,28 @@ import re
 import subprocess
 import sys
 import time
+from collections import Counter
 from collections.abc import Callable, Collection
 from pathlib import Path
 
 from ..fermeture import SIM_EXE, UI_EXE
 from ..file_lock import file_lock
-from ..filet import lancer_gardien, pid_vivant, reparer_runonce, runonce
+from ..filet import commande_python, lancer_gardien, pid_vivant, reparer_runonce, runonce
 from ..formats import read_file, remove_file, write_bytes_atomic
 from .app_ui import MIN_NODES, NO_WINDOW, App, letters, save_tree
 from .running import command_line, process_names, processes
 
 MONITOR = "monitor"
 MODES = (MONITOR, "oculus", "openvr", "openxr", "cloudxr")
-CLICKABLE = {"Button", "SplitButton", "ComboBox", "MenuItem", "ListItem", "RadioButton", "Hyperlink", "TabItem"}
+MODE_NAME = re.compile(rf"(?:simulator|current|display|mode|is)*({'|'.join(MODES)})(?:display|mode)*")
+CLICKABLE = {"Button", "SplitButton", "ComboBox", "MenuItem", "ListItem", "RadioButton", "CheckBox", "Hyperlink", "TabItem"}
 LAUNCHER_EXE = "start_protected_game.exe"      # l'anti-triche, qui lance le jeu et reçoit les mêmes arguments
 
 CODE_NOT_ON_MONITOR = 7      # code de retro : le jeu ne s'ouvre pas à l'écran, la course n'y est pour rien
 POLL_S = 0.4
 FIND_S = 3.0                 # le sélecteur est sur toutes les pages : absent au bout de ce temps, il n'est pas reconnu
 MENU_S = 2.0                 # le menu met un instant à s'ouvrir ; recliquer trop tôt le refermerait
-SWITCH_S = 12.0
+SWITCH_S = 20.0              # une dizaine d'essais
 LOCK_S = 90.0                # le temps qu'une autre chaîne mette l'écran : lancer son gardien peut prendre une minute
 START_S = 300.0              # l'application peut mettre longtemps à lancer le jeu
 UNREADABLE_S = 5.0           # jeu ouvert depuis ce temps sans que Windows donne sa ligne de commande
@@ -53,10 +56,12 @@ QUIET_S = 5.0                # jeu refermé pour de bon : ni lui ni son lanceur 
 STOP_S = 40.0
 WATCH_S = 3.0
 GIVE_UP_S = 600.0            # application ouverte et lisible, choix introuvable : le gardien renonce
+CUT_S = 90.0                 # essai : le temps laissé au gardien
 
 RUNONCE_NAME = "iRetroRemettreModeAffichage"
 MODULE = "iracing.display_mode"
 LOCK = "iretro-mode-affichage.lock"
+TREE_FILE = "arbre-mode-affichage.json"        # dans iRacingRetro/diagnostics
 
 
 class NotOnMonitor(RuntimeError):
@@ -66,18 +71,18 @@ class NotOnMonitor(RuntimeError):
 # ---------- fonctions pures ----------
 def mode_of(name: str) -> str | None:
     """Le mode que nomme un élément : « OpenXR », ou « Display Mode: OpenXR » ; None pour tout autre texte."""
-    text = letters(name)
-    return next((m for m in MODES if text == m or ("displaymode" in text and text.endswith(m))), None)
+    m = MODE_NAME.fullmatch(letters(name))
+    return m.group(1) if m else None
 
 
-def shown(nodes) -> dict[str, int]:
-    """Les modes que l'application propose au clic : {mode: index du premier élément}."""
-    found: dict[str, int] = {}
-    for i, (name, ctype) in enumerate(nodes or []):
-        mode = mode_of(name) if ctype in CLICKABLE else None
+def shown(nodes) -> dict[str, list[int]]:
+    """Les modes que l'application nomme : {mode: index des éléments}, ceux faits pour être cliqués d'abord."""
+    found: dict[str, list[int]] = {}
+    for i, (name, _type) in enumerate(nodes or []):
+        mode = mode_of(name)
         if mode:
-            found.setdefault(mode, i)
-    return found
+            found.setdefault(mode, []).append(i)
+    return {mode: sorted(elements, key=lambda i: nodes[i][1] not in CLICKABLE) for mode, elements in found.items()}
 
 
 def current(nodes) -> str | None:
@@ -140,19 +145,23 @@ def _wait(condition: Callable, delay_s: float):
 
 
 def _choose(app, mode: str) -> bool:
-    """Choisit `mode` dans l'application ; True seulement si elle l'affiche ensuite."""
+    """Choisit `mode` dans l'application ; True seulement si elle l'affiche ensuite. Un même nom est souvent porté par
+    plusieurs éléments emboîtés, dont un seul réagit au clic : chaque essai prend le suivant."""
     end = time.monotonic() + SWITCH_S
+    clicks: Counter[bool] = Counter()
     while time.monotonic() < end:
         nodes = app.read()
         modes = shown(nodes)
         if current(nodes) == mode:
             return True
         if mode in modes:                                  # menu ouvert : l'entrée voulue
-            app.activate(modes[mode])
-            _wait(lambda: current(app.read()) == mode, MENU_S)
-        elif modes:                                        # le sélecteur : ouvrir son menu
-            app.activate(next(iter(modes.values())))
-            _wait(lambda: mode in shown(app.read()), MENU_S)
+            targets, done = modes[mode], lambda: current(app.read()) == mode
+        else:                                              # le sélecteur, qui ouvre le menu
+            targets, done = next(iter(modes.values()), []), lambda: mode in shown(app.read())
+        turn = clicks[mode in modes]
+        clicks[mode in modes] += 1
+        if targets and app.activate(targets[turn % len(targets)]):
+            _wait(done, MENU_S)
         else:
             time.sleep(POLL_S)
     return False
@@ -169,7 +178,7 @@ def force_monitor(app, say=print) -> str | None:
             _write_note(note["mode"])                      # à nous de le rendre : son gardien attend notre fin
         seen = _wait(lambda: current(app.read()), FIND_S)
         if seen is None:
-            where = save_tree(app.read() or [], "arbre-mode-affichage.json")
+            where = save_tree(app, TREE_FILE)
             say(f"Choix écran ou casque VR non reconnu dans l'application iRacing (ce qu'elle montre : {where}) : "
                 "vérifié au lancement du jeu.")
             return None
@@ -184,7 +193,7 @@ def force_monitor(app, say=print) -> str | None:
         if _choose(app, MONITOR):
             say(f"iRacing réglé sur {seen} : le jeu s'ouvrira à l'écran, ce choix est remis juste après.")
             return MONITOR
-        save_tree(app.read() or [], "arbre-mode-affichage.json")
+        save_tree(app, TREE_FILE)
     raise NotOnMonitor(f"iRacing est réglé sur {seen} et n'a pas pu être mis sur l'écran : rien n'est filmé, "
                        "le jeu s'ouvrirait dans le casque VR.")
 
@@ -250,8 +259,8 @@ def check_launch(selected: str | None, already: Collection[int] = (), say=print,
                  tick: Callable[[], object] = lambda: None) -> bool:
     """Attend que le jeu démarre et prouve qu'il s'ouvre à l'écran : par sa ligne de commande, qui fait foi, ou,
     si Windows ne la donne pas, par le choix `selected` affiché avant son lancement (`force_monitor`). Sinon il est
-    refermé, et NotOnMonitor levée. False s'il n'a pas démarré. `already` : `game_pids()` d'avant le lancement. `tick` : appelé à
-    chaque tour d'attente."""
+    refermé, et NotOnMonitor levée. False s'il n'a pas démarré.
+    `already` : `game_pids()` d'avant le lancement. `tick` : appelé à chaque tour d'attente."""
     end = time.monotonic() + START_S
     opened = None
     while time.monotonic() < end:
@@ -291,33 +300,32 @@ def _watch(make_app=App) -> None:
     """Gardien, ou ouverture de session : la chaîne finie, remet le choix dès que l'application iRacing est ouverte
     et sa page visible. Le jeu ouvert (Quentin en course), il ne fait rien."""
     app, tried_s = None, 0.0
-    while (note := read_note()) is not None and tried_s < GIVE_UP_S:
-        names = process_names()
-        if _in_other_hands(note) or UI_EXE.lower() not in names or SIM_EXE.lower() in names:
-            time.sleep(WATCH_S)
-            continue
-        begun = time.monotonic()
+    while pending() and tried_s < GIVE_UP_S:
+        begun, tried = time.monotonic(), False
         try:
-            app = app or make_app()
-            if len(app.read() or []) <= MIN_NODES:         # elle démarre, ou elle est réduite
-                time.sleep(WATCH_S)
-                continue
-            if restore(app, say=lambda _m: None):
-                return
+            note, names = read_note(), process_names()
+            if note and not _in_other_hands(note) and UI_EXE.lower() in names and SIM_EXE.lower() not in names:
+                app = app or make_app()
+                tried = len(app.read() or []) > MIN_NODES  # sinon elle démarre, ou elle est réduite
+                if tried and restore(app, say=lambda _m: None):
+                    return
         except Exception:  # noqa: BLE001  (Windows occupé, session verrouillée : au tour suivant)
-            app = None
+            app, tried = None, True
         time.sleep(WATCH_S)
-        tried_s += time.monotonic() - begun
+        if tried:
+            tried_s += time.monotonic() - begun
 
 
+# ---------- essais ----------
 def _report() -> None:
-    nodes = App().read()
+    app = App()
+    nodes = app.read()
     if nodes is None:
         print("Application iRacing : pas ouverte.")
     else:
-        print(f"Application iRacing : {current(nodes) or 'choix non reconnu'}. Modes au clic : "
-              f"{[nodes[i] for i in shown(nodes).values()]}. Tout ce qu'elle montre : "
-              f"{save_tree(nodes, 'arbre-mode-affichage.json')}")
+        print(f"Application iRacing : {current(nodes) or 'choix non reconnu'}. Éléments qui nomment un mode : "
+              f"{[nodes[i] for elements in shown(nodes).values() for i in elements]}. Tout ce qu'elle montre : "
+              f"{save_tree(app, TREE_FILE)}")
     for name, pid in processes():
         if name in (SIM_EXE.lower(), LAUNCHER_EXE):
             command = command_line(pid)
@@ -326,20 +334,30 @@ def _report() -> None:
 
 
 def _try_out() -> bool:
+    """Deux allers-retours sans lancer le jeu : l'un normal, l'autre avec un programme tué juste après être passé sur
+    Monitor, que son gardien doit rattraper. L'application est ouverte, réglée sur le casque VR."""
     app = App()
-    if app.read() is None:
-        print("Ouvrir d'abord l'application iRacing.")
+    before = _wait(lambda: current(app.read()), FIND_S)
+    if before in (None, MONITOR):
+        print(f"Ouvrir l'application iRacing et y choisir OpenXR (lu : {before}), puis relancer.")
+        _report()
         return False
-    before = current(app.read())
     try:
         forced = force_monitor(app)
     except NotOnMonitor as e:
         print(e)
         forced = None
-    back = restore(app)
+    restore(app)
     after = current(app.read())
-    print(f"Avant : {before}. Pendant : {forced}. Après : {after}.")
-    return forced == MONITOR and back and before == after
+    print(f"Aller-retour : {before}, {forced}, {after}.")
+    if (forced, after) != (MONITOR, before):
+        return False
+    subprocess.run(commande_python(MODULE, ["--essai-coupure"]), creationflags=NO_WINDOW)
+    cut, begun = current(app.read()), time.monotonic()
+    _wait(lambda: not pending(), CUT_S)
+    after = current(app.read())
+    print(f"Programme tué en route : {before}, {cut}, {after} (remis en {time.monotonic() - begun:.0f} s).")
+    return (cut, after) == (MONITOR, before)
 
 
 def main(argv=None) -> None:
@@ -348,6 +366,7 @@ def main(argv=None) -> None:
     g.add_argument("--essai", action="store_true", help="passe sur Monitor puis remet le choix, sans lancer le jeu")
     g.add_argument("--remettre", action="store_true", help="remet le choix noté dès que l'application est ouverte")
     g.add_argument("--gardien", type=int, help=argparse.SUPPRESS)
+    g.add_argument("--essai-coupure", action="store_true", help=argparse.SUPPRESS)
     a = p.parse_args(argv)
     if a.remettre:
         note = read_note()
@@ -356,6 +375,9 @@ def main(argv=None) -> None:
             _write_note(note["mode"])        # le numéro noté date d'avant le redémarrage : un autre programme a pu le prendre
     if a.remettre or a.gardien:
         return _watch()
+    if a.essai_coupure:
+        force_monitor(App(), say=lambda _m: None)
+        os._exit(1)                          # comme un programme tué : rien de remis, rien de rangé
     if a.essai:
         sys.exit(0 if _try_out() else 1)
     _report()
