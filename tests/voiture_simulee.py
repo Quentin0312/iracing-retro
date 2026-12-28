@@ -208,21 +208,22 @@ FAULTS = ("fast", "power", "lift", "flick", "lock", "spin", "slide")
 
 
 def race(car: Car, track: Track, laps: int, seed: int, faults: float = 0.35, bent: float = 0.0,
-         slippery: tuple[int, float] | None = None) -> dict:
+         slippery: tuple[int, float] | None = None, grip_share: float = 0.97) -> dict:
     """Une course. `faults` : part des virages où le pilote force. `bent` : degrés de travers en ligne droite à
-    partir de la mi-course (voiture faussée par un choc). `slippery` :
-    (virage, adhérence restante), une piste sale à un seul endroit. Rend {channels, truth, laps, corners, length_m, front_weight}."""
+    partir de la mi-course (voiture faussée par un choc). `slippery` : (virage, adhérence restante), une piste sale à un seul
+    endroit. `grip_share` : part de l'adhérence que le pilote cherche. Rend {channels, truth, laps, corners, length_m, front_weight}."""
     rnd, shake = random.Random(seed), random.Random(seed + 1)       # `shake` à part : les courses déjà jugées restent les mêmes
     m, L = car.mass, car.wheelbase
     a, b = L * (1 - car.front), L * car.front
     inertia = m * a * b * 1.05
-    base = _speeds(car, track, 0.97)
+    base = _speeds(car, track, grip_share)
     peak = [math.radians(x) for x in car.peak]
     names = ("t", "lap_pct", "speed_kmh", "throttle", "brake", "steering_deg", "track_surface", "lat_accel_g", "long_accel_g",
              "vert_accel_g", "yaw_rate_deg_s", "velocity_x_ms", "velocity_y_ms", "lf_speed_kmh", "rf_speed_kmh",
              "lr_speed_kmh", "rr_speed_kmh", "alt_m", "abs_active", "lf_height_mm", "rf_height_mm", "lr_height_mm", "rr_height_mm")
     ch = {k: [] for k in names}
-    truth = {k: [] for k in ("front", "rear", "lock", "beta")}      # part du sommet de chaque essieu ; roue ralentie ; travers
+    # part du sommet de chaque essieu ; roue ralentie ; travers ; mètres parcourus et place en largeur (à gauche), sans arrondi
+    truth = {k: [] for k in ("front", "rear", "lock", "beta", "travelled", "off")}
 
     def plan(lap):
         out = {}
@@ -347,6 +348,8 @@ def race(car: Car, track: Track, laps: int, seed: int, faults: float = 0.35, ben
             truth["rear"].append(abs(ar) / grow[1])
             truth["lock"].append(-min(slip) if brk > .05 else 0.0)
             truth["beta"].append(math.degrees(abs(beta)))
+            truth["travelled"].append((lap - 1) * track.n + s)
+            truth["off"].append(off)
         i += 1
         t += DT
         if s >= track.n:
