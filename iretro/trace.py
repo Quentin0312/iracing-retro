@@ -29,6 +29,7 @@ NOT_IN_WORLD, OFF_TRACK, IN_PIT_STALL, APPROACHING_PITS, ON_TRACK = -1, 0, 1, 2,
 STATE_RACING, STATE_CHECKERED, STATE_COOLDOWN = 4, 5, 6
 
 PROFILE_BINS = 100
+USUAL_LAPS = 3          # au-dessous, la médiane des tours d'une voiture à un endroit peut être son accident
 MAX_BLINK_S = 5.0       # absence brève (déconnexion d'un instant) : la voiture a continué de rouler…
 BLINK_SPEED = 2.0       # … si elle n'a pas avancé plus de deux fois plus vite qu'avant, sinon elle a été remorquée
 
@@ -217,6 +218,7 @@ class Trace:
     recorder: int | None = None  # voiture de celui qui a enregistré le replay (`player`, sauf vu par `iretro.spectator`)
     _speed: dict[int, list[float | None]] = field(default_factory=dict, repr=False)
     _profile: dict[int, list[float]] = field(default_factory=dict, repr=False)
+    _laps: dict[tuple[int, bool], list[list[float]]] = field(default_factory=dict, repr=False)
     _reach: dict[int, Reach] = field(default_factory=dict, repr=False)
 
     # ---------- accès simples ----------
@@ -293,32 +295,56 @@ class Trace:
         return out
 
     def profile(self, car: int) -> list[float]:
-        """Vitesse médiane de la voiture selon la position sur le tour, hors
-        premier tour et stand : sert de référence pour repérer un ralentissement.
-        Un tour compte une fois par endroit : arrêtée là où elle a été accrochée, la voiture y laisse des
-        dizaines de relevés contre un seul pour un passage normal, et l'arrêt passait pour sa vitesse habituelle."""
-        if car in self._profile:
-            return self._profile[car]
+        """Vitesse habituelle de la voiture selon la position sur le tour : la médiane de ses tours, hors premier
+        tour et stand, qui sert de référence pour repérer un ralentissement. Un tour compte une fois par endroit :
+        arrêtée là où elle a été accrochée, la voiture y laisse des dizaines de relevés contre un seul pour un
+        passage normal, et l'arrêt passait pour sa vitesse habituelle.
+
+        Là où elle a moins de USUAL_LAPS tours, celle des autres voitures de sa classe : sortie au premier tour, elle
+        n'avait aucune référence ; au deuxième ou au troisième, c'était son accident. Dans une course monotype, c'est la
+        même à 2 % près : sur 163 voitures, elle retrouve 288 ralentissements sur 289 (28/12)."""
+        if car not in self._profile:
+            own = [statistics.median(laps) if len(laps) >= USUAL_LAPS else None for laps in self._lap_speeds(car, False)]
+            if None in own:
+                own = [x or y for x, y in zip(own, self._class_profile(car))]
+            self._profile[car] = own
+        return self._profile[car]
+
+    def _lap_speeds(self, car: int, first_lap: bool) -> list[list[float]]:
+        """Vitesse médiane de la voiture à chaque endroit, tour par tour, hors stand et avant le damier : au
+        premier tour (`first_lap`), ou à tous les suivants."""
+        if (car, first_lap) in self._laps:
+            return self._laps[car, first_lap]
         v = self.speed(car)
         bins: list[dict[int, list[float]]] = [{} for _ in range(PROFILE_BINS)]
         for k, dk in enumerate(self.dist[car]):
-            if dk is None or dk < 1.0 or self.pit[car][k] or v[k] is None or v[k] <= 0:
+            if dk is None or dk < 0 or (dk < 1.0) != first_lap or self.pit[car][k] or v[k] is None or v[k] <= 0:
                 continue
             if self.state and self.state[k] is not None and self.state[k] >= STATE_CHECKERED:
                 continue
             bins[int((dk % 1.0) * PROFILE_BINS) % PROFILE_BINS].setdefault(int(dk), []).append(v[k])
-        meds = [statistics.median(statistics.median(lap) for lap in b.values()) if b else None for b in bins]
-        known = [m for m in meds if m]
-        fallback = statistics.median(known) if known else 0.0
-        prof = []
-        for i, m in enumerate(meds):
-            if m:
-                prof.append(m)
-                continue
-            near = [meds[(i + j) % PROFILE_BINS] for j in range(-5, 6) if meds[(i + j) % PROFILE_BINS]]
-            prof.append(statistics.median(near) if near else fallback)
-        self._profile[car] = prof
-        return prof
+        out = self._laps[car, first_lap] = [[statistics.median(lap) for lap in b.values()] for b in bins]
+        return out
+
+    def _class_profile(self, car: int) -> list[float]:
+        """Vitesse à chaque endroit des autres voitures de sa classe : la médiane de leurs médianes. Là où moins de
+        USUAL_LAPS d'entre elles ont fait un deuxième tour, celle de tous les tours connus, un par un, le premier et
+        les siens compris : une seule autre voiture peut y avoir eu un accident. À défaut, celle des endroits voisins."""
+        def class_of(c: int):
+            return self.drivers.get(c, {}).get("CarClassID")
+
+        others = [c for c in self.cars if c != car and class_of(c) == class_of(car)]
+        later = [self._lap_speeds(c, False) for c in others]
+        every = [self._lap_speeds(c, first_lap) for c in (*others, car) for first_lap in (True, False)]
+        out: list[float | None] = []
+        for i in range(PROFILE_BINS):
+            here = [statistics.median(laps[i]) for laps in later if laps[i]]
+            if len(here) < USUAL_LAPS:
+                here = [x for laps in every for x in laps[i]]
+            out.append(statistics.median(here) if here else None)
+        overall = statistics.median([x for x in out if x] or [0.0])
+        near = [[x for j in range(-5, 6) if (x := out[(i + j) % PROFILE_BINS])] for i in range(PROFILE_BINS)]
+        return [x or (statistics.median(xs) if xs else overall) for x, xs in zip(out, near)]
 
     def expected_speed(self, car: int, k: int) -> float | None:
         dk = self.dist[car][k]

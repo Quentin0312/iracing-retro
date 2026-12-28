@@ -188,3 +188,9 @@ def runs(flags: list[bool], t: list[float], min_s: float = 0.0, tolerance_s: flo
         else:
             out.append([k, k])
     return [(a, b) for a, b in out if t[b] - t[a] >= min_s]
+
+
+def pit_times(trace: Trace, car: int, margin_s: float) -> list[tuple[float, float]]:
+    """Quand la voiture est au stand, ou à moins de margin_s d'y entrer ou d'en être sortie : elle y roule à la vitesse
+    de son arrêt, qui ne dit rien de sa course."""
+    return [(trace.t[a] - margin_s, trace.t[b] + margin_s) for a, b in runs(trace.pit[car], trace.t)]
