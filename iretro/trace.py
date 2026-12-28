@@ -14,6 +14,7 @@ change parfois avec un léger retard sur le passage de la ligne.
 from __future__ import annotations
 
 import bisect
+import math
 import statistics
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -93,6 +94,14 @@ def without_blinks(t: list[float], dist: list[float | None]) -> list[float | Non
     return out
 
 
+def _first_past(t: list[float], dist: list[float | None], line: float, after: int) -> float | None:
+    """Instant où une voiture passe `line` après l'échantillon `after` : interpolé, ou sa réapparition si elle était absente."""
+    k = next((k for k in range(after + 1, len(dist)) if dist[k] is not None and dist[k] >= line), None)
+    if k is None or dist[k - 1] is None:
+        return None if k is None else t[k]
+    return t[k - 1] + (t[k] - t[k - 1]) * (line - dist[k - 1]) / (dist[k] - dist[k - 1])
+
+
 class Standing:
     """Classement en course à chaque échantillon : seule définition de la place du projet, pour la
     trace comme pour positions.json.
@@ -102,9 +111,10 @@ class Standing:
     personne. À distance égale à la ligne, la première passée est devant ; une voiture à un tour
     reste derrière même si elle est passée avant. Une voiture qui disparaît sans avoir fini
     (abandon, déconnexion) garde la dernière distance relevée : on ne gagne sa place qu'en la
-    dépassant, comme au classement d'iRacing. Une voiture qui part des stands (`waiting` :
-    `waiting_in_pits`) est derrière toutes les autres, et voisine de personne, jusqu'à sa sortie. Les
-    courtes absences d'une voiture qui roule sont comblées (`without_blinks`)."""
+    dépassant, comme au classement d'iRacing. Une voiture absente quand elle passe le damier est arrivée dès
+    qu'elle reparaît après la ligne : son tour de rentrée la mettrait devant tout le monde. Une voiture qui part
+    des stands (`waiting` : `waiting_in_pits`) est derrière toutes les autres, et voisine de personne, jusqu'à sa
+    sortie. Les courtes absences d'une voiture qui roule sont comblées (`without_blinks`)."""
 
     def __init__(self, t: list[float], dist: dict[int, list[float | None]], finish_s: dict[int, float],
                  waiting: dict[int, float] | None = None):
@@ -113,6 +123,8 @@ class Standing:
         self.finish_s: dict[int, float] = {}
         self._line: dict[int, float] = {}                  # distance (tours entiers) à l'arrivée
         self._held: dict[int, list[float | None]] = {}     # dernière distance relevée
+        won_s = min(finish_s.values(), default=None)        # arrivée du premier
+        won = -1 if won_s is None else bisect.bisect_right(t, won_s) - 1
         for c, d in dist.items():
             last, held = None, []
             for x in d:
@@ -120,6 +132,15 @@ class Standing:
                 held.append(last)
             self._held[c] = held
             end = finish_s.get(c)
+            if end is None and won >= 0 and held[won] is not None:   # passage du damier pas vu
+                line = math.floor(held[won]) + 1.0
+                passed = _first_past(t, d, line, won)
+                if passed is not None and passed < won_s:   # passée juste avant le premier : encore un tour
+                    line += 1.0
+                    passed = _first_past(t, d, line, won)
+                if passed is not None:
+                    self.finish_s[c], self._line[c] = passed, line
+                continue
             near = min((k for k in range(len(d)) if d[k] is not None), key=lambda k: abs(t[k] - end), default=None) \
                 if end is not None else None
             if near is not None:
@@ -193,6 +214,7 @@ class Trace:
     timed_race: bool | None = None
     subsession_id: int | None = None  # WeekendInfo.SubSessionID : rapproche les résultats officiels d'iRacing
     lap_length_m: float | None = None  # WeekendInfo.TrackLength, en mètres ; None si le replay ne la donne pas
+    recorder: int | None = None  # voiture de celui qui a enregistré le replay (`player`, sauf vu par `iretro.spectator`)
     _speed: dict[int, list[float | None]] = field(default_factory=dict, repr=False)
     _profile: dict[int, list[float]] = field(default_factory=dict, repr=False)
     _reach: dict[int, Reach] = field(default_factory=dict, repr=False)
@@ -589,8 +611,9 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
         raise ValueError(f"aucune donnée pour la voiture du joueur ({player})")
 
     results, timed = {}, None
+    session_num = race_num if race_num is not None else header.get("race_session_num")
     for sess in compat.as_list(compat.get(session, "SessionInfo", "Sessions")):
-        if isinstance(sess, dict) and race_num is not None and sess.get("SessionNum") == race_num:
+        if isinstance(sess, dict) and session_num is not None and sess.get("SessionNum") == session_num:
             laps = sess.get("SessionLaps")
             if laps is not None:
                 timed = str(laps).strip().lower() == "unlimited"
@@ -607,7 +630,8 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
         # compteur de celui qui a enregistré le replay : ne dit rien d'un autre pilote
         incident_count=[compat.to_int(r.get("PlayerCarMyIncidentCount")) if recorder in (None, player) else None
                         for r in rows],
-        session_num=race_num if race_num is not None else header.get("race_session_num"),
+        recorder=player if recorder is None else recorder,
+        session_num=session_num,
         results=results, qualifying=_qualifying(session),
         iracing=compat.merge_info(header.get("iracing"), compat.iracing_info(session)),
         timed_race=timed,
