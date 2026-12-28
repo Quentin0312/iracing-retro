@@ -342,22 +342,21 @@ def events_context(laps: list[dict], events: dict | None, corner_ids: set[str]) 
         lap["contested"] = fights.get(lap["n"], [])
 
 
-RANK_KEYS = ("arrivee_classe_officielle", "arrivee_officielle", "arrivee")
+OFFICIAL_KEYS = ("arrivee_classe_officielle", "arrivee_officielle")
 
 
 def class_ranking(course: dict) -> list[dict]:
-    """Les voitures de ma classe classées à l'arrivée, du premier au dernier. Une seule sorte de
-    place pour toutes (la première que ma voiture a), pour ne pas mélanger classe et général."""
+    """Les voitures de ma classe classées à l'arrivée, du premier au dernier : la place officielle (pénalités
+    comprises) de celles qui en ont une, une seule sorte pour toutes pour ne pas mélanger classe et général, puis
+    les autres dans l'ordre calculé (je suis parti avant qu'elles arrivent). Vide si personne n'est arrivé."""
     me = course["pilote"]["car_idx"]
     cars = course.get("voitures") or []
     mine = next((v for v in cars if v.get("car_idx") == me), {})
-    key = next((k for k in RANK_KEYS if mine.get(k)), None)
-    if key is None:
+    same = [v for v in cars if v.get("classe_id") == mine.get("classe_id")]
+    key = next((k for k in OFFICIAL_KEYS if any(v.get(k) for v in same)), None)
+    if not any(v.get("damier_s") is not None for v in same) or not (key or any(v.get("arrivee") for v in same)):
         return []
-    same = [v for v in cars if v.get("classe_id") == mine.get("classe_id") and v.get(key)]
-    if not any(v.get("damier_s") is not None for v in same):
-        return []   # je suis parti avant la fin : personne n'est encore arrivé
-    return sorted(same, key=lambda v: v[key])
+    return sorted(same, key=lambda v: (not v.get(key), v.get(key) or v.get("arrivee") or len(cars) + 1))
 
 
 def winner(course: dict, positions: dict, ref_lap_s: float) -> dict | None:

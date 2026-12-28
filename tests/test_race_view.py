@@ -175,7 +175,7 @@ def test_classement_inconnu_ne_dit_pas_que_j_ai_gagne(tmp_path, root):
     shutil.copytree(root / "courses" / RACE, d)
     course = COURSE.load(d)
     for v in course["voitures"]:
-        for k in race_view.RANK_KEYS:
+        for k in (*race_view.OFFICIAL_KEYS, "arrivee"):
             v.pop(k, None)
     COURSE.write(d, course)
     v = race_view.build(d, tmp_path)

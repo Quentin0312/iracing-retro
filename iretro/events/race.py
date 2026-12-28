@@ -11,7 +11,8 @@ import statistics
 from dataclasses import dataclass, field
 
 from .. import compat
-from ..trace import IN_PIT_STALL, STATE_CHECKERED, STATE_COOLDOWN, Standing, Trace, green_index, waiting_in_pits
+from ..trace import (IN_PIT_STALL, STANDING_GAP_S, STATE_CHECKERED, STATE_COOLDOWN, Standing, Trace, green_index,
+                     waiting_in_pits)
 
 
 @dataclass
@@ -59,11 +60,14 @@ class Race:
         return {c: res for c, res in trace.results.items() if places.get(c, math.inf) < settled}
 
     def _still_racing(self, trace: Trace, car: int) -> bool:
-        """La voiture peut encore finir quand le replay s'arrête. Pas celle qui l'enregistre : c'est son départ qui
-        l'arrête. Aucune une fois la session close : iRacing attend la dernière voiture en piste (13 courses)."""
+        """La voiture peut encore finir quand le replay s'arrête : elle roulait il y a moins de STANDING_GAP_S (arrivée au
+        stand ou perdue de vue depuis plus longtemps, une sur deux ne repart pas ; 10 s est le délai qui se trompe le
+        moins souvent de place, sur 6275 départs simulés dans 13 courses, 28/12). Pas celle qui l'enregistre : c'est
+        son départ qui l'arrête. Aucune une fois la session close : iRacing attend la dernière voiture en piste."""
         if car in self.standing.finish_s or car == trace.recorder or (trace.state[-1] or 0) >= STATE_COOLDOWN:
             return False
-        return trace.retired_s(car) is None and trace.surface[car][-1] != IN_PIT_STALL
+        recent = range(trace.index_at(trace.t[-1] - STANDING_GAP_S), len(trace))
+        return any(trace.dist[car][k] is not None and trace.surface[car][k] != IN_PIT_STALL for k in recent)
 
     def _final_key(self, trace: Trace, car: int) -> tuple[float, float, float]:
         """Ce qui classe une voiture à l'arrivée : ses tours bouclés, l'instant où elle a bouclé le dernier (plus
@@ -75,7 +79,7 @@ class Race:
         if self._still_racing(trace, car):   # drapeau pas encore sorti : elle fera plus de tours qu'une voiture partie
             return math.floor(d) + 1 if self.checkered_s is not None else math.inf, -math.inf, d
         laps = max(0, math.floor(d))
-        done = trace.crossing_time(car, float(laps)) if laps else None
+        done = trace.time_at_dist(car, float(laps)) if laps else None   # même passée pendant une absence
         return laps, -math.inf if done is None else -done, d
 
     def racing(self, car: int, time_s: float) -> bool:
@@ -105,7 +109,9 @@ def find_race(trace: Trace) -> Race:
         v = [x for x in trace.speed(trace.player) if x and x > 0]
         ref = 1.0 / statistics.median(v) if v else 90.0
 
-    checkered = next((t for t, s in zip(trace.t, trace.state) if s is not None and s >= STATE_CHECKERED), None)
+    # un premier relevé qui porte encore l'état de la session d'avant n'est pas un drapeau à damier
+    state = [s or 0 for s in trace.state]
+    checkered = next((trace.t[k] for k in range(1, len(trace)) if state[k] >= STATE_CHECKERED > state[k - 1]), None)
     total_laps = None
     from_state = any(s is not None for s in trace.state)
     if not from_state:

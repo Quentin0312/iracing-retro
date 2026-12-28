@@ -94,6 +94,14 @@ def without_blinks(t: list[float], dist: list[float | None]) -> list[float | Non
     return out
 
 
+def _first_past(t: list[float], dist: list[float | None], line: float, after: int) -> float | None:
+    """Instant où une voiture passe `line` après l'échantillon `after` : interpolé, ou sa réapparition si elle était absente."""
+    k = next((k for k in range(after + 1, len(dist)) if dist[k] is not None and dist[k] >= line), None)
+    if k is None or dist[k - 1] is None:
+        return None if k is None else t[k]
+    return t[k - 1] + (t[k] - t[k - 1]) * (line - dist[k - 1]) / (dist[k] - dist[k - 1])
+
+
 class Standing:
     """Classement en course à chaque échantillon : seule définition de la place du projet, pour la
     trace comme pour positions.json.
@@ -115,7 +123,8 @@ class Standing:
         self.finish_s: dict[int, float] = {}
         self._line: dict[int, float] = {}                  # distance (tours entiers) à l'arrivée
         self._held: dict[int, list[float | None]] = {}     # dernière distance relevée
-        won = bisect.bisect_right(t, min(finish_s.values())) - 1 if finish_s else -1   # arrivée du premier
+        won_s = min(finish_s.values(), default=None)        # arrivée du premier
+        won = -1 if won_s is None else bisect.bisect_right(t, won_s) - 1
         for c, d in dist.items():
             last, held = None, []
             for x in d:
@@ -125,9 +134,12 @@ class Standing:
             end = finish_s.get(c)
             if end is None and won >= 0 and held[won] is not None:   # passage du damier pas vu
                 line = math.floor(held[won]) + 1.0
-                over = next((k for k in range(won, len(d)) if held[k] >= line), None)
-                if over is not None:
-                    self.finish_s[c], self._line[c] = t[over], line
+                passed = _first_past(t, d, line, won)
+                if passed is not None and passed < won_s:   # passée juste avant le premier : encore un tour
+                    line += 1.0
+                    passed = _first_past(t, d, line, won)
+                if passed is not None:
+                    self.finish_s[c], self._line[c] = passed, line
                 continue
             near = min((k for k in range(len(d)) if d[k] is not None), key=lambda k: abs(t[k] - end), default=None) \
                 if end is not None else None
@@ -599,8 +611,9 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
         raise ValueError(f"aucune donnée pour la voiture du joueur ({player})")
 
     results, timed = {}, None
+    session_num = race_num if race_num is not None else header.get("race_session_num")
     for sess in compat.as_list(compat.get(session, "SessionInfo", "Sessions")):
-        if isinstance(sess, dict) and race_num is not None and sess.get("SessionNum") == race_num:
+        if isinstance(sess, dict) and session_num is not None and sess.get("SessionNum") == session_num:
             laps = sess.get("SessionLaps")
             if laps is not None:
                 timed = str(laps).strip().lower() == "unlimited"
@@ -618,7 +631,7 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
         incident_count=[compat.to_int(r.get("PlayerCarMyIncidentCount")) if recorder in (None, player) else None
                         for r in rows],
         recorder=player if recorder is None else recorder,
-        session_num=race_num if race_num is not None else header.get("race_session_num"),
+        session_num=session_num,
         results=results, qualifying=_qualifying(session),
         iracing=compat.merge_info(header.get("iracing"), compat.iracing_info(session)),
         timed_race=timed,

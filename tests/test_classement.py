@@ -332,3 +332,75 @@ def test_le_pilote_suivi_par_un_spectateur_n_est_pas_parti():
     header["player"]["car_idx"], header["session"]["DriverInfo"]["DriverCarIdx"] = 1, 1
     trace = tr.from_rows(header, rows)
     assert events.find_race(trace).finish_positions(trace) == {0: 1, 2: 2, 1: 3}
+
+
+@pytest.mark.parametrize("seen, places", [
+    ("au stand", {0: 1, 1: 2, 3: 3, 2: 4}),      # arrivée à son stand il y a 5 s : elle repartira
+    ("garée", {0: 1, 1: 2, 2: 3, 3: 4}),         # depuis 40 s : elle a abandonné
+    ("perdue de vue", {0: 1, 1: 2, 3: 3, 2: 4}),
+])
+def test_arret_au_stand_ou_absence_d_un_instant_quand_je_pars(seen, places):
+    """Une voiture à son stand, ou absente, au dernier relevé n'a pas forcément abandonné."""
+    left_s = 260.0
+    since = left_s - (40 if seen == "garée" else 5)
+    header, rows = simulate.generate(scenario(0, 8, 20, 30))
+    rows = [r for r in rows if r["SessionTime"] <= left_s]
+    stop = next(r["CarIdxLapDistPct"][3] for r in rows if r["SessionTime"] >= since)
+    for r in rows:
+        if r["SessionTime"] >= since and seen == "perdue de vue":
+            r["CarIdxLapDistPct"][3], r["CarIdxTrackSurface"][3] = -1, tr.NOT_IN_WORLD
+        elif r["SessionTime"] >= since:
+            r["CarIdxLapDistPct"][3], r["CarIdxTrackSurface"][3], r["CarIdxOnPitRoad"][3] = stop, tr.IN_PIT_STALL, True
+    trace = tr.from_rows(header, rows)
+    assert events.find_race(trace).finish_positions(trace) == places
+
+
+@pytest.mark.parametrize("before_s", [0.1, 0.4])
+def test_a_un_tour_passee_juste_avant_le_vainqueur_elle_roule_encore(before_s):
+    """Passée juste avant le vainqueur, même entre les deux mêmes relevés, une voiture à un tour a encore un tour à
+    faire : elle n'est pas arrivée, et finira devant moi, arrêté dans le dernier tour."""
+    sc = scenario(0.2, 8, 20, [(0, 40), (100, 40), (270, 90.2 - before_s)], end_after_s=35.0)
+    sc.cars[2].absent.append((285.0, 1e9))
+    header, rows = simulate.generate(sc)
+    trace = tr.from_rows(header, rows)
+    race = events.find_race(trace)
+    assert race.finish_s.keys() == race.standing.finish_s.keys() == {0, 1}
+    assert race.finish_positions(trace) == {0: 1, 1: 2, 3: 3, 2: 4}
+
+
+def test_l_etat_reste_de_la_session_d_avant_n_est_pas_un_drapeau():
+    header, rows = simulate.generate(scenario(0, 8, 20))
+    rows[0]["SessionState"] = tr.STATE_COOLDOWN
+    race = events.find_race(tr.from_rows(header, rows))
+    assert race.laps == LAPS and race.checkered_s == pytest.approx(300, abs=1)
+
+
+def test_vainqueur_officiel_connu_meme_si_je_pars_avant_les_autres(tmp_path):
+    """La première passée a pris une pénalité, je pars avant que les derniers arrivent : ma place officielle n'est
+    pas connue, celle du vainqueur l'est."""
+    sc = scenario(0, 8, 20, [(0, 30), (100, 30), (200, 50)], end_after_s=35.0)
+    sc.cars[2].absent.append((285.0, 1e9))
+    course, view = extract(tmp_path, sc, result_rows(3, 3, 2, 2, order=(1, 0, 2, 3)))
+    assert me_in(course)["arrivee_officielle"] is None and view["winner"]["car_idx"] == 1
+
+
+def test_ligne_passee_pendant_une_absence_le_tour_garde_son_heure():
+    """Perdue de vue 7 s sur la ligne, la voiture 1 a quand même bouclé ce tour avant la 2 : partie ensuite, elle
+    reste devant."""
+    sc = scenario(0, 8, 20, 40)
+    sc.cars[1].absent += [(214.0, 221.0), (260.0, 1e9)]
+    sc.cars[2].absent.append((270.0, 1e9))
+    header, rows = simulate.generate(sc)
+    trace = tr.from_rows(header, rows)
+    assert trace.crossing_time(1, 2.0) is None
+    assert events.find_race(trace).finish_positions(trace) == {0: 1, 3: 2, 1: 3, 2: 4}
+
+
+def test_resultats_lus_meme_sans_le_type_de_la_session(tmp_path):
+    """Infos de session abîmées : le numéro relevé par la lecture du replay suffit à retrouver ses résultats."""
+    header, rows = simulate.generate(scenario(0, 8, 20))
+    session = header["session"]["SessionInfo"]["Sessions"][0]
+    session["ResultsPositions"], header["race_session_num"] = result_rows(3, 3, 3, order=(1, 0, 2)), session["SessionNum"]
+    del session["SessionType"]
+    trace = tr.from_rows(header, rows)
+    assert {c: r["Position"] for c, r in events.find_race(trace).final_results(trace).items()} == {1: 1, 0: 2, 2: 3}
