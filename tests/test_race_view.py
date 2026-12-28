@@ -60,7 +60,7 @@ def test_la_vue_respecte_son_schema(view):
 
 
 def test_en_tete_et_tours(view):
-    assert (view["track"], view["grid"], view["finish"], view["starters"]) == ("Oulton Park Circuit", 3, 7, 12)
+    assert (view["track"], view["grid"], view["finish"], view["starters"]) == ("Oulton Park Circuit", 3, 12, 12)
     laps = view["laps"]
     assert [lap["position"] for lap in laps] == [3, 3, 3, 2, 7, 7]
     # places gagnées ou perdues sur chaque tour, le premier par rapport à la grille
@@ -228,7 +228,7 @@ def test_classement_inconnu_ne_dit_pas_que_j_ai_gagne(tmp_path, root):
     shutil.copytree(root / "courses" / RACE, d)
     course = COURSE.load(d)
     for v in course["voitures"]:
-        for k in race_view.RANK_KEYS:
+        for k in (*race_view.OFFICIAL_KEYS, "arrivee"):
             v.pop(k, None)
     COURSE.write(d, course)
     v = race_view.build(d, tmp_path)
@@ -481,5 +481,5 @@ def test_la_fin_de_ma_course():
     assert end([0.1, 4.2, None], [3, 3, -1], flag=800.0) == 400.0               # parti
     assert end([0.1, 4.2, 4.2], [3, 3, 1], flag=800.0) == 400.0                 # garé à mon stand
     assert end([0.1, 4.2, 4.2], [3, 3, 1]) == 400.0
-    assert end([0.1, 4.2, 9.0], [3, 3, 3]) is None                              # replay arrêté en route
+    assert end([0.1, 4.2, 9.0], [3, 3, 3]) == 900.0                             # parti en roulant : le replay s'arrête là
     assert race_view.my_race_end_s({}, {}, {}, 7) is None
