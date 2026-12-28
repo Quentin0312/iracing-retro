@@ -22,7 +22,7 @@ Une vidéo embarquée dit déjà beaucoup, sans rien calculer. **[admis]**
 
 ## Par le calcul
 
-Tout ce qui suit est **[déduit]** : des calculs d'ordre de grandeur, avec leurs hypothèses, destinés à orienter la recherche. **Ils sont à vérifier sur une voiture dont on a la télémétrie.** Échelle de certitude : [README](README.md#degrés-de-certitude).
+Tout ce qui suit est **[déduit]** : des calculs d'ordre de grandeur, avec leurs hypothèses, destinés à orienter la recherche. **Ils sont à vérifier sur une voiture dont on a la télémétrie** ; la première vérification est [plus bas](#ce-que-donne-la-mesure). Échelle de certitude : [README](README.md#degrés-de-certitude).
 
 **Voiture d'exemple des calculs** : monoplace école sans appui (Formula Ford), 82 kW au moteur, 88 % à la roue, 490 kg avec pilote et essence, surface de traînée 0,55 m², adhérence 1,3 g, roulement 1,8 %. C'est un cas favorable : sans appui ni aide, les effets se séparent bien. Pour une autre voiture, refaire le calcul avec ses valeurs ([voitures.md](voitures.md#3-ordres-de-grandeur-comparés)) ; ce qui change est dit au fil du texte.
 
@@ -38,7 +38,7 @@ Tout ce qui suit est **[déduit]** : des calculs d'ordre de grandeur, avec leurs
 | Image, caméra fixée à la voiture | Dérive de la voiture, rotation, roulis, plongée | Les pédales |
 | Image, caméra extérieure | Dérive visible, angle des roues avant, fumée, poussière | Les petits angles |
 
-La position sur le tour est **une seule dimension** : la courbure doit venir d'ailleurs (tracé du circuit), et la ligne exacte du pilote reste inconnue.
+La position sur le tour est **une seule dimension** : la courbure doit venir d'ailleurs (tracé du circuit, volant), et la place du pilote dans la largeur n'y laisse au mieux qu'une trace ([mesurée plus bas](#ce-que-donne-la-mesure)).
 
 ## La décélération sans frein
 
@@ -56,7 +56,7 @@ Une voiture ralentit même pied levé. Ordres de grandeur :
 
 Conséquences :
 - Une décélération en virage **sous 0,3 g environ ne prouve pas le frein** dans cet exemple. Des freinages finis en ligne passent ainsi facilement pour du trail braking.
-- Les derniers 10 à 20 % de pression d'un trail braking (0,1 à 0,25 g) se perdent dans ce bruit : la **fin** du frein lue sur la position est floue par nature. Mieux vaut chercher la rupture de pente que le passage par zéro.
+- Les derniers 10 à 20 % de pression d'un trail braking (0,1 à 0,25 g) se perdent dans ce bruit : la **fin** du frein lue sur la position est floue par nature. Mieux vaut chercher la rupture de pente que le passage par zéro. Avec une position à 2 mm près et la voiture bien connue, ce flou tombe à 1,5 m ([mesure](#ce-que-donne-la-mesure)).
 - Le seuil se mesure sur la voiture : décélération en virage quand on sait que le frein est relâché, par tranche de vitesse et de force latérale.
 - Meilleur test du trail braking : au moment où le volant atteint, disons, la moitié de son maximum, la décélération est-elle nettement au-dessus de celle d'une voiture pied levé au même endroit ?
 
@@ -159,6 +159,31 @@ Précautions, à l'œil comme avec un programme :
 - Comparer par virage au même endroit, pas à un seuil unique sur le tour.
 - Ce que l'on apprend en observant un seul pilote contient ses habitudes. Sur un autre, s'appuyer sur la physique et dire « probable ».
 - Annoncer ce qui reste indécidable plutôt que de choisir au hasard.
+
+## Ce que donne la mesure
+
+**[mesuré]** Décembre 2026, dans iRacing. Un pilote est traité comme un inconnu : on ne prend de sa voiture que la position sur le tour (60 fois par seconde, à 2 mm près), le volant (un pas d'un demi-degré, une image sur deux) et le rapport. Ses vraies pédales servent de vérité. Voiture de tourisme à propulsion (Toyota GR86 Cup) au Red Bull Ring, apprise sur quatre courses, jugée sur 201 passages propres de onze autres séances sur le sec, critères écrits avant.
+
+| Geste | Erreur médiane | Neuf fois sur dix | Face à « il fait comme d'habitude » |
+|---|---|---|---|
+| Début du freinage | 0,7 m | 2,2 m | erreur moyenne divisée par 5 |
+| Trail braking, présence | 268 sur 271 | 19 de trop | à peine mieux : le geste est presque toujours là |
+| Trail braking, début (la voiture commence à tourner) | 1,5 m | 4,5 m | par 2,5 |
+| Trail braking, fin du frein | 1,5 m | 6,8 m | par 4 |
+| Frein gardé en commençant à tourner | 2,6 points de pédale | 8,5 | par 3 |
+| Première reprise de l'accélérateur | 0,8 m | 3,7 m | par 5, sauf une touche légère, invisible |
+| Pleine charge | 2,7 m | 14,6 m | par 2,7 |
+| Lever de pied en virage | 12 sur 23 | 9 de trop | – |
+| Place dans la largeur, au point le plus lent | 0,35 m | 0,94 m | par 2,6 |
+| Vitesse mini | 0,6 km/h | 1,5 km/h | par 2,5 |
+
+- **Ce qui rend la lecture possible** : comparer l'accélération de la voiture non pas à un seuil, mais à ce qu'elle vaut pied à fond et pied levé, à la même vitesse, sur le même rapport et dans un virage aussi serré. Il faut donc l'avoir apprise sur une voiture identique ; une course suffit.
+- **Ce qui reste invisible, comme le calcul l'annonçait** : passer de 100 à 85 % d'accélérateur, et une touche de 10 à 20 % tôt dans le virage. Un pilote qui en a l'habitude paraît reprendre plus tard qu'en vrai, de 37 m au pire.
+- **La place dans la largeur se devine en virage, pas en ligne droite.** La ligne de référence de ce simulateur est faite d'arcs mis bout à bout, tous les 20 m environ. Sa courbure saute à chaque raccord, et l'avancement d'une voiture y change d'allure d'autant plus qu'elle est loin de la ligne.
+- **Une voiture faussée par un choc trompe tout** : elle ne va droit que le volant tourné, et 2° suffisent à décaler les repères de plusieurs mètres. Relever l'angle tenu en ligne droite et le retirer. Dans une course de 18 voitures, trois en étaient là (4,7° pour deux d'entre elles, 18° pour la dernière).
+- **Pluie, avec une voiture apprise sur le sec** : la fin du frein (1,6 m) et la pression tiennent ; le début du trail braking, la reprise et la place dans la largeur, non.
+- **Autre voiture**, pendant la mise au point : sur une monoplace école sans appui (Ray FF1600) à Oulton Park, même précision pour la fin du frein (1,4 m) et la reprise (1,3 m). Le début du trail braking y est flou dans un virage où la force latérale monte par paliers.
+- **Sur un vrai adversaire**, dont une vidéo montre les feux stop : 64 freinages sur 66 retrouvés, un en trop, début à 0,01 s près et fin à 0,05 s.
 
 ## Autres signes d'une technique
 

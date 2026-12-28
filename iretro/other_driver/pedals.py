@@ -64,7 +64,8 @@ class Drive:
     lat_accel: np.ndarray       # m/s², tel que l'accéléromètre de la voiture l'aurait donné
     brake: np.ndarray           # 0 à 1
     throttle: np.ndarray
-    place: np.ndarray           # mètres à gauche de ma ligne médiane, NaN hors de `read`
+    place: np.ndarray           # mètres à gauche de ma ligne médiane, à 0,35 m près en virage : trop flou pour être montré ;
+                                # NaN hors de `read`
     engine_gap: float           # m/s² : sa poussée pied à fond, moins celle de ma voiture ; NaN si elle n'a pas pu être jugée
     wheel_gap: float            # ce que la voiture tourne de plus que son volant ne le laissait attendre, en part
 
