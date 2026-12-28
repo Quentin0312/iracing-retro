@@ -20,9 +20,9 @@ import argparse
 import json
 import re
 import sys
+import threading
 import time
 import traceback
-from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Protocol
@@ -35,7 +35,17 @@ from .store import MAX_FILE, Store, StoreError
 
 COOKIE = "iretro"
 MAX_BODY = 4096                 # une demande de la page
+BODY_S = 10.0                   # et le temps qu'elle a pour arriver en entier
 MAX_MANIFEST = 8 << 20
+MAX_CONNECTIONS = 200           # au-delà, une connexion est fermée aussitôt : la mémoire du VPS tient
+PROTECTION = {                  # sur toutes les réponses, vidéos comprises
+    "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+                               "font-src 'self' data:; media-src 'self'; object-src 'none'; base-uri 'none'; "
+                               "form-action 'self'; frame-ancestors 'none'",
+    "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Resource-Policy": "same-origin",
+    "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex, nofollow",
+}
+HTTPS_ONLY = "max-age=31536000"
 PC_ROUTES = ("/api/pc", "/api/pc/wake", "/api/pc/watching")
 
 
@@ -56,6 +66,25 @@ def device_name(user_agent: str) -> str:
     return f"{browser} sur {system}"
 
 
+class _Body:
+    """Le corps d'une demande, et rien d'autre : pas un octet de la demande suivante ne se lit par ici, et ce qui reste
+    à lire se sait."""
+
+    def __init__(self, stream, length: int):
+        self._stream, self.left = stream, length
+
+    def read(self, size: int) -> bytes:
+        return self._took(self._stream.read(min(size, self.left)))
+
+    def read1(self, size: int) -> bytes:
+        """Ce qui est déjà arrivé, sans attendre le reste."""
+        return self._took(self._stream.read1(min(size, self.left)))
+
+    def _took(self, data: bytes) -> bytes:
+        self.left -= len(data)
+        return data
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "iretro"
     sys_version = ""
@@ -72,18 +101,18 @@ class Handler(BaseHTTPRequestHandler):
         pass                     # ni adresses ni pages vues dans un journal
 
     # ---------------------------------------------------------------- réponses
+    def send_response(self, code: int, message: str | None = None) -> None:
+        """Les protections partent avec toute réponse, celles de `pc` et du serveur de Python comprises."""
+        super().send_response(code, message)
+        for k, v in PROTECTION.items():
+            self.send_header(k, v)
+        if self.secure:
+            self.send_header("Strict-Transport-Security", HTTPS_ONLY)
+
     def _send(self, status: int, content_type: str, body: bytes, extra: dict | None = None) -> None:
         self._answered = True
         self.send_response(status)
-        headers = {
-            "Content-Type": content_type, "Content-Length": str(len(body)), "Cache-Control": "no-store",
-            "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-                                       "font-src 'self' data:; media-src 'self'; object-src 'none'; base-uri 'none'; "
-                                       "form-action 'self'; frame-ancestors 'none'",
-            "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex, nofollow",
-            **(extra or {}),
-        }
-        for k, v in headers.items():
+        for k, v in {"Content-Type": content_type, "Content-Length": str(len(body)), "Cache-Control": "no-store", **(extra or {})}.items():
             self.send_header(k, v)
         self.end_headers()
         if self.command != "HEAD":
@@ -94,28 +123,43 @@ class Handler(BaseHTTPRequestHandler):
 
     def _error(self, status: int, message: str) -> None:
         """Une demande refusée avant d'avoir été lue ferme la connexion : son corps y traînerait encore."""
-        self.close_connection = self.close_connection or self.command in ("POST", "PUT")
+        self.close_connection = self.close_connection or self.rfile.left > 0
         self._json({"error": message}, status, {"Connection": "close"} if self.close_connection else None)
 
-    def _body(self, limit: int) -> bytes | None:
-        """Le corps de la demande ; None, et la réponse est faite, s'il est trop long ou sans longueur."""
-        try:
-            length = int(self.headers.get("Content-Length") or "")
-        except ValueError:
-            self._error(411, "longueur attendue")
+    def _length(self) -> int | None:
+        """La longueur du corps ; None si elle n'est pas dite, ou pas d'une seule façon : le proxy et ce serveur
+        doivent voir la demande finir au même endroit."""
+        said = self.headers.get_all("Content-Length") or ([] if self.command in ("POST", "PUT") else ["0"])
+        if self.headers.get("Transfer-Encoding") is not None or len(said) != 1 or not re.fullmatch(r"[0-9]{1,12}", said[0].strip()):
             return None
-        if not 0 <= length <= limit:
+        return int(said[0])
+
+    def _body(self, limit: int, *, slow: bool = False) -> bytes | None:
+        """Le corps de la demande ; None, et la réponse est faite, s'il est trop long. TimeoutError s'il n'est pas arrivé
+        en entier en `BODY_S` secondes : envoyé au compte-gouttes, il garderait un fil occupé. `slow` : un envoi du PC,
+        qui a tout son temps tant qu'il avance."""
+        if self.rfile.left > limit:
             self._error(413, "demande trop longue")
             return None
-        return self.rfile.read(length)
+        end, pieces = time.monotonic() + BODY_S, []
+        try:
+            while self.rfile.left:
+                if not slow:
+                    self.connection.settimeout(max(0.001, end - time.monotonic()))
+                pieces.append(self.rfile.read1(self.rfile.left))
+                if not pieces[-1]:
+                    raise ConnectionError("demande coupée")
+        finally:
+            self.connection.settimeout(self.timeout)
+        return b"".join(pieces)
 
-    def _json_body(self, limit: int = MAX_BODY) -> dict | None:
-        body = self._body(limit)
+    def _json_body(self, limit: int = MAX_BODY, *, slow: bool = False) -> dict | None:
+        body = self._body(limit, slow=slow)
         if body is None:
             return None
         try:
             doc = json.loads(body or b"{}")
-        except ValueError:
+        except (ValueError, RecursionError):
             doc = None
         if not isinstance(doc, dict):
             self._error(400, "demande illisible")
@@ -127,12 +171,16 @@ class Handler(BaseHTTPRequestHandler):
         """L'adresse du visiteur, donnée par le proxy (le dernier ajout : le reste, le visiteur l'écrit lui-même)."""
         return (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[-1].strip()
 
+    @property
+    def _cookie_name(self) -> str:
+        """« __Host- » : le navigateur n'accepte ce cookie que de cette adresse, en HTTPS. Une page voisine (toutes les
+        adresses en sslip.io se partagent le même site) ne peut ni le remplacer ni le masquer."""
+        return f"__Host-{COOKIE}" if self.secure else COOKIE
+
     def _cookie(self) -> str | None:
-        try:
-            found = SimpleCookie(self.headers.get("Cookie") or "").get(COOKIE)
-        except CookieError:
-            return None
-        return found.value if found else None
+        """Lu à la main : un cookie mal écrit, posé par une page voisine, n'empêche pas de trouver le nôtre."""
+        pairs = (part.strip().partition("=") for part in "; ".join(self.headers.get_all("Cookie") or []).split(";"))
+        return next((value for name, _, value in pairs if name == self._cookie_name), None)
 
     def _bearer(self) -> str | None:
         kind, _, token = (self.headers.get("Authorization") or "").partition(" ")
@@ -140,6 +188,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def _signed_in(self) -> bool:
         return self.access.device(self._cookie(), BROWSER) is not None
+
+    def _from_elsewhere(self) -> bool:
+        """Une autre page demande des données ou une vidéo d'ici : le navigateur le dit lui-même."""
+        return self.headers.get("Sec-Fetch-Site") in ("cross-site", "same-site")
 
     def _same_site(self) -> bool:
         """Une action vient de la page elle-même, jamais d'un autre site : même origine, contenu JSON."""
@@ -161,13 +213,20 @@ class Handler(BaseHTTPRequestHandler):
         self._handle(self._put)
 
     def _handle(self, answer) -> None:
+        """Répond, puis s'assure qu'il ne reste rien de cette demande dans la connexion, que le proxy garde ouverte et
+        prête à d'autres visiteurs : le reste passerait pour le début de la demande suivante."""
         self._answered = False
-        path = unquote(urlsplit(self.path).path)
+        length, stream = self._length(), self.rfile
+        self.rfile = _Body(stream, length or 0)
         try:
+            if length is None or (length and self.command not in ("POST", "PUT")):
+                self.close_connection = True
+                return self._error(411 if length is None else 400, "longueur attendue" if length is None else "demande illisible")
+            path = unquote(self.path.partition("?")[0])
             if path.startswith("/device/"):      # l'ESP32 et le PC : leur jeton est contrôlé par `pc`
                 if not (self.pc and self.pc.route(self, self.command, path)):
                     self._error(404, "adresse inconnue")
-                return
+                return None
             answer(path)
         except (ConnectionError, TimeoutError):
             self.close_connection = True         # le lecteur a sauté ailleurs dans la vidéo : normal
@@ -177,8 +236,13 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
             if not self._answered:
                 self._error(500, "La page a eu un problème.")
+        finally:
+            self.close_connection = self.close_connection or self.rfile.left > 0
+            self.rfile = stream
 
     def _get(self, path: str) -> None:
+        if path.startswith(("/api/", "/media/")) and self._from_elsewhere():
+            return self._error(403, "demande refusée : elle ne vient pas de la page")
         if path == "/api/session":
             token = self._cookie() if self._signed_in() else None
             # Chaque visite repousse la fin du cookie : l'appareil ne redemande jamais le mot de passe.
@@ -203,7 +267,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._signed_in():
             return self._error(401, "Appareil pas connecté.")
         if path in PC_ROUTES:
-            # Corps lu ici : laissé dans la connexion, il passerait pour le début de la demande suivante.
+            # Corps lu, même s'il ne dit rien : la connexion peut resservir.
             return None if self._body(MAX_BODY) is None else self._pc_route(path)
         if path == "/api/moments/favorite":
             body = self._json_body()
@@ -223,7 +287,7 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---------------------------------------------------------------- entrer
     def _set_cookie(self, token: str) -> dict:
-        return {"Set-Cookie": f"{COOKIE}={token}; Path=/; Max-Age={SESSION_S}; HttpOnly; SameSite=Strict" + ("; Secure" if self.secure else "")}
+        return {"Set-Cookie": f"{self._cookie_name}={token}; Path=/; Max-Age={SESSION_S}; HttpOnly; SameSite=Strict" + ("; Secure" if self.secure else "")}
 
     def _sign_in(self) -> None:
         body = self._json_body()
@@ -275,7 +339,7 @@ class Handler(BaseHTTPRequestHandler):
     def _sync_post(self, path: str) -> None:
         if self.access.device(self._bearer(), "pc") is None:
             return self._error(401, "jeton refusé")
-        body = self._json_body(MAX_MANIFEST)
+        body = self._json_body(MAX_MANIFEST, slow=True)
         if body is None:
             return None
         try:
@@ -295,7 +359,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(401, "jeton refusé")
         if not path.startswith("/sync/files/"):
             return self._error(404, "adresse inconnue")
-        body = self._body(MAX_FILE)
+        body = self._body(MAX_FILE, slow=True)
         if body is None:
             return None
         try:
@@ -307,6 +371,26 @@ class Handler(BaseHTTPRequestHandler):
 
 class RemoteServer(ThreadingHTTPServer):
     daemon_threads = True
+    request_queue_size = 128     # une page demande tout d'un coup ; 5, la valeur de Python, la ferait attendre
+
+    def __init__(self, *args, **kwargs):
+        self._free = threading.BoundedSemaphore(MAX_CONNECTIONS)
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request, client_address) -> None:
+        if not self._free.acquire(blocking=False):
+            return self.shutdown_request(request)
+        try:
+            super().process_request(request, client_address)
+        except BaseException:    # pas de fil de plus : la place est rendue
+            self._free.release()
+            raise
+
+    def process_request_thread(self, request, client_address) -> None:
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._free.release()
 
     def handle_error(self, request, client_address) -> None:
         if not isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):

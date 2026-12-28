@@ -198,25 +198,30 @@ def test_sans_reglage_rien_ne_part(settings, monkeypatch):
 
 
 def test_relier_le_pc(settings, monkeypatch, capsys):
-    monkeypatch.setattr(sync.getpass, "getpass", lambda _: "faux")
-    assert sync.main(["--regler", settings.address]) == 1 and config.config().distance.jeton is None
+    sent, started = [], []
+    monkeypatch.setattr(sync, "run", lambda *a, **k: sent.append(1) or {"files": 1, "stars": 0})
+    monkeypatch.setattr(sync, "_start_agent", lambda: started.append(1))
+    for wrong, why in (("\x16", "pas un jeton"), ("x" * 43, "jeton refusé")):    # Ctrl+V qui n'a rien collé ; jeton d'avant
+        monkeypatch.setattr(sync.getpass, "getpass", lambda _, wrong=wrong: wrong)
+        assert sync.main(["--regler", settings.address]) == 1 and config.config().distance.jeton is None and not sent + started
+        assert why in capsys.readouterr().err
     monkeypatch.setattr(sync.getpass, "getpass", lambda _: settings.token)
-    assert sync.main(["--regler", settings.address]) == 0
+    assert sync.main(["--regler", settings.address]) == 0 and sent == started == [1]          # tout part, sans autre commande
     assert config.config().distance == config.Distance(settings.address, settings.token)
     assert config.config().reveil == config.Reveil(settings.address, settings.token)          # un seul jeton à coller
     shown = config.decrire(config.config())
     assert settings.address in shown and settings.token not in shown
-    sent = []
-    monkeypatch.setattr(sync, "run", lambda *a, **k: sent.append(1) or {"files": 1, "stars": 0})
-    assert sync.main([]) == 0 and sent == [1]
     with batch_state.Lock(settings.root / "lot"):                           # une analyse tourne : elle enverra à sa fin
         assert sync.main([]) == 3 and sync.main(["--lot"]) == 0
+        assert sync.main(["--regler", settings.address]) == 0 and "partira tout seul" in capsys.readouterr().out
     monkeypatch.setattr(sync, "sim_open", lambda: True)
     assert sync.main([]) == 3 and len(sent) == 2
     monkeypatch.setattr(sync, "sim_open", lambda: False)
     with sync.only_one():
         assert sync.main([]) == 3
     assert "Page à jour" in (settings.root / "logs" / "distance.log").read_text(encoding="utf-8")
+    assert sync.main(["--delier"]) == 0                                     # plus rien ne part, l'agent des vidéos s'arrête
+    assert sync.configured() is None and config.config().reveil == config.Reveil()
 
 
 def test_l_appli_arrete_l_envoi_avant_de_toucher_aux_fichiers(settings, monkeypatch):

@@ -2,13 +2,23 @@
 (`remote_pc.agent`) : une seule règle, pour qu'aucun autre fichier du PC ne puisse sortir."""
 from __future__ import annotations
 
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 MEDIA_TYPES = {".mp4": "video/mp4", ".webm": "video/webm", ".mkv": "video/x-matroska", ".mov": "video/quicktime"}
 
 
+def _stays_inside(rel: str) -> bool:
+    """Ce chemin, tel qu'il est écrit, reste sous son dossier. Lu comme Windows le lirait, la lecture la plus large :
+    disque, partage réseau (« //machine/partage »), « .. », deux-points."""
+    written = PureWindowsPath(rel)
+    return not written.anchor and ".." not in written.parts and ":" not in rel
+
+
 def inside(base: Path, rel: str) -> Path | None:
-    """Le fichier `rel` de `base`, None s'il n'existe pas ou s'il en sort (« .. », lien, chemin absolu)."""
+    """Le fichier `rel` de `base`, None s'il n'existe pas ou s'il en sort (« .. », lien, chemin absolu). Un chemin qui
+    sort est refusé sans être cherché : chercher un partage réseau suffirait à faire appeler cette machine par Windows."""
+    if not _stays_inside(rel):
+        return None
     try:
         target = (base / rel).resolve()
         target.relative_to(base.resolve())
