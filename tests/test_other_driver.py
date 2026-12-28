@@ -157,6 +157,26 @@ def test_une_voiture_faussee_par_un_choc(world):
     assert after is None or after["passes"] < before["passes"]
 
 
+def test_un_releve_troue(world):
+    """Quelques images manquées ne déplacent rien. Un long trou retire son passage, sans fausser les autres."""
+    model, other = world["model"], world["other"].as_seen(draw=5)
+    n = np.arange(len(other.x))
+
+    def marks(kept):
+        s = seen(5000 + n[kept], other.t[kept], (other.x / CIRCUIT.n % 1.0)[kept], other.steering_deg[kept], other.gear[kept],
+                 other.surface[kept], other.lap[kept], CIRCUIT.n)
+        return usual_marks(drive_channels(s, read(model, s)), world["corners"], CIRCUIT.n)
+
+    whole, holed = marks(n >= 0), marks(n % (5 * RATE) > 3)
+    for corner, there in whole.items():
+        assert holed[corner]["passes"] == there["passes"]
+        assert [holed[corner][k] for k in ("brake_m", "turn_in_m", "release_m")] == pytest.approx([there[k] for k in ("brake_m", "turn_in_m", "release_m")], abs=1)
+    braking = int(np.searchsorted(other.x, (2 + world["corners"][2]["apex_pct"]) * CIRCUIT.n - 40))
+    without = marks((n < braking) | (n > braking + 30))
+    assert without["V3"]["passes"] == whole["V3"]["passes"] - 1
+    assert without["V3"]["release_m"] == pytest.approx(whole["V3"]["release_m"], abs=3)
+
+
 def test_trop_peu_de_mes_tours(world):
     short = replace(world["me"], speed=np.zeros_like(world["me"].speed))
     with pytest.raises(NotEnoughLaps):
@@ -187,10 +207,25 @@ def test_images_manquees_et_ligne_franchie():
              [3, 3, 3, 3, 1, 3], [4, 4, 5, 5, 5, 5], 1000.0)
     assert s.t == pytest.approx(100 + np.arange(8) / RATE)
     assert s.x == pytest.approx([996, 998, 1000, 1002, 1004, 1006, 1008, 1010])      # comblé, et sans retour à zéro
-    assert s.steering_deg.tolist() == [10, 10, 20, 20, 20, 30, 30, 30] and s.lap.tolist() == [4, 4, 5, 5, 5, 5, 5, 5]
+    assert s.steering_deg == pytest.approx([10, 10, 20, 70 / 3, 80 / 3, 30, 30, 30]) and s.lap.tolist() == [4, 4, 5, 5, 5, 5, 5, 5]
     assert s.pit.tolist() == [False] * 6 + [True, False]
     with pytest.raises(ValueError):
         seen(frames, frames / RATE, [-1.0] * 6, [0] * 6, [0] * 6, [-1] * 6, [0] * 6, 1000.0)
+
+
+def test_trou_sur_la_ligne_et_prises_qui_se_chevauchent():
+    """Un trou court se devine, tour compris ; à une image de plus, la voiture n'est pas vue. L'ordre des images ne compte pas."""
+    def crossing(frames):
+        lap = np.where(frames < 105, 4, 5)                                  # la ligne est franchie à l'image 105
+        return seen(frames, frames / RATE, (0.9791 + frames * 2e-4) % 1, frames / 10, [3] * len(frames), [3] * len(frames), lap, 1000.0)
+
+    whole = crossing(np.arange(200))
+    short, long = (crossing(np.r_[np.arange(100), np.arange(100 + missed, 200)]) for missed in (8, 9))
+    for s in (short, long, crossing(np.r_[np.arange(90, 200), np.arange(110)])):        # la dernière : deux prises, la suite d'abord
+        assert s.x == pytest.approx(whole.x) and s.steering_deg == pytest.approx(whole.steering_deg)
+        assert s.lap.tolist() == whole.lap.tolist() == [4] * 105 + [5] * 95
+    assert (short.surface == 3).all()
+    assert long.surface.tolist() == [3] * 100 + [-1] * 9 + [3] * 91
 
 
 def test_vu_comme_un_replay(world):

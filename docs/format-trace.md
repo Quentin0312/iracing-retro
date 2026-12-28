@@ -44,7 +44,8 @@ Lu dans iRacing sur 115 s de la course 9, caméra sur moi puis sur un autre pilo
 - Caméra sur un autre pilote : `Speed`, `Throttle`, `Yaw` et les autres variables sans `CarIdx` restent celles de ma voiture.
 - `LatAccel` et `LongAccel` sont fausses quand la lecture est accélérée.
 - La lecture en x16 ne voit qu'une image sur 16 ; à 60 valeurs par seconde, il faut lire en x1.
-- `SessionTime` est parfois celui de l'image d'avant (3 fois sur 100 en x1) : pour dater à l'image près, lire aussi `ReplayFrameNum`.
+- `SessionTime` se décale par moments d'une à trois images (environ 3 % du temps en x1) : pour dater à l'image près, lire aussi `ReplayFrameNum`.
+- En x1, aucune image n'a manqué sur 120 000 sans filmer. Pendant un filmage, 90 sur 59 000, par trous de 1 à 4 images, toutes dans la première seconde et demie d'une prise.
 
 ## Versions
 

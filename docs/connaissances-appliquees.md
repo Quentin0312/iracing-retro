@@ -88,7 +88,7 @@ Théorie : [reconnaitre-sans-telemetrie.md](connaissances/reconnaitre-sans-telem
 - Le volant d'un autre pilote est grossier (pas de 0,47° au centre, plus gros quand le volant tourne, environ 28 changements par seconde) : les petites corrections disparaissent, le contre-braquage franc reste.
 - Les calculs d'ordre de grandeur de la base se vérifient sur ma voiture, dont le `.ibt` donne la vérité (`rpm`, `throttle`, accélération, latitude et longitude).
 - Exclure 0,2 à 0,3 s autour de chaque changement de rapport (`CarIdxGear`).
-- **L'heure lue avec une image du replay est en retard d'une image environ 3 fois sur 100** : la voiture semble sauter de 80 cm. Dater par le numéro d'image (`ReplayFrameNum`), jamais par `SessionTime`.
+- **L'heure lue avec une image du replay se décale par moments d'une à trois images**, environ 3 % du temps : la voiture semble sauter, de 2,40 m au pire. Dater par le numéro d'image (`ReplayFrameNum`), jamais par `SessionTime`.
 
 ### Son trail braking
 
@@ -107,6 +107,7 @@ Bornes :
 
 - **Sur le sec.** Sous la pluie, avec ce que j'ai appris sur le sec, le début du trail braking n'est plus sûr (3,2 m, 8,5 m neuf fois sur dix), sa fin et le dosage si.
 - Il faut quatre de mes tours entiers et propres sur ce circuit avec cette voiture ; ma course du jour suffit. En dessous, `NotEnoughLaps`.
+- Le relevé peut avoir des trous. Jusqu'à 8 images manquées d'affilée (0,13 s), aucun repère ne bouge de plus de 3 m ; au-delà, la voiture est dite non vue et le passage ne compte pas. Un filmage n'en a manqué que 4 d'affilée au plus.
 - `Drive.familiar` refuse une voiture qui n'est pas la mienne : la Ray lue avec ce qu'a appris la Formula Vee, et l'inverse, sont refusées. Une voiture faussée par un choc est redressée jusqu'à 5° de volant, puis n'est plus lue.
 - Une seule voiture a passé l'examen, la GR86 au Red Bull Ring. La Ray à Oulton Park donne les mêmes résultats sauf pour le début du trail braking ; en Formula Vee et en Ferrari, mes séances n'ont pas assez de tours propres.
 - Toucher à la lecture (`pedals.py`, `smoother.py`, `track.py`, `regression.py`, `recording.py`) demande un nouvel examen, sur des séances jamais vues : celles-ci sont usées. Aucun écart de geste ne se chiffre en temps : ce n'est pas démontré.
