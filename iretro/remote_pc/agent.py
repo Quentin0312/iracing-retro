@@ -3,7 +3,8 @@
     python -m iretro.remote_pc.agent
 
 Lancé au démarrage de Windows, sans session ouverte (`iretro.remote_pc.boot`). Sans adresse ni jeton dans
-`[reveil]` de config.toml, il s'arrête aussitôt : rien ne tourne et rien ne sort du PC.
+`[reveil]` de config.toml, il s'arrête aussitôt : rien ne tourne et rien ne sort du PC. Changés pendant qu'il tourne,
+ils comptent tout de suite : un PC délié ne répond plus à l'ancienne page.
 
 Il n'écoute sur aucun port. Le VPS ne peut lui demander qu'une chose : un morceau d'une vidéo de iRacingRetro/
 (`iretro.media`). Aucune action, aucun autre fichier. Protocole : docs/allumage-a-distance.md.
@@ -107,12 +108,14 @@ class Agent:
 
     def __init__(self, address: str, token: str, root: Callable[[], Path], *, extinction: bool = False,
                  delay_s: float = 900.0, in_use=power.in_use, analysing=power.analysing, uptime_s=power.uptime_s,
-                 keep_awake=power.keep_awake, shut_down=power.shut_down, say=print, clock=time.monotonic):
+                 keep_awake=power.keep_awake, shut_down=power.shut_down, say=print, clock=time.monotonic,
+                 settled: Callable[[], bool] = lambda: True):
         self._link = lambda: Link(address, token)
         self._link()                    # adresse invalide : dit tout de suite
         self._root, self._extinction, self._delay_s = root, extinction, delay_s
         self._in_use, self._analysing, self._uptime_s = in_use, analysing, uptime_s
         self._keep_awake, self._shut_down, self._say, self._clock = keep_awake, shut_down, say, clock
+        self._settled = settled         # faux quand les réglages ne sont plus ceux d'ici
         self._lock = threading.Lock()
         self._stop, self._leaving = threading.Event(), threading.Event()
         self._started = clock()
@@ -160,7 +163,7 @@ class Agent:
                     raise LinkError(f"réponse {status} inattendue du VPS")
                 self._learn(doc)
                 pause = 1.0
-                if doc.get("job"):
+                if doc.get("job") and not self._stop.is_set():
                     self._serve(link, doc["job"])
             except Exception as e:  # noqa: BLE001  (réseau pas encore là, VPS en panne : réessayer, toujours)
                 link.close()
@@ -204,17 +207,22 @@ class Agent:
         self._leaving.clear()
         return False
 
-    def run(self) -> None:
+    def run(self) -> bool:
+        """Tourne jusqu'à l'extinction du PC (vrai), ou jusqu'à `stop` ou un changement de réglages (faux)."""
         workers = [threading.Thread(target=self._work, name=f"liaison-{i}", daemon=True) for i in range(WORKERS)]
         for t in workers:
             t.start()
         while not self._stop.is_set():
+            if not self._settled():
+                self.stop()
+                break
             try:
                 if self.tick():
-                    return
+                    return True
             except Exception as e:  # noqa: BLE001  (réglages illisibles un instant : le PC reste allumé, la vidéo passe)
                 self._say(f"Extinction pas vérifiée : {e}")
             self._stop.wait(TICK_S)
+        return False
 
     def stop(self) -> None:
         self._stop.set()
@@ -240,18 +248,26 @@ def configured(settings: Reveil) -> bool:
     return bool(settings.adresse and settings.jeton)
 
 
-def main() -> int:
-    settings = config().reveil
-    if not configured(settings):
-        print("Accès à distance non réglé ([reveil] adresse et jeton de config.toml) : rien à faire.")
-        return 0
-    agent = Agent(settings.adresse, settings.jeton, lambda: config().sorties, extinction=settings.extinction,
-                  delay_s=settings.delai_extinction_min * 60, say=journal)
-    journal("Agent démarré" + (", extinction seule activée." if settings.extinction else "."))
+def _unchanged(settings: Reveil) -> bool:
     try:
-        agent.run()
-    except KeyboardInterrupt:
-        agent.stop()
+        return config().reveil == settings
+    except ErreurConfig:
+        return True             # fichier illisible un instant : on garde ce qu'on sait
+
+
+def main() -> int:
+    while configured(settings := config().reveil):
+        agent = Agent(settings.adresse, settings.jeton, lambda: config().sorties, extinction=settings.extinction,
+                      delay_s=settings.delai_extinction_min * 60, say=journal, settled=lambda s=settings: _unchanged(s))
+        journal("Agent démarré" + (", extinction seule activée." if settings.extinction else "."))
+        try:
+            if agent.run():
+                return 0
+        except KeyboardInterrupt:
+            agent.stop()
+            return 0
+        journal("Réglages changés.")
+    print("Accès à distance non réglé ([reveil] adresse et jeton de config.toml) : rien à faire.")
     return 0
 
 

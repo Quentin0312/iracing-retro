@@ -8,28 +8,56 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import ipaddress
 import json
 import os
 import secrets
 import threading
 import time
 from collections import deque
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from ..formats import write_bytes_atomic
 
+try:
+    import fcntl
+except ImportError:                 # Windows : un essai du serveur sur le PC, jamais l'installation
+    fcntl = None
+
 FILENAME = "access.json"
+LOCK_FILE = "access.lock"
 BROWSER = "browser"                 # un appareil où j'ai tapé le mot de passe
 MACHINES = ("pc", "relay")          # le PC fixe ; l'ESP32 qui l'allume
 SESSION_S = 400 * 24 * 3600         # la plus longue vie qu'un navigateur accorde à un cookie
 SEEN_EVERY_S = 6 * 3600             # la dernière visite n'est réécrite qu'à ce rythme
 MIN_PASSWORD = 10
+MIN_VARIETY = 5                     # caractères différents, une fois retiré ce qu'un robot essaie en premier
+KNOWN = ("motdepasse", "password", "azertyuiop", "qwertyuiop", "1234567890", "0987654321", "123456789", "azerty", "qwerty", "iracing", "retro")
+LETTERS = "abcdefghjkmnpqrstuvwxyz"  # sans i, l ni o : un mot de passe tiré au hasard se recopie sans hésiter
 _HASHING = threading.BoundedSemaphore(2)     # une empreinte prend 32 Mo : cent demandes à la fois videraient la mémoire du VPS
 SCRYPT = {"n": 2 ** 15, "r": 8, "p": 1, "maxmem": 64 << 20}
 
 
 def _digest(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+def random_password() -> str:
+    """« tkvm-qwbn-hrpz » : à taper une fois sur un téléphone, sans changer de clavier."""
+    return "-".join("".join(secrets.choice(LETTERS) for _ in range(4)) for _ in range(3))
+
+
+def check_strength(password: str) -> None:
+    """ValueError si un robot le trouverait dans ses listes : trop court, ou rien d'autre qu'une suite connue."""
+    if len(password) < MIN_PASSWORD:
+        raise ValueError(f"Mot de passe trop court : {MIN_PASSWORD} caractères au moins.")
+    rest = "".join(password.lower().split())
+    for word in KNOWN:
+        rest = rest.replace(word, "")
+    if len(set(rest)) < MIN_VARIETY:
+        raise ValueError("Mot de passe trop facile à deviner.")
 
 
 def hash_password(password: str) -> dict:
@@ -44,39 +72,51 @@ class Access:
     def __init__(self, folder: Path):
         self.path = Path(folder) / FILENAME
         self._lock = threading.RLock()
-        self._read_at: int | None = None
+        self._version: tuple | None = None
         self._doc: dict = {}
+
+    def _on_disk(self) -> tuple:
+        """Ce qui change à chaque écriture. L'heure seule ne suffit pas : deux écritures peuvent porter la même."""
+        s = self.path.stat()
+        return s.st_mtime_ns, s.st_ino, s.st_size
 
     def _load(self) -> dict:
         try:
-            written = self.path.stat().st_mtime_ns
-            if written != self._read_at:
+            version = self._on_disk()
+            if version != self._version:
                 self._doc = json.loads(self.path.read_text(encoding="utf-8"))
-                self._read_at = written
+                self._version = version
         except FileNotFoundError:
-            self._doc, self._read_at = {}, None
+            self._doc, self._version = {}, None
         self._doc.setdefault("password", None)
         self._doc.setdefault("devices", [])
         return self._doc
 
-    def _save(self) -> None:
-        write_bytes_atomic(self.path, json.dumps(self._doc, ensure_ascii=False, indent=1).encode())
-        try:
-            self.path.chmod(0o600)
-        except OSError:
-            pass
-        self._read_at = self.path.stat().st_mtime_ns
+    @contextmanager
+    def _changing(self) -> Iterator[dict]:
+        """Le fichier, à soi seul le temps du bloc, puis réécrit. Le service et `admin` sont deux programmes : sans ce
+        verrou, une visite notée au même instant pourrait faire revenir un appareil qu'on vient de retirer."""
+        with self._lock, self.path.with_name(LOCK_FILE).open("a") as lock:
+            if fcntl:
+                fcntl.flock(lock, fcntl.LOCK_EX)      # levé à la fermeture du fichier
+            self._version = None                      # relu quoi qu'il arrive
+            doc = self._load()
+            self._version = None                      # et encore après une erreur en route : rien n'est alors écrit
+            yield doc
+            write_bytes_atomic(self.path, json.dumps(doc, ensure_ascii=False, indent=1).encode())
+            try:
+                self.path.chmod(0o600)
+            except OSError:
+                pass
+            self._version = self._on_disk()
 
     # ---------------------------------------------------------------- mot de passe
     def set_password(self, password: str) -> None:
         """Nouveau mot de passe : chaque navigateur devra le retaper. Les machines gardent leur jeton."""
-        if len(password) < MIN_PASSWORD:
-            raise ValueError(f"mot de passe trop court : {MIN_PASSWORD} caractères au moins")
-        with self._lock:
-            doc = self._load()
+        check_strength(password)
+        with self._changing() as doc:
             doc["password"] = hash_password(password)
             doc["devices"] = [d for d in doc["devices"] if d["role"] != BROWSER]
-            self._save()
 
     def check_password(self, password: str) -> bool:
         with self._lock:
@@ -94,12 +134,10 @@ class Access:
         if role != BROWSER and role not in MACHINES:
             raise ValueError(f"rôle inconnu : {role}")
         token, now = secrets.token_urlsafe(32), time.time() if now is None else now
-        with self._lock:
-            doc = self._load()
+        with self._changing() as doc:
             doc["devices"] = [d for d in doc["devices"] if (role == BROWSER or d["role"] != role) and not _expired(d, now)]
             doc["devices"].append({"id": secrets.token_hex(4), "role": role, "name": name[:80], "token": _digest(token),
                                    "created": int(now), "seen": int(now)})
-            self._save()
         return token
 
     def device(self, token: str | None, role: str, now: float | None = None) -> dict | None:
@@ -107,31 +145,49 @@ class Access:
         if not token:
             return None
         digest, now = _digest(token), time.time() if now is None else now
+
+        def find(doc: dict) -> dict | None:
+            return next((d for d in doc["devices"]
+                         if d["role"] == role and hmac.compare_digest(d["token"], digest) and not _expired(d, now)), None)
         with self._lock:
-            found = next((d for d in self._load()["devices"]
-                          if d["role"] == role and hmac.compare_digest(d["token"], digest) and not _expired(d, now)), None)
+            found = find(self._load())
             if found and now - found["seen"] > SEEN_EVERY_S:
-                found["seen"] = int(now)
-                self._save()
+                with self._changing() as doc:
+                    if found := find(doc):            # retiré entre-temps : il ne revient pas
+                        found["seen"] = int(now)
             return dict(found) if found else None
+
+    def missing(self) -> list[str]:
+        """Ce qu'il reste à faire pour que la page serve : le mot de passe, le jeton du PC."""
+        with self._lock:
+            doc = self._load()
+            done = {"mot-de-passe": doc["password"] is not None, "jeton": any(d["role"] == "pc" for d in doc["devices"])}
+        return [step for step, ok in done.items() if not ok]
 
     def devices(self) -> list[dict]:
         with self._lock:
             return [{k: v for k, v in d.items() if k != "token"} for d in self._load()["devices"]]
 
     def revoke(self, device_id: str) -> bool:
-        with self._lock:
-            doc = self._load()
-            kept = [d for d in doc["devices"] if d["id"] != device_id]
-            if len(kept) == len(doc["devices"]):
-                return False
-            doc["devices"] = kept
-            self._save()
-            return True
+        with self._changing() as doc:
+            before = len(doc["devices"])
+            doc["devices"] = [d for d in doc["devices"] if d["id"] != device_id]
+            return len(doc["devices"]) < before
 
 
 def _expired(device: dict, now: float) -> bool:
     return device["role"] == BROWSER and now - device["seen"] > SESSION_S
+
+
+def _subscriber(address: str) -> str:
+    """À qui est cette adresse. En IPv6, un abonné en a 2^64 : elles comptent pour une seule."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if ip.version == 4 or ip.ipv4_mapped:
+        return str(ip if ip.version == 4 else ip.ipv4_mapped)
+    return f"{int(ip) >> 64:x}::/64"
 
 
 class Throttle:
@@ -144,7 +200,7 @@ class Throttle:
 
     def attempt(self, address: str, now: float | None = None) -> bool:
         """Un essai de plus, compté raté d'avance : cent essais envoyés ensemble comptent pour cent. Faux : refusé."""
-        now = time.monotonic() if now is None else now
+        address, now = _subscriber(address), time.monotonic() if now is None else now
         with self._lock:
             while self._failures and now - self._failures[0][0] > max(self.window_s, self.total_window_s):
                 self._failures.popleft()
@@ -157,6 +213,7 @@ class Throttle:
 
     def succeeded(self, address: str) -> None:
         """C'était le bon mot de passe : cet essai ne compte plus."""
+        address = _subscriber(address)
         with self._lock:
             last = next((f for f in reversed(self._failures) if f[1] == address), None)
             if last:
