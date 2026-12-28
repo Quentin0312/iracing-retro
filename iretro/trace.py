@@ -35,6 +35,7 @@ BLINK_SPEED = 2.0       # … si elle n'a pas avancé plus de deux fois plus vit
 
 GRID_PCT = 0.9          # une voiture vue pour la première fois après le départ est sur la grille au-delà, dans son premier tour avant
 STANDING_GAP_S = 10.0   # trou du replay comblé au classement (vu jusqu'à 9,9 s au Red Bull Ring, course 4)
+TAPE_END_S = 1.0        # au bout du replay, la recherche d'incidents d'iRacing se pose sur la dernière image : pas un incident
 
 
 class Reach:
@@ -663,7 +664,7 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
     return Trace(
         t=t, player=player, cars=sorted(dist), dist=dist, surface=surface, pit=pit,
         state=state, drivers=drivers, cameras=cameras,
-        markers=sorted(markers, key=lambda m: m[0]),
+        markers=sorted((m for m in markers if m[0] < t[-1] - TAPE_END_S), key=lambda m: m[0]),
         # compteur de celui qui a enregistré le replay : ne dit rien d'un autre pilote
         incident_count=[compat.to_int(r.get("PlayerCarMyIncidentCount")) if recorder in (None, player) else None
                         for r in rows],

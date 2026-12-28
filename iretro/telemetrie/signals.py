@@ -85,6 +85,7 @@ class Signals:
         self.speed = column("speed_kmh") or [0.0] * self.n
         self.brake = column("brake") or [0.0] * self.n
         self.throttle = column("throttle") or [0.0] * self.n
+        self.pedals = bool(channels.get("brake") and channels.get("throttle"))      # sans l'une, lâcher l'autre ne se juge pas
         self.steer = column("steering_deg")
         self.steer_known = [x is not None for x in channels.get("steering_deg") or [None] * self.n]
         surface = channels.get("track_surface")
