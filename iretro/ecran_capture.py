@@ -48,7 +48,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from . import depart_sim, souris
-from .awake import someone_here, press_unassigned_key
+from .awake import press_unassigned_key, someone_here
 from .common import DATA_DIR
 from .config import config
 from .filet import lancer_gardien, pid_vivant, reparer_runonce, runonce

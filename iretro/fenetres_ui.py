@@ -25,7 +25,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from .awake import someone_here, press_unassigned_key
+from .awake import press_unassigned_key, someone_here
 from .ecran_capture import Ecran
 from .fermeture import SIM_EXE, UI_EXE
 from .filet import lancer_gardien, pid_vivant, reparer_runonce, runonce
