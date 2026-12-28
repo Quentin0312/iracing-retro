@@ -10,9 +10,9 @@ import type { MarkTone, SeriesTone } from '@/design/tones';
 import { SERIES_TONES } from '@/design/tones';
 import { formatDate } from '@/lib/format';
 import { filterByPeriod, type Period } from '@/lib/period';
-import { linearAxis, nearest, placeGroups, position, positionInGroup, timeAxis, type Axis, type AxisGroup } from '@/lib/scales';
+import { linearAxis, nearest, placeGroups, position, positionInGroup, timeAxis, type Axis, type AxisGroup, type PlacedGroup } from '@/lib/scales';
 import { useElementWidth } from '@/lib/useElementWidth';
-import { iconShape, type IconName } from './Icon';
+import { Icon, iconShape, type IconName } from './Icon';
 import { InfoTip } from './InfoTip';
 import styles from './Chart.module.css';
 
@@ -153,10 +153,11 @@ export interface ChartProps {
    * Écrit la valeur sur chaque point (peu de points, valeurs à lire sans survoler) : au-dessus de la
    * courbe la plus haute, au-dessous de l'autre. Les graduations restent peu nombreuses. Tout est alors
    * écrit : ni infobulle ni curseur au survol, qui feraient croire à un clic. Trop de points pour la largeur, les
-   * valeurs se chevaucheraient : elles se lisent alors au survol, comme sur les autres graphiques.
+   * valeurs se chevaucheraient : elles se lisent alors au survol, comme sur les autres graphiques, et un clic y
+   * ouvre la même chose.
    */
   showValues?: boolean;
-  /** Rangées de valeurs sous les graduations ; cachées quand elles se toucheraient. */
+  /** Rangées de valeurs sous les graduations ; dans l'infobulle quand elles se toucheraient. */
   xRows?: readonly ChartXRow[];
   /** Légende des signes posés sur les courbes (bandes, repères), sur la même ligne que celle des tracés. */
   signs?: ReactNode;
@@ -265,6 +266,22 @@ function Key({ tone }: { tone: SeriesTone }) {
   );
 }
 
+/** Une valeur des rangées du dessous, quand elle se lit dans l'infobulle : son icône, sa flèche, son texte. */
+function RowNote({ row, value }: { row: ChartXRow; value: ChartXRow['values'][number] }) {
+  const icon = value.icon ?? row.icon;
+  return (
+    <span className={`${styles.xRow} ${styles.tooltipNote}`} data-tone={row.tone}>
+      {icon && <Icon name={icon} size={16} />}
+      {value.arrow && (
+        <svg width="18" height="18" viewBox="-27 -27 54 54" aria-hidden="true">
+          <path transform={`rotate(${value.arrow.deg})`} d={strengthArrow(value.arrow.strength)} />
+        </svg>
+      )}
+      <span className={value.icon ? styles.srOnly : undefined}>{[value.text, row.unit].filter(Boolean).join('\u00a0')}</span>
+    </span>
+  );
+}
+
 export function Chart({
   title,
   hideTitle = false,
@@ -351,9 +368,11 @@ export function Chart({
     const group = groupOf(value);
     return group ? marginLeft + positionInGroup(group, value) : position(value, xAxis.domain, xRange);
   };
-  // Place entre deux points voisins : sans elle, ni valeurs écrites ni rangées sous les graduations.
+  // Place entre deux points voisins : ce qui n'en a pas assez pour être écrit (les valeurs, les rangées sous les
+  // graduations, le nom d'un groupe) se lit au survol.
   const spacing = width > 0 ? Math.min(...columns.slice(1).map((value, i) => px(value) - px(columns[i] ?? value))) : Infinity;
-  const showValues = valuesWanted && spacing >= VALUE_COLUMN;
+  const nameFits = (group: PlacedGroup) => group.right - group.left >= groupLabelWidth(group.label);
+  const showValues = valuesWanted && spacing >= VALUE_COLUMN && groups.every(nameFits);
   const xRows = spacing >= ROW_COLUMN ? everyRow : [];
   const hoverable = hasData && !showValues;
 
@@ -415,6 +434,11 @@ export function Chart({
       setActiveX(null);
       return;
     }
+    if (event.key === 'Enter' && activeAction) {
+      event.preventDefault();
+      activeAction.onClick();
+      return;
+    }
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
     const index = activeX === null ? -1 : xValues.indexOf(activeX);
@@ -435,10 +459,12 @@ export function Chart({
           rows: visible.flatMap((item) => {
             const point = item.points.find((p) => p.x === activeX);
             const band = item.bands.find((b) => b.x === activeX);
-            return point ? [{ id: item.id, name: item.name, tone: item.tone, y: point.y, context: [point.note, band?.description].filter(Boolean).join(' · ') }] : [];
+            return point ? [{ id: item.id, name: item.name, tone: item.tone, y: point.y, action: item.action?.(point) ?? null, context: [point.note, band?.description].filter(Boolean).join(' · ') }] : [];
           }),
           marks: marks.filter((m) => m.x === activeX),
+          notes: xRows.length > 0 ? [] : everyRow.flatMap((row) => row.values.filter((value) => value.x === activeX).map((value) => ({ row, value }))),
         };
+  const activeAction = active?.rows.find((row) => row.action)?.action ?? null;
   // L'infobulle se range du côté opposé au point survolé, pour ne pas cacher ses voisins.
   const tooltipOnLeft = active !== null && px(active.x) > marginLeft + plotWidth / 2;
   const rowHeights = xRows.map((row) => ROW_LINE + (row.values.some((value) => value.arrow) ? ROW_ARROW : 0));
@@ -640,7 +666,7 @@ export function Chart({
         className={styles.plot}
         tabIndex={hoverable ? 0 : -1}
         role="group"
-        aria-label={hoverable ? `${title}. Flèches gauche et droite pour lire les valeurs.` : title}
+        aria-label={hoverable ? `${title}. Flèches gauche et droite pour lire les valeurs${visible.some((item) => item.action) ? ', Entrée pour ouvrir' : ''}.` : title}
         onKeyDown={onKeyDown}
         onBlur={() => setActiveX(null)}
       >
@@ -662,8 +688,7 @@ export function Chart({
               groups.map((group, i) => (
                 <g key={group.first}>
                   {i > 0 && <line className={styles.groupEdge} x1={marginLeft + group.left} x2={marginLeft + group.left} y1={0} y2={svgHeight} />}
-                  {/* Trop peu de place pour le nom de chaque groupe : il se lit au survol d'un point. */}
-                  {group.right - group.left >= groupLabelWidth(group.label) && (
+                  {nameFits(group) && (
                     <text className={styles.groupLabel} x={marginLeft + group.left + GROUP_LABEL_PAD} y={14}>
                       {group.label}
                     </text>
@@ -743,12 +768,14 @@ export function Chart({
             {hoverable && (
               <rect
                 className={styles.hit}
+                data-clickable={activeAction !== null}
                 x={marginLeft}
                 y={plotTop}
                 width={plotWidth}
                 height={bottom - plotTop}
                 onPointerMove={onPointerMove}
                 onPointerLeave={() => setActiveX(null)}
+                onClick={activeAction?.onClick}
               />
             )}
           </svg>
@@ -771,8 +798,16 @@ export function Chart({
                 <strong>{formatY(row.y)}</strong>
                 {visible.length > 1 && <span>{row.name}</span>}
                 {row.context && <span>· {row.context}</span>}
+                {row.action && <Icon name="play" size={14} />}
               </div>
             ))}
+            {active.notes.length > 0 && (
+              <div className={styles.tooltipRow}>
+                {active.notes.map(({ row, value }) => (
+                  <RowNote key={row.name} row={row} value={value} />
+                ))}
+              </div>
+            )}
             {active.marks.map((mark, i) => (
               <div key={i} className={styles.tooltipRow}>
                 {mark.description}

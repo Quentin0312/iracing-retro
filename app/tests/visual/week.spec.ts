@@ -22,6 +22,9 @@ interface WeekMontage {
   };
 }
 
+/** La vidéo du meilleur tour d'une course, que le bilan de la fixture n'a pas encore. */
+const bestLapVideo = (course: string) => ({ best_lap_n: 3, best_lap_videos: [{ source: 'course_entiere', id: null, fichier: `courses/${course}/course_entiere.webm`, debut_video_s: 6, fin_video_s: 20 }] });
+
 /** Ma place au rythme, inventée : mieux, moins bien et autant que mes arrivées. */
 const PACE = [9, 6, 5, 8, 4, 7, 11, 9];
 
@@ -33,7 +36,7 @@ async function openWeek(page: Page, { montage, lead = 5, edit }: { montage?: { f
     week.weather = JSON.parse(read('week-weather.json').toString()) as unknown;
     // Ce bilan date d'avant les vidéos des meilleurs tours ; la première course n'en a pas.
     for (const race of week.week.evolution.courses.slice(1)) {
-      Object.assign(race, { best_lap_n: 3, best_lap_videos: [{ source: 'course_entiere', id: null, fichier: `courses/${race.course}/course_entiere.webm`, debut_video_s: 6, fin_video_s: 20 }] });
+      Object.assign(race, bestLapVideo(race.course));
     }
     week.places = Object.fromEntries(week.week.evolution.courses.map((race, i) => [race.course, { finish: race.arrivee, pace: PACE[i] ?? null }]));
     edit?.(week.week, week);
@@ -412,9 +415,10 @@ test('un clic sur mon meilleur chrono ouvre ce tour ; le tour moyen et une cours
 
 /**
  * Je suis revenu à Oulton Park : la même semaine, ses trois premières courses courues en septembre, telle que le
- * serveur la rend pour toutes mes semaines sur ce circuit (`visits`). `more` : d'autres courses entre les deux.
+ * serveur la rend pour toutes mes semaines sur ce circuit (`visits`). `between` : d'autres semaines entre les deux, par
+ * leur nombre de courses, à partir du 6 octobre.
  */
-async function openReturn(page: Page, { from = '#/semaine/180-163', more = 0 }: { from?: string; more?: number } = {}): Promise<void> {
+async function openReturn(page: Page, { from = '#/semaine/180-163', between = [] }: { from?: string; between?: number[] } = {}): Promise<void> {
   const september = { year: 2026, season: 4, week: 2, start: '2026-09-22', end: '2026-09-28' };
   const december = { year: 2027, season: 1, week: 1, start: '2026-12-15', end: '2026-12-21' };
   const gathered = () => {
@@ -422,14 +426,16 @@ async function openReturn(page: Page, { from = '#/semaine/180-163', more = 0 }: 
     const view = JSON.parse(text) as WeekMontage & { key: string; visits: unknown };
     const { courses } = view.week.evolution;
     const weather = JSON.parse(read('week-weather.json').toString()) as Record<string, unknown>;
-    for (let i = 0; i < more; i++) {
+    const races = courses.map((race) => race.course);
+    for (const race of courses) Object.assign(race, bestLapVideo(race.course));
+    const added = between.map((count, i) => {
+      const start = new Date(Date.UTC(2026, 9, 6 + 7 * i)).toISOString().slice(0, 10);
+      const ids = Array.from({ length: count }, (_, race) => `${start}-${race}`);
       const [base] = courses;
-      if (base) courses.push({ ...base, course: `octobre${i}`, date: `2026-10-07T${10 + i}:00:00` });
-      weather[`octobre${i}`] = Object.values(weather)[0];
-    }
-    const old = courses.slice(0, 3).map((race) => race.course);
-    const october = courses.filter((race) => race.course.startsWith('octobre')).map((race) => race.course);
-    const recent = courses.map((race) => race.course).filter((id) => !old.includes(id) && !october.includes(id));
+      if (base) courses.push(...ids.map((course) => ({ ...base, course, date: `${start}T20:00:00` })));
+      for (const id of ids) weather[id] = Object.values(weather)[0];
+      return { season_week: { ...september, week: 4 + i, start, end: start }, races: ids };
+    });
     const gap = (gap_s: number, sure = false) => ({ gap_s, sure });
     return {
       ...view,
@@ -437,9 +443,9 @@ async function openReturn(page: Page, { from = '#/semaine/180-163', more = 0 }: 
       weather,
       visits: {
         weeks: [
-          { season_week: september, races: old },
-          ...(more > 0 ? [{ season_week: { ...september, week: 4, start: '2026-10-06', end: '2026-10-12' }, races: october }] : []),
-          { season_week: december, races: recent },
+          { season_week: september, races: races.slice(0, 3) },
+          ...added,
+          { season_week: december, races: races.slice(3) },
         ],
         // Les écarts de ces passages, comme les calcule le serveur ; ici, deux dépassent le hasard.
         since_last: { V1: gap(-0.172, true), V2: gap(-0.124), V3: gap(-0.036), V4: gap(-0.098), V5: gap(-0.11), V7: gap(-0.228, true) },
@@ -461,7 +467,7 @@ async function openReturn(page: Page, { from = '#/semaine/180-163', more = 0 }: 
   });
   await page.route('**/media/**', (route) => fulfillVideo(route, read('clip.webm')));
   await page.goto(`/${from}`);
-  await expect(page.getByRole('button', { name: 'Mes 2 semaines ici' }).or(page.getByRole('button', { name: 'Mes 3 semaines ici' }))).toBeVisible();
+  await expect(page.getByRole('button', { name: `Mes ${String(2 + between.length)} semaines ici` })).toBeVisible();
   await loadFonts(page);
 }
 
@@ -521,18 +527,30 @@ test('mes chronos de plusieurs semaines : la courbe s’interrompt, les courses 
   await expect(chart.getByRole('rowheader', { name: 'Course 1, 15 décembre 2026' })).toHaveCount(1);
 });
 
-test('avec beaucoup de courses, les chronos se lisent au survol et la page ne s’allonge pas', async ({ page }) => {
-  await openReturn(page, { more: 32 });
+test('avec beaucoup de courses, chronos et météo se lisent au survol, et la page ne s’allonge pas', async ({ page }) => {
+  await openReturn(page, { between: [32] });
   const chart = page.getByRole('figure', { name: 'Mes chronos, course par course' });
   await expect(chart.locator('[class*="_groupLabel_"]')).toHaveText(['22 septembre 2026', '6 octobre 2026', '15 décembre 2026']);
   await expect(chart.locator('[class*="_pointValue_"]')).toHaveCount(0);
-  await expect(chart.locator('[class*="_xRow_"]')).toHaveCount(0);
+  await expect(chart.locator('svg [class*="_xRow_"]')).toHaveCount(0);
   expect(await layoutProblems(page)).toEqual([]);
-  // Le survol donne la course et sa semaine.
-  const plot = chart.getByRole('group').first();
-  await plot.locator('[class*="_hit_"]').hover({ position: { x: 4, y: 60 } });
-  await expect(chart.getByRole('status')).toContainText('Course 1, 22 septembre 2026');
   // Le tableau des lecteurs d'écran, plus haut que la carte, n'ajoute pas de vide sous la page.
-  const [page_, card] = await Promise.all([page.evaluate(() => document.documentElement.scrollHeight), chart.evaluate((f) => f.getBoundingClientRect().bottom + window.scrollY)]);
-  expect(page_ - card).toBeLessThan(80);
+  const [height, bottom] = await Promise.all([page.evaluate(() => document.documentElement.scrollHeight), chart.evaluate((f) => f.getBoundingClientRect().bottom + window.scrollY)]);
+  expect(height - bottom).toBeLessThan(80);
+  // Le survol donne la course, sa semaine, ses chronos et sa météo ; un clic ouvre mon meilleur tour, comme sur sa valeur écrite.
+  const plot = chart.locator('[class*="_hit_"]');
+  await plot.hover({ position: { x: 4, y: 60 } });
+  await expect(chart.getByRole('status')).toHaveText(/^Course 1, 22 septembre 20261:47\.047Meilleur tour1:47\.674Tour moyenQuelques nuages7\s?km\/h19°19°$/);
+  await plot.click({ position: { x: 4, y: 60 } });
+  await expect(page.getByRole('dialog', { name: 'Mon meilleur tour, 1:47.047' })).toBeVisible();
+});
+
+test('avec beaucoup de semaines, celle dont la date n’a pas la place se lit au survol', async ({ page }) => {
+  await openReturn(page, { between: Array.from({ length: 10 }, () => 1) });
+  const chart = page.getByRole('figure', { name: 'Mes chronos, course par course' });
+  await chart.getByRole('group', { name: /^Mes chronos, course par course\. Flèches/ }).focus();
+  for (let race = 1; race <= 4; race++) await page.keyboard.press('ArrowRight');
+  await expect(chart.getByRole('status')).toContainText('Course 1, 6 octobre 2026');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', { name: /^Mon meilleur tour/ })).toBeVisible();
 });

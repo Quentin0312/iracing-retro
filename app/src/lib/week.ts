@@ -53,10 +53,14 @@ export function cornerChangeText(visits: Visits, corner: string): string {
   return `${formatGap(change.gap_s)} par passage ${sinceLabel(visits)}${change.sure ? '' : ', peut-être le hasard'}`;
 }
 
-/** « Mes virages depuis le 22 septembre 2026 » : le titre dit ce que valent les écarts de la carte, ou qu'il n'y en a pas de net. */
+/**
+ * « Mes virages depuis le 22 septembre 2026 » : le titre dit ce que valent les écarts de la carte, ou qu'il n'y en a
+ * pas de net. Rien de tel quand aucun virage ne se compare (une semaine sous la pluie, trop peu de passages).
+ */
 export function visitsMapTitle(visits: Visits): string {
-  const clear = Object.values(visits.since_last).some((change) => change?.sure);
-  return `Mes virages${clear ? '' : ', rien de net'} ${sinceLabel(visits)}`;
+  const changes = Object.values(visits.since_last);
+  if (changes.length === 0) return 'Mes virages';
+  return `Mes virages${changes.some((change) => change?.sure) ? '' : ', rien de net'} ${sinceLabel(visits)}`;
 }
 
 /** « depuis le 22 septembre 2026 » : la semaine d'avant, à laquelle la dernière est comparée. */

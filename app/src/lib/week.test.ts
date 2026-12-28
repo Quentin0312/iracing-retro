@@ -64,6 +64,7 @@ describe('mes semaines sur un circuit', () => {
     const june = { season_week: { ...september, week: 1, start: '2026-06-23', end: '2026-06-29' }, races: [] };
     expect(visitsMapTitle({ ...visits, weeks: [june, ...visits.weeks] })).toBe('Mes virages depuis le 22 septembre 2026');
     expect(visitsMapTitle({ ...visits, since_last: { V2: { gap_s: -0.13, sure: false } } })).toBe('Mes virages, rien de net depuis le 22 septembre 2026');
+    expect(visitsMapTitle({ ...visits, since_last: {} })).toBe('Mes virages'); // rien à comparer ne veut pas dire rien de net
     expect(visitsMapTitle({ ...visits, weeks: [{ season_week: null, races: ['a'] }, { season_week: december, races: ['c'] }] })).toBe('Mes virages depuis la fois d’avant');
   });
 
