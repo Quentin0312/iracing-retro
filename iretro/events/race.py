@@ -14,6 +14,8 @@ from .. import compat
 from ..trace import (IN_PIT_STALL, STANDING_GAP_S, STATE_CHECKERED, STATE_COOLDOWN, Standing, Trace, green_index,
                      waiting_in_pits)
 
+START_SEEN_LAP = 0.1    # au départ, le peloton est sur la ligne (0,98 à 1,01 tour avec celui de formation, Red Bull Ring)
+
 
 @dataclass
 class Race:
@@ -23,6 +25,7 @@ class Race:
     ref_lap_s: float
     laps: int | None            # tours du vainqueur ; None sans drapeau à damier
     standing: Standing = field(repr=False, compare=False)   # la place de chaque voiture, à tout instant
+    start_seen: bool = True     # faux : iRacing n'a gardé que la suite de la course (longue), `start_s` n'est pas le départ
 
     def player_end(self, trace: Trace) -> float:
         return self.finish_s.get(trace.player, trace.t[-1])
@@ -31,7 +34,10 @@ class Race:
         """Place de départ, parmi les voitures présentes au feu vert : l'ordre des qualifications, puis les
         voitures sans qualification dans l'ordre au feu vert, puis celles qui partent des stands. L'ordre au
         feu vert ne suffit pas : en départ lancé sur deux files, ma voisine de file peut être quelques mètres
-        devant, et la voie des stands peut être après la ligne (Red Bull Ring, courses 1, 3 et 4)."""
+        devant, et la voie des stands peut être après la ligne (Red Bull Ring, courses 1, 3 et 4). None quand le départ
+        n'est pas dans le replay : l'ordre de la suite n'est pas la grille."""
+        if not self.start_seen:
+            return None
         k = trace.index_at(self.start_s)
         there = {c: place for c in trace.cars if (place := self.standing.position(c, k)) is not None}
         order = sorted(there, key=lambda c: (trace.pit[c][k], trace.qualifying.get(c, len(there) + 1000), there[c]))
@@ -99,6 +105,13 @@ def find_start(trace: Trace) -> float:
     return trace.t[0]
 
 
+def start_seen(trace: Trace, start_s: float) -> bool:
+    """Le départ est dans le replay : au plus tôt de ce qu'il montre, le peloton est encore sur la ligne."""
+    k = trace.index_at(start_s)
+    there = [d for c in trace.cars if (d := trace.driven(c, k)) is not None]
+    return not there or statistics.median(there) < START_SEEN_LAP
+
+
 def find_race(trace: Trace) -> Race:
     start = find_start(trace)
     laps = trace.lap_times(trace.player)
@@ -163,7 +176,8 @@ def find_race(trace: Trace) -> Race:
             if ft is not None:
                 finish[c] = ft
     return Race(start_s=start, checkered_s=checkered, finish_s=finish, ref_lap_s=ref, laps=total_laps,
-                standing=Standing(trace.t, trace.dist, finish, waiting_in_pits(trace.t, trace.dist, trace.pit, start)))
+                standing=Standing(trace.t, trace.dist, finish, waiting_in_pits(trace.t, trace.dist, trace.pit, start)),
+                start_seen=start_seen(trace, start))
 
 
 def best_car(trace: Trace, time_s: float) -> int | None:
