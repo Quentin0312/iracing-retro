@@ -35,16 +35,40 @@ jobs:
           cache: pip
           cache-dependency-path: requirements*.txt
 
+      # Le miroir d'Ubuntu reste parfois muet plusieurs minutes : les paquets d'ffmpeg sont gardés d'un passage à
+      # l'autre. Une nouvelle image d'Ubuntu reprend ceux de la précédente ; s'ils n'y vont plus, le miroir.
+      - name: Image Ubuntu
+        if: runner.os == 'Linux'
+        id: image
+        run: |
+          echo "os=$ImageOS" >> "$GITHUB_OUTPUT"
+          echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+
+      - name: Cache d'ffmpeg (Linux)
+        if: runner.os == 'Linux'
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/ffmpeg-deb
+          key: ffmpeg-${{ steps.image.outputs.os }}-${{ steps.image.outputs.version }}
+          restore-keys: ffmpeg-${{ steps.image.outputs.os }}-
+
       - name: ffmpeg (Linux)
         if: runner.os == 'Linux'
-        # Un miroir d'Ubuntu qui ne répond plus bloquait le job jusqu'à sa limite (deux fois le 23/12) :
-        # le téléchargement (15 à 25 s d'habitude) est coupé puis repris, l'installation jamais interrompue.
         run: |
+          kept=~/.cache/ffmpeg-deb
+          # Sans aucune source, apt installe les paquets gardés ou refuse sans toucher à rien.
+          if [ -d "$kept" ] && sudo apt-get install -y -qq -o Dir::Etc::sourcelist=/dev/null -o Dir::Etc::sourceparts=/dev/null "$kept"/*.deb; then
+            echo "ffmpeg : paquets gardés, miroir jamais demandé"
+            exit 0
+          fi
+          # Le téléchargement est coupé, puis repris sans le miroir que l'image de GitHub essaie en premier, celui du
+          # centre de données de la machine : apt passe à celui d'Ubuntu. L'installation, elle, n'est jamais interrompue.
           download() {
             sudo timeout -k 5 60 apt-get update -qq &&
-              sudo timeout -k 5 90 apt-get install -y -qq --download-only ffmpeg
+              sudo timeout -k 5 "$1" apt-get install -y -qq --download-only ffmpeg
           }
-          download || download || download
+          download 90 || { sudo sed -i '/priority:1$/d' /etc/apt/apt-mirrors.txt; download 180; } || download 180
+          rm -rf "$kept" && mkdir -p "$kept" && cp /var/cache/apt/archives/*.deb "$kept"
           sudo apt-get install -y -qq ffmpeg
 
       - name: ffmpeg (Windows)
