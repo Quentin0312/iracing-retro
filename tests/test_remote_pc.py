@@ -20,7 +20,8 @@ from urllib.parse import unquote, urlsplit
 import pytest
 
 from iretro import batch_state
-from iretro.config import ErreurConfig, user_file
+from iretro.config import ErreurConfig, user_file, write_setting
+from iretro.media import media_file
 from iretro.planification import PlanificationError, current_user, register
 from iretro.remote_pc import agent as ag
 from iretro.remote_pc import boot, hub as hb, power
@@ -251,6 +252,16 @@ def test_rien_d_autre_que_les_videos_ne_sort(vps, start_agent, path):
     assert ask(vps, "GET", f"/media/{path}")[0] == 404
 
 
+@pytest.mark.parametrize("path", [
+    "//machine/partage/x.mp4", "\\\\machine\\partage\\x.mp4", "/\\machine/partage/x.mp4", "//./pipe/x.mp4", "//?/C:/x.mp4",
+    "C:/x.mp4", "C:x.mp4", "/x.mp4", "videos/../../x.mp4", "videos\\..\\..\\x.mp4", "videos/x.mp4:y.mp4"])
+def test_un_chemin_qui_sort_est_refuse_sans_etre_cherche(data, monkeypatch, path):
+    """Chercher un partage réseau suffirait : Windows appellerait cette machine et s'y présenterait."""
+    for look in ("resolve", "is_file", "stat"):
+        monkeypatch.setattr(Path, look, lambda *a, **k: pytest.fail("cherché sur le disque"))
+    assert media_file(data, path) is None
+
+
 def test_saut_dans_la_video_ne_bloque_pas_la_suite(vps, data, start_agent):
     start_agent()
     wait_for(lambda: vps.hub.state()["state"] == "on")
@@ -280,6 +291,19 @@ def test_attente_morte_apres_une_coupure(vps, start_agent, monkeypatch):
     start_agent()
     viewer.join(timeout=10)
     assert got == [206]
+
+
+def test_le_pc_ne_peut_faire_passer_une_video_pour_une_page(vps):
+    """Ce qu'annonce le PC ne devient pas une page de la même adresse, avec ses droits."""
+    head, answered = {"Authorization": "Bearer jeton-pc"}, []
+    vps.hub.pc_wait(0)
+    t = threading.Thread(target=lambda: answered.append(ask(vps, "HEAD", "/media/x.mp4")[1]["Content-Type"]), daemon=True)
+    t.start()
+    job = json.loads(ask(vps, "GET", "/device/pc/next?wait=10", head)[2])["job"]
+    ask(vps, "POST", "/device/pc/answer", {**head, "Content-Length": "0", "X-Job": str(job["id"]), "X-Status": "200", "X-Size": "5",
+                                           "X-Type": "text/html"})
+    t.join(10)
+    assert answered == ["application/octet-stream"]
 
 
 def test_pc_muet_en_route_coupe_la_reponse(vps, monkeypatch):
@@ -392,6 +416,45 @@ def test_adresse():
 def test_sans_reglage_rien_ne_tourne(capsys):
     assert ag.main() == 0
     assert "rien à faire" in capsys.readouterr().out
+
+
+def test_les_reglages_changes_comptent_tout_de_suite(vps, data, tmp_path, monkeypatch):
+    """Un jeton refait est repris sans redémarrer le PC ; un PC délié ne répond plus, et l'agent s'arrête."""
+    monkeypatch.setenv("IRETRO_CONFIG_DIR", str(tmp_path / "reglages"))
+    monkeypatch.setenv("IRETRO_DIR", str(data))
+    monkeypatch.setattr(ag, "TICK_S", 0.05)
+    monkeypatch.setattr(ag, "POLL_S", 0.2)
+    write_setting("reveil", "adresse", f"http://127.0.0.1:{vps.server_address[1]}")
+    write_setting("reveil", "jeton", "ancien-jeton")
+    ended = []
+    t = threading.Thread(target=lambda: ended.append(ag.main()), daemon=True)
+    t.start()
+    log = data / "logs" / "reveil.log"
+    wait_for(lambda: log.is_file() and "jeton refusé" in log.read_text(encoding="utf-8"))
+    write_setting("reveil", "jeton", "jeton-pc")
+    wait_for(lambda: vps.hub.state()["state"] == "on")
+    write_setting("reveil", "jeton", None)
+    t.join(10)
+    assert ended == [0]
+
+
+def test_un_changement_de_reglages_garde_le_reveil(tmp_path, monkeypatch):
+    """Allumé à distance puis relié avec un nouveau jeton, le PC s'éteindra encore tout seul."""
+    monkeypatch.setenv("IRETRO_CONFIG_DIR", str(tmp_path))
+    write_setting("reveil", "adresse", "https://retro.exemple.fr")
+    write_setting("reveil", "jeton", "jeton-pc")
+    before = []
+
+    class Agent:
+        def __init__(self, *_, woken, **__):
+            before.append(woken)
+            self.woken = True               # le VPS vient de le dire
+
+        def run(self):
+            return len(before) == 2         # réglages changés, puis extinction
+    monkeypatch.setattr(ag, "Agent", Agent)
+    monkeypatch.setattr(ag, "journal", lambda _: None)
+    assert ag.main() == 0 and before == [False, True]
 
 
 def test_tache_au_demarrage_sans_session():
