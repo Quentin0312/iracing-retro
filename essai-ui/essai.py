@@ -95,6 +95,11 @@ def screen_off():
     user32.SendMessageTimeoutW(0xFFFF, 0x0112, 0xF170, 2, 2, 1000, ctypes.byref(ctypes.c_ulong()))   # SC_MONITORPOWER : éteint
 
 
+def minimised():
+    for hwnd in fenetres_ui._fenetres_ui():
+        user32.ShowWindow(hwnd, 6)
+
+
 def show(title, app, keep):
     """Ce que Windows voit des éléments utiles : c'est ce que montrera le fichier du vrai essai."""
     print(f"  -- {title}")
@@ -133,7 +138,7 @@ def run(page, query, ecran=None, hide=None, game_in_front=False, tree=False):
     except dm.NotOnMonitor as e:
         result = f"refusé ({e})"
     except Exception:
-        result = traceback.format_exc()
+        result = traceback.format_exc()[-300:]
     dm.try_restore = real
     app = app_ui.App()
     line.update({"resultat": result, "lancements": LOG.read_text().split(), "note": (dm.read_note() or {}).get("mode"),
@@ -216,8 +221,10 @@ elif PART == "invites":
     subprocess.run([sys.executable, "-m", "iretro.iracing.display_mode"], cwd=HERE.parent)
 else:
     run(C, {"name": "none"}, hide=cover)
-    run(C, {"name": "mode"}, hide=cover)
-    run(C, {"name": "none"}, hide=screen_off)
+    run(C, {"name": "none"}, hide=minimised)
+    run(C, {"name": "none"}, hide=screen_off, tree=True)
+    run(C, {"name": "mode"}, hide=screen_off)
+    run(C, {"prompt": "chakra"}, hide=screen_off)
     run(C, {"name": "none"}, ecran=primary, game_in_front=True)
     run(C, {"name": "none"}, ecran=primary)
     guardian()

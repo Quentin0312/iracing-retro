@@ -31,10 +31,9 @@ CONTROL_TYPES = {50000: "Button", 50002: "CheckBox", 50003: "ComboBox", 50004: "
                  50029: "DataItem", 50030: "Document", 50031: "SplitButton", 50032: "Window", 50033: "Pane"}
 PATTERNS = {"Invoke": 10000, "Value": 10002, "ExpandCollapse": 10005, "SelectionItem": 10010, "Toggle": 10015,
             "ScrollItem": 10017, "LegacyIAccessible": 10018}
-# Façons d'activer un élément, la plus précise d'abord ; en dernier, le clic des anciennes applications.
-ACTIONS = (("Invoke", "Invoke"), ("ExpandCollapse", "Expand"), ("SelectionItem", "Select"), ("Toggle", "Toggle"))
-OLD_CLICK = ("LegacyIAccessible", "DoDefaultAction")
-MOST_AROUND, MOST_TALLER = 4, 3          # bouton cherché autour d'un texte : à si peu de niveaux, pas plus haut que ça
+# Façons d'activer un élément, la plus précise d'abord ; la dernière est le clic des anciennes applications.
+ACTIONS = (("Invoke", "Invoke"), ("ExpandCollapse", "Expand"), ("SelectionItem", "Select"), ("Toggle", "Toggle"),
+           ("LegacyIAccessible", "DoDefaultAction"))
 SCOPE_CHILDREN, SCOPE_DESCENDANTS = 2, 4
 OPENED, NOT_A_POPUP = 1, 3               # ExpandCollapseState
 TICKED, PICKED_OR_TICKED = 1, 0x2 | 0x10  # ToggleState ; état d'un élément des anciennes applications
@@ -190,27 +189,34 @@ class App:
         return pat.QueryInterface(getattr(self._U, f"IUIAutomation{name}Pattern")) if pat else None
 
     def enabled(self, i: int) -> bool:
-        return bool(self._els[i].CurrentIsEnabled)
+        """Ne lève jamais."""
+        try:
+            return bool(self._els[i].CurrentIsEnabled)
+        except Exception:  # noqa: BLE001  (élément disparu entre-temps)
+            return False
 
     def invoke(self, i: int) -> bool:
-        """Active l'élément `i` de la dernière lecture (lien, bouton). False s'il ne s'active pas."""
+        """Active l'élément `i` de la dernière lecture (lien, bouton). False s'il ne s'active pas. Ne lève jamais."""
         try:
             pat = self._pattern(self._els[i], "ScrollItem")
             if pat:
                 pat.ScrollIntoView()
         except Exception:  # noqa: BLE001
             pass
-        pat = self._pattern(self._els[i], "Invoke")
-        if not pat:
+        try:
+            pat = self._pattern(self._els[i], "Invoke")
+            if pat:
+                pat.Invoke()
+            return bool(pat)
+        except Exception:  # noqa: BLE001  (élément disparu, ou désactivé depuis sa lecture : écran éteint, la page tarde)
             return False
-        pat.Invoke()
-        return True
 
     def activate(self, i: int) -> bool:
-        """Comme `invoke`, pour un élément de menu ou de liste aussi : l'ouvre ou le choisit. Un texte écrit sur un bouton
-        active ce bouton. Ne lève jamais."""
-        actions = [(element, *action) for element in self._button_around(self._els[i]) for action in ACTIONS]
-        for element, name, action in [*actions, (self._els[i], *OLD_CLICK)]:
+        """Comme `invoke`, pour un élément de menu ou de liste aussi : l'ouvre ou le choisit. Ne lève jamais."""
+        return self._activate(self._els[i])
+
+    def _activate(self, element) -> bool:
+        for name, action in ACTIONS:
             try:
                 pat = self._pattern(element, name)
                 if pat:
@@ -220,36 +226,24 @@ class App:
                 continue
         return False
 
-    def _button_around(self, element) -> list:
-        """L'élément, puis ceux qui l'entourent de près : le bouton sous un texte, jamais la carte ni la page."""
-        found = [element]
-        try:
-            height = element.CurrentBoundingRectangle.bottom - element.CurrentBoundingRectangle.top
-            walker = self._uia.ControlViewWalker
-            while len(found) < MOST_AROUND and (element := walker.GetParentElement(element)):
-                r = element.CurrentBoundingRectangle
-                if r.bottom - r.top > MOST_TALLER * height:
-                    break
-                found.append(element)
-        except Exception:  # noqa: BLE001  (élément disparu entre-temps)
-            pass
-        return found
-
     def open(self, i: int) -> Callable[[], None] | None:
         """Ouvre le menu de l'élément `i`, sans rien y choisir. Renvoie de quoi le refermer ; None s'il ne s'ouvre pas.
-        Un élément absent de `popups` est cliqué, et ne se referme qu'en y choisissant. Ne lève jamais."""
+        Un élément absent de `popups` est cliqué, pour l'ouvrir et pour le refermer. Ne lève jamais."""
+        element = self._els[i]
         try:
-            menu = self._pattern(self._els[i], "ExpandCollapse")
+            menu = self._pattern(element, "ExpandCollapse")
             if menu:
                 menu.Expand()
-            elif not self.activate(i):
+            elif not self._activate(element):
                 return None
         except Exception:  # noqa: BLE001  (élément disparu, ou qui refuse)
             return None
 
         def close() -> None:
             try:
-                if menu and menu.CurrentExpandCollapseState == OPENED:
+                if menu is None:
+                    self._activate(element)
+                elif menu.CurrentExpandCollapseState == OPENED:
                     menu.Collapse()
             except Exception:  # noqa: BLE001  (parti avec la page)
                 pass

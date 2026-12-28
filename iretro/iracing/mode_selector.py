@@ -26,13 +26,15 @@ MODE_NAMES = {**{mode: mode for mode in MODES}, "moniteur": MONITOR, "ecran": MO
 ABOUT_DISPLAY = ("display", "affichage", "mode")
 CLICKABLE = {"Button", "SplitButton", "ComboBox", "MenuItem", "ListItem", "RadioButton", "CheckBox", "Hyperlink", "TabItem"}
 ICON_ONLY = {"", "button", "menu", "options", "icon"}      # nom d'un bouton sans texte, dit ou non par la page
-PROMPT, LAUNCH, BACK = "simdisplaymode", "launchsim", "back"
+PROMPT = ("simdisplaymode", "selectthedisplaymode")        # son titre, absent selon la version, et la phrase dessous
+LAUNCH, BACK = "launchsim", "back"
 
 POLL_S = 0.4
 FIND_S = 3.0                 # le sélecteur est sur toutes les pages : absent au bout de ce temps, il n'est pas reconnu
 MENU_S = 2.0                 # le menu met un instant à s'ouvrir ; recliquer trop tôt le refermerait
 REVEAL_S = 4.0               # l'écran se rallume, puis la page est redessinée
 SWITCH_S = 20.0              # une dizaine d'essais
+PROMPT_S = 8.0               # la fenêtre peut rester jusqu'à ce que le jeu démarre : ne pas le lancer deux fois
 MOST_TRIED = 8               # boutons essayés : le sélecteur est dans la première rangée
 
 
@@ -117,38 +119,40 @@ class Selector:
                 return True
             entries = shown(self.app.read()).get(mode)
             if entries:
-                self.app.activate(entries[turn % len(entries)])
+                self.app.activate(entries[turn % len(entries)])     # le menu se referme de lui-même
                 turn += 1
                 wait(lambda: not self._is_open(), MENU_S)
-            close()
+            else:
+                close()
         return False
 
     def _is_open(self) -> bool:
         return len(shown(self.app.read())) > 1
 
     def _open(self) -> tuple[str | None, Callable[[], None]] | None:
-        """Ouvre le menu, sans rien y choisir : (le mode que nommait son bouton, de quoi le refermer). None s'il n'a pas
-        été trouvé. L'application répond avec un léger retard : un bouton essayé est reconnu à sa place, pas à son état."""
-        places = []
+        """Ouvre le menu, sans rien y choisir : (le mode que dit son bouton, de quoi le refermer). None s'il n'a pas été
+        trouvé. L'application répond avec un léger retard : un bouton essayé est reconnu à sa place, pas à son état."""
+        done = []
         while not self._is_open():
             nodes = self.app.read()
-            i = next((i for i in self._openers(nodes) if self.app.where(i) not in places), None)
-            if i is None or len(places) == MOST_TRIED:
+            i = next((i for i in self._openers(nodes) if (nodes[i][1], self.app.where(i)) not in done), None)
+            if i is None or len(done) == MOST_TRIED:
                 return None
-            name, place, close = nodes[i][0], self.app.where(i), self.app.open(i)
-            places.append(place)
+            (name, ctype), place, close = nodes[i], self.app.where(i), self.app.open(i)
+            done.append((ctype, place))
             if close is None:
                 continue
             found = wait(self._is_open, MENU_S)
             new = set(self.app.read() or []) - set(nodes)
-            if not found and self._reveal and not any(ctype in CLICKABLE for _name, ctype in new):
+            if not found and self._reveal and not CLICKABLE & {ctype for _name, ctype in new}:
                 self._reveal()
                 self._reveal = None
                 found = wait(self._is_open, REVEAL_S)
             self.tried.append({"tried": name, "rect": place, "found": found, "shows": sorted(name for name, _type in new)})
-            if found:
+            says = said(self.app.read())                   # sa bulle, qui le dit même quand le menu ne se montre pas
+            if found or says:
                 self._at = place
-                return mode_of(name), partial(self._close, close)
+                return says or mode_of(name), partial(self._close, close)
             close()                                        # c'était le menu d'un autre bouton
         return None, lambda: None                          # déjà ouvert : laissé comme il est
 
@@ -190,14 +194,21 @@ def answer_prompt(app, turn: int = 0) -> bool | None:
     """La fenêtre qui redemande le mode au lancement : None si elle n'est pas là. Elle reprend le choix déjà fait :
     confirmée (True), ou annulée (False) si elle ne propose qu'un casque. `turn` : essais déjà faits."""
     nodes = app.read() or []
-    names = [letters(name) for name, _type in nodes]
-    if PROMPT not in names:
+    start = _prompt_at(nodes)
+    if start is None:
         return None
-    start = names.index(PROMPT)
+    names = [letters(name) for name, _type in nodes]
     modes = shown(nodes[start:])
     confirm = MONITOR in modes or not modes                # ne le dit pas : la ligne de commande du jeu tranchera
-    buttons = [i for i, name in enumerate(names) if i > start and name == (LAUNCH if confirm else BACK)]
-    buttons.sort(key=lambda i: (nodes[i][1] not in CLICKABLE, -i))
+    named = [i for i, name in enumerate(names) if i > start and name == (LAUNCH if confirm else BACK)]
+    buttons = [i for i in named if nodes[i][1] in CLICKABLE]
+    if confirm and not buttons:                            # son texte n'est pas lu : c'est le dernier bouton, sans nom
+        nameless = [i for i, name in enumerate(names) if i > start and name in ICON_ONLY and nodes[i][1] == "Button"]
+        buttons = named + nameless[-1:]
     if buttons and app.activate(buttons[turn % len(buttons)]):
-        wait(lambda: PROMPT not in {letters(name) for name, _type in app.read() or []}, MENU_S)
+        wait(lambda: _prompt_at(app.read()) is None, PROMPT_S)
     return confirm
+
+
+def _prompt_at(nodes) -> int | None:
+    return next((i for i, (name, _type) in enumerate(nodes or []) if letters(name).startswith(PROMPT)), None)
