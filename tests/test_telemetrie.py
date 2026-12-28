@@ -110,6 +110,7 @@ def test_rattachement(synth, tmp_path):
     assert extraction.trouver(sans_sub, dossier_ibt) == [r["ibt"]]           # circuit + date
     assert extraction.trouver({**sans_sub, "date": "2026-12-25T21:00:00"}, dossier_ibt) == []
     assert extraction.trouver({**sans_sub, "circuit": {"id": 1}}, dossier_ibt) == []
+    assert extraction.trouver({**m, "pilote": {"car_idx": 99}}, dossier_ibt) == []   # ma course vue par un autre pilote
     assert extraction.trouver(m, tmp_path / "absent") == []
 
 

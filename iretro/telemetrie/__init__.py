@@ -44,7 +44,7 @@ from .usual import usual
 FORMAT, VERSION, FICHIER = DRIVING.name, DRIVING.version, DRIVING.filename
 
 __all__ = ["FORMAT", "VERSION", "FICHIER", "AucuneTelemetrie", "analyser_dossier", "analyser_ibt", "charger",
-           "a_jour", "comparer"]
+           "a_jour", "comparer", "garder"]
 
 
 class AucuneTelemetrie(FileNotFoundError):
@@ -237,6 +237,17 @@ def _extraire(manifeste: dict, dossier: Path, dossier_ibt: Path | None, garde: d
     return telem
 
 
+def garder(dossier: Path, manifeste: dict | None = None, dossier_ibt: Path | None = None, reextraire: bool = False,
+           ecrire: bool = True) -> dict:
+    """telemetrie.json.gz de la course, tiré de ses .ibt s'il manque ou date d'une version plus ancienne. Demandé d'abord par
+    l'extraction, dont il juge les tours. AucuneTelemetrie si aucun .ibt ne correspond. `manifeste` : course.json."""
+    dossier = Path(dossier)
+    telem = None if reextraire else extraction.charger(dossier)
+    if telem is None or not extraction.complete(telem):
+        telem = _extraire(manifeste or COURSE.load(dossier), dossier, dossier_ibt, garde=telem, ecrire=ecrire)
+    return telem
+
+
 def analyser_dossier(dossier: Path, dossier_ibt: Path | None = None, racine: Path | None = None,
                      reextraire: bool = False, ecrire: bool = True) -> dict:
     """Rattache la télémétrie à la course, la découpe par virage et écrit
@@ -244,9 +255,7 @@ def analyser_dossier(dossier: Path, dossier_ibt: Path | None = None, racine: Pat
     dossier = Path(dossier)
     racine = Path(racine) if racine else _racine_de(dossier)
     manifeste = COURSE.load(dossier)
-    telem = None if reextraire else extraction.charger(dossier)
-    if telem is None or not extraction.complete(telem):
-        telem = _extraire(manifeste, dossier, dossier_ibt, garde=telem, ecrire=ecrire)
+    telem = garder(dossier, manifeste, dossier_ibt, reextraire, ecrire)
     tours = extraction.mes_tours(manifeste) or pilotage.tours_depuis_telemetrie(telem["channels"])
     longueur = (telem.get("track") or {}).get("length_m") or (manifeste.get("circuit") or {}).get("longueur_m")
     virages, info = virages_de(dossier, racine, (manifeste.get("circuit") or {}).get("id"), telem["channels"],

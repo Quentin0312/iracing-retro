@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from iretro import compat, course_data, highlights, perf, trace as tr
-from iretro.formats import POSITIONS
+from iretro.formats import COURSE, POSITIONS
 from iretro.perf import donnees
 from tests.test_course_data import ellipse, make_course, with_heading
 
@@ -273,7 +273,7 @@ def test_version_dans_chaque_fichier(tmp_path):
     folder, moments = make_course(tmp_path, transform=both)
     assert moments["iracing"]["version"] == VERSION_IR                    # moments.json
     c = course_data.extraire(folder, say=quiet)
-    assert c["version"] == "1.10"
+    assert c["version"] == COURSE.version
     assert c["iracing"] == {"version": VERSION_IR, "source": "WeekendInfo", "build": "Release", "sdk": 2}
     assert c["session"]["version_simulateur"] == VERSION_IR              # champ 1.0 gardé
     assert POSITIONS.load(folder)["iracing"]["version"] == VERSION_IR

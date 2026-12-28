@@ -69,14 +69,15 @@ def is_clean_lap(counted: bool | None, n: int, pit: bool, untimed: bool, sectors
 
 
 def laps_of(trace: Trace, standing: Standing, rows: list[dict], car: int, start_s: float | None, end_s: float | None,
-            starts: list[float], official_laps: list[dict] | None = None) -> list[dict]:
+            starts: list[float], official_laps: list[dict] | None = None, channels: dict | None = None) -> list[dict]:
     """Tours de la voiture, du départ (`start_s`, None s'il n'est pas dans le replay) à son passage sous le damier.
     Un tour dont le début n'a pas été vu n'est pas donné : il n'aurait que le temps d'un morceau.
 
     `propre` suit le jugement d'iRacing, source de vérité des limites de piste et des
     incidents, par ordre de préférence : son verdict tour par tour (`official_laps` : les tours
     de ce pilote dans iracing_laps.json, rapprochés par l'heure du passage de la ligne), sinon ce qu'en dit son meilleur tour
-    (CarIdxBestLapTime), sinon la surface relevée dans le replay (un relevé hors piste)."""
+    (CarIdxBestLapTime), sinon, pour ma voiture, les points d'incident comptés dans ma télémétrie (`channels`, ses voies),
+    sinon la surface relevée dans le replay (un relevé hors piste)."""
     d = [x for x in trace.dist[car] if x is not None]
     if not d:
         return []
@@ -110,8 +111,14 @@ def laps_of(trace: Trace, standing: Standing, rows: list[dict], car: int, start_
         verdict = iracing_laps.lap_ending_at(official_laps, t1) if official_laps else None
         if verdict is not None:
             counts, source = iracing_laps.counts_for_best_lap(verdict), "iracing"
+            incidents = [e for e in verdict["events"] if e in iracing_laps.INCIDENT_EVENTS]
         else:
+            incidents = iracing_laps.counted_incidents(channels, t_prev, t1)
+            if incidents and off and "off_track" not in incidents:   # le compteur ne garde que le plus grave d'un enchaînement
+                incidents.append("off_track")
             counts, source = best_lap_verdict(rows, trace, car, t1, official_time), "best_lap"
+            if counts is None and incidents is not None:
+                counts, source = not incidents, "telemetry"
             if counts is None:
                 counts, source = not off, "replay"
         out.append({
@@ -120,9 +127,7 @@ def laps_of(trace: Trace, standing: Standing, rows: list[dict], car: int, start_
             "secteurs_s": sectors, "position": standing.position(car, k1),
             "stand": pit, "hors_piste": off, "premier_tour": n == 1,
             "propre": is_clean_lap(counts, n, pit, untimed, sectors),
-            "incident_events": [e for e in verdict["events"] if e in iracing_laps.INCIDENT_EVENTS]
-            if verdict is not None else None,
-            "clean_source": source,
+            "incident_events": incidents, "clean_source": source,
         })
         t_prev = t1
     return out

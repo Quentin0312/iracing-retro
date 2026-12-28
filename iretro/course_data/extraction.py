@@ -6,8 +6,8 @@ from pathlib import Path
 
 from .. import circuit as circuit_mod
 from .. import compat, iracing_laps
-from ..formats import (CIRCUIT, CLIP_CAPTURES, COURSE, FULL_RACE, INDEX, IRACING_LAPS, MOMENTS, POSITIONS, REPLAY_ARCHIVE, TRACE,
-                       clip_captures)
+from ..formats import (CIRCUIT, CLIP_CAPTURES, COURSE, FULL_RACE, INDEX, IRACING_LAPS, MOMENTS, POSITIONS, REPLAY_ARCHIVE,
+                       TELEMETRY, TRACE, clip_captures)
 from ..trace import Trace, from_rows, race_rows, read_raw
 from ..version import code_version
 from ..values import rounded
@@ -19,7 +19,7 @@ from .paths import relative, root_of
 
 # Fichiers d'entrée : course.json doit être plus récent qu'eux pour être à jour.
 INPUTS = [TRACE.filename, MOMENTS.filename, IRACING_LAPS.filename, f"clips/{CLIP_CAPTURES.filename}", FULL_RACE.filename,
-          REPLAY_ARCHIVE.filename]
+          REPLAY_ARCHIVE.filename, TELEMETRY.filename]
 
 
 def is_up_to_date(folder: Path) -> bool:
@@ -50,8 +50,9 @@ def positions_doc(trace: Trace, rows: list[dict], header: dict) -> dict:
     }
 
 
-def car_docs(trace: Trace, race, rows: list[dict], official: dict, starts: list[float]) -> list[dict]:
-    """Une entrée par voiture : pilote, résultat, tours. `official` : verdict d'iRacing par UserID."""
+def car_docs(trace: Trace, race, rows: list[dict], official: dict, starts: list[float], channels: dict | None = None) -> list[dict]:
+    """Une entrée par voiture : pilote, résultat, tours. `official` : verdict d'iRacing par UserID ; `channels` : les voies
+    de ma télémétrie."""
     standing, results = race.standing, trace.results
     places, final = race.finish_positions(trace), race.final_results(trace)
     start = race.start_s if race.start_seen else None
@@ -63,7 +64,8 @@ def car_docs(trace: Trace, race, rows: list[dict], official: dict, starts: list[
         d = trace.drivers.get(c, {})
         end = race.finish_s.get(c)
         verdict = official.get(compat.to_int(d.get("UserID")))
-        laps = laps_of(trace, standing, rows, c, start, end, starts, verdict["laps"] if verdict else None)
+        laps = laps_of(trace, standing, rows, c, start, end, starts, verdict["laps"] if verdict else None,
+                       channels if c == trace.player else None)
         res = results.get(c) or {}
         class_position = compat.to_int(compat.get(final, c, "ClassPosition"))  # 0 = premier chez iRacing
         cars.append({
@@ -171,10 +173,9 @@ def race_date(replay: dict | None, trace_path: Path, root: Path, subsession_id=N
 def build(folder: Path) -> tuple[dict, dict, dict | None]:
     """Construit course.json, positions et circuit à partir du dossier de la course.
 
-    Les moments viennent de la détection actuelle, sur les seules entrées de l'extraction (la trace
-    et le verdict d'iRacing), comme à la capture (`events.for_moments`) : course.json ne dépend ni d'events.json, ni de
-    l'analyse, ni de la télémétrie, qui viennent après lui. events.json, qui les prend en compte,
-    est écrit par l'étape des événements du lot (`python -m iretro.events`)."""
+    Les moments viennent de la détection actuelle, sur la trace et le verdict d'iRacing seuls, comme à la capture
+    (`events.for_moments`) : course.json ne dépend ni d'events.json, ni de l'analyse, qui viennent après lui. events.json,
+    qui les prend en compte avec la télémétrie, est écrit par l'étape des événements du lot (`python -m iretro.events`)."""
     from .. import events
     from ..events import find_race
     from ..highlights import detect
@@ -197,7 +198,8 @@ def build(folder: Path) -> tuple[dict, dict, dict | None]:
     # (vide si le fichier est celui d'une autre course)
     official = iracing_laps.for_race(IRACING_LAPS.read(folder), compat.get(session, "WeekendInfo", "SubSessionID"))
 
-    cars = car_docs(trace, race, rows, official, starts)
+    # le compteur d'incidents de ma télémétrie juge mes tours quand ce verdict manque
+    cars = car_docs(trace, race, rows, official, starts, (TELEMETRY.read(folder) or {}).get("channels"))
     mine = next(x for x in cars if x["car_idx"] == me)
 
     retained = MOMENTS.read(folder)
