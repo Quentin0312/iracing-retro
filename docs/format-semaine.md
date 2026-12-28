@@ -115,4 +115,4 @@ Des dépassements qui s'enchaînent en 25 s sans faute de ma part forment un seu
 
 ## Limites
 
-Les virages ne sont nommés que si la référence du circuit l'est (à la main). La qualité des blocs par virage dépend du découpage de l'analyse (vérifié jusqu'ici sur des courses synthétiques et une seule vraie course). Une semaine d'une seule course n'a ni progression ni course la plus propre.
+Un virage n'a que son numéro tant que son vrai nom n'est pas vérifié ([format-analyse.md](format-analyse.md#découpage-en-virages)). La qualité des blocs par virage dépend du découpage de l'analyse (vérifié jusqu'ici sur des courses synthétiques et une seule vraie course). Une semaine d'une seule course n'a ni progression ni course la plus propre.

@@ -48,7 +48,7 @@ Les `.ibt` d'origine ne sont ni déplacés ni effacés. Une heure de course pès
 
 Celles des autres formats ([formats.md](formats.md)) : temps en secondes de session, chemins relatifs à `iRacingRetro/`, `null` pour une valeur inconnue, clés en anglais, textes affichés en français. **Positions en mètres depuis la ligne** (`*_m`), pour comparer directement deux passages. Les virages et les numéros de tour sont ceux de l'analyse de performance : le passage `V3-T5` de `pilotage.json` est celui de `analyse.json`. Versions : `"version": "majeur.mineur"`, déclarées dans `iretro/formats/telemetrie.py` ; tout changement suit la liste « Changer un format » de [formats.md](formats.md).
 
-**Virages utilisés**, par ordre de préférence : ceux d'`analyse.json` ; sinon la référence du circuit (`iRacingRetro/circuits/<id>/decoupage.json`) ; sinon un découpage provisoire tiré de ma vitesse, qui n'est pas gardé comme référence (la référence reste celle de l'analyse de performance, tirée de toutes les voitures).
+**Virages utilisés**, par ordre de préférence : ceux d'`analyse.json` ; sinon la référence du circuit (`iRacingRetro/circuits/<id>/decoupage.json`) ; sinon un découpage provisoire, fait avec les mêmes règles à partir de ma seule vitesse, qui n'est pas gardé comme référence (la référence reste celle de l'analyse de performance, tirée de toutes les voitures).
 
 **Passage propre** (`clean`) : comme dans l'analyse de performance (ni premier tour, ni sortie de piste, ni voie des stands, ni perte de contrôle restée sur la piste dans ce virage, même règle), d'après la télémétrie elle-même (`PlayerTrackSurface`, `OnPitRoad`).
 
