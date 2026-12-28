@@ -1,12 +1,13 @@
 """Ouvre un replay iRacing sans clic : appuie sur « Launch » dans l'application iRacing.
 
 Le simulateur ne s'ouvre pas sur un replay en ligne de commande, et aucun programme
-n'est associé aux fichiers .rpy. On passe donc par l'application iRacing (iRacingUI.exe),
-comme le ferait un lecteur d'écran : l'interface d'accessibilité de Windows
-(UI Automation) donne la liste des éléments de la fenêtre, on y trouve la ligne du
-replay par son nom de fichier, puis le lien « Launch » de cette ligne, et on l'active.
-L'application fait tout le reste (connexion, anti-triche, démarrage du simulateur).
-Technique reprise de stevencase243/iracing-benchmark (code réécrit ici).
+n'est associé aux fichiers .rpy. On passe donc par l'application iRacing (`iracing.app_ui`) :
+on y trouve la ligne du replay par son nom de fichier, puis le lien « Launch » de cette
+ligne, et on l'active. L'application fait tout le reste (connexion, anti-triche, démarrage
+du simulateur).
+
+Le jeu s'ouvre toujours à l'écran, jamais dans le casque VR, quel que soit le réglage de
+l'application, retrouvé aussitôt après (`iracing.display_mode`).
 
 Ensuite le script attend que le simulateur réponde au SDK avec le replay chargé.
 
@@ -18,7 +19,6 @@ Usage :
                                                  (pour diagnostiquer si Launch n'est pas trouvé)
 """
 import argparse
-import json
 import os
 import re
 import subprocess
@@ -29,9 +29,9 @@ from pathlib import Path
 
 from .config import config
 from .fermeture import SIM_EXE, UI_EXE
+from .iracing import display_mode
+from .iracing.app_ui import MIN_NODES, NO_WINDOW, App, find_by_label, letters, process_running, save_tree
 
-WINDOW_NAME = "iRacing"
-NO_WINDOW = 0x08000000
 COLD_START_S = 240.0     # démarrer l'application et se connecter peut prendre plusieurs minutes
 POLL_S = 0.4             # on regarde l'état réel souvent plutôt que d'attendre un délai fixe
 
@@ -41,19 +41,8 @@ REPLAYS_LABELS = {"replays", "rediffusions"}
 SEARCH_LABELS = {"search", "rechercher", "recherche"}
 NEXT_PAGE_LABELS = {"nextpage", "pagesuivante"}
 
-# Identifiants UI Automation
-CONTROL_TYPES = {50000: "Button", 50004: "Edit", 50005: "Hyperlink", 50020: "Text", 50025: "Custom",
-                 50026: "Group", 50029: "DataItem", 50030: "Document", 50032: "Window", 50033: "Pane"}
-INVOKE_PATTERN, VALUE_PATTERN, SCROLL_ITEM_PATTERN = 10000, 10002, 10017
-SCOPE_CHILDREN, SCOPE_DESCENDANTS = 2, 4
-
 
 # ---------- fonctions pures (testées sans Windows) ----------
-def letters(name: str) -> str:
-    """« \\ue01eLaunch » -> « launch » : le lien porte un caractère d'icône invisible."""
-    return re.sub(r"[^a-z]", "", (name or "").lower())
-
-
 def find_launch_index(nodes, replay_file):
     """Index du lien Launch dans la ligne de `replay_file`, ou None.
     `nodes` : arbre d'accessibilité dans l'ordre du document, en paires (nom, type).
@@ -69,10 +58,6 @@ def find_launch_index(nodes, replay_file):
         if ctype.endswith("Hyperlink") and letters(name) in LAUNCH_LABELS:
             return i
     return None
-
-
-def find_by_label(nodes, labels, ctype_suffix):
-    return next((i for i, (n, t) in enumerate(nodes) if t.endswith(ctype_suffix) and letters(n) in labels), None)
 
 
 def replay_dir() -> Path:
@@ -128,89 +113,15 @@ def find_iracing_ui():
     return None
 
 
-def process_running(exe: str) -> bool:
-    out = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {exe}"], capture_output=True, text=True,
-                         creationflags=NO_WINDOW).stdout
-    return exe.lower() in out.lower()
-
-
-def _uia():
-    import comtypes.client
-    comtypes.client.GetModule("UIAutomationCore.dll")
-    from comtypes.gen import UIAutomationClient as U
-    return comtypes.client.CreateObject(U.CUIAutomation, interface=U.IUIAutomation), U
-
-
-def exe_of(pid):
-    import ctypes
-    k = ctypes.windll.kernel32
-    h = k.OpenProcess(0x1000, False, pid)        # PROCESS_QUERY_LIMITED_INFORMATION
-    if not h:
-        return ""
-    try:
-        buf = ctypes.create_unicode_buffer(1024)
-        size = ctypes.c_ulong(len(buf))
-        return os.path.basename(buf.value) if k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)) else ""
-    finally:
-        k.CloseHandle(h)
-
-
-def _window(uia):
-    kids = uia.GetRootElement().FindAll(SCOPE_CHILDREN, uia.CreateTrueCondition())
-    for i in range(kids.Length):
-        try:
-            el = kids.GetElement(i)
-            if el.CurrentName == WINDOW_NAME and exe_of(el.CurrentProcessId).lower() == UI_EXE.lower():
-                return el
-        except Exception:  # noqa: BLE001  (fenêtre qui disparaît pendant le parcours : COMError)
-            continue
-    return None
-
-
-def _elements(uia, window):
-    try:
-        found = window.FindAll(SCOPE_DESCENDANTS, uia.CreateTrueCondition())
-        n = found.Length
-    except Exception:  # noqa: BLE001  (page en cours de changement : on réessaiera au tour suivant)
-        return [], []
-    els, nodes = [], []
-    for i in range(n):
-        try:
-            e = found.GetElement(i)
-            nodes.append((e.CurrentName or "", CONTROL_TYPES.get(e.CurrentControlType, str(e.CurrentControlType))))
-            els.append(e)
-        except Exception:  # noqa: BLE001  (élément disparu entre-temps)
-            continue
-    return els, nodes
-
-
-def _pattern(el, pattern_id, iface):
-    pat = el.GetCurrentPattern(pattern_id)
-    return pat.QueryInterface(iface) if pat else None
-
-
-def _invoke(el, U):
-    try:
-        pat = _pattern(el, SCROLL_ITEM_PATTERN, U.IUIAutomationScrollItemPattern)
-        if pat:
-            pat.ScrollIntoView()
-    except Exception:  # noqa: BLE001
-        pass
-    pat = _pattern(el, INVOKE_PATTERN, U.IUIAutomationInvokePattern)
-    if not pat:
-        return False
-    pat.Invoke()
-    return True
-
-
-def press_launch(replay_file, timeout=60.0, say=print, ecran=None):
+def press_launch(replay_file, timeout=60.0, say=print, ecran=None, before_launch=None):
     """Active Launch sur la ligne de `replay_file` dans l'application iRacing, en la démarrant
     et en ouvrant sa page Replays si besoin. True si Launch a été activé.
     `ecran` : écran virtuel où tenir les fenêtres de l'application (jamais activées) ;
-    None, elles restent où elles sont."""
+    None, elles restent où elles sont.
+    `before_launch(app)` : appelé une fois, la ligne trouvée et avant de l'activer."""
     from .fenetres_ui import ranger
     try:
-        uia, U = _uia()
+        app = App()
     except (OSError, ImportError) as e:
         say(f"UI Automation indisponible ({e}). Installer comtypes : pip install -r requirements.txt")
         return False
@@ -234,17 +145,22 @@ def press_launch(replay_file, timeout=60.0, say=print, ecran=None):
             say("iRacing est en train de se mettre à jour : réessayer une fois la mise à jour finie.")
             return False
         ranger(ecran)                   # dès qu'une fenêtre apparaît, hors de l'écran de Quentin
-        w = _window(uia)
-        if w is None:
+        nodes = app.read()
+        if nodes is None:
             time.sleep(POLL_S)
             continue
-        els, nodes = _elements(uia, w)
-        if len(nodes) <= 20:            # la page n'est pas encore exposée (démarrage, connexion)
+        if len(nodes) <= MIN_NODES:     # la page n'est pas encore exposée (démarrage, connexion)
             state = "page"
             time.sleep(POLL_S)
             continue
         i = find_launch_index(nodes, replay_file)
-        if i is not None and _invoke(els[i], U):
+        if i is not None and before_launch is not None:
+            avant = time.time()
+            before_launch(app)
+            before_launch = None
+            t0 += time.time() - avant   # la page a changé : la ligne est relue avant de l'activer
+            continue
+        if i is not None and app.invoke(i):
             return True
 
         on_replays = any(n.lower().endswith(".rpy") for n, _t in nodes) or (
@@ -253,7 +169,7 @@ def press_launch(replay_file, timeout=60.0, say=print, ecran=None):
             state = "replays"
             if replays_at is None or time.time() - replays_at > 15:
                 link = find_by_label(nodes, REPLAYS_LABELS, "Hyperlink")
-                if link is not None and _invoke(els[link], U):
+                if link is not None and app.invoke(link):
                     replays_at = time.time()
             time.sleep(POLL_S)
             continue
@@ -265,9 +181,7 @@ def press_launch(replay_file, timeout=60.0, say=print, ecran=None):
             box = find_by_label(nodes, SEARCH_LABELS, "Edit")
             if box is not None:
                 try:
-                    vp = _pattern(els[box], VALUE_PATTERN, U.IUIAutomationValuePattern)
-                    if vp:
-                        vp.SetValue(Path(replay_file).stem)
+                    if app.set_value(box, Path(replay_file).stem):
                         time.sleep(1.0)
                         continue
                 except Exception:  # noqa: BLE001
@@ -276,7 +190,7 @@ def press_launch(replay_file, timeout=60.0, say=print, ecran=None):
         if page_key not in pages_seen:
             pages_seen.add(page_key)
             nxt = find_by_label(nodes, NEXT_PAGE_LABELS, "Button")
-            if nxt is not None and els[nxt].CurrentIsEnabled and _invoke(els[nxt], U):
+            if nxt is not None and app.enabled(nxt) and app.invoke(nxt):
                 time.sleep(POLL_S)
                 continue
         time.sleep(POLL_S)
@@ -322,6 +236,7 @@ def wait_for_replay(timeout=300.0, say=print, ecran=None):
 
 def open_replay(replay=None, say=print, ecran=None):
     """Ouvre un replay et renvoie la connexion SDK, prête à être pilotée. None en cas d'échec.
+    `display_mode.NotOnMonitor` si rien ne prouve que le jeu s'ouvre à l'écran : il est alors refermé.
     `ecran` : écran virtuel où tenir les fenêtres d'iRacing ; fermer ensuite avec
     `fermer_iracing(..., avant_appli=fenetres_ui.liberer)`."""
     name = resolve_replay(replay)
@@ -332,24 +247,28 @@ def open_replay(replay=None, say=print, ecran=None):
         say("Le simulateur est déjà ouvert : le fermer d'abord pour ouvrir un autre replay.")
         return None
     say(f"Ouverture de {name}…")
-    from .fenetres_ui import garder
+    from .fenetres_ui import garder, ranger
     garder(ecran)                   # prévenu dès qu'une fenêtre d'iRacing se montre
-    if not press_launch(name, say=say, ecran=ecran):
+    vu = {"app": None, "mode": None}
+
+    def a_l_ecran(app):
+        vu.update(app=app, mode=display_mode.force_monitor(app, say=say))
+    if not press_launch(name, say=say, ecran=ecran, before_launch=a_l_ecran):
         return None
     say("Launch activé, chargement du simulateur…")
+    if not display_mode.check_launch(vu["mode"], say=say, tick=lambda: ranger(ecran)):
+        say("Le simulateur n'a pas démarré.")
+        return None
+    display_mode.restore(vu["app"], say=say)    # le jeu a reçu son mode : le choix de Quentin revient tout de suite
     return wait_for_replay(say=say, ecran=ecran)
 
 
 def dump_tree(say=print):
-    uia, _U = _uia()
-    w = _window(uia)
-    if w is None:
+    nodes = App().read()
+    if nodes is None:
         say("Fenêtre de l'application iRacing introuvable.")
         return
-    from .common import data_dir
-    out = data_dir("diagnostics") / f"arbre-{datetime.now():%Y%m%d-%H%M%S}.json"
-    out.write_text(json.dumps(_elements(uia, w)[1], ensure_ascii=False, indent=0), encoding="utf-8")
-    say(f"Arbre enregistré : {out}")
+    say(f"Arbre enregistré : {save_tree(nodes, f'arbre-{datetime.now():%Y%m%d-%H%M%S}.json')}")
 
 
 def main():
@@ -364,7 +283,10 @@ def main():
         return
     if a.arbre:
         return dump_tree()
-    ir = open_replay(a.replay)
+    try:
+        ir = open_replay(a.replay)
+    except display_mode.NotOnMonitor as e:
+        sys.exit(str(e))
     if ir is None:
         sys.exit(1)
     print(f"Replay chargé : {(ir['WeekendInfo'] or {}).get('TrackDisplayName', '?')}")

@@ -103,7 +103,7 @@ def _note_appli() -> Path:
 
 
 def _appli_ouverte() -> bool:
-    from .launch_replay import process_running
+    from .iracing.app_ui import process_running
     return sys.platform == "win32" and process_running(UI_EXE)
 
 
@@ -209,7 +209,7 @@ def _api():
 def _fenetres_ui() -> list:
     """Fenêtres visibles de premier niveau de l'application iRacing."""
     ctypes, wintypes, user32, _ = _api()
-    from .launch_replay import exe_of
+    from .iracing.app_ui import exe_of
     trouvees = []
     Proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
@@ -301,6 +301,14 @@ def reduire() -> None:
         pass
 
 
+def rouvrir() -> None:
+    """L'application, réduite pendant le filmage, est rouverte sur l'écran virtuel : réduite, elle
+    n'expose pas sa page. Sans effet si la garde ne tourne pas."""
+    if _garde.get("ecran") is not None:
+        _etat["laisser_reduites"] = False
+        ranger(_garde["ecran"])
+
+
 def remettre() -> None:
     """Position d'origine pour chaque fenêtre encore ouverte, réduite et sans activation.
     À appeler avant de fermer iRacing : l'application enregistre alors sa vraie position."""
@@ -341,7 +349,7 @@ def _exe_fenetre(hwnd, cache: dict) -> str:
     pid = wintypes.DWORD()
     user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
     if pid.value not in cache:
-        from .launch_replay import exe_of
+        from .iracing.app_ui import exe_of
         cache[pid.value] = exe_of(pid.value).lower()
     return cache[pid.value]
 

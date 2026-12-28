@@ -36,6 +36,8 @@ finale), pour relancer une course qui a échoué.
 --ecran principal : ne pas utiliser l'écran virtuel (par défaut, s'il existe un
 écran virtuel 16/9, iRacing s'y ouvre en fond et la capture sort en 16/9 :
 voir iretro.ecran_capture).
+Écran : iRacing s'ouvre à l'écran même si Quentin joue dans son casque VR ; sans preuve qu'il
+s'y ouvre, rien n'est filmé (code de sortie 7) : voir iretro.iracing.display_mode.
 Son : iRacing joue sur la sortie audio virtuelle (VB-CABLE) le temps du traitement, elle est
 enregistrée et remise dans la vidéo : voir iretro.son_capture.
 """
@@ -49,6 +51,7 @@ from .common import arret_propre, connect, data_dir, lower_priority, videos_dir
 from .config import config
 from .fermeture import SIM_EXE, mettre_en_pause
 from .formats import FULL_RACE, MOMENTS, MONTAGE_PLAN, clip_captures, is_filmed
+from .iracing import display_mode
 
 
 CODE_SPECTATEUR = 5            # code de sortie : replay enregistré en spectateur, aucune course à moi dedans
@@ -163,7 +166,11 @@ def main(argv=None):
                 # Écran virtuel en service : l'application iRacing y est tenue aussi.
                 from .ecran_capture import choisir_ecran, lister_ecrans
                 ecran_ui = choisir_ecran(lister_ecrans()) if ini_modifies and a.ecran != "principal" else None
-                ir = open_replay(a.replay, say=log, ecran=ecran_ui)
+                try:
+                    ir = open_replay(a.replay, say=log, ecran=ecran_ui)
+                except display_mode.NotOnMonitor as e:
+                    log(str(e))
+                    raise SystemExit(display_mode.CODE_NOT_ON_MONITOR) from e
             if ir is None:
                 raise SystemExit("Impossible d'ouvrir le replay.")
 
@@ -203,15 +210,21 @@ def main(argv=None):
         # iRacing ne sert plus : on le referme avant le montage, qui a besoin de la machine.
         # Application iRacing remise à sa place d'origine (réduite) une fois le simulateur
         # fermé et juste avant de la fermer : elle enregistre la position que Quentin lui connaît.
-        from .fenetres_ui import liberer
+        from .fenetres_ui import liberer, rouvrir
+
+        def avant_appli(**k):
+            if display_mode.read_note():       # choix écran ou casque VR pas encore rendu : il se règle dans l'appli
+                rouvrir()
+                display_mode.restore_before_closing(say=log)
+            liberer(**k)
         if sortie_son and not a.garder_iracing:
             from .son_capture import lacher
             mettre_en_pause(ir)     # rendu aux enceintes, il ne doit plus rien jouer
             lacher(say=log)         # simulateur rendu à la sortie par défaut avant sa fermeture
         if not a.garder_iracing:
-            fermer_iracing(avant, ir, say=log, avant_appli=liberer)
+            fermer_iracing(avant, ir, say=log, avant_appli=avant_appli)
         else:
-            liberer(attente_s=0)
+            avant_appli(attente_s=0)
         from .fenetres_ui import remettre_appli
         remettre_appli(say=log)     # appli fermée : sa position d'origine dans config.json
         # iRacing réécrit ses ini en se fermant : on remet ceux de Quentin après.

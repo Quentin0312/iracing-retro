@@ -70,7 +70,7 @@ python -m iretro.launch_replay "nom.rpy"    # un replay précis
 python -m iretro.launch_replay --liste      # la liste des replays
 ```
 
-Le script démarre l'application iRacing si besoin, ouvre sa page Replays, trouve la ligne du fichier (recherche, puis page par page) et active son bouton Launch via l'interface d'accessibilité de Windows, puis attend que le simulateur ait chargé le replay. En cas d'échec, `python -m iretro.launch_replay --arbre` enregistre ce que le script voit de l'application dans `iRacingRetro\diagnostics\`.
+Le script démarre l'application iRacing si besoin, ouvre sa page Replays, trouve la ligne du fichier (recherche, puis page par page) et active son bouton Launch via l'interface d'accessibilité de Windows, puis attend que le simulateur ait chargé le replay. Le jeu s'ouvre toujours à l'écran : si l'application est réglée sur le casque VR (OpenXR…), elle passe sur Monitor le temps de le lancer, puis ton choix revient, même si le programme est arrêté net. Si rien ne prouve que le jeu s'ouvre à l'écran, il est refermé et rien n'est filmé (`python -m iretro.iracing.display_mode` dit ce que l'application et le jeu indiquent). En cas d'échec, `python -m iretro.launch_replay --arbre` enregistre ce que le script voit de l'application dans `iRacingRetro\diagnostics\`.
 
 ## Rétrospective complète en une commande
 

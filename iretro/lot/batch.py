@@ -115,8 +115,8 @@ def _traiter_les_courses(lot: Lot, traitees: set[str]) -> bool:
             lot.sauver()
             log(f"Analyse arrêtée à la demande : {nom} reprendra à la prochaine analyse.")
             return True
-        except race.SansEcran:        # panne du PC : aucun essai compté, et les suivantes rateraient aussi
-            log("L'écran virtuel n'apparaît pas : plus rien n'est filmé.")
+        except race.SansEcran as err: # panne du PC : aucun essai compté, et les suivantes rateraient aussi
+            log(f"{err} : plus rien n'est filmé.")
             lot.remettre_comme_avant(nom)
             progress.garder_en_attente(lot.etat, lot.choisis[i - 1:])
             lot.sauver()
