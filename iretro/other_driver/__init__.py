@@ -1,5 +1,5 @@
-"""Lire le pilotage d'un autre pilote dans le replay : où il freine, garde du frein en tournant (trail braking), reprend
-l'accélérateur, et par où il passe. Un replay n'en montre ni les pédales, ni la vitesse, ni la place en largeur.
+"""Lire le trail braking d'un autre pilote dans le replay : où il freine, garde du frein en tournant, le lâche, et combien il
+en garde. Un replay n'en montre ni les pédales, ni la vitesse, ni la place en largeur.
 
 Tout s'apprend sur mes propres enregistrements (.ibt), avec la même voiture et sur le même circuit :
 
@@ -22,10 +22,10 @@ seconde (la trace d'une course ne les voit que 4 fois par seconde). Demande nump
 """
 from __future__ import annotations
 
-from .marks import drive_channels, my_channels, usual_line, usual_marks
+from .marks import drive_channels, my_channels, usual_marks
 from .pedals import Drive, Model, learn, read
 from .recording import Recording, Seen, from_ibt, seen
 from .track import NotEnoughLaps
 
 __all__ = ["Drive", "Model", "NotEnoughLaps", "Recording", "Seen", "drive_channels", "from_ibt", "learn", "my_channels",
-           "read", "seen", "usual_line", "usual_marks"]
+           "read", "seen", "usual_marks"]

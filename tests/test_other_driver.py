@@ -10,7 +10,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from iretro.other_driver import NotEnoughLaps, drive_channels, from_ibt, learn, my_channels, pedals, read, seen, usual_line, usual_marks
+from iretro.other_driver import NotEnoughLaps, drive_channels, from_ibt, learn, my_channels, pedals, read, seen, usual_marks
 from iretro.other_driver.filters import polynomial, runs, shifted
 from iretro.other_driver.recording import DT, RATE
 from iretro.other_driver.regression import Regression
@@ -155,18 +155,6 @@ def test_une_voiture_faussee_par_un_choc(world):
     assert drive.read[:n * 2 // 5].mean() > 0.9 and not drive.read[n * 3 // 5:].any()
     before, after = (usual_marks(drive_channels(s, d), world["corners"], CIRCUIT.n)["V3"] for s, d in ((other, whole), (badly, drive)))
     assert after is None or after["passes"] < before["passes"]
-
-
-def test_ligne_habituelle(world):
-    """La place médiane au point le plus lent et 1,5 s après ; un passage illisible n'en compte pas, et trop peu, rien."""
-    ch, place = my_channels(world["me"]), world["model"].track.place(world["me"])
-    line = usual_line(ch, place, world["corners"], CIRCUIT.n)
-    assert set(line) == {"V1", "V2", "V3", "V4"} and all(line.values())
-    shifted_line = usual_line(ch, place + 1.5, world["corners"], CIRCUIT.n)
-    for corner, at in line.items():
-        assert shifted_line[corner]["slowest_place_m"] == pytest.approx(at["slowest_place_m"] + 1.5, abs=0.011)
-        assert shifted_line[corner]["exit_place_m"] == pytest.approx(at["exit_place_m"] + 1.5, abs=0.011)
-    assert not any(usual_line(ch, np.full(len(place), np.nan), world["corners"], CIRCUIT.n).values())
 
 
 def test_trop_peu_de_mes_tours(world):
