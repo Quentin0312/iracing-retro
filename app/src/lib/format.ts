@@ -16,13 +16,13 @@ export function formatNumber(value: number | null | undefined, digits = 0): stri
 }
 
 /** Temps au tour : 91.842 → « 1:31.842 » (écriture des chronos, point décimal comme dans iRacing). */
-export function formatLapTime(seconds: number | null | undefined, digits: 1 | 2 | 3 = 3): string {
+export function formatLapTime(seconds: number | null | undefined, digits: 0 | 1 | 2 | 3 = 3): string {
   if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return MISSING;
   const factor = 10 ** digits;
   const total = Math.round(seconds * factor);
   const minutes = Math.floor(total / (60 * factor));
   const rest = (total - minutes * 60 * factor) / factor;
-  const restText = rest.toFixed(digits).padStart(digits + 3, '0');
+  const restText = rest.toFixed(digits).padStart(digits === 0 ? 2 : digits + 3, '0');
   return `${minutes}:${restText}`;
 }
 
@@ -71,9 +71,15 @@ export function formatSeconds(seconds: number | null | undefined, digits = 2): s
  */
 export function formatGap(seconds: number | null | undefined, digits = 2): string {
   if (seconds == null || !Number.isFinite(seconds)) return MISSING;
-  if (gapTone(seconds, digits) === 'neutral') return formatSeconds(0, digits);
+  return `${formatGapNumber(seconds, digits)}${NBSP}s`;
+}
+
+/** Le même écart sans son unité, pour un chiffre posé sur un graphique gradué en temps : 3.62 → « +3,6 ». */
+export function formatGapNumber(seconds: number | null | undefined, digits = 1): string {
+  if (seconds == null || !Number.isFinite(seconds)) return MISSING;
+  if (gapTone(seconds, digits) === 'neutral') return decimal(digits).format(0);
   // Décision de Quentin (20/12) : un signe et un chiffre, jamais « perdu / gagné » en toutes lettres.
-  return `${seconds > 0 ? '+' : '\u2212'}${formatSeconds(seconds, digits)}`;
+  return `${seconds > 0 ? '+' : '\u2212'}${decimal(digits).format(Math.abs(seconds))}`;
 }
 
 /** Couleur d'un écart de temps : rouge s'il est perdu, vert s'il est gagné. */

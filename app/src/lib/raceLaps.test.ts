@@ -3,7 +3,7 @@ import type { RaceViewDoc } from '@/formats/generated';
 // eslint-disable-next-line no-restricted-imports -- la fixture vit hors de src/, avec les tests visuels qui la partagent
 import raceJson from '../../tests/visual/fixtures/race.json?raw';
 import { stackDots, valuesFit } from '@/components/LapSpread';
-import { contextBand, cornerTone, exclusionReason, steadyLaps, winnerComparison } from './raceLaps';
+import { cornerTone, exclusionReason, steadyLaps, winnerComparison } from './raceLaps';
 
 // La vraie course d'Oulton Park, telle que le serveur la sert (fixture des tests visuels).
 const race = JSON.parse(raceJson) as RaceViewDoc;
@@ -45,82 +45,113 @@ describe('mes tours sur cette course', () => {
 
 describe('mon chrono face au vainqueur', () => {
   const comparison = winnerComparison(race);
+  const mine = (n: number) => comparison.me.find((p) => p.x === n);
 
   it('ne montre pas le départ', () => {
-    expect(comparison.me.points.map((p) => p.x)).toEqual([2, 3, 4, 5, 6]);
-    expect(comparison.winner?.points[0]?.x).toBe(2);
+    expect(comparison.me.map((p) => p.x)).toEqual([2, 3, 4, 5, 6]);
+    expect(comparison.winner?.[0]?.x).toBe(2);
   });
 
-  it('porte la pression en bandes, au-dessus et au-dessous', () => {
-    expect(comparison.me.bands.map((b) => [b.x, b.above, b.below])).toEqual([
-      [2, true, false],
-      [3, true, false],
+  it('écrit à chaque tour mon écart à celui du vainqueur', () => {
+    expect(comparison.me.map((p) => p.label?.value)).toEqual(['+0,3', '−0,1', '+2,3', '+9,9', '+1,6']);
+    expect(mine(2)?.label).toMatchObject({ fullValue: '+0,27\u00a0s', tone: 'loss' });
+    expect(mine(3)?.label).toMatchObject({ fullValue: '−0,15\u00a0s', tone: 'gain' });
+  });
+
+  it('porte un seul signe par tour, celui que le serveur juge : l’attaque ou la défense, sinon la pression, en creux', () => {
+    expect(comparison.me.map((p) => p.label?.sign)).toEqual([
+      { shape: 'attack' }, // tour 2 : une attaque probable, plutôt que la pression
+      { shape: 'attack', hollow: true }, // tour 3 : la pression seule
+      undefined, // tour 4 : une place gagnée en évitant un incident, dite au survol
+      undefined, // tour 5 : les pilotes qui me passent pendant ma perte de contrôle
+      undefined, // à l'air libre
     ]);
-    expect(contextBand({ n: 2, pressing: false, pressed: true, pressing_share: 0, pressed_share: 1 }, 'winner')?.description).toBe(
-      'sous pression 100\u00a0% du tour',
-    );
+    expect(mine(2)?.details).toEqual(['Attaque probable à Old Hall, +0,17\u00a0s', 'Je mets la pression 100\u00a0% du tour']);
+    expect(mine(4)?.details?.at(-1)).toBe('J’évite l’incident de Gonçalo Ferreira Costa, P3 à P2');
   });
 
-  it('nomme l’erreur avec son coût, sinon l’attaque ou la défense probable, et place les dépassements', () => {
-    const byLap = (n: number) => comparison.marks.filter((m) => m.x === n);
-    expect(byLap(2)[0]).toMatchObject({ shape: 'square' });
-    expect(byLap(2)[0]?.description).toBe('Attaque probable à Old Hall, +0,17\u00a0s sur mon temps médian dans ce virage');
-    expect(byLap(5)[0]).toMatchObject({ shape: 'diamond', tone: 'incident', label: 'incident' });   // perte de contrôle notée par iRacing
-    expect(byLap(5)[0]?.description).toContain('je perds 5 places');
-    expect(byLap(4).map((m) => m.shape)).toEqual(['up']);
-    // Les pilotes qui me passent pendant ma sortie en sont la conséquence : pas de triangle rouge.
-    expect(comparison.marks.filter((m) => m.shape === 'down')).toEqual([]);
+  it('donne au vainqueur les mêmes signes', () => {
+    expect(comparison.winner?.map((p) => p.label?.sign)).toEqual([
+      { shape: 'defense', hollow: true },
+      { shape: 'defense' }, // tour 3 : il perd la tête
+      { shape: 'attack' }, // tour 4 : il la reprend
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(comparison.winner?.[0]?.details).toEqual(['P2 à P1', 'Sous pression 100\u00a0% du tour']);
+    expect(comparison.winner?.find((p) => p.x === 4)).toMatchObject({ tone: 'loss', note: 'pas propre' });
   });
 
-  it('n’écrit pas de coût quand le tour vaut ma moyenne ou mieux', () => {
-    const fast = { ...race, laps: race.laps.map((lap) => (lap.n === 5 ? { ...lap, time_s: 100 } : lap)) };
-    const mark = winnerComparison(fast).marks.find((m) => m.x === 5 && m.shape === 'diamond');
-    expect(mark?.label).toBe('incident');
-    expect(mark?.detail).toBeUndefined();
-    expect(mark?.description).not.toContain('moyenne');
+  it('met en légende la pression, avec les seuls signes creux présents', () => {
+    expect(comparison.pressure).toEqual([
+      { shape: 'attack', hollow: true },
+      { shape: 'defense', hollow: true },
+    ]);
+  });
+
+  it('nomme l’erreur, avec les places qu’elle coûte', () => {
+    // Perte de contrôle notée par iRacing : le losange la montre, la raison du tour pas propre ne la répète pas.
+    expect(mine(5)).toMatchObject({ tone: 'incident', note: 'pas propre', label: { text: 'incident' } });
+    expect(mine(5)?.details?.[0]).toBe('Incident, je perds 5 places');
   });
 
   // Les tours de la 4e course au Red Bull Ring du 22/12 : le stand au tour 4, un tour pas propre plus rapide que mon meilleur.
   const lapLike = (n: number, time_s: number, more: object = {}) =>
-    ({ ...race.laps[1], n, time_s, clean: true, best: false, pit: false, off_track: false, contested: [], start_s: null, end_s: null, ...more }) as RaceViewDoc['laps'][number];
-  const pitRace = {
-    ...race,
-    moments: [],
-    laps: [
-      lapLike(2, 110.345),
-      lapLike(3, 116.671, { clean: false, pit: true }),
-      lapLike(4, 231.195, { clean: false, pit: true }),
-      lapLike(5, 108.349, { best: true }),
-      lapLike(6, 108.346, { clean: false, off_track: true }),
-      lapLike(7, 107.59, { clean: false }),
-      lapLike(8, 108.792),
-      lapLike(9, 108.423),
-    ],
-  };
+    ({ ...race.laps[1], n, time_s, clean: true, best: false, pit: false, off_track: false, contested: [], places: 0, pressing: false, pressed: false, stance: null, start_s: null, end_s: null, ...more }) as RaceViewDoc['laps'][number];
+  const winnerLike = (times: readonly number[], more: (n: number) => object = () => ({})) =>
+    ({ ...race.winner, laps: times.map((time_s, i) => ({ ...race.winner?.laps[4], n: i + 2, time_s, clean: true, ...more(i + 2) })) }) as RaceViewDoc['winner'];
+  const compare = (laps: RaceViewDoc['laps'], winner: RaceViewDoc['winner']) => winnerComparison({ ...race, moments: [], laps, winner });
+  const offScale = ({ me, winner }: ReturnType<typeof compare>) => [me, winner ?? []].map((points) => points.filter((p) => p.offScale).map((p) => p.x));
+  const pitLaps = [
+    lapLike(2, 110.345),
+    lapLike(3, 116.671, { clean: false, pit: true }),
+    lapLike(4, 231.195, { clean: false, pit: true }),
+    lapLike(5, 108.349, { best: true }),
+    lapLike(6, 108.346, { clean: false, off_track: true }),
+    lapLike(7, 107.59, { clean: false }),
+    lapLike(8, 108.792),
+    lapLike(9, 108.423),
+  ];
+  const steadyWinner = winnerLike([107.8, 108, 108.1, 107.7, 109.8, 108.5, 108.5, 108.7]);
 
-  it('garde l’échelle des tours normaux, le tour au stand posé au-dessus', () => {
-    const { points } = winnerComparison(pitRace).me;
-    expect(points.filter((p) => p.offScale).map((p) => [p.x, p.note])).toEqual([
-      [3, 'arrêt au stand'],
-      [4, 'arrêt au stand'],
+  it('dit au survol la place gagnée ou perdue sur le tour quand aucun moment ne la dit, puis les virages disputés, le plus coûteux d’abord', () => {
+    const contested = [
+      { corner: 'V1', cost_s: 0.2, close_car: 'ahead' },
+      { corner: 'V2', cost_s: 0.3, close_car: 'behind' },
+    ];
+    const { me } = compare([lapLike(2, 109, { contested, places: -1, position: 6 })], steadyWinner);
+    expect(me[0]?.details).toEqual(['P5 à P6', 'Défense probable à Cascades, +0,30\u00a0s', 'Attaque probable à Old Hall, +0,20\u00a0s']);
+  });
+
+  it('garde l’échelle des tours normaux, le tour au stand posé au-dessus et nommé une fois', () => {
+    const { me, winner } = compare(pitLaps, steadyWinner);
+    expect(offScale({ me, winner, pressure: [] })).toEqual([[3, 4], []]);
+    expect(me.filter((p) => p.note === 'arrêt au stand').map((p) => [p.x, p.label?.text, p.tone])).toEqual([
+      [3, undefined, undefined],
+      [4, 'arrêt au stand', undefined],
     ]);
   });
 
-  it('garde à l’échelle un tour lent du vainqueur qui tient sous les miens', () => {
-    const winner = { ...race.winner, laps: [109, 109.1, 113, 109, 109.2].map((time_s, i) => ({ ...race.winner?.laps[0], n: i + 2, time_s })) };
-    const mine = [108, 114, 111, 112, 113.5].map((time_s, i) => lapLike(i + 2, time_s));
-    const both = winnerComparison({ ...pitRace, laps: mine, winner } as Parameters<typeof winnerComparison>[0]);
-    expect([...both.me.points, ...(both.winner?.points ?? [])].filter((p) => p.offScale)).toEqual([]);
+  it('nomme aussi l’arrêt au stand du vainqueur : mon avance sur ce tour vient de là', () => {
+    const both = compare(pitLaps.filter((lap) => !lap.pit), winnerLike([107.8, 108, 108.1, 107.7, 229.8, 115, 108.5, 108.7], (n) => ([6, 7].includes(n) ? { clean: false, pit: true } : {})));
+    expect(offScale(both)).toEqual([[], [6, 7]]);
+    expect(both.winner?.filter((p) => p.label?.text).map((p) => [p.x, p.label?.text, p.tone])).toEqual([[6, 'arrêt au stand', undefined]]);
+  });
+
+  it('garde à l’échelle un tour lent qui reste près des autres, chez l’un comme chez l’autre', () => {
+    const both = compare([108, 114, 111, 112, 113.5].map((time_s, i) => lapLike(i + 2, time_s)), winnerLike([109, 109.1, 113, 109, 109.2]));
+    expect(offScale(both)).toEqual([[], []]);
+  });
+
+  it('juge l’échelle sur l’écart au vainqueur : deux tours, dont un raté, se lisent quand même', () => {
+    expect(offScale(compare([lapLike(2, 110.9), lapLike(3, 200)], winnerLike([108.4, 108.3])))).toEqual([[3], []]);
   });
 
   it('marque un tour pas propre, même plus rapide que mon meilleur tour, avec sa raison', () => {
-    const { points } = winnerComparison(pitRace).me;
-    expect(points.filter((p) => p.tone === 'loss').map((p) => [p.x, p.note])).toEqual([
+    expect(compare(pitLaps, steadyWinner).me.filter((p) => p.tone === 'loss').map((p) => [p.x, p.note])).toEqual([
       [6, 'pas propre : sortie de piste'],
       [7, 'pas propre : incident'],
     ]);
-    // Le losange d'une erreur le dit déjà : pas de deuxième signe, le survol garde la raison.
-    expect(comparison.me.points.find((p) => p.x === 5)).toMatchObject({ note: 'pas propre : incident' });
-    expect(comparison.me.points.find((p) => p.x === 5)?.tone).toBeUndefined();
   });
 });

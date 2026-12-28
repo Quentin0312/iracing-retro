@@ -25,7 +25,7 @@ interface TestRace {
   weather: { wind_from_deg: number };
   moments: { id: string; kind: string; part_of: string | null; counted: boolean | null; lap: number | null; peak_s: number }[];
   laps: { n: number; time_s: number | null; pit: boolean; clean: boolean; sectors_s: number[]; best_sectors: boolean[] }[];
-  winner: { laps: { n: number; time_s: number | null; pressed: boolean }[] };
+  winner: { laps: { n: number; time_s: number | null; stance: string | null }[] };
 }
 
 async function openRace(page: Page, options: { video?: boolean; full?: boolean | 'from-start'; passages?: Passage[]; highlights?: [number, number][]; windFromDeg?: number; sectors?: number[]; winnerPressed?: boolean; pitLap?: number; busyLap?: boolean } = {}): Promise<void> {
@@ -35,7 +35,7 @@ async function openRace(page: Page, options: { video?: boolean; full?: boolean |
     race.id = decodeURIComponent(route.request().url().split('/').pop() ?? race.id);
     if (options.windFromDeg !== undefined) race.weather.wind_from_deg = options.windFromDeg;
     if (options.sectors) race.map.sectors = options.sectors;
-    if (options.winnerPressed) race.winner.laps = race.winner.laps.map((lap) => ({ ...lap, time_s: lap.n === 3 ? 100 : lap.time_s, pressed: true })); // le tour 3 au ras de l'axe
+    if (options.winnerPressed) race.winner.laps = race.winner.laps.map((lap) => ({ ...lap, time_s: lap.n === 3 ? 100 : lap.time_s, stance: 'pressed' })); // le tour 3 au ras de l'axe
     if (options.busyLap) {
       // Un tour de bagarre : douze places gagnées et perdues dans le tour 3, sur un circuit à sept secteurs.
       const pass = race.moments.find((m) => m.kind === 'overtaken');
@@ -67,6 +67,7 @@ async function openRace(page: Page, options: { video?: boolean; full?: boolean |
   await expect(page.getByRole('img', { name: /^Carte du circuit/ })).toBeVisible();
 }
 
+const winnerChart = (page: Page) => page.getByRole('group', { name: /Mon chrono face au vainqueur/ });
 /** Mes moments, posés sur la vidéo. */
 const strip = (page: Page) => page.getByRole('group', { name: 'Mes moments sur la vidéo' });
 const AVOIDED = /^J’évite l’incident de Gonçalo Ferreira Costa/;
@@ -249,15 +250,14 @@ for (const windFromDeg of [0, 45, 90, 135, 180, 225, 270, 315]) {
   });
 }
 
-test('une bande de pression au bas du graphique ne touche pas les numéros de tour', async ({ page }) => {
+test('un signe au bas du graphique ne touche pas les numéros de tour', async ({ page }) => {
   await openRace(page, { winnerPressed: true });
-  const chart = page.getByRole('figure').filter({ hasText: 'Vainqueur' });
-  const { bands, ticks } = await chart.evaluate((figure) => ({
-    bands: [...figure.querySelectorAll('[class*="bandBelow"]')].map((el) => el.getBoundingClientRect().bottom),
-    ticks: [...figure.querySelectorAll('[class*="xTick"]')].map((el) => el.getBoundingClientRect().top),
+  const { labels, ticks } = await winnerChart(page).evaluate((chart) => ({
+    labels: [...chart.querySelectorAll('[data-point-label]')].map((el) => el.getBoundingClientRect().bottom),
+    ticks: [...chart.querySelectorAll('[class*="xTick"]')].map((el) => el.getBoundingClientRect().top),
   }));
-  expect(bands.length).toBeGreaterThan(3);
-  expect(Math.max(...bands), 'la bande la plus basse reste au-dessus des graduations').toBeLessThan(Math.min(...ticks));
+  expect(labels.length).toBeGreaterThan(8); // un écart à chacun de mes tours, un signe à chacun des siens
+  expect(Math.max(...labels), 'le signe le plus bas reste au-dessus des graduations').toBeLessThan(Math.min(...ticks));
 });
 
 test('sur la carte, mon point est orange et au-dessus des autres voitures', async ({ page }) => {
@@ -325,10 +325,11 @@ test('le bas de page : régularité, virages face aux pilotes de mon niveau, chr
   await expect(page.getByRole('img', { name: /^Carte des virages, .* pilotes de mon niveau/ })).toContainText('4');
   await expect(page.getByText('Face au vainqueur', { exact: true })).toBeVisible();
   await expect(page.getByText('6e sur 12')).toBeVisible();
-  const chart = page.getByRole('group', { name: /Mon chrono face au vainqueur/ });
-  // L'attaque probable n'est plus écrite sur le graphe : elle est au survol et dans la liste lue par les lecteurs d'écran.
-  await expect(page.getByRole('listitem').filter({ hasText: 'Tour 2 : Attaque probable à Old Hall' })).toHaveCount(1);
-  await expect(chart).toContainText('incident');   // tour 5 : perte de contrôle notée par iRacing
+  // Tour 5 : ma perte de contrôle, nommée, et mon écart au vainqueur sur ce tour.
+  await expect(winnerChart(page)).toContainText('incident');
+  await expect(winnerChart(page).getByText('+9,9', { exact: true })).toBeVisible();
+  // L'attaque probable n'est qu'un signe sur le graphe : elle est nommée au survol et dans la liste lue par les lecteurs d'écran.
+  await expect(page.getByRole('listitem').filter({ hasText: 'Tour 2, Moi : Attaque probable à Old Hall' })).toHaveCount(1);
 });
 
 test('un tour très lent est écrit sous la régularité, et se lit au survol et au clavier', async ({ page }) => {
@@ -355,19 +356,40 @@ test('un tour très lent est écrit sous la régularité, et se lit au survol et
 
 test('un tour au stand ne tasse pas mon chrono face au vainqueur : il est posé au-dessus de l’échelle', async ({ page }) => {
   await openRace(page, { pitLap: 3 });
-  const chart = page.getByRole('group', { name: /Mon chrono face au vainqueur/ });
-  await expect(chart.getByText('3:51.195')).toBeVisible();
+  const chart = winnerChart(page);
+  await expect(chart.getByText('arrêt au stand')).toBeVisible();
   const ticks = await chart.locator('[class*="yTick"]').allTextContents();
   expect(ticks.length).toBeGreaterThan(2);
   expect(ticks.every((tick) => tick.startsWith('1:'))).toBe(true);
-  const above = await chart.getByText('3:51.195').boundingBox();
+  const above = await chart.getByText('+126,1', { exact: true }).boundingBox();
   const highest = await chart.locator('[class*="yTick"]').last().boundingBox();
   expect((above?.y ?? 0) + (above?.height ?? 0)).toBeLessThan(highest?.y ?? 0);
   expect(await layoutProblems(page)).toEqual([]);
   await chart.focus();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
+  await expect(chart.getByRole('status')).toContainText('3:51.195');
   await expect(chart.getByRole('status')).toContainText('arrêt au stand');
+});
+
+// Un téléphone : une seule taille suffit, pas une par écran d'ordinateur.
+test.describe('téléphone', () => {
+  test.skip(({ viewport }) => viewport?.width === 1920, 'déjà essayé');
+  test.use({ hasTouch: true });
+
+  test('mon chrono face au vainqueur : un doigt posé montre le tour, et il reste affiché', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openRace(page);
+    const chart = winnerChart(page);
+    await chart.scrollIntoViewIfNeeded();
+    const area = await chart.boundingBox();
+    if (!area) throw new Error('graphique absent');
+    await page.touchscreen.tap(area.x + area.width - 20, area.y + area.height / 2);
+    await expect(chart.getByRole('status')).toContainText('Tour 7');
+    const bubble = await chart.getByRole('status').boundingBox();
+    expect((bubble?.x ?? 0) + (bubble?.width ?? 0), 'l’infobulle tient dans le graphique').toBeLessThanOrEqual(area.x + area.width);
+    expect(bubble?.x ?? 0).toBeGreaterThanOrEqual(area.x);
+  });
 });
 
 test('un clic sur un moment lance sa vidéo, et la page suit la vidéo', async ({ page }) => {

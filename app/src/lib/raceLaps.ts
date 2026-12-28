@@ -2,12 +2,12 @@
 // mon niveau) et mon chrono face au vainqueur, tour par tour. Fonctions pures, testées sans navigateur.
 // Les mots suivent le vocabulaire de la spec de l'appli (je mets la pression, je suis sous pression,
 // attaque ou défense probable, tour propre, pilotes de mon niveau).
-import type { MarkTone, Tone } from '@/design/tones';
+import type { ChartPoint, ChartSign } from '@/components/Chart';
+import type { Tone } from '@/design/tones';
 import type { RaceViewDoc } from '@/formats/generated';
 import { atCorner } from './corners';
-import { formatGap, formatPercent, gapToneFrom } from './format';
-import { happensInLap, mainMistake, momentKind, momentLabel, placesLost, standaloneMoments, type RaceLap, type RaceMoment } from './race';
-import { splitSlowLaps } from './scales';
+import { formatGap, formatGapNumber, formatPercent, formatPosition, gapTone, gapToneFrom } from './format';
+import { happensInLap, mainMistake, momentKind, momentLabel, placesLost, standaloneMoments, type MomentKind, type RaceLap, type RaceMoment } from './race';
 
 export type RaceCorner = RaceViewDoc['corners'][number];
 
@@ -16,10 +16,6 @@ export type RaceCorner = RaceViewDoc['corners'][number];
 export const SAME_GAP_S = 0.15;
 /** Demi-largeur de la zone « régulier » autour de ma moyenne, sur la régularité. */
 export const STEADY_BAND_S = 0.3;
-
-export function mean(values: readonly number[]): number | null {
-  return values.length > 0 ? values.reduce((sum, v) => sum + v, 0) / values.length : null;
-}
 
 /**
  * Mes tours propres, chronométrés. Le « tour propre » (vocabulaire) est jugé une seule fois, côté
@@ -58,51 +54,18 @@ export function cornerTone(gap: number | null | undefined): Tone {
   return gapToneFrom(gap, SAME_GAP_S);
 }
 
-export interface LapPoint {
-  x: number;
-  y: number;
-  /** Bien plus lent que mes autres tours (un arrêt au stand) : il n'étire pas l'échelle. */
-  offScale?: boolean;
-  /** Rouge : tour pas propre, quand aucun losange ne le dit déjà. */
-  tone?: 'loss';
-  note?: string;
-}
-
-export interface LapBand {
-  x: number;
-  above: boolean;
-  below: boolean;
-  description: string;
-}
-
-export interface LapMark {
-  x: number;
-  y: number;
-  shape: 'up' | 'down' | 'diamond' | 'square';
-  tone: MarkTone;
-  place: 'on' | 'above';
-  label?: string;
-  detail?: string;
-  description: string;
-}
-
 interface LapContext {
-  n: number;
   pressing: boolean;
   pressed: boolean;
   pressing_share: number | null;
   pressed_share: number | null;
 }
 
-/** Bande de contexte d'un tour : au-dessus = je mets la pression, au-dessous = je suis sous pression. */
-export function contextBand(lap: LapContext, who: 'me' | 'winner'): LapBand | null {
-  if (!lap.pressing && !lap.pressed) return null;
-  const share = (value: number | null) => (value == null ? '' : ` ${formatPercent(value)} du tour`);
-  const words =
-    who === 'me'
-      ? [lap.pressing && `je mets la pression${share(lap.pressing_share)}`, lap.pressed && `je suis sous pression${share(lap.pressed_share)}`]
-      : [lap.pressing && `met la pression${share(lap.pressing_share)}`, lap.pressed && `sous pression${share(lap.pressed_share)}`];
-  return { x: lap.n, above: lap.pressing, below: lap.pressed, description: words.filter(Boolean).join(', ') };
+/** La pression d'un tour, en mots : celle que je mets et celle que je subis, avec leur part du tour. */
+function pressure(lap: LapContext, who: 'me' | 'winner'): string[] {
+  const [pressing, pressed] = who === 'me' ? ['Je mets la pression', 'Je suis sous pression'] : ['Met la pression', 'Sous pression'];
+  const line = (words: string, share: number | null) => (share == null ? words : `${words} ${formatPercent(share)} du tour`);
+  return [...(lap.pressing ? [line(pressing, lap.pressing_share)] : []), ...(lap.pressed ? [line(pressed, lap.pressed_share)] : [])];
 }
 
 interface TimedLap {
@@ -110,101 +73,112 @@ interface TimedLap {
   time_s: number;
 }
 
-/**
- * Le tour le plus lent que l'échelle montre. Chaque pilote est jugé sur ses propres tours, comme sur la
- * régularité, puis l'échelle est commune : un tour lent du vainqueur qui tient sous les miens y reste.
- */
-function scaleTop(drivers: readonly (readonly TimedLap[])[]): number {
-  return Math.max(...drivers.flatMap((laps) => splitSlowLaps(laps.map((lap) => ({ time: lap.time_s }))).kept.map((lap) => lap.time)));
+/** Un tour plus près que cela du rythme du vainqueur (part d'un tour : 6 s sur 1:40) reste toujours sur l'échelle. */
+const OFF_SCALE_SHARE = 0.06;
+/** Au-delà de ce nombre de fois mon écart habituel au vainqueur, un tour est hors échelle. */
+const OFF_SCALE_FACTOR = 2.5;
+
+/** La valeur du milieu ; de deux, la plus petite : sur une course de deux tours, un tour raté ne fait pas la norme. */
+function middle(values: readonly number[]): number {
+  return [...values].sort((a, b) => a - b)[Math.floor((values.length - 1) / 2)] ?? 0;
 }
 
-const lapPoint = (lap: TimedLap, top: number): LapPoint => ({ x: lap.n, y: lap.time_s, ...(lap.time_s > top ? { offScale: true } : {}) });
+/**
+ * Le tour le plus lent que l'échelle montre, pour les deux pilotes. L'écart au vainqueur se lit entre les deux courbes :
+ * c'est lui qui juge, pas mes tours entre eux, qui ne disent rien quand la moitié sont ratés ou qu'il n'y en a que deux.
+ */
+function scaleTop(mine: readonly TimedLap[], winners: readonly TimedLap[]): number {
+  const pace = middle((winners.length > 0 ? winners : mine).map((lap) => lap.time_s));
+  return pace + Math.max(OFF_SCALE_SHARE * pace, OFF_SCALE_FACTOR * middle(mine.map((lap) => lap.time_s - pace)));
+}
+
+/** Un arrêt au stand tient souvent sur deux tours, l'entrée puis la sortie : nommé une fois, sur le plus long. */
+function namesStop(laps: readonly (TimedLap & { pit: boolean })[], i: number): boolean {
+  const lap = laps[i];
+  return Boolean(lap?.pit) && ![laps[i - 1], laps[i + 1]].some((next) => next?.pit && lap && next.time_s > lap.time_s);
+}
+
+/** Le signe d'un tour, un seul pour se lire d'un coup d'œil : l'épée, j'attaque ; le bouclier, je défends ; creux, la pression seule. */
+const SIGNS: Record<NonNullable<RaceLap['stance']>, ChartSign> = {
+  attack: { shape: 'attack' },
+  defense: { shape: 'defense' },
+  pressing: { shape: 'attack', hollow: true },
+  pressed: { shape: 'defense', hollow: true },
+};
 
 export interface WinnerComparison {
-  me: { points: LapPoint[]; bands: LapBand[] };
-  winner: { points: LapPoint[]; bands: LapBand[] } | null;
-  marks: LapMark[];
+  me: ChartPoint[];
+  winner: ChartPoint[] | null;
+  /** Les signes creux qui sont sur le graphique, à mettre en légende (« pression ») ; les pleins se disent d'eux-mêmes. */
+  pressure: ChartSign[];
 }
 
 /**
- * Mon chrono face au vainqueur, tour par tour, sans le départ (tour 1). Sur ma ligne : les bandes de
- * pression, mes dépassements (triangles de la frise), une erreur nommée avec son coût sur ma moyenne
- * des tours propres, sinon une attaque ou défense probable avec son coût dans le virage.
+ * Mon chrono face au vainqueur, tour par tour, sans le départ (tour 1). À côté de mon point : mon écart à son tour, le
+ * signe de ce tour et mon erreur en toutes lettres ; tout le reste est au survol. Le vainqueur a les mêmes signes.
  */
 export function winnerComparison(race: Pick<RaceViewDoc, 'laps' | 'moments' | 'winner' | 'corners'>): WinnerComparison {
   const shown = race.laps.filter((lap): lap is RaceLap & { time_s: number } => lap.n > 1 && lap.time_s != null);
-  const steady = mean(steadyLaps(race.laps).map((lap) => lap.time_s));
-  const moments = standaloneMoments(race.moments);
-  const marks: LapMark[] = [];
-  for (const lap of shown) {
-    const mistake = mainMistake(lap, moments);
-    // Un tour aussi rapide que ma moyenne malgré la faute : elle n'a rien coûté de mesurable, pas de chiffre.
-    const over = steady != null ? lap.time_s - steady : 0;
-    const cost = over >= 0.005 ? over : null;
-    if (mistake) {
-      const what = momentLabel({ ...mistake, opponent: null });
-      const lost = placesLost(mistake);
-      marks.push({
-        x: lap.n,
-        y: lap.time_s,
-        shape: 'diamond',
-        tone: 'incident',
-        place: 'on',
-        label: what.toLowerCase(),
-        ...(cost != null ? { detail: formatGap(cost) } : {}),
-        description: `${what}${cost != null ? `, ${formatGap(cost)} sur ma moyenne des tours propres` : ''}${
-          lost > 0 ? `, je perds ${lost} ${lost > 1 ? 'places' : 'place'}` : ''
-        }`,
-      });
-    } else {
-      const fight = [...lap.contested].sort((a, b) => b.cost_s - a.cost_s)[0];
-      if (fight) {
-        const kind = fight.close_car === 'ahead' ? 'attaque' : 'défense';
-        marks.push({
-          x: lap.n,
-          y: lap.time_s,
-          shape: 'square',
-          tone: notCleanReason(lap, race.moments) ? 'loss' : 'neutral',
-          place: 'on',
-          description: `${kind.charAt(0).toUpperCase()}${kind.slice(1)} probable ${atCorner(fight.corner, race.corners.find((c) => c.id === fight.corner)?.name)}, ${formatGap(fight.cost_s)} sur mon temps médian dans ce virage`,
-        });
-      }
-    }
-    // Un seul triangle par sens et par tour, même pour plusieurs dépassements : le détail au survol.
-    // Une place gagnée sur une voiture en difficulté, sans réaction : le même triangle, en gris.
-    for (const [kind, shape, tone] of [
-      ['overtake', 'up', 'gain'],
-      ['passed', 'up', 'muted'],
-      ['overtaken', 'down', 'loss'],
-    ] as const) {
-      const these = moments.filter((x) => happensInLap(lap, x) && momentKind(x) === kind);
-      if (these.length === 0) continue;
-      marks.push({ x: lap.n, y: lap.time_s, shape, tone, place: 'above', description: these.map((m) => momentLabel(m)).join(' ; ') });
-    }
-  }
-  const bandsOf = (laps: readonly LapContext[], who: 'me' | 'winner') =>
-    laps.flatMap((lap) => {
-      const band = contextBand(lap, who);
-      return band ? [band] : [];
-    });
   const winnerLaps = (race.winner?.laps ?? []).filter((lap): lap is typeof lap & { time_s: number } => lap.n > 1 && lap.time_s != null);
-  const top = scaleTop([shown, winnerLaps]);
-  const points = shown.map((lap) => {
-    const point = lapPoint(lap, top);
-    if (lap.clean) return point;
+  const moments = standaloneMoments(race.moments);
+  const top = scaleTop(shown, winnerLaps);
+  const offScale = (lap: TimedLap) => (lap.time_s > top ? { offScale: true } : {});
+
+  const me = shown.map((lap, i): ChartPoint => {
+    const mistake = mainMistake(lap, moments);
+    const what = mistake && momentLabel({ ...mistake, opponent: null });
+    const lost = mistake ? placesLost(mistake) : 0;
     const why = notCleanReason(lap, race.moments);
-    if (!why) return { ...point, note: exclusionReason(lap, race.moments) ?? '' };
-    const named = marks.some((m) => m.x === lap.n && m.shape === 'diamond');
-    return { ...point, note: `pas propre : ${why}`, ...(named ? {} : { tone: 'loss' as const }) };
+    // La raison ne se répète pas quand l'erreur la dit déjà, juste dessous.
+    const notClean = why && (why === what?.toLowerCase() ? 'pas propre' : `pas propre : ${why}`);
+    const rival = winnerLaps.find((other) => other.n === lap.n);
+    const gap = rival ? lap.time_s - rival.time_s : null;
+    // L'arrêt au stand passe avant l'erreur : c'est lui qui explique le chrono.
+    const text = namesStop(shown, i) ? 'arrêt au stand' : what?.toLowerCase();
+    const during = (kind: MomentKind) => moments.filter((moment) => momentKind(moment) === kind && happensInLap(lap, moment));
+    const [overtakes, inTrouble, overtaken] = [during('overtake'), during('passed'), during('overtaken')];
+    const fights = [...lap.contested].sort((a, b) => b.cost_s - a.cost_s);
+    // Le même pilote dépassé deux fois à la même place se dit une fois ; la place gagnée ou perdue sur le tour, seulement si rien d'autre ne la dit.
+    const passed = [...new Set([...overtakes, ...inTrouble, ...overtaken].map((moment) => momentLabel(moment)))];
+    const change = lost > 0 ? [] : placeChange(lap).filter((places) => !passed.some((label) => label.endsWith(places)));
+    return {
+      x: lap.n,
+      y: lap.time_s,
+      ...offScale(lap),
+      ...(mistake ? { tone: 'incident' } : why ? { tone: 'loss' } : {}),
+      ...(lap.clean ? {} : { note: notClean ?? exclusionReason(lap, race.moments) ?? '' }),
+      label: {
+        ...(gap != null ? { value: formatGapNumber(gap), fullValue: formatGap(gap), tone: gapTone(gap, 1) } : {}),
+        ...(text ? { text } : {}),
+        ...(lap.stance ? { sign: SIGNS[lap.stance] } : {}),
+      },
+      details: [
+        ...(what ? [`${what}${lost > 0 ? `, je perds ${lost} ${lost > 1 ? 'places' : 'place'}` : ''}`] : []),
+        ...change,
+        ...passed,
+        ...fights.slice(0, 2).map((fight) => fightLabel(fight, race.corners)),
+        ...pressure(lap, 'me'),
+      ],
+    };
   });
-  return {
-    me: { points, bands: bandsOf(shown, 'me') },
-    winner: race.winner
-      ? {
-          points: winnerLaps.map((lap) => lapPoint(lap, top)),
-          bands: bandsOf(winnerLaps, 'winner'),
-        }
-      : null,
-    marks,
-  };
+  const winner = winnerLaps.map(
+    (lap, i): ChartPoint => ({
+      x: lap.n,
+      y: lap.time_s,
+      ...offScale(lap),
+      ...(lap.pit ? { note: 'arrêt au stand' } : lap.clean ? {} : { tone: 'loss', note: 'pas propre' }),
+      label: { ...(namesStop(winnerLaps, i) ? { text: 'arrêt au stand' } : {}), ...(lap.stance ? { sign: SIGNS[lap.stance] } : {}) },
+      details: [...placeChange(lap), ...pressure(lap, 'winner')],
+    }),
+  );
+  const alone = new Set([...shown, ...(race.winner ? winnerLaps : [])].map((lap) => lap.stance));
+  return { me, winner: race.winner ? winner : null, pressure: (['pressing', 'pressed'] as const).filter((stance) => alone.has(stance)).map((stance) => SIGNS[stance]) };
 }
+
+/** « P4 à P5 » : la place avant et après un tour où elle change. */
+function placeChange(lap: { position: number | null; places: number | null }): string[] {
+  return lap.position != null && lap.places ? [`${formatPosition(lap.position + lap.places)} à ${formatPosition(lap.position)}`] : [];
+}
+
+const fightLabel = ({ corner, cost_s, close_car }: RaceLap['contested'][number], corners: readonly RaceCorner[]) =>
+  `${close_car === 'ahead' ? 'Attaque' : 'Défense'} probable ${atCorner(corner, corners.find((c) => c.id === corner)?.name)}, ${formatGap(cost_s)}`;

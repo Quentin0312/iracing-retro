@@ -4,12 +4,12 @@ export { AppVersion, type AppVersionProps } from './AppVersion';
 export { Card, type CardProps } from './Card';
 export {
   Chart,
-  type ChartBand,
-  type ChartMark,
+  type ChartLabel,
   type ChartPoint,
   type ChartProps,
   type ChartReference,
   type ChartSeries,
+  type ChartSign,
   type ChartX,
   type ChartXRow,
   type ChartY,

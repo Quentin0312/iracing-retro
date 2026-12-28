@@ -28,7 +28,7 @@ from .formats.events import shown_events
 from .trace import IN_PIT_STALL, Standing, waiting_in_pits
 from .values import rounded
 
-VERSION = "3.6"
+VERSION = "3.7"
 HIGHLIGHT_JOIN_S = 2.0  # deux moments forts plus proches que cela s'enchaînent sans coupe
 TIMELINE_STEP_S = 1.0   # un échantillon par seconde ; l'appli interpole entre deux
 CLOCK_SLACK_S = 2.0     # la télémétrie et le replay ne s'arrêtent pas au même dixième
@@ -112,6 +112,17 @@ def steady(timeline: dict) -> dict:
     return out
 
 
+def lap_places(laps: list[dict], grid: int | None) -> list[dict]:
+    """Pour chaque tour d'une voiture (course.json) : sa place à la fin du tour, et les places gagnées
+    (positif) ou perdues pendant ce tour ; le premier tour se compte depuis la grille."""
+    out, previous = [], grid
+    for lap in laps:
+        pos = lap.get("position")
+        out.append({"position": pos, "places": (previous - pos) if previous is not None and pos is not None else None})
+        previous = pos if pos is not None else previous
+    return out
+
+
 def my_laps(car: dict, grid: int | None) -> list[dict]:
     """Mes tours, avec les places gagnées (positif) ou perdues sur le tour, le meilleur tour et
     les meilleurs secteurs (calculés sur les tours propres, comme le tour théorique)."""
@@ -119,16 +130,14 @@ def my_laps(car: dict, grid: int | None) -> list[dict]:
     summary = car.get("resume") or {}
     best_n = summary.get("meilleur_tour_n")
     best_sectors = summary.get("meilleurs_secteurs_s") or []
-    out, previous = [], grid
-    for lap in laps:
-        pos = lap.get("position")
+    out = []
+    for lap, places in zip(laps, lap_places(laps, grid)):
         sectors = lap.get("secteurs_s") or []
         out.append({
             "n": lap["n"],
             "time_s": rounded(lap.get("temps_officiel_s") or lap.get("temps_s")),
             "sectors_s": [rounded(s) for s in sectors],
-            "position": pos,
-            "places": (previous - pos) if previous is not None and pos is not None else None,
+            **places,
             "start_s": rounded(lap.get("debut_s"), 2),
             "end_s": rounded(lap.get("fin_s"), 2),
             "clean": bool(lap.get("propre")),
@@ -141,7 +150,6 @@ def my_laps(car: dict, grid: int | None) -> list[dict]:
                              and best_sectors[j] is not None and abs(s - best_sectors[j]) < 5e-4
                              for j, s in enumerate(sectors)],
         })
-        previous = pos if pos is not None else previous
     return out
 
 
@@ -318,28 +326,47 @@ def driving(corner: dict, who: str) -> dict:
 
 CONTEXT_KEYS = ("pressing_share", "pressed_share", "pressing", "pressed")
 CLOSE_CAR = {"attack": "ahead", "defense": "behind"}
+PASSES = {"overtake": "attack", "overtaken": "defense"}
+
+
+def stance(lap: dict, fought: list[str]) -> str | None:
+    """Ce que fait une voiture pendant un tour, en un mot : `attack` ou `defense` quand une place s'est jouée
+    (`fought`, le plus parlant d'abord), sinon la pression seule, celle qu'elle met (`pressing`) avant celle qu'elle
+    subit (`pressed`) ; None à l'air libre. Attaque et défense dans le même tour : la place gagnée ou perdue
+    pendant ce tour décide."""
+    if fought:
+        kept = "attack" if (lap["places"] or 0) > 0 else "defense" if (lap["places"] or 0) < 0 else None
+        return kept if kept in fought else fought[0]
+    return "pressing" if lap["pressing"] else "pressed" if lap["pressed"] else None
 
 
 def events_context(laps: list[dict], events: dict | None, corner_ids: set[str]) -> None:
-    """Contexte de chaque tour, tel que `events.json` le donne : pression (`laps` du fichier) et
-    attaque ou défense probable (événements `attack` / `defense`, un par virage). Sans events.json,
-    ou pour un tour que la brique n'a pas mesuré (trou dans la trace), la pression est inconnue
-    (part null, pas de bande). Une attaque ou une défense n'est gardée que dans un virage de
-    l'analyse actuelle (`corner_ids`) : sans analyse, ou avec un découpage refait depuis le
+    """Contexte de chaque tour, tel que `events.json` le donne : pression (`laps` du fichier),
+    attaque ou défense probable (événements `attack` / `defense`, un par virage), et le tour en un mot
+    (`stance`). Sans events.json, ou pour un tour que la brique n'a pas mesuré (trou dans la trace), la
+    pression est inconnue (part null, pas de bande). Une attaque ou une défense n'est gardée que dans un
+    virage de l'analyse actuelle (`corner_ids`) : sans analyse, ou avec un découpage refait depuis le
     calcul des événements, aucune (l'extraction suivante les recalcule)."""
     events = events or {}
     by_lap = {lap.get("n"): lap for lap in events.get("laps") or []}
     fights: dict[int, list[dict]] = {}
+    passes: dict[int, list[str]] = {}
     for e in events.get("events") or []:
         if e.get("kind") in CLOSE_CAR and e.get("corner") in corner_ids and None not in (e.get("lap"), e.get("cost_s")):
             fights.setdefault(e["lap"], []).append({"corner": e.get("corner"), "cost_s": e["cost_s"],
                                                     "close_car": CLOSE_CAR[e["kind"]]})
+        elif e.get("kind") in PASSES and e.get("counted") is not False:
+            passes.setdefault(e.get("lap"), []).append(PASSES[e["kind"]])
     for lap in laps:
         known = by_lap.get(lap["n"]) or {}
         for key in CONTEXT_KEYS:
             lap[key] = known.get(key)
         lap["pressing"], lap["pressed"] = bool(lap["pressing"]), bool(lap["pressed"])
         lap["contested"] = fights.get(lap["n"], [])
+        # Un dépassement est un fait, le dernier d'abord ; une attaque ou une défense n'est que probable, la plus coûteuse d'abord.
+        probable = sorted(lap["contested"], key=lambda fight: -fight["cost_s"])
+        lap["stance"] = stance(lap, passes.get(lap["n"], [])[::-1]
+                               + ["attack" if fight["close_car"] == "ahead" else "defense" for fight in probable])
 
 
 RANK_KEYS = ("arrivee_classe_officielle", "arrivee_officielle", "arrivee")
@@ -359,7 +386,7 @@ def class_ranking(course: dict) -> list[dict]:
 
 
 def winner(course: dict, positions: dict, ref_lap_s: float) -> dict | None:
-    """Le vainqueur de ma classe : ses tours et le contexte de pression, au même seuil que les miens.
+    """Le vainqueur de ma classe : ses tours, ses places et le contexte de pression, au même seuil que les miens.
     Calculé ici sur positions.json (events.json ne parle que de ma voiture) : contrairement à mes
     tours, une voiture au stand ou déjà arrivée compte aussi.
     None si c'est moi ou si le classement est inconnu (``field.won`` dit lequel)."""
@@ -369,14 +396,18 @@ def winner(course: dict, positions: dict, ref_lap_s: float) -> dict | None:
     if first is None or first.get("car_idx") == me:
         return None
     gaps = NeighbourGaps(positions, first["car_idx"], ref_lap_s)
-    laps = []
-    for lap in first.get("tours") or []:
-        laps.append({"n": lap["n"], "time_s": rounded(lap.get("temps_officiel_s") or lap.get("temps_s")),
+    laps, done = [], first.get("tours") or []
+    for lap, places in zip(done, lap_places(done, first.get("grille"))):
+        laps.append({"n": lap["n"], "time_s": rounded(lap.get("temps_officiel_s") or lap.get("temps_s")), **places,
                      "start_s": rounded(lap.get("debut_s"), 2), "end_s": rounded(lap.get("fin_s"), 2),
-                     "clean": bool(lap.get("propre"))})
+                     "clean": bool(lap.get("propre")), "pit": bool(lap.get("stand"))})
     s = Settings()   # les seuils de la détection (events.json ne parle que de ma voiture)
     lap_context(laps, gaps, s.pressure_gap_s, s.pressure_share)
     for lap in laps:
+        # Une place gagnée avec une voiture devant à moins de 1 s, il l'a attaquée ; perdue avec une voiture derrière, il l'a défendue.
+        places = 0 if lap["pit"] else lap["places"] or 0
+        lap["stance"] = stance(lap, ["attack"] if places > 0 and lap["pressing_share"]
+                               else ["defense"] if places < 0 and lap["pressed_share"] else [])
         del lap["start_s"], lap["end_s"]
     return {"car_idx": first["car_idx"], "name": first.get("nom"),
             "mean_lap_s": (first.get("resume") or {}).get("tour_moyen_s"), "laps": laps}

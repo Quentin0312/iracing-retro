@@ -242,6 +242,16 @@
               ],
               "additionalProperties": false
             }
+          },
+          "stance": {
+            "enum": [
+              "attack",
+              "defense",
+              "pressing",
+              "pressed",
+              null
+            ],
+            "description": "le tour en un mot : une place s'est jouée (attack : dépassement ou attaque probable ; defense : place perdue ou défense probable), sinon la pression seule (pressing : mise, pressed : subie) ; null à l'air libre"
           }
         },
         "required": [
@@ -261,7 +271,8 @@
           "pressed_share",
           "pressing",
           "pressed",
-          "contested"
+          "contested",
+          "stance"
         ]
       }
     },
@@ -859,9 +870,25 @@
                       "null"
                     ]
                   },
+                  "position": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "places": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "description": "places gagnées (positif) ou perdues (négatif) sur le tour ; tour 1 : par rapport à la grille"
+                  },
                   "clean": {
                     "type": "boolean",
                     "description": "tour propre (course_data.is_clean_lap)"
+                  },
+                  "pit": {
+                    "type": "boolean"
                   },
                   "pressing_share": {
                     "type": [
@@ -880,16 +907,30 @@
                   },
                   "pressed": {
                     "type": "boolean"
+                  },
+                  "stance": {
+                    "enum": [
+                      "attack",
+                      "defense",
+                      "pressing",
+                      "pressed",
+                      null
+                    ],
+                    "description": "le tour en un mot : une place s'est jouée (attack : dépassement ou attaque probable ; defense : place perdue ou défense probable), sinon la pression seule (pressing : mise, pressed : subie) ; null à l'air libre"
                   }
                 },
                 "required": [
                   "n",
                   "time_s",
+                  "position",
+                  "places",
                   "clean",
+                  "pit",
                   "pressing_share",
                   "pressed_share",
                   "pressing",
-                  "pressed"
+                  "pressed",
+                  "stance"
                 ],
                 "additionalProperties": false
               }
