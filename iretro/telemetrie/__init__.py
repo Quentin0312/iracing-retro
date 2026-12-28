@@ -183,14 +183,6 @@ def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: 
     }
 
 
-def _mes_tours(manifeste: dict) -> list[dict]:
-    moi = (manifeste.get("pilote") or {}).get("car_idx")
-    for v in manifeste.get("voitures") or []:
-        if v.get("car_idx") == moi:
-            return [t for t in v.get("tours") or [] if t.get("debut_s") is not None and t.get("fin_s") is not None]
-    return []
-
-
 def _extraire(manifeste: dict, dossier: Path, dossier_ibt: Path | None, garde: dict | None, ecrire: bool) -> dict:
     """La télémétrie tirée des .ibt. `garde` : celle déjà extraite par une version plus ancienne, sans les
     voies ajoutées depuis. C'est une donnée durable : elle n'est remplacée que si tous les .ibt d'où elle
@@ -227,7 +219,7 @@ def analyser_dossier(dossier: Path, dossier_ibt: Path | None = None, racine: Pat
     telem = None if reextraire else extraction.charger(dossier)
     if telem is None or not extraction.complete(telem):
         telem = _extraire(manifeste, dossier, dossier_ibt, garde=telem, ecrire=ecrire)
-    tours = _mes_tours(manifeste) or pilotage.tours_depuis_telemetrie(telem["channels"])
+    tours = extraction.mes_tours(manifeste) or pilotage.tours_depuis_telemetrie(telem["channels"])
     longueur = (telem.get("track") or {}).get("length_m") or (manifeste.get("circuit") or {}).get("longueur_m")
     virages, info = virages_de(dossier, racine, (manifeste.get("circuit") or {}).get("id"), telem["channels"],
                                longueur, tours)
@@ -288,7 +280,7 @@ def comparer(dossier: Path, a: str, b: str) -> dict:
     vir = next(x for x in doc["segmentation"]["corners"] if x["id"] == pa["corner"])
     L = doc["track_length_m"]
     manifeste = COURSE.read(dossier) or {}
-    tours = {t["n"]: t for t in (_mes_tours(manifeste) or pilotage.tours_depuis_telemetrie(telem["channels"]))}
+    tours = {t["n"]: t for t in (extraction.mes_tours(manifeste) or pilotage.tours_depuis_telemetrie(telem["channels"]))}
     xa, xb = vir["start_pct"] * L, vir["end_pct"] * L
     ta = pilotage.trace(telem["channels"], L, tours[pa["lap"]], xa, xb)
     tb = pilotage.trace(telem["channels"], L, tours[pb["lap"]], xa, xb)

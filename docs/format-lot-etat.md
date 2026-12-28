@@ -33,7 +33,7 @@ après chaque étape (`essai.json` à la place pour un essai court, même format
 - `statut` : `en_cours`, `fait`, `echec` (retenté au lot suivant tant qu'il reste des essais,
   réglage `[lot] max_essais`), `abandonne`, `spectateur` (replay enregistré en spectateur : ce n'est pas
   ma course, il sort de la file sans être retenté ni montré dans l'historique ; 1.1),
-  `sans_course` (séance d'essais libres ou de qualification seule : écarté de la même façon ; 1.2). `erreur` : la cause du dernier échec. Un `en_cours` sans
+  `sans_course` (séance d'essais libres ou de qualification seule, ou session quittée avant le départ : écarté de la même façon ; 1.2). `erreur` : la cause du dernier échec. Un `en_cours` sans
   lot vivant (verrou absent ou pid disparu) vient d'un lot mort en route : le lot suivant remet en
   ordre ce qu'il a laissé, le passe en `echec` (« lot arrêté net pendant … ») et le reprend.
 - `etapes` : `ok`, `echec`, `ignoree` (sans objet) ; `module absent` ne s'écrit plus, mais un état

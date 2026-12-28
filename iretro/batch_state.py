@@ -37,7 +37,7 @@ OK, FAILED, SKIPPED, MISSING = "ok", "echec", "ignoree", "module absent"
 # Statut d'un replay
 RUNNING, DONE, RETRY, ABANDONED = "en_cours", "fait", "echec", "abandonne"
 SPECTATED = "spectateur"          # replay enregistré en spectateur : pas ma course, jamais retenté de lui-même
-NO_RACE = "sans_course"           # replay d'une séance sans course (essais libres…) : pareil
+NO_RACE = "sans_course"           # replay d'une séance sans course (essais libres…) ou arrêté avant le départ : pareil
 # Étapes suivies dans `progress`, dans l'ordre (la page Analyses en tire sa barre d'avancement)
 PROGRESS_STEPS = ("archive", "capture", "compression", "extraction", "analyse", "telemetrie")
 

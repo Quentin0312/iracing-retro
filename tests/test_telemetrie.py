@@ -5,9 +5,11 @@ trop tôt dans mon pire passage au V3.
 
 Lancer : python -m pytest tests
 """
+import bisect
 import json
 import os
 import shutil
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -347,25 +349,45 @@ def test_ibt_sans_voie_sessionnum(synth, tmp_path):
 
 
 def test_deux_courses_hors_ligne_le_meme_soir(synth, tmp_path):
-    """Sous-session inconnue (0, hors ligne) : deux courses sur le même circuit le même soir
-    se chevauchent en SessionTime ; seule la plus proche de la date de la course est gardée."""
+    """Sous-session inconnue (0, hors ligne) : le fichier de la course suivante, commencé juste après l'écriture de
+    mon replay, était pris pour le mien, et celui d'une course quittée avant le départ s'y ajoutait. Mes passages de
+    la ligne disent lequel est le bon."""
     _, r, _, _ = synth
     voies, yaml = _voies_modifiees(synth)
     yaml0 = yaml.replace(f"SubSessionID: {synthetique.SUBSESSION}", "SubSessionID: 0")
-    rep = tmp_path / "ibt"
-    from datetime import timedelta
-    proche = synthetique.ecrire_ibt(rep / "course_a.ibt", voies, yaml0, date=synthetique.DATE)
-    synthetique.ecrire_ibt(rep / "course_b.ibt", voies, yaml0, date=synthetique.DATE + timedelta(hours=2))
+
+    def recording(path, start, end, channels=voies, began=synthetique.DATE):
+        """Les relevés de `start` à `end` (secondes de session), d'une session ouverte à `began`."""
+        t = channels[0][3]
+        keep = slice(bisect.bisect_left(t, start), bisect.bisect_left(t, end))
+        return synthetique.ecrire_ibt(path, [(a, b, c, v[keep]) for a, b, c, v in channels], yaml0,
+                                      date=began + timedelta(seconds=t[keep.start]))
+
     m = COURSE.load(r["dossier"])
     m["session"] = {"subsession_id": None, "num_session_course": synthetique.SESSION_COURSE}
-    assert extraction.trouver(m, rep) == [proche]
-    # une course répartie sur deux fichiers qui se suivent reste entière
-    n = len(voies[0][3]) // 2
-    rep2 = tmp_path / "ibt2"
-    synthetique.ecrire_ibt(rep2 / "a.ibt", [(a, b, c, v[:n]) for a, b, c, v in voies], yaml0)
-    synthetique.ecrire_ibt(rep2 / "b.ibt", [(a, b, c, v[n:]) for a, b, c, v in voies], yaml0,
-                           date=synthetique.DATE + timedelta(minutes=5))
-    assert [p.name for p in extraction.trouver(m, rep2)] == ["a.ibt", "b.ibt"]
+    end = synthetique.DATE + timedelta(seconds=voies[0][3][-1])
+    m["date"] = end.astimezone().replace(tzinfo=None).isoformat(timespec="seconds")   # à l'heure du PC
+    mine = recording(tmp_path / "ibt" / "b.ibt", 25, 600)
+    recording(tmp_path / "ibt" / "a.ibt", 0, 20, began=synthetique.DATE - timedelta(minutes=10))
+    later, _ = _voies_modifiees(synth, SessionTime=lambda v: [x + 20.0 for x in v])   # feu vert 20 s plus tard
+    recording(tmp_path / "ibt" / "c.ibt", 25, 600, later, end + timedelta(minutes=3))
+    assert extraction.trouver(m, tmp_path / "ibt") == [mine]
+    mine.unlink()
+    assert extraction.trouver(m, tmp_path / "ibt") == []     # course sans télémétrie : jamais celle d'une autre
+    # une course répartie sur deux fichiers reste entière
+    parts = [recording(tmp_path / "ibt2" / "a.ibt", 0, 280), recording(tmp_path / "ibt2" / "b.ibt", 290, 600)]
+    assert extraction.trouver(m, tmp_path / "ibt2") == parts
+
+
+def test_echantillon_perdu_pile_sur_la_ligne(synth):
+    """Trois vraies courses sur sept ont un relevé inconnu entre 0,9998 et 0,0002 : deux tours n'en faisaient qu'un."""
+    racine, r, _, _ = synth
+    ch = extraction.charger(r["dossier"])["channels"]
+    pct = list(ch["lap_pct"])
+    k = next(i for i in range(len(pct) // 2, len(pct)) if pct[i - 1] - pct[i] > 0.5)
+    pct[k] = None
+    laps, expected = (pilotage.tours_depuis_telemetrie({**ch, "lap_pct": p}) for p in (pct, ch["lap_pct"]))
+    assert [lap["fin_s"] for lap in laps] == pytest.approx([lap["fin_s"] for lap in expected], abs=0.02)
 
 
 def test_lot_retente_une_course_sans_telemetrie(synth, tmp_path, monkeypatch):
