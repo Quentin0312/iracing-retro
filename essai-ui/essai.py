@@ -20,7 +20,7 @@ DIST, OUT, PART = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), sys.
 OUT.mkdir(parents=True, exist_ok=True)
 os.environ.update(IRETRO_DIR=str(OUT / "sorties"), IRETRO_CONFIG_DIR=str(OUT / "reglages"), PYTHONUTF8="1")
 
-from iretro import fenetres_ui, fermeture, launch_replay as lr          # noqa: E402
+from iretro import awake, fenetres_ui, fermeture, launch_replay as lr   # noqa: E402
 from iretro.ecran_capture import lister_ecrans                          # noqa: E402
 from iretro.iracing import app_ui, display_mode as dm, mode_selector as ms   # noqa: E402
 
@@ -141,6 +141,8 @@ def run(page, query, ecran=None, hide=None, game_in_front=False, tree=False):
         result = traceback.format_exc()[-300:]
     dm.try_restore = real
     app = app_ui.App()
+    if hide:
+        line["verrouillée"] = awake.session_locked()
     line.update({"resultat": result, "lancements": LOG.read_text().split(), "note": (dm.read_note() or {}).get("mode"),
                  "duree_s": round(time.time() - begun, 1)})
     if result is None:
@@ -229,6 +231,7 @@ else:
     run(C, {"name": "none"}, ecran=primary)
     guardian()
     run(C, {"name": "none"}, hide=user32.LockWorkStation)      # en dernier : la session ne se rouvre pas
+    run(C, {"name": "mode", "mode": "Monitor"}, hide=user32.LockWorkStation)
 close()
 print("\nRÉSUMÉ")
 for r in results:

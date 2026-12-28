@@ -27,6 +27,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from .awake import press_unassigned_key, session_locked
 from .config import config
 from .fermeture import SIM_EXE, UI_EXE
 from .iracing import display_mode
@@ -34,6 +35,7 @@ from .iracing.app_ui import MIN_NODES, NO_WINDOW, App, find_by_label, letters, p
 
 COLD_START_S = 240.0     # démarrer l'application et se connecter peut prendre plusieurs minutes
 POLL_S = 0.4             # on regarde l'état réel souvent plutôt que d'attendre un délai fixe
+SHOW_S = 8.0             # rien d'utile depuis ce temps : l'application est peut-être cachée
 
 # Libellés reconnus (lettres seules, minuscules), en anglais et en français. L'application prend la langue choisie dans
 # le jeu : ce qui ne se traduit pas (icône du lien, adresse de la page) sert quand le libellé n'est pas connu.
@@ -135,7 +137,7 @@ def press_launch(replay_file, timeout=60.0, say=print, ecran=None, before_launch
     `ecran` : écran virtuel où tenir les fenêtres de l'application (jamais activées) ;
     None, elles restent où elles sont.
     `before_launch(app)` : appelé une fois, la ligne trouvée et avant de l'activer."""
-    from .fenetres_ui import ranger
+    from .fenetres_ui import montrer, ranger
     try:
         app = App()
     except (OSError, ImportError) as e:
@@ -152,7 +154,7 @@ def press_launch(replay_file, timeout=60.0, say=print, ecran=None, before_launch
         subprocess.Popen(["explorer.exe", str(exe)], creationflags=NO_WINDOW)  # lancée comme l'utilisateur normal
         timeout = max(timeout, COLD_START_S)
 
-    t0 = time.time()
+    t0 = shown_at = time.time()
     replays_at = searched = None
     pages_seen = set()
     state = "fenêtre"
@@ -161,6 +163,9 @@ def press_launch(replay_file, timeout=60.0, say=print, ecran=None, before_launch
             say("iRacing est en train de se mettre à jour : réessayer une fois la mise à jour finie.")
             return False
         ranger(ecran)                   # dès qu'une fenêtre apparaît, hors de l'écran de Quentin
+        if time.time() - shown_at > SHOW_S:   # couverte, ou écran éteint, elle ne dessine plus sa page
+            montrer()
+            shown_at = time.time()
         nodes = app.read()
         if nodes is None:
             time.sleep(POLL_S)
@@ -174,7 +179,8 @@ def press_launch(replay_file, timeout=60.0, say=print, ecran=None, before_launch
             avant = time.time()
             before_launch(app)
             before_launch = None
-            t0 += time.time() - avant   # la page a changé : la ligne est relue avant de l'activer
+            shown_at = time.time()
+            t0 += shown_at - avant      # la page a changé : la ligne est relue avant de l'activer
             continue
         if i is not None and app.invoke(i):
             return True
@@ -252,7 +258,8 @@ def wait_for_replay(timeout=300.0, say=print, ecran=None):
 
 def open_replay(replay=None, say=print, ecran=None):
     """Ouvre un replay et renvoie la connexion SDK, prête à être pilotée. None en cas d'échec.
-    `display_mode.NotOnMonitor` si rien ne prouve que le jeu s'ouvre à l'écran : il est alors refermé.
+    `display_mode.NotOnMonitor` si rien ne prouve que le jeu s'ouvre à l'écran (il est alors refermé), ou si la
+    session Windows est verrouillée.
     `ecran` : écran virtuel où tenir les fenêtres d'iRacing ; fermer ensuite avec
     `fermer_iracing(..., avant_appli=fenetres_ui.liberer)`."""
     name = resolve_replay(replay)
@@ -264,6 +271,7 @@ def open_replay(replay=None, say=print, ecran=None):
         return None
     say(f"Ouverture de {name}…")
     from .fenetres_ui import garder, ranger
+    press_unassigned_key()          # écran éteint : rallumé
     garder(ecran)                   # prévenu dès qu'une fenêtre d'iRacing se montre
     vu = {"app": None, "mode": None}
     deja = display_mode.game_pids()
@@ -271,6 +279,9 @@ def open_replay(replay=None, say=print, ecran=None):
     def a_l_ecran(app):
         vu.update(app=app, mode=display_mode.force_monitor(app, say=say))
     if not press_launch(name, say=say, ecran=ecran, before_launch=a_l_ecran):
+        if session_locked():
+            raise display_mode.NotOnMonitor("La session Windows est verrouillée : l'application iRacing ne montre rien, "
+                                            "rien n'est filmé.")
         return None
     say("Launch activé, chargement du simulateur…")
     if not display_mode.check_launch(vu["mode"], deja, vu["app"], say=say, tick=lambda: ranger(ecran)):

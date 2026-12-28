@@ -25,6 +25,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from .awake import press_unassigned_key
 from .ecran_capture import Ecran
 from .fermeture import SIM_EXE, UI_EXE
 from .filet import lancer_gardien, pid_vivant, reparer_runonce, runonce
@@ -317,7 +318,7 @@ def montrer() -> None:
         return
     try:
         ctypes, wintypes, user32, _ = _api()
-        _touche_sans_effet()
+        press_unassigned_key()
         for hwnd in _fenetres_ui():
             if user32.IsIconic(hwnd):
                 user32.ShowWindow(hwnd, SW_SHOWNOACTIVATE)
@@ -398,19 +399,12 @@ def _exe_fenetre(hwnd, cache: dict) -> str:
     return cache[pid.value]
 
 
-def _touche_sans_effet() -> None:
-    """Une saisie pour Windows, sans rien écrire : code de touche non attribué (0xE8), appuyée puis relâchée."""
-    _, _, user32, _ = _api()
-    user32.keybd_event(0xE8, 0, 0, 0)
-    user32.keybd_event(0xE8, 0, 2, 0)          # KEYEVENTF_KEYUP
-
-
 def _rendre_premier_plan(hwnd) -> None:
     """Redonne le premier plan à `hwnd` (la fenêtre où Quentin était)."""
     ctypes, wintypes, user32, _ = _api()
     if not hwnd or not user32.IsWindow(hwnd):
         return
-    _touche_sans_effet()      # Windows ne cède le premier plan qu'au programme qui a reçu la dernière saisie
+    press_unassigned_key()    # Windows ne cède le premier plan qu'au programme qui a reçu la dernière saisie
     k32 = ctypes.windll.kernel32
     moi = k32.GetCurrentThreadId()
     lui = user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), None)

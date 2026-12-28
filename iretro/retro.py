@@ -47,6 +47,7 @@ import argparse
 import time
 from pathlib import Path
 
+from .awake import keep_awake
 from .common import arret_propre, connect, data_dir, lower_priority, videos_dir
 from .config import config
 from .fermeture import SIM_EXE, mettre_en_pause
@@ -150,6 +151,7 @@ def main(argv=None):
     course_ratee = False
     ini_modifies = False
     t0 = time.time()
+    keep_awake(screen=needs_sim)  # sans souris ni clavier, Windows éteindrait l'écran puis mettrait le PC en veille
     try:
         if needs_sim:
             ir = connect(timeout_s=5) if a.deja_ouvert else None
@@ -238,6 +240,7 @@ def main(argv=None):
         if sortie_son:
             from .son_capture import restaurer as restaurer_son
             restaurer_son(say=log)
+        keep_awake()                # l'écran peut s'éteindre pendant le montage
 
     if course_ratee and not a.sans_montage:
         # Les moments sont dans la course entière, coupée ou perdue. Rien n'est monté ;

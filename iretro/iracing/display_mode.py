@@ -61,7 +61,7 @@ TREE_FILE = "arbre-mode-affichage.json"        # dans iRacingRetro/diagnostics
 
 
 class NotOnMonitor(RuntimeError):
-    """Rien ne prouve que le jeu s'ouvre à l'écran : on ne filme pas, il est peut-être dans le casque."""
+    """Le jeu ne peut pas s'ouvrir à l'écran, ou rien ne le prouve (casque VR, session verrouillée) : on ne filme pas."""
 
 
 def mode_in(command: str | None) -> str | None:

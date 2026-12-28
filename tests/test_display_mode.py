@@ -121,7 +121,7 @@ def pc(tmp_path, monkeypatch):
     class Pc:
         now, games, killed, guards, runonce = 0.0, {}, [], [], []
         note = tmp_path / "etat" / "mode-affichage.json"
-        names, said, watched = {UI}, [], True
+        names, said, watched, locked = {UI}, [], True, False
 
         def reveal(self):
             pass
@@ -454,9 +454,11 @@ class ReplayPage(IconApp):
         super().__init__(**k)
         self.pc, self.page, self.search, self.starts, self.row, self.prompt = pc, page, search, starts, 1, prompt
         self.title = True
-        self.asking, self.launches = False, []
+        self.asleep, self.asking, self.launches = False, False, []
 
     def _elements(self):
+        if self.asleep:                                    # écran éteint : la fenêtre, sans sa page
+            return [El("System", "MenuBar"), El("Close", "Button")]
         if self.asking:                                    # la fenêtre cache le reste de la page
             return [El("\ue05a Launch Sim"), *[El("Sim Display Mode")] * self.title, El("Select the display mode for simulation to use."),
                     El(self.mode, "ComboBox"), El("", "Button", "ne plus demander"), El("Don't show me this again"),
@@ -513,6 +515,8 @@ def replay(pc, monkeypatch):
     monkeypatch.setattr(lr, "save_tree", lambda app, name: name)
     monkeypatch.setattr(lr, "process_running", lambda exe: exe == dm.UI_EXE)
     monkeypatch.setattr(lr, "resolve_replay", lambda r: "a.rpy")
+    monkeypatch.setattr(lr, "press_unassigned_key", lambda: None)
+    monkeypatch.setattr(lr, "session_locked", lambda: pc.locked)
     monkeypatch.setattr(fenetres_ui, "garder", lambda ecran: None)
     monkeypatch.setattr(lr, "wait_for_replay", lambda **k: "connexion")
 
@@ -528,6 +532,23 @@ def test_replay_ouvert_a_l_ecran_et_openxr_deja_rendu(pc, replay, page, search):
     app = ReplayPage(pc, page, search, mode="openxr")
     assert replay(app) == "connexion"
     assert app.launches == ["monitor"] and app.mode == "openxr" and dm.read_note() is None
+
+
+def test_page_cachee_remontree_pour_ouvrir_le_replay(pc, replay):
+    app = ReplayPage(pc, mode="openxr")
+    app.asleep = True
+    pc.reveal = lambda: setattr(app, "asleep", False)
+    assert replay(app) == "connexion" and app.launches == ["monitor"] and app.mode == "openxr"
+
+
+def test_page_qui_reste_cachee_dite_session_verrouillee(pc, replay):
+    app = ReplayPage(pc)
+    app.asleep = True
+    assert replay(app) is None                             # une course ratée : elle sera retentée, trois fois au plus
+    pc.locked = True
+    with pytest.raises(dm.NotOnMonitor, match="verrouillée"):      # le PC en est la cause : aucun essai compté
+        replay(app)
+    assert app.launches == []
 
 
 def test_replay_au_choix_illisible_referme_s_il_part_dans_le_casque(pc, replay):
@@ -560,10 +581,12 @@ def test_replay_qui_ne_demarre_pas(pc, replay):
 
 def test_retro_sort_avec_son_code_et_rend_le_choix_avant_de_fermer(tmp_path, monkeypatch):
     from iretro import ecran_capture, fenetres_ui, fermeture, launch_replay, retro
-    done = []
+    done, awake = [], []
 
     def refuse(*a, **k):
+        assert awake == [{"screen": True}]                 # l'écran ne s'éteint pas en cours de route
         raise dm.NotOnMonitor("casque")
+    monkeypatch.setattr(retro, "keep_awake", lambda **k: awake.append(k))
     monkeypatch.setattr(retro, "data_dir", lambda nom: tmp_path / nom)
     monkeypatch.setattr(retro, "videos_dir", lambda: tmp_path / "videos")
     monkeypatch.setattr(retro, "lower_priority", lambda: None)
@@ -581,4 +604,4 @@ def test_retro_sort_avec_son_code_et_rend_le_choix_avant_de_fermer(tmp_path, mon
     monkeypatch.setattr(fenetres_ui, "remettre_appli", lambda **k: None)
     with pytest.raises(SystemExit) as end:
         retro.lancer(["r.rpy", "--course", "r"])
-    assert end.value.code == dm.CODE_NOT_ON_MONITOR and done == ["choix", "place", "fermée"]
+    assert end.value.code == dm.CODE_NOT_ON_MONITOR and done == ["choix", "place", "fermée"] and awake == [{"screen": True}, {}]

@@ -43,15 +43,20 @@ def python_as(tmp_path):
         p.wait(10)
 
 
+def choice(app):
+    """Ce que dit le bouton de la fausse application, son menu fermé."""
+    return ms.only(ms.shown(app.read()))
+
+
 @pytest.fixture
 def app(python_as):
     p = python_as(dm.UI_EXE, FAKE_APP, stdout=subprocess.PIPE, encoding="utf-8")
     assert p.stdout.readline().strip() == "prête"
     app = app_ui.App()
     end = time.monotonic() + 15
-    while ms.current(app.read()) != "openxr" and time.monotonic() < end:
+    while choice(app) != "openxr" and time.monotonic() < end:
         time.sleep(0.2)
-    assert ms.current(app.read()) == "openxr", app.describe()
+    assert choice(app) == "openxr", app.describe()
     return app
 
 
@@ -63,7 +68,7 @@ def test_essai_du_pc_aller_retour_puis_programme_tue(app, tmp_path):
                        env={**os.environ, "IRETRO_DIR": str(tmp_path / "sorties"), "PYTHONUTF8": "1"})
     assert r.returncode == 0, r.stdout + r.stderr
     assert "Aller-retour : openxr, monitor, openxr." in r.stdout and "openxr, monitor, openxr (remis" in r.stdout
-    assert ms.current(app.read()) == "openxr"
+    assert choice(app) == "openxr"
     assert not (tmp_path / "sorties" / "etat" / "mode-affichage.json").exists() and lire_runonce(dm.RUNONCE_NAME) is None
 
 

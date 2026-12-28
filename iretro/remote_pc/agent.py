@@ -21,6 +21,7 @@ from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from ..awake import keep_awake as keep_pc_awake
 from ..config import ErreurConfig, Reveil, config
 from ..media import media_file
 from . import power
@@ -107,7 +108,7 @@ class Agent:
 
     def __init__(self, address: str, token: str, root: Callable[[], Path], *, extinction: bool = False,
                  delay_s: float = 900.0, in_use=power.in_use, analysing=power.analysing, uptime_s=power.uptime_s,
-                 keep_awake=power.keep_awake, shut_down=power.shut_down, say=print, clock=time.monotonic):
+                 keep_awake=keep_pc_awake, shut_down=power.shut_down, say=print, clock=time.monotonic):
         self._link = lambda: Link(address, token)
         self._link()                    # adresse invalide : dit tout de suite
         self._root, self._extinction, self._delay_s = root, extinction, delay_s

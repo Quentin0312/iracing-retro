@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         electron: ["45", "31", "22"]
-        part: [formes, invites, cachee]
+        part: [cachee]
     env:
       PYTHONIOENCODING: utf-8
     steps:

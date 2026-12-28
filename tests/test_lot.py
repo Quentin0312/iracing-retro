@@ -718,12 +718,13 @@ def test_sans_ecran_le_lot_s_arrete_sans_compter_d_essai(tmp_path, monkeypatch, 
     monkeypatch.setattr(paths, "espace_libre_go", lambda: 1000.0)
     monkeypatch.setattr(f, "fermer_iracing", lambda *a, **k: [])
     monkeypatch.setattr(ec, "restaurer", lambda *a, **k: None)
-    lances = []
-    monkeypatch.setattr(process, "lancer", lambda cmd, delai, **k: lances.append(cmd) or code)
+    lances, eveille = [], []
+    monkeypatch.setattr("iretro.awake.keep_awake", lambda: eveille.append(True))
+    monkeypatch.setattr(process, "lancer", lambda cmd, delai, **k: lances.append((cmd, eveille[0])) or code)
     assert main(["--replay", "a", "--replay", "b"]) == 0
     e = batch_state.load_state(paths.dossier_lot() / "etat.json")
     assert len(lances) == 1 and e["replays"] == {n: {"essais": 0, "etapes": {}} for n in ("a.rpy", "b.rpy")}
-    assert ("casque VR" in capsys.readouterr().out) == casque
+    assert ("Le jeu ne s'ouvre pas à l'écran" in capsys.readouterr().out) == casque
 
 
 def test_course_ancienne_arretee_reste_a_analyser(tmp_path, monkeypatch):

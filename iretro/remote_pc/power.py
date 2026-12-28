@@ -79,13 +79,6 @@ def _session_users() -> list[str]:
     return users
 
 
-def keep_awake(on: bool) -> None:
-    """Empêche la mise en veille tant que quelqu'un regarde ; vaut pour le fil qui l'appelle, jusqu'à sa fin."""
-    if sys.platform == "win32":
-        import ctypes
-        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | (0x00000001 if on else 0))  # CONTINUOUS | SYSTEM_REQUIRED
-
-
 def shut_down() -> bool:
     """Arrêt complet (sans /hybrid : pas de « démarrage rapide », qui gêne le Wake on LAN). Vrai si Windows l'accepte."""
     if sys.platform != "win32":

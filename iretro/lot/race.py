@@ -13,8 +13,8 @@ from .progress import CODE_COURSE_RATEE, ECARTES, ECHEC, IGNOREE, OK
 
 
 class SansEcran(Exception):
-    """Le jeu ne peut pas s'ouvrir où il faut (écran virtuel absent, casque VR) : aucune course ne peut être
-    filmée, et aucune n'y est pour rien. Le message dit pourquoi."""
+    """Le jeu ne peut pas s'ouvrir où il faut (écran virtuel absent, casque VR, session verrouillée) : aucune course
+    ne peut être filmée, et aucune n'y est pour rien. Le message dit pourquoi."""
 
 
 def traiter(nom: str, source: Path, etat: dict, a, sauver=None) -> dict:
@@ -142,7 +142,7 @@ def _capturer(nom: str, source: Path, e: dict, a) -> int:
     if code == CODE_SANS_ECRAN:
         raise SansEcran("L'écran virtuel n'apparaît pas")
     if code == CODE_NOT_ON_MONITOR:
-        raise SansEcran("Le jeu ne s'ouvre pas à l'écran (casque VR)")
+        raise SansEcran("Le jeu ne s'ouvre pas à l'écran")      # la chaîne vient de dire pourquoi
     e["etapes"].update(progress.etapes_apres_retro(code, not a.sans_course_entiere))
     if code == CODE_FIGEE:
         e["erreur"] = "chaîne retro figée (aucun signe de vie), deux fois"
