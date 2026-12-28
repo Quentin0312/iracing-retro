@@ -31,7 +31,7 @@ def _sectors(trace: Trace, car: int, finish_s: dict[int, float]) -> Iterator[Mar
             yield (a + b) / 2, car, i % SECTORS, b - a
 
 
-def usual_corner_times(analyse: dict, track: TrackState | None) -> dict[tuple[str, int], float]:
+def usual_corner_times(analyse: dict, track: TrackState) -> dict[tuple[str, int], float]:
     """Mon temps habituel dans chaque virage, à chacun de mes passages propres : {(virage, tour): secondes}. Mon temps médian
     de la course ; quand la piste change, celui de mes autres passages sur une piste dans le même état. Sans deux autres, un
     passage ne perd rien : ramener ceux d'une autre piste inventerait deux fois plus de virages ratés. Les médianes
@@ -42,7 +42,7 @@ def usual_corner_times(analyse: dict, track: TrackState | None) -> dict[tuple[st
             clean.setdefault(p["virage"], []).append(p)
     out = {}
     for corner, passes in clean.items():
-        if track is None or not track.changed:
+        if not track.changed:
             out |= dict.fromkeys(((corner, p["tour"]) for p in passes), rounded(statistics.median(p["temps_s"] for p in passes)))
             continue
         for p in passes:

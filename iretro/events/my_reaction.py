@@ -34,7 +34,7 @@ def my_reaction(trace: Trace, race: Race, s: Settings, incidents: dict[int, list
     since = max([since] + [b for _, b in stops if b < there])
     until = min([until] + [a for a, _ in stops if a > there])
     excluded = [(x["start"] - 2.0, x["end"] + 2.0) for x in incidents.get(me, [])] + stops
-    return reaction.measure(trace, me, since, until, excluded, race.player_end(trace), s, channels, race.track)
+    return reaction.measure(trace, me, since, until, excluded, race.player_end(trace), s, channels)
 
 
 def passing_s(trace: Trace, race: Race, car: int, window: tuple[float, float]) -> float | None:

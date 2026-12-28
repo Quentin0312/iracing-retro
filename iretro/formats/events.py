@@ -38,6 +38,8 @@ vitesse autour d'un arrêt au stand n'est plus une faute ni une réaction ; rien
 1.18 = quand la piste change en cours de course (pluie, piste qui sèche), mes virages ne se comparent qu'aux passages faits sur une
 piste dans le même état (`settings.track_change`), et la télémétrie ne juge ma réaction que face à au moins 5 autres tours
 (`settings.reaction_telemetry_laps`) ; rien à compléter dans un fichier 1.17.
+1.19 = quand la piste change, la vitesse habituelle de chaque voiture est celle de la piste du moment : rouler lentement sous la
+pluie n'est plus un ralentissement, ni des dégâts ; rien à compléter dans un fichier 1.18.
 """
 from __future__ import annotations
 
@@ -62,7 +64,7 @@ def _upgrade(doc: dict) -> dict:
     return doc
 
 
-EVENTS = Format(name="iretro.events", version="1.18", filename="events.json", page="format-events.md",
+EVENTS = Format(name="iretro.events", version="1.19", filename="events.json", page="format-events.md",
                 upgrade=_upgrade)
 
 

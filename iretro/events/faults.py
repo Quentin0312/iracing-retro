@@ -173,7 +173,7 @@ def detect_missed_corners(trace: Trace, race: Race, s: Settings, events: list[Ev
     if not analyse:
         return []
     me, proximity = trace.player, Proximity(trace)
-    usual = usual_corner_times(analyse, race.track)
+    usual = usual_corner_times(analyse, trace.track)
     explained = [(e.start_s, float("inf") if "damage" in e.tags else e.end_s) for e in events if e.type in MY_FAULTS
                  or (e.type == "avoidance" and e.my_reaction != reaction.NONE)]
     explained += [(st["entry_s"] - s.pit_margin_s, st["exit_s"]) for st in stops if st["car_idx"] == me]
