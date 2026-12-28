@@ -51,6 +51,14 @@ export interface WeekListDoc {
      * Nombre de courses.
      */
     races: number;
+    /**
+     * « circuit-voiture » : la clé qui réunit toutes mes semaines sur ce circuit avec cette voiture (GET /api/weeks/<combo>). Depuis 1.5.
+     */
+    combo: string;
+    /**
+     * Combien de semaines différentes j'y ai couru, toutes séries confondues ; 1 : je n'y suis pas revenu. Depuis 1.5.
+     */
+    visits: number;
     [k: string]: unknown | undefined;
   }[];
   [k: string]: unknown | undefined;

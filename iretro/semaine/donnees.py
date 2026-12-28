@@ -39,12 +39,15 @@ class CourseSemaine:
         return self.manifeste.get("date") or ""
 
 
+def combo_of(manifeste: dict) -> str:
+    """« circuit-voiture » : ce qui est comparable d'une semaine à l'autre."""
+    return (manifeste.get("cles") or {}).get("combo") or "{}-{}".format((manifeste.get("circuit") or {}).get("id"),
+                                                                         (manifeste.get("voiture") or {}).get("id"))
+
+
 def cle_semaine(manifeste: dict) -> str:
     """Clé de la semaine d'une course : « saison-semaine_circuit-voiture »."""
-    cles = manifeste.get("cles") or {}
-    combo = cles.get("combo") or "{}-{}".format((manifeste.get("circuit") or {}).get("id"),
-                                                 (manifeste.get("voiture") or {}).get("id"))
-    week_end = cles.get("week_end")
+    week_end = (manifeste.get("cles") or {}).get("week_end")
     if not week_end or str(week_end).startswith(("None", "0-")):     # hors série : SeasonID 0, RaceWeek toujours 0
         try:
             # La semaine d'iRacing, du mardi au lundi comme partout dans l'appli : une course du lundi va avec
@@ -54,7 +57,7 @@ def cle_semaine(manifeste: dict) -> str:
             week_end = f"{iso[0]}-W{iso[1]:02d}"
         except ValueError:
             week_end = "sans-date"
-    return f"{week_end}_{combo}"
+    return f"{week_end}_{combo_of(manifeste)}"
 
 
 @dataclass(frozen=True)
@@ -62,6 +65,7 @@ class RaceSummary:
     """Ce que la liste des semaines montre d'une course, tiré de son seul course.json."""
     folder: str
     week: str                        # clé de sa semaine (cle_semaine)
+    combo: str                       # « circuit-voiture » (combo_of)
     date: str
     track: str | None
     car: str | None
@@ -87,7 +91,7 @@ def race_summary(dossier: Path) -> RaceSummary | None:
         return connu[1]
     m = COURSE.read(dossier)
     resume = None if m is None else RaceSummary(
-        folder=Path(dossier).name, week=cle_semaine(m), date=m.get("date") or "",
+        folder=Path(dossier).name, week=cle_semaine(m), combo=combo_of(m), date=m.get("date") or "",
         track=(m.get("circuit") or {}).get("nom_affiche"), car=(m.get("voiture") or {}).get("nom"),
         category=(m.get("serie") or {}).get("categorie"), week_end=(m.get("cles") or {}).get("week_end"))
     if version is not None and resume is not None:
@@ -129,6 +133,20 @@ def summaries_by_week(racine: Path) -> dict[str, list[RaceSummary]]:
         if course is not None:
             out.setdefault(course.week, []).append(course)
     return {k: sorted(v, key=lambda c: (c.date, c.folder)) for k, v in sorted(out.items())}
+
+
+def visits_by_combo(weeks: dict[str, list[RaceSummary]]) -> dict[str, list[list[RaceSummary]]]:
+    """Mes visites de chaque circuit avec chaque voiture, tirées de mes semaines (`summaries_by_week`) :
+    {combo: [courses de chaque visite]}, de la plus ancienne à la plus récente.
+
+    Une visite réunit les séries : la même voiture au même endroit dans deux séries, la même semaine d'iRacing,
+    fait deux semaines dans la liste, pas un retour."""
+    out: dict[str, dict[str, list[RaceSummary]]] = {}
+    for key, races in weeks.items():
+        calendar = season_week(races[-1].date, races[-1].week_end)
+        out.setdefault(races[-1].combo, {}).setdefault(calendar["start"] if calendar else key, []).extend(races)
+    return {combo: sorted((sorted(races, key=lambda c: (c.date, c.folder)) for races in visits.values()),
+                          key=lambda races: races[0].date) for combo, visits in out.items()}
 
 
 def lister_semaines(racine: Path) -> dict[str, list[str]]:

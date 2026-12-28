@@ -7,13 +7,14 @@ Lancer : python -m pytest tests
 import json
 import os
 import shutil
+import statistics
 from pathlib import Path
 
 import pytest
 
 from iretro import perf, semaine
 from iretro.perf import analyse, progression
-from iretro.semaine import donnees, moments, synthetique
+from iretro.semaine import donnees, moments, synthetique, visits
 from iretro.semaine.evenements import mes_erreurs, zones_de_depassement
 from iretro.semaine.evolution import evolution
 from iretro.semaine.valeurs import ma_voiture
@@ -358,6 +359,87 @@ def test_le_serveur_sert_la_liste_et_la_vue_de_la_semaine(sem, tmp_path):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+# ---------------------------------------------------------------- retour sur un circuit
+
+COMBO = "9999-1"
+
+
+def _deplacer(racine, course, date, week_end):
+    """Une course de la semaine synthétique courue un autre jour, dans une autre série ou une autre saison."""
+    from iretro.formats import COURSE
+    doc = COURSE.load(racine / "courses" / course)
+    doc["date"], doc["cles"]["week_end"] = date, week_end
+    COURSE.write(racine / "courses" / course, doc)
+
+
+def test_retour_sur_un_circuit(sem, tmp_path):
+    """Toutes mes semaines sur un circuit avec une voiture, réunies dans la vue de La semaine, sans rien écrire."""
+    from jsonschema import Draft202012Validator
+
+    from iretro import server, week_view
+    from iretro.formats import SCHEMAS_DIR
+
+    racine = tmp_path / "retro"
+    shutil.copytree(sem[0], racine)
+    assert week_view.listing(racine)["weeks"][0]["visits"] == 1 and week_view.build(racine, COMBO) is None   # une seule semaine
+    _deplacer(racine, "semaine_synth_1", "2026-09-23T20:00:00", "7700-1")
+    fichiers = {p: p.stat().st_mtime_ns for p in racine.rglob("*") if p.is_file()}
+    liste = week_view.listing(racine)
+    assert [(w["key"], w["combo"], w["visits"]) for w in liste["weeks"]] == [(CLE, COMBO, 2), ("7700-1_9999-1", COMBO, 2)]
+    assert server.WEEK_KEY.match(COMBO)
+    vue = json.loads(json.dumps(week_view.build(racine, COMBO)))
+    assert {p: p.stat().st_mtime_ns for p in racine.rglob("*") if p.is_file()} == fichiers
+    for nom, doc in (("week-list", liste), ("week-view", vue), ("semaine", vue["week"])):
+        schema = json.loads((SCHEMAS_DIR / f"{nom}.schema.json").read_text(encoding="utf-8"))
+        assert not list(Draft202012Validator(schema).iter_errors(doc))
+    assert [(w["season_week"]["start"], w["races"]) for w in vue["visits"]["weeks"]] \
+        == [("2026-09-22", ["semaine_synth_1"]), ("2026-12-15", ["semaine_synth_2", "semaine_synth_3"])]
+    assert vue["key"] == vue["week"]["cle"] == COMBO and vue["map"] is not None
+    assert vue["week"]["semaine"]["nb_courses"] == 3 and len(vue["week"]["evolution"]["courses"]) == 3
+    assert set(vue["weather"]) == set(vue["places"]) == {"semaine_synth_1", "semaine_synth_2", "semaine_synth_3"}
+    # mes passages de toutes mes semaines, et ce que chaque virage a gagné depuis septembre
+    temps = {c: [p["temps_s"] for p in vue["week"]["passages"]["V3"] if p["course"] == c and p["propre"]] for c in vue["weather"]}
+    assert all(len(t) == 7 for t in temps.values())
+    assert set(vue["visits"]["since_last"]) == {f"V{n}" for n in range(1, 8)}
+    assert vue["visits"]["since_last"]["V3"]["gap_s"] == pytest.approx(statistics.median(
+        temps["semaine_synth_2"] + temps["semaine_synth_3"]) - statistics.median(temps["semaine_synth_1"]), abs=1e-3)
+    assert week_view.build(racine, CLE)["visits"] is None
+
+
+def test_deux_series_la_meme_semaine_ne_sont_pas_un_retour(sem, tmp_path):
+    from iretro import week_view
+
+    racine = tmp_path / "retro"
+    shutil.copytree(sem[0], racine)
+    _deplacer(racine, "semaine_synth_1", "2026-12-17T20:00:00", "8888-0")
+    assert [w["visits"] for w in week_view.listing(racine)["weeks"]] == [1, 1]
+    assert week_view.build(racine, COMBO) is None
+
+
+def test_un_virage_ne_change_que_si_le_hasard_ne_suffit_pas():
+    """`since_last` : la médiane de mes passages propres au sec, et `sure` au-delà du bruit de mes passages."""
+    def courses(*pluies):
+        return [donnees.CourseSemaine(f"c{i}", Path(), {"conditions": {"air_c": 18.0, "pluie_pct": pluie}}, None, None)
+                for i, pluie in enumerate(pluies)]
+
+    def passages(**temps):
+        return [{"course": c, "temps_s": t, "propre": t < 20} for c, ts in temps.items() for t in ts]
+
+    avant, sec, mouille = courses(0.0, 0.0, 40.0)
+    regulier = [10.0, 10.02, 10.04, 10.06, 10.08]
+    irregulier = [9.0, 9.6, 10.04, 10.6, 11.2]
+    change = lambda temps, **autres: visits.since_last(                                             # noqa: E731
+        {"V1": passages(c0=temps, **autres)}, [avant], [sec, mouille]).get("V1")
+    plus_vite = [t - 0.3 for t in regulier]
+    assert change(regulier, c1=plus_vite) == {"gap_s": -0.3, "sure": True}
+    assert change(irregulier, c1=plus_vite) == {"gap_s": -0.3, "sure": False}                       # mes passages varient trop
+    assert change(regulier, c1=[t + 0.09 for t in regulier]) == {"gap_s": 0.09, "sure": False}      # moins d'un dixième
+    assert change(regulier, c1=plus_vite, c2=[t + 5 for t in regulier]) == {"gap_s": -0.3, "sure": True}   # la pluie ne compte pas
+    assert change(regulier, c2=[t + 5 for t in regulier]) is None
+    assert change(regulier, c1=[*plus_vite, 25.0, 26.0, 27.0]) == {"gap_s": -0.3, "sure": True}     # ni un passage raté
+    assert change(regulier, c1=plus_vite[:2]) is None                                              # trop peu de passages
 
 
 # ---------------------------------------------------------------- mes fautes et dépassements (events.json)

@@ -72,6 +72,18 @@
   shape-rendering: crispEdges;
 }
 
+/* D'un groupe d'abscisses à l'autre (une semaine, la suivante) : un trait sur toute la hauteur, le nom en haut. */
+.groupEdge {
+  stroke: var(--color-axis);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.groupLabel {
+  fill: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
 .yTick,
 .xTick,
 .xTitle {

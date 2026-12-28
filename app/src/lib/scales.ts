@@ -131,6 +131,59 @@ export function position(value: number, domain: readonly [number, number], range
   return r0 + ((value - d0) / (d1 - d0)) * (r1 - r0);
 }
 
+/** Des numéros qui se suivent et vont ensemble (les courses d'une même semaine) : ils repartent de 1 dans chaque groupe. */
+export interface AxisGroup {
+  label: string;
+  /** Combien de numéros. */
+  count: number;
+}
+
+export interface PlacedGroup extends AxisGroup {
+  /** Son premier numéro, compté depuis le début de l'axe (1, 2, 3…). */
+  first: number;
+  /** Ses bords, en pixels depuis le début de l'axe. */
+  left: number;
+  right: number;
+}
+
+/**
+ * Partage la largeur de l'axe entre les groupes : une colonne de même largeur par numéro, sauf dans un groupe trop
+ * court pour son libellé (`labelWidth`), qui prend la place du libellé. Quand tous les libellés ne tiennent pas, les
+ * colonnes restent égales.
+ */
+export function placeGroups(groups: readonly AxisGroup[], width: number, labelWidth: (label: string) => number): PlacedGroup[] {
+  const total = groups.reduce((sum, group) => sum + group.count, 0);
+  const equal = total > 0 ? width / total : 0;
+  const short = new Set<AxisGroup>();
+  let column = equal;
+  for (;;) {
+    const cramped = groups.filter((group) => !short.has(group) && group.count * column < labelWidth(group.label));
+    if (cramped.length === 0) break;
+    cramped.forEach((group) => short.add(group));
+    const others = groups.filter((group) => !short.has(group)).reduce((sum, group) => sum + group.count, 0);
+    column = (width - [...short].reduce((sum, group) => sum + labelWidth(group.label), 0)) / Math.max(1, others);
+    if (column <= 0) {
+      short.clear();
+      column = equal;
+      break;
+    }
+  }
+  let first = 1;
+  let left = 0;
+  return groups.map((group) => {
+    const right = left + (short.has(group) ? labelWidth(group.label) : group.count * column);
+    const placed = { ...group, first, left, right };
+    first += group.count;
+    left = right;
+    return placed;
+  });
+}
+
+/** Où tombe un numéro, en pixels depuis le début de l'axe : au milieu de sa colonne. */
+export function positionInGroup(group: PlacedGroup, value: number): number {
+  return group.left + ((value - group.first + 0.5) / group.count) * (group.right - group.left);
+}
+
 /** Valeur d'abscisse la plus proche du pointeur, parmi celles qui ont un point. */
 export function nearest(sortedValues: readonly number[], target: number): number | null {
   let best: number | null = null;

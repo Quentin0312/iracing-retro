@@ -17,7 +17,7 @@ interface WeekMontage {
   map: { points: number[][] };
   week: {
     depassements: { liste: { gagne: boolean; avoided_incident?: boolean; position_avant: number | null; position_apres: number | null }[] };
-    evolution: { courses: { course: string; arrivee: number | null; meilleur_tour_s: number | null; tour_moyen_s: number | null; best_lap_n?: number; best_lap_videos?: object[] }[] };
+    evolution: { courses: { course: string; date: string; arrivee: number | null; meilleur_tour_s: number | null; tour_moyen_s: number | null; best_lap_n?: number; best_lap_videos?: object[] }[] };
     montage: { moments: { ordre: number; video: { fichier: string; debut_video_s: number; fin_video_s: number } }[] };
   };
 }
@@ -408,4 +408,131 @@ test('un clic sur mon meilleur chrono ouvre ce tour ; le tour moyen et une cours
   const video = dialog.locator('video');
   await expect(video).toHaveAttribute('src', /rf_1600_oulton_park2\/course_entiere\.webm$/);
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThanOrEqual(5.9);
+});
+
+/**
+ * Je suis revenu à Oulton Park : la même semaine, ses trois premières courses courues en septembre, telle que le
+ * serveur la rend pour toutes mes semaines sur ce circuit (`visits`). `more` : d'autres courses entre les deux.
+ */
+async function openReturn(page: Page, { from = '#/semaine/180-163', more = 0 }: { from?: string; more?: number } = {}): Promise<void> {
+  const september = { year: 2026, season: 4, week: 2, start: '2026-09-22', end: '2026-09-28' };
+  const december = { year: 2027, season: 1, week: 1, start: '2026-12-15', end: '2026-12-21' };
+  const gathered = () => {
+    const text = read('week.json').toString().replaceAll('2026-12-16T22:25:16', '2026-09-23T22:25:16').replaceAll('2026-12-19T14:13:05', '2026-09-26T14:13:05').replaceAll('2026-12-19T14:48:27', '2026-09-26T14:48:27');
+    const view = JSON.parse(text) as WeekMontage & { key: string; visits: unknown };
+    const { courses } = view.week.evolution;
+    const weather = JSON.parse(read('week-weather.json').toString()) as Record<string, unknown>;
+    for (let i = 0; i < more; i++) {
+      const [base] = courses;
+      if (base) courses.push({ ...base, course: `octobre${i}`, date: `2026-10-07T${10 + i}:00:00` });
+      weather[`octobre${i}`] = Object.values(weather)[0];
+    }
+    const old = courses.slice(0, 3).map((race) => race.course);
+    const october = courses.filter((race) => race.course.startsWith('octobre')).map((race) => race.course);
+    const recent = courses.map((race) => race.course).filter((id) => !old.includes(id) && !october.includes(id));
+    const gap = (gap_s: number, sure = false) => ({ gap_s, sure });
+    return {
+      ...view,
+      key: '180-163',
+      weather,
+      visits: {
+        weeks: [
+          { season_week: september, races: old },
+          ...(more > 0 ? [{ season_week: { ...september, week: 4, start: '2026-10-06', end: '2026-10-12' }, races: october }] : []),
+          { season_week: december, races: recent },
+        ],
+        // Les écarts de ces passages, comme les calcule le serveur ; ici, deux dépassent le hasard.
+        since_last: { V1: gap(-0.172, true), V2: gap(-0.124), V3: gap(-0.036), V4: gap(-0.098), V5: gap(-0.11), V7: gap(-0.228, true) },
+      },
+    };
+  };
+  await page.route('**/api/settings', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ values: { video_lead_s: 5 } }) }));
+  await page.route('**/api/weeks', (route) => {
+    const list = JSON.parse(read('weeks.json').toString()) as { weeks: object[] };
+    const [recent, other] = list.weeks;
+    const here = { combo: '180-163', visits: 2 };
+    const weeks = [{ ...recent, ...here }, other, { ...recent, ...here, key: '6400-1_180-163', season_week: september, from: '2026-09-23T22:25:16', to: '2026-09-26T14:48:27', races: 3 }];
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...list, weeks }) });
+  });
+  await page.route('**/api/weeks/*', (route) => {
+    const key = decodeURIComponent(route.request().url().split('/').at(-1) ?? '');
+    const single = { ...(JSON.parse(read('week.json').toString()) as object), weather: {}, visits: null, key };
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify(key === '180-163' ? gathered() : single) });
+  });
+  await page.route('**/media/**', (route) => fulfillVideo(route, read('clip.webm')));
+  await page.goto(`/${from}`);
+  await expect(page.getByRole('button', { name: 'Mes 2 semaines ici' }).or(page.getByRole('button', { name: 'Mes 3 semaines ici' }))).toBeVisible();
+  await loadFonts(page);
+}
+
+test('de retour sur un circuit, mes semaines réunies : capture de référence, rien ne déborde', async ({ page }) => {
+  await openReturn(page);
+  expect(await layoutProblems(page)).toEqual([]);
+  await expectCapture(page, 'la-semaine-retour.png', test.info());
+});
+
+test('de retour sur un circuit, un bouton réunit mes semaines et ramène à celle d’où je viens', async ({ page }) => {
+  await openReturn(page, { from: '#/semaine/6400-1_180-163' });
+  const all = page.getByRole('button', { name: 'Mes 2 semaines ici' });
+  await expect(all).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: 'Semaine : Saison 4, semaine 2' })).toBeVisible();
+  await expectCapture(page, 'la-semaine-retour-bouton.png', test.info(), { fullPage: false });
+  await all.click();
+  await expect(page).toHaveURL(/semaine\/180-163$/);
+  await expect(all).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Semaine', exact: true })).toBeVisible(); // aucune semaine choisie
+  await all.click();
+  await expect(page).toHaveURL(/semaine\/6400-1_180-163$/);
+  await expect(page.getByRole('heading', { name: 'Moment de la semaine' })).toBeVisible();
+});
+
+test('sur un circuit où je ne suis pas revenu, rien ne change', async ({ page }) => {
+  await openWeek(page);
+  await expect(page.getByRole('button', { name: /semaines ici$/ })).toHaveCount(0);
+});
+
+test('mes semaines réunies : seuls les virages qui ont nettement changé ont un écart, mes plus beaux dépassements seulement', async ({ page }) => {
+  await openReturn(page);
+  const map = page.getByRole('img', { name: /^Carte du circuit/ });
+  const corner = (name: RegExp) => map.getByRole('button', { name });
+  await expect(page.getByRole('heading', { name: 'Mes virages depuis le 22 septembre 2026' })).toBeVisible();
+  const lodge = corner(/^Lodge : −0,23\s?s par passage depuis le 22 septembre 2026$/);
+  await expect(lodge).toHaveAttribute('data-tone', 'gain');
+  await expect(lodge.locator('text')).toHaveText(['7', /^−0,23/]);
+  // Le hasard suffit à l'expliquer : le numéro seul, l'écart au survol.
+  const cascades = corner(/^Cascades : −0,12\s?s par passage depuis le 22 septembre 2026, peut-être le hasard$/);
+  await expect(cascades).toHaveAttribute('data-tone', 'neutral');
+  await expect(cascades.locator('text')).toHaveText(['2']);
+  await expect(corner(/^Druids : trop peu de passages à comparer$/).locator('text')).toHaveText(['6']);
+  // Le virage ouvert d'emblée est l'un de ceux qui ont changé.
+  await expect(page.getByRole('heading', { name: 'Mes passages à Old Hall, du meilleur au pire' })).toBeVisible();
+  await expect(map.getByRole('button', { name: /voir la vidéo$/ })).toHaveCount(2);
+  await expect(page.getByRole('list', { name: 'Légende de la carte' }).getByRole('listitem')).toHaveText(['mes plus beaux dépassements']);
+  await page.getByRole('button', { name: /^Mes plus belles actions/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Mes plus belles actions' })).toBeVisible();
+});
+
+test('mes chronos de plusieurs semaines : la courbe s’interrompt, les courses repartent de 1', async ({ page }) => {
+  await openReturn(page);
+  const chart = page.getByRole('figure', { name: 'Mes chronos, course par course' });
+  await expect(chart.locator('[class*="_groupLabel_"]')).toHaveText(['22 septembre 2026', '15 décembre 2026']);
+  await expect(chart.locator('[class*="_xTick_"]')).toHaveText(['1', '2', '3', '1', '2', '3', '4', '5']);
+  await expect(chart.locator('polyline')).toHaveCount(4); // deux courbes, chacune en deux morceaux
+  await expect(chart.getByRole('rowheader', { name: 'Course 1, 15 décembre 2026' })).toHaveCount(1);
+});
+
+test('avec beaucoup de courses, les chronos se lisent au survol et la page ne s’allonge pas', async ({ page }) => {
+  await openReturn(page, { more: 32 });
+  const chart = page.getByRole('figure', { name: 'Mes chronos, course par course' });
+  await expect(chart.locator('[class*="_groupLabel_"]')).toHaveText(['22 septembre 2026', '6 octobre 2026', '15 décembre 2026']);
+  await expect(chart.locator('[class*="_pointValue_"]')).toHaveCount(0);
+  await expect(chart.locator('[class*="_xRow_"]')).toHaveCount(0);
+  expect(await layoutProblems(page)).toEqual([]);
+  // Le survol donne la course et sa semaine.
+  const plot = chart.getByRole('group').first();
+  await plot.locator('[class*="_hit_"]').hover({ position: { x: 4, y: 60 } });
+  await expect(chart.getByRole('status')).toContainText('Course 1, 22 septembre 2026');
+  // Le tableau des lecteurs d'écran, plus haut que la carte, n'ajoute pas de vide sous la page.
+  const [page_, card] = await Promise.all([page.evaluate(() => document.documentElement.scrollHeight), chart.evaluate((f) => f.getBoundingClientRect().bottom + window.scrollY)]);
+  expect(page_ - card).toBeLessThan(80);
 });

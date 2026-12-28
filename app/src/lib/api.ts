@@ -127,7 +127,7 @@ export async function postAction<T = unknown>(path: ActionPath, body: Record<str
   }
 }
 
-/** La vue « La semaine » : le bilan de la semaine (format semaine.json) et le tracé du circuit. */
+/** La vue « La semaine » : le bilan de la semaine (format semaine.json), ou de toutes mes semaines sur ce circuit, et le tracé du circuit. */
 export interface WeekView {
   format: WeekViewDoc['format'];
   version: string;
@@ -136,6 +136,8 @@ export interface WeekView {
   places?: WeekViewDoc['places'];
   key: string;
   week: SemaineDoc;
+  /** Toutes mes semaines sur ce circuit avec cette voiture ; `null` pour une seule, absent des vues d'avant la 1.5. */
+  visits?: WeekViewDoc['visits'];
   /** Le tracé du circuit, ou `null` s'il n'a pas pu être reconstitué. */
   map: { points: number[][] } | null;
 }
@@ -145,7 +147,7 @@ export function useWeeks(): Resource<WeekListDoc> {
   return useResource<WeekListDoc>('/api/weeks', useFocusToken(), true);
 }
 
-/** La vue « La semaine » d'une semaine. */
+/** La vue « La semaine » d'une semaine, ou de toutes celles d'un circuit avec une voiture (`combo` de la liste). */
 export function useWeek(key: string | null): Resource<WeekView> {
   return useResource<WeekView>(key === null ? null : `/api/weeks/${encodeURIComponent(key)}`, useFocusToken(), true);
 }

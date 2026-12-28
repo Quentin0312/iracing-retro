@@ -159,7 +159,14 @@ export function Catalogue() {
             <Select label="Circuit et voiture" options={COMBOS} value={combo} onChange={setCombo} />
             <PeriodSelect value={period} onChange={setPeriod} />
             <FilterMenu label="Semaine" options={WEEKS} value={week} onChange={setWeek} />
-            <FilterMenu label="Semaine de la page" options={WEEKS} value={pageWeek} onChange={setPageWeek} always={{ detail: WEEKS.find((w) => w.id === pageWeek)?.detail }} />
+            <FilterMenu
+              label="Semaine de la page"
+              options={WEEKS}
+              value={pageWeek}
+              onChange={setPageWeek}
+              always={{ detail: WEEKS.find((w) => w.id === pageWeek)?.detail }}
+              beside={{ label: 'Mes 2 semaines ici', on: pageWeek === ALL, onToggle: () => setPageWeek(pageWeek === ALL ? (WEEKS[0]?.id ?? ALL) : ALL) }}
+            />
           </>
         }
       />
@@ -478,7 +485,7 @@ export function Catalogue() {
         </Grid>
       </Section>
 
-      <Section title="La semaine" subtitle="TrackMap avec zones de virages et repères, PassageList, VideoDialog, Chart avec valeurs sur les points">
+      <Section title="La semaine" subtitle="TrackMap avec zones de virages et repères, PassageList, VideoDialog, Chart avec valeurs sur les points, puis avec des abscisses en groupes">
         <Grid columns={2} wideFirst>
           <Card
             title="Ma semaine sur le circuit"
@@ -536,6 +543,20 @@ export function Catalogue() {
               { id: 'mean', name: 'Tour moyen', tone: 'blue', points: [92.71, 92.55, 92.62, 92.3].map((y, i) => ({ x: i + 1, y })) },
             ]}
             pointMeaning="1 point = 1 course"
+            showValues
+            height={200}
+          />
+        </Card>
+        <Card title="Mes chronos de deux semaines" level={3}>
+          <Chart
+            title="Mes chronos de deux semaines"
+            hideTitle
+            x={{ kind: 'number', label: 'Course', integer: true, groups: [{ label: '22 septembre 2026', count: 3 }, { label: '15 décembre 2026', count: 4 }] }}
+            y={{ unit: 'min:s', format: (v) => formatLapTime(v, 1), formatPoint: (v) => formatLapTime(v, 2), tickCount: 3 }}
+            series={[
+              { id: 'best', name: 'Meilleur tour', tone: 'main', points: [93.4, 92.95, 93.02, 92.25, 92.01, 92.1, 91.84].map((y, i) => ({ x: i + 1, y })) },
+              { id: 'mean', name: 'Tour moyen', tone: 'blue', points: [94.1, 93.6, 93.52, 92.71, 92.55, 92.62, 92.3].map((y, i) => ({ x: i + 1, y })) },
+            ]}
             showValues
             height={200}
           />

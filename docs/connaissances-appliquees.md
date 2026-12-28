@@ -119,6 +119,7 @@ Théorie : [analyse-de-donnees.md](connaissances/analyse-de-donnees.md).
 - **Mon tour moyen face au vainqueur** : moyennes sur des tours propres, mais pas à l'air libre. Écart réel sur la course, pas mesure pure du niveau.
 - **Mes virages face aux pilotes de mon niveau** : l'écart *à rythme égal* (`ecart_a_rythme_egal_s`, toute la classe ramenée à mon rythme par un rapport médian), le même calcul dans Une course et La semaine.
 - **Couleur d'un virage** : dès 0,15 s sur une course, 0,1 s sur la semaine (médiane de plusieurs courses). Mesuré sur 10 courses d'Oulton Park : le hasard seul colore environ 22 % des virages d'une course, presque aucun sur la semaine. Pas de « pire virage » sur une seule course.
+- **Virage d'une visite à l'autre** (retour sur un circuit, `semaine/visits.py`) : l'écart entre les médianes de mes passages propres, courses sous la pluie exclues. Il n'est écrit sur la carte que s'il dépasse 0,1 s et 2,6 fois son erreur type ; sinon il se lit au survol, suivi de « peut-être le hasard ». Mesuré sur des visites tirées au hasard dans une même semaine, où rien n'a changé (10 courses d'Oulton Park, 5 du Red Bull Ring) : 3 à 8 % des virages passent quand même, contre 23 à 79 % avec 0,1 s seul. C'est un écart, pas un progrès prouvé : d'une visite à l'autre, la piste, le vent ou une mise à jour d'iRacing changent aussi le temps d'un virage. L'écran dit « depuis le 22 septembre 2026 », jamais « progrès ».
 - **Points forts et faibles** (fichiers d'analyse) : 0,1 s et 2 % du virage. Solide seulement si cela se répète sur plusieurs courses.
 - **Progression** (`perf/progression.py`) : conclut « progrès » ou « recul » dès 0,05 s, bien sous le bruit d'une course à l'autre. À revoir avant de l'afficher.
 
@@ -146,5 +147,5 @@ Théorie : [regles-des-simulateurs.md](connaissances/regles-des-simulateurs.md).
 Théorie : [progression-et-mental.md](connaissances/progression-et-mental.md).
 
 - Montrer un petit nombre de virages, avec le temps et la vidéo du passage, est conforme à la théorie du retour utile. Le bon passage du pilote lui-même est un support au moins aussi utile que celui d'un pilote plus rapide.
-- Rien n'invite encore à **revoir** un point travaillé la semaine d'avant : « le virage que je voulais améliorer, où en est-il ? ».
+- **Revoir** un point travaillé (« le virage que je voulais améliorer, où en est-il ? ») se fait au retour sur un circuit avec la même voiture : La semaine y réunit mes semaines, et chaque virage dit ce qu'il a changé depuis la fois d'avant. Rien n'y invite encore sans ouvrir cette vue.
 - **Ne jamais afficher un état mental** (« tu as paniqué », « déconcentré ») : on ne mesure que des gestes et des temps.

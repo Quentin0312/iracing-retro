@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   bestLapOfWeek,
+  bestOvertakes,
+  cornerChange,
+  cornerChangeText,
   cornerTone,
   LEAD_IN_S,
   mapEvents,
@@ -12,8 +15,11 @@ import {
   passageLabel,
   pickVideo,
   summarySegments,
+  visitGroups,
+  visitsMapTitle,
   weatherRows,
   weekChoices,
+  type Visits,
 } from './week';
 import type { SemaineDoc } from '@/formats/generated';
 
@@ -29,6 +35,43 @@ describe('cornerTone', () => {
     // Une seule course comparée : la couleur d'Une course.
     expect(cornerTone(0.11, 1)).toBe('neutral');
     expect(cornerTone(0.15, 1)).toBe('loss');
+  });
+});
+
+describe('mes semaines sur un circuit', () => {
+  const september = { year: 2026, season: 4, week: 2, start: '2026-09-22', end: '2026-09-28' };
+  const december = { year: 2027, season: 1, week: 1, start: '2026-12-15', end: '2026-12-21' };
+  const visits: Visits = {
+    weeks: [
+      { season_week: september, races: ['a', 'b'] },
+      { season_week: december, races: ['c'] },
+    ],
+    since_last: { V1: { gap_s: -0.21, sure: true }, V2: { gap_s: -0.13, sure: false }, V3: { gap_s: 0.24, sure: true } },
+  };
+
+  it('n’écrit sur la carte qu’un écart que le hasard n’explique pas, et garde les autres au survol', () => {
+    expect(cornerChange(visits, 'V1')).toBe(-0.21);
+    expect(cornerChange(visits, 'V2')).toBeNull();
+    expect(cornerChange(visits, 'V3')).toBe(0.24);
+    expect(cornerChange(visits, 'V4')).toBeNull();
+    expect(cornerChangeText(visits, 'V1')).toBe('−0,21\u00a0s par passage depuis le 22 septembre 2026');
+    expect(cornerChangeText(visits, 'V2')).toBe('−0,13\u00a0s par passage depuis le 22 septembre 2026, peut-être le hasard');
+    expect(cornerChangeText(visits, 'V4')).toBe('trop peu de passages à comparer');
+  });
+
+  it('dit dans le titre depuis quand : la semaine d’avant, jamais la première, et s’il n’y a rien de net', () => {
+    expect(visitsMapTitle(visits)).toBe('Mes virages depuis le 22 septembre 2026');
+    const june = { season_week: { ...september, week: 1, start: '2026-06-23', end: '2026-06-29' }, races: [] };
+    expect(visitsMapTitle({ ...visits, weeks: [june, ...visits.weeks] })).toBe('Mes virages depuis le 22 septembre 2026');
+    expect(visitsMapTitle({ ...visits, since_last: { V2: { gap_s: -0.13, sure: false } } })).toBe('Mes virages, rien de net depuis le 22 septembre 2026');
+    expect(visitsMapTitle({ ...visits, weeks: [{ season_week: null, races: ['a'] }, { season_week: december, races: ['c'] }] })).toBe('Mes virages depuis la fois d’avant');
+  });
+
+  it('regroupe les courses par semaine, sans compter celles que le graphique n’a pas', () => {
+    expect(visitGroups(visits, [{ course: 'a' }, { course: 'c' }])).toEqual([
+      { label: '22 septembre 2026', count: 1 },
+      { label: '15 décembre 2026', count: 1 },
+    ]);
   });
 });
 
@@ -75,7 +118,7 @@ describe('résumé de la semaine', () => {
 
 describe('choix de la semaine', () => {
   const season_week = { year: 2027, season: 1, week: 1, start: '2026-12-15', end: '2026-12-21' };
-  const item = { key: 'a', season_week, track: 'Oulton Park Circuit', car: 'Ray Formula 1600', from: '2026-12-16', to: '2026-12-19', races: 8 };
+  const item = { key: 'a', combo: '180-163', visits: 1, season_week, track: 'Oulton Park Circuit', car: 'Ray Formula 1600', from: '2026-12-16', to: '2026-12-19', races: 8 };
 
   it('dit la saison et la semaine, le circuit en gris, la voiture seulement si le circuit revient', () => {
     expect(weekChoices([item, { ...item, key: 'b', track: 'Red Bull Ring', car: 'Toyota GR86' }]).map((o) => o.detail)).toEqual([
@@ -190,6 +233,16 @@ describe('repères de la carte : dépassements et erreurs', () => {
     expect(overtakeTitle({ gagne: true, adversaire: 'Søren Holm', position_avant: 4, position_apres: 3, tour: 2, avoided_incident: true })).toBe(
       'J’évite l’incident de Søren Holm, P4 à P3, tour 2',
     );
+  });
+
+  it('mes plus beaux dépassements : ceux du montage, parmi ceux de la carte', () => {
+    const moment = (id: string) => ({ id, course: 'b', type: 'overtake', kind: 'overtake', ordre: 1, places_won: 1, side_by_side_s: 0 });
+    const d = {
+      depassements: { liste: [overtake('b/e1', 'b', true, 100), overtake('b/e2', 'b', true, 200), overtake('b/e3', 'b', true, 300, { carte: null })] },
+      montage: { moments: [moment('b/e3'), moment('b/e2'), moment('b/e7')] },   // e3 : pas placé sur le circuit ; e7 : une bataille
+    } as unknown as SemaineDoc;
+    expect(bestOvertakes(d).map((o) => o.id)).toEqual(['b/e2']);
+    expect(bestOvertakes({ ...d, montage: null } as unknown as SemaineDoc)).toEqual([]);
   });
 
   it('un bilan sans erreurs relevées garde tous les dépassements placés', () => {

@@ -19,9 +19,11 @@
           "category": { "type": ["string", "null"], "description": "Catégorie iRacing de la série." },
           "from": { "type": "string", "description": "Date de la première course de la semaine." },
           "to": { "type": "string", "description": "Date de la dernière course de la semaine." },
-          "races": { "type": "integer", "description": "Nombre de courses." }
+          "races": { "type": "integer", "description": "Nombre de courses." },
+          "combo": { "type": "string", "description": "« circuit-voiture » : la clé qui réunit toutes mes semaines sur ce circuit avec cette voiture (GET /api/weeks/<combo>). Depuis 1.5." },
+          "visits": { "type": "integer", "description": "Combien de semaines différentes j'y ai couru, toutes séries confondues ; 1 : je n'y suis pas revenu. Depuis 1.5." }
         },
-        "required": ["key", "season_week", "from", "to", "races"]
+        "required": ["key", "season_week", "from", "to", "races", "combo", "visits"]
       }
     }
   },

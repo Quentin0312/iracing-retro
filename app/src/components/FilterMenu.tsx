@@ -1,6 +1,7 @@
 // Filtre replié : son nom tant que rien n'est choisi, puis la valeur choisie et une croix pour l'enlever.
 // `always` : il y a toujours un choix (la semaine de la page), donc pas de croix.
 // La liste s'ouvre au clic ; chaque choix a son texte et, en gris, une précision (les dates d'une semaine).
+// `beside` : un choix de plus, hors de la liste, dans le même cadre (toutes mes semaines sur ce circuit).
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { ALL } from '@/lib/races';
 import { Icon } from './Icon';
@@ -22,9 +23,11 @@ export interface FilterMenuProps {
   onChange: (value: string) => void;
   /** Toujours un choix : pas de croix, et cette précision en gris après la valeur choisie (« 15 décembre 2026 »). */
   always?: { detail?: string | undefined };
+  /** Un choix de plus, toujours visible à droite (« Mes 2 semaines ici ») : l'un des deux est allumé, comme dans un `SegmentedControl`. */
+  beside?: { label: string; on: boolean; onToggle: () => void } | undefined;
 }
 
-export function FilterMenu({ label, options, value, onChange, always }: FilterMenuProps) {
+export function FilterMenu({ label, options, value, onChange, always, beside }: FilterMenuProps) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -45,7 +48,7 @@ export function FilterMenu({ label, options, value, onChange, always }: FilterMe
   };
 
   return (
-    <div className={styles.root} data-chosen={chosen !== undefined} onKeyDown={onKeyDown}>
+    <div className={styles.root} data-chosen={chosen !== undefined} data-beside={beside !== undefined} onKeyDown={onKeyDown}>
       {/* La liste native (popover) passe au-dessus de tout, se ferme au clic dehors et avec Échap. */}
       <button
         ref={button}
@@ -72,6 +75,11 @@ export function FilterMenu({ label, options, value, onChange, always }: FilterMe
           }}
         >
           <Icon name="close" size={14} />
+        </button>
+      )}
+      {beside && (
+        <button type="button" className={styles.beside} aria-pressed={beside.on} onClick={beside.onToggle}>
+          {beside.label}
         </button>
       )}
       <div

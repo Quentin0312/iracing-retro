@@ -33,8 +33,9 @@ En développement, `npm run dev` (dans `app/`) relaie `/api` et `/media` vers ce
 | `GET /api/background` | Ce que montre l'icône près de l'horloge (`iretro.background-view` 1.0, [schéma](schemas/background-view.schema.json), `iretro/background_view.py`) : `running` (comme la vue « Analyses »), `waiting`, `can_run`, `last_run` (la dernière analyse finie, ses courses prêtes ou non, et `blocked` si elle n'a pu en traiter aucune). Redemandé toutes les 10 s par la fenêtre Electron, donc léger : pas de mesure du disque, et pendant une course (`sim_open` sans analyse, ou avec une analyse qui attend qu'iRacing se ferme) rien d'autre n'est lu |
 | `GET /api/pc-check` | Ce qu'il faut sur le PC pour analyser (`iretro.pc-view` 1.0, [schéma](schemas/pc-view.schema.json), `iretro/pc_view.py`) : `items`, chacun `ok` vrai, faux, ou `null` si Windows n'a pas répondu. `iracing` (simulateur et appli), `telemetry` (`irsdkEnableDisk=1` dans `app.ini`), `screen` (pilote Virtual Display Driver), `sound` (sortie virtuelle installée) et `sound_free` (elle n'est pas celle par défaut de Windows), `graphics` (encodeur du pilote NVIDIA). Vide hors de Windows |
 | `POST /api/pc-check/telemetry` | Active l'enregistrement de la télémétrie d'iRacing (`{}`) : une seule valeur d'`app.ini` change. 422 si iRacing ou une analyse tourne (l'un réécrit ce fichier, l'autre remet sa copie d'origine), ou si iRacing n'a pas encore écrit ce réglage |
-| `GET /api/weeks` | Mes semaines de course (même circuit, même voiture), la plus récente d'abord : clé, saison et semaine de course (`season_week`, depuis 1.2), circuit, voiture, catégorie, dates, nombre de courses. Schéma [week-list.schema.json](schemas/week-list.schema.json) |
+| `GET /api/weeks` | Mes semaines de course (même circuit, même voiture), la plus récente d'abord : clé, saison et semaine de course (`season_week`, depuis 1.2), circuit, voiture, catégorie, dates, nombre de courses, et depuis 1.5 `combo` (« circuit-voiture ») et `visits` (combien de semaines différentes j'y ai couru avec cette voiture). Schéma [week-list.schema.json](schemas/week-list.schema.json) |
 | `GET /api/weeks/<clé>` | La vue « La semaine » (ci-dessous) ; 404 si aucune course n'en fait partie, 422 si un fichier est d'une version illisible |
+| `GET /api/weeks/<combo>` | La même vue sur toutes mes semaines de ce circuit avec cette voiture (« Retour sur un circuit », ci-dessous) ; 404 si je n'y ai couru qu'une semaine |
 | `GET /api/moments` | La vue « Mes moments » (ci-dessous) ; 503 si `favorites.json` ne se lit pas |
 | `POST /api/remote/stop` | Arrête l'envoi en cours vers la page web, s'il y en a un, et attend qu'il soit sorti (`{}`, répond `{"stopped": bool}`, 20 s au plus) : la fenêtre le demande avant d'installer une mise à jour ([acces-distance.md](acces-distance.md)) |
 | `POST /api/moments/favorite` | Pose ou retire l'étoile d'un moment (`{"id": "<course>/e07", "favorite": true}`), répond `{"id", "favorite"}` ; 404 si le moment n'existe plus, 422 sans `favorite` vrai ou faux. Écrit `favorites.json` ([format-favoris.md](format-favoris.md)) |
@@ -120,8 +121,17 @@ Calculée par `iretro/week_view.py` : le bilan de la semaine (`week`, au format 
 [format-semaine.md](format-semaine.md)) et le tracé du circuit (`map.points`, comme `map` de la vue
 d'une course ; `null` sans tracé), et la météo de chaque course (`weather`, par identifiant, comme dans la vue d'une course), et mes places dans chaque course (`places` : au rythme et à l'arrivée, `iretro/pace.py`). Si `semaine.json` manque ou n'est plus à jour (une course de plus,
 une nouvelle analyse), le bilan est recalculé en mémoire : le serveur n'écrit rien. Schéma :
-[week-view.schema.json](schemas/week-view.schema.json), version **1.4** (1.1 : `weather` ; 1.2 : version commune avec la liste des semaines ; 1.3 : `places` ; 1.4 : `weather.<course>.sky`). Les vidéos citées par le
+[week-view.schema.json](schemas/week-view.schema.json), version **1.5** (1.1 : `weather` ; 1.2 : version commune avec la liste des semaines ; 1.3 : `places` ; 1.4 : `weather.<course>.sky` ; 1.5 : `visits`). Les vidéos citées par le
 bilan (`videos`, `video`) se lisent par `/media/<fichier>` à partir de `debut_video_s`.
+
+**Retour sur un circuit** (`visits`, `null` pour une seule semaine). Demandée par `combo` au lieu d'une clé de semaine,
+la vue réunit toutes mes semaines sur ce circuit avec cette voiture (`iretro/semaine/visits.py`) : `week` est le même
+bilan, sur toutes ces courses (mes passages, mes plus belles actions, mes chronos). `visits.weeks` dit quelles courses
+vont ensemble, de la plus ancienne semaine à la plus récente ; deux séries courues la même semaine n'en font qu'une.
+`visits.since_last` compare, dans chaque virage, mon passage médian de la dernière semaine à celui de la semaine d'avant :
+passages propres, courses sous la pluie exclues, au moins 3 passages de chaque côté. `sure` : le changement dépasse 0,1 s et
+2,6 fois l'erreur type de la différence, donc le hasard (mesure dans [connaissances-appliquees.md](connaissances-appliquees.md)).
+Rien n'est écrit ni gardé : le calcul prend moins de 0,1 s pour 10 courses. La page web privée ne reçoit pas cette vue.
 
 ## Vue « Mes moments » (`iretro.moments-view`)
 

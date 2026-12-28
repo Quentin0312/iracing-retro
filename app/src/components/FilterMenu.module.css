@@ -11,7 +11,8 @@
 }
 
 .button,
-.clear {
+.clear,
+.beside {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -44,8 +45,29 @@
 }
 
 .button:hover,
-.clear:hover {
+.clear:hover,
+.beside:hover {
   color: var(--color-text);
+}
+
+/* Avec un choix à côté : deux parts dans le même cadre, seule celle qui est retenue est allumée. */
+.root[data-beside='true'] {
+  gap: 3px;
+  padding: 3px;
+  background: var(--color-surface);
+}
+
+.root[data-beside='true'] > button {
+  min-height: calc(var(--size-control) - 8px);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+}
+
+.root[data-beside='true'][data-chosen='true'] > .button,
+.beside[aria-pressed='true'] {
+  background: var(--color-border-strong);
+  color: var(--color-text);
+  font-weight: 600;
 }
 
 /* Sous son bouton, et rentrée dans l'écran s'il manque de place à droite. */

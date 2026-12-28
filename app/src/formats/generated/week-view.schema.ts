@@ -9,13 +9,63 @@ export interface WeekViewDoc {
   format: 'iretro.week-view';
   version: string;
   /**
-   * Clé de la semaine (« 6678-0_180-163 »).
+   * Clé de la semaine (« 6678-0_180-163 »), ou « circuit-voiture » (« 180-163 ») pour toutes mes semaines sur ce circuit avec cette voiture.
    */
   key: string;
   /**
-   * Le bilan de la semaine, tel que le décrit docs/format-semaine.md (schéma semaine.schema.json ; l'appli le type par SemaineDoc).
+   * Le bilan de la semaine, tel que le décrit docs/format-semaine.md (schéma semaine.schema.json ; l'appli le type par SemaineDoc) ; avec visits, le même bilan sur les courses de toutes ces semaines.
    */
   week: {
+    [k: string]: unknown | undefined;
+  };
+  /**
+   * Mes retours sur ce circuit avec cette voiture ; null pour une seule semaine (iretro.semaine.visits, depuis 1.5).
+   */
+  visits: null | {
+    /**
+     * Mes semaines ici, de la plus ancienne à la plus récente, toutes séries confondues.
+     */
+    weeks: {
+      /**
+       * Saison et semaine de course d'iRacing, du mardi au lundi (iretro.season) ; null sans date.
+       */
+      season_week: null | {
+        year: number;
+        season: number;
+        week: number;
+        /**
+         * Le mardi, AAAA-MM-JJ.
+         */
+        start: string;
+        /**
+         * Le lundi, AAAA-MM-JJ.
+         */
+        end: string;
+        [k: string]: unknown | undefined;
+      };
+      /**
+       * Identifiants de ses courses, dans l'ordre.
+       */
+      races: string[];
+      [k: string]: unknown | undefined;
+    }[];
+    /**
+     * Par virage : la dernière semaine face à celle d'avant. Un virage sans 3 passages propres au sec de chaque côté n'y est pas.
+     */
+    since_last: {
+      [k: string]:
+        | {
+            /**
+             * mon passage médian de la dernière semaine moins celui de la semaine d'avant (négatif : je vais plus vite)
+             */
+            gap_s: number;
+            /**
+             * le changement dépasse le hasard
+             */
+            sure: boolean;
+          }
+        | undefined;
+    };
     [k: string]: unknown | undefined;
   };
   /**

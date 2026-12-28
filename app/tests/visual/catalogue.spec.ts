@@ -63,7 +63,7 @@ test('icône i : le détail s’ouvre au survol et reste dans l’écran', async
     return element.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.bottom - 3)) || getComputedStyle(element).pointerEvents === 'none';
   });
   expect(onTop).toBe(true);
-  const scrollBox = page.locator('table').first().locator('xpath=..');
+  const scrollBox = header.locator('xpath=ancestor::table/..');
   expect(await scrollBox.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(true);
 });
 

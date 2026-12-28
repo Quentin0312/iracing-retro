@@ -115,6 +115,7 @@ En attendant, chaque besoin a un seul endroit :
 | Verdict d'iRacing tour par tour (incidents, sorties de piste : source de vérité du « tour propre ») | `iracing_laps.py` → `iracing_laps.json` ; à défaut, meilleur tour d'iRacing puis relevé du replay (`course_data/laps.py`, `laps_of`) |
 | Ma place au rythme (tour médian face à ma classe) et à l'arrivée, course par course | `pace.py` (`places`), servi dans La semaine |
 | Analyse de performance, bilan de la semaine | `perf/`, `semaine/` |
+| Retour sur un circuit : mes semaines au même endroit avec la même voiture (`combo`), réunies dans le même bilan, et ce que chaque virage a changé depuis la fois d'avant (jugé contre le hasard) | `semaine/visits.py` (`gather`), servi par la vue de La semaine (`week_view.py`) ; quelles semaines vont ensemble : `visits_by_combo` de `semaine/donnees.py` |
 | Vrais noms des virages (par circuit et tracé ; « Vn » quand un nom manque) | `corner_names.py` (`name_at`), données `data/corner_names.json` |
 | Moi face à un pilote de ma course environ 1 s plus rapide (choix de la référence, écart mètre par mètre, entrée et sortie de chaque virage, freinage et courbe de vitesse des deux) | `reference.py` → `reference_gap.json` |
 | Vitesse et début de freinage de n'importe quelle voiture à partir de ses positions ; instants recalés sur les images du replay (`frame_clock`) | `perf/driving.py` |
@@ -216,7 +217,7 @@ l'exemple à suivre, et le catalogue (`#/catalogue`) montre chaque composant.
 | Cadre, barre de navigation en haut, en-tête de page, groupe de cartes (qui se plie : `fold`), grille (`wideFirst` : plus de place à la carte du circuit sur un écran étroit) | `AppShell`, `PageHeader`, `Section`, `Grid`, `Stack` (`fill` : mêmes hauteurs que la carte d'à côté), `Inline` |
 | Bloc avec titre | `Card` (titre obligatoire, `info` pour l'icône i, `level={3}` dans une `Section`) |
 | Chiffre clé, écart de temps | `Stat`, `GapText`, `PositionChange` |
-| Graphique | `Chart`, le seul composant graphique en courbe (légende des signes posés sur les courbes : `signs`, sur la ligne de celle des tracés) ; `PositionChart` pour une place en course (P1 en haut), `PlaceGapChart` pour deux places par course |
+| Graphique | `Chart`, le seul composant graphique en courbe (légende des signes posés sur les courbes : `signs`, sur la ligne de celle des tracés ; courses regroupées par semaine : `groups` de son axe) ; `PositionChart` pour une place en course (P1 en haut), `PlaceGapChart` pour deux places par course |
 | Lecteur vidéo, le même partout : `VideoPlayer` (image, barre de lecture, commandes, bouton « Moments forts » qui n'éclaire que les passages lus, menu d'affichage), dans une fenêtre avec `VideoDialog`. Ce qui se pose sur l'image est un calque donné par la page (`layers` : `corner`, `side` ou `bottom`), avec sa case dans le menu et son choix retenu ; il suit la vidéo par `usePlayer` et `usePlayerTime`, jamais par un état de la page | `src/components/player/` ; exemples de calques : `src/pages/race/RacePlayer.tsx` (`RaceTower`, `TrackMap`, `MomentsLayer`), `WeekPage.tsx` (carte, passages) |
 | De la vue d'une course à ce que montre son lecteur (vidéo, tours, moments forts, mes moments, ma place) | `src/lib/racePlayer.ts` ; mise en place du calque Mes moments : `src/lib/player/momentsBand.ts` |
 | Forme d'un moment, carte du circuit (dans une carte, ou `overlay` sur la vidéo ; un virage sans `value` n'y est qu'un numéro), légende (seulement ce que la carte montre) | `MomentShape`, `TrackMap`, `Legend` |
@@ -227,7 +228,7 @@ l'exemple à suivre, et le catalogue (`#/catalogue`) montre chaque composant.
 | Tableau | `DataTable` |
 | Détail d'un libellé | `InfoTip` (icône i) |
 | Avancement, rien à montrer, serveur de l'appli qui ne répond plus | `ProgressBar`, `EmptyState`, `OfflineState` |
-| Bouton, liste, période ; filtre replié avec un détail en gris par choix (semaine de course : `seasonWeekOptions`), ou choix toujours fait, sans croix (`always`, la semaine de « La semaine ») | `Button`, `Select`, `SegmentedControl`, `PeriodSelect` ; `FilterMenu` |
+| Bouton, liste, période ; filtre replié avec un détail en gris par choix (semaine de course : `seasonWeekOptions`), ou choix toujours fait, sans croix (`always`, la semaine de « La semaine »), avec un choix de plus dans le même cadre (`beside`, « Mes 2 semaines ici ») | `Button`, `Select`, `SegmentedControl`, `PeriodSelect` ; `FilterMenu` |
 | Écriture d'un chrono, d'un écart, d'une date | `src/lib/format.ts` (`formatLapTime`, `formatGap`, `formatDate`…) |
 | Nom affiché d'un circuit, partout le nom court (« Oulton Park ») | `trackLabel` (`src/lib/format.ts`) |
 | Ciel d'une course (son icône, son nom) | `src/lib/sky.ts` |

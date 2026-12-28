@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultPeriod, filterByPeriod } from './period';
-import { linearAxis, nearest, position, timeAxis, splitSlowLaps } from './scales';
+import { linearAxis, nearest, placeGroups, position, positionInGroup, timeAxis, splitSlowLaps } from './scales';
 
 const DAY = 24 * 3600 * 1000;
 const end = new Date(2026, 11, 19, 12).getTime(); // samedi 19 décembre 2026, midi
@@ -70,6 +70,33 @@ describe('position et nearest', () => {
   it('trouve l’abscisse la plus proche', () => {
     expect(nearest([1, 4, 9], 5)).toBe(4);
     expect(nearest([], 5)).toBeNull();
+  });
+});
+
+describe('numéros en groupes', () => {
+  const wide = () => 100;
+  const edges = (groups: { label: string; count: number }[], width: number, labelWidth = wide) => placeGroups(groups, width, labelWidth).map((g) => [g.first, g.left, g.right]);
+
+  it('donne à chaque numéro une colonne de même largeur, et compte depuis le début de l’axe', () => {
+    expect(edges([{ label: 'a', count: 5 }, { label: 'b', count: 3 }], 800)).toEqual([[1, 0, 500], [6, 500, 800]]);
+  });
+
+  it('laisse à un groupe trop court la place de son libellé, les autres se partagent le reste', () => {
+    expect(edges([{ label: 'a', count: 1 }, { label: 'b', count: 9 }], 640)).toEqual([[1, 0, 100], [2, 100, 640]]);
+    // Un groupe qui tenait tout juste ne tient plus une fois la place rendue : il prend aussi celle de son libellé.
+    expect(edges([{ label: 'a', count: 1 }, { label: 'b', count: 2 }, { label: 'c', count: 9 }], 620)).toEqual([[1, 0, 100], [2, 100, 200], [4, 200, 620]]);
+  });
+
+  it('garde des colonnes égales quand tous les libellés ne tiennent pas', () => {
+    expect(edges([{ label: 'a', count: 1 }, { label: 'b', count: 3 }], 160)).toEqual([[1, 0, 40], [2, 40, 160]]);
+    expect(edges([], 160)).toEqual([]);
+  });
+
+  it('pose un numéro au milieu de sa colonne', () => {
+    const [first, second] = placeGroups([{ label: 'a', count: 5 }, { label: 'b', count: 3 }], 800, wide);
+    expect(first && positionInGroup(first, 1)).toBe(50);
+    expect(second && positionInGroup(second, 6)).toBe(550);
+    expect(second && positionInGroup(second, 8)).toBe(750);
   });
 });
 

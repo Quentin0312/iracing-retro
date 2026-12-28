@@ -1,12 +1,13 @@
 // Page « La semaine » : de ce que dit le bilan de la semaine (semaine.json, servi par /api/weeks) à ce
 // que la page montre. Aucune mise en forme de composant ici : des valeurs, des libellés et des listes.
 import type { ChartXRow } from '@/components/Chart';
-import { formatDateTime, formatPercent, formatTemperature, gapToneFrom, trackLabel } from '@/lib/format';
+import { formatDateTime, formatGap, formatPercent, formatTemperature, gapToneFrom, trackLabel } from '@/lib/format';
 import type { FilterOption } from '@/components';
 import type { WeekListDoc, WeekViewDoc } from '@/formats/generated';
 import type { SemaineDoc } from '@/formats/generated';
 import type { MarkTone, Tone } from '@/design/tones';
 import { SAME_GAP_S } from '@/lib/raceLaps';
+import type { AxisGroup } from '@/lib/scales';
 import { seasonWeekDate, seasonWeekLabel } from '@/lib/seasonWeek';
 import { SKIES } from '@/lib/sky';
 import type { VideoSegment } from '@/lib/player/playlist';
@@ -34,6 +35,42 @@ export const LEAD_OUT_S = 2;
  */
 export function cornerTone(gap: number | null | undefined, races: number): Tone {
   return gapToneFrom(gap, races > 1 ? SAME_PACE_S : SAME_GAP_S);
+}
+
+/** Mes semaines sur un circuit avec une voiture, de la plus ancienne à la plus récente, et ce que chaque virage a changé. */
+export type Visits = NonNullable<WeekViewDoc['visits']>;
+
+/** Ce qu'un virage a changé entre mes deux dernières semaines ici, ou `null` si le hasard suffit à l'expliquer (jugé par le serveur). */
+export function cornerChange(visits: Visits, corner: string): number | null {
+  const change = visits.since_last[corner];
+  return change?.sure ? change.gap_s : null;
+}
+
+/** Le même en toutes lettres, au survol : l'écart y est même quand il n'est pas écrit sur la carte. */
+export function cornerChangeText(visits: Visits, corner: string): string {
+  const change = visits.since_last[corner];
+  if (!change) return 'trop peu de passages à comparer';
+  return `${formatGap(change.gap_s)} par passage ${sinceLabel(visits)}${change.sure ? '' : ', peut-être le hasard'}`;
+}
+
+/** « Mes virages depuis le 22 septembre 2026 » : le titre dit ce que valent les écarts de la carte, ou qu'il n'y en a pas de net. */
+export function visitsMapTitle(visits: Visits): string {
+  const clear = Object.values(visits.since_last).some((change) => change?.sure);
+  return `Mes virages${clear ? '' : ', rien de net'} ${sinceLabel(visits)}`;
+}
+
+/** « depuis le 22 septembre 2026 » : la semaine d'avant, à laquelle la dernière est comparée. */
+function sinceLabel(visits: Visits): string {
+  const before = visits.weeks.at(-2)?.season_week;
+  return before ? `depuis le ${seasonWeekDate(before)}` : 'depuis la fois d’avant';
+}
+
+/** Les courses de chaque semaine, pour les séparer dans un graphique course par course. */
+export function visitGroups(visits: Visits, races: readonly WeekRace[]): AxisGroup[] {
+  return visits.weeks.map((week) => ({
+    label: week.season_week ? seasonWeekDate(week.season_week) : '',
+    count: races.filter((race) => week.races.includes(race.course)).length,
+  }));
 }
 
 /** Mes passages dans un virage, du meilleur au pire (les passages propres d'abord, comme dans le bilan). */
@@ -112,6 +149,12 @@ export function mapEvents(doc: SemaineDoc): WeekMapEvents {
       return m.map && m.part_of == null && !minor ? [{ mistake: { ...m, map: m.map }, placesLost: lost }] : [];
     }),
   };
+}
+
+/** Parmi mes dépassements, ceux de mes plus belles actions (le montage) : ceux de plusieurs semaines couvriraient la carte. */
+export function bestOvertakes(doc: SemaineDoc): WeekMapEvents['overtakes'] {
+  const best = new Set((doc.montage?.moments ?? []).map((moment) => moment.id));
+  return mapEvents(doc).overtakes.filter((overtake) => best.has(overtake.id));
 }
 
 /** Ce que dit une erreur de la carte (« Incident, +5,9 s, je perds 4 places, tour 5 »). */

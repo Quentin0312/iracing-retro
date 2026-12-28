@@ -10,7 +10,7 @@ import type { MarkTone, SeriesTone } from '@/design/tones';
 import { SERIES_TONES } from '@/design/tones';
 import { formatDate } from '@/lib/format';
 import { filterByPeriod, type Period } from '@/lib/period';
-import { linearAxis, nearest, position, timeAxis, type Axis } from '@/lib/scales';
+import { linearAxis, nearest, placeGroups, position, positionInGroup, timeAxis, type Axis, type AxisGroup } from '@/lib/scales';
 import { useElementWidth } from '@/lib/useElementWidth';
 import { iconShape, type IconName } from './Icon';
 import { InfoTip } from './InfoTip';
@@ -80,9 +80,13 @@ export interface ChartMark {
 export type ChartX =
   /** Axe du temps : `period` vient du PeriodSelect de la page, `end` est la date de fin (souvent aujourd'hui). */
   | { kind: 'time'; period: Period; end: number }
-  /** Axe numérique : `label` nomme l'unité (« Tour »), affichée sous l'axe et dans l'infobulle. */
-  /** `hideLabel` : le titre du graphique dit déjà ce que sont ces numéros ; le libellé reste lu par les lecteurs d'écran. */
-  | { kind: 'number'; label: string; integer?: boolean; hideLabel?: boolean };
+  /**
+   * Axe numérique : `label` nomme l'unité (« Tour »), affichée sous l'axe et dans l'infobulle.
+   * `hideLabel` : le titre du graphique dit déjà ce que sont ces numéros ; le libellé reste lu par les lecteurs d'écran.
+   * `groups` : les abscisses 1, 2, 3… vont par groupes qui se suivent (les courses de chaque semaine). Le nom du groupe
+   * est écrit au-dessus de sa part du tracé, ses numéros repartent de 1 et la courbe s'interrompt d'un groupe à l'autre.
+   */
+  | { kind: 'number'; label: string; integer?: boolean; hideLabel?: boolean; groups?: readonly AxisGroup[] };
 
 export interface ChartY {
   /** Unité de l'axe (« s », « min:s », « points ») : toujours affichée au-dessus de l'axe. */
@@ -148,9 +152,11 @@ export interface ChartProps {
   /**
    * Écrit la valeur sur chaque point (peu de points, valeurs à lire sans survoler) : au-dessus de la
    * courbe la plus haute, au-dessous de l'autre. Les graduations restent peu nombreuses. Tout est alors
-   * écrit : ni infobulle ni curseur au survol, qui feraient croire à un clic.
+   * écrit : ni infobulle ni curseur au survol, qui feraient croire à un clic. Trop de points pour la largeur, les
+   * valeurs se chevaucheraient : elles se lisent alors au survol, comme sur les autres graphiques.
    */
   showValues?: boolean;
+  /** Rangées de valeurs sous les graduations ; cachées quand elles se toucheraient. */
   xRows?: readonly ChartXRow[];
   /** Légende des signes posés sur les courbes (bandes, repères), sur la même ligne que celle des tracés. */
   signs?: ReactNode;
@@ -173,6 +179,12 @@ const OFF_SCALE_VALUE = 76; // place d'une valeur hors échelle à côté de son
 const ROW_LINE = 24; // hauteur d'une rangée de valeurs sous les graduations
 const ROW_ARROW = 46; // place des flèches au-dessus des valeurs
 const ROW_ICON = 20;
+const VALUE_COLUMN = 54; // largeur d'une valeur écrite sur son point : plus serrés, deux points mêlent les leurs
+const ROW_COLUMN = 44; // largeur d'une valeur sous les graduations, flèche du vent comprise
+const TICK_COLUMN = 24; // largeur d'un numéro
+const GROUP_ROW = 24; // hauteur du nom des groupes, au-dessus du tracé
+const GROUP_CHAR_WIDTH = 6.6; // moyenne en --font-size-sm
+const GROUP_LABEL_PAD = 8;
 
 /** Les morceaux de la courbe : ceux à l'échelle, et chaque liaison avec un point hors échelle. */
 function runs(points: readonly ChartPoint[]): ChartPoint[][] {
@@ -184,6 +196,17 @@ function runs(points: readonly ChartPoint[]): ChartPoint[][] {
     const apart = previous.offScale || point.offScale;
     if (last && !apart && !last.some((p) => p.offScale)) last.push(point);
     else pieces.push([previous, point]);
+  });
+  return pieces;
+}
+
+/** Les points de chaque groupe d'abscisses, à part : aucune courbe ne relie deux groupes. */
+function segments(points: readonly ChartPoint[], groupOf: (x: number) => object | undefined): ChartPoint[][] {
+  const pieces: ChartPoint[][] = [];
+  points.forEach((point, i) => {
+    const previous = points[i - 1];
+    if (previous && groupOf(previous.x) === groupOf(point.x)) pieces.at(-1)?.push(point);
+    else pieces.push([point]);
   });
   return pieces;
 }
@@ -254,8 +277,8 @@ export function Chart({
   height = 200,
   empty = 'Pas de données sur cette période.',
   marks = [],
-  showValues = false,
-  xRows = [],
+  showValues: valuesWanted = false,
+  xRows: everyRow = [],
   signs,
 }: ChartProps) {
   const titleId = useId();
@@ -280,10 +303,9 @@ export function Chart({
   const hasData = xValues.length > 0;
   // L'axe et le tableau couvrent aussi une abscisse sans point qui a une valeur dessous (une course sans chrono).
   const columns = useMemo(
-    () => [...new Set([...xValues, ...xRows.flatMap((row) => row.values.map((v) => v.x))])].sort((a, b) => a - b),
-    [xValues, xRows],
+    () => [...new Set([...xValues, ...everyRow.flatMap((row) => row.values.map((v) => v.x))])].sort((a, b) => a - b),
+    [xValues, everyRow],
   );
-  const hoverable = hasData && !showValues;
 
   const yAxis: Axis = useMemo(
     () =>
@@ -294,43 +316,13 @@ export function Chart({
       }),
     [visible, references, y],
   );
-
-  // Points hors échelle : une rangée par série au-dessus du tracé, pour que deux séries ne se cachent pas.
-  const offScaleRows = visible.filter((item) => item.points.some((p) => p.offScale)).map((item) => item.id);
-  const offScaleRowOf = (mark: ChartMark) =>
-    visible.find((item) => item.points.some((p) => p.offScale && p.x === mark.x && p.y === mark.y))?.id;
-  // Hauteur des repères au-dessus de leur point : leur pile, puis les lignes de leur texte.
-  const markRoom = (mark: ChartMark) => {
-    const here = marks.filter((o) => o.x === mark.x && o.y === mark.y);
-    const lines = Math.max(0, ...here.map((o) => Number(Boolean(o.label)) + Number(Boolean(o.detail))));
-    return BAND_OFFSET + 8 + here.filter((o) => o.place === 'above').length * MARK_STEP + (lines > 0 ? 11 + lines * LABEL_LINE : 0);
-  };
-  const offScaleTop = MARGIN.top + Math.max(0, ...marks.filter((m) => offScaleRowOf(m) !== undefined).map(markRoom));
-  const top =
-    offScaleTop +
-    offScaleRows.length * OFF_SCALE_ROW +
-    (showValues ? VALUE_ROOM : 0) +
-    // Seul ce qui dépasse du tracé demande de la place : un point plus bas en a déjà au-dessus de lui.
-    Math.max(0, ...marks.filter((m) => offScaleRowOf(m) === undefined).map((m) => markRoom(m) - position(m.y, yAxis.domain, [height, 0])));
   const marginLeft = Math.ceil(Math.max(...yAxis.ticks.map((tick) => tick.label.length), 2) * Y_TICK_CHAR_WIDTH) + 12;
   const plotWidth = Math.max(0, width - marginLeft - MARGIN.right);
-  const plotBottom = top + height;
-  // Une bande sous un point du bas du tracé descend sous lui : l'axe s'écarte, elle ne touche pas les graduations.
-  const lowestBand = Math.max(
-    0,
-    ...visible.flatMap((item) =>
-      item.bands.flatMap((band) => {
-        const point = band.below ? item.points.find((p) => p.x === band.x && !p.offScale) : undefined;
-        return point ? [position(point.y, yAxis.domain, [plotBottom, top]) + bandOffset(item.tone) + BAND_CLEARANCE] : [];
-      }),
-    ),
-  );
-  const bottom = Math.max(
-    plotBottom + (marks.some((m) => m.place === 'below') ? MARK_STEP : 0) + (showValues ? VALUE_ROOM : 0),
-    lowestBand,
-  );
   const xRange = [marginLeft, marginLeft + plotWidth] as const;
-  const yRange = [plotBottom, top] as const; // le plus petit en bas, toujours
+
+  const groupLabelWidth = (label: string) => label.length * GROUP_CHAR_WIDTH + 2 * GROUP_LABEL_PAD;
+  const groups = x.kind === 'number' && x.groups ? placeGroups(x.groups, plotWidth, groupLabelWidth) : [];
+  const groupOf = (value: number) => groups.find((group) => value < group.first + group.count);
 
   const xAxis: Axis = useMemo(() => {
     const maxTicks = Math.max(2, Math.floor(plotWidth / 64));
@@ -348,22 +340,73 @@ export function Chart({
     }
     return { domain: [first - pad, last + pad], ticks };
   }, [x, xValues, columns, plotWidth]);
+  const xTicks =
+    groups.length === 0
+      ? xAxis.ticks
+      : groups.flatMap((group) => {
+          const every = Math.max(1, Math.ceil(TICK_COLUMN / ((group.right - group.left) / group.count)));
+          return Array.from({ length: Math.ceil(group.count / every) }, (_, i) => ({ value: group.first + i * every, label: String(1 + i * every) }));
+        });
+  const px = (value: number) => {
+    const group = groupOf(value);
+    return group ? marginLeft + positionInGroup(group, value) : position(value, xAxis.domain, xRange);
+  };
+  // Place entre deux points voisins : sans elle, ni valeurs écrites ni rangées sous les graduations.
+  const spacing = width > 0 ? Math.min(...columns.slice(1).map((value, i) => px(value) - px(columns[i] ?? value))) : Infinity;
+  const showValues = valuesWanted && spacing >= VALUE_COLUMN;
+  const xRows = spacing >= ROW_COLUMN ? everyRow : [];
+  const hoverable = hasData && !showValues;
 
-  const px = (value: number) => position(value, xAxis.domain, xRange);
+  // Points hors échelle : une rangée par série au-dessus du tracé, pour que deux séries ne se cachent pas.
+  const offScaleRows = visible.filter((item) => item.points.some((p) => p.offScale)).map((item) => item.id);
+  const offScaleRowOf = (mark: ChartMark) =>
+    visible.find((item) => item.points.some((p) => p.offScale && p.x === mark.x && p.y === mark.y))?.id;
+  // Hauteur des repères au-dessus de leur point : leur pile, puis les lignes de leur texte.
+  const markRoom = (mark: ChartMark) => {
+    const here = marks.filter((o) => o.x === mark.x && o.y === mark.y);
+    const lines = Math.max(0, ...here.map((o) => Number(Boolean(o.label)) + Number(Boolean(o.detail))));
+    return BAND_OFFSET + 8 + here.filter((o) => o.place === 'above').length * MARK_STEP + (lines > 0 ? 11 + lines * LABEL_LINE : 0);
+  };
+  const offScaleTop = MARGIN.top + (groups.length > 0 ? GROUP_ROW : 0) + Math.max(0, ...marks.filter((m) => offScaleRowOf(m) !== undefined).map(markRoom));
+  const top =
+    offScaleTop +
+    offScaleRows.length * OFF_SCALE_ROW +
+    (showValues ? VALUE_ROOM : 0) +
+    // Seul ce qui dépasse du tracé demande de la place : un point plus bas en a déjà au-dessus de lui.
+    Math.max(0, ...marks.filter((m) => offScaleRowOf(m) === undefined).map((m) => markRoom(m) - position(m.y, yAxis.domain, [height, 0])));
+  const plotBottom = top + height;
+  // Une bande sous un point du bas du tracé descend sous lui : l'axe s'écarte, elle ne touche pas les graduations.
+  const lowestBand = Math.max(
+    0,
+    ...visible.flatMap((item) =>
+      item.bands.flatMap((band) => {
+        const point = band.below ? item.points.find((p) => p.x === band.x && !p.offScale) : undefined;
+        return point ? [position(point.y, yAxis.domain, [plotBottom, top]) + bandOffset(item.tone) + BAND_CLEARANCE] : [];
+      }),
+    ),
+  );
+  const bottom = Math.max(
+    plotBottom + (marks.some((m) => m.place === 'below') ? MARK_STEP : 0) + (showValues ? VALUE_ROOM : 0),
+    lowestBand,
+  );
+  const yRange = [plotBottom, top] as const; // le plus petit en bas, toujours
   const py = (value: number) => position(value, yAxis.domain, yRange);
   const offScaleY = (id: string) => offScaleTop + (offScaleRows.indexOf(id) + 0.5) * OFF_SCALE_ROW;
   const pointY = (id: string, p: ChartPoint) => (p.offScale ? offScaleY(id) : py(p.y));
   const plotTop = offScaleRows.length > 0 ? offScaleTop : top;
 
-  const formatX = (value: number) =>
-    x.kind === 'time' ? formatDate(value, 'day-month-year') : `${x.label} ${value}`;
+  const formatX = (value: number) => {
+    if (x.kind === 'time') return formatDate(value, 'day-month-year');
+    const group = groupOf(value);
+    return group ? `${x.label} ${value - group.first + 1}, ${group.label}` : `${x.label} ${value}`;
+  };
   const formatY = (value: number) => y.formatValue?.(value) ?? `${y.format(value)}\u00a0${y.unit}`;
 
   const onPointerMove = (event: PointerEvent<SVGRectElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect();
-    const ratio = bounds.width > 0 ? (event.clientX - bounds.left) / bounds.width : 0;
-    const target = xAxis.domain[0] + ratio * (xAxis.domain[1] - xAxis.domain[0]);
-    setActiveX(nearest(xValues, target));
+    const target = marginLeft + event.clientX - bounds.left;
+    const closest = nearest(xValues.map(px), target);
+    setActiveX(xValues.find((value) => px(value) === closest) ?? null);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -449,7 +492,7 @@ export function Chart({
           </g>
         ))}
         {/* La courbe s'interrompt autour d'un point hors échelle : un trait estompé y mène, sa pente ne veut rien dire. */}
-        {runs(item.points).map((run) => (
+        {segments(item.points, groupOf).flatMap(runs).map((run) => (
           <polyline
             key={run[0]?.x}
             className={run.some((p) => p.offScale) ? styles.lineOffScale : styles.line}
@@ -615,7 +658,19 @@ export function Chart({
                 )}
               </g>
             ))}
-            {xAxis.ticks.map((tick) => (
+            {hasData &&
+              groups.map((group, i) => (
+                <g key={group.first}>
+                  {i > 0 && <line className={styles.groupEdge} x1={marginLeft + group.left} x2={marginLeft + group.left} y1={0} y2={svgHeight} />}
+                  {/* Trop peu de place pour le nom de chaque groupe : il se lit au survol d'un point. */}
+                  {group.right - group.left >= groupLabelWidth(group.label) && (
+                    <text className={styles.groupLabel} x={marginLeft + group.left + GROUP_LABEL_PAD} y={14}>
+                      {group.label}
+                    </text>
+                  )}
+                </g>
+              ))}
+            {xTicks.map((tick) => (
               <g key={tick.value}>
                 {hasData && <line className={styles.grid} x1={px(tick.value)} x2={px(tick.value)} y1={plotTop} y2={bottom} />}
                 <text className={styles.xTick} x={px(tick.value)} y={bottom + 17} textAnchor="middle">
@@ -727,40 +782,43 @@ export function Chart({
         )}
       </div>
       {pointMeaning && hasData && <p className={styles.caption}>{pointMeaning}</p>}
-      {/* Les mêmes valeurs en tableau, pour les lecteurs d'écran : l'infobulle n'est jamais le seul accès. */}
+      {/* Les mêmes valeurs en tableau, pour les lecteurs d'écran : l'infobulle n'est jamais le seul accès.
+          Dans un bloc : seul, un tableau garde sa hauteur et allonge la page. */}
       {hasData && (
-        <table className={styles.srOnly}>
-          <caption>{title}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{x.kind === 'time' ? 'Date' : x.label}</th>
-              {visible.map((item) => (
-                <th key={item.id} scope="col">
-                  {item.name}
-                </th>
-              ))}
-              {xRows.map((row) => (
-                <th key={row.name} scope="col">
-                  {row.unit ? `${row.name} (${row.unit})` : row.name}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {columns.map((value) => (
-              <tr key={value}>
-                <th scope="row">{formatX(value)}</th>
-                {visible.map((item) => {
-                  const point = item.points.find((p) => p.x === value);
-                  return <td key={item.id}>{point ? [formatY(point.y), point.offScale && 'hors échelle', point.note].filter(Boolean).join(', ') : ''}</td>;
-                })}
-                {xRows.map((row) => (
-                  <td key={row.name}>{row.values.find((v) => v.x === value)?.text}</td>
+        <div className={styles.srOnly}>
+          <table>
+            <caption>{title}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{x.kind === 'time' ? 'Date' : x.label}</th>
+                {visible.map((item) => (
+                  <th key={item.id} scope="col">
+                    {item.name}
+                  </th>
+                ))}
+                {everyRow.map((row) => (
+                  <th key={row.name} scope="col">
+                    {row.unit ? `${row.name} (${row.unit})` : row.name}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {columns.map((value) => (
+                <tr key={value}>
+                  <th scope="row">{formatX(value)}</th>
+                  {visible.map((item) => {
+                    const point = item.points.find((p) => p.x === value);
+                    return <td key={item.id}>{point ? [formatY(point.y), point.offScale && 'hors échelle', point.note].filter(Boolean).join(', ') : ''}</td>;
+                  })}
+                  {everyRow.map((row) => (
+                    <td key={row.name}>{row.values.find((v) => v.x === value)?.text}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {hasData && marks.length > 0 && (
         <ul className={styles.srOnly}>

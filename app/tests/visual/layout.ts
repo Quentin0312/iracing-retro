@@ -155,7 +155,7 @@ export async function layoutProblems(page: Page): Promise<string[]> {
     // Un tableau plus large que son cadre est coupé à droite, même s'il se fait défiler : rien ne le dit à l'œil.
     for (const table of document.querySelectorAll('table')) {
       const frame = table.parentElement;
-      if (frame && !hidden(table) && frame.scrollWidth > frame.clientWidth + 1) {
+      if (frame && !hidden(table) && !table.closest('[class*="srOnly"]') && frame.scrollWidth > frame.clientWidth + 1) {
         problems.push(`tableau coupé à droite (${frame.scrollWidth} px pour ${frame.clientWidth} px) : ${describe(table)}`);
       }
     }
