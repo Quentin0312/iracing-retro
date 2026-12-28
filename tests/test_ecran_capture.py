@@ -30,6 +30,8 @@ def test_choix_de_l_ecran_virtuel():
     assert ec.choisir_ecran([PRINCIPAL, Ecran(1280, 0, 1280, 1024, False)]) is None  # pas 16/9
     grand = Ecran(3200, 0, 2560, 1440, False)
     assert ec.choisir_ecran([PRINCIPAL, VIRTUEL, grand]) == grand
+    seul = Ecran(0, 0, 1920, 1080, True, virtuel=True)                            # les vrais écrans sont débranchés
+    assert ec.choisir_ecran([seul]) == seul
 
 
 def test_modification_ini_garde_le_reste():

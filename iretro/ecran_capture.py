@@ -89,9 +89,9 @@ class Ecran:
 
 # ---------- fonctions pures (testées sans Windows) ----------
 def choisir_ecran(ecrans: list[Ecran]) -> Ecran | None:
-    """L'écran où envoyer iRacing : un écran secondaire en 16/9, le virtuel d'abord, sinon le plus grand.
-    None s'il n'y en a pas (on ne change alors rien)."""
-    candidats = [e for e in ecrans if not e.principal and e.est_16_9]
+    """L'écran où envoyer iRacing : le virtuel, principal si les vrais sont éteints ou débranchés, sinon le plus grand
+    des écrans secondaires en 16/9. None s'il n'y en a pas (on ne change alors rien)."""
+    candidats = [e for e in ecrans if (e.virtuel or not e.principal) and e.est_16_9]
     return max(candidats, key=lambda e: (e.virtuel, e.largeur * e.hauteur), default=None)
 
 

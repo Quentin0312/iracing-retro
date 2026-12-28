@@ -131,6 +131,19 @@ def find_iracing_ui():
     return None
 
 
+def start_app(ecran=None, say=print) -> bool:
+    """Démarre l'application iRacing. False si elle n'est pas installée."""
+    from .fenetres_ui import placer_appli
+    exe = find_iracing_ui()
+    if not exe:
+        say("Application iRacing introuvable.")
+        return False
+    placer_appli(ecran, say=say)    # elle s'ouvre directement sur l'écran virtuel
+    say("Démarrage de l'application iRacing…")
+    subprocess.Popen(["explorer.exe", str(exe)], creationflags=NO_WINDOW)  # lancée comme l'utilisateur normal
+    return True
+
+
 def press_launch(replay_file, timeout=60.0, say=print, ecran=None, before_launch=None):
     """Active Launch sur la ligne de `replay_file` dans l'application iRacing, en la démarrant
     et en ouvrant sa page Replays si besoin. True si Launch a été activé.
@@ -143,15 +156,10 @@ def press_launch(replay_file, timeout=60.0, say=print, ecran=None, before_launch
     except (OSError, ImportError) as e:
         say(f"UI Automation indisponible ({e}). Installer comtypes : pip install -r requirements.txt")
         return False
-    if not process_running(UI_EXE):
-        exe = find_iracing_ui()
-        if not exe:
-            say("Application iRacing introuvable.")
+    started = not process_running(UI_EXE)
+    if started:
+        if not start_app(ecran, say):
             return False
-        from .fenetres_ui import placer_appli
-        placer_appli(ecran, say=say)    # elle s'ouvre directement sur l'écran virtuel
-        say("Démarrage de l'application iRacing…")
-        subprocess.Popen(["explorer.exe", str(exe)], creationflags=NO_WINDOW)  # lancée comme l'utilisateur normal
         timeout = max(timeout, COLD_START_S)
 
     t0 = shown_at = time.time()
@@ -166,6 +174,9 @@ def press_launch(replay_file, timeout=60.0, say=print, ecran=None, before_launch
         if time.time() - shown_at > SHOW_S:   # couverte, ou écran éteint, elle ne dessine plus sa page
             montrer()
             shown_at = time.time()
+            if state == "fenêtre" and not started:   # elle tourne sans fenêtre : démarrée de nouveau, elle en montre une
+                started = start_app(ecran, say)
+                timeout += COLD_START_S if started else 0
         nodes = app.read()
         if nodes is None:
             time.sleep(POLL_S)

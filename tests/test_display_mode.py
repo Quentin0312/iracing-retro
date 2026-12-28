@@ -534,6 +534,13 @@ def test_replay_ouvert_a_l_ecran_et_openxr_deja_rendu(pc, replay, page, search):
     assert app.launches == ["monitor"] and app.mode == "openxr" and dm.read_note() is None
 
 
+def test_application_ouverte_sans_fenetre_demarree_de_nouveau(pc, replay, monkeypatch):
+    app, starts = ReplayPage(pc, mode="openxr"), []
+    read, app.read = app.read, lambda: read() if starts else None
+    monkeypatch.setattr("iretro.launch_replay.start_app", lambda ecran, say: starts.append(ecran) or True)
+    assert replay(app) == "connexion" and starts == [None] and app.launches == ["monitor"]
+
+
 def test_page_cachee_remontree_pour_ouvrir_le_replay(pc, replay):
     app = ReplayPage(pc, mode="openxr")
     app.asleep = True
