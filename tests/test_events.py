@@ -738,6 +738,16 @@ def test_marqueur_du_replay_a_mon_stand_n_est_pas_un_incident(monkeypatch):
     assert not struck(5.0, [], markers=markers)
 
 
+def test_la_fin_du_replay_n_est_pas_un_incident():
+    """Au bout du replay, la recherche d'iRacing se pose sur la dernière image, la caméra encore sur la voiture de
+    l'incident d'avant : un marqueur de trop par course (5 sur 5), un faux incident à moi si j'avais eu le dernier."""
+    header, rows = simulate.generate(simulate.clean_scenario())
+    rows = rows[:len(rows) // 2]                 # je quitte la course en pleine piste
+    me = header["player"]["car_idx"]
+    trace = tr.from_rows(header, rows, [(200.0, me), (rows[-1]["SessionTime"] + 0.1, me)])
+    assert [e["peak_s"] for e in events.document(trace)["events"] if e["kind"] == "incident"] == [200.0]
+
+
 def test_deux_hausses_du_meme_accrochage_un_seul_incident():
     (e,) = struck(0.03, [(420.4, 4), (421.9, 8)], jolt_s=420.0)
     assert e["peak_s"] == 420.0 and e["details"]["incident_points"] == 8

@@ -36,7 +36,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
 
 # Variables de télémétrie sans lesquelles une trace n'a pas de sens : leur
 # absence est signalée (diagnostic), le reste est facultatif.
-ESSENTIAL_VARS = ("SessionTime", "CarIdxLapDistPct")
+ESSENTIAL_VARS = ("SessionTime", "SessionState", "CarIdxLapDistPct")
 
 
 # ---------------------------------------------------------------- accès tolérant
