@@ -43,24 +43,31 @@ class TrackState:
         if self.changed:   # la pluie tombée à mi-course, le temps médian est celui du sec ici, du mouillé là : le meilleur, non
             self.t, self.pace = _field_pace(cars, min)
 
-    def _at(self, time_s: float) -> float:
-        """Le rythme du peloton à cet instant ; inconnu, celui de l'instant connu le plus proche."""
+    def pace_at(self, time_s: float) -> float:
+        """Le rythme du peloton à cet instant (inconnu, celui de l'instant connu le plus proche) : 1,10 quand la même route
+        demande 10 % de temps en plus ; 1 tant que la piste ne change pas."""
+        if not self.changed:
+            return 1.0
         i = bisect.bisect_left(self.t, time_s)
         near = min((j for j in (i - 1, i) if 0 <= j < len(self.t)), key=lambda j: abs(self.t[j] - time_s))
         return self.pace[near]
 
     def scale(self, time_s: float, other_s: float) -> float:
-        """Ce que vaut à l'instant `time_s` un temps fait à l'instant `other_s` : 1 tant que la piste ne change pas."""
-        return self._at(time_s) / self._at(other_s) if self.changed else 1.0
+        """Ce que vaut à l'instant `time_s` un temps fait à l'instant `other_s`."""
+        return self.pace_at(time_s) / self.pace_at(other_s)
 
     def alike(self, time_s: float, other_s: float) -> bool:
         """La piste était-elle dans le même état à ces deux instants ?"""
-        return abs(self.scale(time_s, other_s) - 1) <= self.track_change
+        return self.same(self.pace_at(time_s), self.pace_at(other_s))
+
+    def same(self, pace: float, other_pace: float) -> bool:
+        """Ces deux rythmes du peloton (`pace_at`) sont-ils ceux d'une piste dans le même état ?"""
+        return abs(pace / other_pace - 1) <= self.track_change
 
     def main_periods(self, times_s: Iterable[float], start_s: float, end_s: float) -> list[tuple[float, float]] | None:
         """Entre `start_s` et `end_s`, les périodes où la piste est dans l'état où tombent le plus de ces instants ; None
         tant qu'elle ne change pas. Mesuré sur un tour entier, le rythme n'en sort pas pour de bon en BRIEF_S."""
-        paces = sorted(self._at(t) for t in times_s) if self.changed else []
+        paces = sorted(self.pace_at(t) for t in times_s) if self.changed else []
         if not paces:
             return None
         less, more = 1 - self.track_change, 1 + self.track_change

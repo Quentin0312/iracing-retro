@@ -845,7 +845,7 @@ def _missed(passages, found=(), stops=(), other=None):
     dist = {0: [x / 100 for x in t], 1: [None if other is None else x / 100 + other for x in t]}
     trace = tr.Trace(t=t, player=0, cars=[0, 1], state=[], surface={}, pit={}, dist=dist)
     trace.on_track = lambda c, k: True
-    race = SimpleNamespace(standing=SimpleNamespace(position=lambda *_: 3), ref_lap_s=100.0, track=None)
+    race = SimpleNamespace(standing=SimpleNamespace(position=lambda *_: 3), ref_lap_s=100.0)
     analyse = {"passages": [{"virage": "V5", "tour": 2, "propre": True, "debut_s": a, "fin_s": a + 21.4 + cost,
                              "temps_s": 21.4 + cost} for a, cost in [*passages, *[(x, 0.0) for x in (0, 10, 260, 270)]]]}
     return [e.start_s for e in detect_missed_corners(trace, race, events.Settings(), list(found), analyse, list(stops))]
@@ -856,7 +856,7 @@ def test_freiner_pour_mon_arret_n_est_pas_une_defense():
     from types import SimpleNamespace
     from iretro.events.battles import detect_contested
     t = [k / 4 for k in range(1200)]
-    race = SimpleNamespace(standing=SimpleNamespace(position=lambda *_: 3), track=None)
+    race = SimpleNamespace(standing=SimpleNamespace(position=lambda *_: 3))
     analyse = {"passages": [{"virage": "V5", "tour": 2, "propre": True, "debut_s": a, "fin_s": a + x, "temps_s": x}
                             for a, x in ((100, 10.0), (200, 9.7), (250, 9.7))]}
     gaps = SimpleNamespace(closest_cars=lambda a, b: ((None, None), (0.3, 1)))

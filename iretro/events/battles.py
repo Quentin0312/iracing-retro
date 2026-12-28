@@ -97,7 +97,7 @@ def detect_contested(trace: Trace, race: Race, s: Settings, events: list[Event],
         e.type == "avoidance" and e.my_reaction != reaction.NONE)]
     explained += pit_times(trace, me, s.pit_margin_s)   # je freine pour mon arrêt, ou j'en repars
     out = []
-    usual = usual_corner_times(analyse, race.track)
+    usual = usual_corner_times(analyse, trace.track)
     for m in contested_moments(analyse, usual, gaps, s.contested_gap_s, s.contested_loss_s, explained):
         attack = m["close_car"] == "ahead"
         a, b = m["start_s"], m["end_s"]

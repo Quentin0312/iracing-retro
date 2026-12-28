@@ -21,7 +21,6 @@ import statistics
 from dataclasses import dataclass
 
 from ..trace import Trace
-from ..track_state import TrackState
 
 NONE, REACTION, CONTACT = "none", "reaction", "contact"
 TELEMETRY_BINS = 400     # pas de comparaison de la télémétrie le long du tour (~10 m sur 4 km)
@@ -62,8 +61,8 @@ def _span_s(trace: Trace, car: int, d0: float, d1: float) -> float | None:
     return None if a is None or b is None or b <= a else b - a
 
 
-def other_laps(trace: Trace, car: int, d0: float, d1: float, excluded: list[tuple[float, float]], end_s: float,
-               track: TrackState | None = None) -> list[tuple[float, float]]:
+def other_laps(trace: Trace, car: int, d0: float, d1: float, excluded: list[tuple[float, float]],
+               end_s: float) -> list[tuple[float, float]]:
     """Le même bout de piste [d0, d1] dans mes autres tours : hors premier tour, stand, mes propres
     incidents (`excluded`, en temps) et après l'arrivée. Distances décalées d'un nombre entier de tours. Quand la
     piste change, ceux où elle était dans le même état, s'il y en a au moins deux."""
@@ -83,14 +82,14 @@ def other_laps(trace: Trace, car: int, d0: float, d1: float, excluded: list[tupl
             continue
         out.append((a, b))
     here = trace.time_at_dist(car, d0)
-    if track is None or here is None:
+    if here is None:
         return out
-    alike = [(a, b) for a, b in out if track.alike(here, trace.time_at_dist(car, a))]
+    alike = [(a, b) for a, b in out if trace.track.alike(here, trace.time_at_dist(car, a))]
     return alike if len(alike) >= 2 else out
 
 
 def replay_reaction(trace: Trace, car: int, onset_s: float, until_s: float, excluded: list[tuple[float, float]],
-                    end_s: float, speed_drop: float, onset_ratio: float, track: TrackState | None = None) -> dict:
+                    end_s: float, speed_drop: float, onset_ratio: float) -> dict:
     """Mesures du replay sur le bout de piste que je parcours entre onset_s et until_s."""
     k0, k1 = trace.index_at(onset_s), trace.index_at(until_s)
     d0, d1 = trace.dist[car][k0], trace.dist[car][k1]
@@ -98,13 +97,13 @@ def replay_reaction(trace: Trace, car: int, onset_s: float, until_s: float, excl
         return {}
     here = _span_s(trace, car, d0, d1)
     mine = _ratio_min(trace, car, d0, d1)
-    laps = other_laps(trace, car, d0, d1, excluded, end_s, track)
+    laps = other_laps(trace, car, d0, d1, excluded, end_s)
 
     def scale(a: float) -> float:   # la piste a pu changer depuis ce tour-là : son temps, ramené à cet instant
-        return track.scale(trace.t[k0], trace.time_at_dist(car, a)) if track else 1.0
+        return trace.track.scale(trace.t[k0], trace.time_at_dist(car, a))
 
     spans = [x * scale(a) for a, b in laps if (x := _span_s(trace, car, a, b)) is not None]
-    usual = [x / scale(a) for a, b in laps if (x := _ratio_min(trace, car, a, b)) is not None]
+    usual = [x for a, b in laps if (x := _ratio_min(trace, car, a, b)) is not None]
     out = {"my_min_speed_pct": None if mine is None else round(mine * 100),
            "usual_min_speed_pct": round(statistics.median(usual) * 100) if usual else None,
            "compared_laps": len(spans)}
@@ -181,11 +180,11 @@ def telemetry_reaction(channels: dict | None, onset_s: float, until_s: float,
 
 
 def measure(trace: Trace, car: int, onset_s: float, until_s: float, excluded: list[tuple[float, float]],
-            end_s: float, settings, channels: dict | None = None, track: TrackState | None = None) -> Reaction:
+            end_s: float, settings, channels: dict | None = None) -> Reaction:
     """Ma réaction (`car` : ma voiture) à un incident qui commence à onset_s, mesurée jusqu'à
     until_s (le temps de passer l'endroit). `settings` : les seuils de `settings.Settings`."""
     s = settings
-    rep = replay_reaction(trace, car, onset_s, until_s, excluded, end_s, s.reaction_speed_drop, s.onset_ratio, track)
+    rep = replay_reaction(trace, car, onset_s, until_s, excluded, end_s, s.reaction_speed_drop, s.onset_ratio)
     measured = bool(rep)
     cost = rep.get("cost_s")
     reacted = (cost is not None and cost >= s.reaction_cost_s) or bool(rep.get("slower"))
@@ -195,9 +194,9 @@ def measure(trace: Trace, car: int, onset_s: float, until_s: float, excluded: li
     d0, d1 = trace.dist[car][k0], trace.dist[car][k1]
     if channels and d0 is not None and d1 is not None and d1 > d0:
         spans = [(trace.time_at_dist(car, a), trace.time_at_dist(car, b))
-                 for a, b in other_laps(trace, car, d0, d1, excluded, end_s, track)]
+                 for a, b in other_laps(trace, car, d0, d1, excluded, end_s)]
         # un geste ne se ramène pas d'une piste à l'autre, comme un temps : seuls comptent les tours sur la même
-        spans = [(a, b) for a, b in spans if a is not None and b is not None and (track is None or track.alike(onset_s, a))]
+        spans = [(a, b) for a, b in spans if a is not None and b is not None and trace.track.alike(onset_s, a)]
         tel = telemetry_reaction(channels, onset_s, until_s, spans, s.reaction_steer_deg, s.reaction_brake, s.reaction_telemetry_laps)
         if tel:
             measured = True
