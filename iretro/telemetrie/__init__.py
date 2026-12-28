@@ -128,7 +128,7 @@ def _voiture(s: Signals, telem: dict, racine: Path | None) -> dict:
 def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: dict,
              manifeste: dict | None = None, racine: Path | None = None, periodes: list[dict] | None = None) -> dict:
     """Le document pilotage.json à partir de la télémétrie, des tours et des virages. `periodes` : quand la piste change en
-    pleine course, celles que compare l'analyse de performance (`periodes_comparees`) ; mes habitudes n'en sortent pas."""
+    pleine course, celles que compare l'analyse de performance (`periodes_comparees`) ; mes habitudes et mon adhérence n'en sortent pas."""
     ch = telem["channels"]
     longueur = (telem.get("track") or {}).get("length_m") \
         or ((manifeste or {}).get("circuit") or {}).get("longueur_m")
@@ -139,11 +139,11 @@ def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: 
         sources = video_sources(manifeste)
         for p in ps:
             p["videos"] = _videos(p["start_s"], p["end_s"], sources) if p.get("time_s") else []
-    adherence = grip.budget(ch, longueur, [t for t in tours if t.get("debut_s") is not None and t.get("fin_s") is not None], ps)
+    compares = [p for p in ps if se_compare(periodes, p["start_s"], p["end_s"])]
+    adherence = grip.budget(ch, longueur, [t for t in tours if t.get("debut_s") is not None and t.get("fin_s") is not None], compares)
     s = Signals(ch, (telem.get("vehicle") or {}).get("front_weight"))
     voiture = _voiture(s, telem, racine)
     par_tour = {t["n"]: t for t in tours}
-    compares = [p for p in ps if se_compare(periodes, p["start_s"], p["end_s"])]
     resume = []
     for vir in virages:
         propres = [p for p in compares if p["corner"] == vir["id"] and p.get("clean") and p.get("time_s")]

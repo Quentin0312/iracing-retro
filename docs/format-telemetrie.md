@@ -141,7 +141,7 @@ Lu et écrit par `iretro.formats.DRIVING`.
 
 ### `corners` : mon meilleur passage contre mon pire
 
-Quand la piste change en pleine course (pluie, piste qui sèche), n'y comptent que les passages des périodes comparées d'`analyse.json` ([format-analyse.md](format-analyse.md#conventions)). `passes` les garde tous.
+Quand la piste change en pleine course (pluie, piste qui sèche), n'y comptent que les passages des périodes comparées d'`analyse.json` ([format-analyse.md](format-analyse.md#conventions)). `passes` les garde tous ; seuls ceux-là ont leur `grip`.
 
 ```json
 {"corner": "V3", "name": "V3", "clean_passes": 7, "best": "V3-T6", "worst": "V3-T4",
