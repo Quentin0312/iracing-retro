@@ -32,7 +32,7 @@ def modeles(tmp_path_factory):
 
 @pytest.fixture
 def course(tmp_path, modeles, monkeypatch):
-    monkeypatch.setattr(co, "_nvenc_hevc", lambda f: False)
+    monkeypatch.setattr(co, "nvenc_available", lambda ffmpeg, codec: False)
     shutil.copy(modeles / "src.mp4", tmp_path / "course_entiere.mp4")      # date de copie : maintenant
     ecrire(tmp_path, {"fichier": "courses/c/course_entiere.mp4"})
     return tmp_path

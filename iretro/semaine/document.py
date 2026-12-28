@@ -9,8 +9,8 @@ from __future__ import annotations
 import time
 
 from ..formats import SEMAINE
-from ..perf.analyse import version_outil
 from ..perf.progression import progression as progression_courses
+from ..version import code_version
 from .donnees import CourseSemaine
 from .evenements import mes_erreurs, zones_de_depassement
 from .evolution import evolution
@@ -46,7 +46,7 @@ def bilan(cle: str, courses: list[CourseSemaine], reference: dict | None = None,
     circuit, voiture, serie = der.get("circuit") or {}, der.get("voiture") or {}, der.get("serie") or {}
     return {
         "format": FORMAT, "version": VERSION, "cle": cle,
-        "calcul": {"le": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "outil": version_outil(),
+        "calcul": {"le": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "outil": code_version(),
                    "courses": [{"id": c.id, "date": c.date, "analyse": c.analyse is not None, "virages": c.id in ok}
                                for c in courses]},
         "semaine": {"saison_id": serie.get("saison_id"), "semaine": serie.get("semaine"), "serie_id": serie.get("id"),
