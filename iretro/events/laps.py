@@ -43,7 +43,7 @@ def my_laps(trace: Trace, race) -> list[dict]:
     end = race.player_end(trace)
     last = max((x for x in trace.dist[me] if x is not None), default=0.0)
     out: list[dict] = []
-    start: float | None = race.start_s
+    start: float | None = race.start_s if race.start_seen else None
     for n in range(1, int(last) + 1):
         t1 = trace.time_at_dist(me, float(n))
         if t1 is None:

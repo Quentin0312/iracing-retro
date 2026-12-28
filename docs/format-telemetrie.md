@@ -24,7 +24,7 @@ iRacing les écrit dans `Documents\iRacing\telemetry\` quand l'enregistrement es
 
 Les `.ibt` d'origine ne sont ni déplacés ni effacés. Une heure de course pèse quelques centaines de Mo en `.ibt` et environ 4 Mo dans `telemetrie.json.gz` : c'est ce fichier qui est gardé, avec le nom, la taille et l'empreinte du `.ibt` d'où il vient.
 
-**Rattachement** à une course (`course.json`) : même sous-session iRacing (`SubSessionID`) et le fichier contient la session de course (`SessionNum`). Si la sous-session est inconnue d'un côté : même circuit, fichier commencé à moins de 12 h de la course, et contenant la session de course. Les temps sont ceux de la session (`SessionTime`), la même horloge que les vidéos et `course.json`.
+**Rattachement** à une course (`course.json`) : même sous-session iRacing (`SubSessionID`) et le fichier contient la session de course (`SessionNum`). Si la sous-session est inconnue d'un côté (course hors ligne, contre l'IA) : même circuit, fichier commencé à moins de 12 h de la course, contenant la session de course, et mes passages de la ligne aux mêmes instants que dans `course.json` (0,02 s d'écart au plus sur 7 vraies courses) : plusieurs courses le même soir sur le même circuit ne se mélangent pas. Les temps sont ceux de la session (`SessionTime`), la même horloge que les vidéos et `course.json`.
 
 ## Organisation du code
 
@@ -48,7 +48,7 @@ Les `.ibt` d'origine ne sont ni déplacés ni effacés. Une heure de course pès
 
 Celles des autres formats ([formats.md](formats.md)) : temps en secondes de session, chemins relatifs à `iRacingRetro/`, `null` pour une valeur inconnue, clés en anglais, textes affichés en français. **Positions en mètres depuis la ligne** (`*_m`), pour comparer directement deux passages. Les virages et les numéros de tour sont ceux de l'analyse de performance : le passage `V3-T5` de `pilotage.json` est celui de `analyse.json`. Versions : `"version": "majeur.mineur"`, déclarées dans `iretro/formats/telemetrie.py` ; tout changement suit la liste « Changer un format » de [formats.md](formats.md).
 
-**Virages utilisés**, par ordre de préférence : ceux d'`analyse.json` ; sinon la référence du circuit (`iRacingRetro/circuits/<id>/decoupage.json`) ; sinon un découpage provisoire tiré de ma vitesse, qui n'est pas gardé comme référence (la référence reste celle de l'analyse de performance, tirée de toutes les voitures).
+**Virages utilisés**, par ordre de préférence : ceux d'`analyse.json` ; sinon la référence du circuit (`iRacingRetro/circuits/<id>/decoupage.json`) ; sinon un découpage provisoire, fait avec les mêmes règles à partir de ma seule vitesse, qui n'est pas gardé comme référence (la référence reste celle de l'analyse de performance, tirée de toutes les voitures).
 
 **Passage propre** (`clean`) : comme dans l'analyse de performance (ni premier tour, ni sortie de piste, ni voie des stands, ni perte de contrôle restée sur la piste dans ce virage, même règle), d'après la télémétrie elle-même (`PlayerTrackSurface`, `OnPitRoad`).
 
@@ -103,7 +103,7 @@ Les mouvements de la voiture et les roues datent de la 1.1. Une course extraite 
 Lu et écrit par `iretro.formats.DRIVING`.
 
 ```json
-{"format": "iretro.pilotage", "version": "1.6", "race": "spa_course",
+{"format": "iretro.pilotage", "version": "1.8", "race": "spa_course",
  "computed": {"at": "...", "tool": "abc1234", "telemetry_version": "1.1"},
  "iracing": {"version": "2026.12.10.01", "source": "WeekendInfo", "build": "Release", "sdk": null},
  "telemetry": {"sources": ["....ibt"], "rate_hz": 60, "channels": ["brake", "throttle", ...]},
@@ -135,11 +135,13 @@ Lu et écrit par `iretro.formats.DRIVING`.
 ```
 
 - `braking` : la première phase de frein du tronçon (frein à plus de 5 %, jusqu'à ce qu'il retombe sous 2 %). `null` si je ne freine pas (courbe rapide) ; `lift_m` dit alors où je lève le pied (accélérateur sous 50 %). `abs_s` : temps passé avec l'ABS actif (`null` si la voie manque).
-- `full_throttle_m` : où je remets pleine charge (plus de 95 %) après le point le plus lent ; `full_throttle_share_pct` : part du temps du tronçon à pleine charge ; `coast_s` : temps sans gaz (moins de 10 %) ni frein.
+- `full_throttle_m` : où je remets pleine charge (plus de 95 %) après le point le plus lent ; `full_throttle_share_pct` : part du temps du tronçon à pleine charge ; `coast_s` : temps sans gaz (moins de 10 %) ni frein. Sans la voie du frein, `lift_m` et `coast_s` valent `null`.
 - `grip` (1.4) : ma part du budget d'adhérence, du début de mon freinage au point le plus lent. Freinage et virage réunis en une seule force, comparée à la plus grande que j'aie atteinte **au même endroit** dans la course : le relief, le dévers et la gomme du jour sont donc déjà dedans. `used_pct` est la moyenne, `lowest_pct` et `lowest_m` le creux (souvent entre la fin du frein et le virage). 100 % veut dire « mon meilleur », pas la limite du pneu, et ne prouve pas que le passage est rapide. Absent d'un passage qui n'est pas propre.
 - `videos` : comme dans `analyse.json`, chaque vidéo brute qui contient le passage, avec l'instant de début et de fin dans le fichier (absent sans `course.json`).
 
 ### `corners` : mon meilleur passage contre mon pire
+
+Quand la piste change en pleine course (pluie, piste qui sèche), n'y comptent que les passages des périodes comparées d'`analyse.json` ([format-analyse.md](format-analyse.md#conventions)). `passes` les garde tous ; seuls ceux-là ont leur `grip`. `techniques` garde les gestes de toute la course, jugés à part dans chaque état de la piste (voir `car`).
 
 ```json
 {"corner": "V3", "name": "V3", "clean_passes": 7, "best": "V3-T6", "worst": "V3-T4",
@@ -177,7 +179,9 @@ Lu et écrit par `iretro.formats.DRIVING`.
               "rear": {"full_deg": 3.1, "grip_g": 1.37, "aero_per_ms2": 0.000134, "limit_seen": true, "usual": 0.41, "usual_p90": 0.66}}}
 ```
 
-Mesurés sur la course, sans rien savoir de la voiture (méthode : `car.py`). `full_deg` est la **dérive complète** d'un essieu : l'angle où son pneu ne tient pas davantage. C'est l'unité de l'équilibre. `grip_g` : son adhérence à basse vitesse, en g. `aero_per_ms2` : l'appui, en part du poids par (m/s)², pour la voiture et pour chaque essieu (sur le poids qu'il porte ; négatif quand l'air le soulève). Il se lit sur la hauteur de caisse, qui baisse avec la vitesse (`aero_source` : `ride height`). Un fichier d'avant 1.4 n'a pas ces hauteurs, et un circuit tout plat ne permet pas de les lire : l'appui est alors deviné à l'adhérence qui monte avec la vitesse, le même devant et derrière (`grip`), et `grip_g` peut alors être jusqu'à 30 % trop haut. `limit_seen` à `false` : cet essieu est resté loin de sa limite toute la course ; son pneu (`full_deg`, `grip_g`) est repris à celles de mes autres courses qui l'ont montrée, nommées dans `races`, ou est un minimum si `races` est vide. `usual` et `usual_p90` : mon ordinaire en virage, en part de cette dérive (médiane et neuvième décile). Un `usual_p90` au-dessus de 1 à l'avant dit que je braque souvent plus que le pneu ne peut donner, même si c'est mon habitude. `bent_deg` : le travers de la voiture en ligne droite, après un choc ; il est retiré avant tout jugement. `source` vaut `other races` quand la course compte moins d'une minute de virage, ou n'a montré la limite d'aucun essieu : les repères sont alors la médiane de `races`, mes autres courses avec la même voiture (le fichier est refait quand elles changent). `source` et `measured` à `null` : ni l'un ni l'autre, l'équilibre n'est pas jugé.
+Mesurés sur la course, sans rien savoir de la voiture (méthode : `car.py`). `full_deg` est la **dérive complète** d'un essieu : l'angle où son pneu ne tient pas davantage. C'est l'unité de l'équilibre. `grip_g` : son adhérence à basse vitesse, en g. `aero_per_ms2` : l'appui, en part du poids par (m/s)², pour la voiture et pour chaque essieu (sur le poids qu'il porte ; négatif quand l'air le soulève). Il se lit sur la hauteur de caisse, qui baisse avec la vitesse (`aero_source` : `ride height`). Un fichier d'avant 1.4 n'a pas ces hauteurs, et un circuit tout plat ne permet pas de les lire : l'appui est alors deviné à l'adhérence qui monte avec la vitesse, le même devant et derrière (`grip`), et `grip_g` peut alors être jusqu'à 30 % trop haut. `limit_seen` à `false` : cet essieu est resté loin de sa limite toute la course ; son pneu (`full_deg`, `grip_g`) est repris à celles de mes autres courses qui l'ont montrée, nommées dans `races`, ou est un minimum si `races` est vide. `usual` et `usual_p90` : mon ordinaire en virage, en part de cette dérive (médiane et neuvième décile). Un `usual_p90` au-dessus de 1 à l'avant dit que je braque souvent plus que le pneu ne peut donner, même si c'est mon habitude. `bent_deg` : le travers de la voiture en ligne droite, après un choc ; il est retiré avant tout jugement. `source` vaut `other races` quand la course compte moins d'une minute de virage, ou n'a montré la limite d'aucun essieu : les repères sont alors la médiane de `races`, mes autres courses avec la même voiture (le fichier est refait quand elles changent). `source` vaut `wet race` quand la piste était mouillée (1.8) : la course se juge sur elle-même, même courte, et ne prête rien aux autres. `source` et `measured` à `null` : ni l'un ni l'autre, l'équilibre n'est pas jugé.
+
+**La piste change en pleine course** (1.7) : un pneu mouillé ne tient ni autant, ni au même angle. Les périodes comparées d'`analyse.json`, puis chaque tranche entre elles, ont donc leurs propres repères et leur propre freinage maximal. L'état change toujours entre deux gestes : au premier instant où je suis à fond en ligne droite. `source` vaut alors `part of the race` et `measured` donne les repères des périodes comparées. Rien n'est emprunté à mes autres courses ni ne leur est prêté. Un état de moins d'un tour n'est pas mesuré : il garde ses gestes aux pédales, sans équilibre, avec `at_limit` à `null`.
 
 ### `techniques` : ce que je fais, moment par moment
 
@@ -217,6 +221,8 @@ Le moteur de détection (`techniques.py`) lit ensemble frein, accélérateur, vo
 
 ## Historique des versions
 
+- `iretro.pilotage` 1.8 : une course mouillée (`conditions.wet_track_pct` de `course.json`) n'emprunte ni ne prête ses repères, `car.source` `wet race` (28/12/2026). Au sec, rien ne change.
+- `iretro.pilotage` 1.7 : quand la piste change en pleine course, `techniques` jugé à part dans chaque état, `car.source` `part of the race` (28/12/2026). Sur une piste constante, rien ne change.
 - `iretro.telemetrie` 1.4 : hauteur de caisse aux quatre roues. `iretro.pilotage` 1.6 : appui de chaque essieu et `limit_seen` dans `car` (25/12/2026). Les `.ibt` encore là sont relus ; un fichier plus ancien garde son appui unique.
 - `iretro.pilotage` 1.5 : `corners[].usual` (25/12/2026).
 - `iretro.telemetrie` 1.3 : charge verticale, inclinaison, revêtement, `vehicle`. `iretro.pilotage` 1.4 : équilibre jugé par la dérive de chaque essieu, `car`, `grip` (24/12/2026). Les noms et les champs de `techniques` n'ont pas changé ; le lot refait les courses dont les `.ibt` sont encore là, les autres gardent leurs voies et supposent une piste plate.

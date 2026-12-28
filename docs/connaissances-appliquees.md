@@ -31,7 +31,7 @@ Rien à refaire ni à régler, depuis le 24/12/2026. À chaque course, `car.py` 
 | Voiture faussée par un choc | son travers et son volant en ligne droite |
 | Mon ordinaire | médiane et neuvième décile de la dérive en virage |
 
-La piste : la force est rapportée à la charge du moment (bosses, creux). La dérive d'un pneu où il cesse de tenir davantage ne dépend presque pas de l'adhérence du sol : un virage sale se juge comme les autres (vérifié en simulation à 80 % d'adhérence).
+La piste : la force est rapportée à la charge du moment (bosses, creux). La dérive d'un pneu où il cesse de tenir davantage ne dépend presque pas de l'adhérence du sol : un virage sale se juge comme les autres (vérifié en simulation à 80 % d'adhérence). Mouillée, elle en dépend : voir « La piste change en pleine course ».
 
 **Comment c'est vérifié** (`python -m tests.examen_techniques`) : des voitures simulées, dont l'état vrai des pneus est connu. Les critères ont été écrits avant les résultats : 85 % des gestes nets trouvés et 85 % d'annonces justes par geste, 70 % par voiture. Un geste est net quand le pneu dépasse d'au moins 15 % sa limite ; une annonce est fausse quand il en reste sous 75 % (seuil descendu de 90 % avant le premier examen : les glisses confirmées à l'œil sur la Ray sont vers 65 à 70 %).
 
@@ -67,11 +67,30 @@ Sur de vraies courses : les gestes confirmés par Quentin à Oulton Park sont to
 
 **Repères par genre de voiture : essayés, écartés.** Sur des courses de deux tours, les mesures de la course font 169 erreurs, celles d'une autre course avec la même voiture 182, celles du genre (monoplace, traction, appui, propulsion) 275. Seules les courses trop courtes pour être mesurées empruntent les repères d'une autre course de la même voiture (`references.py`).
 
+**La piste change en pleine course** (28/12/2026) : la voiture se mesure à part dans chaque état de la piste (les périodes comparées d'`analyse.json`, puis chaque tranche entre elles), sans rien emprunter à une autre course. Sur de vraies séances de Quentin en GR86 au Red Bull Ring, la piste mouillée (`TrackWetness` 5) coûte 9 % de temps au tour, 15 % d'adhérence devant et 20 % derrière ; la dérive complète passe de 5,5 à 6,6° devant, le freinage maximal de 1,25 à 1,05 g. Trois séances sèches et deux mouillées, mises bout à bout de quatre façons, face à chaque séance jugée seule :
+
+| | Repères mêlés (avant) | Repères de chaque état |
+|---|---|---|
+| Gestes d'équilibre du sec retrouvés | 80 sur 129 | 124 sur 129 |
+| Annonces justes sur le mouillé | 98 sur 165 | 117 sur 117 |
+| Freinages « à la limite » sur le mouillé | 2 sur 214 | les mêmes 71 que séance par séance |
+
+En simulation (32 courses, adhérence à 65 % à partir de la mi-course), les fausses annonces passent de 25 à 5 % sur le sec et de 16 à 2 % sur le mouillé, et 89 % des gestes nets du mouillé sont trouvés, au lieu de 65 %. Un état court se juge encore mieux sur lui-même qu'avec les repères de l'autre : sur des morceaux d'un tour de la séance mouillée, 77 % des annonces sont justes, contre 44 % avec les repères du sec. En moins d'un tour, tous les virages n'ont pas été pris : rien n'est mesuré, ni équilibre, ni freinage à la limite.
+
+**Course mouillée d'un bout à l'autre** (28/12/2026) : elle se juge sur elle-même, même courte, et ne prête ses repères à aucune autre. Part d'annonces justes sur des courses d'un tour tirées des mêmes séances en GR86, face à la séance entière :
+
+| Repères venus de | Course sèche | Course mouillée |
+|---|---|---|
+| elle-même | 87 % | 76 % |
+| une séance sèche | 94 % | 50 % |
+| une séance mouillée | 76 % | 51 % |
+
 Limites :
 
 - La glisse des quatre roues n'est pas jugée en simulation (trop peu de cas nets). Sur les voitures à fort appui, une partie de celles annoncées sont légères : l'arrière n'y est pas à sa limite.
 - Sur une monoplace légère, un tiers des survirages annoncés sont légers : l'arrière est à 60 à 75 % de sa limite, plus que d'habitude mais sans décrocher. Relever le seuil n'y change presque rien (essayé à 65 et 70 %).
-- La GR86 n'a pas de gestes confirmés à l'œil. Pneus froids, usure et pluie ne sont pas séparés du reste.
+- La GR86 n'a pas de gestes confirmés à l'œil. Pneus froids et usure ne sont pas séparés du reste.
+- L'état de la piste (`TrackWetness`) se lit dans le replay, avec l'air et le vent, qui y prolongent ceux de ma télémétrie. Aucun replay d'une course mouillée n'a encore été lu.
 - Une voiture simulée n'est pas iRacing : sur une voiture à appui, aucun geste n'a encore été confirmé à l'œil.
 - L'empattement est supposé de 2,6 m : une erreur de 10 % change d'autant la démultiplication affichée, sans changer les gestes.
 
@@ -83,11 +102,34 @@ Limites :
 
 Théorie : [reconnaitre-sans-telemetrie.md](connaissances/reconnaitre-sans-telemetrie.md). Données : [format-trace.md](format-trace.md).
 
-- **Les fichiers gardés aujourd'hui ne suffisent pas** : la trace est lue en x16 (une valeur toutes les 0,27 s environ), sans volant ni rapport des autres, et le `lap_pct` de `telemetrie.json.gz` est arrondi à 5 décimales, soit 4 cm : trop grossier pour en tirer une accélération fine. Il faut une relecture en vitesse normale pour les pédales. **Deux choses y sont quand même** : la vitesse partout sur le tour, et le début de chaque vrai freinage de chaque voiture, à 1 ou 2 m près (`iretro/perf/driving.py`, mesuré dans [format-reference.md](format-reference.md#ce-que-valent-ces-mesures)).
+- **Les fichiers gardés aujourd'hui ne suffisent pas** : la trace est lue en x16 (une valeur toutes les 0,27 s environ), sans volant ni rapport des autres, et le `lap_pct` de `telemetrie.json.gz` est arrondi à 5 décimales, soit 4 cm : trop grossier pour en tirer une accélération fine. Il faut une relecture en vitesse normale pour les pédales ([ci-dessous](#son-trail-braking)). **Deux choses y sont quand même** : la vitesse partout sur le tour, et le début de chaque vrai freinage de chaque voiture, à 1 ou 2 m près (`iretro/perf/driving.py`, mesuré dans [format-reference.md](format-reference.md#ce-que-valent-ces-mesures)).
 - Le régime d'un autre pilote (`CarIdxRPM`) est figé : il ne vient que du son.
 - Le volant d'un autre pilote est grossier (pas de 0,47° au centre, plus gros quand le volant tourne, environ 28 changements par seconde) : les petites corrections disparaissent, le contre-braquage franc reste.
 - Les calculs d'ordre de grandeur de la base se vérifient sur ma voiture, dont le `.ibt` donne la vérité (`rpm`, `throttle`, accélération, latitude et longitude).
 - Exclure 0,2 à 0,3 s autour de chaque changement de rapport (`CarIdxGear`).
+- **L'heure lue avec une image du replay se décale par moments d'une à trois images**, environ 3 % du temps : la voiture semble sauter, de 2,40 m au pire. Dater par le numéro d'image (`ReplayFrameNum`), jamais par `SessionTime`.
+
+### Son trail braking
+
+`iretro/other_driver/` (28/12/2026) le lit à partir de l'avancement, du volant et du rapport relevés 60 fois par seconde, et de mes propres `.ibt` avec la même voiture sur le même circuit. Ses pédales passent ensuite par le même moteur que les miennes. Rien n'est affiché : la chaîne de capture ne relève pas encore les autres voitures à cette cadence.
+
+**Examen** : critères écrits avant, code figé, quinze séances sur le sec jamais regardées (onze avec des passages propres, 201 en tout), comparé chaque fois à « il fait comme moi ». Les nombres sont dans [la base](connaissances/reconnaitre-sans-telemetrie.md#ce-que-donne-la-mesure).
+
+| Ce que l'appli pourrait dire de lui | Verdict |
+|---|---|
+| Où il freine, commence son trail braking et lâche le frein ; combien il en garde en tournant | **réussi**, sauf un critère que l'examen n'a pas pu juger : voir qu'une de ses habitudes s'écarte de la mienne de 5 m ou plus. Bon sens 19 fois sur 19, à 5 m près 16 fois, mais il fallait 20 cas |
+| Où il reprend l'accélérateur | raté : le repère est juste (0,8 m), mais une touche légère ne se voit pas, et une habitude sur sept est lue plus de 5 m trop tard |
+| Où il est à fond, s'il lève le pied, s'il hésite | raté |
+| Où il passe dans la largeur | raté : 0,35 m d'erreur pour 0,3 exigé. Le côté est bon 34 fois sur 35 quand il passe à 50 cm ou plus de ma ligne ; la distance n'est pas sûre |
+
+Bornes :
+
+- **Sur le sec.** Sous la pluie, avec ce que j'ai appris sur le sec, le début du trail braking n'est plus sûr (3,2 m, 8,5 m neuf fois sur dix), sa fin et le dosage si.
+- Il faut quatre de mes tours entiers et propres sur ce circuit avec cette voiture ; ma course du jour suffit. En dessous, `NotEnoughLaps`.
+- Le relevé peut avoir des trous. Jusqu'à 8 images manquées d'affilée (0,13 s), aucun repère ne bouge de plus de 3 m ; au-delà, la voiture est dite non vue et le passage ne compte pas. Un filmage n'en a manqué que 4 d'affilée au plus.
+- `Drive.familiar` refuse une voiture qui n'est pas la mienne : la Ray lue avec ce qu'a appris la Formula Vee, et l'inverse, sont refusées. Une voiture faussée par un choc est redressée jusqu'à 5° de volant, puis n'est plus lue.
+- Une seule voiture a passé l'examen, la GR86 au Red Bull Ring. La Ray à Oulton Park donne les mêmes résultats sauf pour le début du trail braking ; en Formula Vee et en Ferrari, mes séances n'ont pas assez de tours propres.
+- Toucher à la lecture (`pedals.py`, `smoother.py`, `track.py`, `regression.py`, `recording.py`) demande un nouvel examen, sur des séances jamais vues : celles-ci sont usées. Aucun écart de geste ne se chiffre en temps : ce n'est pas démontré.
 
 ## Événements de course
 
@@ -106,6 +148,8 @@ Théorie : [course-et-strategie.md](connaissances/course-et-strategie.md).
 | Meilleur tour | Peut avoir été fait dans l'aspiration | Le dire si une voiture précédait de près |
 
 L'événement *Incident* de l'appli n'est pas le *point d'incident* d'iRacing : il exclut la sortie de piste seule et ajoute les dégâts.
+
+**Pluie ou piste qui sèche en pleine course** : la base dit de ne rien comparer entre sec et mouillé ([météo](connaissances/meteo-et-piste.md#7-comparer-deux-séances)). L'appli l'applique à l'intérieur d'une course (`iretro/track_state.py`, 28/12/2026) : virage raté, attaque, défense et réaction ne se jugent que face à mes passages sur une piste dans le même état, lu dans le rythme du peloton (4 % d'écart) ; un ralentissement ou des dégâts, que face à la vitesse habituelle de la voiture ramenée à la piste du moment ; la carte des virages, le duel avec un pilote plus rapide et mes gestes habituels ne prennent que les tours de l'état où j'ai le plus roulé. Mes techniques se jugent à part dans chaque état ([ci-dessus](#changer-de-voiture)). Les 15 courses analysées ont toutes été courues au sec : la règle est éprouvée sur elles, mouillées par le calcul, pas sur une vraie averse.
 
 ## Chiffres affichés
 
@@ -135,7 +179,7 @@ Théorie : [regles-des-simulateurs.md](connaissances/regles-des-simulateurs.md).
 
 ## Conditions, matériel, réglages
 
-- **Météo** : affichée comme contexte, sans conclusion. Le vent est celui **annoncé** pour la session, pas une mesure ; il n'a d'intérêt que rapporté à l'orientation du circuit. Écrire « piste plus chaude de 12 °C » (un fait), pas « à cause de la chaleur » (une cause).
+- **Météo** : affichée comme contexte, sans conclusion. Vent et pluie sont mesurés pendant la course, à la ligne de départ. Ce que la session annonce date de son chargement : 0 % de pluie pour deux séances de Quentin sous l'eau, un vent à 5 km/h et 29° près sur ses 15 courses. Le vent n'a d'intérêt que rapporté à l'orientation du circuit. Écrire « piste plus chaude de 12 °C » (un fait), pas « à cause de la chaleur » (une cause).
 - **Pneus** : ne pas écrire « pneus usés » ou « pneus froids » à partir du chrono seul. Les températures ne sont pas extraites ; si on les ajoute depuis le `.ibt`, vérifier d'abord qu'iRacing les rafraîchit en piste et pas seulement aux stands.
 - **Réglages** : aucun n'est lu ni conseillé. Un texte sur l'équilibre décrit la voiture à cet instant, jamais sa cause. Celui d'un autre pilote est inconnu.
 - **Matériel** : deux contrôles seraient utiles en coulisses, l'étalonnage des pédales sur la course entière et les chutes de fluidité autour d'une erreur. Couple volant et fréquence d'image sont à chercher dans le `.ibt` d'origine.
