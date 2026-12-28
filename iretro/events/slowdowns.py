@@ -32,31 +32,26 @@ def at_pace_s(trace: Trace, car: int, k0: int, s: Settings, until_s: float = flo
     return None
 
 
-def around_pits(trace: Trace, car: int, s: Settings) -> set[int]:
-    """Échantillons où la voiture ralentit pour entrer dans la voie des stands, ou reprend de la vitesse en en sortant
-    (Oulton Park : 36 à 60 % de son habitude dans les 3 s avant l'entrée) : au plus pit_margin_s de chaque côté, et
-    seulement si elle garde au moins spin_ratio de sa vitesse, sinon elle y a eu un accident. Une voiture remorquée
-    (posée à son stand) n'entre pas aux stands."""
-    t, v, out = trace.t, trace.speed(car), set()
-    for k in range(1, len(t)):
-        if trace.pit[car][k] == trace.pit[car][k - 1] or not (trace.valid(car, k - 1) and trace.valid(car, k)) \
-                or IN_PIT_STALL in (trace.surface[car][k - 1], trace.surface[car][k]):
-            continue
-        step = -1 if trace.pit[car][k] else 1   # entrée : juste avant ; sortie : juste après
-        j, near = k if step > 0 else k - 1, []
-        while 0 <= j < len(t) and abs(t[j] - t[k]) <= s.pit_margin_s and trace.on_track(car, j):
-            near.append(j)
-            j += step
-        if all(v[j] is None or v[j] >= s.spin_ratio * (trace.expected_speed(car, j) or 0) for j in near):
-            out.update(near)
-    return out
+def _for_pits(trace: Trace, car: int, a: int, b: int, s: Settings) -> bool:
+    """Ce ralentissement (échantillons a à b) est celui d'un arrêt au stand : il dure jusqu'à l'entrée dans la voie, ou
+    commence à la sortie (Oulton Park : 36 à 60 % de son habitude dans les 3 s avant l'entrée), au plus pit_margin_s.
+    Presque arrêtée (sous spin_ratio), la voiture y a eu un accident ; posée à son stand, elle a été remorquée.
+    Un choc qui ralentit juste avant l'entrée se confond avec un freinage : seule la télémétrie le dit (`impacts.py`)."""
+    t, v = trace.t, trace.speed(car)
+    stopped = [k for k in range(a, b + 1) if v[k] is not None and v[k] < s.spin_ratio * (trace.expected_speed(car, k) or 0)]
+    if stopped or t[b] - t[a] > s.pit_margin_s:
+        return False
+    after = range(b + 1, trace.index_at(t[b] + s.slow_min_s) + 1)
+    before = range(a - 1, trace.index_at(t[a] - s.slow_min_s) - 1, -1)
+    lane = [next((k for k in ks if trace.pit[car][k]), None) for ks in (after, before)]
+    return any(k is not None and trace.surface[car][k] != IN_PIT_STALL for k in lane)
 
 
 def anomalies(trace: Trace, race: Race, car: int, s: Settings) -> list[dict]:
     """Ralentissements anormaux et sorties de piste d'une voiture, fusionnés. Cherchés dès que la
     voiture a pris son rythme après le départ (décision du 21/12, écart N°13), au plus tard
     pace_max_s après : la lente montée en vitesse d'un départ arrêté n'est pas un ralentissement, mais
-    un accrochage au premier virage en est un."""
+    un accrochage au premier virage en est un. `pits` : elle ne ralentit que pour son arrêt au stand (`_for_pits`)."""
     v = trace.speed(car)
     end = race.finish_s.get(car, trace.t[-1])
     t = trace.t
@@ -65,10 +60,12 @@ def anomalies(trace: Trace, race: Race, car: int, s: Settings) -> list[dict]:
     paced = at_pace_s(trace, car, trace.index_at(race.start_s), s, until_s=race.start_s + s.pace_max_s)
     paced = min(paced, race.start_s + s.pace_max_s) if paced is not None else race.start_s + s.pace_max_s
     usable = [paced <= t[k] <= end and trace.on_track(car, k) for k in range(len(t))]
-    pits = around_pits(trace, car, s)
-    slow = [usable[k] and k not in pits and v[k] is not None and v[k] < s.slow_ratio * (trace.expected_speed(car, k) or 0)
+    slow = [usable[k] and v[k] is not None and v[k] < s.slow_ratio * (trace.expected_speed(car, k) or 0)
             for k in range(len(t))]
     off = [usable[k] and trace.surface[car][k] == OFF_TRACK for k in range(len(t))]
+    stops = [(a, b) for a, b in runs(slow, t, s.slow_min_s, s.slow_min_s) if _for_pits(trace, car, a, b, s)]
+    for a, b in stops:   # à part : une faute juste avant l'arrêt garde ses propres instants
+        slow[a:b + 1] = [False] * (b + 1 - a)
     spans = runs(slow, t, s.slow_min_s) + runs(off, t, s.offtrack_min_s)
     spans.sort()
     merged: list[list[int]] = []
@@ -78,7 +75,7 @@ def anomalies(trace: Trace, race: Race, car: int, s: Settings) -> list[dict]:
         else:
             merged.append([a, b])
     out = []
-    for a, b in merged:
+    for a, b, pits in sorted([(a, b, False) for a, b in merged] + [(a, b, True) for a, b in stops]):
         lost, min_ratio = 0.0, 1.0
         for k in range(a, b + 1):
             exp = trace.expected_speed(car, k) or 0
@@ -90,7 +87,7 @@ def anomalies(trace: Trace, race: Race, car: int, s: Settings) -> list[dict]:
         out.append({
             "a": a, "b": b, "start": t[a], "end": t[b], "time_lost_s": round(lost, 1),
             "min_speed_ratio": round(min_ratio, 2),
-            "off_track": any(off[a:b + 1]), "slow": any(slow[a:b + 1]),
+            "off_track": any(off[a:b + 1]), "slow": any(slow[a:b + 1]), "pits": pits,
         })
 
     def median_ratio(k_from: int, t_from: float, t_to: float) -> tuple[float | None, float]:
@@ -101,7 +98,7 @@ def anomalies(trace: Trace, race: Race, car: int, s: Settings) -> list[dict]:
             if t[k] > t_to:
                 break
             exp = trace.expected_speed(car, k) or 0
-            if t[k] < t_from or exp <= 0 or v[k] is None or not usable[k] or k in pits:
+            if t[k] < t_from or exp <= 0 or v[k] is None or not usable[k]:
                 continue
             r = max(0.0, v[k] / exp)
             ratios.append(r)

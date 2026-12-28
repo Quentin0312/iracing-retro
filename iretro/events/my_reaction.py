@@ -9,7 +9,7 @@ from ..trace import Trace
 from . import reaction
 from .event import Event
 from .neighbours import physical_gap_s
-from .race import Race
+from .race import Race, pit_times
 from .settings import Settings
 
 
@@ -20,11 +20,14 @@ def my_reaction(trace: Trace, race: Race, s: Settings, incidents: dict[int, list
     perdu le contrôle, et au moins jusqu'à ce que je la passe. Elle roule encore après l'avoir perdu :
     je peux ne la rejoindre, et ne freiner, que plus loin."""
     me = trace.player
-    excluded = [(x["start"] - 2.0, x["end"] + 2.0) for x in incidents.get(me, [])]
     until = window[0] + max(0.0, gap) + s.reaction_window_s
     passed = passing_s(trace, race, car, window)
     if passed is not None:
         until = max(until, passed)
+    stops = pit_times(trace, me, s.pit_margin_s)
+    if any(a <= until and b >= window[0] for a, b in stops):
+        return reaction.Reaction(None, None, {}, ["replay"])   # ma vitesse est celle de mon arrêt au stand
+    excluded = [(x["start"] - 2.0, x["end"] + 2.0) for x in incidents.get(me, [])] + stops
     return reaction.measure(trace, me, window[0], until, excluded, race.player_end(trace), s, channels)
 
 

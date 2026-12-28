@@ -15,7 +15,8 @@ from .slowdowns import fault_windows, in_trouble, incident_window
 
 
 def detect_overtakes(trace: Trace, race: Race, s: Settings, incidents: dict[int, list[dict]],
-                     channels: dict | None = None) -> list[Event]:
+                     stopping: dict[int, list[tuple[float, float]]], channels: dict | None = None) -> list[Event]:
+    """`stopping` : quand chaque voiture freine pour entrer au stand, ou reprend son rythme en en sortant."""
     me, t = trace.player, trace.t
     out = []
     mine = [w for _k0, w in fault_windows(trace, s, incidents.get(me, []))]
@@ -42,6 +43,8 @@ def detect_overtakes(trace: Trace, race: Race, s: Settings, incidents: dict[int,
                 continue
             kc = cand[0]
             side, cand = cur, None
+            if any(a <= t[kc] <= b for a, b in stopping[me] + stopping[c]):
+                continue   # une place prise à une voiture qui s'arrête au stand n'est pas un dépassement en piste
             m = _overtake(trace, race, s, c, kc, gained=(cur == -1), incidents=incidents, mine=mine,
                           channels=channels)
             if m:

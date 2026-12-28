@@ -213,17 +213,46 @@ def test_gare_a_mon_stand_je_n_evite_plus_rien():
     assert not [e for e in doc["events"] if e["kind"] in ("avoidance", "nearby_incident")]
 
 
-STOP = [(400, 1.5), (410, 7.5), (425, 22.5), (433, 27.3), (436, 28.8)]     # entrée à 400 s, arrêt de 15 s, sortie à 433 s
+LANE = [(400, 433)]     # mon arrêt : entrée dans la voie des stands, sortie
 
 
-def test_ralentir_pour_entrer_au_stand_n_est_pas_une_faute():
-    assert my_faults(on_track([(S, 10.0), (397, 10.0), *((t, 10.0 + g) for t, g in STOP)], pit=[(400, 433)])) == []
+def my_stop(me_s, brake=((397, 0.0), (400, 1.5)), leave=((436, 28.8),)):
+    """Mes retards autour de cet arrêt, dont 15 s sur place : je roule à `me_s`, je freine, je repars."""
+    return [(S, me_s)] + [(t, me_s + g) for t, g in (*brake, (410, 7.5), (425, 22.5), (433, 27.3), *leave)]
 
 
-def test_accident_juste_avant_le_stand_reste_un_incident():
-    spin = [(S, 5.0), (393, 5.0), (396, 8.0), (397, 8.1), *((t, 8.0 + g) for t, g in STOP)]
-    (mine,) = my_faults(on_track(spin, pit=[(400, 433)]))
+def test_ralentir_pour_mon_arret_n_est_pas_une_faute():
+    assert my_faults(on_track(my_stop(10.0), pit=LANE)) == []
+
+
+def test_faute_juste_avant_mon_arret():
+    """Elle garde ses instants et son coût, sans le freinage qui la suit."""
+    (mine,) = my_faults(on_track(my_stop(10.0, brake=[(392, 0.0), (394, 1.2), (397, 1.2), (400, 2.7)]), pit=LANE))
+    assert mine["kind"] == "mistake" and mine["details"]["time_lost_s"] < 1.5 and mine["peak_s"] == pytest.approx(392, abs=0.5)
+    # presque arrêté juste avant d'entrer
+    (mine,) = my_faults(on_track(my_stop(5.0, brake=[(393, 0.0), (396, 3.0), (397, 3.1), (400, 4.6)]), pit=LANE))
     assert mine["kind"] == "incident" and "lost_control" in mine["tags"]
+    # j'y perds une roue, et je rentre au ralenti
+    (mine,) = my_faults(on_track(my_stop(10.0, brake=[(390, 0.0), (393, 2.4), (400, 4.5)]), pit=LANE))
+    assert "damage" in mine["tags"]
+
+
+@pytest.mark.parametrize("brake", [((397, 0.0), (400, 1.5)), ((396, 0.0), (400, 1.0))], ids=["fort", "doux"])
+def test_freiner_pour_mon_arret_n_est_pas_une_reaction(brake):
+    remi_spins = [(S, 1.0), (395.5, 1.0), (399.5, 4.6), (404, 5.0)]
+    doc = events.document(tr.from_rows(*on_track(my_stop(2.0, brake), remi_spins, pit=LANE)))
+    assert not remi(doc, "avoidance") and not remi(doc, "nearby_incident")
+
+
+def test_places_perdues_en_repartant_du_stand():
+    """Rémi et Inès me passent 6 et 7 s après ma sortie, quand j'accélère encore : l'un fait l'action de ma sortie,
+    l'autre ne m'a pas dépassé en piste pour autant."""
+    cars = [simulate.Car("Léo Leader", "1", [(S, 0.0)]), simulate.Car("Rémi Gros", "3", [(S, 34.8)]),
+            simulate.Car("Moi", "42", my_stop(5.0, leave=[(437, 29.3), (442, 30.3)]), pit=LANE),
+            simulate.Car("Inès Faure", "66", [(S, 35.0)])]
+    doc = events.document(tr.from_rows(*simulate.generate(simulate.Scenario(cars=cars, player=2, start_s=S))))
+    (out,) = [e for e in doc["events"] if e["kind"] == "pit_exit"]
+    assert out["details"]["exchange"] == "lost" and not [e for e in doc["events"] if e["kind"] == "overtaken"]
 
 
 def test_ralentir_puis_etre_remorque_n_est_pas_une_entree_au_stand():
@@ -794,6 +823,20 @@ def _missed(passages, found=(), stops=(), other=None):
     return [e.start_s for e in detect_missed_corners(trace, race, events.Settings(), list(found), analyse, list(stops))]
 
 
+def test_freiner_pour_mon_arret_n_est_pas_une_defense():
+    """0,3 s perdue dans un virage avec une voiture juste derrière moi : je me défends, sauf si j'entre au stand après."""
+    from types import SimpleNamespace
+    from iretro.events.battles import detect_contested
+    t = [k / 4 for k in range(1200)]
+    race = SimpleNamespace(standing=SimpleNamespace(position=lambda *_: 3))
+    analyse = {"virages": [{"virage": "V5", "median_s": 9.7}], "passages": [
+        {"virage": "V5", "tour": 2, "propre": True, "debut_s": 100, "fin_s": 110, "temps_s": 10.0}]}
+    gaps = SimpleNamespace(closest_cars=lambda a, b: ((None, None), (0.3, 1)))
+    for entry, kinds in ((114, []), (116, ["defense"])):
+        trace = tr.Trace(t=t, player=0, cars=[0, 1], state=[], surface={}, dist={}, pit={0: [entry <= x <= 140 for x in t]})
+        assert [e.type for e in detect_contested(trace, race, events.Settings(), [], analyse, gaps)] == kinds
+
+
 def test_virage_rate_seul_est_une_erreur():
     assert _missed([(100, 0.8)]) == [100]
     assert _missed([(100, 0.6)]) == []
@@ -809,6 +852,9 @@ def test_virage_rate_explique_par_autre_chose():
     assert _missed([(100, 0.8)], [Event("avoidance", 85, 97, 90, 60, my_reaction=reaction.NONE)]) == [100]
     assert _missed([(100, 0.8)], stops=[{"car_idx": 0, "entry_s": 70, "exit_s": 98}]) == []
     assert _missed([(100, 0.8)], stops=[{"car_idx": 1, "entry_s": 70, "exit_s": 98}]) == [100]
+    # ou j'y freine déjà pour mon arrêt
+    assert _missed([(100, 0.8)], stops=[{"car_idx": 0, "entry_s": 127, "exit_s": 160}]) == []
+    assert _missed([(100, 0.8)], stops=[{"car_idx": 0, "entry_s": 128, "exit_s": 160}]) == [100]
     assert _missed([(100, 0.8), (122.2, 0.9), (200, 0.8)]) == [100, 200]
     # voiture abîmée : plus aucun virage n'est jugé jusqu'à l'arrivée
     assert _missed([(100, 0.8), (200, 0.8)], [Event("incident", 40, 50, 45, 80, tags=["damage"])]) == []
