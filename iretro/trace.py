@@ -14,6 +14,7 @@ change parfois avec un léger retard sur le passage de la ligne.
 from __future__ import annotations
 
 import bisect
+import math
 import statistics
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -102,9 +103,10 @@ class Standing:
     personne. À distance égale à la ligne, la première passée est devant ; une voiture à un tour
     reste derrière même si elle est passée avant. Une voiture qui disparaît sans avoir fini
     (abandon, déconnexion) garde la dernière distance relevée : on ne gagne sa place qu'en la
-    dépassant, comme au classement d'iRacing. Une voiture qui part des stands (`waiting` :
-    `waiting_in_pits`) est derrière toutes les autres, et voisine de personne, jusqu'à sa sortie. Les
-    courtes absences d'une voiture qui roule sont comblées (`without_blinks`)."""
+    dépassant, comme au classement d'iRacing. Une voiture absente quand elle passe le damier est arrivée dès
+    qu'elle reparaît après la ligne : son tour de rentrée la mettrait devant tout le monde. Une voiture qui part
+    des stands (`waiting` : `waiting_in_pits`) est derrière toutes les autres, et voisine de personne, jusqu'à sa
+    sortie. Les courtes absences d'une voiture qui roule sont comblées (`without_blinks`)."""
 
     def __init__(self, t: list[float], dist: dict[int, list[float | None]], finish_s: dict[int, float],
                  waiting: dict[int, float] | None = None):
@@ -113,6 +115,7 @@ class Standing:
         self.finish_s: dict[int, float] = {}
         self._line: dict[int, float] = {}                  # distance (tours entiers) à l'arrivée
         self._held: dict[int, list[float | None]] = {}     # dernière distance relevée
+        won = bisect.bisect_right(t, min(finish_s.values())) - 1 if finish_s else -1   # arrivée du premier
         for c, d in dist.items():
             last, held = None, []
             for x in d:
@@ -120,6 +123,12 @@ class Standing:
                 held.append(last)
             self._held[c] = held
             end = finish_s.get(c)
+            if end is None and won >= 0 and held[won] is not None:   # passage du damier pas vu
+                line = math.floor(held[won]) + 1.0
+                over = next((k for k in range(won, len(d)) if held[k] >= line), None)
+                if over is not None:
+                    self.finish_s[c], self._line[c] = t[over], line
+                continue
             near = min((k for k in range(len(d)) if d[k] is not None), key=lambda k: abs(t[k] - end), default=None) \
                 if end is not None else None
             if near is not None:
@@ -193,6 +202,7 @@ class Trace:
     timed_race: bool | None = None
     subsession_id: int | None = None  # WeekendInfo.SubSessionID : rapproche les résultats officiels d'iRacing
     lap_length_m: float | None = None  # WeekendInfo.TrackLength, en mètres ; None si le replay ne la donne pas
+    recorder: int | None = None  # voiture de celui qui a enregistré le replay (`player`, sauf vu par `iretro.spectator`)
     _speed: dict[int, list[float | None]] = field(default_factory=dict, repr=False)
     _profile: dict[int, list[float]] = field(default_factory=dict, repr=False)
     _reach: dict[int, Reach] = field(default_factory=dict, repr=False)
@@ -607,6 +617,7 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
         # compteur de celui qui a enregistré le replay : ne dit rien d'un autre pilote
         incident_count=[compat.to_int(r.get("PlayerCarMyIncidentCount")) if recorder in (None, player) else None
                         for r in rows],
+        recorder=player if recorder is None else recorder,
         session_num=race_num if race_num is not None else header.get("race_session_num"),
         results=results, qualifying=_qualifying(session),
         iracing=compat.merge_info(header.get("iracing"), compat.iracing_info(session)),

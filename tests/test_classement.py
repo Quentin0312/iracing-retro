@@ -27,10 +27,12 @@ def leave_after_finish(sc, delay=5.0):
     return sc
 
 
-def extract(tmp_path, sc, results=None):
+def extract(tmp_path, sc, results=None, until_s=float("inf")):
+    """La course extraite et sa vue ; `until_s` : le replay s'arrête là (je quitte la session)."""
     folder = tmp_path / "courses" / "course"
     folder.mkdir(parents=True)
     header, rows = simulate.generate(sc)
+    rows = [r for r in rows if r["SessionTime"] <= until_s]
     if results is not None:
         header["session"]["SessionInfo"]["Sessions"][0]["ResultsPositions"] = results
     simulate.write(str(folder / "trace.jsonl.gz"), header, rows)
@@ -216,3 +218,117 @@ def test_tour_de_l_overlay_apres_une_arrivee_a_un_tour():
     race = events.find_race(trace)
     end = race.finish_s[2]
     assert highlights.overlay(trace, race, end - 3, end + 5)[-1]["lap"] == LAPS - 1
+
+
+# ---------------------------------------------------------------- partir avant la fin
+
+def result_rows(*laps, order=None):
+    """Résultats d'iRacing gardés par le replay : tours bouclés de chaque voiture, et leur ordre."""
+    order = order or range(len(laps))
+    return [{"CarIdx": c, "Position": i + 1, "ClassPosition": i, "LapsComplete": laps[c], "Incidents": 0}
+            for i, c in enumerate(order)]
+
+
+def test_quitter_la_course_ne_fait_pas_tomber_le_drapeau(tmp_path):
+    """Red Bull Ring, 24/12 : je quitte la course au quatrième tour. Le dernier passage du premier sur la ligne
+    passait pour l'arrivée : un vainqueur, des écarts figés, « Tour 3 / 4 » pour une course de 9 tours."""
+    sc = scenario(0, 8, 20, 30, 40)
+    sc.cars[4].absent.append((110.0, 1e9))   # partie avant moi, un tour de moins
+    left_s = 260.0                           # dans le troisième tour, 12 s derrière la voiture 1
+    course, view = extract(tmp_path, sc, result_rows(2, 2, 2, 2, 0), until_s=left_s)
+    assert course["chrono"]["damier_s"] is None and course["resultat"]["tours_course"] is None
+    assert all(v["damier_s"] is None for v in course["voitures"])
+    # les voitures encore en course finiront devant moi ; celle partie avant moi reste derrière
+    assert {v["car_idx"]: v["arrivee"] for v in course["voitures"]} == {0: 1, 1: 2, 3: 3, 2: 4, 4: 5}
+    assert course["resultat"]["arrivee"] == 4 and me_in(course)["arrivee_officielle"] is None
+    assert view["winner"] is None and view["field"]["won"] is None and view["finish_on_track"] is None
+    assert view["laps_total"] == 3 and max(view["timeline"]["lap"][-5:]) == 3    # « Tour 3 / 3 », le dernier commencé
+    assert view["race"]["end_s"] == pytest.approx(left_s, abs=0.5)               # ma course se voit jusqu'au bout
+    assert view["timeline"]["gap_ahead_s"][-1] == pytest.approx(12, abs=0.3)
+
+    trace = tr.load(tmp_path / "courses" / "course" / "trace.jsonl.gz")
+    race = events.document(trace)["race"]
+    assert (race["checkered_s"], race["finish_s"], race["laps"]) == (None, None, None)
+    moments = highlights.detect(trace)["race"]
+    assert (moments["checkered_s"], moments["laps"], moments["finish_position"]) == (None, None, 4)
+
+
+def test_quitter_la_course_pres_de_la_ligne_n_est_pas_une_arrivee_serree(tmp_path):
+    """Le tour où tout le monde passait la ligne avant mon départ se lisait comme le dernier : fausse arrivée
+    serrée, faux dernier tour."""
+    header, rows = simulate.generate(scenario(0, 8, 20, 20.3))
+    trace = tr.from_rows(header, [r for r in rows if r["SessionTime"] <= 240])
+    found = events.document(trace)["events"]
+    assert not [e for e in found if e["kind"] == "close_finish" or "last_lap" in e["tags"]]
+
+
+def test_abandon_au_dernier_tour_le_replay_s_arrete_avant_les_autres(tmp_path):
+    """Oulton Park, 19/12 17h40 : accidenté au dernier tour, je pars avant l'arrivée des autres. Les résultats
+    gardés par le replay me donnaient encore 7e ; 12e au classement d'iRacing."""
+    sc = scenario(0, 8, 20, [(0, 30), (100, 30), (200, 50)], [(0, 40), (100, 40), (200, 70)], end_after_s=35.0)
+    sc.cars[2].absent.append((285.0, 1e9))
+    course, view = extract(tmp_path, sc, result_rows(3, 3, 2, 2, 2))
+    assert {v["car_idx"]: v["arrivee"] for v in course["voitures"]} == {0: 1, 1: 2, 3: 3, 4: 4, 2: 5}
+    assert course["resultat"]["arrivee"] == view["finish"] == 5 and view["finish_on_track"] is None
+    assert [v["arrivee_officielle"] for v in course["voitures"]] == [1, 2, None, None, None]
+    assert view["winner"]["car_idx"] == 0
+
+
+def test_un_abandon_se_classe_a_l_instant_de_son_dernier_tour(tmp_path):
+    """Comme iRacing (Oulton Park, course 3) : partie avec deux tours bouclés, une voiture reste devant celle
+    qui finit avec deux tours, bouclés plus tard."""
+    sc = scenario(0, [(0, 5), (120, 5), (200, 100)], 8)
+    sc.cars[2].absent.append((280.0, 1e9))   # trois tours en vue, deux bouclés
+    course, _ = extract(tmp_path, sc)
+    assert {v["car_idx"]: (len(v["tours"]), v["arrivee"]) for v in course["voitures"]} == {0: (3, 1), 2: (2, 2), 1: (2, 3)}
+
+
+def test_arretee_en_piste_jusqu_au_bout_elle_n_a_pas_boucle_son_tour(tmp_path):
+    """La session close, la voiture en panne au bord de la piste ne finira plus : ses tours bouclés la classent."""
+    sc = scenario(0, 5, [(0, 12), (285, 12), (900, 627)])
+    sc.cars[1].absent.append((280.0, 1e9))
+    course, _ = extract(tmp_path, sc)
+    assert [(len(v["tours"]), v["arrivee"]) for v in course["voitures"]] == [(3, 1), (2, 2), (2, 3)]
+
+
+def test_restee_a_son_stand_une_voiture_ne_finit_devant_personne():
+    header, rows = simulate.generate(scenario(0, 8, 20, 30))
+    rows = [r for r in rows if r["SessionTime"] <= 260]   # je pars dans le troisième tour
+    for r in rows:   # la voiture 3 ne quitte jamais son stand
+        r["CarIdxLapDistPct"][3], r["CarIdxTrackSurface"][3], r["CarIdxOnPitRoad"][3] = 0.02, tr.IN_PIT_STALL, True
+        r["CarIdxLap"][3], r["CarIdxLapCompleted"][3] = 1, 0
+    trace = tr.from_rows(header, rows)
+    assert events.find_race(trace).finish_positions(trace) == {0: 1, 1: 2, 2: 3, 3: 4}
+
+
+@pytest.mark.parametrize("laps, finish", [(3, 1), (2, 2)])
+def test_resultats_du_replay_penalite_ou_perimes(tmp_path, laps, finish):
+    """Définitifs, ils donnent ma place avec les pénalités. D'avant mon arrivée (il m'y manque un tour), ils ne
+    disent rien : l'appli annonçait une pénalité."""
+    course, view = extract(tmp_path, scenario(0, 8, 20, player=1), result_rows(3, laps, 3, order=(1, 0, 2)))
+    assert (course["resultat"]["arrivee"], view["finish"], view["finish_on_track"]) == (finish, finish, 2)
+
+
+@pytest.mark.parametrize("absent_s", [8.0, 14.0])
+def test_absente_en_passant_le_damier_elle_ne_repasse_pas_devant(tmp_path, absent_s):
+    """La voiture 1 suit le premier et disparaît du replay sur la ligne : on ne sait pas quand elle a fini, mais
+    son tour de rentrée ne la met devant personne."""
+    sc = scenario(0, 8, 40)
+    line = sc.start_s + sc.laps * sc.lap_s + 8
+    sc.cars[1].absent.append((line - absent_s / 2, line + absent_s / 2))
+    course, view = extract(tmp_path, sc)
+    assert [v["arrivee"] for v in course["voitures"]] == [1, 2, 3]
+    assert course["voitures"][1]["damier_s"] is None
+    assert view["timeline"]["position"][-1] == 3
+
+
+def test_le_pilote_suivi_par_un_spectateur_n_est_pas_parti():
+    """Le replay s'arrête quand celui qui l'enregistre s'en va, pas le pilote que l'on suit."""
+    header, rows = simulate.generate(scenario(0, 8, 20))
+    rows = [r for r in rows if r["SessionTime"] <= 250]
+    header["player"]["car_idx"], header["session"]["DriverInfo"]["DriverCarIdx"] = 1, 2
+    trace = tr.from_rows(header, rows)
+    assert events.find_race(trace).finish_positions(trace) == {0: 1, 1: 2, 2: 3}
+    header["player"]["car_idx"], header["session"]["DriverInfo"]["DriverCarIdx"] = 1, 1
+    trace = tr.from_rows(header, rows)
+    assert events.find_race(trace).finish_positions(trace) == {0: 1, 2: 2, 1: 3}

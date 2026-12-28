@@ -355,6 +355,8 @@ def class_ranking(course: dict) -> list[dict]:
     if key is None:
         return []
     same = [v for v in cars if v.get("classe_id") == mine.get("classe_id") and v.get(key)]
+    if not any(v.get("damier_s") is not None for v in same):
+        return []   # je suis parti avant la fin : personne n'est encore arrivé
     return sorted(same, key=lambda v: v[key])
 
 
@@ -411,18 +413,13 @@ def field(course: dict, my_laps: list[dict]) -> dict:
 
 def my_race_end_s(chrono: dict, mine: dict, positions: dict, me: int) -> float | None:
     """Quand ma course finit : mon arrivée ; après un abandon, le damier, ou avant lui mon dernier instant en piste
-    (ensuite garé à mon stand, ou parti). None quand le replay s'arrête alors que je roule encore."""
+    (ensuite garé à mon stand, ou parti : le replay s'arrête quand je quitte la session)."""
     if mine.get("damier_s") is not None:
         return mine["damier_s"]
     t, car = positions.get("t") or [], (positions.get("voitures") or {}).get(str(me)) or {}
     racing = [tk for tk, d, surface in zip(t, car.get("distance") or [], car.get("surface") or [])
               if d is not None and surface != IN_PIT_STALL]
-    flag = chrono.get("damier_s")
-    if not racing:
-        return flag
-    if flag is not None:
-        return min(flag, racing[-1])
-    return racing[-1] if racing[-1] < t[-1] else None
+    return min((x for x in (chrono.get("damier_s"), racing[-1] if racing else None) if x is not None), default=None)
 
 
 def my_incidents(result: dict, folder: Path, finish_s: float | None) -> int | None:
@@ -453,7 +450,8 @@ def build(folder: Path, root: Path) -> dict:
     shown = moments(events, course)
     start = chrono.get("depart_s") or 0.0
     last_lap_end = max((lap["end_s"] for lap in laps if lap["end_s"] is not None), default=start)
-    end = max([x for x in (chrono.get("damier_s"), last_lap_end) if x is not None]
+    my_end = my_race_end_s(chrono, mine, positions, me)
+    end = max([x for x in (chrono.get("damier_s"), my_end, last_lap_end) if x is not None]
               + [m["end_s"] for m in shown if m["end_s"] is not None])
     end = min(end + 5.0, chrono.get("fin_trace_s") or end + 5.0)
     circ = course.get("circuit") or {}
@@ -473,11 +471,12 @@ def build(folder: Path, root: Path) -> dict:
         "car": (course.get("voiture") or {}).get("nom"),
         "starters": plateau.get("partants"),
         "sof": plateau.get("sof_estime"),
-        "incidents": my_incidents(result, folder, my_race_end_s(chrono, mine, positions, me)),
+        "incidents": my_incidents(result, folder, my_end),
         "grid": result.get("grille"),
         "finish": result.get("arrivee"),
         "finish_on_track": mine.get("arrivee") if mine.get("damier_s") is not None else None,   # ligne non vue : inconnue
-        "laps_total": result.get("tours_course") or len(laps),
+        # sans drapeau à damier, le nombre de tours de la course est inconnu : mon dernier tour, même inachevé
+        "laps_total": result.get("tours_course") or (mine.get("unfinished_lap") or {}).get("n") or len(laps),
         "race": {"start_s": rounded(start, 2), "end_s": rounded(end, 2), "checkered_s": rounded(chrono.get("damier_s"), 2)},
         "me": me,
         "drivers": {str(v["car_idx"]): v.get("nom") for v in course.get("voitures") or [] if v.get("car_idx") is not None},

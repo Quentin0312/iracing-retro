@@ -1,6 +1,6 @@
 # Événements de ma course (`events.json`)
 
-`"format": "iretro.events"`, version courante **1.15**. Schéma : [schemas/events.schema.json](schemas/events.schema.json). Contrat : `iretro/formats/events.py`.
+`"format": "iretro.events"`, version courante **1.16**. Schéma : [schemas/events.schema.json](schemas/events.schema.json). Contrat : `iretro/formats/events.py`.
 
 Écrit par la brique `iretro.events` dans `iRacingRetro/courses/<course>/`, par une seule étape du lot du soir, `evenements`, une fois par course, après l'extraction, l'analyse de performance et la télémétrie : à partir de la trace du replay, du verdict d'iRacing tour par tour (`iracing_laps.json`, qui qualifie mes fautes), de la télémétrie de ma voiture (`telemetrie.json.gz`, qui précise ma réaction) et de l'analyse (`analyse.json`, dont les virages situent l'attaque et la défense), quand ils existent. Aucune autre brique ne l'écrit ni ne le déclenche ; `course.json` n'en dépend pas. Le fichier est à refaire (`events.is_up_to_date`) s'il manque, s'il est d'une version plus ancienne (nouvelles règles) ou plus ancien qu'une de ces entrées : seule cette étape est alors refaite au lot suivant. Recalcul à la main : `python -m iretro.events <dossier de la course>`.
 
@@ -10,7 +10,7 @@ C'est **la** liste des événements de ma course, pour toute l'appli : tous les 
 
 ```json
 {
-  "format": "iretro.events", "version": "1.15",
+  "format": "iretro.events", "version": "1.16",
   "iracing": {"version": "2026.12.16.02", "source": "installation", "build": "Release", "sdk": 2},
   "sources": ["replay"],
   "settings": {"confirm_pass_s": 2.0, "battle_gap_s": 1.0, "...": "..."},
@@ -41,6 +41,7 @@ C'est **la** liste des événements de ma course, pour toute l'appli : tous les 
 
 Tous les temps sont en secondes de session (celles de la trace, de la vidéo et de la carte).
 
+- `race` : `finish_s` (mon passage sous le drapeau à damier) vaut `null` après un abandon ; `checkered_s` et `laps` (tours du vainqueur) aussi quand je quitte la course avant le drapeau, le replay s'arrêtant là.
 - `events` : triés par début (le plus important d'abord à égalité). Les `id` des événements que le montage connaît viennent d'abord, dans l'ordre (`e01`, `e02`…) ; les autres (attaque, défense, côte à côte, que le montage ne filme pas) prennent les numéros suivants. Le montage (`highlights`) choisit ses moments parmi ces événements (sans `nearby_incident`, ni attaque, défense ou côte à côte) ; chaque moment de `moments.json` renvoie au sien par `event_id`. Les `id` des événements du montage ne dépendent que du replay (le verdict d'iRacing, l'analyse et la télémétrie requalifient un événement sans le renuméroter ; une faute retirée, voir le verdict d'iRacing, laisse son numéro vide, et un incident évité qu'elle cachait prend un numéro après les autres) ; ceux des attaques, défenses et côte à côte dépendent de l'analyse.
 - `kind` : `start` (départ), `overtake` (je dépasse), `overtaken` (je suis dépassé), `battle` (bataille), `mistake` (erreur), `off_track` (sortie de piste), `incident`, `attack`, `defense` (attaque, défense probables dans un virage), `side_by_side` (côte à côte), `avoidance` (incident d'une voiture devant moi, que j'évite : j'ai réagi), `nearby_incident` (incident d'une voiture devant moi sans réaction de ma part : pas un incident pour moi, rien d'affiché seul), `close_finish` (arrivée serrée), `pit_exit` (action en sortie des stands). Liste ouverte : un nouveau type est une version mineure.
 - `score` : importance de l'événement, de 0 à 100 (le montage garde ceux au-dessus de son seuil).
@@ -82,3 +83,4 @@ Tous les temps sont en secondes de session (celles de la trace, de la vidéo et 
 | 1.13 | 24/12/2026 | Virages ratés seul : un `mistake` avec son `corner` quand j'y perds au moins 0,7 s face à mon temps médian (`missed_corner_loss_s`), passage propre, aucune voiture à moins de 1 s en piste (`missed_corner_gap_s`), ni faute, incident évité, virage raté ou arrêt au stand dans les 5 s d'avant (`missed_corner_calm_s`), ni dégâts plus tôt dans la course. Il faut `analyse.json` ; numérotés après les événements du montage, qui ne les filme pas. |
 | 1.14 | 25/12/2026 | Une sortie de piste ou une erreur faite en évitant l'incident d'une autre voiture est causée par cet évitement (`caused_by`) : une seule action montrée. Aucun événement n'apparaît ni ne disparaît. |
 | 1.15 | 25/12/2026 | Ma vitesse habituelle à un endroit (`Trace.profile`) est la médiane de mes tours, chacun compté une fois : arrêtée après un accident, la voiture laissait des dizaines de relevés là où un passage normal en laisse un, et l'arrêt passait pour l'habitude. La faute commence donc quand je perds vraiment le contrôle (jusqu'à 3 s plus tôt), et l'accident du 24/12 n'est plus qu'un seul incident au lieu de deux, les places perdues avec lui. Un contact fort qu'iRacing compte en deux fois (perte de contrôle, puis choc : 2 et 2) est vu comme un contact (`loss_points`). Rien à compléter dans un fichier 1.14. |
+| 1.16 | 28/12/2026 | Une course que je quitte avant le drapeau à damier n'a plus ni drapeau ni arrivée (`race.checkered_s`, `finish_s`, `laps` : `null`). Le dernier passage du premier sur la ligne en tenait lieu : fausse arrivée serrée, faux dernier tour, rien après. Rien à compléter dans un fichier 1.15. |
