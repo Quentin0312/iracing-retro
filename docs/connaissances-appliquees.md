@@ -75,7 +75,7 @@ Sur de vraies courses : les gestes confirmés par Quentin à Oulton Park sont to
 | Annonces justes sur le mouillé | 98 sur 165 | 117 sur 117 |
 | Freinages « à la limite » sur le mouillé | 2 sur 214 | les mêmes 71 que séance par séance |
 
-En simulation (32 courses, adhérence à 65 % à partir de la mi-course), les fausses annonces passent de 25 à 5 % sur le sec et de 16 à 2 % sur le mouillé, et 89 % des gestes nets du mouillé sont trouvés, au lieu de 65 %. Un état court se mesure encore mieux sur lui-même qu'avec les repères de l'autre : sur des morceaux d'une minute de ces séances, quatre annonces sur cinq sont justes, contre moins d'une sur deux quand le mouillé est jugé avec les repères du sec.
+En simulation (32 courses, adhérence à 65 % à partir de la mi-course), les fausses annonces passent de 25 à 5 % sur le sec et de 16 à 2 % sur le mouillé, et 89 % des gestes nets du mouillé sont trouvés, au lieu de 65 %. Un état court se juge encore mieux sur lui-même qu'avec les repères de l'autre : sur des morceaux d'un tour de la séance mouillée, 77 % des annonces sont justes, contre 44 % avec les repères du sec. En moins d'un tour, tous les virages n'ont pas été pris : rien n'est mesuré, ni équilibre, ni freinage à la limite.
 
 Limites :
 

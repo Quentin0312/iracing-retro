@@ -3,6 +3,7 @@ et repères de la voiture (car.py). Partagé par techniques.py (frein, accélér
 """
 from __future__ import annotations
 
+import bisect
 import copy
 import math
 import statistics
@@ -10,6 +11,9 @@ from dataclasses import dataclass
 
 from . import car
 from .car import quantile, smooth
+
+WHOLE_LAP = 0.9     # part du tour à avoir parcourue pour mesurer un état de la piste : en deçà, pas tous les virages
+QUIET_SHARE = 0.1   # en ligne droite : force latérale sous 10 % de mon maximum, loin du virage le plus doux, même mouillé
 
 
 @dataclass(frozen=True)
@@ -116,13 +120,28 @@ class Signals:
 
     def measured_during(self, when: list[bool]) -> Signals:
         """Les mêmes voies, face à mes références de ces instants seulement : la pluie arrivée en pleine course, le pneu ne
-        tient ni autant, ni au même angle."""
+        tient ni autant, ni au même angle. Moins d'un tour n'en donne pas : ni équilibre, ni freinage à la limite."""
         part = copy.copy(self)
         part.valid = [valid and now for valid, now in zip(self.valid, when)]
-        part.max_lat = part._max_lat()
-        part.use_car(car.measure(part, self.front_weight))
+        seen = {int(100 * p) for p, valid in zip(self.lap_pct, part.valid) if valid and p is not None}
+        if len(seen) >= 100 * WHOLE_LAP:
+            part.max_lat = part._max_lat()
+            part.use_car(car.measure(part, self.front_weight))
+        else:
+            part.car = part.max_braking = None
         part.valid = self.valid
         return part
+
+    def quiet_from(self, t: float) -> float:
+        """Le premier instant à partir de `t` où aucun geste n'est en cours : à fond, sans frein, en ligne droite. `t` avant
+        mon premier relevé ; jamais (inf) s'il n'y en a plus jusqu'au dernier."""
+        if t <= self.t[0]:
+            return t
+        for i in range(bisect.bisect_left(self.t, t), self.n):
+            pedals = not self.pedals or self.throttle[i] >= self.cfg.full and self.brake[i] < self.cfg.brake_on
+            if pedals and (not self.max_lat or abs(self.lat[i]) < QUIET_SHARE * self.max_lat):
+                return self.t[i]
+        return math.inf
 
     def _max_lat(self) -> float | None:
         moving = [abs(x) for x, valid in zip(self.lat or [], self.valid) if valid]

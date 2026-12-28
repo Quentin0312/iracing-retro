@@ -116,10 +116,10 @@ def _mediane(passes: list[dict], f) -> float | None:
     return rounded(statistics.median(xs), 1) if xs else None
 
 
-def _etat_de_la_piste(periodes: list[dict] | None) -> Callable[[float], int]:
+def _etat_de_la_piste(s: Signals, periodes: list[dict] | None) -> Callable[[float], int]:
     """L'état de la piste à un instant : 0 dans les périodes comparées, et un numéro par tranche entre elles. Tant qu'elle ne
-    change pas (None), 0 toute la course."""
-    bords = [x for p in periodes or [] for x in (p["debut_s"], p["fin_s"])]
+    change pas (None), 0 toute la course. Il change entre deux gestes, jamais au milieu d'un seul."""
+    bords = [s.quiet_from(x) for p in periodes or [] for x in (p["debut_s"], p["fin_s"])]
 
     def etat(t: float) -> int:
         rang = bisect.bisect_right(bords, t)
@@ -159,7 +159,8 @@ def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: 
             p["videos"] = _videos(p["start_s"], p["end_s"], sources) if p.get("time_s") else []
     compares = [p for p in ps if se_compare(periodes, p["start_s"], p["end_s"])]
     adherence = grip.budget(ch, longueur, [t for t in tours if t.get("debut_s") is not None and t.get("fin_s") is not None], compares)
-    etat, s = _etat_de_la_piste(periodes), Signals(ch, (telem.get("vehicle") or {}).get("front_weight"))
+    s = Signals(ch, (telem.get("vehicle") or {}).get("front_weight"))
+    etat = _etat_de_la_piste(s, periodes)
     etats = [etat(t) for t in s.t]
     # mesurés sur le sec et le mouillé mêlés, les repères de la voiture ne vaudraient ni pour l'un, ni pour l'autre
     selon = {0: s} if periodes is None else {k: s.measured_during([e == k for e in etats]) for k in {0, *etats}}

@@ -146,6 +146,30 @@ def test_la_pluie_en_pleine_course(rain, compared, share):
     assert doc["techniques"] == sorted(doc["techniques"], key=techniques.IN_ORDER)
 
 
+def test_la_piste_change_entre_deux_gestes(rain):
+    """Au milieu d'un geste, la limite attend que je sois à fond en ligne droite : aucun n'est coupé, perdu ni compté deux fois."""
+    run, starts = rain
+    s = Signals(run["channels"], run["front_weight"])
+    moments = techniques.detect(s, run["length_m"], run["laps"], run["corners"])
+    assert len(moments) > 100
+    for m in moments:
+        at = s.quiet_from((m["start_s"] + m["end_s"]) / 2)
+        assert m["end_s"] <= at and not any(x["start_s"] < at < x["end_s"] for x in moments)
+    assert all(t <= s.quiet_from(t) < t + 20 for t in starts[1:])
+    assert (s.quiet_from(s.t[0] - 5), s.quiet_from(s.t[-1] + 5)) == (s.t[0] - 5, math.inf)
+
+
+def test_moins_d_un_tour_n_est_pas_mesure(rain):
+    """Quelques secondes de ligne droite entre deux averses : un petit virage n'y devient pas un vrai, ni un freinage la limite."""
+    run, starts = rain
+    s = Signals(run["channels"], run["front_weight"])
+    lap = run["laps"][1]
+    for end_s, measured in ((lap["fin_s"], True), (lap["debut_s"] + 12, False), (lap["debut_s"], False)):
+        part = s.measured_during([lap["debut_s"] <= t < end_s for t in s.t])
+        assert (part.car is not None, part.max_braking is not None, part.max_lat != s.max_lat) == (measured,) * 3
+        assert part.valid is s.valid
+
+
 # ---------------------------------------------------------------- course trop courte : mes autres courses
 
 def _doc(vehicle, full, source="race", samples=9000, rear_seen=True, aero=0.0, aero_source="ride height"):
