@@ -293,25 +293,39 @@ def test_mon_meilleur_tour_est_celui_de_la_piste_comparee(tmp_path):
 
 # ---------------------------------------------------------------- ma vitesse habituelle
 
-@pytest.mark.parametrize("mine, lap", [
-    ([DRY] * 6 + [WET] * 4, 3), ([DRY] * 6 + [WET] * 4, 9), ([DRY] * 6 + [WET], 7), ([1.05 * DRY] * 6 + [1.05 * WET] * 3, 9),
-    ([6 * DRY, WET, WET], 3),
-], ids=["au sec", "sous la pluie", "un seul tour mouillé", "plus lent que les autres", "deux tours seulement"])
-def test_ma_vitesse_habituelle_suit_la_piste(mine, lap):
-    """La pluie ne ralentit que les virages, de 0,2 à 0,8 tour : 72 s au lieu de 60, et rien dans la ligne droite. Quand je
-    roule à mon rythme, ma vitesse habituelle est partout la mienne ; le peloton ne le dit qu'un tiers de tour après la pluie."""
-    trace = _trace(_field([DRY] * 6 + [WET] * 5, mine=mine))
+RAIN = [DRY] * 6 + [WET] * 5
+LEAVING = {c: [0.96 * DRY] * 6 for c in range(6, 11)}   # cinq voitures plus rapides, qui abandonnent à la pluie
+
+
+@pytest.mark.parametrize("cars, others_class, lap, pace", [
+    (_field(RAIN), (), 3, 1.0),
+    (_field(RAIN), (), 9, 1.0),
+    (_field(RAIN, mine=[DRY] * 6 + [WET]), (), 7, 1.0),
+    (_field(RAIN, mine=[1.05 * DRY] * 6 + [1.05 * WET] * 3), (), 9, 1.0),
+    (_field(RAIN, mine=[DRY, DRY, 4 * DRY, WET]), (), 4, 1.0),
+    (_field(RAIN, mine=[DRY, DRY, 4 * DRY, WET]), range(1, 6), 4, 1.0),
+    (_field(RAIN, mine=[DRY] * 6 + [WET] + [1.15 * WET] * 3), range(1, 6), 9, 1 / 1.15),
+    (_field(RAIN, mine=[DRY] * 6 + [WET] + [1.1 * WET] * 3) | LEAVING, range(2, 6), 9, 1 / 1.1),
+], ids=["au sec", "sous la pluie", "un seul tour mouillé", "plus lent que les autres", "deux tours seulement",
+        "deux tours seulement, seul de ma classe", "abîmé, seul de ma classe", "abîmé, quand les plus rapides ont abandonné"])
+def test_ma_vitesse_habituelle_suit_la_piste(cars, others_class, lap, pace):
+    """La pluie ne ralentit que les virages, de 0,2 à 0,8 tour : 72 s au lieu de 60, et rien dans la ligne droite. `pace` : ma
+    vitesse, rapportée à mon habitude ; le peloton ne dit la pluie qu'un tiers de tour après son arrivée. Le tour de 400 s est
+    un arrêt au stand."""
+    trace = _trace(cars)
+    trace.drivers = {c: {"CarClassID": int(c in others_class)} for c in cars}
+    trace.pit[0] = [d is not None and d < len(cars[0]) and cars[0][int(d)] == 4 * DRY for d in trace.dist[0]]
     for dist in trace.dist.values():
-        rain = next(d for t, d in zip(trace.t, dist) if t >= 6 * DRY)
+        rain = next((d for t, d in zip(trace.t, dist) if t >= 6 * DRY and d is not None), 0.0)
         for k, d in enumerate(dist):
-            if d is not None and d >= round(rain):
+            if d is not None and d >= round(rain) > 0:
                 at = WET * (d % 1)
                 dist[k] = int(d) + (at / 100 if at < 20 else 0.2 + (at - 20) / 120 if at < 92 else (at - 12) / 100)
     trace.follow(track_state(trace, {}, CHANGE))
     assert trace.track.changed
-    k0, k1 = (trace.index_at(sum(mine[:n])) for n in (lap - 1, lap))
+    k0, k1 = (trace.index_at(sum(cars[0][:n])) for n in (lap - 1, lap))
     seen = {round(trace.dist[0][k] % 1, 2): trace.speed(0)[k] / trace.expected_speed(0, k) for k in range(k0 + 8, k1 - 8)}
-    assert [seen[place] for place in (0.4, 0.5, 0.6, 0.7, 0.9)] == pytest.approx([1.0] * 5, abs=0.02)
+    assert [seen[place] for place in (0.4, 0.5, 0.6, 0.7, 0.9)] == pytest.approx([pace] * 5, abs=0.02)
 
 
 # ---------------------------------------------------------------- mes temps habituels
