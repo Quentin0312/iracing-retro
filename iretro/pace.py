@@ -29,4 +29,6 @@ def places(race: dict) -> dict:
     paces = [pace for car in rivals if (pace := _pace_s(car)) is not None]
     mine = _pace_s(me)
     finish = race["resultat"]["arrivee"] if len(rivals) == len(cars) else me.get("arrivee_classe_officielle")
+    if finish is None and me.get("arrivee"):   # résultats d'iRacing provisoires dans le replay : l'ordre d'arrivée calculé
+        finish = 1 + sum((car.get("arrivee") or 1000) < me["arrivee"] for car in rivals)
     return {"finish": finish, "pace": None if mine is None else 1 + sum(pace < mine for pace in paces)}

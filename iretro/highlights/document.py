@@ -1,6 +1,7 @@
 """Le document moments.json d'une course, assemblé à partir de ses événements."""
 from __future__ import annotations
 
+from .. import compat
 from ..cameras import DEFAULT_ROLE, camera_group
 from ..events import Race, find_race
 from ..events import document as events_document
@@ -36,19 +37,16 @@ def moment_doc(trace: Trace, m: Moment, moment_id: str, event_id: str, clips: li
 def race_doc(trace: Trace, race: Race) -> dict:
     """Le départ, le damier et mes places."""
     me = trace.player
-    k_end = trace.index_at(race.player_end(trace) + 0.5)
-    while k_end > 0 and trace.dist[me][k_end] is None:  # replay coupé avant la ligne
-        k_end -= 1
+    official = compat.to_int(compat.get(race.final_results(trace), me, "Position"))
     return {
         "session_num": trace.session_num,
         "start_s": round(race.start_s, 2),
-        "checkered_s": round(race.checkered_s, 2) if race.checkered_s else None,
+        "checkered_s": round(race.checkered_s, 2) if race.checkered_s is not None else None,
         "finish_s": round(race.finish_s[me], 2) if me in race.finish_s else None,
         "laps": race.laps, "ref_lap_s": round(race.ref_lap_s, 3),
         "grid_position": race.grid_position(trace, me),
-        # résultat officiel d'iRacing s'il est dans le replay : juste même si le
-        # replay s'arrête avant que tout le monde ait passé la ligne
-        "finish_position": (trace.results.get(me) or {}).get("Position") or race.standing.position(me, k_end),
+        # résultat d'iRacing (pénalités comprises) s'il est définitif dans le replay
+        "finish_position": official or race.finish_positions(trace)[me],
     }
 
 
