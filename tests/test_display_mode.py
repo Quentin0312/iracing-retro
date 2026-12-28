@@ -185,6 +185,47 @@ def test_gardien_renonce_sans_effacer_la_note(pc):
     assert dm.read_note()["mode"] == "openxr" and pc.now < 2 * dm.GIVE_UP_S
 
 
+def test_gardien_ne_defait_pas_une_chaine_qui_vient_de_commencer(pc, monkeypatch):
+    """La chaîne prend la note en main pendant que le gardien lit la page : il ne touche à rien."""
+    write_note("openxr", 777)
+    monkeypatch.setattr(dm, "pid_vivant", lambda pid: pid == 777)
+    app = FakeApp("monitor")
+    assert not dm.restore(app, pc.say) and app.clicks == 0 and dm.read_note()["pid"] == 777
+
+
+def test_un_seul_programme_clique_a_la_fois(pc, monkeypatch):
+    monkeypatch.setattr(dm, "LOCK_S", 0)
+    write_note("openxr", DEAD_PID)
+    app = FakeApp("monitor")
+    with dm.file_lock(dm.LOCK):
+        assert not dm.restore(app, pc.say)
+        with pytest.raises(dm.NotOnMonitor):
+            dm.force_monitor(app, pc.say)
+    assert app.clicks == 0 and dm.read_note()["pid"] == DEAD_PID
+
+
+def test_gardien_survit_a_une_erreur_de_windows(pc):
+    write_note("openxr", DEAD_PID)
+    app, errors = FakeApp("monitor"), [OSError("COM"), OSError("COM")]
+
+    def make():
+        if errors:
+            raise errors.pop()
+        return app
+    dm._watch(make_app=make)
+    assert app.mode == "openxr" and dm.read_note() is None
+
+
+def test_ouverture_de_session_ne_se_fie_pas_au_numero_d_avant(pc, monkeypatch):
+    """PC coupé net : au redémarrage, un autre programme porte le numéro de la chaîne."""
+    write_note("openxr", 777)
+    monkeypatch.setattr(dm, "pid_vivant", lambda pid: True)
+    app = FakeApp("monitor")
+    monkeypatch.setattr(dm._watch, "__defaults__", (lambda: app,))
+    dm.main(["--remettre"])
+    assert app.mode == "openxr" and dm.read_note() is None
+
+
 def test_note_illisible_ou_inconnue(pc):
     pc.note.parent.mkdir()
     for text in ("{pas du json", "[]", '{"mode": "autre"}'):
@@ -195,21 +236,21 @@ def test_note_illisible_ou_inconnue(pc):
 def test_avant_de_fermer_l_application(pc, monkeypatch):
     app = FakeApp("monitor")
     monkeypatch.setattr(dm, "App", lambda: app)
-    assert dm.restore_before_closing(pc.say) and pc.said == []
+    assert dm.try_restore(say=pc.say) and pc.said == []
     write_note("openxr", os.getpid())
     pc.names = set()
-    assert not dm.restore_before_closing(pc.say) and dm.read_note() and pc.runonce == [True]   # déjà fermée
+    assert not dm.try_restore(say=pc.say) and dm.read_note() and pc.runonce == [True]   # déjà fermée
     pc.names = {UI}
-    assert dm.restore_before_closing(pc.say) and app.mode == "openxr"
+    assert dm.try_restore(say=pc.say) and app.mode == "openxr"
     write_note("openxr", os.getpid())
     monkeypatch.setattr(dm, "App", lambda: 1 / 0)
-    assert not dm.restore_before_closing(pc.say) and dm.read_note()
+    assert not dm.try_restore(say=pc.say) and dm.read_note()
 
 
 # ---------- le jeu lancé ----------
 def test_jeu_a_l_ecran_prouve_par_sa_ligne_de_commande(pc):
     pc.games[9] = (dm.LAUNCHER_EXE, "start_protected_game.exe -ui_port=1 -display_mode=monitor")
-    assert dm.check_launch(None, pc.say) and pc.killed == []
+    assert dm.check_launch(None, say=pc.say) and pc.killed == []
 
 
 @pytest.mark.parametrize("selected", [None, dm.MONITOR])
@@ -219,8 +260,19 @@ def test_jeu_ouvert_dans_le_casque_referme(pc, selected):
     pc.games[10] = (SIM, "x -display_mode=openxr")
     pc.games[11] = (dm.LAUNCHER_EXE, "start_protected_game.exe autre_jeu")       # l'anti-triche d'un autre jeu
     with pytest.raises(dm.NotOnMonitor, match="openxr"):
-        dm.check_launch(selected, pc.say)
+        dm.check_launch(selected, say=pc.say)
     assert sorted(pc.killed) == [9, 10] and list(pc.games) == [11]
+
+
+def test_lanceur_reste_d_une_course_ignore(pc):
+    pc.games[8] = (dm.LAUNCHER_EXE, "x -display_mode=openxr")
+    before = dm.game_pids()
+    pc.games[9] = (dm.LAUNCHER_EXE, "x -display_mode=monitor")
+    assert dm.check_launch(None, before, say=pc.say) and pc.killed == []
+    pc.games = {8: (dm.LAUNCHER_EXE, "x -display_mode=monitor"), 10: (SIM, "x -display_mode=openxr")}
+    with pytest.raises(dm.NotOnMonitor):
+        dm.check_launch(None, before, say=pc.say)
+    assert pc.killed == [10]
 
 
 def test_jeu_venu_apres_son_lanceur_referme_aussi(pc, monkeypatch):
@@ -232,21 +284,21 @@ def test_jeu_venu_apres_son_lanceur_referme_aussi(pc, monkeypatch):
             pc.games[10] = (SIM, None)
     monkeypatch.setattr(pc, "sleep", sleep)
     with pytest.raises(dm.NotOnMonitor):
-        dm.check_launch(None, pc.say)
+        dm.check_launch(None, say=pc.say)
     assert pc.killed == [9, 10]
 
 
 def test_ligne_de_commande_illisible(pc):
     pc.games[10] = (SIM, None)
-    assert dm.check_launch(dm.MONITOR, pc.say) and pc.killed == []               # l'application affichait Monitor
+    assert dm.check_launch(dm.MONITOR, say=pc.say) and pc.killed == []               # l'application affichait Monitor
     with pytest.raises(dm.NotOnMonitor, match="Impossible de savoir"):           # rien ne le prouve
-        dm.check_launch(None, pc.say)
+        dm.check_launch(None, say=pc.say)
     assert pc.killed == [10]
 
 
 def test_jeu_jamais_venu(pc):
     ticks = []
-    assert dm.check_launch(dm.MONITOR, pc.say, tick=lambda: ticks.append(1)) is False and len(ticks) > 100
+    assert dm.check_launch(dm.MONITOR, say=pc.say, tick=lambda: ticks.append(1)) is False and len(ticks) > 100
 
 
 # ---------- dans l'ouverture d'un replay ----------
@@ -309,8 +361,8 @@ def test_retro_sort_avec_son_code_et_rend_le_choix_avant_de_fermer(tmp_path, mon
     monkeypatch.setattr("iretro.son_capture.preparer", lambda *a, **k: None)
     monkeypatch.setattr(fermeture, "instantane", lambda: set())
     monkeypatch.setattr(fermeture, "fermer_iracing", lambda *a, avant_appli, **k: (avant_appli(), done.append("fermée")))
-    monkeypatch.setattr(dm, "read_note", lambda: {"mode": "openxr"})
-    monkeypatch.setattr(dm, "restore_before_closing", lambda say: done.append("choix"))
+    monkeypatch.setattr(dm, "pending", lambda: True)
+    monkeypatch.setattr(dm, "try_restore", lambda say: done.append("choix"))
     monkeypatch.setattr(fenetres_ui, "liberer", lambda **k: done.append("place"))
     monkeypatch.setattr(fenetres_ui, "remettre_appli", lambda **k: None)
     with pytest.raises(SystemExit) as end:

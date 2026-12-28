@@ -1084,10 +1084,12 @@ def test_lot_mort_en_pleine_capture_remis_en_ordre(tmp_path, monkeypatch, capsys
                 "rf_1600_oulton_park8.rpy": {"statut": "fait", "essais": 1, "etapes": {}}})
     morts = recovery.lots_morts(e)
     assert morts == [("rf_1600_oulton_park9.rpy", "capture", debut.timestamp())]
-    sauvees = []
+    sauvees, ouvert = [], []
+    monkeypatch.setattr("iretro.fermeture.sim_ouvert", lambda: ouvert.append(1) or True)
+    monkeypatch.setattr(recovery, "remettre_mode_affichage", lambda: pytest.fail("Quentin est peut-être en course"))
     recovery.reprendre_apres_lot_mort(e, morts, sauver=lambda: sauvees.append(1))
     r = e["replays"]["rf_1600_oulton_park9.rpy"]
-    assert faits == ["simulateur", "écran", "son"] and sauvees == [1]
+    assert faits == ["simulateur", "écran", "son"] and sauvees == [1] and ouvert
     assert r["statut"] == "echec" and "capture" in r["erreur"] and r["progress"]["current"] is None
     if os.name != "nt":                   # l'heure de création ne se règle pas sous Windows
         assert vieille.exists() and plus_tard.exists()

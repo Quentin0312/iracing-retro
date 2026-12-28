@@ -215,13 +215,14 @@ class _Routeur(threading.Thread):
                               "origine": self.origine, "chaine_pid": os.getpid()})
 
     def _relever_origine(self) -> None:
-        """Le réglage de Quentin, lu juste avant de poser le nôtre. Lève OSError tant que Windows ne le donne pas,
-        LECTURE_S au plus. Déjà sur notre sortie : un reste d'un traitement sans note, jamais son choix."""
+        """Le réglage de Quentin, lu juste avant de poser le nôtre. Lève OSError tant que Windows ne le donne pas ;
+        passé LECTURE_S, seulement tant que le simulateur n'a pas de session audio : il peut être lent à l'ouvrir, et
+        poser le nôtre sans avoir lu le sien le perdrait. Déjà sur notre sortie : un reste d'un traitement sans note, jamais son choix."""
         from . import routage_audio
         try:
             lue = routage_audio.lire(self.pid)
         except OSError:
-            if time.monotonic() - self.vu_a < LECTURE_S:
+            if time.monotonic() - self.vu_a < LECTURE_S or not routage_audio.a_une_session(self.pid):
                 raise
             return
         lue = "" if lue == self.sortie.id else lue

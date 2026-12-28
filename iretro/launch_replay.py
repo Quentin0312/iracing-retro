@@ -250,16 +250,17 @@ def open_replay(replay=None, say=print, ecran=None):
     from .fenetres_ui import garder, ranger
     garder(ecran)                   # prévenu dès qu'une fenêtre d'iRacing se montre
     vu = {"app": None, "mode": None}
+    deja = display_mode.game_pids()
 
     def a_l_ecran(app):
         vu.update(app=app, mode=display_mode.force_monitor(app, say=say))
     if not press_launch(name, say=say, ecran=ecran, before_launch=a_l_ecran):
         return None
     say("Launch activé, chargement du simulateur…")
-    if not display_mode.check_launch(vu["mode"], say=say, tick=lambda: ranger(ecran)):
+    if not display_mode.check_launch(vu["mode"], deja, say=say, tick=lambda: ranger(ecran)):
         say("Le simulateur n'a pas démarré.")
         return None
-    display_mode.restore(vu["app"], say=say)    # le jeu a reçu son mode : le choix de Quentin revient tout de suite
+    display_mode.try_restore(vu["app"], say=say)    # le jeu a reçu son mode : le choix de Quentin revient tout de suite
     return wait_for_replay(say=say, ecran=ecran)
 
 

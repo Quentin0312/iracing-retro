@@ -81,8 +81,12 @@ class App:
         self._els: list = []
 
     def _window(self):
-        kids = self._uia.GetRootElement().FindAll(SCOPE_CHILDREN, self._uia.CreateTrueCondition())
-        for i in range(kids.Length):
+        try:
+            kids = self._uia.GetRootElement().FindAll(SCOPE_CHILDREN, self._uia.CreateTrueCondition())
+            n = kids.Length
+        except Exception:  # noqa: BLE001  (Windows occupé ou session verrouillée : COMError, au tour suivant)
+            return None
+        for i in range(n):
             try:
                 el = kids.GetElement(i)
                 if el.CurrentName == WINDOW_NAME and exe_of(el.CurrentProcessId).lower() == UI_EXE.lower():

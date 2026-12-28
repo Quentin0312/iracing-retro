@@ -213,9 +213,9 @@ def main(argv=None):
         from .fenetres_ui import liberer, rouvrir
 
         def avant_appli(**k):
-            if display_mode.read_note():       # choix écran ou casque VR pas encore rendu : il se règle dans l'appli
+            if display_mode.pending():         # choix écran ou casque VR pas encore rendu : il se règle dans l'appli
                 rouvrir()
-                display_mode.restore_before_closing(say=log)
+                display_mode.try_restore(say=log)
             liberer(**k)
         if sortie_son and not a.garder_iracing:
             from .son_capture import lacher

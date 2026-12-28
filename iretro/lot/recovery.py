@@ -59,8 +59,8 @@ def lacher_son() -> None:
 def remettre_mode_affichage() -> None:
     """Appli iRacing encore ouverte, juste avant de la fermer : le choix écran ou casque VR y est remis (sinon le
     gardien le remet à sa prochaine ouverture). Ne lève jamais."""
-    from ..iracing.display_mode import restore_before_closing
-    restore_before_closing(say=log)
+    from ..iracing.display_mode import try_restore
+    try_restore(say=log)
 
 
 def remettre_ecran() -> None:
@@ -146,7 +146,9 @@ def reprendre_apres_lot_mort(etat: dict, morts: list[tuple[str, str | None, floa
         log(f"Le lot précédent s'est arrêté net pendant « {etape or 'une étape'} » de {nom} "
             "(processus disparu, rien de remis) : remise en ordre.")
     if any(etape == "capture" for _, etape, _ in morts):
-        remettre_mode_affichage()
+        from ..fermeture import sim_ouvert
+        if not sim_ouvert():             # ouvert, Quentin est peut-être en course : le gardien le fera après
+            remettre_mode_affichage()
         fermer_sim_orphelin()
         remettre_ecran()
         remettre_son_et_appli()

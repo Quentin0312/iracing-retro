@@ -155,6 +155,10 @@ def test_reglage_d_avant_illisible_le_filmage_ne_s_entend_pas_pour_autant(monkey
     w.pid = 7
     assert r.tour() == sc.ESSAI_S and w.appels == []
     r.vu_a -= sc.LECTURE_S
+    ouverte = []
+    monkeypatch.setattr(routage_audio, "a_une_session", lambda pid: bool(ouverte))
+    assert r.tour() == sc.ESSAI_S and w.appels == []        # simulateur lent à ouvrir son son : sa sortie sera lisible
+    ouverte.append(1)
     assert r.tour() == sc.CONTROLE_S and w.sortie == CABLE.id
 
 
