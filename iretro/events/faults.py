@@ -175,7 +175,7 @@ def detect_missed_corners(trace: Trace, race: Race, s: Settings, events: list[Ev
     median = {v["virage"]: v.get("median_s") for v in analyse.get("virages") or []}
     explained = [(e.start_s, float("inf") if "damage" in e.tags else e.end_s) for e in events if e.type in MY_FAULTS
                  or (e.type == "avoidance" and e.my_reaction != reaction.NONE)]
-    explained += [(st["entry_s"], st["exit_s"]) for st in stops if st["car_idx"] == me]
+    explained += [(st["entry_s"] - s.pit_margin_s, st["exit_s"]) for st in stops if st["car_idx"] == me]
     out: list[Event] = []
     for p in sorted(analyse.get("passages") or [], key=lambda p: p.get("debut_s") or 0.0):
         ref, a, b = median.get(p["virage"]), p.get("debut_s"), p.get("fin_s")

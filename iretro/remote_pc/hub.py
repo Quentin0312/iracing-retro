@@ -307,7 +307,7 @@ class WakeHub:
     def _answer(self, request: BaseHTTPRequestHandler) -> None:
         def number(name: str) -> int:
             text = request.headers.get(name) or ""
-            return int(text) if text.isascii() and text.isdigit() else -1
+            return int(text) if re.fullmatch(r"[0-9]{1,18}", text) else -1
 
         job, length = self._take(number("X-Job")), number("Content-Length")
         if job is None or job.cancelled or length != (job.length if number("X-Status") == 200 else 0):
@@ -315,7 +315,8 @@ class WakeHub:
                 job.fail()
             request.close_connection = True      # corps non lu
             return _json(request, 410, {"error": "morceau plus attendu"})
-        job.size, job.kind = number("X-Size"), request.headers.get("X-Type") or "application/octet-stream"
+        kind = request.headers.get("X-Type") or ""
+        job.size, job.kind = number("X-Size"), kind if re.fullmatch(r"video/[a-z0-9.+-]+", kind) else "application/octet-stream"
         job.status = number("X-Status")
         job.ready.set()
         previous = request.connection.gettimeout()
@@ -388,7 +389,7 @@ def route(hub: WakeHub, request: BaseHTTPRequestHandler, method: str, path: str)
 def _span(header: str | None, size: int) -> tuple[int, int, bool] | None:
     """(début, fin exclue, partiel) d'un en-tête Range ; None : hors du fichier. Une forme inconnue
     (plusieurs plages) vaut le fichier entier, comme le permet HTTP."""
-    m = re.fullmatch(r"bytes=(\d*)-(\d*)", header or "", re.ASCII)
+    m = re.fullmatch(r"bytes=([0-9]{0,18})-([0-9]{0,18})", header or "")
     if not m or not (m[1] or m[2]):
         return 0, size, False
     if not m[1]:

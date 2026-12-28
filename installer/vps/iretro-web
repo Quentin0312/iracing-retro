@@ -1,0 +1,91 @@
+#!/bin/sh
+# Gère la page web privée sur ce VPS. Posé par installer/vps/install.sh ; docs/acces-distance.md.
+set -eu
+CODE=/opt/iretro
+PC='& "$env:LOCALAPPDATA\Programs\iretro-app\resources\runtime\python\python.exe" -m iretro.remote.sync'   # dans PowerShell
+
+admin() {
+  cd "$CODE"
+  exec runuser -u iretro -- env PYTHONDONTWRITEBYTECODE=1 python3 -m iretro.remote.admin --dossier /var/lib/iretro "$@"
+}
+
+healthy() {
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    curl -fsS --max-time 5 http://127.0.0.1:8787/api/session >/dev/null 2>&1 && systemctl -q is-active iretro-web && return 0
+    sleep 1
+  done
+  return 1
+}
+
+# Lancé chaque nuit (iretro-web-maj.timer). Le code de la page seulement, qui tourne sans aucun droit : ce qui tourne en
+# administrateur, ce fichier et les services, ne change que par « mise-a-jour », lancée à la main. Une version qui ne
+# démarre pas est abandonnée pour celle d'avant, retenue sous « refs/iretro/avant » le temps de l'essai : si le VPS
+# s'éteint au milieu, la nuit suivante le reprend.
+update_code() {
+  branch=$(git -C "$CODE" symbolic-ref --short HEAD)
+  old=$(git -C "$CODE" rev-parse -q --verify refs/iretro/avant || git -C "$CODE" rev-parse HEAD)
+  git -C "$CODE" fetch -q --depth 1 origin "$branch"
+  new=$(git -C "$CODE" rev-parse FETCH_HEAD)
+  [ "$new" != "$old" ] || return 0
+  git -C "$CODE" update-ref refs/iretro/avant "$old"
+  git -C "$CODE" checkout -q -f -B "$branch" "$new"
+  failed=
+  if ! git -C "$CODE" diff --quiet "$old" "$new" -- iretro; then
+    systemctl restart iretro-web
+    if healthy; then
+      echo "Page web mise à jour."
+    else
+      failed=oui
+      git -C "$CODE" checkout -q -f -B "$branch" "$old"
+      systemctl restart iretro-web
+      healthy || true
+      echo "La nouvelle version ne démarre pas : retour à celle d'avant, nouvel essai la nuit prochaine." >&2
+    fi
+  fi
+  git -C "$CODE" update-ref -d refs/iretro/avant
+  [ -z "$failed" ]
+}
+
+if [ "$(id -u)" != 0 ]; then
+  echo "À lancer avec sudo." >&2
+  exit 1
+fi
+case "${1:-}" in
+  mise-a-jour) exec bash "$CODE/installer/vps/install.sh" "--$1" ;;
+  desinstaller)
+    bash "$CODE/installer/vps/install.sh" "--$1"
+    printf '%s\n\n  %s\n' "Sur le PC, dans PowerShell, pour qu'il n'envoie plus rien :" "$PC --delier" ;;
+  adresse)
+    [ -z "${2:-}" ] || exec bash "$CODE/installer/vps/install.sh" "$2"
+    echo "https://$(cat /etc/iretro/adresse)" ;;
+  nginx)
+    sed "s/DOMAINE/$(cat /etc/iretro/adresse)/" "$CODE/installer/vps/nginx.conf" |
+      if [ -f /proc/net/if_inet6 ]; then cat; else grep -vF 'listen [::]'; fi ;;
+  maj-auto) update_code ;;
+  repond) healthy ;;
+  jeton)
+    token=$(admin "$@")
+    if [ "$2" = pc ]; then
+      cat <<FIN
+Sur le PC, dans PowerShell :
+
+  $PC --regler https://$(cat /etc/iretro/adresse)
+
+puis coller ce jeton, montré une seule fois (ne l'envoyer à personne) :
+
+FIN
+      cp /etc/iretro/adresse /etc/iretro/pc      # l'adresse que le PC connaît
+    fi
+    echo "  $token" ;;
+  mot-de-passe | appareils | retirer | manque) admin "$@" ;;
+  *) cat <<'AIDE'
+sudo iretro-web mot-de-passe    changer le mot de passe (chaque navigateur devra le retaper)
+sudo iretro-web appareils       qui est connecté
+sudo iretro-web retirer <id>    déconnecter un appareil (téléphone perdu)
+sudo iretro-web jeton pc        relier le PC, avec un nouveau jeton : l'ancien ne vaut plus rien (relay : l'ESP32)
+sudo iretro-web adresse <nom>   changer de nom de domaine
+sudo iretro-web mise-a-jour     tout mettre à jour maintenant (la page l'est seule, chaque nuit)
+sudo iretro-web desinstaller    tout retirer de ce VPS
+AIDE
+  ;;
+esac

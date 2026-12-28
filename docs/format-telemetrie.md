@@ -24,7 +24,7 @@ iRacing les écrit dans `Documents\iRacing\telemetry\` quand l'enregistrement es
 
 Les `.ibt` d'origine ne sont ni déplacés ni effacés. Une heure de course pèse quelques centaines de Mo en `.ibt` et environ 4 Mo dans `telemetrie.json.gz` : c'est ce fichier qui est gardé, avec le nom, la taille et l'empreinte du `.ibt` d'où il vient.
 
-**Rattachement** à une course (`course.json`) : même sous-session iRacing (`SubSessionID`) et le fichier contient la session de course (`SessionNum`). Si la sous-session est inconnue d'un côté : même circuit, fichier commencé à moins de 12 h de la course, et contenant la session de course. Les temps sont ceux de la session (`SessionTime`), la même horloge que les vidéos et `course.json`.
+**Rattachement** à une course (`course.json`) : même sous-session iRacing (`SubSessionID`) et le fichier contient la session de course (`SessionNum`). Si la sous-session est inconnue d'un côté (course hors ligne, contre l'IA) : même circuit, fichier commencé à moins de 12 h de la course, contenant la session de course, et mes passages de la ligne aux mêmes instants que dans `course.json` (0,02 s d'écart au plus sur 7 vraies courses) : plusieurs courses le même soir sur le même circuit ne se mélangent pas. Les temps sont ceux de la session (`SessionTime`), la même horloge que les vidéos et `course.json`.
 
 ## Organisation du code
 
@@ -48,7 +48,7 @@ Les `.ibt` d'origine ne sont ni déplacés ni effacés. Une heure de course pès
 
 Celles des autres formats ([formats.md](formats.md)) : temps en secondes de session, chemins relatifs à `iRacingRetro/`, `null` pour une valeur inconnue, clés en anglais, textes affichés en français. **Positions en mètres depuis la ligne** (`*_m`), pour comparer directement deux passages. Les virages et les numéros de tour sont ceux de l'analyse de performance : le passage `V3-T5` de `pilotage.json` est celui de `analyse.json`. Versions : `"version": "majeur.mineur"`, déclarées dans `iretro/formats/telemetrie.py` ; tout changement suit la liste « Changer un format » de [formats.md](formats.md).
 
-**Virages utilisés**, par ordre de préférence : ceux d'`analyse.json` ; sinon la référence du circuit (`iRacingRetro/circuits/<id>/decoupage.json`) ; sinon un découpage provisoire tiré de ma vitesse, qui n'est pas gardé comme référence (la référence reste celle de l'analyse de performance, tirée de toutes les voitures).
+**Virages utilisés**, par ordre de préférence : ceux d'`analyse.json` ; sinon la référence du circuit (`iRacingRetro/circuits/<id>/decoupage.json`) ; sinon un découpage provisoire, fait avec les mêmes règles à partir de ma seule vitesse, qui n'est pas gardé comme référence (la référence reste celle de l'analyse de performance, tirée de toutes les voitures).
 
 **Passage propre** (`clean`) : comme dans l'analyse de performance (ni premier tour, ni sortie de piste, ni voie des stands, ni perte de contrôle restée sur la piste dans ce virage, même règle), d'après la télémétrie elle-même (`PlayerTrackSurface`, `OnPitRoad`).
 

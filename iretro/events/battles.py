@@ -10,7 +10,7 @@ from . import reaction
 from .event import Event
 from .gaps import NeighbourGaps, contested_moments
 from .neighbours import approach_start, lap_length_m, neighbour_gaps, racing_gaps
-from .race import Race, lap_of, runs
+from .race import Race, lap_of, pit_times, runs
 from .settings import Settings
 from .verdict import MY_FAULTS
 
@@ -94,6 +94,7 @@ def detect_contested(trace: Trace, race: Race, s: Settings, events: list[Event],
     # d'un choc qui ne m'a pas ralenti, seul le virage du choc est expliqué
     explained = [e.incident_window if e.bare_shock else (e.start_s, e.end_s) for e in events if e.type in MY_FAULTS or (
         e.type == "avoidance" and e.my_reaction != reaction.NONE)]
+    explained += pit_times(trace, me, s.pit_margin_s)   # je freine pour mon arrêt, ou j'en repars
     out = []
     for m in contested_moments(analyse, gaps, s.contested_gap_s, s.contested_loss_s, explained):
         attack = m["close_car"] == "ahead"

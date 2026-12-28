@@ -96,7 +96,7 @@ def virages_de(dossier: Path | None, racine: Path | None, circuit_id, ch: dict, 
         ref = DECOUPAGE.read(chemin) if chemin else None
         if ref and ref.get("virages"):
             return ref["virages"], {"source": "circuit reference", "reference": chemin.relative_to(racine).as_posix()}
-    virages = decoupage.numeroter(decoupage.depuis_profil(_profil(ch, longueur, tours), longueur), circuit_id)
+    virages, _ = decoupage.first_split(_profil(ch, longueur, tours), longueur, circuit_id)
     return virages, {"source": "telemetry speed (provisional)", "reference": None}
 
 
@@ -144,7 +144,7 @@ def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: 
     resume = []
     for vir in virages:
         propres = [p for p in ps if p["corner"] == vir["id"] and p.get("clean") and p.get("time_s")]
-        e = {"corner": vir["id"], "name": vir.get("nom", vir["id"]), "clean_passes": len(propres),
+        e = {"corner": vir["id"], "name": vir.get("nom") or vir["id"], "clean_passes": len(propres),
              "best": None, "worst": None, "median_brake_start_m": None, "median_min_speed_kmh": None,
              "median_full_throttle_m": None, "comparison": None}
         if propres:
@@ -173,7 +173,7 @@ def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: 
                       "rate_hz": telem.get("rate_hz"), "channels": sorted(ch)},
         "track_length_m": longueur,
         "segmentation": {**info_virages, "corners": [
-            {"id": x["id"], "name": x.get("nom", x["id"]), "start_pct": x["debut_pct"], "end_pct": x["fin_pct"],
+            {"id": x["id"], "name": x.get("nom") or x["id"], "start_pct": x["debut_pct"], "end_pct": x["fin_pct"],
              "apex_pct": x.get("apex_pct")} for x in virages]},
         "corners": resume,
         "passes": ps,
@@ -181,14 +181,6 @@ def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: 
         "car": voiture,
         "techniques": gestes,
     }
-
-
-def _mes_tours(manifeste: dict) -> list[dict]:
-    moi = (manifeste.get("pilote") or {}).get("car_idx")
-    for v in manifeste.get("voitures") or []:
-        if v.get("car_idx") == moi:
-            return [t for t in v.get("tours") or [] if t.get("debut_s") is not None and t.get("fin_s") is not None]
-    return []
 
 
 def _extraire(manifeste: dict, dossier: Path, dossier_ibt: Path | None, garde: dict | None, ecrire: bool) -> dict:
@@ -227,7 +219,7 @@ def analyser_dossier(dossier: Path, dossier_ibt: Path | None = None, racine: Pat
     telem = None if reextraire else extraction.charger(dossier)
     if telem is None or not extraction.complete(telem):
         telem = _extraire(manifeste, dossier, dossier_ibt, garde=telem, ecrire=ecrire)
-    tours = _mes_tours(manifeste) or pilotage.tours_depuis_telemetrie(telem["channels"])
+    tours = extraction.mes_tours(manifeste) or pilotage.tours_depuis_telemetrie(telem["channels"])
     longueur = (telem.get("track") or {}).get("length_m") or (manifeste.get("circuit") or {}).get("longueur_m")
     virages, info = virages_de(dossier, racine, (manifeste.get("circuit") or {}).get("id"), telem["channels"],
                                longueur, tours)
@@ -288,7 +280,7 @@ def comparer(dossier: Path, a: str, b: str) -> dict:
     vir = next(x for x in doc["segmentation"]["corners"] if x["id"] == pa["corner"])
     L = doc["track_length_m"]
     manifeste = COURSE.read(dossier) or {}
-    tours = {t["n"]: t for t in (_mes_tours(manifeste) or pilotage.tours_depuis_telemetrie(telem["channels"]))}
+    tours = {t["n"]: t for t in (extraction.mes_tours(manifeste) or pilotage.tours_depuis_telemetrie(telem["channels"]))}
     xa, xb = vir["start_pct"] * L, vir["end_pct"] * L
     ta = pilotage.trace(telem["channels"], L, tours[pa["lap"]], xa, xb)
     tb = pilotage.trace(telem["channels"], L, tours[pb["lap"]], xa, xb)
