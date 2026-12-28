@@ -195,9 +195,9 @@ export interface PilotageDoc {
       [k: string]: unknown | undefined;
     };
     /**
-     * Mesurés sur cette course, ou repris de mes autres courses avec la voiture (`races`) ; null : ni l'un ni l'autre
+     * Mesurés sur cette course, ou repris de mes autres courses avec la voiture (`races`), ou, la piste ayant changé en pleine course, mesurés sur les périodes comparées d'analyse.json seules (depuis 1.7) ; null : aucun des trois
      */
-    source: 'race' | 'other races' | null;
+    source: 'race' | 'other races' | 'part of the race' | null;
     races: string[];
     /**
      * Plus grand travers relevé en ligne droite : voiture faussée par un choc
