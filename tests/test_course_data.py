@@ -132,6 +132,9 @@ def test_vignette_jamais_le_depart():
     assert course_data.thumbnail({"clips": clips, "moments": moments}) == {"fichier": "courses/x/clips/c1.mp4", "instant_s": 6.5}
     # Seul le départ retenu : le clip filmé quand même, quelques secondes après son début
     assert course_data.thumbnail({"clips": clips, "moments": moments[:1]}) == {"fichier": "courses/x/clips/c1.mp4", "instant_s": 5.0}
+    # … même quand ce clip est un morceau de la course entière, filmée dès l'attente sur la grille
+    taken = [{"id": "c1", "fichier": "courses/x/course_entiere.mp4", "video_debut_s": 100.0, "debut_s": 291.0}]
+    assert course_data.thumbnail({"clips": taken, "moments": moments[:1]}) == {"fichier": "courses/x/course_entiere.mp4", "instant_s": 196.0}
     full = {"fichier": "courses/x/course_entiere.mp4", "video_debut_s": 100.0, "video_fin_s": 1300.0}
     assert course_data.thumbnail({"clips": clips[1:], "moments": [], "videos": {"course_entiere": full}}) == {
         "fichier": "courses/x/course_entiere.mp4", "instant_s": 600.0}

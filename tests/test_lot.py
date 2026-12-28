@@ -481,7 +481,7 @@ class OutilsFactices:
 
 def _course_a_compresser(tmp_path, monkeypatch):
     from iretro import compression as co
-    monkeypatch.setattr(co, "_nvenc_hevc", lambda ffmpeg: False)
+    monkeypatch.setattr(co, "nvenc_available", lambda ffmpeg, codec: False)
     monkeypatch.setattr(co, "defaut_copie", lambda *a: None)
     d = tmp_path / "courses" / "c"
     d.mkdir(parents=True)

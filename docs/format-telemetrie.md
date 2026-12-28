@@ -135,7 +135,7 @@ Lu et écrit par `iretro.formats.DRIVING`.
 ```
 
 - `braking` : la première phase de frein du tronçon (frein à plus de 5 %, jusqu'à ce qu'il retombe sous 2 %). `null` si je ne freine pas (courbe rapide) ; `lift_m` dit alors où je lève le pied (accélérateur sous 50 %). `abs_s` : temps passé avec l'ABS actif (`null` si la voie manque).
-- `full_throttle_m` : où je remets pleine charge (plus de 95 %) après le point le plus lent ; `full_throttle_share_pct` : part du temps du tronçon à pleine charge ; `coast_s` : temps sans gaz (moins de 10 %) ni frein.
+- `full_throttle_m` : où je remets pleine charge (plus de 95 %) après le point le plus lent ; `full_throttle_share_pct` : part du temps du tronçon à pleine charge ; `coast_s` : temps sans gaz (moins de 10 %) ni frein. Sans la voie du frein, `lift_m` et `coast_s` valent `null`.
 - `grip` (1.4) : ma part du budget d'adhérence, du début de mon freinage au point le plus lent. Freinage et virage réunis en une seule force, comparée à la plus grande que j'aie atteinte **au même endroit** dans la course : le relief, le dévers et la gomme du jour sont donc déjà dedans. `used_pct` est la moyenne, `lowest_pct` et `lowest_m` le creux (souvent entre la fin du frein et le virage). 100 % veut dire « mon meilleur », pas la limite du pneu, et ne prouve pas que le passage est rapide. Absent d'un passage qui n'est pas propre.
 - `videos` : comme dans `analyse.json`, chaque vidéo brute qui contient le passage, avec l'instant de début et de fin dans le fichier (absent sans `course.json`).
 

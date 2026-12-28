@@ -405,6 +405,22 @@ def test_sans_events_json_ni_depassement_ni_faute():
     assert zones_de_depassement([c], set(), [])["liste"] == [] and mes_erreurs([c], set(), [])["list"] == []
 
 
+def test_une_course_sans_trace_ou_sans_evenements(sem, tmp_path):
+    """Sans son tracé, les dépassements d'une course tombaient tous à la corde du virage : ils se placent sur celui de
+    la semaine, le même circuit. Sans ses événements, elle manquait aux totaux sans que rien ne le dise."""
+    racine = tmp_path / "retro"
+    shutil.copytree(sem[0], racine)
+    first, second = semaine.lister(racine)[CLE][:2]
+    (racine / "courses" / first / "circuit.json").unlink()
+    (racine / "courses" / second / "events.json").unlink()
+    doc = semaine.calculer(racine, CLE, ecrire=False)
+    seen, expected = ({d["id"]: d["carte"] for d in x["depassements"]["liste"]} for x in (doc, sem[1]))
+    assert any(i.startswith(f"{first}/") for i in seen) and not any(i.startswith(f"{second}/") for i in seen)
+    for i, place in seen.items():
+        assert (place["x"], place["y"]) == pytest.approx((expected[i]["x"], expected[i]["y"]), abs=2)
+    assert sem[1]["avertissements"] == [] and [a.split(" : ")[0] for a in doc["avertissements"]] == [second]
+
+
 def test_bilan_1_x_recalcule(sem):
     """Un semaine.json 1.x n'est plus lu (2.0 : dépassements et fautes d'events.json) : l'appli le recalcule."""
     from iretro.formats import SEMAINE, write_json
