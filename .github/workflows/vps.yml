@@ -1,0 +1,31 @@
+# Installation de la page web privée (docs/acces-distance.md), pour de vrai : sur chaque système annoncé, une machine neuve
+# l'installe, la relance, la met à jour, la casse et la retire. Seulement quand ce qui tourne sur le VPS change.
+name: VPS
+
+on:
+  pull_request:
+    paths: ["installer/vps/**", "tests/vps/**", "iretro/remote/**", "iretro/remote_pc/hub.py", "iretro/formats/**", ".github/workflows/vps.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vps-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vps:
+    name: VPS · ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:12", "debian:13", "ubuntu:24.04", "ubuntu:26.04"]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Lint (shellcheck)
+        run: shellcheck --exclude=SC2016 installer/vps/install.sh installer/vps/iretro-web tests/vps/*.sh
+      - name: Installer, relancer, mettre à jour, casser, retirer
+        run: tests/vps/lancer.sh ${{ matrix.image }}

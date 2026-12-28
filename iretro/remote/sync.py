@@ -1,7 +1,8 @@
 """Envoi du PC vers la page web : étoiles reprises, données, interface et images envoyées. Aucune vidéo ne part.
 
     python -m iretro.remote.sync                          envoyer ce qui a changé
-    python -m iretro.remote.sync --regler https://…       relier ce PC à la page (demande le jeton du PC)
+    python -m iretro.remote.sync --regler https://…       relier ce PC à la page (demande le jeton du PC), premier envoi
+    python -m iretro.remote.sync --delier                 ne plus rien envoyer, ne plus répondre à la page
 
 Sans adresse réglée (`[distance]` de config.toml), rien ne part jamais. Lancé à la fin de chaque analyse de nuit et,
 quand l'appli est ouverte, dès que quelque chose change (`watch`). Il s'arrête de lui-même si iRacing s'ouvre : ce
@@ -13,6 +14,7 @@ import argparse
 import getpass
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -34,6 +36,7 @@ from .publication import DIST, EMPTY, Builder
 TIMEOUT_S = 60
 STOP_LIMIT_S = 10                # prévenu depuis plus longtemps (réseau muet) : on sort sans attendre
 WATCH_EVERY_S = 60
+TOKEN = re.compile(r"[A-Za-z0-9_-]{43}")     # la forme de ceux que donne le VPS (`remote.access`)
 RETRY_S = 15 * 60                # rien de neuf sur le PC (les étoiles posées à distance sont reprises), ou envoi refusé
 
 
@@ -175,9 +178,12 @@ def watch(every_s: float = WATCH_EVERY_S) -> threading.Thread:
 
 
 def link(address: str) -> int:
-    """Relie ce PC à la page : l'adresse et le jeton sont essayés avant d'être enregistrés."""
-    token = getpass.getpass("Jeton du PC (ne s'affiche pas) : ").strip()
+    """Relie ce PC à la page : l'adresse et le jeton sont essayés avant d'être enregistrés, puis tout part une
+    première fois. Un premier envoi impossible maintenant partira tout seul, comme les suivants."""
+    token = getpass.getpass("Jeton du PC (clic droit pour coller, il ne s'affiche pas) : ").strip()
     try:
+        if not TOKEN.fullmatch(token):         # Ctrl+V ne colle rien ici dans certaines fenêtres de Windows
+            raise SyncError("ce n'est pas un jeton. Celui du VPS fait 43 caractères.")
         Site(address, token).post("/sync/plan", {"publication": EMPTY})
         # Le même jeton sert à lire les vidéos du PC : rien ne tourne pour autant sans la tâche de l'allumage.
         for section in ("distance", "reveil"):
@@ -186,17 +192,42 @@ def link(address: str) -> int:
     except (SyncError, ErreurConfig) as e:
         print(f"Rien n'est enregistré : {e}", file=sys.stderr)
         return 1
-    print("PC relié à la page.")
+    _start_agent()
+    print("PC relié à la page. Premier envoi, quelques minutes au plus…", flush=True)
+    if main([]) != 0:
+        print("Il partira tout seul, l'appli ouverte ou à la fin de la prochaine analyse.")
+    return 0
+
+
+def _start_agent() -> None:
+    """La tâche qui envoie les vidéos, si elle est installée : un PC délié l'avait arrêtée. Déjà lancée, rien ne change."""
+    if sys.platform == "win32":
+        subprocess.run([sys.executable, "-m", "iretro.remote_pc.boot", "lancer"], cwd=REPO_DIR, capture_output=True)
+
+
+def unlink() -> int:
+    """Délie ce PC. Ce qui est en ligne y reste : « sudo iretro-web desinstaller », sur le VPS, l'efface."""
+    try:
+        for section in ("distance", "reveil"):
+            for key in ("adresse", "jeton"):
+                write_setting(section, key, None)
+    except ErreurConfig as e:
+        print(str(e), file=sys.stderr)
+        return 1
+    print("PC délié : il n'envoie plus rien et ne répond plus à la page.")
     return 0
 
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description="Envoyer les données vers la page web privée.")
-    p.add_argument("--regler", metavar="ADRESSE", help="relier ce PC à la page à cette adresse")
+    p.add_argument("--regler", metavar="ADRESSE", help="relier ce PC à la page à cette adresse, et tout envoyer")
+    p.add_argument("--delier", action="store_true", help="ne plus rien envoyer, ne plus répondre à la page")
     p.add_argument("--lot", action="store_true", help="appelé par l'analyse de nuit : son verrou est normal")
     a = p.parse_args(argv)
     if a.regler:
         return link(a.regler)
+    if a.delier:
+        return unlink()
     root = config().sorties
     say = _journal(root)
     try:

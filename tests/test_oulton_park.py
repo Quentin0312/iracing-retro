@@ -7,7 +7,7 @@ données, sans iRacing : événements (events.json) puis moments forts choisis p
 score 25, celui de retro), extraction (course.json, positions) et analyse de performance. Le
 résultat est comparé à tests/donnees/oulton_park/attendu.json, relevé sur
 cette course et vérifié à l'œil sur la vidéo (15 moments, 7 clips, départ P3,
-arrivée P7, 7 virages, tour théorique 1:44.671, point fort au V4).
+arrivée P12, 7 virages, tour théorique 1:44.671, point fort au V4).
 
 Si un réglage de la détection ou de l'analyse change ce résultat, ce test
 échoue et dit quoi : c'est voulu. Quand le changement est le bon (après
@@ -71,6 +71,7 @@ def releve(root: Path) -> dict:
         "positions": {"echantillons": len(pos["t"]), "voitures": len(pos["voitures"]),
                       "ma_distance_finale": round(max(x for x in pos["voitures"][str(me)]["distance"] if x is not None), 3)},
         "perf": {
+            "source": a["decoupage"]["source"],          # les virages livrés vont au tracé relevé dans ce vrai replay
             "virages": [[v["id"], v["debut_pct"], v["fin_pct"]] for v in a["decoupage"]["virages"]],
             "tours_propres": a["resume"]["tours_propres"],
             "meilleur_tour_s": a["resume"]["meilleur_tour_s"],
@@ -130,7 +131,9 @@ def test_clips(obtenu, attendu):
 def test_resultat_et_positions(obtenu, attendu):
     r, e = obtenu["resultat"], attendu["resultat"]
     assert (r["grille"], r["arrivee"], r["tours"], r["tours_course"]) == (e["grille"], e["arrivee"], e["tours"], e["tours_course"])
-    assert (r["grille"], r["arrivee"]) == (3, 7)                    # vu sur la vidéo et dans les résultats d'iRacing
+    # Grille vue sur la vidéo ; 12e d'après les tours officiels d'iRacing (iracing_laps.json) : accidenté au dernier
+    # tour, je suis parti avant l'arrivée des autres, et les résultats gardés par le replay me disaient encore 7e.
+    assert (r["grille"], r["arrivee"]) == (3, 12)
     for k in ("meilleur_tour_s", "tour_theorique_s"):
         assert abs(r[k] - e[k]) <= TOL_TOUR_S, k
     assert obtenu["mes_positions_par_tour"] == attendu["mes_positions_par_tour"]
@@ -142,6 +145,7 @@ def test_resultat_et_positions(obtenu, attendu):
 
 def test_analyse_de_performance(obtenu, attendu):
     p, e = obtenu["perf"], attendu["perf"]
+    assert p["source"] == e["source"]
     assert [v[0] for v in p["virages"]] == [v[0] for v in e["virages"]]
     for g, m in zip(p["virages"], e["virages"]):
         assert abs(g[1] - m[1]) <= TOL_PCT and abs(g[2] - m[2]) <= TOL_PCT, m[0]

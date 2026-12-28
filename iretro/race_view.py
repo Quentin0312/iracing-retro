@@ -280,11 +280,17 @@ PHASE_KEYS = ("brake_m", "turn_in_m", "release_m", "throttle_m", "first_drop_m",
 SAME_APEX_PCT = 0.0002   # deux arrondis du même point
 
 
-def reference(gap: dict | None, circuit: dict | None = None, pilotage: dict | None = None) -> dict | None:
+def same_corner(a: dict, b: dict) -> bool:
+    """Le même virage dans deux fichiers : un autre découpage peut donner le même identifiant à un autre endroit."""
+    return a["id"] == b["id"] and None not in (a.get("apex_pct"), b.get("apex_pct")) and abs(a["apex_pct"] - b["apex_pct"]) <= SAME_APEX_PCT
+
+
+def reference(gap: dict | None, circuit: dict | None = None, pilotage: dict | None = None, shown: list[dict] | None = None) -> dict | None:
     """Moi face au pilote plus rapide que `iretro.reference` a choisi dans ma course, virage par virage : ce que
     j'y perds d'habitude, à l'entrée et à la sortie, et les freinages et vitesses des deux. `None` face à
     moi-même (personne de plus rapide), ou tant que le fichier d'une ancienne version n'est pas recalculé.
-    Mes gestes (`phases`) viennent de ma télémétrie (`pilotage.json`) : `None` sans elle."""
+    Mes gestes (`phases`) viennent de ma télémétrie (`pilotage.json`) : `None` sans elle.
+    `shown` : les virages du reste de la page, qui portent le même nom ici."""
     chosen = (gap or {}).get("reference") or {}
     if chosen.get("kind") != "driver":
         return None
@@ -292,13 +298,13 @@ def reference(gap: dict | None, circuit: dict | None = None, pilotage: dict | No
     if not any(c.get("loss_s") is not None for c in cut):
         return None
     # Mes gestes se mesurent depuis le point le plus lent : un pilotage calculé sur un autre découpage ne vaut plus rien ici.
-    same = {c["id"] for c in ((pilotage or {}).get("segmentation") or {}).get("corners") or [] for d in cut
-            if c["id"] == d["id"] and c.get("apex_pct") is not None and abs(c["apex_pct"] - d["apex_pct"]) <= SAME_APEX_PCT}
+    same = {c["id"] for c in ((pilotage or {}).get("segmentation") or {}).get("corners") or [] for d in cut if same_corner(c, d)}
     mine = {c["corner"]: c.get("usual") for c in (pilotage or {}).get("corners") or [] if c["corner"] in same}
+    names = {c["id"]: c["name"] for c in shown or [] for d in cut if same_corner(c, d)}
     return {"name": chosen.get("name"), "gap_s": rounded(chosen.get("gap_s")),
             "my_lap": ((gap.get("me") or {}).get("best_lap") or {}).get("n"),
             "track_m": (circuit or {}).get("longueur_m"),
-            "corners": [{"id": c["id"], "name": corner_name((circuit or {}).get("id"), {**c, "nom": c.get("name")}),
+            "corners": [{"id": c["id"], "name": names.get(c["id"]) or corner_name((circuit or {}).get("id"), {**c, "nom": c.get("name")}),
                          **{k: rounded(c[k], 4) for k in ("start_pct", "apex_pct", "end_pct")},
                          **{k: rounded(c.get(k)) for k in ("loss_s", "entry_loss_s", "exit_loss_s")},
                          "me": {**driving(c, "my_"), "phases": phases(mine.get(c["id"]))}, "ref": driving(c, "ref_"),
@@ -342,20 +348,21 @@ def events_context(laps: list[dict], events: dict | None, corner_ids: set[str]) 
         lap["contested"] = fights.get(lap["n"], [])
 
 
-RANK_KEYS = ("arrivee_classe_officielle", "arrivee_officielle", "arrivee")
+OFFICIAL_KEYS = ("arrivee_classe_officielle", "arrivee_officielle")
 
 
 def class_ranking(course: dict) -> list[dict]:
-    """Les voitures de ma classe classées à l'arrivée, du premier au dernier. Une seule sorte de
-    place pour toutes (la première que ma voiture a), pour ne pas mélanger classe et général."""
+    """Les voitures de ma classe classées à l'arrivée, du premier au dernier : la place officielle (pénalités
+    comprises) de celles qui en ont une, une seule sorte pour toutes pour ne pas mélanger classe et général, puis
+    les autres dans l'ordre calculé (je suis parti avant qu'elles arrivent). Vide si personne n'est arrivé."""
     me = course["pilote"]["car_idx"]
     cars = course.get("voitures") or []
     mine = next((v for v in cars if v.get("car_idx") == me), {})
-    key = next((k for k in RANK_KEYS if mine.get(k)), None)
-    if key is None:
+    same = [v for v in cars if v.get("classe_id") == mine.get("classe_id")]
+    key = next((k for k in OFFICIAL_KEYS if any(v.get(k) for v in same)), None)
+    if not any(v.get("damier_s") is not None for v in same) or not (key or any(v.get("arrivee") for v in same)):
         return []
-    same = [v for v in cars if v.get("classe_id") == mine.get("classe_id") and v.get(key)]
-    return sorted(same, key=lambda v: v[key])
+    return sorted(same, key=lambda v: (not v.get(key), v.get(key) or v.get("arrivee") or len(cars) + 1))
 
 
 def winner(course: dict, positions: dict, ref_lap_s: float) -> dict | None:
@@ -411,18 +418,13 @@ def field(course: dict, my_laps: list[dict]) -> dict:
 
 def my_race_end_s(chrono: dict, mine: dict, positions: dict, me: int) -> float | None:
     """Quand ma course finit : mon arrivée ; après un abandon, le damier, ou avant lui mon dernier instant en piste
-    (ensuite garé à mon stand, ou parti). None quand le replay s'arrête alors que je roule encore."""
+    (ensuite garé à mon stand, ou parti : le replay s'arrête quand je quitte la session)."""
     if mine.get("damier_s") is not None:
         return mine["damier_s"]
     t, car = positions.get("t") or [], (positions.get("voitures") or {}).get(str(me)) or {}
     racing = [tk for tk, d, surface in zip(t, car.get("distance") or [], car.get("surface") or [])
               if d is not None and surface != IN_PIT_STALL]
-    flag = chrono.get("damier_s")
-    if not racing:
-        return flag
-    if flag is not None:
-        return min(flag, racing[-1])
-    return racing[-1] if racing[-1] < t[-1] else None
+    return min((x for x in (chrono.get("damier_s"), racing[-1] if racing else None) if x is not None), default=None)
 
 
 def my_incidents(result: dict, folder: Path, finish_s: float | None) -> int | None:
@@ -453,7 +455,8 @@ def build(folder: Path, root: Path) -> dict:
     shown = moments(events, course)
     start = chrono.get("depart_s") or 0.0
     last_lap_end = max((lap["end_s"] for lap in laps if lap["end_s"] is not None), default=start)
-    end = max([x for x in (chrono.get("damier_s"), last_lap_end) if x is not None]
+    my_end = my_race_end_s(chrono, mine, positions, me)
+    end = max([x for x in (chrono.get("damier_s"), my_end, last_lap_end) if x is not None]
               + [m["end_s"] for m in shown if m["end_s"] is not None])
     end = min(end + 5.0, chrono.get("fin_trace_s") or end + 5.0)
     circ = course.get("circuit") or {}
@@ -473,11 +476,12 @@ def build(folder: Path, root: Path) -> dict:
         "car": (course.get("voiture") or {}).get("nom"),
         "starters": plateau.get("partants"),
         "sof": plateau.get("sof_estime"),
-        "incidents": my_incidents(result, folder, my_race_end_s(chrono, mine, positions, me)),
+        "incidents": my_incidents(result, folder, my_end),
         "grid": result.get("grille"),
         "finish": result.get("arrivee"),
         "finish_on_track": mine.get("arrivee") if mine.get("damier_s") is not None else None,   # ligne non vue : inconnue
-        "laps_total": result.get("tours_course") or len(laps),
+        # sans drapeau à damier, le nombre de tours de la course est inconnu : mon dernier tour, même inachevé
+        "laps_total": result.get("tours_course") or (mine.get("unfinished_lap") or {}).get("n") or len(laps),
         "race": {"start_s": rounded(start, 2), "end_s": rounded(end, 2), "checkered_s": rounded(chrono.get("damier_s"), 2)},
         "me": me,
         "drivers": {str(v["car_idx"]): v.get("nom") for v in course.get("voitures") or [] if v.get("car_idx") is not None},
@@ -492,6 +496,6 @@ def build(folder: Path, root: Path) -> dict:
         "corners": cut,
         "field": field(course, laps),
         "winner": winner(course, positions, ref_lap_s),
-        "reference": reference(REFERENCE_GAP.read(folder), circ, DRIVING.read(folder)),
+        "reference": reference(REFERENCE_GAP.read(folder), circ, DRIVING.read(folder), cut),
         "weather": weather.of_course(course),
     }

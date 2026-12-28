@@ -43,6 +43,9 @@ npm run dev                   # dans le navigateur ; catalogue des composants : 
 npm run runtime && npm run dist   # (Windows) installateur dans app/release/ (docs/installation.md)
 ```
 
+Installation de la page web privée (Linux, Docker) : `tests/vps/lancer.sh debian:12` l'installe sur une machine neuve,
+la met à jour, la casse et la retire (`vps.yml` en CI, quand ce qui tourne sur le VPS change).
+
 La CI (`.github/workflows/tests.yml`) lance lint + tests sous Linux et Windows à chaque PR, et pour
 l'appli `npm run check` (Linux et Windows) + les tests visuels (Linux), et sous Windows construit et
 essaie l'appli installable (runtime + installateur, gardé 7 jours dans les artefacts).
@@ -107,6 +110,7 @@ En attendant, chaque besoin a un seul endroit :
 | Lecture du replay en accéléré vers la trace | `scan_replay.py` ; lecture de la trace : `trace.py` |
 | Course d'un autre pilote (replay enregistré en spectateur, ou pilote de ma course) : la même trace racontée de sa place, dans `spectateur/`, jamais dans `courses/` | `spectator.py` (`python -m iretro.spectator TRACE --pilote N`) ; pilotes en course : `trace.race_drivers` |
 | Place en course, voisines au classement, arrivée figée (seule définition : trace, vue d'une course, montage) | `trace.py` (`Standing`), par `Race.standing` dans la détection |
+| Place à l'arrivée selon la règle d'iRacing, même quand je quitte la course avant la fin ; résultats du replay encore provisoires ou non | `events/race.py` (`Race.finish_positions`, `Race.final_results`) |
 | Événements de ma course (dépassements, batailles, incidents, pression…) : seul endroit qui les détecte | `events/` → `events.json` (`detect_events`, `events.gaps`) ; conception : https://claude.ai/artifact/UbvuokvqX7QCkfACwhi6RM ; règles et seuils : tableau des événements détectés (Références) |
 | Moments forts (ce qu'on filme), à partir des événements ; caméra selon l'écart (`GapCameras`) | `highlights/` |
 | Règle des caméras (jamais de TV), rôles de caméra et leurs groupes iRacing | `cameras.py` (`is_forbidden`, `CAMERA_GROUPS`, `camera_group`) ; liste des groupes d'un replay : `common.camera_groups` |
@@ -118,7 +122,7 @@ En attendant, chaque besoin a un seul endroit :
 | Verdict d'iRacing tour par tour (incidents, sorties de piste : source de vérité du « tour propre ») | `iracing_laps.py` → `iracing_laps.json` ; à défaut, meilleur tour d'iRacing puis relevé du replay (`course_data/laps.py`, `laps_of`) |
 | Ma place au rythme (tour médian face à ma classe) et à l'arrivée, course par course | `pace.py` (`places`), servi dans La semaine |
 | Analyse de performance, bilan de la semaine | `perf/`, `semaine/` |
-| Vrais noms des virages (par circuit et tracé ; « Vn » quand un nom manque) | `corner_names.py` (`name_at`), données `data/corner_names.json` |
+| Virages de chaque circuit, livrés avec l'appli : place, numéro, vrai nom (« Vn » quand un nom manque) ; découpage du tour, stable dès la première course | `corner_names.py`, données `data/corner_names.json` (ajouter un circuit : `docs/format-analyse.md`) ; `perf/decoupage.py` (`first_split`) |
 | Moi face à un pilote de ma course environ 1 s plus rapide (choix de la référence, écart mètre par mètre, entrée et sortie de chaque virage, freinage et courbe de vitesse des deux) | `reference.py` → `reference_gap.json` |
 | Vitesse et début de freinage de n'importe quelle voiture à partir de ses positions ; instants recalés sur les images du replay (`frame_clock`) | `perf/driving.py` |
 | Télémétrie de ma voiture (.ibt) : lecture, rattachement à la course, pilotage par virage, mes gestes habituels dans chaque virage (`usual.py`) | `telemetrie/` (`ibt.py` seul lecteur du format .ibt) |
@@ -135,7 +139,7 @@ En attendant, chaque besoin a un seul endroit :
 | Envoyer une belle action : extrait léger (H.264, 20 Mo au plus) mis dans le presse-papiers de Windows | `share.py`, dernier extrait dans `partage/` |
 | Saison et semaine de course d'iRacing d'une date (servies dans `season_week` ; écriture et regroupement côté appli : `app/src/lib/seasonWeek.ts`) | `season.py` ; une saison à rallonge s'y ajoute dans `LONG_SEASONS` |
 | Appli graphique : composants, design tokens, mise en forme des valeurs, types des formats | `app/` (voir « Appli graphique » plus bas) |
-| Page web privée (V2) : ce que le PC publie (`publication.py`, jamais une vidéo : elles se lisent sur le PC), l'envoi (`sync.py`, section `[distance]`) et son arrêt avant de toucher aux données ou à l'appli (`one_send.py`), le serveur du VPS (`server.py`, `store.py`, `access.py`, `admin.py`) ; installation du VPS | `remote/`, `installer/vps/` ; contrat et mise en route : `docs/acces-distance.md` |
+| Page web privée (V2) : ce que le PC publie (`publication.py`, jamais une vidéo : elles se lisent sur le PC), l'envoi (`sync.py`, section `[distance]`) et son arrêt avant de toucher aux données ou à l'appli (`one_send.py`), le serveur du VPS (`server.py`, `store.py`, `access.py`, `admin.py`) ; installation du VPS, commande `iretro-web`, mise à jour chaque nuit | `remote/`, `installer/vps/`, essayée pour de vrai par `tests/vps/` ; contrat, mise en route et sécurité : `docs/acces-distance.md` |
 | Appli installée : Python embarqué, ffmpeg, installateur, mises à jour ; version du code qui tourne | `installer/` (`build_runtime.py`), `iretro/version.py` ; conception et raisons : `docs/installation.md` |
 | Allumage du PC à distance (V2, inactif sans réglage) : partie du VPS (`hub.py`, bibliothèque standard seule), agent du PC, extinction, tâche au démarrage ; programme de l'ESP32 | `remote_pc/`, `firmware/atom-wake/` ; protocole et raisons : `docs/allumage-a-distance.md` |
 | Vidéos que l'appli a le droit de servir, chez soi et à distance | `media.py` (`media_file`) |

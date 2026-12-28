@@ -33,6 +33,9 @@ def test_un_pilote_vite_arrete_n_est_pas_classe():
 def test_a_plusieurs_classes_la_place_est_celle_de_ma_classe():
     cars = [_car(0, 61, arrivee_classe_officielle=2), _car(1, 50, car_class=2), _car(2, 60)]
     assert pace.places(_race(cars, finish=3)) == {"finish": 2, "pace": 2}
+    # résultats d'iRacing provisoires dans le replay : l'ordre d'arrivée calculé, dans ma classe
+    cars = [_car(0, 61, arrivee=3), _car(1, 50, car_class=2, arrivee=1), _car(2, 60, arrivee=2), _car(3, 62, arrivee=4)]
+    assert pace.places(_race(cars, finish=3))["finish"] == 2
 
 
 def test_ma_voiture_absente():
