@@ -68,9 +68,10 @@ def is_clean_lap(counted: bool | None, n: int, pit: bool, untimed: bool, sectors
     return bool(counted) and not (pit or untimed or n == 1 or None in sectors)
 
 
-def laps_of(trace: Trace, standing: Standing, rows: list[dict], car: int, start_s: float, end_s: float | None,
+def laps_of(trace: Trace, standing: Standing, rows: list[dict], car: int, start_s: float | None, end_s: float | None,
             starts: list[float], official_laps: list[dict] | None = None) -> list[dict]:
-    """Tours de la voiture, du départ à son passage sous le damier.
+    """Tours de la voiture, du départ (`start_s`, None s'il n'est pas dans le replay) à son passage sous le damier.
+    Un tour dont le début n'a pas été vu n'est pas donné : il n'aurait que le temps d'un morceau.
 
     `propre` suit le jugement d'iRacing, source de vérité des limites de piste et des
     incidents, par ordre de préférence : son verdict tour par tour (`official_laps` : les tours
@@ -84,12 +85,13 @@ def laps_of(trace: Trace, standing: Standing, rows: list[dict], car: int, start_
     has_official = bool(rows) and "CarIdxLastLapTime" in rows[0] and any(
         (compat.to_float(compat.get(r, "CarIdxLastLapTime", car)) or 0) > 0 for r in rows)
     out = []
-    t_prev = trace.time_at_dist(car, 0.0)
-    if t_prev is None or t_prev < start_s:
-        t_prev = start_s
+    t_prev = None if start_s is None else max(start_s, trace.time_at_dist(car, 0.0) or start_s)
     for n in range(1, last + 1):
         t1 = trace.time_at_dist(car, float(n))
-        if t1 is None or t1 <= t_prev:
+        if t1 is None or t_prev is None:
+            t_prev = t1
+            continue
+        if t1 <= t_prev:
             continue
         if end_s is not None and t1 > end_s + 1.0:
             break
@@ -126,12 +128,13 @@ def laps_of(trace: Trace, standing: Standing, rows: list[dict], car: int, start_
     return out
 
 
-def unfinished_lap(trace: Trace, standing: Standing, car: int, laps: list[dict], start_s: float,
+def unfinished_lap(trace: Trace, standing: Standing, car: int, laps: list[dict], start_s: float | None,
                    end_s: float | None) -> dict | None:
     """Tour commencé mais jamais terminé : la voiture s'arrête ou disparaît (sortie de piste,
     abandon, déconnexion) ou le replay finit avant qu'elle repasse la ligne. Gardé à part de
-    `tours`, que l'on ne compte qu'entiers comme iRacing ; None si la voiture a pris le damier."""
-    if end_s is not None:
+    `tours`, que l'on ne compte qu'entiers comme iRacing ; None si la voiture a pris le damier, ou si
+    son début n'a pas été vu (ni départ, `start_s`, ni passage de ligne dans le replay)."""
+    if end_s is not None or (start_s is None and not laps):
         return None
     t0 = laps[-1]["fin_s"] if laps else start_s
     n = laps[-1]["n"] + 1 if laps else 1

@@ -15,8 +15,11 @@ EXCHANGE = {"gagne": "gained", "perdu": "lost"}
 
 
 def detect_start(trace: Trace, race: Race, s: Settings) -> list[Event]:
+    """Mon départ ; aucun quand il n'est pas dans le replay, ou que je n'y étais pas (course rejointe plus tard)."""
     me = trace.player
     end = race.start_s + 25.0
+    if not race.start_seen or all(trace.dist[me][k] is None for k in range(trace.index_at(race.start_s), trace.index_at(end) + 1)):
+        return []
     lap1 = trace.crossing_time(me, 1.0, after_s=race.start_s)
     if lap1 is not None:
         # jusqu'au premier tiers du premier tour, entre 25 et 40 s

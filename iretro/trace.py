@@ -33,6 +33,7 @@ USUAL_LAPS = 3          # au-dessous, la médiane des tours d'une voiture à un 
 MAX_BLINK_S = 5.0       # absence brève (déconnexion d'un instant) : la voiture a continué de rouler…
 BLINK_SPEED = 2.0       # … si elle n'a pas avancé plus de deux fois plus vite qu'avant, sinon elle a été remorquée
 
+GRID_PCT = 0.9          # une voiture vue pour la première fois après le départ est sur la grille au-delà, dans son premier tour avant
 STANDING_GAP_S = 10.0   # trou du replay comblé au classement (vu jusqu'à 9,9 s au Red Bull Ring, course 4)
 
 
@@ -474,7 +475,8 @@ class SpectatorReplay(ValueError):
 
 
 class NoRaceReplay(ValueError):
-    """Le replay est celui d'une séance sans course (essais libres…) : il n'y a pas de course à raconter."""
+    """Le replay est celui d'une séance sans course (essais libres…), ou s'arrête avant son départ : il n'y a pas de
+    course à raconter."""
 
 
 def load(path: str | Path) -> Trace:
@@ -503,9 +505,14 @@ def race_rows(header: dict, rows: list[dict]) -> list[dict]:
 
 
 def green_index(state: list[int | None]) -> int | None:
-    """Indice du feu vert : premier échantillon où la session passe en course ; None si l'état manque."""
-    return next((k for k in range(1, len(state))
-                 if state[k] == STATE_RACING and state[k - 1] is not None and state[k - 1] < STATE_RACING), None)
+    """Indice du feu vert : premier échantillon où la session passe en course, comparé au dernier état connu ; None
+    si l'état manque, ou si le replay commence après le départ."""
+    before = None
+    for k, now in enumerate(state):
+        if now == STATE_RACING and before is not None and before < STATE_RACING:
+            return k
+        before = now if now is not None else before
+    return None
 
 
 def _remove_formation_laps(dist: dict[int, list[float | None]], pit: dict[int, list[bool]], green: int) -> None:
@@ -539,6 +546,12 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
     rows = race_rows(header, rows)
     if not rows:
         raise ValueError("trace vide : aucun échantillon de course")
+    state = [compat.to_int(r.get("SessionState")) for r in rows]
+    known = [x for x in state if x is not None]
+    if known and max(known) < STATE_RACING:
+        raise NoRaceReplay("le replay s'arrête avant le départ de la course")
+    green = green_index(state)
+    started = green if green is not None else 0 if known else len(rows)   # premier relevé, la course partie
 
     drivers = session_drivers(session)
     player = compat.to_int(compat.get(header, "player", "car_idx"))
@@ -601,7 +614,7 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
                         # disparue un instant pendant le tour de formation, où le compteur ne dit rien :
                         # au plus près d'où elle était, sinon ce tour lui serait retiré deux fois
                         d = pct + round(last_d - pct)
-                    elif (lapc or 0) <= 0 and pct > 0.5:
+                    elif (lapc or 0) <= 0 and pct > (GRID_PCT if k >= started else 0.5):
                         d = pct - 1.0  # sur la grille, juste avant la ligne
                     else:
                         d = max(lapc or 0, 0) + pct
@@ -625,8 +638,6 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
         if any(x is not None for x in dc):
             dist[c], surface[c], pit[c] = dc, sc, pc
 
-    state = [compat.to_int(r.get("SessionState")) for r in rows]
-    green = green_index(state)
     if green is not None:
         _remove_formation_laps(dist, pit, green)
 
