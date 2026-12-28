@@ -31,7 +31,7 @@ Rien à refaire ni à régler, depuis le 24/12/2026. À chaque course, `car.py` 
 | Voiture faussée par un choc | son travers et son volant en ligne droite |
 | Mon ordinaire | médiane et neuvième décile de la dérive en virage |
 
-La piste : la force est rapportée à la charge du moment (bosses, creux). La dérive d'un pneu où il cesse de tenir davantage ne dépend presque pas de l'adhérence du sol : un virage sale se juge comme les autres (vérifié en simulation à 80 % d'adhérence).
+La piste : la force est rapportée à la charge du moment (bosses, creux). La dérive d'un pneu où il cesse de tenir davantage ne dépend presque pas de l'adhérence du sol : un virage sale se juge comme les autres (vérifié en simulation à 80 % d'adhérence). Mouillée, elle en dépend : voir « La piste change en pleine course ».
 
 **Comment c'est vérifié** (`python -m tests.examen_techniques`) : des voitures simulées, dont l'état vrai des pneus est connu. Les critères ont été écrits avant les résultats : 85 % des gestes nets trouvés et 85 % d'annonces justes par geste, 70 % par voiture. Un geste est net quand le pneu dépasse d'au moins 15 % sa limite ; une annonce est fausse quand il en reste sous 75 % (seuil descendu de 90 % avant le premier examen : les glisses confirmées à l'œil sur la Ray sont vers 65 à 70 %).
 
@@ -67,11 +67,22 @@ Sur de vraies courses : les gestes confirmés par Quentin à Oulton Park sont to
 
 **Repères par genre de voiture : essayés, écartés.** Sur des courses de deux tours, les mesures de la course font 169 erreurs, celles d'une autre course avec la même voiture 182, celles du genre (monoplace, traction, appui, propulsion) 275. Seules les courses trop courtes pour être mesurées empruntent les repères d'une autre course de la même voiture (`references.py`).
 
+**La piste change en pleine course** (28/12/2026) : la voiture se mesure à part dans chaque état de la piste (les périodes comparées d'`analyse.json`, puis chaque tranche entre elles), sans rien emprunter à une autre course. Sur de vraies séances de Quentin en GR86 au Red Bull Ring, la piste mouillée (`TrackWetness` 5) coûte 9 % de temps au tour, 15 % d'adhérence devant et 20 % derrière ; la dérive complète passe de 5,5 à 6,6° devant, le freinage maximal de 1,25 à 1,05 g. Trois séances sèches et deux mouillées, mises bout à bout de quatre façons, face à chaque séance jugée seule :
+
+| | Repères mêlés (avant) | Repères de chaque état |
+|---|---|---|
+| Gestes d'équilibre du sec retrouvés | 80 sur 129 | 124 sur 129 |
+| Annonces justes sur le mouillé | 98 sur 165 | 117 sur 117 |
+| Freinages « à la limite » sur le mouillé | 2 sur 214 | les mêmes 71 que séance par séance |
+
+En simulation (32 courses, adhérence à 65 % à partir de la mi-course), les fausses annonces passent de 25 à 5 % sur le sec et de 16 à 2 % sur le mouillé, et 89 % des gestes nets du mouillé sont trouvés, au lieu de 65 %. Un état court se mesure encore mieux sur lui-même qu'avec les repères de l'autre : sur des morceaux d'une minute de ces séances, quatre annonces sur cinq sont justes, contre moins d'une sur deux quand le mouillé est jugé avec les repères du sec.
+
 Limites :
 
 - La glisse des quatre roues n'est pas jugée en simulation (trop peu de cas nets). Sur les voitures à fort appui, une partie de celles annoncées sont légères : l'arrière n'y est pas à sa limite.
 - Sur une monoplace légère, un tiers des survirages annoncés sont légers : l'arrière est à 60 à 75 % de sa limite, plus que d'habitude mais sans décrocher. Relever le seuil n'y change presque rien (essayé à 65 et 70 %).
-- La GR86 n'a pas de gestes confirmés à l'œil. Pneus froids, usure et pluie ne sont pas séparés du reste.
+- La GR86 n'a pas de gestes confirmés à l'œil. Pneus froids et usure ne sont pas séparés du reste.
+- Rien ne dit qu'une course a été mouillée d'un bout à l'autre : elle prête ses repères comme une autre, et trop courte, elle en emprunte de pris au sec.
 - Une voiture simulée n'est pas iRacing : sur une voiture à appui, aucun geste n'a encore été confirmé à l'œil.
 - L'empattement est supposé de 2,6 m : une erreur de 10 % change d'autant la démultiplication affichée, sans changer les gestes.
 
@@ -130,7 +141,7 @@ Théorie : [course-et-strategie.md](connaissances/course-et-strategie.md).
 
 L'événement *Incident* de l'appli n'est pas le *point d'incident* d'iRacing : il exclut la sortie de piste seule et ajoute les dégâts.
 
-**Pluie ou piste qui sèche en pleine course** : la base dit de ne rien comparer entre sec et mouillé ([météo](connaissances/meteo-et-piste.md#7-comparer-deux-séances)). L'appli l'applique à l'intérieur d'une course (`iretro/track_state.py`, 28/12/2026) : virage raté, attaque, défense et réaction ne se jugent que face à mes passages sur une piste dans le même état, lu dans le rythme du peloton (4 % d'écart) ; un ralentissement ou des dégâts, que face à la vitesse habituelle de la voiture ramenée à la piste du moment ; la carte des virages, le duel avec un pilote plus rapide et mes gestes habituels ne prennent que les tours de l'état où j'ai le plus roulé. Quentin n'a encore couru que sur le sec : la règle est éprouvée sur ses 15 courses mouillées par le calcul, pas sur une vraie averse.
+**Pluie ou piste qui sèche en pleine course** : la base dit de ne rien comparer entre sec et mouillé ([météo](connaissances/meteo-et-piste.md#7-comparer-deux-séances)). L'appli l'applique à l'intérieur d'une course (`iretro/track_state.py`, 28/12/2026) : virage raté, attaque, défense et réaction ne se jugent que face à mes passages sur une piste dans le même état, lu dans le rythme du peloton (4 % d'écart) ; un ralentissement ou des dégâts, que face à la vitesse habituelle de la voiture ramenée à la piste du moment ; la carte des virages, le duel avec un pilote plus rapide et mes gestes habituels ne prennent que les tours de l'état où j'ai le plus roulé. Mes techniques se jugent à part dans chaque état ([ci-dessus](#changer-de-voiture)). Les 15 courses analysées ont toutes été courues au sec : la règle est éprouvée sur elles, mouillées par le calcul, pas sur une vraie averse.
 
 ## Chiffres affichés
 

@@ -12,7 +12,8 @@ pour que le lot relise les .ibt des courses déjà analysées et y prenne ce com
 télémétrie 1.3 = charge verticale, inclinaison, revêtement, et de quelle voiture il s'agit (`vehicle`) ; pilotage 1.4 = équilibre jugé par la
 dérive de chaque essieu, repères de la voiture (`car`), budget d'adhérence (`grip`) ;
 pilotage 1.5 = mes gestes habituels par virage (`corners[].usual`) ;
-télémétrie 1.4 = hauteur de caisse aux quatre roues ; pilotage 1.6 = appui de chaque essieu, et si la course a montré sa limite.
+télémétrie 1.4 = hauteur de caisse aux quatre roues ; pilotage 1.6 = appui de chaque essieu, et si la course a montré sa limite ;
+pilotage 1.7 = quand la piste change en pleine course, équilibre et freinages jugés à part dans chaque état (`car.source` : « part of the race »).
 """
 from __future__ import annotations
 
@@ -37,5 +38,5 @@ def _upgrade_driving(doc: dict) -> dict:
 
 TELEMETRY = Format(name="iretro.telemetrie", version="1.4", filename="telemetrie.json.gz",
                    page="format-telemetrie.md#telemetriejsongz--les-voies-de-la-session-de-course", compact=True)
-DRIVING = Format(name="iretro.pilotage", version="1.6", filename="pilotage.json",
+DRIVING = Format(name="iretro.pilotage", version="1.7", filename="pilotage.json",
                  page="format-telemetrie.md#pilotagejson--virage-par-virage", compact=True, upgrade=_upgrade_driving)

@@ -17,7 +17,8 @@ from ..formats import DRIVING
 from ..values import rounded
 from .car import AXLES, ENOUGH_SAMPLES
 
-MAX_RACES = 5       # les plus récentes suffisent
+MAX_RACES = 5                           # les plus récentes suffisent
+PART_OF_RACE = "part of the race"       # la piste a changé en pleine course : ni prêtés, ni complétés
 
 
 @lru_cache(maxsize=1000)

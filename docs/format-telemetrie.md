@@ -103,7 +103,7 @@ Les mouvements de la voiture et les roues datent de la 1.1. Une course extraite 
 Lu et écrit par `iretro.formats.DRIVING`.
 
 ```json
-{"format": "iretro.pilotage", "version": "1.6", "race": "spa_course",
+{"format": "iretro.pilotage", "version": "1.7", "race": "spa_course",
  "computed": {"at": "...", "tool": "abc1234", "telemetry_version": "1.1"},
  "iracing": {"version": "2026.12.10.01", "source": "WeekendInfo", "build": "Release", "sdk": null},
  "telemetry": {"sources": ["....ibt"], "rate_hz": 60, "channels": ["brake", "throttle", ...]},
@@ -141,7 +141,7 @@ Lu et écrit par `iretro.formats.DRIVING`.
 
 ### `corners` : mon meilleur passage contre mon pire
 
-Quand la piste change en pleine course (pluie, piste qui sèche), n'y comptent que les passages des périodes comparées d'`analyse.json` ([format-analyse.md](format-analyse.md#conventions)). `passes` les garde tous ; seuls ceux-là ont leur `grip`.
+Quand la piste change en pleine course (pluie, piste qui sèche), n'y comptent que les passages des périodes comparées d'`analyse.json` ([format-analyse.md](format-analyse.md#conventions)). `passes` les garde tous ; seuls ceux-là ont leur `grip`. `techniques` garde les gestes de toute la course, jugés à part dans chaque état de la piste (voir `car`).
 
 ```json
 {"corner": "V3", "name": "V3", "clean_passes": 7, "best": "V3-T6", "worst": "V3-T4",
@@ -181,6 +181,8 @@ Quand la piste change en pleine course (pluie, piste qui sèche), n'y comptent q
 
 Mesurés sur la course, sans rien savoir de la voiture (méthode : `car.py`). `full_deg` est la **dérive complète** d'un essieu : l'angle où son pneu ne tient pas davantage. C'est l'unité de l'équilibre. `grip_g` : son adhérence à basse vitesse, en g. `aero_per_ms2` : l'appui, en part du poids par (m/s)², pour la voiture et pour chaque essieu (sur le poids qu'il porte ; négatif quand l'air le soulève). Il se lit sur la hauteur de caisse, qui baisse avec la vitesse (`aero_source` : `ride height`). Un fichier d'avant 1.4 n'a pas ces hauteurs, et un circuit tout plat ne permet pas de les lire : l'appui est alors deviné à l'adhérence qui monte avec la vitesse, le même devant et derrière (`grip`), et `grip_g` peut alors être jusqu'à 30 % trop haut. `limit_seen` à `false` : cet essieu est resté loin de sa limite toute la course ; son pneu (`full_deg`, `grip_g`) est repris à celles de mes autres courses qui l'ont montrée, nommées dans `races`, ou est un minimum si `races` est vide. `usual` et `usual_p90` : mon ordinaire en virage, en part de cette dérive (médiane et neuvième décile). Un `usual_p90` au-dessus de 1 à l'avant dit que je braque souvent plus que le pneu ne peut donner, même si c'est mon habitude. `bent_deg` : le travers de la voiture en ligne droite, après un choc ; il est retiré avant tout jugement. `source` vaut `other races` quand la course compte moins d'une minute de virage, ou n'a montré la limite d'aucun essieu : les repères sont alors la médiane de `races`, mes autres courses avec la même voiture (le fichier est refait quand elles changent). `source` et `measured` à `null` : ni l'un ni l'autre, l'équilibre n'est pas jugé.
 
+**La piste change en pleine course** (1.7) : un pneu mouillé ne tient ni autant, ni au même angle. Les périodes comparées d'`analyse.json`, puis chaque tranche entre elles, ont donc leurs propres repères et leur propre freinage maximal ; un geste compte dans l'état où il commence. `source` vaut alors `part of the race` et `measured` donne ceux des périodes comparées (`null` si elles comptent moins de 10 s de virage). Rien n'est emprunté à mes autres courses ni ne leur est prêté : rien ne dit dans quel état était leur piste. Une tranche trop courte pour être mesurée garde ses gestes aux pédales, sans équilibre.
+
 ### `techniques` : ce que je fais, moment par moment
 
 Le moteur de détection (`techniques.py`) lit ensemble frein, accélérateur, volant et mouvements de la voiture, et nomme ce qu'il voit. Il ne juge pas si c'est bien. Les pages de l'appli et la vidéo lisent cette liste ; aucune ne redétecte. Théorie, critères et sources : [Lire mon pilotage dans la télémétrie](https://claude.ai/artifact/Ld2sLuw6yZ2JzzH4ovvzKi).
@@ -219,6 +221,7 @@ Le moteur de détection (`techniques.py`) lit ensemble frein, accélérateur, vo
 
 ## Historique des versions
 
+- `iretro.pilotage` 1.7 : quand la piste change en pleine course, `techniques` jugé à part dans chaque état, `car.source` `part of the race` (28/12/2026). Sur une piste constante, rien ne change.
 - `iretro.telemetrie` 1.4 : hauteur de caisse aux quatre roues. `iretro.pilotage` 1.6 : appui de chaque essieu et `limit_seen` dans `car` (25/12/2026). Les `.ibt` encore là sont relus ; un fichier plus ancien garde son appui unique.
 - `iretro.pilotage` 1.5 : `corners[].usual` (25/12/2026).
 - `iretro.telemetrie` 1.3 : charge verticale, inclinaison, revêtement, `vehicle`. `iretro.pilotage` 1.4 : équilibre jugé par la dérive de chaque essieu, `car`, `grip` (24/12/2026). Les noms et les champs de `techniques` n'ont pas changé ; le lot refait les courses dont les `.ibt` sont encore là, les autres gardent leurs voies et supposent une piste plate.

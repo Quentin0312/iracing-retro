@@ -206,7 +206,9 @@ def test_la_piste_change_mes_gestes_viennent_des_tours_que_l_analyse_compare(syn
     assert {p["id"] for p in doc["passes"] if "grip" in p} == {p["id"] for p in whole["passes"] if "grip" in p} & kept
     for a, b in zip(doc["passes"], whole["passes"]):
         assert {**a, "grip": None} == {**b, "grip": None}
-    assert doc["techniques"] == whole["techniques"]
+    # aucun geste perdu, doublé ni coupé en deux au changement ; seul le plus fort de mes freinages se mesure à part
+    mine, all_of_it = ([{**m, "measures": {**m["measures"], "at_limit": None}} for m in x["techniques"]] for x in (doc, whole))
+    assert mine == all_of_it
     for c, w in zip(doc["corners"], whole["corners"]):
         assert c["clean_passes"] == sum(p.startswith(c["corner"] + "-") for p in kept) < w["clean_passes"]
         assert {c["best"], c["worst"]} <= kept

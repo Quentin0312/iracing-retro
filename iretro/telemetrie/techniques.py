@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import bisect
 import math
+from operator import itemgetter
 
 from ..values import rounded
 from .balance import balance, moment
@@ -48,6 +49,7 @@ KINDS = {
     "wheel_lock": (BALANCE, "Blocage de roue"),
     "partial_wheel_lock": (BALANCE, "Début de blocage"),
 }
+IN_ORDER = itemgetter("start_s", "track", "kind")
 
 
 # ---------------------------------------------------------------- frein
@@ -228,5 +230,4 @@ def detect(s: Signals, length_m: float, laps: list[dict], corners: list[dict]) -
         out.append({"kind": x["kind"], "track": KINDS[x["kind"]][0], "lap": lap, "corner": corner,
                     "start_s": rounded(s.t[a]), "end_s": rounded(s.t[b]), "start_m": rounded(p * length_m, 1),
                     "measures": x["measures"]})
-    out.sort(key=lambda e: (e["start_s"], e["track"], e["kind"]))
-    return out
+    return sorted(out, key=IN_ORDER)

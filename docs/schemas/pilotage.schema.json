@@ -664,9 +664,10 @@
           "enum": [
             "race",
             "other races",
+            "part of the race",
             null
           ],
-          "description": "Mesurés sur cette course, ou repris de mes autres courses avec la voiture (`races`) ; null : ni l'un ni l'autre"
+          "description": "Mesurés sur cette course, ou repris de mes autres courses avec la voiture (`races`), ou, la piste ayant changé en pleine course, mesurés sur les périodes comparées d'analyse.json seules (depuis 1.7) ; null : aucun des trois"
         },
         "races": {
           "type": "array",

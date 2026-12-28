@@ -2,6 +2,7 @@
 
 L'examen complet, à repasser quand la règle change : `python -m tests.examen_techniques atelier|premier|…|sixieme|examen`.
 Ici, une course par voiture, de quoi voir une régression en quelques secondes."""
+import dataclasses
 import json
 import math
 
@@ -100,6 +101,51 @@ def test_course_trop_prudente_pas_de_pneu_invente():
     assert seen and full == pytest.approx(12, rel=0.05)
 
 
+# ---------------------------------------------------------------- la piste change en pleine course
+
+def _end_to_end(runs):
+    """Plusieurs courses de la même voiture mises bout à bout, et l'instant où commence chacune."""
+    whole, starts = {**runs[0], "laps": []}, []
+    whole["channels"], whole["truth"] = ({k: [] for k in runs[0][name]} for name in ("channels", "truth"))
+    for run in runs:
+        t, travelled = whole["channels"]["t"], whole["truth"]["travelled"]
+        later, further = (t[-1] + 1 / 60, travelled[-1]) if t else (0.0, 0.0)
+        starts.append(later)
+        whole["laps"] += [{"n": len(whole["laps"]) + 1 + k, "debut_s": x["debut_s"] + later, "fin_s": x["fin_s"] + later}
+                          for k, x in enumerate(run["laps"])]
+        for name, moved, by in (("channels", "t", later), ("truth", "travelled", further)):
+            for k, values in run[name].items():
+                whole[name][k] += [round(x + by, 3) for x in values] if k == moved else values
+    return whole, starts
+
+
+@pytest.fixture(scope="module")
+def rain():
+    """Sec, mouillé, sec : quatre tours de chaque, avec la même voiture."""
+    car = CARS["coupe-propulsion"]
+    wet = dataclasses.replace(car, mu=tuple(0.65 * x for x in car.mu))
+    return _end_to_end([sim.race(c, sim.TRACKS["atelier-2"](), 4, seed) for c, seed in ((car, 9), (wet, 10), (car, 11))])
+
+
+@pytest.mark.parametrize("compared, share", [([1], 0.65), ([0, 2], 1.0)])
+def test_la_pluie_en_pleine_course(rain, compared, share):
+    """Chaque état de la piste se juge sur ses propres repères, que ce soit celui où j'ai le plus roulé ou l'autre."""
+    run, starts = rain
+    ends = [*starts[1:], run["channels"]["t"][-1] + 1]
+    telem = {"channels": run["channels"], "track": {"length_m": run["length_m"]}, "vehicle": {"front_weight": run["front_weight"]}}
+    doc = telemetrie.calculer(telem, run["laps"], run["corners"], {}, periodes=[{"debut_s": starts[k], "fin_s": ends[k]} for k in compared])
+    assert doc["car"]["source"] == references.PART_OF_RACE
+    assert doc["car"]["measured"]["rear"]["grip_g"] == pytest.approx(share * CARS["coupe-propulsion"].mu[1], rel=0.2)
+    for a, b in zip(starts, ends):
+        here = [m for m in doc["techniques"] if a <= m["start_s"] and m["end_s"] < b]
+        i, j = (sum(t < x for t in run["channels"]["t"]) for x in (a, b))
+        part = {**run, **{name: {k: v[i:j] for k, v in run[name].items()} for name in ("channels", "truth")}}
+        clear, found, said, wrong = (sum(x) for x in zip(*exam.judge(part, here).values()))
+        assert clear >= 5 and found >= 0.8 * clear and wrong <= 0.2 * said
+        assert any(m["measures"].get("at_limit") for m in here)
+    assert doc["techniques"] == sorted(doc["techniques"], key=techniques.IN_ORDER)
+
+
 # ---------------------------------------------------------------- course trop courte : mes autres courses
 
 def _doc(vehicle, full, source="race", samples=9000, rear_seen=True, aero=0.0, aero_source="ride height"):
@@ -129,6 +175,7 @@ def test_reperes_de_mes_autres_courses(tmp_path):
     old = {"id": 7, "version": "2026.09"}
     _write(tmp_path, a=_doc(CAR, 5.0), b=_doc(CAR, 6.0), c=_doc(CAR, 7.0), ancienne=_doc(old, 20.0),
            autre=_doc({"id": 8, "version": "2026.12"}, 30.0), empruntee=_doc(CAR, 40.0, source="other races"),
+           pluie=_doc(CAR, 45.0, source=references.PART_OF_RACE),
            courte=_doc(CAR, 50.0, samples=3000), avant={**_doc(CAR, 60.0), "version": "1.4"})
     refs, source, races = references.complete(tmp_path, CAR, "c", None)
     assert refs["front"]["full_deg"] == 5.5 and races == ["a", "b"] and source == "other races"
@@ -221,6 +268,8 @@ def test_course_trop_courte_refaite_quand_une_autre_la_renseigne(tmp_path):
     assert not telemetrie.a_jour(course)
     DRIVING.write(course, {**short, "car": {**short["car"], "source": "other races", "races": ["longue"], "measured": {}}})
     assert telemetrie.a_jour(course)
+    DRIVING.write(course, {**short, "car": {**short["car"], "source": references.PART_OF_RACE}})
+    assert telemetrie.a_jour(course)                                         # la piste a changé : elle n'emprunte rien
     DRIVING.write(course, {**short, "car": {**short["car"], "bent_deg": None}})
     assert telemetrie.a_jour(course)                                         # sans les voies de l'équilibre, inutile
 

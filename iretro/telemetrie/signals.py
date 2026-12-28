@@ -3,6 +3,7 @@ et repères de la voiture (car.py). Partagé par techniques.py (frein, accélér
 """
 from __future__ import annotations
 
+import copy
 import math
 import statistics
 from dataclasses import dataclass
@@ -74,7 +75,7 @@ class Signals:
 
     def __init__(self, channels: dict, front_weight: float | None = None, cfg: Settings | None = None):
         cfg = cfg or Settings()
-        self.cfg, self.t = cfg, channels["t"]
+        self.cfg, self.t, self.front_weight = cfg, channels["t"], front_weight
         self.n = len(self.t)
         self.lap_pct = channels.get("lap_pct") or [None] * self.n
 
@@ -107,12 +108,25 @@ class Signals:
         self.curve = [math.radians(r) / max(v, 3.0) for r, v in zip(self.yaw, self.vx)] if self.yaw and self.vx else None
         self.heights = self._heights(column)
         self.wheels = {w: column(f"{w}_speed_kmh") for w in ("lf", "rf", "lr", "rr")}
-        moving = [i for i in range(self.n) if self.valid[i]]
-        self.max_lat = quantile([abs(self.lat[i]) for i in moving], 0.98) if self.lat and moving else None
-        # repères de la voiture ; None : la course ne suffit pas, l'équilibre n'est pas lu sans repères d'ailleurs (references.py)
+        self.max_lat = self._max_lat()
         self.skew = [0.0] * self.n
         self.bent_deg = car.straighten(self)
+        # repères de la voiture ; None : la course ne suffit pas, l'équilibre n'est pas lu sans repères d'ailleurs (references.py)
         self.use_car(car.measure(self, front_weight))
+
+    def measured_during(self, when: list[bool]) -> Signals:
+        """Les mêmes voies, face à mes références de ces instants seulement : la pluie arrivée en pleine course, le pneu ne
+        tient ni autant, ni au même angle."""
+        part = copy.copy(self)
+        part.valid = [valid and now for valid, now in zip(self.valid, when)]
+        part.max_lat = part._max_lat()
+        part.use_car(car.measure(part, self.front_weight))
+        part.valid = self.valid
+        return part
+
+    def _max_lat(self) -> float | None:
+        moving = [abs(x) for x, valid in zip(self.lat or [], self.valid) if valid]
+        return quantile(moving, 0.98) if moving else None
 
     def use_car(self, refs: dict | None) -> None:
         """Les repères de la voiture (car.py), et ce qui en dépend : le freinage rapporté à la charge, car avec de
