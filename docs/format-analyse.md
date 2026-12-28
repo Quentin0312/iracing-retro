@@ -45,7 +45,7 @@ Le replay ne dit pas où sont les virages. Deux façons de le savoir :
 
 **Ajouter un circuit** à `corner_names.json`, sous son `TrackID` : tous ses virages dans l'ordre du tour, même ceux pris à fond, car le contrôle en a besoin.
 
-- `start_pct`, `end_pct` : où la piste tourne, en avancement iRacing, mesuré sur un tracé (`circuit.json` d'une course, `.ibt`, relevé GPS). Rien ne se collecte sur le site d'iRacing (ses conditions l'interdisent).
+- `start_pct`, `end_pct` : où la piste tourne, en avancement iRacing, mesuré sur un tracé (`circuit.json` d'une course, `.ibt`, relevé GPS). Sans aucun tracé (Oran Park, circuit détruit), un relevé public cité dans `sources` : le contrôle l'écarte s'il est faux. Rien ne se collecte sur le site d'iRacing (ses conditions l'interdisent).
 - `turn` : `R` ou `L` ; absent d'une chicane, qui tourne des deux côtés.
 - `id` : seulement pour un virage où une voiture lente comme la GR86 ou la Ray FF1600 freine ou lève. Deux virages enchaînés sans remise des gaz n'en font qu'un, au numéro officiel du plus lent (le premier pour une chicane). Deux lettres si le virage n'a pas de numéro (`IL`, Inner Loop de Watkins Glen).
 - `name` : seulement si deux sources donnent le même nom au même virage ; leurs adresses vont dans `sources`.

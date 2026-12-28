@@ -5,7 +5,7 @@ import re
 import pytest
 
 from iretro import corner_names
-from iretro.perf.decoupage import creux, first_split, valider
+from iretro.perf.decoupage import creux, first_split, from_shipped, valider
 
 OULTON = 180
 RED_BULL_RING = 403
@@ -49,11 +49,14 @@ def test_every_track_is_complete(track_id):
     for corner in track["corners"]:
         assert set(corner) <= {"id", "name", "turn", "start_pct", "end_pct", "from_pct", "apex_pct"}
         assert corner.get("turn", "R") in ("R", "L") and ends <= corner["start_pct"] < corner["end_pct"] <= 1
+        assert 0 < len(corner.get("name", "V1")) <= 16, "plus long, il fait passer un titre à la ligne en 1280 px"
         ends = corner["end_pct"]
     ids = [c["id"] for c in track["corners"] if "id" in c]
     numbers = [int(i[1:]) for i in ids if re.fullmatch(r"V\d+", i)]
     assert numbers == sorted(set(numbers)) and all(re.fullmatch(r"V\d+|[A-Z]{2}", i) for i in ids)
-    valider(first_split(speeds(0.5), 4000.0, int(track_id))[0])      # les tronçons couvrent le tour
+    for shift in (-0.025, 0.0, 0.025):
+        cut = valider(from_shipped(track["corners"], shift, speeds(0.5), 4000.0))      # les tronçons couvrent le tour
+        assert all(c["debut_pct"] < c["apex_pct"] < c["fin_pct"] for c in cut)
 
 
 @pytest.mark.parametrize("track_id, starts, apexes", [

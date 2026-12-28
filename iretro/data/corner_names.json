@@ -45,7 +45,8 @@
     "configuration": "Main",
     "sources": [
       "https://www.silhouet.com/motorsport/tracks/summit.html",
-      "http://onetrackmind-bradpines.blogspot.com/"
+      "http://onetrackmind-bradpines.blogspot.com/",
+      "https://github.com/Lovely-Sim-Racing/lovely-track-data"
     ],
     "corners": [
       {"id": "V1", "turn": "R", "start_pct": 0.158, "end_pct": 0.241},
@@ -84,7 +85,7 @@
     "configuration": "Short",
     "sources": [
       "https://www.yourdatadriven.com/track-maps/road-atlanta-short/",
-      "https://vetkuro.com/tracks/road-atlanta/road-atlanta-short-course"
+      "https://www.brakinglab.com/en/iracing-planner/tracks/road-atlanta-short"
     ],
     "corners": [
       {"id": "V1", "turn": "R", "start_pct": 0.134, "end_pct": 0.215},
@@ -126,8 +127,8 @@
     "corners": [
       {"id": "V1", "turn": "R", "start_pct": 0.048, "end_pct": 0.103},
       {"id": "V2", "name": "Williams", "turn": "L", "start_pct": 0.112, "end_pct": 0.173},
-      {"turn": "L", "start_pct": 0.180, "end_pct": 0.221},
-      {"turn": "R", "start_pct": 0.222, "end_pct": 0.246},
+      {"name": "Moss S", "turn": "L", "start_pct": 0.180, "end_pct": 0.221},
+      {"name": "Moss S", "turn": "R", "start_pct": 0.222, "end_pct": 0.246},
       {"id": "V5", "name": "Attwood", "turn": "R", "start_pct": 0.290, "end_pct": 0.363},
       {"id": "V7", "name": "Hairpin", "turn": "R", "start_pct": 0.543, "end_pct": 0.577},
       {"id": "V8", "name": "Revolver", "turn": "L", "start_pct": 0.584, "end_pct": 0.621},
@@ -159,22 +160,43 @@
       {"turn": "L", "start_pct": 0.970, "end_pct": 1.000}
     ]
   },
+  "202": {
+    "circuit": "Oran Park Raceway",
+    "configuration": "Grand Prix",
+    "sources": [
+      "https://tdi99.co.uk/track-guides/skippy/iracing-track-guide-oran-park-raceway/",
+      "https://github.com/Lovely-Sim-Racing/lovely-track-data",
+      "https://www.yourdatadriven.com/track-maps/oran-park-raceway/"
+    ],
+    "corners": [
+      {"name": "The Sweeper", "turn": "L", "start_pct": 0.147, "end_pct": 0.195},
+      {"id": "V2", "name": "Coca-Cola", "turn": "L", "start_pct": 0.196, "end_pct": 0.268},
+      {"id": "V3", "name": "Shell", "turn": "R", "start_pct": 0.320, "end_pct": 0.380},
+      {"id": "V4", "name": "Champion", "start_pct": 0.414, "end_pct": 0.475},
+      {"start_pct": 0.478, "end_pct": 0.550},
+      {"id": "V7", "name": "Foster's Dip", "turn": "R", "start_pct": 0.575, "end_pct": 0.650},
+      {"id": "V9", "name": "Momo", "turn": "L", "start_pct": 0.670, "end_pct": 0.730},
+      {"id": "V10", "name": "Dogleg", "turn": "R", "start_pct": 0.755, "end_pct": 0.830},
+      {"id": "V12", "name": "Recaro", "turn": "L", "start_pct": 0.850, "end_pct": 0.930}
+    ]
+  },
   "219": {
     "circuit": "Mount Panorama Circuit",
     "configuration": null,
     "sources": [
       "https://www.racedata.ai/blogposts/bathurst-track-map",
-      "https://www.purplesector.dev/guides/mount-panorama-corners"
+      "https://www.purplesector.dev/guides/mount-panorama-corners",
+      "https://github.com/Lovely-Sim-Racing/lovely-track-data"
     ],
     "corners": [
       {"id": "V1", "name": "Hell Corner", "turn": "L", "start_pct": 0.051, "end_pct": 0.070},
       {"id": "V2", "name": "Griffins Bend", "turn": "R", "start_pct": 0.230, "end_pct": 0.263},
       {"id": "V4", "name": "The Cutting", "turn": "L", "start_pct": 0.296, "end_pct": 0.334},
       {"turn": "R", "start_pct": 0.335, "end_pct": 0.355},
-      {"turn": "R", "start_pct": 0.359, "end_pct": 0.383},
-      {"turn": "L", "start_pct": 0.394, "end_pct": 0.453},
+      {"name": "Reid Park", "turn": "R", "start_pct": 0.359, "end_pct": 0.383},
+      {"name": "Sulman Park", "turn": "L", "start_pct": 0.394, "end_pct": 0.453},
       {"id": "V10", "name": "McPhillamy Park", "turn": "L", "start_pct": 0.470, "end_pct": 0.498},
-      {"turn": "R", "start_pct": 0.520, "end_pct": 0.541},
+      {"name": "Skyline", "turn": "R", "start_pct": 0.520, "end_pct": 0.541},
       {"turn": "L", "start_pct": 0.541, "end_pct": 0.550},
       {"id": "V13", "name": "The Esses", "turn": "R", "start_pct": 0.551, "end_pct": 0.563},
       {"turn": "L", "start_pct": 0.563, "end_pct": 0.571},
@@ -210,12 +232,12 @@
     "configuration": "Grand Prix",
     "sources": [
       "https://www.formularookies.com/iracing-track-guide/lime-rock-park-grand-prix/",
-      "https://www.condorspeedshop.com/blogs/track-guides/grab-the-bull-by-the-horns-at-limerock-park"
+      "https://limerock.com/wp-content/uploads/2022/01/LapofLRP_TurnByTurn.pdf"
     ],
     "corners": [
       {"id": "V2", "name": "Big Bend", "turn": "R", "start_pct": 0.097, "end_pct": 0.220},
-      {"id": "V3", "name": "Left-Hander", "turn": "L", "start_pct": 0.226, "end_pct": 0.319},
-      {"id": "V4", "name": "Right-Hander", "turn": "R", "start_pct": 0.324, "end_pct": 0.372},
+      {"id": "V3", "name": "Lefthander", "turn": "L", "start_pct": 0.226, "end_pct": 0.319},
+      {"id": "V4", "name": "Righthander", "turn": "R", "start_pct": 0.324, "end_pct": 0.372},
       {"turn": "R", "start_pct": 0.391, "end_pct": 0.417},
       {"id": "V5", "name": "Uphill", "start_pct": 0.504, "end_pct": 0.557},
       {"turn": "L", "start_pct": 0.566, "end_pct": 0.586},
@@ -247,7 +269,9 @@
     "configuration": "Club",
     "sources": [
       "https://tdi99.co.uk/track-guides/skippy/iracing-track-guide-winton/",
-      "https://pitboard.com.au/track-guide-winton-raceway-victoria/"
+      "https://pitboard.com.au/track-guide-winton-raceway-victoria/",
+      "https://www.supercars.net/blog/penrite-to-kitome-winton-raceway-aus/",
+      "https://github.com/Lovely-Sim-Racing/lovely-track-data"
     ],
     "corners": [
       {"id": "V1", "name": "Honda", "turn": "R", "start_pct": 0.051, "end_pct": 0.120},
@@ -255,7 +279,7 @@
       {"id": "V3", "turn": "L", "start_pct": 0.254, "end_pct": 0.396},
       {"id": "V5", "name": "Penrite", "turn": "R", "start_pct": 0.401, "end_pct": 0.515},
       {"id": "V6", "turn": "L", "start_pct": 0.520, "end_pct": 0.590},
-      {"id": "V7", "turn": "R", "start_pct": 0.594, "end_pct": 0.663},
+      {"id": "V7", "name": "Kitome", "turn": "R", "start_pct": 0.594, "end_pct": 0.663},
       {"id": "V8", "turn": "R", "start_pct": 0.811, "end_pct": 0.865},
       {"turn": "L", "start_pct": 0.869, "end_pct": 0.910},
       {"turn": "R", "start_pct": 0.913, "end_pct": 0.960}
@@ -267,7 +291,8 @@
     "sources": [
       "https://pinit.cam/circuits/motorsport-arena-oschersleben/",
       "https://cornerlab.ca/car/porsche963/oschersleben-gp/triple_first/",
-      "https://www.yourdatadriven.com/track-maps/motorsport-arena-oschersleben/"
+      "https://www.yourdatadriven.com/track-maps/motorsport-arena-oschersleben/",
+      "https://driver61.com/wp-content/uploads/2020/10/Oschersleben-Track-Map-Driver61.pdf"
     ],
     "corners": [
       {"turn": "L", "start_pct": 0.124, "end_pct": 0.141},
@@ -316,7 +341,8 @@
       {"id": "V1", "name": "Horseshoe", "turn": "R", "start_pct": 0.091, "end_pct": 0.163},
       {"id": "V3", "name": "NASCAR Bend", "turn": "L", "start_pct": 0.177, "end_pct": 0.253},
       {"id": "V4", "name": "Left Hook", "turn": "L", "start_pct": 0.267, "end_pct": 0.295},
-      {"name": "Snake", "turn": "R", "start_pct": 0.297, "end_pct": 0.350},
+      {"turn": "R", "start_pct": 0.297, "end_pct": 0.325},
+      {"name": "Snake", "turn": "R", "start_pct": 0.325, "end_pct": 0.350},
       {"id": "V7", "turn": "R", "start_pct": 0.480, "end_pct": 0.521},
       {"turn": "R", "start_pct": 0.548, "end_pct": 0.568},
       {"turn": "L", "start_pct": 0.569, "end_pct": 0.600},
@@ -366,7 +392,7 @@
       {"id": "V10", "name": "Pouhon", "turn": "L", "start_pct": 0.537, "end_pct": 0.598},
       {"id": "V12", "name": "Fagnes", "start_pct": 0.633, "end_pct": 0.682},
       {"id": "V14", "name": "Campus", "turn": "R", "start_pct": 0.696, "end_pct": 0.721},
-      {"name": "Paul Frère", "turn": "R", "start_pct": 0.726, "end_pct": 0.764},
+      {"turn": "R", "start_pct": 0.726, "end_pct": 0.764},
       {"turn": "L", "start_pct": 0.835, "end_pct": 0.853},
       {"name": "Blanchimont", "turn": "L", "start_pct": 0.874, "end_pct": 0.900},
       {"id": "V18", "name": "Bus Stop", "start_pct": 0.958, "end_pct": 0.980}

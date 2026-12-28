@@ -43,8 +43,8 @@ LISSAGE_M = 20.0           # demi-largeur de la moyenne glissante (deux passes)
 PROFONDEUR_MIN = 0.03      # un creux doit faire perdre au moins 3 % de la vitesse maximale : le lissage gomme
                            # la moitié d'une courte remontée (Red Bull Ring, 9 et 10 : 20 km/h réels, 9 au profil)
 MAX_SHIFT_PCT = 0.025      # la ligne d'arrivée d'iRacing n'est pas toujours à la place exacte de la vraie
-MIN_MATCH = 0.75           # part des changements de direction du tracé qui doivent tomber, dans le bon sens, dans les virages livrés :
-                           # 0,86 au moins sur le bon tracé, 0,65 au plus sur un autre tracé du même circuit
+MIN_MATCH = 0.75           # part des changements de direction du tracé qui doivent tomber, dans le bon sens, dans les
+                           # virages livrés : mesuré, de 0,86 à 0,97 sur le bon tracé, 0,65 au plus sur un autre
 MIN_DIP = 0.01             # creux qui donne l'apex d'un virage livré : le virage est connu, seul le bruit est à écarter
 DOSSIER_REFERENCES = "circuits"
 FICHIER_REFERENCE = DECOUPAGE.filename
@@ -187,9 +187,10 @@ def from_shipped(shipped: list[dict], shift: float, v: list[float], longueur_m: 
     dips = creux(v, MIN_DIP)
 
     def pick(cells, best, start: float, end: float) -> float:
-        """La case choisie entre deux points du tour, ou leur milieu s'il n'y en a aucune."""
-        i = best((i for i in cells if start <= (i + 0.5) / n - shift <= end), key=lambda i: v[i], default=None)
-        return (start + end) / 2 + shift if i is None else (i + 0.5) / n
+        """La case choisie entre deux points du tour, ou celle du milieu s'il n'y en a aucune."""
+        inside = [i for i in cells if start <= (i + 0.5) / n - shift <= end]
+        i = best(inside, key=lambda i: v[i], default=int(((start + end) / 2 + shift) * n))
+        return (min(i, n - 1) + 0.5) / n
 
     def start_of(previous: dict, c: dict) -> float:
         return c.get("from_pct") or pick(range(n), max, previous["end_pct"], c["start_pct"])
