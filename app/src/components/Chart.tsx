@@ -160,7 +160,7 @@ const SHAPES: Record<SeriesTone, Shape> = { main: 'circle', blue: 'diamond', amb
 
 const MARGIN = { top: 10, right: 14, bottom: 26 };
 const VALUE_ROOM = 18; // place gardée au-dessus et au-dessous du tracé pour les valeurs écrites sur les points
-const OFF_SCALE_ROW = 24; // hauteur de la rangée des points hors échelle, au-dessus du tracé
+const OFF_SCALE_ROW = 24; // hauteur d'une rangée de points hors échelle, au-dessus du tracé
 const LABEL_ROOM = 5; // entre une étiquette et l'axe du bas
 const RING_RADIUS = 8; // deux points confondus : celui de la série de comparaison entoure l'autre
 const ROW_LINE = 24; // hauteur d'une rangée de valeurs sous les graduations
@@ -189,6 +189,10 @@ interface VisibleSeries extends Pick<ChartSeries, 'id' | 'name' | 'action'> {
 /** La plus haute à cette abscisse ; à égalité, la première série : deux valeurs ne s'écrivent jamais du même côté. */
 const isHighest = (series: readonly VisibleSeries[], rank: number, p: ChartPoint) =>
   series.every((other, i) => i === rank || other.points.every((q) => q.x !== p.x || q.y < p.y || (q.y === p.y && i > rank)));
+
+/** Rangée d'un point hors échelle, à partir du tracé ; 0 : à l'échelle. À la même abscisse, le plus grand des deux est au-dessus. */
+const offScaleRow = (series: readonly VisibleSeries[], p: ChartPoint) =>
+  p.offScale ? 1 + series.filter((item) => item.points.some((q) => q.offScale && q.x === p.x && q.y < p.y)).length : 0;
 
 /**
  * Pose l'étiquette de chaque point : au-dessus de la courbe la plus haute, au-dessous de l'autre, l'espace entre les
@@ -331,28 +335,28 @@ export function Chart({
 
   // Hauteurs comptées depuis le haut de l'échelle (0) : les points hors échelle sont au-dessus, donc négatives.
   const valueRoom = showValues ? VALUE_ROOM : 0;
-  const hasOffScale = visible.some((item) => item.points.some((p) => p.offScale));
+  const offScaleRows = Math.max(0, ...visible.flatMap((item) => item.points.map((p) => offScaleRow(visible, p))));
   const labels = useMemo(
     () =>
       layoutLabels(
         visible,
         (p) => ({
           x: position(p.x, xAxis.domain, [marginLeft, marginLeft + plotWidth]),
-          y: p.offScale ? -valueRoom - OFF_SCALE_ROW : position(p.y, yAxis.domain, [height, 0]),
+          y: p.offScale ? -valueRoom - OFF_SCALE_ROW * offScaleRow(visible, p) : position(p.y, yAxis.domain, [height, 0]),
         }),
         { left: marginLeft + 8, right: marginLeft + plotWidth + MARGIN.right },
       ),
     [visible, xAxis, yAxis, marginLeft, plotWidth, height, valueRoom],
   );
   // Seul ce qui dépasse du tracé demande de la place : une étiquette plus bas en a déjà.
-  const top = MARGIN.top - Math.min(-valueRoom - (hasOffScale ? OFF_SCALE_ROW : 0), ...labels.map((label) => label.box.y0));
+  const top = MARGIN.top - Math.min(-valueRoom - OFF_SCALE_ROW * offScaleRows, ...labels.map((label) => label.box.y0));
   const plotBottom = top + height;
   const bottom = plotBottom + Math.max(valueRoom, ...labels.map((label) => label.box.y1 - height + LABEL_ROOM));
-  const plotTop = hasOffScale ? top - valueRoom - OFF_SCALE_ROW : top;
+  const plotTop = offScaleRows > 0 ? top - valueRoom - OFF_SCALE_ROW * offScaleRows : top;
 
   const px = (value: number) => position(value, xAxis.domain, [marginLeft, marginLeft + plotWidth]);
   const py = (value: number) => position(value, yAxis.domain, [plotBottom, top]); // le plus petit en bas, toujours
-  const pointY = (p: ChartPoint) => (p.offScale ? plotTop : py(p.y));
+  const pointY = (p: ChartPoint) => (p.offScale ? top - valueRoom - OFF_SCALE_ROW * offScaleRow(visible, p) : py(p.y));
 
   const formatX = (value: number) =>
     x.kind === 'time' ? formatDate(value, 'day-month-year') : `${x.label} ${value}`;
@@ -541,7 +545,7 @@ export function Chart({
             <line className={styles.axis} x1={marginLeft} x2={marginLeft} y1={top} y2={bottom} />
             <line className={styles.axis} x1={marginLeft} x2={marginLeft + plotWidth} y1={bottom} y2={bottom} />
             {/* La coupure de l'axe dit que les points du dessus ne sont pas à l'échelle. */}
-            {hasOffScale && (
+            {offScaleRows > 0 && (
               <path className={styles.axisBreak} d={`M${marginLeft} ${top}v-3l-5 -3l10 -5l-5 -3V${plotTop}`} />
             )}
             {x.kind === 'number' && !x.hideLabel && (
@@ -615,7 +619,8 @@ export function Chart({
                 height={bottom}
                 onPointerDown={onPointerMove}
                 onPointerMove={onPointerMove}
-                // Le doigt levé, l'infobulle reste : elle se ferme en touchant ailleurs (onBlur).
+                // Le doigt levé, l'infobulle reste : elle se ferme en touchant ailleurs (onBlur). Un doigt qui fait défiler la page la ferme.
+                onPointerCancel={() => setActiveX(null)}
                 onPointerLeave={(event) => event.pointerType !== 'touch' && setActiveX(null)}
               />
             )}

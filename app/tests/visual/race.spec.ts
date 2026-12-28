@@ -25,10 +25,10 @@ interface TestRace {
   weather: { wind_from_deg: number };
   moments: { id: string; kind: string; part_of: string | null; counted: boolean | null; lap: number | null; peak_s: number }[];
   laps: { n: number; time_s: number | null; pit: boolean; clean: boolean; sectors_s: number[]; best_sectors: boolean[] }[];
-  winner: { laps: { n: number; time_s: number | null; stance: string | null }[] };
+  winner: { laps: { n: number; time_s: number | null; stance: string | null; pit: boolean; clean: boolean }[] };
 }
 
-async function openRace(page: Page, options: { video?: boolean; full?: boolean | 'from-start'; passages?: Passage[]; highlights?: [number, number][]; windFromDeg?: number; sectors?: number[]; winnerPressed?: boolean; pitLap?: number; busyLap?: boolean } = {}): Promise<void> {
+async function openRace(page: Page, options: { video?: boolean; full?: boolean | 'from-start'; passages?: Passage[]; highlights?: [number, number][]; windFromDeg?: number; sectors?: number[]; winnerPressed?: boolean; pitLap?: number; winnerPitLap?: number; busyLap?: boolean } = {}): Promise<void> {
   await page.route('**/api/races', (route) => route.fulfill({ contentType: 'application/json', body: read('races.json') }));
   await page.route('**/api/races/*', (route) => {
     const race = JSON.parse(read('race.json').toString()) as TestRace;
@@ -43,6 +43,7 @@ async function openRace(page: Page, options: { video?: boolean; full?: boolean |
       race.laps = race.laps.map((lap) => ({ ...lap, sectors_s: [15.24, 13.972, 18.703, 13.278, 20.676, 13.342, 13.458], best_sectors: Array.from({ length: 7 }, () => false) }));
     }
     if (options.pitLap) race.laps = race.laps.map((lap) => (lap.n === options.pitLap ? { ...lap, time_s: 231.195, pit: true, clean: false } : lap));
+    if (options.winnerPitLap) race.winner.laps = race.winner.laps.map((lap) => (lap.n === options.winnerPitLap ? { ...lap, time_s: 200.3, pit: true, clean: false } : lap));
     if (!options.video) race.videos.summary = [];
     // Passages du résumé choisis par le test ; chaque fichier est le clip de test, posé à 370 s de session.
     if (options.passages) {
@@ -372,6 +373,18 @@ test('un tour au stand ne tasse pas mon chrono face au vainqueur : il est posé 
   await expect(chart.getByRole('status')).toContainText('arrêt au stand');
 });
 
+test('le vainqueur et moi au stand au même tour : deux points distincts, le plus lent au-dessus', async ({ page }) => {
+  await openRace(page, { pitLap: 3, winnerPitLap: 3 });
+  const chart = winnerChart(page);
+  await expect(chart.getByText('arrêt au stand')).toHaveCount(2);
+  const heights = await chart.evaluate((element) => {
+    const highest = (tone: string) => Math.min(...[...element.querySelectorAll(`svg > g[data-tone="${tone}"] > circle`)].map((dot) => Number(dot.getAttribute('cy'))));
+    return { me: highest('main'), winner: highest('reference') };
+  });
+  expect(heights.winner - heights.me).toBeGreaterThan(20);
+  expect(await layoutProblems(page)).toEqual([]);
+});
+
 // Un téléphone : une seule taille suffit, pas une par écran d'ordinateur.
 test.describe('téléphone', () => {
   test.skip(({ viewport }) => viewport?.width === 1920, 'déjà essayé');
@@ -389,6 +402,17 @@ test.describe('téléphone', () => {
     const bubble = await chart.getByRole('status').boundingBox();
     expect((bubble?.x ?? 0) + (bubble?.width ?? 0), 'l’infobulle tient dans le graphique').toBeLessThanOrEqual(area.x + area.width);
     expect(bubble?.x ?? 0).toBeGreaterThanOrEqual(area.x);
+    await page.getByRole('heading', { name: 'Mon chrono face au vainqueur' }).tap();
+    await expect(chart.getByRole('status')).toBeHidden();
+    // Un doigt qui part du graphique pour faire défiler la page n'y laisse rien d'ouvert.
+    const from = await page.evaluate(() => window.scrollY);
+    const [x, y] = [area.x + area.width / 2, area.y + area.height / 2];
+    const finger = await page.context().newCDPSession(page);
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let move = 20; move <= 200; move += 20) await finger.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + move }] });
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(from);
+    await expect(chart.getByRole('status')).toBeHidden();
   });
 });
 

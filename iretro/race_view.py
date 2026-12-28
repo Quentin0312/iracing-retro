@@ -326,7 +326,7 @@ def driving(corner: dict, who: str) -> dict:
 
 CONTEXT_KEYS = ("pressing_share", "pressed_share", "pressing", "pressed")
 CLOSE_CAR = {"attack": "ahead", "defense": "behind"}
-PASSES = {"overtake": "attack", "overtaken": "defense"}
+PLAYED = {"overtake": "attack", "overtaken": "defense", "gained": "attack", "lost": "defense"}
 
 
 def stance(lap: dict, fought: list[str]) -> str | None:
@@ -350,22 +350,26 @@ def events_context(laps: list[dict], events: dict | None, corner_ids: set[str]) 
     events = events or {}
     by_lap = {lap.get("n"): lap for lap in events.get("laps") or []}
     fights: dict[int, list[dict]] = {}
-    passes: dict[int, list[str]] = {}
     for e in events.get("events") or []:
         if e.get("kind") in CLOSE_CAR and e.get("corner") in corner_ids and None not in (e.get("lap"), e.get("cost_s")):
             fights.setdefault(e["lap"], []).append({"corner": e.get("corner"), "cost_s": e["cost_s"],
                                                     "close_car": CLOSE_CAR[e["kind"]]})
-        elif e.get("kind") in PASSES and e.get("counted") is not False:
-            passes.setdefault(e.get("lap"), []).append(PASSES[e["kind"]])
+    passes: dict[int, list[str]] = {}
+    # Le dernier d'abord, à son instant fort : dans le fichier, un dépassement subi commence dès l'approche de l'autre.
+    for e in sorted(events.get("events") or [], key=lambda e: -(e.get("peak_s") or 0)):
+        # Une place reprise à la sortie des stands n'est dite que là (`exchange`).
+        side = PLAYED.get(e.get("kind")) or PLAYED.get((e.get("details") or {}).get("exchange"))
+        if side and e.get("counted") is not False:
+            passes.setdefault(e.get("lap"), []).append(side)
     for lap in laps:
         known = by_lap.get(lap["n"]) or {}
         for key in CONTEXT_KEYS:
             lap[key] = known.get(key)
         lap["pressing"], lap["pressed"] = bool(lap["pressing"]), bool(lap["pressed"])
         lap["contested"] = fights.get(lap["n"], [])
-        # Un dépassement est un fait, le dernier d'abord ; une attaque ou une défense n'est que probable, la plus coûteuse d'abord.
+        # Un dépassement est un fait ; une attaque ou une défense n'est que probable, la plus coûteuse d'abord.
         probable = sorted(lap["contested"], key=lambda fight: -fight["cost_s"])
-        lap["stance"] = stance(lap, passes.get(lap["n"], [])[::-1]
+        lap["stance"] = stance(lap, passes.get(lap["n"], [])
                                + ["attack" if fight["close_car"] == "ahead" else "defense" for fight in probable])
 
 
@@ -383,6 +387,23 @@ def class_ranking(course: dict) -> list[dict]:
         return []
     same = [v for v in cars if v.get("classe_id") == mine.get("classe_id") and v.get(key)]
     return sorted(same, key=lambda v: v[key])
+
+
+def winner_fight(lap: dict, rivals: list[dict[int, dict]]) -> list[str]:
+    """La place que le vainqueur gagne (`attack`) ou perd (`defense`) sur un tour, si elle s'est jouée en piste : une
+    voiture à moins de 1 s de ce côté, et ni lui ni la voiture qui change de côté avec lui ne passe au stand.
+    `rivals` : les tours de chaque autre voiture, par numéro."""
+    places = lap["places"] or 0
+    if not places or lap["pit"] or not lap["pressing_share" if places > 0 else "pressed_share"]:
+        return []
+    side, before, after = (1 if places > 0 else -1), lap["position"] + places, lap["position"]
+    for tours in rivals:
+        then, now = (tours.get(n) or {} for n in (lap["n"] - 1, lap["n"]))
+        if None in (then.get("position"), now.get("position")) or now.get("stand"):
+            continue
+        if (before - then["position"]) * side > 0 and (now["position"] - after) * side > 0:
+            return ["attack" if places > 0 else "defense"]
+    return []
 
 
 def winner(course: dict, positions: dict, ref_lap_s: float) -> dict | None:
@@ -403,11 +424,10 @@ def winner(course: dict, positions: dict, ref_lap_s: float) -> dict | None:
                      "clean": bool(lap.get("propre")), "pit": bool(lap.get("stand"))})
     s = Settings()   # les seuils de la détection (events.json ne parle que de ma voiture)
     lap_context(laps, gaps, s.pressure_gap_s, s.pressure_share)
+    rivals = [{0: {"position": v.get("grille")}, **{lap["n"]: lap for lap in v.get("tours") or []}}
+              for v in course.get("voitures") or [] if v is not first]
     for lap in laps:
-        # Une place gagnée avec une voiture devant à moins de 1 s, il l'a attaquée ; perdue avec une voiture derrière, il l'a défendue.
-        places = 0 if lap["pit"] else lap["places"] or 0
-        lap["stance"] = stance(lap, ["attack"] if places > 0 and lap["pressing_share"]
-                               else ["defense"] if places < 0 and lap["pressed_share"] else [])
+        lap["stance"] = stance(lap, winner_fight(lap, rivals))
         del lap["start_s"], lap["end_s"]
     return {"car_idx": first["car_idx"], "name": first.get("nom"),
             "mean_lap_s": (first.get("resume") or {}).get("tour_moyen_s"), "laps": laps}

@@ -144,6 +144,19 @@ describe('mon chrono face au vainqueur', () => {
     expect(offScale(both)).toEqual([[], []]);
   });
 
+  it('la pluie ralentit les deux pilotes : l’échelle suit, seul un tour raté reste au-dessus', () => {
+    // Cinq tours à sec, trois sous la pluie ; je finis un tour plus tôt que lui, et je rate le tour 8.
+    const his = [100, 100.1, 99.9, 100, 100.2, 112, 112.3, 112.1];
+    const mine = his.slice(0, -1).map((time_s, i) => lapLike(i + 2, i === 6 ? 131 : time_s + 0.8));
+    expect(offScale(compare(mine, winnerLike(his)))).toEqual([[8], []]);
+  });
+
+  it('les deux au stand au même tour : au-dessus de l’échelle tous les deux', () => {
+    const stop = (n: number) => (n === 4 ? { clean: false, pit: true } : {});
+    const mine = [109, 109.2, 231, 109.1].map((time_s, i) => lapLike(i + 2, time_s, stop(i + 2)));
+    expect(offScale(compare(mine, winnerLike([108, 108.1, 200, 108.2], stop)))).toEqual([[4], [4]]);
+  });
+
   it('juge l’échelle sur l’écart au vainqueur : deux tours, dont un raté, se lisent quand même', () => {
     expect(offScale(compare([lapLike(2, 110.9), lapLike(3, 200)], winnerLike([108.4, 108.3])))).toEqual([[3], []]);
   });

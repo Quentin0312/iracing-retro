@@ -71,6 +71,7 @@ function pressure(lap: LapContext, who: 'me' | 'winner'): string[] {
 interface TimedLap {
   n: number;
   time_s: number;
+  pit: boolean;
 }
 
 /** Un tour plus près que cela du rythme du vainqueur (part d'un tour : 6 s sur 1:40) reste toujours sur l'échelle. */
@@ -84,16 +85,23 @@ function middle(values: readonly number[]): number {
 }
 
 /**
- * Le tour le plus lent que l'échelle montre, pour les deux pilotes. L'écart au vainqueur se lit entre les deux courbes :
- * c'est lui qui juge, pas mes tours entre eux, qui ne disent rien quand la moitié sont ratés ou qu'il n'y en a que deux.
+ * Juge si un tour se pose au-dessus de l'échelle : bien plus lent que le rythme du vainqueur, et que le rythme du moment
+ * (le plus rapide des deux pilotes, au milieu de trois tours, hors stands). C'est l'écart entre les deux courbes qui se
+ * lit : quand la pluie les ralentit tous les deux, l'échelle suit.
  */
-function scaleTop(mine: readonly TimedLap[], winners: readonly TimedLap[]): number {
+function offScaleRule(mine: readonly TimedLap[], winners: readonly TimedLap[]): (lap: TimedLap) => boolean {
+  const shared = mine.flatMap((lap) => {
+    const other = winners.find(({ n }) => n === lap.n);
+    return other && !lap.pit && !other.pit ? [{ n: lap.n, fastest: Math.min(lap.time_s, other.time_s) }] : [];
+  });
   const pace = middle((winners.length > 0 ? winners : mine).map((lap) => lap.time_s));
-  return pace + Math.max(OFF_SCALE_SHARE * pace, OFF_SCALE_FACTOR * middle(mine.map((lap) => lap.time_s - pace)));
+  const paceAt = (n: number) => Math.max(pace, middle(shared.filter((lap) => Math.abs(lap.n - n) <= 1).map((lap) => lap.fastest)));
+  const room = Math.max(OFF_SCALE_SHARE * pace, OFF_SCALE_FACTOR * middle(mine.map((lap) => lap.time_s - paceAt(lap.n))));
+  return (lap) => lap.time_s > paceAt(lap.n) + room;
 }
 
 /** Un arrêt au stand tient souvent sur deux tours, l'entrée puis la sortie : nommé une fois, sur le plus long. */
-function namesStop(laps: readonly (TimedLap & { pit: boolean })[], i: number): boolean {
+function namesStop(laps: readonly TimedLap[], i: number): boolean {
   const lap = laps[i];
   return Boolean(lap?.pit) && ![laps[i - 1], laps[i + 1]].some((next) => next?.pit && lap && next.time_s > lap.time_s);
 }
@@ -121,8 +129,7 @@ export function winnerComparison(race: Pick<RaceViewDoc, 'laps' | 'moments' | 'w
   const shown = race.laps.filter((lap): lap is RaceLap & { time_s: number } => lap.n > 1 && lap.time_s != null);
   const winnerLaps = (race.winner?.laps ?? []).filter((lap): lap is typeof lap & { time_s: number } => lap.n > 1 && lap.time_s != null);
   const moments = standaloneMoments(race.moments);
-  const top = scaleTop(shown, winnerLaps);
-  const offScale = (lap: TimedLap) => (lap.time_s > top ? { offScale: true } : {});
+  const isOffScale = offScaleRule(shown, winnerLaps);
 
   const me = shown.map((lap, i): ChartPoint => {
     const mistake = mainMistake(lap, moments);
@@ -144,7 +151,7 @@ export function winnerComparison(race: Pick<RaceViewDoc, 'laps' | 'moments' | 'w
     return {
       x: lap.n,
       y: lap.time_s,
-      ...offScale(lap),
+      ...(isOffScale(lap) ? { offScale: true } : {}),
       ...(mistake ? { tone: 'incident' } : why ? { tone: 'loss' } : {}),
       ...(lap.clean ? {} : { note: notClean ?? exclusionReason(lap, race.moments) ?? '' }),
       label: {
@@ -165,7 +172,7 @@ export function winnerComparison(race: Pick<RaceViewDoc, 'laps' | 'moments' | 'w
     (lap, i): ChartPoint => ({
       x: lap.n,
       y: lap.time_s,
-      ...offScale(lap),
+      ...(isOffScale(lap) ? { offScale: true } : {}),
       ...(lap.pit ? { note: 'arrêt au stand' } : lap.clean ? {} : { tone: 'loss', note: 'pas propre' }),
       label: { ...(namesStop(winnerLaps, i) ? { text: 'arrêt au stand' } : {}), ...(lap.stance ? { sign: SIGNS[lap.stance] } : {}) },
       details: [...placeChange(lap), ...pressure(lap, 'winner')],
