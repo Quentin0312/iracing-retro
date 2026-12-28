@@ -155,7 +155,8 @@ class Selector:
             close()                                        # c'était le menu d'un autre bouton
             if key == self._at:
                 return None                                # le sélecteur, qui n'a pas répondu : inutile d'essayer les autres
-        return None, lambda: None                          # déjà ouvert : laissé comme il est
+        nodes, popups = self.app.read() or [], self.app.popups()        # déjà ouvert : laissé comme il est
+        return only(mode_of(nodes[i][0]) for i, is_open in popups.items() if is_open), lambda: None
 
     def _key(self, nodes, i: int) -> tuple[str, list[int]]:
         """De quoi reconnaître un élément d'une lecture à l'autre : son type et sa place."""

@@ -104,7 +104,7 @@ En attendant, chaque besoin a un seul endroit :
 | Souris tenue sur les vrais écrans tant que l'écran virtuel est là | `souris.py` (`garder`, `liberer`), appelé par `ecran_capture.py` |
 | Processus d'iRacing (noms des programmes : `SIM_EXE`, `UI_EXE`), fermeture | `fermeture.py` |
 | Fenêtres de l'appli iRacing hors de l'écran de Quentin (garde, position d'origine remise) ; couverte, elle ne dessine plus sa page : remontrée sans prendre le clavier | `fenetres_ui.py` (`garder`, `ranger` ; `montrer`) |
-| PC tenu éveillé pendant une analyse, écran allumé pendant le filmage (éteint, l'application iRacing ne montre plus rien), session verrouillée | `awake.py` |
+| PC tenu éveillé pendant une analyse, écran allumé pendant le filmage (éteint, l'application iRacing ne montre plus rien) ; souris ou clavier touchés depuis une minute, session verrouillée | `awake.py` (`keep_awake` ; `in_use`, `session_locked`) |
 | Son d'iRacing capturé sans passer par les enceintes (VB-CABLE, sortie par application) | `son_capture.py` ; routage Windows : `routage_audio.py` ; enregistrement et recalage : `enregistreur_son.py`, `synchro.py` ; calage mesuré après filmage, moteur entendu contre régime de la télémétrie : `controle_son.py` |
 | Remise garantie d'un réglage changé le temps d'un traitement (gardien détaché, RunOnce) ; démarrer un programme qui survit à son lanceur | `filet.py` (`demarrer_detache`) |
 | Verrou entre programmes, levé tout seul si l'un meurt | `file_lock.py` |

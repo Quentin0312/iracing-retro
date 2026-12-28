@@ -33,6 +33,7 @@ from collections.abc import Callable, Collection
 from pathlib import Path
 
 from .. import fenetres_ui
+from ..awake import session_locked
 from ..fermeture import SIM_EXE, UI_EXE
 from ..file_lock import file_lock
 from ..filet import commande_python, lancer_gardien, pid_vivant, reparer_runonce, runonce
@@ -137,7 +138,8 @@ def force_monitor(app, say=print) -> str | None:
             say(f"iRacing réglé sur {seen} : le jeu s'ouvrira à l'écran, ce choix est remis juste après.")
             return MONITOR
         save_tree(app, TREE_FILE, selector.tried)
-    raise NotOnMonitor(f"iRacing est réglé sur {seen} et n'a pas pu être mis sur l'écran : rien n'est filmé, "
+    raise NotOnMonitor(f"iRacing est réglé sur {seen} et n'a pas pu être mis sur l'écran"
+                       f"{' (session Windows verrouillée)' if session_locked() else ''} : rien n'est filmé, "
                        "le jeu s'ouvrirait dans le casque VR.")
 
 

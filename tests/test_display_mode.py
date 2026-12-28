@@ -153,6 +153,7 @@ def pc(tmp_path, monkeypatch):
     monkeypatch.setattr(dm, "lancer_gardien", lambda module, args, say=print: p.guards.append(args))
     monkeypatch.setattr(dm, "runonce", lambda nom, module, args, actif: p.runonce.append(actif))
     monkeypatch.setattr(dm, "processes", lambda: [(name, pid) for pid, (name, _c) in p.games.items()])
+    monkeypatch.setattr(dm, "session_locked", lambda: p.locked)
     monkeypatch.setattr(dm, "process_names", lambda: p.names | {name for name, _c in p.games.values()})
     monkeypatch.setattr(dm, "command_line", lambda pid: p.games[pid][1])
     monkeypatch.setattr(dm.subprocess, "run", taskkill)
@@ -255,8 +256,8 @@ def test_page_couverte_remontree_une_seule_fois(pc, label):
 
 def test_page_qui_reste_cachee_refusee_avant_de_lancer(pc):
     """Session verrouillée : la bulle du bouton dit OpenXR, son menu ne se montre pas."""
-    pc.reveal = lambda: None
-    with pytest.raises(dm.NotOnMonitor, match="openxr"):
+    pc.reveal, pc.locked = lambda: None, True
+    with pytest.raises(dm.NotOnMonitor, match="openxr.*verrouillée"):
         dm.force_monitor(IconApp("openxr", hidden=True), pc.say)
 
 
@@ -274,6 +275,12 @@ def test_bulle_deja_affichee_pas_prise_pour_la_reponse_d_un_autre_bouton(pc):
     app = IconApp("openxr", tooltip=True)                  # la souris est restée sur l'icône
     assert dm.force_monitor(app, pc.say) == dm.MONITOR and dm.restore(app, pc.say)
     assert app.history == ["openxr", "monitor", "openxr"] and app.tried == ["profil", "menu"] * 2      # une fois par lecture
+
+
+def test_menu_deja_ouvert_lu_sur_son_bouton_et_laisse_ouvert():
+    app = IconApp("openxr", label="\ue05b OpenXR", mark=None)
+    app.opened = "menu"
+    assert ms.Selector(app).read() == "openxr" and app.opened == "menu" and app.tried == []
 
 
 def test_icone_de_decor_pas_prise_pour_une_coche(pc):
