@@ -368,12 +368,12 @@ export function Chart({
     const group = groupOf(value);
     return group ? marginLeft + positionInGroup(group, value) : position(value, xAxis.domain, xRange);
   };
-  // Place entre deux points voisins : ce qui n'en a pas assez pour être écrit (les valeurs, les rangées sous les
-  // graduations, le nom d'un groupe) se lit au survol.
-  const spacing = width > 0 ? Math.min(...columns.slice(1).map((value, i) => px(value) - px(columns[i] ?? value))) : Infinity;
+  // Ce qui n'a pas la place d'être écrit (les valeurs sur les points, les rangées sous les graduations, le nom d'un
+  // groupe) se lit au survol.
+  const spacing = (values: readonly number[]) => (width > 0 ? Math.min(...values.slice(1).map((value, i) => px(value) - px(values[i] ?? value))) : Infinity);
   const nameFits = (group: PlacedGroup) => group.right - group.left >= groupLabelWidth(group.label);
-  const showValues = valuesWanted && spacing >= VALUE_COLUMN && groups.every(nameFits);
-  const xRows = spacing >= ROW_COLUMN ? everyRow : [];
+  const showValues = valuesWanted && spacing(xValues) >= VALUE_COLUMN && groups.every(nameFits);
+  const xRows = everyRow.every((row) => spacing(row.values.map((value) => value.x)) >= ROW_COLUMN) ? everyRow : [];
   const hoverable = hasData && !showValues;
 
   // Points hors échelle : une rangée par série au-dessus du tracé, pour que deux séries ne se cachent pas.
