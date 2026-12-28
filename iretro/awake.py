@@ -10,7 +10,7 @@ import sys
 
 CONTINUOUS, SYSTEM_REQUIRED, DISPLAY_REQUIRED = 0x80000000, 0x1, 0x2
 UNASSIGNED_KEY, KEY_UP = 0xE8, 0x2
-IN_USE_S = 60.0
+HERE_S = 60.0
 
 
 def keep_awake(on: bool = True, *, screen: bool = False) -> None:
@@ -44,9 +44,9 @@ def idle_s() -> float:
     return (ctypes.windll.kernel32.GetTickCount() - last.dwTime) % 2 ** 32 / 1000
 
 
-def in_use() -> bool:
+def someone_here() -> bool:
     """Clavier ou souris touchés depuis moins d'une minute : quelqu'un est là, et les écrans sont allumés."""
-    return idle_s() < IN_USE_S
+    return idle_s() < HERE_S
 
 
 def session_locked() -> bool:

@@ -35,4 +35,4 @@ def test_windows_compte_la_touche_comme_une_saisie():
     end = time.monotonic() + 5
     while awake.idle_s() >= before and time.monotonic() < end:
         time.sleep(0.05)
-    assert before >= 1 > awake.idle_s() and awake.in_use() and not awake.session_locked()
+    assert before >= 1 > awake.idle_s() and awake.someone_here() and not awake.session_locked()

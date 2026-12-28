@@ -25,7 +25,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from .awake import in_use, press_unassigned_key
+from .awake import someone_here, press_unassigned_key
 from .ecran_capture import Ecran
 from .fermeture import SIM_EXE, UI_EXE
 from .filet import lancer_gardien, pid_vivant, reparer_runonce, runonce
@@ -333,7 +333,7 @@ def montrer() -> None:
 def regardee() -> bool:
     """Quelqu'un peut avoir l'application sous les yeux : le PC vient de servir, et elle n'est ni réduite ni couverte.
     Sinon elle ne dessine pas sa page (voir `montrer`)."""
-    if sys.platform != "win32" or not in_use():
+    if sys.platform != "win32" or not someone_here():
         return False
     ctypes, wintypes, user32, _ = _api()
     for hwnd in _fenetres_ui():

@@ -186,7 +186,7 @@ def rien_de_vrai(tmp_path, monkeypatch):
     monkeypatch.setattr(ec.time, "sleep", lambda s: None)
     monkeypatch.setattr(ec, "lancer_gardien", lambda module, args, say: w.gardiens.append((module, args)))
     monkeypatch.setattr(ec, "press_unassigned_key", lambda: w.reveiller())
-    monkeypatch.setattr(ec, "in_use", lambda: True)
+    monkeypatch.setattr(ec, "someone_here", lambda: True)
     return w
 
 
@@ -244,7 +244,7 @@ def test_ecrans_endormis_rallumes_avant_de_poser_le_virtuel(tmp_path, monkeypatc
     monkeypatch.setattr(windows, "ecrans", ecrans)
     monkeypatch.setattr(ec, "time", type("Horloge", (), {"monotonic": lambda: horloge[0], "time": lambda: horloge[0],
                                                          "sleep": lambda s: horloge.__setitem__(0, horloge[0] + s)}))
-    monkeypatch.setattr(ec, "in_use", lambda: False)
+    monkeypatch.setattr(ec, "someone_here", lambda: False)
     monkeypatch.setattr(windows, "reveiller", lambda: revient.append(4.0))    # l'écran met 4 s à revenir
     vrai.clear()
     preparer(tmp_path, monkeypatch, windows)

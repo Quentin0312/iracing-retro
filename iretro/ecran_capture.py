@@ -48,7 +48,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from . import depart_sim, souris
-from .awake import in_use, press_unassigned_key
+from .awake import someone_here, press_unassigned_key
 from .common import DATA_DIR
 from .config import config
 from .filet import lancer_gardien, pid_vivant, reparer_runonce, runonce
@@ -273,7 +273,7 @@ CALME_S, CALME_MAX_S = 6.0, 30.0        # un écran rallumé met quelques second
 def rallumer() -> None:
     """Rallume les écrans endormis, et attend qu'ils soient tous revenus : certains quittent le bureau de Windows en
     s'éteignant, et leur retour déplacerait l'écran virtuel, posé à leur droite."""
-    dormaient = not in_use()
+    dormaient = not someone_here()
     press_unassigned_key()
     debut = depuis = time.monotonic()
     vus = lister_ecrans()
