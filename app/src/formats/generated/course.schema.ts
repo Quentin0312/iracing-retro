@@ -8,7 +8,7 @@
 export interface CourseDoc {
   format: 'iretro.course';
   /**
-   * « majeur.mineur » ; version courante 1.8, toute 1.x se lit
+   * « majeur.mineur » ; version courante 1.9, toute 1.x se lit
    */
   version: string | number;
   id: string;
