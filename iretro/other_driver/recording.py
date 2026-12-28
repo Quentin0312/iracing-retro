@@ -21,7 +21,8 @@ from ..telemetrie.ibt import Ibt
 
 RATE = 60                               # images par seconde
 DT = 1 / RATE
-ON_TRACK, PIT_SURFACES = 3, (1, 2)      # surfaces d'iRacing
+ON_TRACK, PIT_SURFACES, NOWHERE = 3, (1, 2), -1     # surfaces d'iRacing
+MISSED = 8                              # images manquées d'affilée : au-delà, ce que la voiture a fait ne se devine plus
 PROGRESS_NOISE_M = 0.002
 WHEEL_STEP_DEG, WHEEL_STEP_SHARE = 0.47, 0.024
 
@@ -62,13 +63,14 @@ class Recording:
 
 
 class _Clock:
-    """Les relevés sur des images qui se suivent toutes. Le numéro d'image fait foi : l'heure lue avec lui en est parfois
-    décalée d'une image ou deux, et la voiture semblerait sauter de 80 cm."""
+    """Les relevés sur des images qui se suivent toutes. Le numéro d'image fait foi : l'heure lue avec lui s'en décale par
+    moments d'une à trois images, et la voiture semblerait sauter de 80 cm ou plus."""
 
     def __init__(self, frame: np.ndarray, time_s: np.ndarray):
         self._frame, self._first = np.unique(frame, return_index=True)
         self._grid = np.arange(self._frame[0], self._frame[-1] + 1)
         self._last = np.searchsorted(self._frame, self._grid, side="right") - 1
+        self._read = self._frame[self._last] - self._grid[0]        # la dernière image relevée, à chaque image
         self.t = self._grid / RATE + np.median(time_s[self._first] - self._frame / RATE)
 
     def held(self, values) -> np.ndarray:
@@ -78,6 +80,17 @@ class _Clock:
     def between(self, values) -> np.ndarray:
         """Une image manquée est entre ses deux voisines."""
         return np.interp(self._grid, self._frame, np.asarray(values, float)[self._first])
+
+    def surface(self, values) -> np.ndarray:
+        """Où roule la voiture : nulle part dans un trou trop long, dont les passages ne doivent pas compter."""
+        missed = np.diff(self._frame, append=self._frame[-1] + 1)[self._last] - 1
+        inside = self._read < np.arange(len(self._grid))
+        return np.where(inside & (missed > MISSED), NOWHERE, self.held(values))
+
+    def lap(self, values, x: np.ndarray, length_m: float) -> np.ndarray:
+        """Le numéro du tour. Dans un trou, il change là où la voiture passe la ligne."""
+        lines = np.floor(x / length_m)
+        return self.held(values) + lines - lines[self._read]
 
     def progress(self, lap_pct, length_m: float) -> np.ndarray:
         """L'avancement en mètres, sans retour à zéro sur la ligne, là même où la voiture n'a pas été vue."""
@@ -92,11 +105,12 @@ class _Clock:
 
 
 def seen(frame, t, lap_pct, steering_deg, gear, track_surface, lap, length_m: float) -> Seen:
-    """Une voiture du replay, à partir des valeurs relevées avec chaque image (`ReplayFrameNum`). Une image peut manquer."""
+    """Une voiture du replay, à partir des valeurs relevées avec chaque image (`ReplayFrameNum`), dans n'importe quel ordre.
+    Une image peut manquer ou revenir ; au-delà de `MISSED` d'affilée, la voiture n'est pas lue."""
     clock = _Clock(np.asarray(frame, int), np.asarray(t, float))
-    surface = clock.held(track_surface)
-    return Seen(clock.t, clock.progress(lap_pct, length_m), clock.held(steering_deg), clock.held(gear), surface,
-                np.isin(surface, PIT_SURFACES), clock.held(lap), length_m)
+    x, surface = clock.progress(lap_pct, length_m), clock.surface(track_surface)
+    return Seen(clock.t, x, clock.between(steering_deg), clock.held(gear), surface, np.isin(surface, PIT_SURFACES),
+                clock.lap(lap, x, length_m), length_m)
 
 
 MINE = ("SessionTime", "SessionTick", "LapDistPct", "Lap", "Speed", "Throttle", "Brake", "SteeringWheelAngle", "Gear",
@@ -113,8 +127,8 @@ def from_ibt(path: str | Path) -> Recording:
         raise ValueError(f"{Path(path).name} : circuit ou données absents")
     frame = np.round(raw["SessionTick"] if "SessionTick" in raw else raw["SessionTime"] * RATE).astype(int)
     clock = _Clock(frame, raw["SessionTime"])
-    mine = Seen(clock.t, clock.progress(raw["LapDistPct"], length_m), np.degrees(clock.between(raw["SteeringWheelAngle"])),
-                clock.held(raw["Gear"]), clock.held(raw["PlayerTrackSurface"]), clock.held(raw["OnPitRoad"]) > 0,
-                clock.held(raw["Lap"]), length_m)
+    x = clock.progress(raw["LapDistPct"], length_m)
+    mine = Seen(clock.t, x, np.degrees(clock.between(raw["SteeringWheelAngle"])), clock.held(raw["Gear"]),
+                clock.surface(raw["PlayerTrackSurface"]), clock.held(raw["OnPitRoad"]) > 0, clock.lap(raw["Lap"], x, length_m), length_m)
     return Recording(mine, *(clock.between(raw[n]) for n in
                              ("Lat", "Lon", "Alt", "Speed", "LatAccel", "LongAccel", "Brake", "Throttle")))
