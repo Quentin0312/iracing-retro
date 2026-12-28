@@ -32,8 +32,8 @@ def _median_error(times: list[float]) -> float:
 
 
 def _dry(races: list[CourseSemaine]) -> set[str]:
-    """Les courses courues au sec : sous la pluie, un virage se passe bien plus lentement, et ça ne dit rien de moi."""
-    return {c.id for c in races if not (weather.of_course(c.manifeste) or {}).get("rain_pct")}
+    """Les courses courues au sec : sur piste mouillée, un virage se passe bien plus lentement, et ça ne dit rien de moi."""
+    return {c.id for c in races if not weather.is_wet(c.manifeste)}
 
 
 def since_last(passages: dict[str, list[dict]], before: list[CourseSemaine], last: list[CourseSemaine]) -> dict[str, dict]:

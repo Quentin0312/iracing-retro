@@ -55,7 +55,7 @@ export function cornerChangeText(visits: Visits, corner: string): string {
 
 /**
  * « Mes virages depuis le 22 septembre 2026 » : le titre dit ce que valent les écarts de la carte, ou qu'il n'y en a
- * pas de net. Rien de tel quand aucun virage ne se compare (une semaine sous la pluie, trop peu de passages).
+ * pas de net. Rien de tel quand aucun virage ne se compare (une semaine sur piste mouillée, trop peu de passages).
  */
 export function visitsMapTitle(visits: Visits): string {
   const changes = Object.values(visits.since_last);

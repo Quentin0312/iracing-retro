@@ -129,7 +129,7 @@ la vue réunit toutes mes semaines sur ce circuit avec cette voiture (`iretro/se
 bilan, sur toutes ces courses (mes passages, mes plus belles actions, mes chronos). `visits.weeks` dit quelles courses
 vont ensemble, de la plus ancienne semaine à la plus récente ; deux séries courues la même semaine n'en font qu'une.
 `visits.since_last` compare, dans chaque virage, mon passage médian de la dernière semaine à celui de la semaine d'avant :
-passages propres, courses sous la pluie exclues, au moins 3 passages de chaque côté. `sure` : le changement dépasse 0,1 s et
+passages propres, courses sur piste mouillée exclues (`weather.is_wet`), au moins 3 passages de chaque côté. `sure` : le changement dépasse 0,1 s et
 2,6 fois l'erreur type de la différence, donc le hasard (mesure dans [connaissances-appliquees.md](connaissances-appliquees.md)).
 Rien n'est écrit ni gardé : le calcul prend moins de 0,1 s pour 10 courses. La page web privée ne reçoit pas cette vue.
 

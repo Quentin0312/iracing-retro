@@ -93,7 +93,7 @@ const VISITS_WORDS: typeof WEEK_WORDS = {
   bestLap: 'Mon meilleur tour ici',
   summary: 'Mes plus belles actions',
   mapInfo:
-    'Virages : mon passage habituel (la médiane de mes passages propres, sans pluie) dans ma dernière semaine ici, face à celui de la semaine d’avant. Sans chiffre : le hasard suffit à expliquer l’écart. Repères : ceux de mes plus belles actions qui sont des dépassements. Un clic sur un repère ouvre la vidéo, sur un virage mes passages.',
+    'Virages : mon passage habituel (la médiane de mes passages propres, au sec) dans ma dernière semaine ici, face à celui de la semaine d’avant. Sans chiffre : le hasard suffit à expliquer l’écart. Repères : ceux de mes plus belles actions qui sont des dépassements. Un clic sur un repère ouvre la vidéo, sur un virage mes passages.',
   mapLabel: 'Carte du circuit : ce que chaque virage a changé depuis la semaine d’avant, et mes plus beaux dépassements',
   playerMapLabel: 'Carte du circuit : le dépassement ouvert et les autres',
   overtakes: 'mes plus beaux dépassements',

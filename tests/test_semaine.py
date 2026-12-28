@@ -420,14 +420,15 @@ def test_deux_series_la_meme_semaine_ne_sont_pas_un_retour(sem, tmp_path):
 
 def test_un_virage_ne_change_que_si_le_hasard_ne_suffit_pas():
     """`since_last` : la médiane de mes passages propres au sec, et `sure` au-delà du bruit de mes passages."""
-    def courses(*pluies):
-        return [donnees.CourseSemaine(f"c{i}", Path(), {"conditions": {"air_c": 18.0, "pluie_pct": pluie}}, None, None)
-                for i, pluie in enumerate(pluies)]
+    def courses(*mouillees):   # la pluie, annoncée ou tombée, ne dit rien de la piste
+        return [donnees.CourseSemaine(f"c{i}", Path(), {"conditions": {"pluie_pct": 0.0, "measured_rain_pct": 0.0,
+                                                                       "wet_track_pct": part}}, None, None)
+                for i, part in enumerate(mouillees)]
 
     def passages(**temps):
         return [{"course": c, "temps_s": t, "propre": t < 20} for c, ts in temps.items() for t in ts]
 
-    avant, sec, mouille = courses(0.0, 0.0, 40.0)
+    avant, sec, mouille = courses(None, 0.0, 100.0)
     regulier = [10.0, 10.02, 10.04, 10.06, 10.08]
     irregulier = [9.0, 9.6, 10.04, 10.6, 11.2]
     change = lambda temps, **autres: visits.since_last(                                             # noqa: E731
@@ -436,7 +437,7 @@ def test_un_virage_ne_change_que_si_le_hasard_ne_suffit_pas():
     assert change(regulier, c1=plus_vite) == {"gap_s": -0.3, "sure": True}
     assert change(irregulier, c1=plus_vite) == {"gap_s": -0.3, "sure": False}                       # mes passages varient trop
     assert change(regulier, c1=[t + 0.09 for t in regulier]) == {"gap_s": 0.09, "sure": False}      # moins d'un dixième
-    assert change(regulier, c1=plus_vite, c2=[t + 5 for t in regulier]) == {"gap_s": -0.3, "sure": True}   # la pluie ne compte pas
+    assert change(regulier, c1=plus_vite, c2=[t + 5 for t in regulier]) == {"gap_s": -0.3, "sure": True}   # le mouillé ne compte pas
     assert change(regulier, c2=[t + 5 for t in regulier]) is None
     assert change(regulier, c1=[*plus_vite, 25.0, 26.0, 27.0]) == {"gap_s": -0.3, "sure": True}     # ni un passage raté
     assert change(regulier, c1=plus_vite[:2]) is None                                              # trop peu de passages
