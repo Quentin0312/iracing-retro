@@ -9,6 +9,7 @@ Tout
 Semaine
 Saison 1, semaine 1
 15 décembre 2026
+Mes 2 semaines ici
 Chiffres clés
 ·
 Stat et GapText dans une carte ; StatRow pour l'en-tête d'une course
@@ -77,8 +78,6 @@ min:s
 12
 14
 Tour
-km/h
-18
 Sans données
 iRating (points)
 23 nov.
@@ -379,7 +378,7 @@ m
 +0,03 s
 La semaine
 ·
-TrackMap avec zones de virages et repères, PassageList, VideoDialog, Chart avec valeurs sur les points
+TrackMap avec zones de virages et repères, PassageList, VideoDialog, Chart avec valeurs sur les points, puis avec des abscisses en groupes
 Ma semaine sur le circuit
 je dépasse
 je suis dépassé
@@ -429,6 +428,39 @@ Course
 1:32.62
 1:32.30
 1 point = 1 course
+Mes chronos de deux semaines
+Meilleur tour
+Tour moyen
+min:s
+1:31.0
+1:32.0
+1:33.0
+1:34.0
+1:35.0
+22 septembre 2026
+15 décembre 2026
+1
+2
+3
+1
+2
+3
+4
+Course
+1:33.40
+1:32.95
+1:33.02
+1:32.25
+1:32.01
+1:32.10
+1:31.84
+1:34.10
+1:33.60
+1:33.52
+1:32.71
+1:32.55
+1:32.62
+1:32.30
 Avancement et états
 ·
 ProgressBar, EmptyState, Button, Checkbox, ConfirmDialog
