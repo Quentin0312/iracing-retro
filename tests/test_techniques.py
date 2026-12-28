@@ -8,7 +8,7 @@ import pytest
 
 from iretro import telemetrie
 from iretro.formats import DRIVING, TELEMETRY
-from iretro.telemetrie import extraction, synthetique, techniques
+from iretro.telemetrie import extraction, pilotage, synthetique, techniques
 from iretro.telemetrie.car import WHEELBASE_M
 from iretro.telemetrie.signals import Signals
 
@@ -265,6 +265,16 @@ def test_voies_absentes():
     m = _tour(_detecter(ch))
     assert [x["kind"] for x in m] == ["straight_braking", "clean_throttle"]
     assert m[0]["measures"]["at_limit"] is None
+
+
+@pytest.mark.parametrize("absente, attendu", [("throttle", ["straight_braking", "trail_braking"]), ("brake", [])])
+def test_pedale_absente(absente, attendu):
+    """Une pédale qu'iRacing ne donne pas n'est pas une pédale jamais touchée : ni roue libre, ni lever de pied."""
+    ch = _voies()
+    del ch[absente]
+    assert _types(_detecter(ch)) == attendu
+    passage = pilotage.passages(ch, LONGUEUR, [{"n": 4, "debut_s": 60.0, "fin_s": 80.0}], VIRAGES)[0]
+    assert passage["min_speed_kmh"] == 90 and passage.get("coast_s") is None and passage.get("lift_m") is None
 
 
 # ---------------------------------------------------------------- dans pilotage.json

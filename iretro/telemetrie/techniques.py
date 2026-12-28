@@ -177,6 +177,8 @@ def _pick_ups(s: Signals, a: int) -> list[dict]:
 
 def _throttle(s: Signals, brakes: list[dict]) -> list[dict]:
     c, out = s.cfg, []
+    if not s.pedals:
+        return out              # une voie absente se lirait comme une pédale jamais touchée
     # une seule reprise par freinage : le freinage en ligne et le trail braking qui le suit n'en font qu'un
     ends = [x["j"] for k, x in enumerate(brakes) if k + 1 == len(brakes) or brakes[k + 1]["i"] > x["j"]]
     for j in ends:

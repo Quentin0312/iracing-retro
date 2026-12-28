@@ -148,11 +148,11 @@ def indicateurs(tr: Tour, ks: list[int]) -> dict:
     if gaz and all(g is not None for g in gaz):
         # pied levé sans freiner (courbe rapide)
         kl = next((k for k in range(kmin + 1) if gaz[k] < 0.5), None)
-        out["lift_m"] = rounded(X[kl], 1) if kl is not None and k0 is None else None
+        out["lift_m"] = rounded(X[kl], 1) if kl is not None and k0 is None and ch.get("brake") else None
         kp = next((k for k in range(kmin, len(gaz)) if gaz[k] >= FULL_THROTTLE), None)
         out["full_throttle_m"] = rounded(X[kp], 1) if kp is not None else None
         out["coast_s"] = rounded(sum(T[k + 1] - T[k] for k in range(len(T) - 1)
-                                if gaz[k] < LIFTED and frein[k] < BRAKE_ON))
+                                if gaz[k] < LIFTED and frein[k] < BRAKE_ON)) if ch.get("brake") else None
         out["full_throttle_share_pct"] = rounded(100 * sum(T[k + 1] - T[k] for k in range(len(T) - 1)
                                                       if gaz[k] >= FULL_THROTTLE) / max(1e-9, T[-1] - T[0]), 1)
     rap = [x for x in (_val(ch, "gear", i) for i in idx) if x is not None and x > 0]

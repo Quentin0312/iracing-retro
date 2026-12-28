@@ -87,7 +87,7 @@ def test_variables_renommees():
     assert compat.resolve_vars(["TrackTempCrew"], ["TrackTemp", "TrackTempCrew"]) == {"TrackTempCrew": "TrackTempCrew"}
     assert compat.normalise_row({"TrackTemp": 30.0}) == {"TrackTemp": 30.0, "TrackTempCrew": 30.0}
     assert compat.normalise_row({"TrackTemp": 30.0, "TrackTempCrew": 31.0})["TrackTempCrew"] == 31.0
-    assert compat.missing_vars(["SessionTime"]) == ["CarIdxLapDistPct"]
+    assert compat.missing_vars(["SessionTime", "SessionState"]) == ["CarIdxLapDistPct"]
 
 
 def test_version_iracing():

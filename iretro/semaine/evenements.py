@@ -25,14 +25,16 @@ def _localiser(c: CourseSemaine, ok: set[str], t: float, virages: list[dict]) ->
     return None, None
 
 
-def _placer(c: CourseSemaine, ok: set[str], t: float, virages: list[dict]) -> tuple[str | None, float | None, dict | None]:
-    """Virage, avancement et point de la carte (x, y) où était ma voiture à l'instant t."""
+def _placer(c: CourseSemaine, ok: set[str], t: float, virages: list[dict],
+            plan: dict | None) -> tuple[str | None, float | None, dict | None]:
+    """Virage, avancement et point de la carte (x, y) où était ma voiture à l'instant t. Une course sans tracé à
+    elle se place sur celui de la semaine (`plan`) : c'est le même circuit."""
     virage, pct = _localiser(c, ok, t, virages)
-    xy = position_on_map(c.circuit, pct) if c.circuit and pct is not None else None
-    if xy is None and virage:
-        xy0 = next((v["carte"] for v in virages if v["id"] == virage), None)
-        xy = (xy0["x"], xy0["y"]) if xy0 else None
-    return virage, pct, ({"x": round(xy[0], 1), "y": round(xy[1], 1)} if xy else None)
+    circuit = c.circuit or plan
+    if circuit is None or pct is None:
+        return virage, pct, None
+    x, y = position_on_map(circuit, pct)
+    return virage, pct, {"x": round(x, 1), "y": round(y, 1)}
 
 
 def _pic(mo: dict) -> float | None:
@@ -50,7 +52,7 @@ def _esquive(e: dict, par_id: dict[str, dict]) -> bool:
         or (e.get("counted") is False and e.get("my_reaction") in ("reaction", None))
 
 
-def zones_de_depassement(courses: list[CourseSemaine], ok: set[str], virages: list[dict]) -> dict:
+def zones_de_depassement(courses: list[CourseSemaine], ok: set[str], virages: list[dict], plan: dict | None = None) -> dict:
     """Là où j'ai dépassé et été dépassé, placé sur la carte (virage et point du tour), d'après les
     événements de chaque course (`events.json`), seule source : rien n'est détecté ici.
 
@@ -69,7 +71,7 @@ def zones_de_depassement(courses: list[CourseSemaine], ok: set[str], virages: li
             if e.get("kind") not in TYPES_DEPASSEMENT:
                 continue
             pic = _pic(e)
-            virage, pct, carte = _placer(c, ok, pic, virages)
+            virage, pct, carte = _placer(c, ok, pic, virages, plan)
             # ma sortie de piste pendant l'esquive n'est pas montrée seule : ses places perdues se lisent ici
             cause = par_id.get(e["part_of"] or "")
             places = cause if cause is not None and cause["id"] in esquives_ratees else e
@@ -92,7 +94,7 @@ def zones_de_depassement(courses: list[CourseSemaine], ok: set[str], virages: li
             "non_places": sum(d["virage"] is None for d in liste), "virages": par_virage, "liste": liste}
 
 
-def mes_erreurs(courses: list[CourseSemaine], ok: set[str], virages: list[dict]) -> dict:
+def mes_erreurs(courses: list[CourseSemaine], ok: set[str], virages: list[dict], plan: dict | None = None) -> dict:
     """Mes erreurs, sorties de piste et incidents de la semaine (`events.json`, vocabulaire du 20/12),
     placés sur la carte là où ma voiture était quand j'ai perdu le contrôle. Les champs reprennent
     ceux des moments de Une course (`kind`, `part_of`, places avant et après conséquences comprises),
@@ -107,7 +109,7 @@ def mes_erreurs(courses: list[CourseSemaine], ok: set[str], virages: list[dict])
             if e.get("kind") not in FAUTES or e.get("start_s") is None:
                 continue
             pic = _pic(e)
-            corner, progress, xy = _placer(c, ok, pic, virages)
+            corner, progress, xy = _placer(c, ok, pic, virages, plan)
             out.append({
                 "id": f"{c.id}/{e['id']}", "race": c.id, "date": c.date, "kind": e["kind"], "lap": e.get("lap"),
                 "start_s": e.get("start_s"), "end_s": e.get("end_s"), "peak_s": pic,
