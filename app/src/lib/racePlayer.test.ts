@@ -80,6 +80,12 @@ describe('ce que montrent les calques', () => {
     expect(racePlaces(race).values).toHaveLength(race.timeline.position.length);
   });
 
+  it('compte mon dernier tour, même inachevé', () => {
+    const last = race.laps.at(-1);
+    expect(last?.n).toBe(6);   // accidenté dans le septième
+    expect(racePlaceAt(race, (last?.end_s ?? 0) + 20).lap).toBe(7);
+  });
+
   it('donne sa vraie place à un voisin quand une voiture entre nous a quitté la course', () => {
     const { timeline } = race;
     const left = { ...race, timeline: { ...timeline, ahead_position: timeline.position.map((p) => (p == null ? null : p - 2)) } };

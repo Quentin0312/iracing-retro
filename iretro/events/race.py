@@ -1,5 +1,5 @@
-"""La course vue par les détecteurs : départ, drapeau à damier, arrivée de chaque voiture, tour de
-référence, et les deux outils que tous partagent (numéro de tour, plages d'instants).
+"""La course vue par les détecteurs : départ, drapeau à damier, arrivée et classement de chaque voiture, tour
+de référence, et les deux outils que tous partagent (numéro de tour, plages d'instants).
 
 Bibliothèque standard seulement : tourne sous Windows et Linux, sans iRacing.
 """
@@ -10,16 +10,18 @@ import math
 import statistics
 from dataclasses import dataclass, field
 
-from ..trace import STATE_CHECKERED, Standing, Trace, green_index, waiting_in_pits
+from .. import compat
+from ..trace import (IN_PIT_STALL, STANDING_GAP_S, STATE_CHECKERED, STATE_COOLDOWN, Standing, Trace, green_index,
+                     waiting_in_pits)
 
 
 @dataclass
 class Race:
     start_s: float
-    checkered_s: float | None
+    checkered_s: float | None   # None : le replay s'arrête avant la fin de la course (je suis parti)
     finish_s: dict[int, float]  # passage sous le drapeau à damier, par voiture
     ref_lap_s: float
-    laps: int | None
+    laps: int | None            # tours du vainqueur ; None sans drapeau à damier
     standing: Standing = field(repr=False, compare=False)   # la place de chaque voiture, à tout instant
 
     def player_end(self, trace: Trace) -> float:
@@ -34,6 +36,51 @@ class Race:
         there = {c: place for c in trace.cars if (place := self.standing.position(c, k)) is not None}
         order = sorted(there, key=lambda c: (trace.pit[c][k], trace.qualifying.get(c, len(there) + 1000), there[c]))
         return order.index(car) + 1 if car in there else None
+
+    def finish_positions(self, trace: Trace) -> dict[int, int]:
+        """Place de chaque voiture à l'arrivée, sans les pénalités, selon la règle d'iRacing : le plus de tours
+        bouclés, puis la première à avoir bouclé le dernier (abandons et disqualifiés compris, mêmes places que ses
+        résultats pour les 166 voitures de 15 courses où ils sont définitifs, 28/12). Le replay s'arrête quand je pars :
+        sans arrivée, mon tour en cours ne sera jamais bouclé, celui des voitures qui roulent encore le sera."""
+        keys = {c: self._final_key(trace, c) for c in trace.cars}
+        return {c: 1 + sum(1 for key in keys.values() if key > mine) for c, mine in keys.items()}
+
+    def final_results(self, trace: Trace) -> dict[int, dict]:
+        """Les résultats d'iRacing que le replay a gardés, des seules voitures dont la place y est définitive. Ils
+        datent parfois d'avant l'arrivée : ils ne valent que jusqu'à la première voiture à qui il y manque un tour
+        (Oulton Park, course 8 : ils me donnent 7e ; 12e une fois les autres arrivés)."""
+        places = self.finish_positions(trace)
+
+        def lap_missing(c: int) -> bool:
+            seen = max(0, math.floor(self.standing.distance(c, len(trace) - 1)))
+            known = compat.to_int((trace.results.get(c) or {}).get("LapsComplete"))
+            return (seen if known is None else known) < seen + self._still_racing(trace, c)
+
+        settled = min((places[c] for c in trace.cars if lap_missing(c)), default=math.inf)
+        return {c: res for c, res in trace.results.items() if places.get(c, math.inf) < settled}
+
+    def _still_racing(self, trace: Trace, car: int) -> bool:
+        """La voiture peut encore finir quand le replay s'arrête : elle roulait il y a moins de STANDING_GAP_S (arrivée au
+        stand ou perdue de vue depuis plus longtemps, une sur deux ne repart pas ; 10 s est le délai qui se trompe le
+        moins souvent de place, sur 6275 départs simulés dans 13 courses, 28/12). Pas celle qui l'enregistre : c'est
+        son départ qui l'arrête. Aucune une fois la session close : iRacing attend la dernière voiture en piste."""
+        if car in self.standing.finish_s or car == trace.recorder or (trace.state[-1] or 0) >= STATE_COOLDOWN:
+            return False
+        recent = range(trace.index_at(trace.t[-1] - STANDING_GAP_S), len(trace))
+        return any(trace.dist[car][k] is not None and trace.surface[car][k] != IN_PIT_STALL for k in recent)
+
+    def _final_key(self, trace: Trace, car: int) -> tuple[float, float, float]:
+        """Ce qui classe une voiture à l'arrivée : ses tours bouclés, l'instant où elle a bouclé le dernier (plus
+        tôt = devant), et à défaut la distance."""
+        end = len(trace) - 1
+        d = self.standing.distance(car, end)
+        if car in self.standing.finish_s:
+            return d, -self.standing.clock(car, end), d
+        if self._still_racing(trace, car):   # drapeau pas encore sorti : elle fera plus de tours qu'une voiture partie
+            return math.floor(d) + 1 if self.checkered_s is not None else math.inf, -math.inf, d
+        laps = max(0, math.floor(d))
+        done = trace.time_at_dist(car, float(laps)) if laps else None   # même passée pendant une absence
+        return laps, -math.inf if done is None else -done, d
 
     def racing(self, car: int, time_s: float) -> bool:
         return self.start_s <= time_s <= self.finish_s.get(car, float("inf"))
@@ -62,15 +109,12 @@ def find_race(trace: Trace) -> Race:
         v = [x for x in trace.speed(trace.player) if x and x > 0]
         ref = 1.0 / statistics.median(v) if v else 90.0
 
-    checkered = None
-    for k in range(1, len(trace)):
-        s = trace.state[k]
-        if s is not None and s >= STATE_CHECKERED and (trace.state[k - 1] or 0) < STATE_CHECKERED:
-            checkered = trace.t[k]
-            break
+    # un premier relevé qui porte encore l'état de la session d'avant n'est pas un drapeau à damier
+    state = [s or 0 for s in trace.state]
+    checkered = next((trace.t[k] for k in range(1, len(trace)) if state[k] >= STATE_CHECKERED > state[k - 1]), None)
     total_laps = None
-    from_state = checkered is not None
-    if checkered is None:
+    from_state = any(s is not None for s in trace.state)
+    if not from_state:
         # Sans SessionState : le leader a franchi la ligne pour la dernière fois
         best = max(trace.cars, key=lambda c: max(x for x in trace.dist[c] if x is not None))
         total_laps = int(max(x for x in trace.dist[best] if x is not None))

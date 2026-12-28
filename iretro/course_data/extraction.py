@@ -50,21 +50,10 @@ def positions_doc(trace: Trace, rows: list[dict], header: dict) -> dict:
     }
 
 
-def official_results(session: dict, session_num) -> dict[int, dict]:
-    """Ligne de chaque voiture dans les résultats qu'iRacing a écrits dans le replay, par CarIdx."""
-    results = {}
-    for s in compat.as_list(compat.get(session, "SessionInfo", "Sessions")):
-        if isinstance(s, dict) and s.get("SessionNum") == session_num:
-            for r in compat.as_list(s.get("ResultsPositions")):
-                if isinstance(r, dict):
-                    results[compat.to_int(r.get("CarIdx"))] = r
-    return results
-
-
-def car_docs(trace: Trace, race, rows: list[dict], results: dict[int, dict], official: dict,
-             starts: list[float]) -> list[dict]:
+def car_docs(trace: Trace, race, rows: list[dict], official: dict, starts: list[float]) -> list[dict]:
     """Une entrée par voiture : pilote, résultat, tours. `official` : verdict d'iRacing par UserID."""
-    standing = race.standing
+    standing, results = race.standing, trace.results
+    places, final = race.finish_positions(trace), race.final_results(trace)
     # Un replay enregistré avant que les compteurs arrivent donne 0 incident à tous les pilotes :
     # l'information manque, ce n'est pas un vrai 0.
     counted = any(compat.to_int(r.get("Incidents")) for r in results.values())
@@ -74,18 +63,15 @@ def car_docs(trace: Trace, race, rows: list[dict], results: dict[int, dict], off
         end = race.finish_s.get(c)
         verdict = official.get(compat.to_int(d.get("UserID")))
         laps = laps_of(trace, standing, rows, c, race.start_s, end, starts, verdict["laps"] if verdict else None)
-        k_end = trace.index_at(end + 0.5) if end is not None else len(trace) - 1
-        while k_end > 0 and trace.dist[c][k_end] is None:
-            k_end -= 1
         res = results.get(c) or {}
-        class_position = compat.to_int(res.get("ClassPosition"))  # 0 = premier chez iRacing
+        class_position = compat.to_int(compat.get(final, c, "ClassPosition"))  # 0 = premier chez iRacing
         cars.append({
             "car_idx": c, "nom": trace.name(c), "numero": trace.number(c), "user_id": d.get("UserID"),
             "equipe": d.get("TeamName"), "voiture": d.get("CarScreenName"), "voiture_id": d.get("CarID"),
             "classe": d.get("CarClassShortName"), "classe_id": d.get("CarClassID"),
             "irating": d.get("IRating"), "licence": d.get("LicString"),
-            "grille": race.grid_position(trace, c), "arrivee": standing.position(c, k_end),
-            "arrivee_officielle": compat.to_int(res.get("Position")) or None,
+            "grille": race.grid_position(trace, c), "arrivee": places[c],
+            "arrivee_officielle": compat.to_int(compat.get(final, c, "Position")) or None,
             "arrivee_classe_officielle": class_position + 1 if class_position is not None else None,
             # incidents : ceux des résultats officiels d'iRacing, sinon ceux que le replay a gardés,
             # sinon inconnus (null, jamais 0)
@@ -209,7 +195,7 @@ def build(folder: Path) -> tuple[dict, dict, dict | None]:
     # (vide si le fichier est celui d'une autre course)
     official = iracing_laps.for_race(IRACING_LAPS.read(folder), compat.get(session, "WeekendInfo", "SubSessionID"))
 
-    cars = car_docs(trace, race, rows, official_results(session, trace.session_num), official, starts)
+    cars = car_docs(trace, race, rows, official, starts)
     mine = next(x for x in cars if x["car_idx"] == me)
 
     retained = MOMENTS.read(folder)
