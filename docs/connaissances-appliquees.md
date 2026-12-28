@@ -130,6 +130,8 @@ Théorie : [course-et-strategie.md](connaissances/course-et-strategie.md).
 
 L'événement *Incident* de l'appli n'est pas le *point d'incident* d'iRacing : il exclut la sortie de piste seule et ajoute les dégâts.
 
+**Pluie ou piste qui sèche en pleine course** : la base dit de ne rien comparer entre sec et mouillé ([météo](connaissances/meteo-et-piste.md#7-comparer-deux-séances)). L'appli l'applique à l'intérieur d'une course (`iretro/track_state.py`, 28/12/2026) : virage raté, attaque, défense et réaction ne se jugent que face à mes passages sur une piste dans le même état, lu dans le rythme du peloton (4 % d'écart). Quentin n'a encore couru que sur le sec : la règle est éprouvée sur ses 15 courses mouillées par le calcul, pas sur une vraie averse.
+
 ## Chiffres affichés
 
 Théorie : [analyse-de-donnees.md](connaissances/analyse-de-donnees.md).

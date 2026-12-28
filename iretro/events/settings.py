@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ..stands import StandSettings
+from ..track_state import TRACK_CHANGE
 
 
 @dataclass
@@ -60,4 +61,5 @@ class Settings:
     missed_corner_loss_s: float = 0.7  # erreur : au moins 0,7 s perdue face à mon temps médian dans un virage…
     missed_corner_gap_s: float = 1.0   # … sans aucune voiture à moins de 1 s…
     missed_corner_calm_s: float = 5.0  # … ni faute, incident évité, virage raté ou arrêt au stand dans les 5 s d'avant (j'arrive encore lent)
+    track_change: float = TRACK_CHANGE  # la piste change (pluie, piste qui sèche) : le rythme du peloton bouge de plus de 4 % entre deux moments de la course
     stands: StandSettings = field(default_factory=StandSettings)  # arrêts et action en sortie (iretro/stands.py)

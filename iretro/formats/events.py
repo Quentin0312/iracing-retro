@@ -35,6 +35,8 @@ l'habitude), et un contact qu'iRacing compte en deux fois (`settings.loss_points
 1.16 = ni drapeau à damier ni arrivée dans une course que je quitte avant la fin ; rien à compléter dans un fichier 1.15.
 1.17 = une voiture qui a moins de trois tours est jugée face à celles de sa classe (accident des premiers tours), et ma
 vitesse autour d'un arrêt au stand n'est plus une faute ni une réaction ; rien à compléter dans un fichier 1.16.
+1.18 = quand la piste change en cours de course (pluie, piste qui sèche), mes virages ne se comparent qu'aux passages faits sur une
+piste dans le même état (`settings.track_change`) ; rien à compléter dans un fichier 1.17.
 """
 from __future__ import annotations
 
@@ -59,7 +61,7 @@ def _upgrade(doc: dict) -> dict:
     return doc
 
 
-EVENTS = Format(name="iretro.events", version="1.17", filename="events.json", page="format-events.md",
+EVENTS = Format(name="iretro.events", version="1.18", filename="events.json", page="format-events.md",
                 upgrade=_upgrade)
 
 

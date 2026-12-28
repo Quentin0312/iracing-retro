@@ -12,6 +12,7 @@ from .gaps import NeighbourGaps, contested_moments
 from .neighbours import approach_start, lap_length_m, neighbour_gaps, racing_gaps
 from .race import Race, lap_of, pit_times, runs
 from .settings import Settings
+from .track import usual_corner_times
 from .verdict import MY_FAULTS
 
 
@@ -96,7 +97,8 @@ def detect_contested(trace: Trace, race: Race, s: Settings, events: list[Event],
         e.type == "avoidance" and e.my_reaction != reaction.NONE)]
     explained += pit_times(trace, me, s.pit_margin_s)   # je freine pour mon arrêt, ou j'en repars
     out = []
-    for m in contested_moments(analyse, gaps, s.contested_gap_s, s.contested_loss_s, explained):
+    usual = usual_corner_times(analyse, race.track)
+    for m in contested_moments(analyse, usual, gaps, s.contested_gap_s, s.contested_loss_s, explained):
         attack = m["close_car"] == "ahead"
         a, b = m["start_s"], m["end_s"]
         out.append(Event("attack" if attack else "defense", a, b, (a + b) / 2, int(min(70, 40 + m["cost_s"] * 100)),
