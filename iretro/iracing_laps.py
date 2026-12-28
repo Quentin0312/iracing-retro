@@ -22,13 +22,17 @@ réponses du service se récupèrent donc depuis une session connectée au site
 
   python -m iretro.iracing_laps DOSSIER_DE_LA_COURSE REPONSES.json
 
+Sans ce fichier, ma télémétrie dit encore ce qu'iRacing m'a compté, à moi seul (`counted_incidents`).
+
 Brique indépendante, bibliothèque standard seulement : tourne sous Windows et Linux.
 """
 from __future__ import annotations
 
 import argparse
+import bisect
 import sys
 import time
+from itertools import pairwise
 from pathlib import Path
 
 from . import compat
@@ -45,6 +49,8 @@ INCIDENT_EVENTS = ("off_track", "contact", "car_contact", "lost_control")
 # un tour qui n'est pas un tour de course normal (iRacing ne le chronomètre pas ou l'invalide)
 NOT_RACING_EVENTS = ("invalid", "pitted", "tow", "discontinuity")
 MATCH_TOL_S = 1.0  # écart toléré entre le passage de la ligne d'iRacing et celui relevé dans le replay
+SAME_INCIDENT_S = 3.0    # hausses du compteur aussi proches : le même enchaînement
+RECORDING_SLACK_S = 2.0  # au-delà, un trou de l'enregistrement
 
 
 def events_from_flags(flags: int) -> list[str]:
@@ -138,6 +144,29 @@ def lap_ending_at(laps: list[dict], end_s: float) -> dict | None:
 def counts_for_best_lap(lap: dict) -> bool:
     """Le tour compte-t-il pour iRacing ? Ni incident (même 0x), ni stand, ni tour invalidé."""
     return not lap.get("incident") and not any(e in NOT_RACING_EVENTS for e in lap.get("events") or [])
+
+
+def counted_incidents(channels: dict | None, start_s: float, end_s: float) -> list[str] | None:
+    """Ce qu'iRacing m'a compté entre deux instants, comme `events` d'un tour d'iracing_laps.json, d'après le compteur de
+    points d'incident gardé par ma télémétrie (voie `incident_count` de telemetrie.json.gz). 1 point : sortie de piste ;
+    2 : perte de contrôle (ou choc contre un objet, qui vaut autant) ; au-delà : contact fort avec une voiture. Un contact
+    léger, à 0 point, n'y est pas (docs/connaissances/regles-des-simulateurs.md). Rien de compté : None si un trou de
+    l'enregistrement a pu cacher un point."""
+    t, count = (channels or {}).get("t") or [], (channels or {}).get("incident_count") or []
+    span = range(max(0, bisect.bisect_right(t, start_s - SAME_INCIDENT_S) - 1), bisect.bisect_right(t, end_s))
+    known = [(t[i], count[i]) for i in span if i < len(count) and count[i] is not None]
+    events, worst, last = [], 0, float("-inf")
+    for (since, before), (at, now) in pairwise(known):
+        if now <= before or (since < start_s < at and at - since > RECORDING_SLACK_S):   # pendant un trou : avant start_s ?
+            continue
+        # d'un enchaînement, seul le plus grave compte : le compteur monte alors de la différence (1 puis 2, 2 puis 4)
+        same = at - last <= SAME_INCIDENT_S and worst + now - before in (2, 4)
+        worst, last = (worst if same else 0) + now - before, at
+        if at > start_s:
+            events.append("off_track" if worst == 1 else "lost_control" if worst == 2 else "car_contact")
+    if not events and any(b - a > RECORDING_SLACK_S for a, b in pairwise([start_s, *(at for at, _ in known if at > start_s), end_s])):
+        return None
+    return list(dict.fromkeys(events))
 
 
 def read(folder: Path) -> dict | None:

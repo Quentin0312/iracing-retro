@@ -532,7 +532,7 @@ def test_events_json_absent_ou_illisible_est_a_refaire(tmp_path):
 
 
 @pytest.mark.parametrize("entree", ["analyse.json", "telemetrie.json.gz", "iracing_laps.json"])
-def test_entree_plus_recente_fait_refaire_les_evenements_seuls(tmp_path, entree):
+def test_entree_plus_recente_fait_refaire_les_evenements(tmp_path, entree):
     import os
     d = tmp_path / "courses" / "oulton"
     d.mkdir(parents=True)
@@ -544,8 +544,8 @@ def test_entree_plus_recente_fait_refaire_les_evenements_seuls(tmp_path, entree)
     t = EVENTS.path(d).stat().st_mtime + 5
     os.utime(d / entree, (t, t))
     assert not events.is_up_to_date(d)
-    if entree != "iracing_laps.json":   # le verdict d'iRacing, lui, est aussi une entrée de l'extraction
-        assert course_data.is_up_to_date(d), "l'extraction n'est pas à refaire"
+    # le verdict d'iRacing et ma télémétrie, eux, jugent aussi mes tours : l'extraction est à refaire
+    assert course_data.is_up_to_date(d) == (entree == "analyse.json")
 
 
 # ---------------------------------------------------------------- étape 2 : tours à l'air libre

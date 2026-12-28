@@ -104,6 +104,7 @@ def infos(chemin: Path, sessions: bool = True) -> dict | None:
             wk = f.session.get("WeekendInfo") or {}
             nums = sorted(set(f.voies(["SessionNum"]).get("SessionNum", []))) if sessions else None
             return {"chemin": Path(chemin), "subsession_id": wk.get("SubSessionID"), "circuit_id": wk.get("TrackID"),
+                    "car_idx": (f.session.get("DriverInfo") or {}).get("DriverCarIdx"),
                     "date": f.date, "debut_s": f.debut_s, "fin_s": f.fin_s, "sessions": nums,
                     "enregistrements": f.nb_enregistrements}
     except (OSError, FormatIbtInvalide, ValueError):
@@ -133,6 +134,9 @@ def correspond(info: dict, manifeste: dict) -> str | None:
     num = session.get("num_session_course")
     if num is not None and info.get("sessions") and num not in info["sessions"]:
         return None
+    car = (manifeste.get("pilote") or {}).get("car_idx")
+    if None not in (car, info.get("car_idx")) and car != info["car_idx"]:
+        return None                    # la même course racontée de la place d'un autre pilote (`iretro.spectator`)
     sub_c, sub_i = _sub(session.get("subsession_id")), _sub(info["subsession_id"])
     if sub_c and sub_i:
         return "sous-session" if sub_c == sub_i else None

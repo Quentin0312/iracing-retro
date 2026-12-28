@@ -170,7 +170,7 @@ Théorie : [analyse-de-donnees.md](connaissances/analyse-de-donnees.md).
 
 Théorie : [regles-des-simulateurs.md](connaissances/regles-des-simulateurs.md).
 
-- Le **verdict d'iRacing** fait foi pour le tour propre quand il est disponible : c'est la seule source qui connaît les limites de piste réelles.
+- Le **verdict d'iRacing** fait foi pour le tour propre : c'est la seule source qui connaît les limites de piste réelles. Sans ses résultats, le compteur d'incidents de ma télémétrie le donne pour mes tours ; la surface sous la voiture, même à 60 Hz, ne montre que 10 de mes 30 sorties de piste comptées (7 courses, 28/12).
 - **« Contact avec… »** : la détection accepte une voiture à 0,15 s ou moins au moment où je perds le contrôle, sans autre preuve. Vu le décalage du réseau, c'est « probable », pas certain.
 - « Incident » n'accuse personne. Éviter tout mot qui désigne un coupable, sauf si la chronologie le montre.
 - Un lever long en ligne droite juste après une sortie de piste peut être un avertissement à purger : piège pour la détection des dégâts et des levers.
