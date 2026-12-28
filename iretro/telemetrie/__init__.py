@@ -31,6 +31,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from .. import weather
 from ..formats import ANALYSE, COURSE, DECOUPAGE, DRIVING, video_sources, videos_covering
 from ..perf.analyse import se_compare
 from ..values import rounded
@@ -128,12 +129,12 @@ def _etat_de_la_piste(s: Signals, periodes: list[dict] | None) -> Callable[[floa
     return etat
 
 
-def _voiture(s: Signals, telem: dict, racine: Path | None, piste_change: bool) -> dict:
-    """Les repères de la voiture, donnés aussi à `s` : ceux de la course, complétés par mes autres courses avec elle. Quand la
-    piste change, ceux des périodes comparées : rien ne dit si la piste de mes autres courses était dans cet état-là."""
+def _voiture(s: Signals, telem: dict, racine: Path | None, seule: str | None) -> dict:
+    """Les repères de la voiture, donnés aussi à `s` : ceux de la course, complétés par mes autres courses avec elle. `seule` :
+    la piste a changé, ou elle était mouillée (references.ALONE) ; la course ne s'appuie alors que sur elle-même."""
     voiture = {"vehicle": telem.get("vehicle") or {}, "source": "race" if s.car else None, "races": [], "bent_deg": rounded(s.bent_deg, 2)}
-    if piste_change:
-        return {**voiture, "source": references.PART_OF_RACE, "measured": s.car}
+    if seule:
+        return {**voiture, "source": seule, "measured": s.car}
     # sans les voies de l'équilibre (bent_deg absent), des repères ne serviraient à rien
     if racine and s.bent_deg is not None:
         reperes, voiture["source"], voiture["races"] = references.complete(racine, voiture["vehicle"], telem.get("race"), s.car)
@@ -164,7 +165,8 @@ def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: 
     etats = [etat(t) for t in s.t]
     # mesurés sur le sec et le mouillé mêlés, les repères de la voiture ne vaudraient ni pour l'un, ni pour l'autre
     selon = {0: s} if periodes is None else {k: s.measured_during([e == k for e in etats]) for k in {0, *etats}}
-    voiture = _voiture(selon[0], telem, racine, piste_change=periodes is not None)
+    voiture = _voiture(selon[0], telem, racine, references.PART_OF_RACE if periodes is not None
+                       else references.WET_RACE if weather.is_wet(manifeste or {}) else None)
     par_tour = {t["n"]: t for t in tours}
     resume = []
     for vir in virages:
@@ -285,7 +287,7 @@ def a_jour(dossier: Path, racine: Path | None = None) -> bool:
         return False
     doc = DRIVING.read(dossier)
     voiture = doc.get("car") or {}
-    if voiture.get("bent_deg") is None or voiture["source"] == references.PART_OF_RACE:
+    if voiture.get("bent_deg") is None or voiture["source"] in references.ALONE:
         return True
     mesures = voiture["measured"] if voiture["source"] == "race" else None
     return references.settled(racine or _racine_de(dossier), voiture["vehicle"], doc.get("race"), mesures, voiture["races"])

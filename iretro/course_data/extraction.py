@@ -208,7 +208,7 @@ def build(folder: Path) -> tuple[dict, dict, dict | None]:
     replay = REPLAY_ARCHIVE.read(folder)
 
     pos = positions_doc(trace, rows, header)
-    meta = metadata(session, me, rows)
+    meta = metadata(session, me, [r for r in rows if race.racing(me, r["SessionTime"])])
     # sans tour propre : le tracé d'une autre course ici, plus sûr qu'un tour avec une sortie de piste
     circ = (circuit_doc(trace, rows, session, mine["tours"]) or known_circuit(folder, meta["circuit"]["id"])
             or circuit_doc(trace, rows, session, mine["tours"], clean=False))

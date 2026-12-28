@@ -77,12 +77,20 @@ Sur de vraies courses : les gestes confirmés par Quentin à Oulton Park sont to
 
 En simulation (32 courses, adhérence à 65 % à partir de la mi-course), les fausses annonces passent de 25 à 5 % sur le sec et de 16 à 2 % sur le mouillé, et 89 % des gestes nets du mouillé sont trouvés, au lieu de 65 %. Un état court se juge encore mieux sur lui-même qu'avec les repères de l'autre : sur des morceaux d'un tour de la séance mouillée, 77 % des annonces sont justes, contre 44 % avec les repères du sec. En moins d'un tour, tous les virages n'ont pas été pris : rien n'est mesuré, ni équilibre, ni freinage à la limite.
 
+**Course mouillée d'un bout à l'autre** (28/12/2026) : elle se juge sur elle-même, même courte, et ne prête ses repères à aucune autre. Part d'annonces justes sur des courses d'un tour tirées des mêmes séances en GR86, face à la séance entière :
+
+| Repères venus de | Course sèche | Course mouillée |
+|---|---|---|
+| elle-même | 87 % | 76 % |
+| une séance sèche | 94 % | 50 % |
+| une séance mouillée | 76 % | 51 % |
+
 Limites :
 
 - La glisse des quatre roues n'est pas jugée en simulation (trop peu de cas nets). Sur les voitures à fort appui, une partie de celles annoncées sont légères : l'arrière n'y est pas à sa limite.
 - Sur une monoplace légère, un tiers des survirages annoncés sont légers : l'arrière est à 60 à 75 % de sa limite, plus que d'habitude mais sans décrocher. Relever le seuil n'y change presque rien (essayé à 65 et 70 %).
 - La GR86 n'a pas de gestes confirmés à l'œil. Pneus froids et usure ne sont pas séparés du reste.
-- Rien ne dit qu'une course a été mouillée d'un bout à l'autre : elle prête ses repères comme une autre, et trop courte, elle en emprunte de pris au sec.
+- L'état de la piste (`TrackWetness`) se lit dans le replay, avec l'air et le vent, qui y prolongent ceux de ma télémétrie. Aucun replay d'une course mouillée n'a encore été lu.
 - Une voiture simulée n'est pas iRacing : sur une voiture à appui, aucun geste n'a encore été confirmé à l'œil.
 - L'empattement est supposé de 2,6 m : une erreur de 10 % change d'autant la démultiplication affichée, sans changer les gestes.
 
@@ -171,7 +179,7 @@ Théorie : [regles-des-simulateurs.md](connaissances/regles-des-simulateurs.md).
 
 ## Conditions, matériel, réglages
 
-- **Météo** : affichée comme contexte, sans conclusion. Le vent est celui **annoncé** pour la session, pas une mesure ; il n'a d'intérêt que rapporté à l'orientation du circuit. Écrire « piste plus chaude de 12 °C » (un fait), pas « à cause de la chaleur » (une cause).
+- **Météo** : affichée comme contexte, sans conclusion. Vent et pluie sont mesurés pendant la course, à la ligne de départ. Ce que la session annonce date de son chargement : 0 % de pluie pour deux séances de Quentin sous l'eau, un vent à 5 km/h et 29° près sur ses 15 courses. Le vent n'a d'intérêt que rapporté à l'orientation du circuit. Écrire « piste plus chaude de 12 °C » (un fait), pas « à cause de la chaleur » (une cause).
 - **Pneus** : ne pas écrire « pneus usés » ou « pneus froids » à partir du chrono seul. Les températures ne sont pas extraites ; si on les ajoute depuis le `.ibt`, vérifier d'abord qu'iRacing les rafraîchit en piste et pas seulement aux stands.
 - **Réglages** : aucun n'est lu ni conseillé. Un texte sur l'équilibre décrit la voiture à cet instant, jamais sa cause. Celui d'un autre pilote est inconnu.
 - **Matériel** : deux contrôles seraient utiles en coulisses, l'étalonnage des pédales sur la course entière et les chutes de fluidité autour d'une erreur. Couple volant et fréquence d'image sont à chercher dans le `.ibt` d'origine.

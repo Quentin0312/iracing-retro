@@ -13,7 +13,7 @@
         "string",
         "integer"
       ],
-      "description": "« majeur.mineur » ; version courante 1.9, toute 1.x se lit"
+      "description": "« majeur.mineur » ; version courante 1.10, toute 1.x se lit"
     },
     "id": {
       "type": "string"
@@ -237,6 +237,34 @@
     "conditions": {
       "type": "object",
       "properties": {
+        "measured_wind_ms": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Vent moyen pendant ma course, m/s (depuis 1.10)"
+        },
+        "measured_wind_from_deg": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "D'où il venait, degrés depuis le nord, sens horaire (depuis 1.10)"
+        },
+        "measured_rain_pct": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Pluie moyenne pendant ma course, en % comme la donne iRacing (depuis 1.10)"
+        },
+        "wet_track_pct": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Part de ma course courue sur une piste mouillée, en % (depuis 1.10)"
+        },
         "sky": {
           "enum": [
             "clear",

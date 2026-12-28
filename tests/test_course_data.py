@@ -815,3 +815,32 @@ def test_ciel_pendant_la_course():
     assert sky(2, 2, 3) == "mostly_cloudy" and sky(0) == "clear"
     assert sky() is None and sky(None, 9) is None
     assert COURSE.check({"format": "iretro.course", "version": "1.7", "conditions": {}})["conditions"]["sky"] is None
+
+
+def test_vent_pluie_et_piste_mesures_pendant_la_course():
+    """Lus dans le replay : la session, chargée au sec, annonce encore 0 % sous l'averse."""
+    announced = {"WeekendInfo": {"TrackPrecipitation": "0 %", "TrackWindVel": "1.00 m/s", "TrackWindDir": "3.14 rad"}}
+    rows = [{"WindVel": 4.0, "WindDir": math.radians(angle), "Precipitation": 0.4, "TrackWetness": wet}
+            for angle, wet in ((340, 0), (30, 5), (340, 3), (30, 2))]        # 0 : pas encore connue ; 2 : presque sèche
+    seen = metadata(announced, 0, rows)["conditions"]
+    assert seen["pluie_pct"] == 0 and seen["measured_rain_pct"] == 40 and seen["wet_track_pct"] == 66.7
+    assert seen["measured_wind_ms"] == 4 and seen["measured_wind_from_deg"] == 5     # entre 340° et 30° : au nord, pas au sud
+    old = COURSE.check({"format": "iretro.course", "version": "1.9", "conditions": {}})["conditions"]
+    for unknown in (metadata(announced, 0, [{"WindVel": None}])["conditions"], old):
+        assert not any(unknown[k] is not None for k in ("measured_wind_ms", "measured_wind_from_deg", "measured_rain_pct", "wet_track_pct"))
+
+
+def test_averse_apres_mon_arrivee(tmp_path, demo):
+    """Seule compte la météo de ma course : ni ce qui la précède, ni ce qui suit mon arrivée."""
+    chrono = demo[1]["chrono"]
+
+    def shower(header, rows):
+        for r in rows:
+            r["TrackWetness"] = 1 if chrono["depart_s"] <= r["SessionTime"] <= chrono["damier_s"] else 6
+        return header, rows
+
+    folder, _ = make_course(tmp_path, transform=shower)
+    course = course_data.extraire(folder, say=lambda *_: None)
+    me = next(v for v in course["voitures"] if v["car_idx"] == course["pilote"]["car_idx"])
+    late = me["tours"][-1]["debut_s"] + me["tours"][-1]["temps_s"] - chrono["damier_s"]     # je finis après le vainqueur, sous l'eau
+    assert 0 < course["conditions"]["wet_track_pct"] < 100 * (late + 1) / (chrono["damier_s"] - chrono["depart_s"])

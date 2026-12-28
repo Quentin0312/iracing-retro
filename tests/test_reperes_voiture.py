@@ -212,6 +212,18 @@ def test_reperes_de_mes_autres_courses(tmp_path):
         assert references.complete(tmp_path, unknown, "c", None) == (None, None, [])
 
 
+def test_course_mouillee_jugee_sur_elle_meme(tmp_path):
+    """Trop courte, elle ne s'en remet pas pour autant à une course au sec : sur l'eau, le pneu ne tient ni autant, ni au même angle."""
+    _write(tmp_path, seche=_doc(CAR, 5.0), mouillee=_doc(CAR, 9.0, source=references.WET_RACE))
+    run = sim.race(CARS["coupe-propulsion"], sim.TRACKS["atelier-2"](), 1, 9)
+    telem = {"channels": run["channels"], "track": {"length_m": run["length_m"]}, "vehicle": {**CAR, "front_weight": run["front_weight"]}}
+    dry, wet = (telemetrie.calculer(telem, run["laps"], run["corners"], {}, {"conditions": {"wet_track_pct": share}}, tmp_path)["car"]
+                for share in (0.0, 100.0))
+    assert dry["source"] == "other races" and dry["races"] == ["seche"]     # la course mouillée ne prête rien non plus
+    assert wet["source"] == references.WET_RACE and wet["races"] == []
+    assert wet["measured"] == Signals(run["channels"], run["front_weight"]).car
+
+
 def test_essieu_loin_de_sa_limite_repris_a_mes_autres_courses(tmp_path):
     """Course assez longue, mais arrière jamais poussé : son pneu vient d'une autre course, mon ordinaire reste le mien."""
     own = _refs(5.0, rear_seen=False)
@@ -292,8 +304,9 @@ def test_course_trop_courte_refaite_quand_une_autre_la_renseigne(tmp_path):
     assert not telemetrie.a_jour(course)
     DRIVING.write(course, {**short, "car": {**short["car"], "source": "other races", "races": ["longue"], "measured": {}}})
     assert telemetrie.a_jour(course)
-    DRIVING.write(course, {**short, "car": {**short["car"], "source": references.PART_OF_RACE}})
-    assert telemetrie.a_jour(course)                                         # la piste a changé : elle n'emprunte rien
+    for alone in references.ALONE:
+        DRIVING.write(course, {**short, "car": {**short["car"], "source": alone}})
+        assert telemetrie.a_jour(course)                                     # la piste a changé ou était mouillée : elle n'emprunte rien
     DRIVING.write(course, {**short, "car": {**short["car"], "bent_deg": None}})
     assert telemetrie.a_jour(course)                                         # sans les voies de l'équilibre, inutile
 

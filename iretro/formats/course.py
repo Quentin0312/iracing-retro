@@ -25,6 +25,9 @@ formation retiré une seule fois, son heure de damier et sa place retrouvées).
 course.json 1.8 : ciel pendant la course (`conditions.sky`), null dans un fichier plus ancien.
 course.json 1.9 : mêmes champs, valeurs corrigées (course quittée avant la fin : plus de drapeau à damier ni
 d'arrivée inventés, place à l'arrivée selon la règle d'iRacing).
+course.json 1.10 : vent, pluie et état de la piste mesurés pendant la course (`conditions.measured_*`,
+`wet_track_pct`), null dans un fichier plus ancien ; les moyennes de l'air et de la piste, et le ciel, ne
+comptent plus que ma course.
 Index 1.2 : écart au meilleur tour en secondes, catégorie et vignette (page
 « Mes courses »), null dans un index plus ancien. Index 1.3 : saison et semaine de course
 (`season_week`), recalculées à chaque lecture depuis la date.
@@ -63,9 +66,10 @@ def _upgrade_course(doc: dict) -> dict:
     for m in compat.as_list(doc.get("moments")):
         if isinstance(m, dict):
             m.setdefault("event_id", None)
-    # 1.7 → 1.8 : ciel pendant la course, inconnu avant
+    # 1.7 → 1.8 : ciel pendant la course ; 1.9 → 1.10 : vent, pluie et état de la piste ; inconnus avant
     if isinstance(doc.get("conditions"), dict):
-        doc["conditions"].setdefault("sky", None)
+        for key in ("sky", "measured_wind_ms", "measured_wind_from_deg", "measured_rain_pct", "wet_track_pct"):
+            doc["conditions"].setdefault(key, None)
     return doc
 
 
@@ -90,7 +94,7 @@ def _upgrade_index(doc: dict) -> dict:
     return doc
 
 
-COURSE = Format(name="iretro.course", version="1.9", filename="course.json", page="format-course.md",
+COURSE = Format(name="iretro.course", version="1.10", filename="course.json", page="format-course.md",
                 upgrade=_upgrade_course)
 POSITIONS = Format(name="iretro.positions", version="1.1", filename="positions.json.gz",
                    page="format-course.md#positionsjsongz", compact=True, upgrade=_upgrade_iracing_block)
