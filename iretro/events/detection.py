@@ -82,7 +82,7 @@ def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dic
     # Une faute sans coût ni note d'iRacing n'est pas un événement (écart N°22) : la scène se lit comme si
     # elle n'avait pas eu lieu. La numérotation reste celle du replay seul, avec un trou à sa place.
     added = len(events)
-    costless = {id(e) for e in verdict.costless_faults(trace, faults, iracing_laps)}
+    costless = {id(e) for e in verdict.costless_faults(trace, faults, iracing_laps, telemetry)}
     if costless:
         numbers = {_identity(e): e.number for e in events}
         own = [inc for inc, e in zip(incidents[me], faults) if id(e) not in costless]
@@ -98,14 +98,13 @@ def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dic
     apply_last_lap(trace, race, s, events)
     used_verdict = verdict.qualify_contacts(trace, events, iracing_laps)
     link_causes(events)
-    used_verdict = verdict.qualify_faults(trace, events, iracing_laps) or used_verdict
+    used_verdict = verdict.qualify_faults(trace, events, iracing_laps, telemetry) or used_verdict
     link_dodges(events)
     events.sort(key=lambda e: (e.start_s, -e.score))
     gaps = racing_gaps(trace, race)
     missed = detect_missed_corners(trace, race, s, events, analyse, stops)
     # un tour où iRacing note une faute que le replay n'a pas vue : le virage raté en est l'instant probable
-    faulty = {e.lap for e in events if e.type in verdict.MY_FAULTS}
-    verdict.qualify_faults(trace, [e for e in missed if e.lap not in faulty], iracing_laps)
+    verdict.qualify_faults(trace, missed, iracing_laps, telemetry, known=[e for e in events if e.type in verdict.MY_FAULTS])
     moments = detect_contested(trace, race, s, events, analyse, gaps) + detect_side_by_side(trace, race, s, near) + missed
     moments.sort(key=lambda e: (e.start_s, -e.score))
     for i, e in enumerate(moments):   # après tous les numéros donnés, même celui d'une faute retirée

@@ -192,5 +192,5 @@ def detect_missed_corners(trace: Trace, race: Race, s: Settings, events: list[Ev
         out.append(Event("mistake", a, b, (a + b) / 2, int(min(65, 40 + cost * 5)), lap=p["tour"],
                          details={"time_lost_s": round(cost, 1)},
                          position_before=race.standing.position(me, ka), position_after=race.standing.position(me, kb),
-                         cost_s=cost, corner=p["virage"]))
+                         cost_s=cost, corner=p["virage"], incident_window=(a, b)))
     return out

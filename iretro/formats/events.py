@@ -40,6 +40,7 @@ piste dans le même état (`settings.track_change`), et la télémétrie ne juge
 (`settings.reaction_telemetry_laps`) ; rien à compléter dans un fichier 1.17.
 1.19 = quand la piste change, la vitesse habituelle de chaque voiture est celle de la piste du moment : rouler lentement sous la
 pluie n'est plus un ralentissement, ni des dégâts ; rien à compléter dans un fichier 1.18.
+1.20 = sans le verdict d'iRacing, le compteur d'incidents de ma télémétrie qualifie mes fautes ; rien à compléter dans un fichier 1.19.
 """
 from __future__ import annotations
 
@@ -64,7 +65,7 @@ def _upgrade(doc: dict) -> dict:
     return doc
 
 
-EVENTS = Format(name="iretro.events", version="1.19", filename="events.json", page="format-events.md",
+EVENTS = Format(name="iretro.events", version="1.20", filename="events.json", page="format-events.md",
                 upgrade=_upgrade)
 
 

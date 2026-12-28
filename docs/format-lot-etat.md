@@ -6,11 +6,11 @@ verrou, demande d'arrêt, règle qui choisit les courses), qui passe par `iretro
 
 ## L'état du lot (`lot/etat.json`)
 
-Format `iretro.batch-state`, version **1.1** ([schéma](schemas/batch-state.schema.json)), écrit
+Format `iretro.batch-state`, version **1.2** ([schéma](schemas/batch-state.schema.json)), écrit
 après chaque étape (`essai.json` à la place pour un essai court, même format) :
 
 ```json
-{"format": "iretro.batch-state", "version": "1.1",
+{"format": "iretro.batch-state", "version": "1.2",
  "dernier_lot": "2026-12-20T20:59:00",
  "replays": {
   "rf_1600_oulton_park8.rpy": {
