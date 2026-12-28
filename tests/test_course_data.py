@@ -808,6 +808,16 @@ def test_tour_propre_une_seule_definition():
     assert not is_clean_lap(True, 3, pit=False, untimed=False, sectors=[30.1, None])          # secteur manquant
 
 
+def test_partants_de_toutes_les_classes():
+    """À deux classes, une place compte toutes les voitures : 7e sur 5 partants, sinon. La force du plateau reste celle
+    de ma classe."""
+    drivers = [{"CarIdx": 0, "CarIsPaceCar": 1}, {"CarIdx": 1, "CarClassID": 1, "IRating": 1500},
+               {"CarIdx": 2, "CarClassID": 1, "IRating": 1500}, {"CarIdx": 3, "CarClassID": 2, "IRating": 5000},
+               {"CarIdx": 4, "CarClassID": 2, "IRating": 5000}, {"CarIdx": 5, "CarClassID": 2, "IsSpectator": 1}]
+    field = metadata({"DriverInfo": {"Drivers": drivers}}, 1, [])["plateau"]
+    assert (field["partants"], field["sof_estime"]) == (4, 1500)
+
+
 def test_ciel_pendant_la_course():
     """Le ciel qu'il a fait le plus longtemps, lu dans le replay ; inconnu quand il ne le donne pas."""
     def sky(*values):
