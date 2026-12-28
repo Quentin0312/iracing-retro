@@ -95,7 +95,7 @@ function Prompt({ mode, setMode, close, launch }) {
 }
 
 function App() {
-  const [mode, setModeState] = useState(localStorage.getItem('mode') || 'OpenXR');
+  const [mode, setModeState] = useState(localStorage.getItem('mode') || q.get('mode') || 'OpenXR');
   const [page, setPage] = useState('home');
   const [search, setSearch] = useState('');
   const [table, setTable] = useState(0);

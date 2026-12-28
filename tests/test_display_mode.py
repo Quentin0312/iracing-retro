@@ -150,8 +150,8 @@ def write_note(mode, pid):
 
 # ---------- lire l'application et le jeu ----------
 @pytest.mark.parametrize("name, mode", [("OpenXR", "openxr"), ("\ue01c Monitor ", "monitor"), ("Display Mode: OpenXR", "openxr"),
-                                        ("Current display mode is Monitor", "monitor"), ("OpenVR mode", "openvr"),
-                                        ("Monitor setup", None), ("Triple Monitor", None), ("", None)])
+                                        ("Mode d'affichage : Écran", "monitor"), ("Moniteur", "monitor"),
+                                        ("Monitor setup", None), ("Triple Monitor", None), ("Monitor: 60 Hz", None), ("", None)])
 def test_mode_nomme_par_un_element(name, mode):
     assert ms.mode_of(name) == mode
 
@@ -215,16 +215,17 @@ def test_selecteur_inconnu_laisse_le_jeu_trancher(pc):
     assert app.clicks == 0 and dm.read_note() is None and "non reconnu" in pc.said[0]
 
 
-@pytest.mark.parametrize("label", ["", "\ue05b", "button", "Display Mode"])
+@pytest.mark.parametrize("label", ["", "\ue05b", "button", "Display Mode", "Mode d'affichage"])
 @pytest.mark.parametrize("mark", ["picked", "icône"])
 def test_selecteur_sans_texte_lu_dans_son_menu(pc, label, mark):
     """Le vrai : une icône, dont le menu dit le choix. Il est refermé après chaque lecture, et les menus voisins ne
     s'ouvrent que s'ils peuvent être lui : jamais la cloche, le panier ni la page."""
     app = IconApp("openxr", label, mark)
-    assert ms.read_mode(app) == "openxr" and not app.opened and app.history == ["openxr"]
+    assert ms.Selector(app).read() == "openxr" and not app.opened and app.history == ["openxr"]
     assert dm.force_monitor(app, pc.say) == dm.MONITOR and app.mode == "monitor" and not app.opened
     assert dm.restore(app, pc.say) and app.history == ["openxr", "monitor", "openxr"] and not app.opened
-    assert dm.read_note() is None and set(app.tried) == ({"menu"} if label == "Display Mode" else {"profil", "menu"})
+    assert dm.read_note() is None and set(app.tried) == ({"menu"} if "Mode" in label else {"profil", "menu"})
+    assert app.tried.count("profil") in (0, 3)             # une fois trouvé, il est rouvert sans repasser par les autres
 
 
 def test_selecteur_sans_texte_deja_sur_l_ecran(pc):

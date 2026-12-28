@@ -11,13 +11,14 @@ permissions:
 
 jobs:
   ui:
-    name: Electron ${{ matrix.electron }}
+    name: Electron ${{ matrix.electron }} ${{ matrix.part }}
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         electron: ["45", "31", "22"]
+        part: [formes, invites, cachee]
     env:
       PYTHONIOENCODING: utf-8
     steps:
@@ -44,4 +45,4 @@ jobs:
           npx esbuild ui.jsx --bundle --minify --define:process.env.NODE_ENV='"production"' --jsx=automatic --outfile="$GITHUB_WORKSPACE/essai-ui/app/chakra.js"
       - name: Essai
         shell: bash
-        run: python -u essai-ui/essai.py "$RUNNER_TEMP/electron/node_modules/electron/dist" "$RUNNER_TEMP/essai"
+        run: python -u essai-ui/essai.py "$RUNNER_TEMP/electron/node_modules/electron/dist" "$RUNNER_TEMP/essai" ${{ matrix.part }}

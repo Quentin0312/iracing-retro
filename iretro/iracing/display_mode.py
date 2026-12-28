@@ -16,7 +16,7 @@ ouverte, puisqu'il ne se règle que là. La note vaut mieux que ce que l'applica
 chaîne qui passe après une chaîne tuée rend bien OpenXR, pas le Monitor resté.
 
   python -m iretro.iracing.display_mode           ce que l'application et le jeu ouverts disent (ne change rien ;
-                                                  ouvre au besoin le menu du haut, puis le referme)
+                                                  au besoin, la met devant et ouvre un instant le menu du haut)
   python -m iretro.iracing.display_mode --essai   passe sur Monitor puis remet le choix, sans lancer le jeu ; et
                                                   recommence avec un programme tué en route
 """
@@ -32,12 +32,13 @@ import time
 from collections.abc import Callable, Collection
 from pathlib import Path
 
+from .. import fenetres_ui
 from ..fermeture import SIM_EXE, UI_EXE
 from ..file_lock import file_lock
 from ..filet import commande_python, lancer_gardien, pid_vivant, reparer_runonce, runonce
 from ..formats import read_file, remove_file, write_bytes_atomic
 from .app_ui import MIN_NODES, NO_WINDOW, App, save_tree
-from .mode_selector import MODES, MONITOR, answer_prompt, choose, read_mode, wait
+from .mode_selector import MODES, MONITOR, Selector, answer_prompt, wait
 from .running import command_line, process_names, processes
 
 LAUNCHER_EXE = "start_protected_game.exe"      # l'anti-triche, qui lance le jeu et reçoit les mêmes arguments
@@ -117,9 +118,10 @@ def force_monitor(app, say=print) -> str | None:
         note = read_note()                                 # reste d'une chaîne tuée : Monitor n'est pas son choix
         if note:
             _write_note(note["mode"])                      # à nous de le rendre : son gardien attend notre fin
-        seen = read_mode(app)
+        selector = Selector(app, fenetres_ui.montrer)
+        seen = selector.read()
         if seen is None:
-            where = save_tree(app, TREE_FILE)
+            where = save_tree(app, TREE_FILE, selector.tried)
             say(f"Choix écran ou casque VR non reconnu dans l'application iRacing (ce qu'elle montre : {where}) : "
                 "vérifié au lancement du jeu.")
             return None
@@ -131,10 +133,10 @@ def force_monitor(app, say=print) -> str | None:
         lancer_gardien(MODULE, ["--gardien"], say)                             # chaîne plantée
         if seen == MONITOR:
             return MONITOR
-        if choose(app, MONITOR):
+        if selector.choose(MONITOR):
             say(f"iRacing réglé sur {seen} : le jeu s'ouvrira à l'écran, ce choix est remis juste après.")
             return MONITOR
-        save_tree(app, TREE_FILE)
+        save_tree(app, TREE_FILE, selector.tried)
     raise NotOnMonitor(f"iRacing est réglé sur {seen} et n'a pas pu être mis sur l'écran : rien n'est filmé, "
                        "le jeu s'ouvrirait dans le casque VR.")
 
@@ -150,7 +152,8 @@ def restore(app, say=print) -> bool:
             return True
         if not mine or _in_other_hands(note):              # relue sous le verrou : une chaîne a pu commencer entre-temps
             return False
-        if read_mode(app) in (None, MONITOR) and not choose(app, note["mode"]):
+        selector = Selector(app, None if SIM_EXE.lower() in process_names() else fenetres_ui.montrer)   # jamais devant le jeu
+        if selector.read() in (None, MONITOR) and not selector.choose(note["mode"]):
             return False
         _clear_note()
     say(f"iRacing : choix {note['mode']} retrouvé.")
@@ -243,17 +246,18 @@ def reparer_filet(say=print) -> None:
 
 
 def _watch(make_app=App) -> None:
-    """Gardien, ou ouverture de session : la chaîne finie, remet le choix dès que l'application iRacing est ouverte
-    et sa page visible. Le jeu ouvert (Quentin en course), il ne fait rien. Un essai raté est refait de moins en moins
-    souvent : le menu s'ouvre peut-être sous ses yeux."""
+    """Gardien, ou ouverture de session : la chaîne finie, remet le choix dès que Quentin a l'application iRacing sous les
+    yeux (sinon ses menus ne s'ouvrent pas). Le jeu ouvert, il est en course : rien. Un essai raté est refait de moins en
+    moins souvent, puisqu'il voit le menu s'ouvrir."""
     app, pause, tried_s = None, WATCH_S, 0.0
     while pending() and tried_s < GIVE_UP_S:
         begun, tried = time.monotonic(), False
         try:
             note, names = read_note(), process_names()
-            if note and not _in_other_hands(note) and UI_EXE.lower() in names and SIM_EXE.lower() not in names:
+            free = note and not _in_other_hands(note) and UI_EXE.lower() in names and SIM_EXE.lower() not in names
+            if free and fenetres_ui.regardee():
                 app = app or make_app()
-                tried = len(app.read() or []) > MIN_NODES  # sinon elle démarre, ou elle est réduite
+                tried = len(app.read() or []) > MIN_NODES  # sinon elle démarre
                 if tried and restore(app, say=lambda _m: None):
                     return
         except Exception:  # noqa: BLE001  (Windows occupé, session verrouillée : au tour suivant)
@@ -270,9 +274,10 @@ def _report() -> None:
     if app.read() is None:
         print("Application iRacing : pas ouverte.")
     else:
-        mode = read_mode(app)                              # ouvre au besoin le menu du haut, puis le referme
+        selector = Selector(app, fenetres_ui.montrer)
+        mode = selector.read()                             # ouvre au besoin le menu du haut, puis le referme
         print(f"Application iRacing : {mode or 'choix non reconnu (ouvrir son menu à la main, puis relancer)'}. "
-              f"Ce qu'elle montre : {save_tree(app, TREE_FILE)}")
+              f"Ce qu'elle montre : {save_tree(app, TREE_FILE, selector.tried)}")
     for name, pid in processes():
         if name in (SIM_EXE.lower(), LAUNCHER_EXE):
             command = command_line(pid)
@@ -284,7 +289,7 @@ def _try_out() -> bool:
     """Deux allers-retours sans lancer le jeu : l'un normal, l'autre avec un programme tué juste après être passé sur
     Monitor, que son gardien doit rattraper. L'application est ouverte, réglée sur le casque VR."""
     app = App()
-    before = read_mode(app)
+    before = Selector(app, fenetres_ui.montrer).read()
     if before in (None, MONITOR):
         print(f"Ouvrir l'application iRacing et y choisir OpenXR (lu : {before}), puis relancer.")
         _report()
@@ -295,14 +300,15 @@ def _try_out() -> bool:
         print(e)
         forced = None
     restore(app)
-    after = read_mode(app)
+    after = Selector(app).read()
     print(f"Aller-retour : {before}, {forced}, {after}.")
     if (forced, after) != (MONITOR, before):
         return False
     subprocess.run(commande_python(MODULE, ["--essai-coupure"]), creationflags=NO_WINDOW)
     cut, begun = pending(), time.monotonic()
+    fenetres_ui.montrer()                                  # comme Quentin qui l'ouvre pour jouer
     wait(lambda: not pending(), CUT_S)
-    after = read_mode(app)
+    after = Selector(app).read()
     print(f"Programme tué en route : {before}, {MONITOR if cut else before}, {after} (remis en {time.monotonic() - begun:.0f} s).")
     return cut and after == before and not pending()
 

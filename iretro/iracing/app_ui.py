@@ -14,7 +14,8 @@ import json
 import os
 import re
 import subprocess
-from collections.abc import Callable
+import unicodedata
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from ..fermeture import UI_EXE
@@ -30,9 +31,10 @@ CONTROL_TYPES = {50000: "Button", 50002: "CheckBox", 50003: "ComboBox", 50004: "
                  50029: "DataItem", 50030: "Document", 50031: "SplitButton", 50032: "Window", 50033: "Pane"}
 PATTERNS = {"Invoke": 10000, "Value": 10002, "ExpandCollapse": 10005, "SelectionItem": 10010, "Toggle": 10015,
             "ScrollItem": 10017, "LegacyIAccessible": 10018}
-# Façons d'activer un élément, la plus précise d'abord ; la dernière est le clic des anciennes applications.
-ACTIONS = (("Invoke", "Invoke"), ("ExpandCollapse", "Expand"), ("SelectionItem", "Select"), ("Toggle", "Toggle"),
-           ("LegacyIAccessible", "DoDefaultAction"))
+# Façons d'activer un élément, la plus précise d'abord ; en dernier, le clic des anciennes applications.
+ACTIONS = (("Invoke", "Invoke"), ("ExpandCollapse", "Expand"), ("SelectionItem", "Select"), ("Toggle", "Toggle"))
+OLD_CLICK = ("LegacyIAccessible", "DoDefaultAction")
+MOST_AROUND, MOST_TALLER = 4, 3          # bouton cherché autour d'un texte : à si peu de niveaux, pas plus haut que ça
 SCOPE_CHILDREN, SCOPE_DESCENDANTS = 2, 4
 OPENED, NOT_A_POPUP = 1, 3               # ExpandCollapseState
 TICKED, PICKED_OR_TICKED = 1, 0x2 | 0x10  # ToggleState ; état d'un élément des anciennes applications
@@ -40,19 +42,19 @@ TICKED, PICKED_OR_TICKED = 1, 0x2 | 0x10  # ToggleState ; état d'un élément d
 
 # ---------- fonctions pures (testées sans Windows) ----------
 def letters(name: str) -> str:
-    """« \\ue01eLaunch » -> « launch » : le lien porte un caractère d'icône invisible."""
-    return re.sub(r"[^a-z]", "", (name or "").lower())
+    """« \\ue01eLaunch » -> « launch », « Écran » -> « ecran » : un nom porte souvent un caractère d'icône invisible."""
+    return re.sub(r"[^a-z]", "", unicodedata.normalize("NFKD", name or "").lower())
 
 
 def find_by_label(nodes, labels, ctype_suffix):
     return next((i for i, (n, t) in enumerate(nodes) if t.endswith(ctype_suffix) and letters(n) in labels), None)
 
 
-def save_tree(app: App, name: str) -> Path:
-    """Ce que l'application montre, gardé dans `iRacingRetro/diagnostics` : un élément par ligne."""
+def save_tree(app: App, name: str, more: Iterable[dict] = ()) -> Path:
+    """Ce que l'application montre, gardé dans `iRacingRetro/diagnostics` : un élément par ligne, puis `more`."""
     from ..common import data_dir
     out = data_dir("diagnostics") / name
-    lines = ",\n".join(json.dumps(e, ensure_ascii=False) for e in app.describe())
+    lines = ",\n".join(json.dumps(e, ensure_ascii=False) for e in [*app.describe(), *more])
     out.write_text(f"[\n{lines}\n]\n", encoding="utf-8")
     return out
 
@@ -120,7 +122,7 @@ class App:
                 e = found.GetElement(i)
                 name, ctype = e.CurrentName or "", CONTROL_TYPES.get(e.CurrentControlType, str(e.CurrentControlType))
                 if ctype == "ComboBox":             # une liste ne dit son choix que par sa valeur
-                    name = f"{name} {self._property(e, 'ValueValue')}".strip()
+                    name = ": ".join(filter(None, (name, self._property(e, "ValueValue"))))
                 nodes.append((name, ctype))
                 self._els.append(e)
             except Exception:  # noqa: BLE001  (élément disparu entre-temps)
@@ -168,6 +170,13 @@ class App:
         except Exception:  # noqa: BLE001  (élément disparu entre-temps)
             return False
 
+    def value(self, i: int) -> str:
+        """La valeur d'un élément : l'adresse d'un lien, le texte d'un champ. Vide s'il n'en a pas. Ne lève jamais."""
+        try:
+            return self._property(self._els[i], "ValueValue") or ""
+        except Exception:  # noqa: BLE001  (élément disparu entre-temps)
+            return ""
+
     def where(self, i: int) -> list[int]:
         """[gauche, haut, droite, bas] à l'écran ; des zéros s'il n'est pas affiché. Ne lève jamais."""
         try:
@@ -176,8 +185,8 @@ class App:
         except Exception:  # noqa: BLE001  (élément disparu entre-temps)
             return [0, 0, 0, 0]
 
-    def _pattern(self, i: int, name: str):
-        pat = self._els[i].GetCurrentPattern(PATTERNS[name])
+    def _pattern(self, element, name: str):
+        pat = element.GetCurrentPattern(PATTERNS[name])
         return pat.QueryInterface(getattr(self._U, f"IUIAutomation{name}Pattern")) if pat else None
 
     def enabled(self, i: int) -> bool:
@@ -186,22 +195,24 @@ class App:
     def invoke(self, i: int) -> bool:
         """Active l'élément `i` de la dernière lecture (lien, bouton). False s'il ne s'active pas."""
         try:
-            pat = self._pattern(i, "ScrollItem")
+            pat = self._pattern(self._els[i], "ScrollItem")
             if pat:
                 pat.ScrollIntoView()
         except Exception:  # noqa: BLE001
             pass
-        pat = self._pattern(i, "Invoke")
+        pat = self._pattern(self._els[i], "Invoke")
         if not pat:
             return False
         pat.Invoke()
         return True
 
     def activate(self, i: int) -> bool:
-        """Comme `invoke`, pour un élément de menu ou de liste aussi : l'ouvre ou le choisit. Ne lève jamais."""
-        for name, action in ACTIONS:
+        """Comme `invoke`, pour un élément de menu ou de liste aussi : l'ouvre ou le choisit. Un texte écrit sur un bouton
+        active ce bouton. Ne lève jamais."""
+        actions = [(element, *action) for element in self._button_around(self._els[i]) for action in ACTIONS]
+        for element, name, action in [*actions, (self._els[i], *OLD_CLICK)]:
             try:
-                pat = self._pattern(i, name)
+                pat = self._pattern(element, name)
                 if pat:
                     getattr(pat, action)()
                     return True
@@ -209,11 +220,26 @@ class App:
                 continue
         return False
 
+    def _button_around(self, element) -> list:
+        """L'élément, puis ceux qui l'entourent de près : le bouton sous un texte, jamais la carte ni la page."""
+        found = [element]
+        try:
+            height = element.CurrentBoundingRectangle.bottom - element.CurrentBoundingRectangle.top
+            walker = self._uia.ControlViewWalker
+            while len(found) < MOST_AROUND and (element := walker.GetParentElement(element)):
+                r = element.CurrentBoundingRectangle
+                if r.bottom - r.top > MOST_TALLER * height:
+                    break
+                found.append(element)
+        except Exception:  # noqa: BLE001  (élément disparu entre-temps)
+            pass
+        return found
+
     def open(self, i: int) -> Callable[[], None] | None:
         """Ouvre le menu de l'élément `i`, sans rien y choisir. Renvoie de quoi le refermer ; None s'il ne s'ouvre pas.
         Un élément absent de `popups` est cliqué, et ne se referme qu'en y choisissant. Ne lève jamais."""
         try:
-            menu = self._pattern(i, "ExpandCollapse")
+            menu = self._pattern(self._els[i], "ExpandCollapse")
             if menu:
                 menu.Expand()
             elif not self.activate(i):
@@ -230,7 +256,7 @@ class App:
         return close
 
     def set_value(self, i: int, text: str) -> bool:
-        pat = self._pattern(i, "Value")
+        pat = self._pattern(self._els[i], "Value")
         if not pat:
             return False
         pat.SetValue(text)

@@ -35,9 +35,10 @@ from .iracing.app_ui import MIN_NODES, NO_WINDOW, App, find_by_label, letters, p
 COLD_START_S = 240.0     # démarrer l'application et se connecter peut prendre plusieurs minutes
 POLL_S = 0.4             # on regarde l'état réel souvent plutôt que d'attendre un délai fixe
 
-# Libellés reconnus (lettres seules, minuscules), anglais et français par précaution.
-LAUNCH_LABELS = {"launch", "lancer"}
-REPLAYS_LABELS = {"replays", "rediffusions"}
+# Libellés reconnus (lettres seules, minuscules), en anglais et en français. L'application prend la langue choisie dans
+# le jeu : ce qui ne se traduit pas (icône du lien, adresse de la page) sert quand le libellé n'est pas connu.
+LAUNCH_LABELS, LAUNCH_ICON = {"launch", "lancer"}, "\ue01e"
+REPLAYS_LABELS, REPLAYS_URL = {"replays", "rediffusions"}, re.compile(r"/replays?(?:[/?#]|$)", re.I)
 SEARCH_LABELS = {"search", "rechercher", "recherche"}
 NEXT_PAGE_LABELS = {"nextpage", "pagesuivante"}
 
@@ -55,9 +56,24 @@ def find_launch_index(nodes, replay_file):
         name, ctype = nodes[i]
         if name.lower().endswith(".rpy") and name.lower() != target:
             return None
-        if ctype.endswith("Hyperlink") and letters(name) in LAUNCH_LABELS:
+        if ctype.endswith("Hyperlink") and (LAUNCH_ICON in name or letters(name) in LAUNCH_LABELS):
             return i
     return None
+
+
+def find_replays_link(app, nodes):
+    """Index du lien de la page Replays : par son libellé, sinon par son adresse."""
+    link = find_by_label(nodes, REPLAYS_LABELS, "Hyperlink")
+    if link is not None:
+        return link
+    return next((i for i, (_n, t) in enumerate(nodes) if t.endswith("Hyperlink") and REPLAYS_URL.search(app.value(i))), None)
+
+
+def find_search_box(nodes):
+    """Index du champ de recherche : par son libellé, sinon le seul champ de la page."""
+    fields = [i for i, (_n, t) in enumerate(nodes) if t.endswith("Edit")]
+    named = find_by_label(nodes, SEARCH_LABELS, "Edit")
+    return named if named is not None or len(fields) != 1 else fields[0]
 
 
 def replay_dir() -> Path:
@@ -168,7 +184,7 @@ def press_launch(replay_file, timeout=60.0, say=print, ecran=None, before_launch
         if not on_replays:
             state = "replays"
             if replays_at is None or time.time() - replays_at > 15:
-                link = find_by_label(nodes, REPLAYS_LABELS, "Hyperlink")
+                link = find_replays_link(app, nodes)
                 if link is not None and app.invoke(link):
                     replays_at = time.time()
             time.sleep(POLL_S)
@@ -178,7 +194,7 @@ def press_launch(replay_file, timeout=60.0, say=print, ecran=None, before_launch
         # Le replay n'est pas sur la page affichée : d'abord la recherche, puis page par page.
         if searched is None:
             searched = time.time()
-            box = find_by_label(nodes, SEARCH_LABELS, "Edit")
+            box = find_search_box(nodes)
             if box is not None:
                 try:
                     if app.set_value(box, Path(replay_file).stem):

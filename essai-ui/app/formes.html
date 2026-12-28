@@ -25,7 +25,7 @@ const SHAPES = {
   bootstrap5: () => `<a href="#" role="button" aria-expanded="${s.open}" data-toggle>${icon}<span>${s.mode}</span></a>
     ${s.open ? `<div class="menu">${items('a', () => 'href="#" class="dropdown-item"')}</div>` : ''}`,
   // Aucun vrai bouton : des blocs qui réagissent au clic
-  divs: () => `<div data-toggle>${icon}<span>${s.mode}</span></div>${s.open ? `<div class="menu">${items('div', () => '')}</div>` : ''}`,
+  divs: () => `<div data-toggle onclick="void 0">${icon}<span>${s.mode}</span></div>${s.open ? `<div class="menu">${items('div', () => 'onclick="void 0"')}</div>` : ''}`,
   // Entrées de liste dont seul le lien à l'intérieur réagit
   nested: () => `<div class="dropdown"><a data-toggle href="#">${s.mode}</a></div>
     ${s.open ? `<ul class="menu">${MODES.map((m) => `<li role="menuitem"><a href="#" data-mode="${m}">${m}</a></li>`).join('')}</ul>` : ''}`,

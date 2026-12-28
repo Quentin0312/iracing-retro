@@ -33,6 +33,7 @@ RUNONCE_APPLI = "iRetroRemettreAppli"
 _exes = {UI_EXE.lower()}   # programmes dont les fenêtres sont gardées (autre chose : essai)
 SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE = 7, 4
 SWP_NOSIZE, SWP_NOZORDER, SWP_NOACTIVATE = 0x1, 0x4, 0x10
+PC_SERT_MS = 60_000        # clavier ou souris touchés depuis moins longtemps : quelqu'un est là
 
 
 # ---------- fonctions pures (testées sans Windows) ----------
@@ -309,6 +310,49 @@ def rouvrir() -> None:
         ranger(_garde["ecran"])
 
 
+def montrer() -> None:
+    """L'application passe devant les autres fenêtres, sans être activée, et l'écran éteint se rallume. Couverte, ou
+    écran éteint, elle ne dessine plus sa page : ses menus ne s'ouvrent pas. Ne lève jamais."""
+    if sys.platform != "win32":
+        return
+    try:
+        ctypes, wintypes, user32, _ = _api()
+        _touche_sans_effet()
+        for hwnd in _fenetres_ui():
+            if user32.IsIconic(hwnd):
+                user32.ShowWindow(hwnd, SW_SHOWNOACTIVATE)
+            r = wintypes.RECT()
+            user32.GetWindowRect(hwnd, ctypes.byref(r))
+            # Décalée d'un point puis remise : c'est en bougeant qu'elle vérifie si elle est visible.
+            for devant, dx in ((-1, 1), (-2, 0)):          # HWND_TOPMOST, puis HWND_NOTOPMOST
+                user32.SetWindowPos(hwnd, wintypes.HWND(devant), r.left + dx, r.top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def regardee() -> bool:
+    """Quelqu'un peut avoir l'application sous les yeux : le PC vient de servir, et elle n'est ni réduite ni couverte.
+    Sinon elle ne dessine pas sa page (voir `montrer`)."""
+    if sys.platform != "win32":
+        return False
+    ctypes, wintypes, user32, _ = _api()
+
+    class LASTINPUTINFO(ctypes.Structure):
+        _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
+    saisie = LASTINPUTINFO(ctypes.sizeof(LASTINPUTINFO))
+    user32.GetLastInputInfo(ctypes.byref(saisie))
+    if (ctypes.windll.kernel32.GetTickCount() - saisie.dwTime) % 2 ** 32 > PC_SERT_MS:
+        return False
+    for hwnd in _fenetres_ui():
+        r = wintypes.RECT()
+        user32.GetWindowRect(hwnd, ctypes.byref(r))
+        points = [wintypes.POINT(r.left + (r.right - r.left) * i // 10, r.top + (r.bottom - r.top) * j // 10)
+                  for i in range(1, 10) for j in range(1, 10)]
+        if not user32.IsIconic(hwnd) and any(user32.GetAncestor(user32.WindowFromPoint(p), 2) == hwnd for p in points):
+            return True
+    return False
+
+
 def remettre() -> None:
     """Position d'origine pour chaque fenêtre encore ouverte, réduite et sans activation.
     À appeler avant de fermer iRacing : l'application enregistre alors sa vraie position."""
@@ -354,15 +398,19 @@ def _exe_fenetre(hwnd, cache: dict) -> str:
     return cache[pid.value]
 
 
+def _touche_sans_effet() -> None:
+    """Une saisie pour Windows, sans rien écrire : code de touche non attribué (0xE8), appuyée puis relâchée."""
+    _, _, user32, _ = _api()
+    user32.keybd_event(0xE8, 0, 0, 0)
+    user32.keybd_event(0xE8, 0, 2, 0)          # KEYEVENTF_KEYUP
+
+
 def _rendre_premier_plan(hwnd) -> None:
     """Redonne le premier plan à `hwnd` (la fenêtre où Quentin était)."""
     ctypes, wintypes, user32, _ = _api()
     if not hwnd or not user32.IsWindow(hwnd):
         return
-    # Windows ne cède le premier plan qu'au programme qui a reçu la dernière saisie : une
-    # touche sans effet (code non attribué 0xE8) nous la donne.
-    user32.keybd_event(0xE8, 0, 0, 0)
-    user32.keybd_event(0xE8, 0, 2, 0)          # KEYEVENTF_KEYUP
+    _touche_sans_effet()      # Windows ne cède le premier plan qu'au programme qui a reçu la dernière saisie
     k32 = ctypes.windll.kernel32
     moi = k32.GetCurrentThreadId()
     lui = user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), None)
