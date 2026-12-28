@@ -70,7 +70,7 @@ python -m iretro.launch_replay "nom.rpy"    # un replay précis
 python -m iretro.launch_replay --liste      # la liste des replays
 ```
 
-Le script démarre l'application iRacing si besoin, ouvre sa page Replays, trouve la ligne du fichier (recherche, puis page par page) et active son bouton Launch via l'interface d'accessibilité de Windows, puis attend que le simulateur ait chargé le replay. Le jeu s'ouvre toujours à l'écran : si l'application est réglée sur le casque VR (OpenXR…), elle passe sur Monitor le temps de le lancer, puis ton choix revient, même si le programme est arrêté net. Si rien ne prouve que le jeu s'ouvre à l'écran, il est refermé et rien n'est filmé (`python -m iretro.iracing.display_mode` dit ce que l'application et le jeu indiquent). En cas d'échec, `python -m iretro.launch_replay --arbre` enregistre ce que le script voit de l'application dans `iRacingRetro\diagnostics\`.
+Le script démarre l'application iRacing si besoin, ouvre sa page Replays, trouve la ligne du fichier (recherche, puis page par page) et active son bouton Launch via l'interface d'accessibilité de Windows, puis attend que le simulateur ait chargé le replay. L'écran éteint se rallume, car l'application n'affiche rien sans lui ; la session Windows ne doit pas être verrouillée. Le jeu s'ouvre toujours à l'écran : si l'application est réglée sur le casque VR (OpenXR…), elle passe sur Monitor le temps de le lancer, puis ton choix revient, même si le programme est arrêté net. Si rien ne prouve que le jeu s'ouvre à l'écran, il est refermé et rien n'est filmé (`python -m iretro.iracing.display_mode` dit ce que l'application et le jeu indiquent). En cas d'échec, `python -m iretro.launch_replay --arbre` enregistre ce que le script voit de l'application dans `iRacingRetro\diagnostics\`.
 
 ## Rétrospective complète en une commande
 
@@ -106,7 +106,7 @@ python -m iretro.planification lancer    la lancer tout de suite pour essayer
 python -m iretro.planification retirer
 ```
 
-Crée une tâche « iRacingRetro\Lot du soir » dans le Planificateur de tâches de Windows. Elle ne tourne que si ta session est ouverte (le lot pilote l'application iRacing à l'écran) ; une console « Lot du soir iRacing » s'ouvre pendant le traitement, la fermer arrête le lot. Le PC doit être allumé à l'heure prévue. La tâche lance `python -m iretro.lot` avec le Python qui l'a programmée (lancer la commande avec celui du `.venv`), depuis ce dossier ; la page Analyses de l'appli la programme de la même façon. Après une mise à jour qui déplace le code, la reprogrammer (réenregistrer les réglages de la page Analyses suffit).
+Crée une tâche « iRacingRetro\Lot du soir » dans le Planificateur de tâches de Windows. Elle ne tourne que si ta session est ouverte, et ne filme que si elle n'est pas verrouillée (le lot pilote l'application iRacing à l'écran) ; une console « Lot du soir iRacing » s'ouvre pendant le traitement, la fermer arrête le lot. Le PC doit être allumé à l'heure prévue ; il ne se met pas en veille avant la fin. La tâche lance `python -m iretro.lot` avec le Python qui l'a programmée (lancer la commande avec celui du `.venv`), depuis ce dossier ; la page Analyses de l'appli la programme de la même façon. Après une mise à jour qui déplace le code, la reprogrammer (réenregistrer les réglages de la page Analyses suffit).
 
 ## Capturer en fond sur un écran virtuel (16/9)
 

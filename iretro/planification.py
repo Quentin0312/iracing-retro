@@ -3,8 +3,8 @@
 La tâche lance `python -m iretro.lot` avec le Python qui programme la tâche (celui du serveur de
 l'appli, ou de la commande ci-dessous), depuis le dossier qui contient le paquet `iretro` : rien ne
 suppose un dépôt avec son `.venv` ou un script à lui, pour qu'une appli installée puisse programmer
-la tâche elle-même. Elle tourne seulement quand ta session Windows est ouverte : le lot a besoin de
-l'écran pour piloter l'application iRacing. Une fenêtre de console s'ouvre pendant le traitement ;
+la tâche elle-même. Elle tourne seulement quand ta session Windows est ouverte (et pas verrouillée) :
+le lot a besoin de l'écran pour piloter l'application iRacing. Une fenêtre de console s'ouvre pendant le traitement ;
 la fermer arrête le lot.
 
 La tâche est décrite en XML (`schtasks /Create /XML`) : c'est la seule façon de lui donner son
