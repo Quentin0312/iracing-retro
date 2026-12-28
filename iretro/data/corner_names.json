@@ -7,16 +7,16 @@
       "https://apexguide.co.uk/circuits/oulton-park-international"
     ],
     "corners": [
-      {"name": "Old Hall", "start_pct": 0.044, "end_pct": 0.078},
-      {"name": "Denton's", "start_pct": 0.120, "end_pct": 0.140},
-      {"name": "Cascades", "start_pct": 0.160, "end_pct": 0.210},
-      {"name": "Island Bend", "start_pct": 0.302, "end_pct": 0.354},
-      {"name": "Shell Oils", "start_pct": 0.368, "end_pct": 0.412},
-      {"name": "Britten's", "start_pct": 0.466, "end_pct": 0.510},
-      {"name": "Hislop's", "start_pct": 0.594, "end_pct": 0.626},
-      {"name": "Knickerbrook", "start_pct": 0.628, "end_pct": 0.658},
-      {"name": "Druids", "start_pct": 0.772, "end_pct": 0.822},
-      {"name": "Lodge", "start_pct": 0.906, "end_pct": 0.944},
+      {"id": "V1", "name": "Old Hall", "turn": "R", "start_pct": 0.044, "end_pct": 0.078, "apex_pct": 0.0618},
+      {"name": "Denton's", "turn": "R", "start_pct": 0.120, "end_pct": 0.140},
+      {"id": "V2", "name": "Cascades", "turn": "L", "start_pct": 0.160, "end_pct": 0.210, "from_pct": 0.1457, "apex_pct": 0.1760},
+      {"name": "Island Bend", "turn": "L", "start_pct": 0.302, "end_pct": 0.354},
+      {"id": "V3", "name": "Shell Oils", "turn": "R", "start_pct": 0.368, "end_pct": 0.412, "from_pct": 0.2949, "apex_pct": 0.3881},
+      {"id": "V4", "name": "Britten's", "start_pct": 0.466, "end_pct": 0.510, "from_pct": 0.4557, "apex_pct": 0.4860},
+      {"id": "V5", "name": "Hislop's", "start_pct": 0.594, "end_pct": 0.626, "from_pct": 0.5769, "apex_pct": 0.6096},
+      {"name": "Knickerbrook", "turn": "R", "start_pct": 0.628, "end_pct": 0.658},
+      {"id": "V6", "name": "Druids", "turn": "R", "start_pct": 0.772, "end_pct": 0.822, "from_pct": 0.7611, "apex_pct": 0.7960},
+      {"id": "V7", "name": "Lodge", "turn": "R", "start_pct": 0.906, "end_pct": 0.944, "from_pct": 0.8893, "apex_pct": 0.9242},
       {"name": "Deer Leap", "start_pct": 0.960, "end_pct": 0.978}
     ]
   },
@@ -28,16 +28,368 @@
       "https://www.redbullring.com/en/events-tickets/moto-gp/motogp-circuit"
     ],
     "corners": [
-      {"number": 1, "name": "Niki Lauda", "start_pct": 0.090, "end_pct": 0.116},
-      {"number": 2, "name": "Münzer", "start_pct": 0.245, "end_pct": 0.278},
-      {"number": 3, "name": "Interwetten", "start_pct": 0.312, "end_pct": 0.334},
-      {"number": 4, "name": "Rauch", "start_pct": 0.496, "end_pct": 0.530},
-      {"number": 5, "start_pct": 0.535, "end_pct": 0.585},
-      {"number": 6, "start_pct": 0.608, "end_pct": 0.661},
-      {"number": 7, "name": "Graz", "start_pct": 0.681, "end_pct": 0.724},
-      {"number": 8, "start_pct": 0.735, "end_pct": 0.778},
-      {"number": 9, "name": "Jochen Rindt", "start_pct": 0.857, "end_pct": 0.894},
-      {"number": 10, "start_pct": 0.910, "end_pct": 0.955}
+      {"id": "V1", "name": "Niki Lauda", "turn": "R", "start_pct": 0.090, "end_pct": 0.116, "apex_pct": 0.1086},
+      {"name": "Münzer", "start_pct": 0.245, "end_pct": 0.278},
+      {"id": "V3", "name": "Interwetten", "turn": "R", "start_pct": 0.312, "end_pct": 0.334, "from_pct": 0.2699, "apex_pct": 0.3259},
+      {"id": "V4", "name": "Rauch", "turn": "R", "start_pct": 0.496, "end_pct": 0.530, "from_pct": 0.4731, "apex_pct": 0.5129},
+      {"turn": "R", "start_pct": 0.535, "end_pct": 0.585},
+      {"id": "V6", "turn": "L", "start_pct": 0.608, "end_pct": 0.661, "from_pct": 0.5993, "apex_pct": 0.6343},
+      {"id": "V7", "name": "Graz", "turn": "L", "start_pct": 0.681, "end_pct": 0.724, "from_pct": 0.6764, "apex_pct": 0.7068},
+      {"turn": "R", "start_pct": 0.735, "end_pct": 0.778},
+      {"id": "V9", "name": "Jochen Rindt", "turn": "R", "start_pct": 0.857, "end_pct": 0.894, "from_pct": 0.8446, "apex_pct": 0.8797},
+      {"id": "V10", "turn": "R", "start_pct": 0.910, "end_pct": 0.955, "from_pct": 0.9007, "apex_pct": 0.9264}
+    ]
+  },
+  "9": {
+    "circuit": "Summit Point Raceway",
+    "configuration": "Main",
+    "sources": [
+      "https://www.silhouet.com/motorsport/tracks/summit.html",
+      "http://onetrackmind-bradpines.blogspot.com/"
+    ],
+    "corners": [
+      {"id": "V1", "turn": "R", "start_pct": 0.158, "end_pct": 0.241},
+      {"id": "V3", "name": "Wagon Bend", "turn": "L", "start_pct": 0.323, "end_pct": 0.370},
+      {"name": "The Chute", "turn": "R", "start_pct": 0.453, "end_pct": 0.501},
+      {"id": "V5", "turn": "L", "start_pct": 0.519, "end_pct": 0.557},
+      {"id": "V6", "name": "Carousel", "turn": "R", "start_pct": 0.561, "end_pct": 0.634},
+      {"turn": "L", "start_pct": 0.640, "end_pct": 0.663},
+      {"id": "V9", "turn": "R", "start_pct": 0.670, "end_pct": 0.730},
+      {"id": "V10", "name": "Paddock Bend", "turn": "R", "start_pct": 0.834, "end_pct": 0.896}
+    ]
+  },
+  "97": {
+    "circuit": "Sebring International Raceway",
+    "configuration": "Club",
+    "sources": [
+      "https://www.yourdatadriven.com/track-maps/sebring-international-raceway-johnson-club/",
+      "https://racetrackdesigner.com/tracks/sebring.html",
+      "https://www.trackoutline.com/guides/sebring-international-raceway"
+    ],
+    "corners": [
+      {"id": "V1", "name": "Cunningham", "turn": "R", "start_pct": 0.117, "end_pct": 0.158},
+      {"name": "Collier", "turn": "L", "start_pct": 0.162, "end_pct": 0.223},
+      {"turn": "R", "start_pct": 0.243, "end_pct": 0.283},
+      {"id": "V3", "name": "Tower", "turn": "R", "start_pct": 0.285, "end_pct": 0.347},
+      {"id": "V4", "turn": "R", "start_pct": 0.396, "end_pct": 0.421},
+      {"turn": "R", "start_pct": 0.452, "end_pct": 0.484},
+      {"id": "V6", "turn": "L", "start_pct": 0.493, "end_pct": 0.540},
+      {"turn": "R", "start_pct": 0.558, "end_pct": 0.705},
+      {"id": "V7", "name": "Hairpin", "turn": "R", "start_pct": 0.820, "end_pct": 0.855},
+      {"turn": "R", "start_pct": 0.873, "end_pct": 0.948}
+    ]
+  },
+  "128": {
+    "circuit": "Road Atlanta",
+    "configuration": "Short",
+    "sources": [
+      "https://www.yourdatadriven.com/track-maps/road-atlanta-short/",
+      "https://vetkuro.com/tracks/road-atlanta/road-atlanta-short-course"
+    ],
+    "corners": [
+      {"id": "V1", "turn": "R", "start_pct": 0.134, "end_pct": 0.215},
+      {"turn": "L", "start_pct": 0.237, "end_pct": 0.274},
+      {"id": "V3", "turn": "R", "start_pct": 0.278, "end_pct": 0.312},
+      {"turn": "L", "start_pct": 0.318, "end_pct": 0.355},
+      {"turn": "R", "start_pct": 0.376, "end_pct": 0.424},
+      {"id": "V5", "turn": "R", "start_pct": 0.461, "end_pct": 0.559},
+      {"turn": "R", "start_pct": 0.562, "end_pct": 0.700},
+      {"turn": "L", "start_pct": 0.785, "end_pct": 0.812},
+      {"id": "V8", "turn": "R", "start_pct": 0.814, "end_pct": 0.845},
+      {"turn": "R", "start_pct": 0.860, "end_pct": 0.921},
+      {"turn": "R", "start_pct": 0.932, "end_pct": 0.990}
+    ]
+  },
+  "146": {
+    "circuit": "Brands Hatch Circuit",
+    "configuration": "Indy",
+    "sources": [
+      "https://www.yourdatadriven.com/brands-hatch-indy-track-guide/",
+      "https://apexguide.co.uk/circuits/brands-hatch-gp"
+    ],
+    "corners": [
+      {"id": "V1", "name": "Paddock Hill", "turn": "R", "start_pct": 0.075, "end_pct": 0.205},
+      {"id": "V2", "name": "Druids", "turn": "R", "start_pct": 0.277, "end_pct": 0.365},
+      {"id": "V3", "name": "Graham Hill", "turn": "L", "start_pct": 0.381, "end_pct": 0.485},
+      {"turn": "L", "start_pct": 0.488, "end_pct": 0.582},
+      {"name": "Surtees", "turn": "L", "start_pct": 0.585, "end_pct": 0.649},
+      {"id": "V6", "name": "Clearways", "turn": "R", "start_pct": 0.671, "end_pct": 0.899}
+    ]
+  },
+  "166": {
+    "circuit": "Okayama International Circuit",
+    "configuration": "Full Course",
+    "sources": [
+      "https://www.okayama-international-circuit.jp/guide/course.html",
+      "https://www.okayama-international-circuit.jp/special/cycle-2019/course.html"
+    ],
+    "corners": [
+      {"id": "V1", "turn": "R", "start_pct": 0.048, "end_pct": 0.103},
+      {"id": "V2", "name": "Williams", "turn": "L", "start_pct": 0.112, "end_pct": 0.173},
+      {"turn": "L", "start_pct": 0.180, "end_pct": 0.221},
+      {"turn": "R", "start_pct": 0.222, "end_pct": 0.246},
+      {"id": "V5", "name": "Attwood", "turn": "R", "start_pct": 0.290, "end_pct": 0.363},
+      {"id": "V7", "name": "Hairpin", "turn": "R", "start_pct": 0.543, "end_pct": 0.577},
+      {"id": "V8", "name": "Revolver", "turn": "L", "start_pct": 0.584, "end_pct": 0.621},
+      {"id": "V9", "name": "Piper", "turn": "L", "start_pct": 0.624, "end_pct": 0.663},
+      {"id": "V10", "name": "Redman", "turn": "L", "start_pct": 0.717, "end_pct": 0.754},
+      {"id": "V11", "name": "Hobbs", "turn": "R", "start_pct": 0.755, "end_pct": 0.795},
+      {"name": "Mike Knight", "turn": "R", "start_pct": 0.818, "end_pct": 0.855},
+      {"id": "V13", "turn": "R", "start_pct": 0.864, "end_pct": 0.909}
+    ]
+  },
+  "192": {
+    "circuit": "Daytona International Speedway",
+    "configuration": "Road Course",
+    "sources": [
+      "https://nasaspeed.news/race-coverage/championships/one-lap-around-daytona-international-speedway/",
+      "https://racetrackdesigner.com/tracks/daytona.html"
+    ],
+    "corners": [
+      {"turn": "L", "start_pct": 0.000, "end_pct": 0.055},
+      {"id": "V1", "turn": "L", "start_pct": 0.057, "end_pct": 0.094},
+      {"turn": "L", "start_pct": 0.116, "end_pct": 0.130},
+      {"id": "V3", "name": "International", "turn": "R", "start_pct": 0.155, "end_pct": 0.188},
+      {"turn": "L", "start_pct": 0.242, "end_pct": 0.264},
+      {"id": "V5", "name": "West Horseshoe", "turn": "R", "start_pct": 0.289, "end_pct": 0.328},
+      {"id": "V6", "turn": "L", "start_pct": 0.365, "end_pct": 0.417},
+      {"turn": "L", "start_pct": 0.420, "end_pct": 0.575},
+      {"id": "V8", "name": "Bus Stop", "start_pct": 0.660, "end_pct": 0.719},
+      {"turn": "L", "start_pct": 0.722, "end_pct": 0.905},
+      {"turn": "L", "start_pct": 0.970, "end_pct": 1.000}
+    ]
+  },
+  "219": {
+    "circuit": "Mount Panorama Circuit",
+    "configuration": null,
+    "sources": [
+      "https://www.racedata.ai/blogposts/bathurst-track-map",
+      "https://www.purplesector.dev/guides/mount-panorama-corners"
+    ],
+    "corners": [
+      {"id": "V1", "name": "Hell Corner", "turn": "L", "start_pct": 0.051, "end_pct": 0.070},
+      {"id": "V2", "name": "Griffins Bend", "turn": "R", "start_pct": 0.230, "end_pct": 0.263},
+      {"id": "V4", "name": "The Cutting", "turn": "L", "start_pct": 0.296, "end_pct": 0.334},
+      {"turn": "R", "start_pct": 0.335, "end_pct": 0.355},
+      {"turn": "R", "start_pct": 0.359, "end_pct": 0.383},
+      {"turn": "L", "start_pct": 0.394, "end_pct": 0.453},
+      {"id": "V10", "name": "McPhillamy Park", "turn": "L", "start_pct": 0.470, "end_pct": 0.498},
+      {"turn": "R", "start_pct": 0.520, "end_pct": 0.541},
+      {"turn": "L", "start_pct": 0.541, "end_pct": 0.550},
+      {"id": "V13", "name": "The Esses", "turn": "R", "start_pct": 0.551, "end_pct": 0.563},
+      {"turn": "L", "start_pct": 0.563, "end_pct": 0.571},
+      {"turn": "R", "start_pct": 0.572, "end_pct": 0.582},
+      {"turn": "L", "start_pct": 0.589, "end_pct": 0.598},
+      {"turn": "R", "start_pct": 0.600, "end_pct": 0.616},
+      {"id": "V18", "name": "Forrest's Elbow", "turn": "L", "start_pct": 0.618, "end_pct": 0.639},
+      {"id": "V21", "name": "The Chase", "turn": "L", "start_pct": 0.878, "end_pct": 0.894},
+      {"turn": "R", "start_pct": 0.896, "end_pct": 0.915},
+      {"id": "V23", "name": "Murray's", "turn": "L", "start_pct": 0.972, "end_pct": 0.988}
+    ]
+  },
+  "324": {
+    "circuit": "Tsukuba Circuit",
+    "configuration": "2k Full",
+    "sources": [
+      "https://gran-turismo.fandom.com/wiki/Tsukuba_Circuit",
+      "https://www.gtplanet.net/forum/threads/track-anatomy-tsukuba.284133/"
+    ],
+    "corners": [
+      {"id": "V1", "turn": "R", "start_pct": 0.084, "end_pct": 0.172},
+      {"turn": "L", "start_pct": 0.193, "end_pct": 0.227},
+      {"turn": "R", "start_pct": 0.243, "end_pct": 0.274},
+      {"id": "V4", "name": "First Hairpin", "turn": "L", "start_pct": 0.279, "end_pct": 0.353},
+      {"id": "V5", "name": "Dunlop", "turn": "R", "start_pct": 0.374, "end_pct": 0.430},
+      {"turn": "L", "start_pct": 0.437, "end_pct": 0.545},
+      {"id": "V8", "name": "Second Hairpin", "turn": "R", "start_pct": 0.559, "end_pct": 0.630},
+      {"id": "V9", "turn": "R", "start_pct": 0.821, "end_pct": 0.972}
+    ]
+  },
+  "353": {
+    "circuit": "Lime Rock Park",
+    "configuration": "Grand Prix",
+    "sources": [
+      "https://www.formularookies.com/iracing-track-guide/lime-rock-park-grand-prix/",
+      "https://www.condorspeedshop.com/blogs/track-guides/grab-the-bull-by-the-horns-at-limerock-park"
+    ],
+    "corners": [
+      {"id": "V2", "name": "Big Bend", "turn": "R", "start_pct": 0.097, "end_pct": 0.220},
+      {"id": "V3", "name": "Left-Hander", "turn": "L", "start_pct": 0.226, "end_pct": 0.319},
+      {"id": "V4", "name": "Right-Hander", "turn": "R", "start_pct": 0.324, "end_pct": 0.372},
+      {"turn": "R", "start_pct": 0.391, "end_pct": 0.417},
+      {"id": "V5", "name": "Uphill", "start_pct": 0.504, "end_pct": 0.557},
+      {"turn": "L", "start_pct": 0.566, "end_pct": 0.586},
+      {"turn": "R", "start_pct": 0.588, "end_pct": 0.618},
+      {"id": "V6", "name": "West Bend", "turn": "R", "start_pct": 0.650, "end_pct": 0.710},
+      {"id": "V7", "name": "Downhill", "turn": "R", "start_pct": 0.778, "end_pct": 0.854}
+    ]
+  },
+  "433": {
+    "circuit": "Watkins Glen International",
+    "configuration": "Cup",
+    "sources": [
+      "https://www.racedata.ai/blogposts/watkins-glen-track-map",
+      "https://laplift.app/guides/watkins-glen-track-guide"
+    ],
+    "corners": [
+      {"id": "V1", "name": "The 90", "turn": "R", "start_pct": 0.074, "end_pct": 0.115},
+      {"name": "The Esses", "turn": "R", "start_pct": 0.156, "end_pct": 0.216},
+      {"name": "The Esses", "turn": "L", "start_pct": 0.231, "end_pct": 0.270},
+      {"name": "The Esses", "turn": "R", "start_pct": 0.280, "end_pct": 0.363},
+      {"id": "IL", "name": "Inner Loop", "start_pct": 0.478, "end_pct": 0.546},
+      {"id": "V5", "name": "Outer Loop", "turn": "R", "start_pct": 0.555, "end_pct": 0.654},
+      {"id": "V6", "turn": "L", "start_pct": 0.799, "end_pct": 0.849},
+      {"id": "V7", "turn": "R", "start_pct": 0.876, "end_pct": 0.929}
+    ]
+  },
+  "440": {
+    "circuit": "Winton Motor Raceway",
+    "configuration": "Club",
+    "sources": [
+      "https://tdi99.co.uk/track-guides/skippy/iracing-track-guide-winton/",
+      "https://pitboard.com.au/track-guide-winton-raceway-victoria/"
+    ],
+    "corners": [
+      {"id": "V1", "name": "Honda", "turn": "R", "start_pct": 0.051, "end_pct": 0.120},
+      {"id": "V2", "name": "Nissan", "turn": "R", "start_pct": 0.130, "end_pct": 0.201},
+      {"id": "V3", "turn": "L", "start_pct": 0.254, "end_pct": 0.396},
+      {"id": "V5", "name": "Penrite", "turn": "R", "start_pct": 0.401, "end_pct": 0.515},
+      {"id": "V6", "turn": "L", "start_pct": 0.520, "end_pct": 0.590},
+      {"id": "V7", "turn": "R", "start_pct": 0.594, "end_pct": 0.663},
+      {"id": "V8", "turn": "R", "start_pct": 0.811, "end_pct": 0.865},
+      {"turn": "L", "start_pct": 0.869, "end_pct": 0.910},
+      {"turn": "R", "start_pct": 0.913, "end_pct": 0.960}
+    ]
+  },
+  "449": {
+    "circuit": "Motorsport Arena Oschersleben",
+    "configuration": "Grand Prix",
+    "sources": [
+      "https://pinit.cam/circuits/motorsport-arena-oschersleben/",
+      "https://cornerlab.ca/car/porsche963/oschersleben-gp/triple_first/",
+      "https://www.yourdatadriven.com/track-maps/motorsport-arena-oschersleben/"
+    ],
+    "corners": [
+      {"turn": "L", "start_pct": 0.124, "end_pct": 0.141},
+      {"id": "V2", "name": "Hotelkurve", "turn": "R", "start_pct": 0.142, "end_pct": 0.210},
+      {"id": "V3", "name": "Hasseröder", "turn": "L", "start_pct": 0.265, "end_pct": 0.318},
+      {"id": "V5", "name": "Triple", "turn": "L", "start_pct": 0.385, "end_pct": 0.458},
+      {"id": "V7", "turn": "R", "start_pct": 0.467, "end_pct": 0.524},
+      {"turn": "R", "start_pct": 0.542, "end_pct": 0.560},
+      {"id": "V10", "name": "Schikane", "turn": "R", "start_pct": 0.578, "end_pct": 0.622},
+      {"turn": "R", "start_pct": 0.747, "end_pct": 0.775},
+      {"id": "V12", "turn": "L", "start_pct": 0.778, "end_pct": 0.809},
+      {"id": "V13", "turn": "R", "start_pct": 0.842, "end_pct": 0.882},
+      {"id": "V14", "name": "Zeppelin", "turn": "R", "start_pct": 0.902, "end_pct": 0.944}
+    ]
+  },
+  "451": {
+    "circuit": "Rudskogen Motorsenter",
+    "configuration": null,
+    "sources": [
+      "https://cornerlab.ca/track/rudskogen/main/",
+      "https://bikelifenorge.no/racing4fun-no-trackday-pa-rudskogen-21-22-7/"
+    ],
+    "corners": [
+      {"turn": "L", "start_pct": 0.102, "end_pct": 0.129},
+      {"id": "V2", "turn": "R", "start_pct": 0.131, "end_pct": 0.208},
+      {"id": "V4", "name": "Angsten", "turn": "R", "start_pct": 0.352, "end_pct": 0.461},
+      {"turn": "L", "start_pct": 0.471, "end_pct": 0.497},
+      {"turn": "R", "start_pct": 0.500, "end_pct": 0.524},
+      {"id": "V8", "turn": "L", "start_pct": 0.530, "end_pct": 0.597},
+      {"turn": "R", "start_pct": 0.605, "end_pct": 0.655},
+      {"id": "V10", "name": "Slaktern", "turn": "R", "start_pct": 0.678, "end_pct": 0.725},
+      {"turn": "L", "start_pct": 0.734, "end_pct": 0.768},
+      {"id": "V12", "turn": "L", "start_pct": 0.771, "end_pct": 0.808},
+      {"turn": "L", "start_pct": 0.825, "end_pct": 0.854},
+      {"id": "V14", "turn": "R", "start_pct": 0.857, "end_pct": 0.950}
+    ]
+  },
+  "467": {
+    "circuit": "Virginia International Raceway",
+    "configuration": "North Course",
+    "sources": [
+      "https://apexlines.app/guides/virginia-international-raceway/",
+      "https://www.yourdatadriven.com/track-maps/virginia-international-raceway-north-course/"
+    ],
+    "corners": [
+      {"id": "V1", "name": "Horseshoe", "turn": "R", "start_pct": 0.091, "end_pct": 0.163},
+      {"id": "V3", "name": "NASCAR Bend", "turn": "L", "start_pct": 0.177, "end_pct": 0.253},
+      {"id": "V4", "name": "Left Hook", "turn": "L", "start_pct": 0.267, "end_pct": 0.295},
+      {"name": "Snake", "turn": "R", "start_pct": 0.297, "end_pct": 0.350},
+      {"id": "V7", "turn": "R", "start_pct": 0.480, "end_pct": 0.521},
+      {"turn": "R", "start_pct": 0.548, "end_pct": 0.568},
+      {"turn": "L", "start_pct": 0.569, "end_pct": 0.600},
+      {"turn": "R", "start_pct": 0.602, "end_pct": 0.642},
+      {"id": "V10", "name": "Roller Coaster", "turn": "R", "start_pct": 0.677, "end_pct": 0.708},
+      {"turn": "L", "start_pct": 0.711, "end_pct": 0.755},
+      {"turn": "L", "start_pct": 0.757, "end_pct": 0.778},
+      {"id": "V12", "name": "Hog Pen", "turn": "R", "start_pct": 0.788, "end_pct": 0.854}
+    ]
+  },
+  "489": {
+    "circuit": "Circuit de Lédenon",
+    "configuration": null,
+    "sources": [
+      "https://www.track4fun.com/wp-content/uploads/t4f-circuiti/ledenon-A4.pdf",
+      "https://cornerlab.ca/track/ledenon/full/"
+    ],
+    "corners": [
+      {"id": "V3", "name": "Triple Gauche", "turn": "L", "start_pct": 0.046, "end_pct": 0.182},
+      {"turn": "R", "start_pct": 0.190, "end_pct": 0.236},
+      {"id": "V4", "name": "Pont", "turn": "R", "start_pct": 0.239, "end_pct": 0.298},
+      {"id": "V5", "name": "Carrierasse", "turn": "L", "start_pct": 0.353, "end_pct": 0.457},
+      {"id": "V8", "name": "Cavalet", "turn": "R", "start_pct": 0.485, "end_pct": 0.592},
+      {"id": "V10", "name": "La Servie", "turn": "L", "start_pct": 0.626, "end_pct": 0.719},
+      {"turn": "R", "start_pct": 0.722, "end_pct": 0.759},
+      {"turn": "L", "start_pct": 0.773, "end_pct": 0.804},
+      {"turn": "R", "start_pct": 0.823, "end_pct": 0.842},
+      {"id": "V14", "name": "La Cuvette", "turn": "L", "start_pct": 0.844, "end_pct": 0.888},
+      {"turn": "L", "start_pct": 0.890, "end_pct": 0.945}
+    ]
+  },
+  "523": {
+    "circuit": "Circuit de Spa-Francorchamps",
+    "configuration": "Grand Prix",
+    "sources": [
+      "https://www.formula1.com/en/latest/article/explained-how-every-corner-at-the-circuit-de-spa-francorchamps-got-its-name.1o6cyXf5F6q9VFFcgMqTqs",
+      "https://rnt-motorsports.com/circuits/spa-francorchamps-circuit-guide/"
+    ],
+    "corners": [
+      {"id": "V1", "name": "La Source", "turn": "R", "start_pct": 0.048, "end_pct": 0.063},
+      {"name": "Raidillon", "turn": "R", "start_pct": 0.155, "end_pct": 0.174},
+      {"turn": "L", "start_pct": 0.182, "end_pct": 0.193},
+      {"id": "V5", "name": "Les Combes", "start_pct": 0.337, "end_pct": 0.367},
+      {"name": "Malmedy", "turn": "R", "start_pct": 0.368, "end_pct": 0.390},
+      {"id": "V8", "name": "Bruxelles", "turn": "R", "start_pct": 0.423, "end_pct": 0.454},
+      {"id": "V9", "name": "Jacky Ickx", "turn": "L", "start_pct": 0.459, "end_pct": 0.483},
+      {"id": "V10", "name": "Pouhon", "turn": "L", "start_pct": 0.537, "end_pct": 0.598},
+      {"id": "V12", "name": "Fagnes", "start_pct": 0.633, "end_pct": 0.682},
+      {"id": "V14", "name": "Campus", "turn": "R", "start_pct": 0.696, "end_pct": 0.721},
+      {"name": "Paul Frère", "turn": "R", "start_pct": 0.726, "end_pct": 0.764},
+      {"turn": "L", "start_pct": 0.835, "end_pct": 0.853},
+      {"name": "Blanchimont", "turn": "L", "start_pct": 0.874, "end_pct": 0.900},
+      {"id": "V18", "name": "Bus Stop", "start_pct": 0.958, "end_pct": 0.980}
+    ]
+  },
+  "586": {
+    "circuit": "WeatherTech Raceway Laguna Seca",
+    "configuration": null,
+    "sources": [
+      "https://cdn.shopify.com/s/files/1/0678/1914/3354/files/WeatherTech_Raceway_Laguna_Seca_Racing_Lines_Flyer.pdf",
+      "https://www.racedata.ai/blogposts/le-mans-ultimate-laguna-seca-track-guide"
+    ],
+    "corners": [
+      {"turn": "L", "start_pct": 0.048, "end_pct": 0.065},
+      {"id": "V2", "name": "Andretti", "turn": "L", "start_pct": 0.105, "end_pct": 0.156},
+      {"id": "V3", "turn": "R", "start_pct": 0.190, "end_pct": 0.235},
+      {"id": "V4", "turn": "R", "start_pct": 0.266, "end_pct": 0.308},
+      {"id": "V5", "turn": "L", "start_pct": 0.400, "end_pct": 0.456},
+      {"id": "V6", "turn": "L", "start_pct": 0.520, "end_pct": 0.568},
+      {"id": "V8", "name": "Corkscrew", "start_pct": 0.667, "end_pct": 0.715},
+      {"id": "V9", "name": "Rainey", "turn": "L", "start_pct": 0.719, "end_pct": 0.784},
+      {"id": "V10", "turn": "R", "start_pct": 0.804, "end_pct": 0.844},
+      {"id": "V11", "turn": "L", "start_pct": 0.892, "end_pct": 0.922}
     ]
   }
 }

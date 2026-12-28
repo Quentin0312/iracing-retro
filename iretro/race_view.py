@@ -280,11 +280,12 @@ PHASE_KEYS = ("brake_m", "turn_in_m", "release_m", "throttle_m", "first_drop_m",
 SAME_APEX_PCT = 0.0002   # deux arrondis du même point
 
 
-def reference(gap: dict | None, circuit: dict | None = None, pilotage: dict | None = None) -> dict | None:
+def reference(gap: dict | None, circuit: dict | None = None, pilotage: dict | None = None, names: dict | None = None) -> dict | None:
     """Moi face au pilote plus rapide que `iretro.reference` a choisi dans ma course, virage par virage : ce que
     j'y perds d'habitude, à l'entrée et à la sortie, et les freinages et vitesses des deux. `None` face à
     moi-même (personne de plus rapide), ou tant que le fichier d'une ancienne version n'est pas recalculé.
-    Mes gestes (`phases`) viennent de ma télémétrie (`pilotage.json`) : `None` sans elle."""
+    Mes gestes (`phases`) viennent de ma télémétrie (`pilotage.json`) : `None` sans elle.
+    `names` : le nom de chaque virage sur le reste de la page."""
     chosen = (gap or {}).get("reference") or {}
     if chosen.get("kind") != "driver":
         return None
@@ -298,7 +299,7 @@ def reference(gap: dict | None, circuit: dict | None = None, pilotage: dict | No
     return {"name": chosen.get("name"), "gap_s": rounded(chosen.get("gap_s")),
             "my_lap": ((gap.get("me") or {}).get("best_lap") or {}).get("n"),
             "track_m": (circuit or {}).get("longueur_m"),
-            "corners": [{"id": c["id"], "name": corner_name((circuit or {}).get("id"), {**c, "nom": c.get("name")}),
+            "corners": [{"id": c["id"], "name": (names or {}).get(c["id"], c["name"]),
                          **{k: rounded(c[k], 4) for k in ("start_pct", "apex_pct", "end_pct")},
                          **{k: rounded(c.get(k)) for k in ("loss_s", "entry_loss_s", "exit_loss_s")},
                          "me": {**driving(c, "my_"), "phases": phases(mine.get(c["id"]))}, "ref": driving(c, "ref_"),
@@ -492,6 +493,6 @@ def build(folder: Path, root: Path) -> dict:
         "corners": cut,
         "field": field(course, laps),
         "winner": winner(course, positions, ref_lap_s),
-        "reference": reference(REFERENCE_GAP.read(folder), circ, DRIVING.read(folder)),
+        "reference": reference(REFERENCE_GAP.read(folder), circ, DRIVING.read(folder), {c["id"]: c["name"] for c in cut}),
         "weather": weather.of_course(course),
     }

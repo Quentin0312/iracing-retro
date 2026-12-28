@@ -1,12 +1,15 @@
-"""Vrais noms et numéros officiels des virages, par circuit et par tracé.
+"""Virages de chaque circuit, livrés avec l'appli : leur place sur le tour, leur numéro et leur vrai nom.
 
-Le replay ne les donne pas : ils sont saisis dans `data/corner_names.json`, une
-entrée par identifiant de circuit d'iRacing (un par tracé). Chaque virage y est
-placé par son avancement sur le tour, pas par son numéro « Vn » : un découpage
-refait ou corrigé à la main garde les bons noms.
+Le replay ne les donne pas : ils sont saisis dans `data/corner_names.json`, une entrée par identifiant de
+circuit d'iRacing (un par tracé). Chaque virage y est placé par son avancement sur le tour :
 
-Pour compléter un circuit : ajouter son entrée, avec ses sources ; un virage
-dont le nom n'est pas sûr reste sans nom (l'appli garde alors son numéro).
+- `id` : ce virage est un tronçon du découpage (`perf.decoupage`), sous cet identifiant (« V9 », son numéro
+  officiel ; quelques lettres quand il n'en a pas). Sans `id` : pris à fond, ou enchaîné avec le tronçon voisin ;
+- `name` : son vrai nom, seulement s'il est vérifié sur deux sources. Sinon l'appli montre son numéro ;
+- `turn` : `R` (à droite) ou `L` (à gauche), pour vérifier que le tracé est bien celui-là ; absent d'une chicane ;
+- `from_pct`, `apex_pct` : début du tronçon et apex déjà mesurés sur une vraie course, repris tels quels.
+
+Pour compléter un circuit : docs/format-analyse.md, « Découpage en virages ».
 """
 from __future__ import annotations
 
@@ -23,36 +26,28 @@ def _tracks() -> dict:
     return json.loads(NAMES_FILE.read_text(encoding="utf-8"))
 
 
-def _corner_at(circuit_id: int | None, pct: float | None) -> dict | None:
-    """Le virage saisi à cet avancement sur le tour (0 à 1) ; None en ligne droite,
-    pour un circuit absent du fichier ou sans avancement."""
-    track = _tracks().get(str(circuit_id))
-    if track is None or pct is None:
+def corners(circuit_id: int | None) -> list[dict]:
+    """Les virages livrés d'un circuit, dans l'ordre du tour ; vide si le circuit n'est pas saisi."""
+    return _tracks().get(str(circuit_id), {}).get("corners", [])
+
+
+def name_at(circuit_id: int | None, pct: float | None) -> str | None:
+    """Nom du virage à cet avancement (0 à 1), None s'il n'en a pas, en ligne droite ou hors des circuits
+    saisis. Pour un tronçon « Vn » du découpage, donner son apex (`apex_pct`)."""
+    if pct is None:
         return None
 
     def distance(corner: dict) -> float:
         return max(corner["start_pct"] - pct, pct - corner["end_pct"], 0.0)
 
-    closest = min(track["corners"], key=distance)
-    return closest if distance(closest) <= MARGIN_PCT else None
-
-
-def name_at(circuit_id: int | None, pct: float | None) -> str | None:
-    """Nom du virage à cet avancement, None s'il n'en a pas. Pour un tronçon
-    « Vn » du découpage, donner son apex (`apex_pct`)."""
-    return (_corner_at(circuit_id, pct) or {}).get("name")
-
-
-def official_number(circuit_id: int | None, pct: float | None) -> int | None:
-    """Numéro officiel du virage à cet avancement, None s'il n'est pas saisi."""
-    return (_corner_at(circuit_id, pct) or {}).get("number")
+    closest = min(corners(circuit_id), key=distance, default=None)
+    return closest.get("name") if closest and distance(closest) <= MARGIN_PCT else None
 
 
 def corner_name(circuit_id: int | None, corner: dict) -> str:
-    """Nom à afficher d'un virage du découpage : celui saisi à la main dans
-    `decoupage.json`, sinon le vrai nom à son apex, sinon son identifiant « Vn »
-    (l'appli n'en montre que le numéro)."""
-    own = corner.get("nom")
-    if own and own != corner["id"]:
-        return own
+    """Nom à afficher d'un virage du découpage : celui de `decoupage.json` (livré avec l'appli ou saisi à la
+    main), sinon le vrai nom à son apex, sinon son identifiant « Vn » (l'appli n'en montre que le numéro)."""
+    own = corner.get("nom", corner["id"])
+    if own != corner["id"]:
+        return own or corner["id"]   # null : aucun nom sûr pour ce virage, ne pas en chercher
     return name_at(circuit_id, corner.get("apex_pct")) or corner["id"]

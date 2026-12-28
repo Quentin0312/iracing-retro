@@ -1,18 +1,22 @@
 """Découpage du circuit en virages.
 
-Le replay ne dit pas où sont les virages. On les retrouve dans le **profil de
-vitesse** : la vitesse de toutes les voitures, déduite de leur avancement
-entre deux échantillons, moyennée (médiane) tous les ~10 m du tour sur leurs
-tours propres. Chaque creux marqué de ce profil est un virage (son point le
-plus lent est l'apex) ; les courbes passées à fond, sans perte de vitesse,
-n'en sont pas.
+Le replay ne dit pas où sont les virages. Deux façons de le savoir :
+
+- les **virages livrés avec l'appli** (`iretro.corner_names`), saisis une fois
+  pour toutes pour chaque circuit connu : toujours les mêmes tronçons, avec
+  leur numéro officiel et leur vrai nom, quelle que soit la première course ;
+- pour un autre circuit, le **profil de vitesse** : la vitesse de toutes les
+  voitures, déduite de leur avancement entre deux échantillons, moyennée
+  (médiane) tous les ~10 m du tour sur leurs tours propres. Chaque creux
+  marqué de ce profil est un virage ; les courbes passées à fond, sans perte
+  de vitesse, n'en sont pas.
 
 Chaque virage devient un tronçon du tour, qui va du point le plus rapide
 avant son freinage jusqu'au point le plus rapide avant le virage suivant :
-entrée, apex, sortie et la ligne droite qui suit (là où se paie une mauvaise
-sortie). Le premier tronçon part de la ligne, le dernier y arrive, si bien
-que les tronçons couvrent exactement le tour : la somme des temps par virage
-est le temps du tour.
+entrée, apex (son point le plus lent), sortie et la ligne droite qui suit (là
+où se paie une mauvaise sortie). Le premier tronçon part de la ligne, le
+dernier y arrive, si bien que les tronçons couvrent exactement le tour : la
+somme des temps par virage est le temps du tour.
 
 Pour que les virages restent les mêmes d'une course à l'autre (comparaison
 d'une semaine à l'autre), le premier découpage d'un circuit est gardé comme
@@ -24,9 +28,11 @@ from __future__ import annotations
 
 import statistics
 import time
+from itertools import accumulate, pairwise
 from pathlib import Path
 
-from ..corner_names import official_number
+from .. import corner_names
+from ..circuit import turning
 from ..formats import DECOUPAGE
 from .donnees import EN_PISTE, Course
 
@@ -36,6 +42,10 @@ CASES_MIN, CASES_MAX = 200, 1500
 LISSAGE_M = 20.0           # demi-largeur de la moyenne glissante (deux passes)
 PROFONDEUR_MIN = 0.03      # un creux doit faire perdre au moins 3 % de la vitesse maximale : le lissage gomme
                            # la moitié d'une courte remontée (Red Bull Ring, 9 et 10 : 20 km/h réels, 9 au profil)
+MAX_SHIFT_PCT = 0.025      # la ligne d'arrivée d'iRacing n'est pas toujours à la place exacte de la vraie
+MIN_MATCH = 0.75           # part des changements de direction du tracé qui doivent tomber, dans le bon sens, dans les virages livrés :
+                           # 0,86 au moins sur le bon tracé, 0,65 au plus sur un autre tracé du même circuit
+MIN_DIP = 0.01             # creux qui donne l'apex d'un virage livré : le virage est connu, seul le bruit est à écarter
 DOSSIER_REFERENCES = "circuits"
 FICHIER_REFERENCE = DECOUPAGE.filename
 
@@ -115,50 +125,96 @@ def creux(v: list[float], profondeur_min: float = PROFONDEUR_MIN) -> list[int]:
     return out
 
 
+def _segment(v: list[float], longueur_m: float | None, corner_id: str, name: str | None,
+             start: float, end: float, apex: float) -> dict:
+    """Un virage du découpage, avec la vitesse du profil à l'apex et avant le freinage."""
+    n = len(v)
+    i = int(apex * n)
+    before = [v[j % n] for j in range(int(start * n), i + 1)] or [v[i]]
+    kmh = (longueur_m or 0) * 3.6
+    return {
+        "id": corner_id, "nom": name,
+        "debut_pct": round(start, 4), "fin_pct": round(end, 4), "apex_pct": round(apex, 4),
+        "vitesse_apex_kmh": round(v[i] * kmh, 1) if kmh else None,   # médiane de toutes les voitures
+        "vitesse_max_avant_kmh": round(max(before) * kmh, 1) if kmh else None,
+    }
+
+
 def depuis_profil(v: list[float], longueur_m: float | None) -> list[dict]:
-    """Virages (tronçons qui couvrent le tour) à partir du profil de vitesse."""
+    """Virages (tronçons qui couvrent le tour) à partir du profil de vitesse, numérotés dans l'ordre."""
     n = len(v)
     apex = creux(v)
     if not apex:
         return [{"id": "V1", "nom": "V1", "debut_pct": 0.0, "fin_pct": 1.0, "apex_pct": None}]
-    bornes = [0.0]
-    for a, b in zip(apex, apex[1:]):
-        haut = max(range(a, b + 1), key=lambda i: v[i])
-        bornes.append((haut + 0.5) / n)
-    bornes.append(1.0)
-    kmh = (longueur_m or 0) * 3.6
-    out = []
-    for k, i in enumerate(apex):
-        deb, fin = bornes[k], bornes[k + 1]
-        avant = [v[j % n] for j in range(int(deb * n), i + 1)] or [v[i]]
-        out.append({
-            "id": f"V{k + 1}", "nom": f"V{k + 1}",
-            "debut_pct": round(deb, 4), "fin_pct": round(fin, 4), "apex_pct": round((i + 0.5) / n, 4),
-            "vitesse_apex_kmh": round(v[i] * kmh, 1) if kmh else None,   # médiane de toutes les voitures
-            "vitesse_max_avant_kmh": round(max(avant) * kmh, 1) if kmh else None,
-        })
-    return out
+    bornes = [0.0] + [(max(range(a, b + 1), key=lambda i: v[i]) + 0.5) / n for a, b in pairwise(apex)] + [1.0]
+    return [_segment(v, longueur_m, f"V{k}", f"V{k}", debut, fin, (i + 0.5) / n)
+            for k, (i, (debut, fin)) in enumerate(zip(apex, pairwise(bornes)), 1)]
 
 
-def numeroter(virages: list[dict], circuit_id) -> list[dict]:
-    """Donne à chaque virage son numéro officiel (« V9 ») quand on les connaît tous.
-    Une courbe prise à fond n'est pas un virage du découpage : sans cela, le virage 6 s'appellerait V4.
-    Deux creux dans le même virage officiel n'en font qu'un, à l'apex du plus lent."""
-    out: list[dict] = []
-    numeros: list[int] = []
-    for x in virages:
-        n = official_number(circuit_id, x["apex_pct"])
-        if n is None or (numeros and n < numeros[-1]):
-            return virages
-        if numeros and n == numeros[-1]:
-            avant = out[-1]
-            lent = min(avant, x, key=lambda y: y.get("vitesse_apex_kmh") or 0.0)
-            out[-1] = lent | {"debut_pct": avant["debut_pct"], "fin_pct": x["fin_pct"],
-                              "vitesse_max_avant_kmh": avant.get("vitesse_max_avant_kmh")}
-        else:
-            out.append(x)
-            numeros.append(n)
-    return [x | {"id": f"V{n}", "nom": f"V{n}"} for x, n in zip(out, numeros)]
+# ---------------------------------------------------------------- virages livrés avec l'appli
+
+def align(shipped: list[dict], outline: dict) -> float | None:
+    """Petit décalage (en part de tour) qui pose les virages livrés sur le tracé relevé dans le replay
+    (circuit.json) ; None s'ils ne lui vont pas : un virage sans nom vaut mieux qu'un virage mal nommé."""
+    angles = turning(outline)
+    n = len(angles)
+    total = [0.0, *accumulate(angles * 3)]     # trois tours : une fois décalé, un virage peut passer la ligne
+
+    def turned(start: float, end: float, k: int) -> float:
+        return total[n + round(end * n) + k] - total[n + round(start * n) + k]
+
+    tries = []
+    for k in range(-round(MAX_SHIFT_PCT * n), round(MAX_SHIFT_PCT * n) + 1):
+        expected = found = 0.0
+        end = shipped[-1]["end_pct"] - 1.0
+        for c in shipped:
+            found += abs(turned(end, c["start_pct"], k))      # entre deux virages, la piste ne devrait pas tourner
+            if "turn" in c:
+                angle = turned(c["start_pct"], c["end_pct"], k)
+                expected += angle if c["turn"] == "R" else -angle
+                found += abs(angle)
+            end = c["end_pct"]
+        tries.append((expected, -abs(k), k, found))
+    expected, _, k, found = max(tries)
+    return k / n if expected >= MIN_MATCH * found else None
+
+
+def from_shipped(shipped: list[dict], shift: float, v: list[float], longueur_m: float | None) -> list[dict]:
+    """Virages (tronçons qui couvrent le tour) livrés avec l'appli. Ce qui n'y est pas déjà mesuré l'est sur le
+    profil de vitesse : l'apex, dans le virage, et le début du tronçon, entre deux virages."""
+    n = len(v)
+    corners = [c for c in shipped if "id" in c]
+    dips = creux(v, MIN_DIP)
+
+    def pick(cells, best, start: float, end: float) -> float:
+        """La case choisie entre deux points du tour, ou leur milieu s'il n'y en a aucune."""
+        i = best((i for i in cells if start <= (i + 0.5) / n - shift <= end), key=lambda i: v[i], default=None)
+        return (start + end) / 2 + shift if i is None else (i + 0.5) / n
+
+    def start_of(previous: dict, c: dict) -> float:
+        return c.get("from_pct") or pick(range(n), max, previous["end_pct"], c["start_pct"])
+
+    def apex_of(c: dict) -> float:
+        return c.get("apex_pct") or pick(dips, min, c["start_pct"], c["end_pct"])
+
+    bounds = [0.0] + [start_of(a, b) for a, b in pairwise(corners)] + [1.0]
+    return [_segment(v, longueur_m, c["id"], c.get("name"), start, end, apex_of(c))
+            for c, (start, end) in zip(corners, pairwise(bounds))]
+
+
+def first_split(v: list[float], longueur_m: float | None, circuit_id, outline: dict | None = None
+                ) -> tuple[list[dict], str]:
+    """Les virages d'un circuit encore sans référence, et d'où ils viennent : ceux livrés avec l'appli s'ils
+    vont au tracé (sans tracé, rien à vérifier), sinon les creux du profil de vitesse."""
+    shipped = corner_names.corners(circuit_id)
+    if not shipped:
+        return depuis_profil(v, longueur_m), "profil de vitesse"
+    shift = align(shipped, outline) if outline else 0.0
+    if shift is None:
+        # nom : null, pour que personne n'en cherche un parmi des virages livrés qui ne sont pas ceux-là
+        return [x | {"nom": None} for x in depuis_profil(v, longueur_m)], \
+            "profil de vitesse (le tracé n'est pas celui des virages livrés)"
+    return from_shipped(shipped, shift, v, longueur_m), "virages livrés avec l'appli"
 
 
 def valider(virages: list[dict]) -> list[dict]:
@@ -199,12 +255,12 @@ def lire_reference(chemin: Path | None) -> dict | None:
     return ref
 
 
-def ecrire_reference(chemin: Path, course: Course, virages: list[dict]) -> dict:
+def ecrire_reference(chemin: Path, course: Course, virages: list[dict], source: str) -> dict:
     c = course.manifeste.get("circuit") or {}
     ref = {
         "format": FORMAT, "version": VERSION, "circuit_id": c.get("id"), "circuit": c.get("nom_affiche"),
         "configuration": c.get("configuration"), "longueur_m": course.longueur_m,
-        "source": "profil de vitesse", "depuis_course": course.id, "cree_le": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "source": source, "depuis_course": course.id, "cree_le": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "virages": virages,
     }
     DECOUPAGE.write(chemin, ref)
@@ -213,8 +269,8 @@ def ecrire_reference(chemin: Path, course: Course, virages: list[dict]) -> dict:
 
 def decouper(course: Course, racine: Path | None, redecouper: bool = False) -> tuple[list[dict], dict]:
     """Virages de la course : la référence du circuit si elle existe, sinon un
-    découpage tiré du profil de vitesse, gardé comme référence. Renvoie les
-    virages et la description de leur origine."""
+    premier découpage, gardé comme référence. Renvoie les virages et la
+    description de leur origine."""
     circuit_id = (course.manifeste.get("circuit") or {}).get("id")
     chemin = chemin_reference(racine, circuit_id) if racine else None
     ref = None if redecouper else lire_reference(chemin)
@@ -224,10 +280,9 @@ def decouper(course: Course, racine: Path | None, redecouper: bool = False) -> t
         virages = ref["virages"]
         origine = "référence du circuit"
     else:
-        virages = numeroter(depuis_profil(profil, course.longueur_m), circuit_id)
-        origine = "profil de vitesse de cette course"
+        virages, origine = first_split(profil, course.longueur_m, circuit_id, course.circuit)
         if chemin:
-            ecrire_reference(chemin, course, virages)
+            ecrire_reference(chemin, course, virages, origine)
     info = {
         "source": origine,
         "reference": chemin.relative_to(racine).as_posix() if chemin and chemin.exists() else None,
