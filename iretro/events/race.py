@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from .. import compat
 from ..trace import (IN_PIT_STALL, STANDING_GAP_S, STATE_CHECKERED, STATE_COOLDOWN, Standing, Trace, green_index,
                      waiting_in_pits)
+from ..track_state import TrackState
 
 START_SEEN_LAP = 0.1    # au départ, le peloton est sur la ligne (0,98 à 1,01 tour avec celui de formation, Red Bull Ring)
 
@@ -26,6 +27,8 @@ class Race:
     laps: int | None            # tours du vainqueur ; None sans drapeau à damier
     standing: Standing = field(repr=False, compare=False)   # la place de chaque voiture, à tout instant
     start_seen: bool = True     # faux : iRacing n'a gardé que la suite de la course (longue), `start_s` n'est pas le départ
+    # l'état de la piste à tout instant : lesquels de mes passages se comparent (`detect_events`) ; None : tous
+    track: TrackState | None = field(default=None, repr=False, compare=False)
 
     def player_end(self, trace: Trace) -> float:
         return self.finish_s.get(trace.player, trace.t[-1])

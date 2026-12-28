@@ -1,0 +1,230 @@
+"""La pluie arrive, ou la piste sèche, en pleine course (iretro/track_state.py).
+
+Mes tours ne se comparent entre eux que sur une piste dans le même état. Sans cela, la vraie course d'Oulton Park, ralentie
+de 12 % à la fin de mon quatrième tour, donnait six virages ratés au lieu d'aucun ; sur une piste qui sèche, onze attaques et
+défenses au lieu d'une.
+"""
+import gzip
+import json
+from pathlib import Path
+
+import pytest
+
+from iretro import course_data, events, perf
+from iretro import trace as tr
+from iretro.events import reaction
+from iretro.events.track import track_state, usual_corner_times
+
+TRACE = Path(__file__).resolve().parent / "donnees" / "oulton_park" / "trace.jsonl.gz"
+CHANGE = events.Settings().track_change
+
+
+# ---------------------------------------------------------------- une vraie course, dont la piste change
+
+def _raced(folder: Path, laps: int = 0, factor: float = 1.0, ramp_s: float = 1.0) -> dict:
+    """events.json de la course. À la fin de mon tour `laps`, tout le monde se met en `ramp_s` secondes à prendre `factor`
+    fois plus de temps : même ordre, mêmes actions, au même tour et au même virage."""
+    dry = tr.load(TRACE)
+    turn = dry.time_at_dist(dry.player, float(laps))
+    with gzip.open(TRACE, "rt", encoding="utf-8") as f:
+        header, *rows = [json.loads(line) for line in f]
+    was = now = rows[0]["SessionTime"]
+    for r in rows:
+        t = r["SessionTime"]
+        now += (t - was) * (1 + (factor - 1) * min(1.0, max(0.0, (t - turn) / ramp_s)))
+        was, r["SessionTime"] = t, now
+    d = folder / "courses" / "oulton_park"
+    d.mkdir(parents=True)
+    with gzip.open(d / "trace.jsonl.gz", "wt", encoding="utf-8") as f:
+        f.writelines(json.dumps(x) + "\n" for x in (header, *rows))
+    course_data.extraire(d, say=lambda *_: None)
+    perf.analyser_dossier(d, folder)
+    return events.compute(d)
+
+
+@pytest.mark.parametrize("laps, factor, ramp_s", [(4, 1.12, 1.0), (3, 0.9, 60.0)], ids=["la pluie arrive", "la piste sèche"])
+def test_un_tour_mouille_n_est_pas_une_suite_d_erreurs(tmp_path, laps, factor, ramp_s):
+    dry, wet = _raced(tmp_path / "sec"), _raced(tmp_path / "pluie", laps, factor, ramp_s)
+
+    def count(doc, *kinds):
+        return sum(e["kind"] in kinds for e in doc["events"])
+
+    assert count(dry, "mistake") == count(wet, "mistake") == 0
+    assert count(dry, "attack", "defense") == 1 and count(wet, "attack", "defense") <= 3
+
+
+# ---------------------------------------------------------------- le rythme du peloton, sur des courses dessinées
+
+DRY, WET = 100.0, 112.0
+
+
+def _trace(laps: dict[int, list[float]], slow: tuple[int, float, float] | None = None) -> tr.Trace:
+    """Une voiture par entrée, à vitesse constante dans chaque tour (`laps` : ses temps, en s) ; la mienne est la 0.
+    `slow` : (tour, endroit, secondes) où toutes les autres s'arrêtent, comme derrière un accident."""
+    t = [k / 4 for k in range(int(4 * max(map(sum, laps.values()))) + 1)]
+    dist = {}
+    for car, times in laps.items():
+        marks = [(0.0, 0.0)]
+        for n, lap_s in enumerate(times, 1):
+            if slow and slow[0] == n and car:
+                here = marks[-1][0] + slow[1] * lap_s
+                marks += [(here, n - 1 + slow[1]), (here + slow[2], n - 1 + slow[1] + 1e-6)]
+                marks.append((here + slow[2] + (1 - slow[1]) * lap_s, float(n)))
+            else:
+                marks.append((marks[-1][0] + lap_s, float(n)))
+        dist[car], i = [], 0
+        for x in t:
+            while i < len(marks) - 1 and marks[i + 1][0] < x:
+                i += 1
+            (a, da), (b, db) = marks[i], marks[min(i + 1, len(marks) - 1)]
+            dist[car].append(da + (db - da) * (x - a) / (b - a) if b > a and x <= b else None)
+    return tr.Trace(t=t, player=0, cars=list(laps), dist=dist, state=[4] * len(t),
+                    surface={c: [3] * len(t) for c in laps}, pit={c: [False] * len(t) for c in laps})
+
+
+def _field(times: list[float], mine: list[float] | None = None, cars: int = 5) -> dict[int, list[float]]:
+    return {0: mine or times, **{c: [x + c / 4 for x in times] for c in range(1, cars + 1)}}
+
+
+def _middle(times: list[float], lap: int) -> float:
+    """L'instant du milieu d'un tour."""
+    return sum(times[:lap - 1]) + times[lap - 1] / 2
+
+
+def test_seuls_les_tours_sur_la_meme_piste_se_comparent():
+    times = [DRY] * 6 + [WET] * 4
+    track = track_state(_trace(_field(times)), {}, CHANGE)
+    dry, late_dry, wet, late_wet = (_middle(times, n) for n in (2, 6, 8, 10))
+    assert track.changed
+    assert track.alike(dry, late_dry) and track.alike(wet, late_wet) and not track.alike(late_dry, wet) and not track.alike(late_wet, dry)
+    assert track.scale(wet, dry) == pytest.approx(1.12, abs=0.005) and track.scale(dry, wet) == pytest.approx(1 / 1.12, abs=0.005)
+
+
+def test_la_pluie_arrive_au_milieu_d_un_tour():
+    """Mon cinquième tour commence au sec et finit sous la pluie : c'est l'instant qui compte, pas le numéro du tour."""
+    trace = _trace(_field([DRY] * 8))
+    trace.t = [t if t <= 450 else 450 + (t - 450) * WET / DRY for t in trace.t]
+    track = track_state(trace, {}, CHANGE)
+    assert track.changed
+    for dry in (150, 225, 300, 425):
+        assert track.alike(dry, 375) and not track.alike(dry, 500)
+        assert track.scale(500, dry) == pytest.approx(1.12, abs=0.01)
+    assert all(track.alike(wet, 500) for wet in (475, 575, 650, 825))
+
+
+@pytest.mark.parametrize("trace, finish_s", [
+    (_trace(_field([DRY] * 8)), {}),
+    (_trace(_field([130.0] + [DRY] * 7)), {}),
+    (_trace(_field([DRY] * 8), slow=(5, 0.35, 25.0)), {}),
+    (_trace(_field([DRY] * 8), slow=(5, 0.35, 90.0)), {}),
+    (_trace(_field([DRY] * 7 + [160.0])), {c: 700.0 + c for c in range(6)}),
+    (_trace(_field([DRY] * 8, mine=[DRY] * 4 + [115.0] * 3)), {}),
+    (_trace(_field([DRY] * 4 + [WET] * 4, cars=2)), {}),
+    (_trace({0: [DRY] * 8}), {}),
+], ids=["même piste", "premier tour lent", "tous ralentis par un accident", "tous arrêtés par un accident", "décélération",
+        "moi seul au ralenti", "deux autres voitures seulement", "seul en piste"])
+def test_ce_qui_n_est_pas_une_piste_qui_change(trace, finish_s):
+    track = track_state(trace, finish_s, CHANGE)
+    assert not track.changed and track.alike(150, 750) and track.scale(150, 750) == 1.0
+
+
+@pytest.mark.parametrize("factor", [1.06, 1.55, 2.0], ids=["piste humide", "piste noyée", "derrière la voiture de sécurité"])
+def test_peu_ou_beaucoup_plus_lent(factor):
+    times = [DRY] * 6 + [DRY * factor] * 4
+    track = track_state(_trace(_field(times)), {}, CHANGE)
+    dry, wet = _middle(times, 3), _middle(times, 9)
+    assert track.changed and not track.alike(wet, dry) and track.scale(wet, dry) == pytest.approx(factor, rel=0.01)
+
+
+@pytest.mark.parametrize("gone", [5, 7])
+def test_abandonner_sous_la_pluie_ne_cache_pas_que_la_piste_seche(gone):
+    """Une voiture qui n'a connu que le mouillé y roule à son habitude : elle ne dit rien de la piste."""
+    cars = _field([WET] * 4 + [DRY] * 6, cars=10)
+    cars.update({c: cars[c][:4] for c in range(1, gone + 1)})
+    track = track_state(_trace(cars), {}, CHANGE)
+    assert track.changed and track.scale(200, 800) == pytest.approx(1.12, abs=0.01)
+
+
+def test_la_pluie_arrive_dans_le_tour_ou_je_quitte_la_course():
+    """Le replay s'arrête avant la fin de ce tour : ce que le peloton en a déjà roulé compte."""
+    trace = _trace(_field([DRY] * 6 + [WET]))
+    kept = trace.index_at(695)
+    trace.t, trace.dist = trace.t[:kept], {c: d[:kept] for c, d in trace.dist.items()}
+    track = track_state(trace, {}, CHANGE)
+    assert track.changed and not track.alike(660, 250)
+    seen = reaction.measure(trace, 0, 650.0, 658.0, [], trace.t[-1], events.Settings(), None, track)
+    assert seen.my_reaction == reaction.NONE
+
+
+def test_attarde_ma_piste_est_celle_du_moment():
+    """À un tour du peloton : la pluie tombe à son tour 7, et à mon tour 6."""
+    mine = [DRY, DRY, 2 * DRY] + [DRY] * 2 + [WET] * 4
+    track = track_state(_trace(_field([DRY] * 6 + [WET] * 5, mine=mine)), {}, CHANGE)
+    fourth, fifth, sixth, ninth = (_middle(mine, n) for n in (4, 5, 6, 9))
+    assert track.changed and track.alike(fourth, fifth) and track.alike(sixth, ninth) and not track.alike(fifth, sixth)
+
+
+# ---------------------------------------------------------------- mes temps habituels
+
+def _analyse(corner: list[float], laps: list[float]) -> dict:
+    """Un virage au milieu du tour ; `corner` : mon temps à chaque tour, à partir du deuxième."""
+    return {"virages": [{"virage": "V1", "median_s": sorted(corner)[len(corner) // 2]}],
+            "passages": [{"virage": "V1", "tour": n, "propre": True, "temps_s": x, "debut_s": _middle(laps, n)}
+                         for n, x in enumerate(corner, 2)]}
+
+
+def test_mon_temps_habituel_suit_la_piste():
+    laps = [DRY] * 6 + [WET] * 4
+    analyse = _analyse([10.0, 10.1, 10.0, 10.1, 10.0, 11.3, 11.2, 12.4, 11.2], laps)
+    assert set(usual_corner_times(analyse, None).values()) == {10.1}, "piste inconnue : mon temps médian"
+    usual = usual_corner_times(analyse, track_state(_trace(_field(laps)), {}, CHANGE))
+    assert [usual["V1", n] for n in (2, 6)] == pytest.approx([10.05, 10.05], abs=0.01)
+    # sous la pluie, un virage n'est raté que face aux autres virages mouillés
+    lost = {p["tour"]: round(p["temps_s"] - usual["V1", p["tour"]], 1) for p in analyse["passages"]}
+    assert [n for n, x in lost.items() if x >= events.Settings().missed_corner_loss_s] == [9]
+
+
+@pytest.mark.parametrize("wet, usual", [([11.6], [11.6]), ([11.2, 12.4], [11.2, 12.4]), ([11.2, 12.4, 11.3], [11.85, 11.25, 11.8])],
+                         ids=["un tour mouillé", "deux", "trois"])
+def test_il_faut_deux_autres_passages_sur_la_meme_piste(wet, usual):
+    """Sans eux, un passage ne perd rien ; avec eux, il ne compte pas dans sa propre référence, qui cacherait la moitié de l'erreur."""
+    laps = [DRY] * 7 + [WET] * len(wet)
+    track = track_state(_trace(_field(laps)), {}, CHANGE)
+    seen = usual_corner_times(_analyse([10.0] * 6 + wet, laps), track)
+    assert [seen["V1", 8 + k] for k in range(len(wet))] == pytest.approx(usual, abs=0.02)
+
+
+# ---------------------------------------------------------------- ma réaction à l'incident d'un autre
+
+@pytest.mark.parametrize("wet_laps", [4, 1], ids=["d'autres tours mouillés", "un seul tour mouillé"])
+@pytest.mark.parametrize("lifted", [False, True], ids=["à mon rythme", "je lève le pied"])
+def test_passer_un_incident_au_rythme_de_la_pluie_n_est_pas_une_reaction(wet_laps, lifted):
+    times = [DRY] * 6 + [WET] * wet_laps
+    trace = _trace(_field(times))
+    onset = _middle(times, 7)
+    if lifted:   # 1 s perdue dans les 8 s où je passe l'incident
+        k0, k1, mine = trace.index_at(onset), trace.index_at(onset + 8), trace.dist[0]
+        d0, d1 = mine[k0], mine[k1]
+        for k in range(k0, len(mine)):
+            if mine[k] is not None:
+                mine[k] = d0 + (mine[k] - d0) * 7 / 8 if k <= k1 else mine[k] - (d1 - d0) / 8
+    track = track_state(trace, {}, CHANGE)
+    seen = reaction.measure(trace, 0, onset, onset + 8.0, [], trace.t[-1], events.Settings(), None, track)
+    assert seen.my_reaction == (reaction.REACTION if lifted else reaction.NONE)
+    assert seen.cost_s == pytest.approx(1.0 if lifted else 0.0, abs=0.15)
+
+
+@pytest.mark.parametrize("wet_laps, every_time, expected", [
+    (7, True, reaction.NONE), (7, False, reaction.REACTION), (3, False, reaction.NONE), (1, True, reaction.NONE),
+], ids=["comme aux autres tours mouillés", "cette fois seulement", "trop peu de tours mouillés pour le dire", "un seul tour mouillé"])
+def test_freiner_plus_tot_sous_la_pluie_n_est_pas_une_reaction(wet_laps, every_time, expected):
+    """D'après ma télémétrie : au milieu du tour, je freine là où je ne freinais jamais sur le sec."""
+    times = [DRY] * 6 + [WET] * wet_laps
+    trace = _trace(_field(times))
+    onset = _middle(times, 7)
+    mine = [d if d is not None else 0.0 for d in trace.dist[0]]
+    channels = {"t": trace.t, "lap_pct": [d % 1 for d in mine],
+                "brake": [0.8 if d >= 6 and 0.5 <= d % 1 < 0.56 and (every_time or d < 7) else 0.0 for d in mine]}
+    track = track_state(trace, {}, CHANGE)
+    seen = reaction.measure(trace, 0, onset, onset + 8.0, [], trace.t[-1], events.Settings(), channels, track)
+    assert seen.my_reaction == expected

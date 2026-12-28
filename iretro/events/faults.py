@@ -13,6 +13,7 @@ from .neighbours import apart_m
 from .race import Race, lap_of
 from .settings import Settings
 from .slowdowns import fault_windows, loss_of_control_onset
+from .track import usual_corner_times
 from .verdict import MY_FAULTS
 
 
@@ -160,7 +161,7 @@ def detect_my_incidents(trace: Trace, race: Race, s: Settings, incidents: dict[i
 
 def detect_missed_corners(trace: Trace, race: Race, s: Settings, events: list[Event], analyse: dict | None,
                           stops: list[dict]) -> list[Event]:
-    """Mes virages ratés seul : au moins missed_corner_loss_s de plus que mon temps médian dans ce virage, aucune
+    """Mes virages ratés seul : au moins missed_corner_loss_s de plus que mon temps habituel dans ce virage, aucune
     voiture à moins de missed_corner_gap_s en piste (même un attardé, ou un leader qui me prend un tour). Trop peu
     ralenti pour `detect_my_incidents` (60 % de la vitesse habituelle) : sur 14 courses, aucune erreur n'y est
     trouvée. Virages de l'analyse de performance, passages propres seulement.
@@ -172,13 +173,13 @@ def detect_missed_corners(trace: Trace, race: Race, s: Settings, events: list[Ev
     if not analyse:
         return []
     me, proximity = trace.player, Proximity(trace)
-    median = {v["virage"]: v.get("median_s") for v in analyse.get("virages") or []}
+    usual = usual_corner_times(analyse, race.track)
     explained = [(e.start_s, float("inf") if "damage" in e.tags else e.end_s) for e in events if e.type in MY_FAULTS
                  or (e.type == "avoidance" and e.my_reaction != reaction.NONE)]
     explained += [(st["entry_s"] - s.pit_margin_s, st["exit_s"]) for st in stops if st["car_idx"] == me]
     out: list[Event] = []
     for p in sorted(analyse.get("passages") or [], key=lambda p: p.get("debut_s") or 0.0):
-        ref, a, b = median.get(p["virage"]), p.get("debut_s"), p.get("fin_s")
+        ref, a, b = usual.get((p["virage"], p["tour"])), p.get("debut_s"), p.get("fin_s")
         if not p.get("propre") or ref is None or p.get("temps_s") is None or a is None:
             continue
         cost = p["temps_s"] - ref

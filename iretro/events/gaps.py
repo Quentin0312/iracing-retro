@@ -111,10 +111,10 @@ class NeighbourGaps:
         return first(a), first(b)
 
 
-def contested_moments(analyse: dict | None, gaps: NeighbourGaps, gap_s: float, loss_s: float,
-                      explained: list[tuple[float, float]] = ()) -> list[dict]:
+def contested_moments(analyse: dict | None, usual: dict[tuple[str, int], float], gaps: NeighbourGaps, gap_s: float,
+                      loss_s: float, explained: list[tuple[float, float]] = ()) -> list[dict]:
     """Attaque ou défense probable, virage par virage : un virage où je perds au moins
-    loss_s face à mon temps médian, avec une voiture à moins de gap_s devant
+    loss_s face à mon temps habituel (`track.usual_corner_times`), avec une voiture à moins de gap_s devant
     (attaque) ou derrière (défense). Approché seulement (spec, « Ce que les données permettent ») :
     une erreur ou l'aspiration laissent la même trace ; la télémétrie le précisera. Un virage qui
     chevauche un moment de `explained` (erreur, incident évité…) n'en est pas : ce moment explique
@@ -122,10 +122,9 @@ def contested_moments(analyse: dict | None, gaps: NeighbourGaps, gap_s: float, l
     voiture la plus proche, écart."""
     if not analyse:
         return []
-    median = {v["virage"]: v.get("median_s") for v in analyse.get("virages") or []}
     out: list[dict] = []
     for p in analyse.get("passages") or []:
-        ref = median.get(p["virage"])
+        ref = usual.get((p["virage"], p["tour"]))
         if not p.get("propre") or ref is None or p.get("temps_s") is None or p.get("debut_s") is None:
             continue
         cost = p["temps_s"] - ref

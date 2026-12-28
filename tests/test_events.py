@@ -356,7 +356,7 @@ def test_telemetrie_un_freinage_decale_de_quelques_metres_n_est_pas_une_reaction
     channels = {"t": sum((x[0] for x in laps), []), "lap_pct": sum((x[1] for x in laps), []),
                 "brake": sum((x[2] for x in laps), []), "steering_deg": [0.0] * 1600}
     usual = [(100.0, 120.0), (200.0, 220.0), (300.0, 320.0)]
-    r = reaction.telemetry_reaction(channels, 400.0, 420.0, usual, steer_deg=15.0, brake=0.3)
+    r = reaction.telemetry_reaction(channels, 400.0, 420.0, usual, steer_deg=15.0, brake=0.3, min_laps=3)
     assert r["reacted"] is False
 
 
@@ -845,7 +845,7 @@ def _missed(passages, found=(), stops=(), other=None):
     dist = {0: [x / 100 for x in t], 1: [None if other is None else x / 100 + other for x in t]}
     trace = tr.Trace(t=t, player=0, cars=[0, 1], state=[], surface={}, pit={}, dist=dist)
     trace.on_track = lambda c, k: True
-    race = SimpleNamespace(standing=SimpleNamespace(position=lambda *_: 3), ref_lap_s=100.0)
+    race = SimpleNamespace(standing=SimpleNamespace(position=lambda *_: 3), ref_lap_s=100.0, track=None)
     analyse = {"virages": [{"virage": "V5", "median_s": 21.4}],
                "passages": [{"virage": "V5", "tour": 2, "propre": True, "debut_s": a, "fin_s": a + 21.4 + cost,
                              "temps_s": 21.4 + cost} for a, cost in passages]}
@@ -857,7 +857,7 @@ def test_freiner_pour_mon_arret_n_est_pas_une_defense():
     from types import SimpleNamespace
     from iretro.events.battles import detect_contested
     t = [k / 4 for k in range(1200)]
-    race = SimpleNamespace(standing=SimpleNamespace(position=lambda *_: 3))
+    race = SimpleNamespace(standing=SimpleNamespace(position=lambda *_: 3), track=None)
     analyse = {"virages": [{"virage": "V5", "median_s": 9.7}], "passages": [
         {"virage": "V5", "tour": 2, "propre": True, "debut_s": 100, "fin_s": 110, "temps_s": 10.0}]}
     gaps = SimpleNamespace(closest_cars=lambda a, b: ((None, None), (0.3, 1)))

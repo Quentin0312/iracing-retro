@@ -27,6 +27,7 @@ from .passes import detect_overtakes
 from .race import Race, find_race
 from .settings import Settings
 from .slowdowns import anomalies
+from .track import track_state
 
 
 @dataclass
@@ -57,6 +58,7 @@ def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dic
     `moments` : les autres (attaque, défense, côte à côte, virage raté), que seul events.json écrit."""
     s = settings or Settings()
     race = find_race(trace)
+    race.track = track_state(trace, race.finish_s, s.track_change)
     me = trace.player
     incidents = {c: [x for x in anomalies(trace, race, c, s) if not x["pits"]] for c in trace.cars}
     near = neighbour_gaps(trace, race, race.start_s + 5)
