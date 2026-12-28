@@ -10,8 +10,9 @@ app.whenReady().then(() => {
   const win = new BrowserWindow({
     width: 1280, height: 720, title: 'iRacing', webPreferences: { nodeIntegration: true, contextIsolation: false },
   });
-  win.loadFile(path.join(__dirname, 'index.html'), { query: { shape: cfg.shape, lock: String(cfg.lock) } });
+  win.loadFile(path.join(__dirname, cfg.page), { query: cfg.query });
   ipcMain.on('launch', (_event, mode) => {
+    fs.appendFileSync(cfg.log, `${mode}\n`);
     const game = spawn(cfg.launcher, ['-c', cfg.launcherScript, '-ui_port=52341', `-display_mode=${mode}`],
       { env: { ...process.env, ...cfg.env }, windowsHide: true });
     win.webContents.send('sim', true);

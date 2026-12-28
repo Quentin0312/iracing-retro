@@ -36,14 +36,12 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/electron" && cd "$RUNNER_TEMP/electron"
           npm init -y > /dev/null && npm i --no-audit --no-fund electron@${{ matrix.electron }}
+          test -d node_modules/electron/dist || node node_modules/electron/install.js
           ls node_modules/electron/dist | head -5
+          mkdir -p ../faux && cd ../faux && npm init -y > /dev/null
+          npm i --no-audit --no-fund react@18 react-dom@18 @chakra-ui/react@2 @emotion/react @emotion/styled framer-motion@11 esbuild
+          cp "$GITHUB_WORKSPACE/essai-ui/chakra/ui.jsx" .
+          npx esbuild ui.jsx --bundle --minify --define:process.env.NODE_ENV='"production"' --jsx=automatic --outfile="$GITHUB_WORKSPACE/essai-ui/app/chakra.js"
       - name: Essai
         shell: bash
         run: python -u essai-ui/essai.py "$RUNNER_TEMP/electron/node_modules/electron/dist" "$RUNNER_TEMP/essai"
-      - name: Arbres
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: arbres-${{ matrix.electron }}
-          path: ${{ runner.temp }}/essai/arbre-*.json
-          retention-days: 7

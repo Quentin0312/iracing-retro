@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from iretro.filet import lire_runonce
-from iretro.iracing import app_ui, display_mode as dm, running
+from iretro.iracing import app_ui, display_mode as dm, mode_selector as ms, running
 
 pytestmark = pytest.mark.windows
 FAKE_APP = Path(__file__).with_name("fake_iracing_app.py")
@@ -49,9 +49,9 @@ def app(python_as):
     assert p.stdout.readline().strip() == "prête"
     app = app_ui.App()
     end = time.monotonic() + 15
-    while dm.current(app.read()) != "openxr" and time.monotonic() < end:
+    while ms.current(app.read()) != "openxr" and time.monotonic() < end:
         time.sleep(0.2)
-    assert dm.current(app.read()) == "openxr", app.describe()
+    assert ms.current(app.read()) == "openxr", app.describe()
     return app
 
 
@@ -63,7 +63,7 @@ def test_essai_du_pc_aller_retour_puis_programme_tue(app, tmp_path):
                        env={**os.environ, "IRETRO_DIR": str(tmp_path / "sorties"), "PYTHONUTF8": "1"})
     assert r.returncode == 0, r.stdout + r.stderr
     assert "Aller-retour : openxr, monitor, openxr." in r.stdout and "openxr, monitor, openxr (remis" in r.stdout
-    assert dm.current(app.read()) == "openxr"
+    assert ms.current(app.read()) == "openxr"
     assert not (tmp_path / "sorties" / "etat" / "mode-affichage.json").exists() and lire_runonce(dm.RUNONCE_NAME) is None
 
 
@@ -75,7 +75,7 @@ def test_lire_ecrire_et_cliquer_dans_une_vraie_fenetre(app):
     assert app.enabled(edit) and app.set_value(edit, "oulton") and not app.invoke(edit)
     assert app.invoke(next(i for i, (n, _t) in enumerate(app.read()) if n == "OpenXR"))
     end = time.monotonic() + 5
-    while set(dm.shown(app.read())) != {"openxr", "monitor", "openvr"} and time.monotonic() < end:
+    while set(ms.shown(app.read())) != {"openxr", "monitor", "openvr"} and time.monotonic() < end:
         time.sleep(0.1)
     details = {d["name"]: d for d in app.describe()}
     assert "Invoke" in details["Monitor"]["patterns"] and details["Monitor"]["rect"][2] > details["Monitor"]["rect"][0]

@@ -3,14 +3,30 @@ L'application iRacing est imitée ; avec de vrais programmes sous Windows : test
 from __future__ import annotations
 
 import os
+from dataclasses import dataclass
 
 import pytest
 
-from iretro.iracing import app_ui, display_mode as dm
+from iretro.iracing import app_ui, display_mode as dm, mode_selector as ms
 
 DEAD_PID = 2 ** 22 + 12345
 SIM, UI = dm.SIM_EXE.lower(), dm.UI_EXE.lower()
-FILLER = [(f"élément {i}", "Text") for i in range(app_ui.MIN_NODES + 5)]
+MODES = ("Monitor", "Oculus", "OpenVR", "OpenXR")
+
+
+@dataclass
+class El:
+    """Un élément de la page. `does` : le menu qu'il ouvre et ferme, ou le mode qu'il choisit. `popup` : dit s'il est ouvert."""
+    name: str
+    type: str = "Text"
+    does: str | None = None
+    popup: bool | None = None
+    picked: bool = False
+    left: int = 0
+    top: int = 0
+
+
+FILLER = [El(f"élément {i}") for i in range(app_ui.MIN_NODES + 5)]
 
 
 class FakeApp:
@@ -19,31 +35,76 @@ class FakeApp:
 
     def __init__(self, mode="openxr", known=True, stuck=False, selector=("Button*", "Text"), entry=("MenuItem*",)):
         self.mode, self.known, self.stuck, self.selector, self.entry = mode, known, stuck, selector, entry
-        self.open, self.clicks, self.history = False, 0, [mode]
+        self.opened, self.clicks, self.history = None, 0, [mode]
 
     def _elements(self):
-        found = [(name, ctype, None) for name, ctype in FILLER]
-        label = "\ue01c " + self.mode.upper() if self.known else "\ue01c"
-        found += [(label, t.rstrip("*"), "menu" if "*" in t else None) for t in self.selector]
-        if self.open and self.known:
-            found += [(m, t.rstrip("*"), m.lower() if "*" in t else None)
-                      for m in ("Monitor", "Oculus", "OpenVR", "OpenXR") for t in self.entry]
+        label = "\ue01c " + self.mode.upper() if self.known else "élément inconnu"
+        found = [*FILLER, *(El(label, t.rstrip("*"), "menu" if "*" in t else None) for t in self.selector)]
+        if self.opened == "menu" and self.known:
+            found += [El(m, t.rstrip("*"), m.lower() if "*" in t else None) for m in MODES for t in self.entry]
         return found
 
     def read(self):
-        return [(name, ctype) for name, ctype, _action in self._elements()]
+        return [(e.name, e.type) for e in self._elements()]
+
+    def popups(self):
+        return {i: e.popup for i, e in enumerate(self._elements()) if e.popup is not None}
+
+    def picked(self, i):
+        return self._elements()[i].picked
+
+    def where(self, i):
+        e = self._elements()[i]
+        return [e.left, e.top, e.left + 30, e.top + 30]
+
+    def open(self, i):
+        self.activate(i)
+        return lambda: None
 
     def activate(self, i):
         self.clicks += 1
-        action = self._elements()[i][2]
-        if action == "menu":
-            self.open = not self.open
-        elif action:
-            self.open = False
+        does = self._elements()[i].does
+        if does == "menu":
+            self.opened = None if self.opened else "menu"
+        elif does:
+            self.opened = None
             if not self.stuck:
-                self.mode = action
+                self.mode = does
                 self.history.append(self.mode)
         return True
+
+
+class IconApp(FakeApp):
+    """L'application comme la montre l'aide d'iRacing : le sélecteur n'est qu'une icône parmi d'autres boutons, l'entrée
+    choisie de son menu est cochée. `label` : ce que la page dit du bouton. `mark` : ce que Windows sait de la coche."""
+
+    def __init__(self, mode="openxr", label="", mark="picked", **k):
+        super().__init__(mode=mode, **k)
+        self.label, self.mark, self.tried = label, mark, []
+
+    def _elements(self):
+        def button(name, does, left, top=40):
+            return El(name, "Button", does, self.opened == does, left=left, top=top)
+        found = [button("", "cloche", 700), El("\ue05d107", "Button", "mises à jour", left=750, top=40),
+                 button(self.label, "menu", 800), button("\ue05f$899.05", "solde", 850), button("Cart", "panier", 900),
+                 button("", "profil", 950), *FILLER, button("", "colonnes", 980, 300)]
+        if self.opened == "menu":
+            found.append(El("Select Display Mode"))
+            for m in MODES:
+                on = m.lower() == self.mode
+                icons = "\ue05e" * (on and self.mark == "icône") + ("\ue05a" if m == "Monitor" else "\ue05b")
+                found += [El(icons + m, "RadioButton", m.lower(), picked=on and self.mark == "picked"), El(m)]
+        return found + [El("Sign Out", "MenuItem", "sortie")] * (self.opened == "profil")
+
+    def open(self, i):
+        e = self._elements()[i]
+        assert e.popup is False, e
+        self.opened = e.does
+        self.tried.append(e.does)
+
+        def close():
+            self.opened = None if self.opened == e.does else self.opened
+        return close
 
 
 @pytest.fixture
@@ -70,6 +131,7 @@ def pc(tmp_path, monkeypatch):
         p.killed.append(int(cmd[2]))
         p.games.pop(int(cmd[2]), None)
     monkeypatch.setattr(dm, "time", p)
+    monkeypatch.setattr(ms, "time", p)
     monkeypatch.setattr(dm, "_note_path", lambda: p.note)
     monkeypatch.setattr(dm, "save_tree", lambda app, name: tmp_path / name)
     monkeypatch.setattr(dm, "lancer_gardien", lambda module, args, say=print: p.guards.append(args))
@@ -91,14 +153,14 @@ def write_note(mode, pid):
                                         ("Current display mode is Monitor", "monitor"), ("OpenVR mode", "openvr"),
                                         ("Monitor setup", None), ("Triple Monitor", None), ("", None)])
 def test_mode_nomme_par_un_element(name, mode):
-    assert dm.mode_of(name) == mode
+    assert ms.mode_of(name) == mode
 
 
 def test_choix_lu_seulement_s_il_est_certain():
-    assert dm.current([("OpenXR", "Text"), ("OpenXR", "Button")]) == "openxr"
-    assert dm.shown([("OpenXR", "Text"), ("OpenXR", "Button")]) == {"openxr": [1, 0]}     # le bouton d'abord
-    assert dm.current([("OpenXR", "Button"), ("Monitor", "MenuItem")]) is None   # menu ouvert : lequel est choisi ?
-    assert dm.current([]) is None and dm.current(None) is None
+    assert ms.current([("OpenXR", "Text"), ("OpenXR", "Button")]) == "openxr"
+    assert ms.shown([("OpenXR", "Text"), ("OpenXR", "Button")]) == {"openxr": [1, 0]}     # le bouton d'abord
+    assert ms.current([("OpenXR", "Button"), ("Monitor", "MenuItem")]) is None   # menu ouvert : lequel est choisi ?
+    assert ms.current([]) is None and ms.current(None) is None
 
 
 def test_mode_recu_par_le_jeu():
@@ -113,7 +175,7 @@ def test_openxr_mis_sur_l_ecran_puis_rendu(pc):
     assert dm.force_monitor(app, pc.say) == dm.MONITOR and app.mode == "monitor"
     assert dm.read_note() == {"mode": "openxr", "pid": os.getpid()}
     assert pc.guards == [["--gardien"]] and pc.runonce == [True]
-    assert dm.restore(app, pc.say) and app.mode == "openxr" and not app.open
+    assert dm.restore(app, pc.say) and app.mode == "openxr" and not app.opened
     assert dm.read_note() is None and pc.runonce == [True, False]
     assert app.history == ["openxr", "monitor", "openxr"]
 
@@ -124,7 +186,7 @@ def test_openxr_mis_sur_l_ecran_puis_rendu(pc):
 def test_seul_un_des_elements_emboites_reagit_au_clic(pc, selector, entry):
     app = FakeApp("openxr", selector=selector, entry=entry)
     assert dm.force_monitor(app, pc.say) == dm.MONITOR and dm.restore(app, pc.say)
-    assert app.history == ["openxr", "monitor", "openxr"] and not app.open
+    assert app.history == ["openxr", "monitor", "openxr"] and not app.opened
 
 
 def test_note_ecrite_avant_le_premier_clic(pc):
@@ -143,7 +205,7 @@ def test_choix_qui_ne_change_pas_refuse_avant_de_lancer(pc):
     app = FakeApp("openxr", stuck=True)
     with pytest.raises(dm.NotOnMonitor):
         dm.force_monitor(app, pc.say)
-    app.open = False
+    app.opened = None
     assert dm.restore(app, pc.say) and dm.read_note() is None                    # resté sur OpenXR : rien à remettre
 
 
@@ -151,6 +213,31 @@ def test_selecteur_inconnu_laisse_le_jeu_trancher(pc):
     app = FakeApp("openxr", known=False)
     assert dm.force_monitor(app, pc.say) is None
     assert app.clicks == 0 and dm.read_note() is None and "non reconnu" in pc.said[0]
+
+
+@pytest.mark.parametrize("label", ["", "\ue05b", "button", "Display Mode"])
+@pytest.mark.parametrize("mark", ["picked", "icône"])
+def test_selecteur_sans_texte_lu_dans_son_menu(pc, label, mark):
+    """Le vrai : une icône, dont le menu dit le choix. Il est refermé après chaque lecture, et les menus voisins ne
+    s'ouvrent que s'ils peuvent être lui : jamais la cloche, le panier ni la page."""
+    app = IconApp("openxr", label, mark)
+    assert ms.read_mode(app) == "openxr" and not app.opened and app.history == ["openxr"]
+    assert dm.force_monitor(app, pc.say) == dm.MONITOR and app.mode == "monitor" and not app.opened
+    assert dm.restore(app, pc.say) and app.history == ["openxr", "monitor", "openxr"] and not app.opened
+    assert dm.read_note() is None and set(app.tried) == ({"menu"} if label == "Display Mode" else {"profil", "menu"})
+
+
+def test_selecteur_sans_texte_deja_sur_l_ecran(pc):
+    app = IconApp("monitor")
+    assert dm.force_monitor(app, pc.say) == dm.MONITOR
+    assert app.history == ["monitor"] and not app.opened and dm.read_note() is None
+
+
+def test_coche_illisible_rien_n_est_change(pc):
+    """Le menu est trouvé mais ne dit pas quelle entrée est choisie : on ne saurait pas la rendre."""
+    app = IconApp("openxr", mark=None)
+    assert dm.force_monitor(app, pc.say) is None
+    assert app.history == ["openxr"] and not app.opened and dm.read_note() is None
 
 
 # ---------- arrêt brutal ----------
@@ -194,9 +281,13 @@ def test_gardien_attend_la_chaine_le_jeu_et_l_application(pc, monkeypatch):
 
 
 def test_gardien_renonce_sans_effacer_la_note(pc):
+    """Introuvable, le sélecteur est cherché de moins en moins souvent : des menus s'ouvrent peut-être sous ses yeux."""
     write_note("openxr", DEAD_PID)
-    dm._watch(make_app=lambda: FakeApp("monitor", known=False))
+    app, starts = IconApp("monitor", mark=None), []
+    app.read = lambda: starts.append(pc.now) or IconApp.read(app)
+    dm._watch(make_app=lambda: app)
     assert dm.read_note()["mode"] == "openxr" and pc.now < 2 * dm.GIVE_UP_S
+    assert sum(b - a >= dm.WATCH_S for a, b in zip(starts, starts[1:])) < 15
 
 
 def test_gardien_ne_defait_pas_une_chaine_qui_vient_de_commencer(pc, monkeypatch):
@@ -316,39 +407,61 @@ def test_jeu_jamais_venu(pc):
 
 
 # ---------- dans l'ouverture d'un replay ----------
-class ReplayPage(FakeApp):
+class ReplayPage(IconApp):
     """L'application, de l'accueil à la page Replays, dont la recherche trouve `a.rpy`. Launch lance le jeu avec le
-    mode affiché à cet instant."""
+    mode choisi à cet instant, après l'avoir redemandé si `prompt`."""
 
-    def __init__(self, pc, page="replays", search=True, starts=True, **k):
+    def __init__(self, pc, page="replays", search=True, starts=True, prompt=False, **k):
         super().__init__(**k)
-        self.pc, self.page, self.search, self.starts, self.row = pc, page, search, starts, 1
+        self.pc, self.page, self.search, self.starts, self.row, self.prompt = pc, page, search, starts, 1, prompt
+        self.asking, self.launches = False, []
 
     def _elements(self):
-        found = [*super()._elements(), ("Replays", "Hyperlink", "open")]
+        if self.asking:                                    # la fenêtre cache le reste de la page
+            return [El("\ue05a Launch Sim"), El("Sim Display Mode"), El("Select the display mode for simulation to use."),
+                    El(self.mode, "ComboBox"), El("Don't show me this again"), El("Back", "Button", "back"),
+                    El("Launch Sim", "Button"), El("Launch Sim", "Text", "confirm")]
+        found = [*super()._elements(), El("Replays", "Hyperlink", "open")]
         if self.page == "replays":
-            found += [("Search", "Edit", "search")] * self.search
-            found += [(("a.rpy" if self.row == 2 else f"autre{self.row}.rpy"), "DataItem", None), ("\ue01eLaunch", "Hyperlink", "launch")]
-            found += [("Next Page", "Button", "next")]
+            found += [El("Search", "Edit", "search")] * self.search
+            found += [El("a.rpy" if self.row == 2 else f"autre{self.row}.rpy", "DataItem"), El("\ue01eLaunch", "Hyperlink", "launch")]
+            found += [El("Next Page", "Button", "next")]
         return found
 
     def set_value(self, i, text):
-        assert self._elements()[i][2] == "search" and text == "a"
+        assert self._elements()[i].does == "search" and text == "a"
         self.row = 2
         return True
 
     def enabled(self, i):
         return True
 
-    def invoke(self, i):
-        action = self._elements()[i][2]
-        if action == "open":
-            self.page = "replays"
-        elif action == "next":
-            self.row += 1
-        elif self.starts:
-            assert self.row == 2 and action == "launch"
+    def activate(self, i):
+        if not self.asking:
+            return super().activate(i)
+        does = self._elements()[i].does
+        self.asking = does not in ("back", "confirm")
+        if does == "confirm":
+            self._launch()
+        return True
+
+    def _launch(self):
+        self.launches.append(self.mode)
+        if self.starts:
             self.pc.games[10] = (SIM, f"x -display_mode={self.mode}")
+
+    def invoke(self, i):
+        does = self._elements()[i].does
+        if does == "open":
+            self.page = "replays"
+        elif does == "next":
+            self.row += 1
+        else:
+            assert self.row == 2 and does == "launch"
+            if self.prompt:
+                self.asking = True
+            else:
+                self._launch()
         return True
 
 
@@ -373,13 +486,27 @@ def replay(pc, monkeypatch):
 def test_replay_ouvert_a_l_ecran_et_openxr_deja_rendu(pc, replay, page, search):
     app = ReplayPage(pc, page, search, mode="openxr")
     assert replay(app) == "connexion"
-    assert pc.games[10][1].endswith("=monitor") and app.mode == "openxr" and dm.read_note() is None
+    assert app.launches == ["monitor"] and app.mode == "openxr" and dm.read_note() is None
 
 
-def test_replay_au_selecteur_inconnu_referme_s_il_part_dans_le_casque(pc, replay):
+def test_replay_au_choix_illisible_referme_s_il_part_dans_le_casque(pc, replay):
     with pytest.raises(dm.NotOnMonitor):
-        replay(ReplayPage(pc, mode="openxr", known=False))
+        replay(ReplayPage(pc, mode="openxr", mark=None))
     assert pc.killed == [10]
+
+
+def test_mode_redemande_au_lancement_confirme(pc, replay):
+    """La fenêtre « Sim Display Mode » reprend Monitor : confirmée, une seule fois, sans toucher à ses autres boutons."""
+    app = ReplayPage(pc, mode="openxr", prompt=True)
+    assert replay(app) == "connexion"
+    assert app.launches == ["monitor"] and app.mode == "openxr" and not app.asking
+
+
+def test_mode_redemande_au_lancement_annule_s_il_propose_le_casque(pc, replay):
+    app = ReplayPage(pc, mode="openxr", mark=None, prompt=True)
+    with pytest.raises(dm.NotOnMonitor, match="rien n'est lancé"):
+        replay(app)
+    assert app.launches == [] and not app.asking and app.mode == "openxr"
 
 
 def test_replay_qui_ne_demarre_pas(pc, replay):

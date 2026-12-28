@@ -257,7 +257,7 @@ def open_replay(replay=None, say=print, ecran=None):
     if not press_launch(name, say=say, ecran=ecran, before_launch=a_l_ecran):
         return None
     say("Launch activé, chargement du simulateur…")
-    if not display_mode.check_launch(vu["mode"], deja, say=say, tick=lambda: ranger(ecran)):
+    if not display_mode.check_launch(vu["mode"], deja, vu["app"], say=say, tick=lambda: ranger(ecran)):
         say(f"Le simulateur n'a pas démarré (ce que l'application montre : {save_tree(vu['app'], 'arbre-lancement.json')}).")
         return None
     display_mode.try_restore(vu["app"], say=say)    # le jeu a reçu son mode : le choix de Quentin revient tout de suite

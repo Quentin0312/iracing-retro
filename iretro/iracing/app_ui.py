@@ -4,8 +4,8 @@ L'interface d'accessibilité de Windows (UI Automation) donne la liste des élé
 on en retrouve un par son nom, puis on l'active, sans souris ni clavier et sans prendre le premier
 plan. Technique reprise de stevencase243/iracing-benchmark (code réécrit ici).
 
-- `launch_replay` y ouvre un replay ; `display_mode` y règle où le jeu s'ouvre (écran ou casque VR).
-- `App` : `read()` puis `invoke`, `activate`, `set_value` sur l'index d'un élément lu.
+- `launch_replay` y ouvre un replay ; `mode_selector` y règle où le jeu s'ouvre (écran ou casque VR).
+- `App` : `read()` puis `invoke`, `activate`, `open`, `set_value` sur l'index d'un élément lu.
 - `save_tree` : tout ce que l'application montre, dans un fichier, pour comprendre une page jamais vue.
 """
 from __future__ import annotations
@@ -14,6 +14,7 @@ import json
 import os
 import re
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 from ..fermeture import UI_EXE
@@ -33,6 +34,8 @@ PATTERNS = {"Invoke": 10000, "Value": 10002, "ExpandCollapse": 10005, "Selection
 ACTIONS = (("Invoke", "Invoke"), ("ExpandCollapse", "Expand"), ("SelectionItem", "Select"), ("Toggle", "Toggle"),
            ("LegacyIAccessible", "DoDefaultAction"))
 SCOPE_CHILDREN, SCOPE_DESCENDANTS = 2, 4
+OPENED, NOT_A_POPUP = 1, 3               # ExpandCollapseState
+TICKED, PICKED_OR_TICKED = 1, 0x2 | 0x10  # ToggleState ; état d'un élément des anciennes applications
 
 
 # ---------- fonctions pures (testées sans Windows) ----------
@@ -115,26 +118,63 @@ class App:
         for i in range(n):
             try:
                 e = found.GetElement(i)
-                nodes.append((e.CurrentName or "", CONTROL_TYPES.get(e.CurrentControlType, str(e.CurrentControlType))))
+                name, ctype = e.CurrentName or "", CONTROL_TYPES.get(e.CurrentControlType, str(e.CurrentControlType))
+                if ctype == "ComboBox":             # une liste ne dit son choix que par sa valeur
+                    name = f"{name} {self._property(e, 'ValueValue')}".strip()
+                nodes.append((name, ctype))
                 self._els.append(e)
             except Exception:  # noqa: BLE001  (élément disparu entre-temps)
                 continue
         return nodes
 
     def describe(self) -> list[dict]:
-        """Tout ce que Windows sait de chaque élément affiché : nom, type, identifiants, place, façons de l'activer."""
-        found = []
-        for i, (name, ctype) in enumerate(self.read() or []):
+        """Tout ce que Windows sait de chaque élément affiché : nom, type, identifiants, place, état, façons de l'activer."""
+        nodes, found = self.read() or [], []
+        popups = self.popups()
+        for i, (name, ctype) in enumerate(nodes):
             try:
                 e = self._els[i]
-                r = e.CurrentBoundingRectangle
                 found.append({"name": name, "type": ctype, "id": e.CurrentAutomationId, "class": e.CurrentClassName,
-                              "help": e.CurrentHelpText, "rect": [r.left, r.top, r.right, r.bottom],
+                              "help": e.CurrentHelpText, "rect": self.where(i),
                               "hidden": bool(e.CurrentIsOffscreen), "enabled": bool(e.CurrentIsEnabled),
+                              "opened": popups.get(i), "picked": self.picked(i),
                               "patterns": [p for p, pattern_id in PATTERNS.items() if e.GetCurrentPattern(pattern_id)]})
             except Exception:  # noqa: BLE001  (élément disparu entre-temps)
                 found.append({"name": name, "type": ctype})
         return found
+
+    def _property(self, element, name: str):
+        """Une propriété UI Automation ; sa valeur par défaut si l'élément ne l'a pas."""
+        return element.GetCurrentPropertyValue(getattr(self._U, f"UIA_{name}PropertyId"))
+
+    def popups(self) -> dict[int, bool]:
+        """Les éléments de la dernière lecture qui ouvrent un menu ou une liste : {index: est-il ouvert ?}."""
+        found = {}
+        for i, e in enumerate(self._els):
+            try:
+                state = self._property(e, "ExpandCollapseExpandCollapseState")
+            except Exception:  # noqa: BLE001  (élément disparu entre-temps)
+                continue
+            if state != NOT_A_POPUP:
+                found[i] = state == OPENED
+        return found
+
+    def picked(self, i: int) -> bool:
+        """Entrée cochée ou choisie d'un menu ou d'une liste. Ne lève jamais."""
+        e = self._els[i]
+        try:
+            return bool(self._property(e, "SelectionItemIsSelected") or self._property(e, "ToggleToggleState") == TICKED
+                        or self._property(e, "LegacyIAccessibleState") & PICKED_OR_TICKED)
+        except Exception:  # noqa: BLE001  (élément disparu entre-temps)
+            return False
+
+    def where(self, i: int) -> list[int]:
+        """[gauche, haut, droite, bas] à l'écran ; des zéros s'il n'est pas affiché. Ne lève jamais."""
+        try:
+            r = self._els[i].CurrentBoundingRectangle
+            return [r.left, r.top, r.right, r.bottom]
+        except Exception:  # noqa: BLE001  (élément disparu entre-temps)
+            return [0, 0, 0, 0]
 
     def _pattern(self, i: int, name: str):
         pat = self._els[i].GetCurrentPattern(PATTERNS[name])
@@ -168,6 +208,26 @@ class App:
             except Exception:  # noqa: BLE001  (élément disparu ou refusé : la façon suivante, puis la lecture suivante)
                 continue
         return False
+
+    def open(self, i: int) -> Callable[[], None] | None:
+        """Ouvre le menu de l'élément `i`, sans rien y choisir. Renvoie de quoi le refermer ; None s'il ne s'ouvre pas.
+        Un élément absent de `popups` est cliqué, et ne se referme qu'en y choisissant. Ne lève jamais."""
+        try:
+            menu = self._pattern(i, "ExpandCollapse")
+            if menu:
+                menu.Expand()
+            elif not self.activate(i):
+                return None
+        except Exception:  # noqa: BLE001  (élément disparu, ou qui refuse)
+            return None
+
+        def close() -> None:
+            try:
+                if menu and menu.CurrentExpandCollapseState == OPENED:
+                    menu.Collapse()
+            except Exception:  # noqa: BLE001  (parti avec la page)
+                pass
+        return close
 
     def set_value(self, i: int, text: str) -> bool:
         pat = self._pattern(i, "Value")
