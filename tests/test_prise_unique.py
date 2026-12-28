@@ -18,7 +18,7 @@ from iretro import cameras
 from iretro import course_entiere as ce
 from iretro import events, highlights
 from iretro import trace as tr
-from iretro.formats import FULL_RACE, MOMENTS, passage, segment_at
+from iretro.formats import FULL_RACE, MOMENTS, passage, segment_at, video_sources, videos_covering
 from iretro.retro import reprise
 
 DONNEES = Path(__file__).resolve().parent / "donnees" / "oulton_park"
@@ -284,17 +284,16 @@ def test_extraction_decoupe_comme_le_montage(tmp_path):
 
 
 def test_passage_vu_dans_son_clip_seulement():
-    from iretro.perf.analyse import sources_video, videos_du_passage
     manifeste = {"videos": {"course_entiere": {"segments": [
         {"fichier": "ce.mp4", "video_debut_s": 3.0, "video_fin_s": 800.0}]}},
         "clips": [{"id": "c02", "fichier": "ce.mp4", "video_debut_s": 3.0, "debut_s": 200.0, "fin_s": 230.0},
                   {"id": "c01", "fichier": "c01.mp4", "video_debut_s": 38.4, "debut_s": 40.0, "fin_s": 60.0}]}
-    src = sources_video(manifeste)
-    assert [v["source"] for v in videos_du_passage(src, 100.0, 105.0)] == ["course_entiere"]
-    v = {x["id"]: x for x in videos_du_passage(src, 210.0, 215.0)}
+    src = video_sources(manifeste)
+    assert [v["source"] for v in videos_covering(src, 100.0, 105.0)] == ["course_entiere"]
+    v = {x["id"]: x for x in videos_covering(src, 210.0, 215.0)}
     assert v["c02"]["debut_video_s"] == 207.0 and v[None]["debut_video_s"] == 207.0
-    assert videos_du_passage(src, 50.0, 55.0)[1] == {"source": "clip", "id": "c01", "fichier": "c01.mp4",
-                                                     "debut_video_s": 11.6, "fin_video_s": 16.6}
+    assert videos_covering(src, 50.0, 55.0)[1] == {"source": "clip", "id": "c01", "fichier": "c01.mp4",
+                                                   "debut_video_s": 11.6, "fin_video_s": 16.6}
 
 
 def test_reprise(tmp_path):

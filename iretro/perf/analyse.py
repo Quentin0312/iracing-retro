@@ -107,14 +107,6 @@ def stats_par_virage(passages: dict[int, list[dict]], virages: list[dict]) -> li
     return out
 
 
-# ---------------------------------------------------------------- vidéos
-
-# Où voir un passage (vidéos de course.json) : outils communs à l'analyse, la semaine et la
-# télémétrie, rangés avec le format qu'ils lisent (iretro.formats.course). Anciens noms gardés.
-sources_video = video_sources
-videos_du_passage = videos_covering
-
-
 # ---------------------------------------------------------------- comparaison aux autres
 
 def point_threshold(peloton_median_s: float | None) -> float:
@@ -244,7 +236,7 @@ def enchainements(tous: dict[int, dict[int, list[dict]]], moi: int, autres: list
              "ecart_a_rythme_egal_s": None, "ecart_a_rythme_egal_pct": None, "rang": None,
              "meilleur_passage": None}
         if best:
-            e["meilleur_passage"] = {**best, "videos": videos_du_passage(sources, best["debut_s"], best["fin_s"])
+            e["meilleur_passage"] = {**best, "videos": videos_covering(sources, best["debut_s"], best["fin_s"])
                                      if best["debut_s"] is not None and best["fin_s"] is not None else []}
         if mien is not None and meds:
             pm = statistics.median(meds)
@@ -270,11 +262,6 @@ def enchainements(tous: dict[int, dict[int, list[dict]]], moi: int, autres: list
 
 # ---------------------------------------------------------------- document complet
 
-def version_outil() -> str | None:
-    """Le commit du code qui a fait le calcul (iretro.version, appli installée comprise)."""
-    return code_version()
-
-
 def analyser(course: Course, virages: list[dict], info_decoupage: dict) -> dict:
     moi = course.moi
     tous = {c: passages_voiture(course, v, virages) for c, v in course.voitures.items()}
@@ -299,11 +286,11 @@ def analyser(course: Course, virages: list[dict], info_decoupage: dict) -> dict:
     meilleur_tour = min(propres, default=None)
     theo = moi.tour_theorique_s
 
-    sources = sources_video(course.manifeste)
+    sources = video_sources(course.manifeste)
     passages = []
     for n in sorted(mes_passages):
         for p in mes_passages[n]:
-            videos = (videos_du_passage(sources, p["debut_s"], p["fin_s"])
+            videos = (videos_covering(sources, p["debut_s"], p["fin_s"])
                       if p["debut_s"] is not None and p["fin_s"] is not None else [])
             passages.append({"id": f"{p['virage']}-T{n}", **p, "videos": videos})
 
@@ -331,7 +318,7 @@ def analyser(course: Course, virages: list[dict], info_decoupage: dict) -> dict:
     return {
         "format": FORMAT, "version": VERSION, "course": course.id,
         "iracing": course.manifeste.get("iracing"),   # version du simulateur qui a produit les données
-        "calcul": {"le": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "outil": version_outil(),
+        "calcul": {"le": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "outil": code_version(),
                    "course_version": course.manifeste.get("version"), "carte": bool(carte)},
         "decoupage": {**info_decoupage, "nb_virages": len(virages), "longueur_m": course.longueur_m,
                       "virages": sortie_virages},

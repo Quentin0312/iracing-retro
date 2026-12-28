@@ -31,6 +31,7 @@ from pathlib import Path
 
 from ..formats import ANALYSE, COURSE, DECOUPAGE, DRIVING, video_sources, videos_covering
 from ..values import rounded
+from ..version import code_version
 from . import extraction, grip, pilotage, references, techniques
 from .comparaison import comparer as comparer_passages
 from .signals import Signals
@@ -126,7 +127,6 @@ def _voiture(s: Signals, telem: dict, racine: Path | None) -> dict:
 def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: dict,
              manifeste: dict | None = None, racine: Path | None = None) -> dict:
     """Le document pilotage.json à partir de la télémétrie, des tours et des virages."""
-    from ..perf.analyse import version_outil
     ch = telem["channels"]
     longueur = (telem.get("track") or {}).get("length_m") \
         or ((manifeste or {}).get("circuit") or {}).get("longueur_m")
@@ -166,7 +166,7 @@ def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: 
         e["usual"] = habitudes[e["corner"]]
     return {
         "format": DRIVING.name, "version": DRIVING.version, "race": telem.get("race"),
-        "computed": {"at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "tool": version_outil(),
+        "computed": {"at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "tool": code_version(),
                      "telemetry_version": telem.get("version")},
         "iracing": telem.get("iracing"),
         "telemetry": {"sources": [s["file"] for s in telem.get("sources", [])],
