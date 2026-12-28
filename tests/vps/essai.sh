@@ -123,16 +123,17 @@ verifie "tout se retire" bash -c "echo oui | iretro-web desinstaller"
 verifie "rien ne reste" bash -c '! find /etc /opt /usr/local /usr/share/keyrings /var/lib -path /var/lib/dpkg -prune -o \( -iname "*iretro*" -o -iname "*caddy*" \) -print | grep .'
 verifie "les ports sont libres" bash -c "[ -z \"\$(ss -Hltn 'sport = :80 or sport = :443 or sport = :8787')\" ]"
 
-etape "Un Caddy déjà en place, avec un autre site et un réglage à lui"
+etape "Un Caddy déjà en place, avec un autre site, un réglage à lui et la page de la première version du script"
 DEBIAN_FRONTEND=noninteractive apt-get install -y -qq caddy >/dev/null 2>&1
 mkdir /etc/systemd/system/caddy.service.d
 printf '[Service]\nEnvironment=AUTRE=autre.localhost\n' > /etc/systemd/system/caddy.service.d/autre.conf
 printf '{$AUTRE} {\n\trespond "mon autre site"\n}\n' > /etc/caddy/Caddyfile
+cp /etc/caddy/Caddyfile /root/Caddyfile
+printf 'retro.localhost { # iretro\n\treverse_proxy 127.0.0.1:8787 {\n\t\tflush_interval -1\n\t}\n}\n' >> /etc/caddy/Caddyfile
 systemctl daemon-reload
 systemctl restart caddy
-cp /etc/caddy/Caddyfile /root/Caddyfile
-installe "" retro.localhost
-verifie "la page répond" repond
+installe ""
+verifie "la page est reprise, avec son adresse" repond
 verifie "l'autre site aussi" [ "$(statut https://autre.localhost)$(cat /tmp/corps)" = "200mon autre site" ]
 verifie "un nom déjà pris est refusé" refuse iretro-web adresse autre.localhost
 verifie "et la page répond toujours" repond

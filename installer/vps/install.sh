@@ -15,7 +15,7 @@ NOTES=/etc/iretro               # l'adresse de la page, celle donnée au PC, et 
 CADDY=/etc/caddy
 
 fail() { echo "Arrêt : $*" >&2; exit 1; }
-packages() { DEBIAN_FRONTEND=noninteractive apt-get -qq -o DPkg::Lock::Timeout=600 "$@" >/dev/null; }
+packages() { DEBIAN_FRONTEND=noninteractive apt-get -qq -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confold "$@" >/dev/null; }
 
 # Un VPS neuf installe ses propres mises à jour au démarrage : on attend son tour. Un dépôt en panne n'arrête rien ici.
 refresh_packages() {
@@ -99,10 +99,20 @@ open_firewall() {
   done
 }
 
-# Celui de Debian et d'Ubuntu date de 2022 et ne reçoit plus toutes les corrections : le dépôt officiel d'abord.
+# La première version de ce script (12/2026) écrivait la page dans le Caddyfile même : elle est reprise, avec son adresse.
+adopt_first_version() {
+  local file=$CADDY/Caddyfile
+  grep -q ' { # iretro$' "$file" 2>/dev/null || return 0
+  sed -n 's/ { # iretro$//p' "$file" | tee "$NOTES/pc" > "$NOTES/adresse"
+  sed -i -e '/^# La page web privée de Rétro iRacing/d' -e '/ { # iretro$/,/^}$/d' "$file"
+  grep -q '[^[:space:]]' "$file" || touch "$NOTES/caddy"
+}
+
+# Celui de Debian et d'Ubuntu date de 2022 et ne reçoit plus toutes les corrections : le dépôt officiel d'abord, essayé de
+# nouveau à chaque mise à jour tant qu'il a manqué. Un Caddy qui était là avant la page reste comme il est.
 install_caddy() {
-  command -v caddy >/dev/null && return 0
   local key=/usr/share/keyrings/caddy-stable.asc list=/etc/apt/sources.list.d/caddy-stable.list site=https://dl.cloudsmith.io/public/caddy/stable
+  if command -v caddy >/dev/null && { [ ! -f "$NOTES/caddy" ] || [ -f "$list" ]; }; then return; fi
   touch "$NOTES/caddy"
   if curl -fsSL --max-time 30 "$site/gpg.key" -o "$key" 2>/dev/null; then
     chmod 0644 "$key"
@@ -264,6 +274,7 @@ main() {
     IRETRO_SUITE=oui exec bash "$CODE/installer/vps/install.sh" "$@"
   fi
   install -d "$NOTES"
+  adopt_first_version
   local domain
   domain=$(choose_domain "${1:-}")
   [ -f "$NOTES/adresse" ] || echo "$domain" > "$NOTES/adresse"      # retenue même si la suite est coupée

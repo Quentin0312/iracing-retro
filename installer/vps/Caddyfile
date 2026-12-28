@@ -1,5 +1,5 @@
 # La page web privée de Rétro iRacing. Posé par installer/vps/install.sh ; docs/acces-distance.md.
-DOMAINE {
+DOMAINE { # iretro
 	reverse_proxy 127.0.0.1:8787 {
 		# Les vidéos et les longues attentes du PC et de l'ESP32 passent sans être retenues.
 		flush_interval -1
