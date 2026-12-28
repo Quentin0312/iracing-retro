@@ -89,13 +89,13 @@ def trouver_outils(ffmpeg: str | None, encodeur: str, verbeux: bool) -> Outils:
     if not fp:
         raise SystemExit("ffprobe introuvable (il est livré avec ffmpeg).")
     if encodeur == "auto":
-        encodeur = "nvenc" if _nvenc_disponible(str(ff_path)) else "x264"
+        encodeur = "nvenc" if nvenc_available(str(ff_path), "h264_nvenc") else "x264"
     return Outils(str(ff_path), fp, encodeur, verbeux)
 
 
-def _nvenc_disponible(ffmpeg: str) -> bool:
-    """Vrai si un encodage NVENC fonctionne réellement (carte NVIDIA présente)."""
+def nvenc_available(ffmpeg: str, codec: str) -> bool:
+    """Vrai si un encodage NVENC (« h264_nvenc », « hevc_nvenc ») fonctionne réellement (carte NVIDIA présente)."""
     r = subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
-                        "color=black:s=256x256:d=0.2", "-c:v", "h264_nvenc", "-f", "null", "-"],
+                        "color=black:s=256x256:d=0.2", "-c:v", codec, "-f", "null", "-"],
                        capture_output=True, text=True)
     return r.returncode == 0
