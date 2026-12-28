@@ -70,9 +70,25 @@ def _voies(**change):
     return ch
 
 
+MIROIR = {"lf": "rf", "rf": "lf", "lr": "rr", "rr": "lr"}
+
+
+def _miroir(ch):
+    """Les mêmes tours sur un circuit vu dans un miroir : le virage à gauche devient un virage à droite."""
+    signes = ("steering_deg", "lat_accel_g", "yaw_rate_deg_s", "velocity_y_ms")
+    out = {k: [None if x is None else -x for x in v] if k in signes else v for k, v in ch.items()}
+    return {**out, **{f"{w}_speed_kmh": ch[f"{autre}_speed_kmh"] for w, autre in MIROIR.items() if f"{autre}_speed_kmh" in ch}}
+
+
 def _detecter(ch):
+    """Mes techniques, les mêmes à droite qu'à gauche : vérifié à chaque appel."""
     tours = [{"n": n + 1, "debut_s": n * TOUR_S, "fin_s": (n + 1) * TOUR_S} for n in range(TOURS)]
-    return techniques.detect(Signals(ch, AVANT), LONGUEUR, tours, VIRAGES)
+    trouvees, a_droite = (techniques.detect(Signals(x, AVANT), LONGUEUR, tours, VIRAGES) for x in (ch, _miroir(ch)))
+    for m in a_droite:
+        if "wheels" in m["measures"]:
+            m["measures"]["wheels"] = [w for w in MIROIR if MIROIR[w] in m["measures"]["wheels"]]
+    assert a_droite == trouvees
+    return trouvees
 
 
 def _tour(moments, n=4, track=None):
