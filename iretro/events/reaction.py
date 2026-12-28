@@ -140,7 +140,7 @@ def _outside(x: float, usual: list[float]) -> float:
 
 
 def telemetry_reaction(channels: dict | None, onset_s: float, until_s: float,
-                       usual_spans: list[tuple[float, float]], steer_deg: float, brake: float,
+                       usual_spans: list[tuple[float, float]], steer_deg: float, brake: float, min_laps: int,
                        min_bins: int = 3) -> dict:
     """Coup de volant ou freinage hors de mon habitude, par la télémétrie de ma voiture.
 
@@ -151,8 +151,11 @@ def telemetry_reaction(channels: dict | None, onset_s: float, until_s: float,
     dépasse `steer_deg` degrés ou `brake` (0 à 1) sur au moins `min_bins` positions (~30 m). Seuils
     vérifiés sur les deux premières courses avec .ibt (Oulton Park, 20/12/2026) : 2 à 3 % des passages
     normaux les dépassent, le seul vrai freinage d'évitement aussi. Aucun coup de volant d'évitement
-    dans ces courses : le seuil du volant reste à confirmer."""
-    if not channels or not channels.get("t") or not channels.get("lap_pct") or len(usual_spans) < 2:
+    dans ces courses : le seuil du volant reste à confirmer.
+
+    Rien à moins de `min_laps` autres tours : mon habitude y paraît trop étroite. Sur les 15 courses avec .ibt, 4 % des
+    passages normaux dépassent ces seuils face à 5 tours, 9 % face à 3, 19 % face à 2 (28/12/2026)."""
+    if not channels or not channels.get("t") or not channels.get("lap_pct") or len(usual_spans) < min_laps:
         return {}
     if not channels.get("steering_deg") and not channels.get("brake"):
         return {}
@@ -193,9 +196,9 @@ def measure(trace: Trace, car: int, onset_s: float, until_s: float, excluded: li
     if channels and d0 is not None and d1 is not None and d1 > d0:
         spans = [(trace.time_at_dist(car, a), trace.time_at_dist(car, b))
                  for a, b in other_laps(trace, car, d0, d1, excluded, end_s, track)]
-        # un geste ne se ramène pas d'une piste à l'autre, comme un temps : sans deux tours sur la même, la télémétrie se tait
+        # un geste ne se ramène pas d'une piste à l'autre, comme un temps : seuls comptent les tours sur la même
         spans = [(a, b) for a, b in spans if a is not None and b is not None and (track is None or track.alike(onset_s, a))]
-        tel = telemetry_reaction(channels, onset_s, until_s, spans, s.reaction_steer_deg, s.reaction_brake)
+        tel = telemetry_reaction(channels, onset_s, until_s, spans, s.reaction_steer_deg, s.reaction_brake, s.reaction_telemetry_laps)
         if tel:
             measured = True
             sources.append("telemetry")

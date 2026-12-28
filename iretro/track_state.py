@@ -16,11 +16,11 @@ import bisect
 import statistics
 from collections.abc import Callable, Iterable
 
-TRACK_CHANGE = 0.04   # la piste change : le rythme du peloton bouge de plus de 4 % entre deux moments de la course
-WINDOW_S = 45.0       # rythme d'un moment : ce que le peloton roule de 45 s avant à 45 s après, un tour environ
+TRACK_CHANGE = 0.04    # la piste change : le rythme du peloton bouge de plus de 4 % entre deux moments de la course
 STEP_S = 5.0
-MIN_CARS = 3          # au-dessous, une voiture lente passerait pour une piste qui change
-TROUBLE = 1.5         # un bout de tour qui prend moitié plus de temps : un accident ou un arrêt au stand, pas l'état de la piste
+MIN_CARS = 3           # au-dessous, une voiture lente passerait pour une piste qui change
+WITNESS_SHARE = 0.75   # une voiture qui n'a pas roulé les trois quarts de la course peut n'avoir connu que le mouillé : elle n'en dit rien
+RUNNING_SHARE = 0.6    # à un moment donné, une voiture compte si elle y couvre au moins 60 % d'un tour : ni accident, ni stand
 
 Mark = tuple[float, int, int, float]   # (instant, voiture, endroit du tour, secondes mises à cet endroit)
 
@@ -33,14 +33,14 @@ class TrackState:
 
     def __init__(self, marks: Iterable[Mark], track_change: float = TRACK_CHANGE):
         self.track_change = track_change
-        by_place: dict[tuple[int, int], list[tuple[float, float]]] = {}
+        cars: dict[int, dict[int, list[tuple[float, float]]]] = {}
         for time_s, car, place, seconds in marks:
-            by_place.setdefault((car, place), []).append((time_s, seconds))
-        self.t, self.pace = _field_pace(by_place, statistics.median)
+            cars.setdefault(car, {}).setdefault(place, []).append((time_s, seconds))
+        cars = _witnesses(cars)
+        self.t, self.pace = _field_pace(cars, statistics.median)
         self.changed = bool(self.pace) and max(self.pace) / min(self.pace) - 1 > track_change
         if self.changed:   # la pluie tombée à mi-course, le temps médian est celui du sec ici, du mouillé là : le meilleur, non
-            self.t, self.pace = _field_pace(by_place, min)
-            self.changed = bool(self.pace)   # rien à lire autour des meilleurs temps : un accident ou un drapeau, pas la pluie
+            self.t, self.pace = _field_pace(cars, min)
 
     def _at(self, time_s: float) -> float:
         """Le rythme du peloton à cet instant ; inconnu, celui de l'instant connu le plus proche."""
@@ -57,24 +57,38 @@ class TrackState:
         return abs(self.scale(time_s, other_s) - 1) <= self.track_change
 
 
-def _field_pace(by_place: dict[tuple[int, int], list[tuple[float, float]]],
+def _witnesses(cars: dict[int, dict[int, list[tuple[float, float]]]]) -> dict[int, dict[int, list[tuple[float, float]]]]:
+    """Les voitures qui ont roulé presque toute la course."""
+    seen = {car: [time_s for times in places.values() for time_s, _ in times] for car, places in cars.items()}
+    if not seen:
+        return {}
+    whole = max(map(max, seen.values())) - min(map(min, seen.values()))
+    return {car: cars[car] for car, at in seen.items() if max(at) - min(at) >= WITNESS_SHARE * whole}
+
+
+def _field_pace(cars: dict[int, dict[int, list[tuple[float, float]]]],
                 usual: Callable[[Iterable[float]], float]) -> tuple[list[float], list[float]]:
-    """Toutes les STEP_S secondes, le temps que met le peloton rapporté à l'habitude (`usual`) de chaque voiture à chaque
-    endroit : 1,10 quand les voitures mettent 10 % de plus."""
-    paces = []
-    for (car, _), times in by_place.items():
-        if len(times) >= 2:
+    """Toutes les STEP_S secondes, d'un demi-tour avant à un demi-tour après : le temps que met le peloton, rapporté à
+    l'habitude (`usual`) de chaque voiture à chaque endroit ; 1,10 quand les voitures mettent 10 % de plus."""
+    paces, laps = [], []
+    for car, places in cars.items():
+        for times in places.values():
             ref = usual(seconds for _, seconds in times)
-            paces += [(time_s, car, seconds / ref) for time_s, seconds in times if seconds < TROUBLE * ref]
+            paces += [(time_s, car, seconds / ref) for time_s, seconds in times]
+        laps.append(sum(statistics.median(seconds for _, seconds in times) for times in places.values()))
+    if len(cars) < MIN_CARS:
+        return [], []
     paces.sort()
     when = [p[0] for p in paces]
+    half_lap_s, enough = statistics.median(laps) / 2, RUNNING_SHARE * max(map(len, cars.values()))
     instants, field = [], []
-    for i in range(int((when[-1] - when[0]) / STEP_S) + 1 if when else 0):
+    for i in range(int((when[-1] - when[0]) / STEP_S) + 1):
         t = when[0] + i * STEP_S
         by_car: dict[int, list[float]] = {}
-        for _, car, pace in paces[bisect.bisect_left(when, t - WINDOW_S):bisect.bisect_right(when, t + WINDOW_S)]:
+        for _, car, pace in paces[bisect.bisect_left(when, t - half_lap_s):bisect.bisect_right(when, t + half_lap_s)]:
             by_car.setdefault(car, []).append(pace)
-        if len(by_car) >= MIN_CARS:
+        running = [statistics.median(xs) for xs in by_car.values() if len(xs) >= enough]
+        if len(running) >= MIN_CARS:
             instants.append(t)
-            field.append(statistics.median(statistics.median(xs) for xs in by_car.values()))
+            field.append(statistics.median(running))
     return instants, field

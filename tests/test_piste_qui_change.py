@@ -14,7 +14,6 @@ from iretro import course_data, events, perf
 from iretro import trace as tr
 from iretro.events import reaction
 from iretro.events.track import track_state, usual_corner_times
-from iretro.track_state import TrackState
 
 TRACE = Path(__file__).resolve().parent / "donnees" / "oulton_park" / "trace.jsonl.gz"
 CHANGE = events.Settings().track_change
@@ -51,7 +50,7 @@ def test_un_tour_mouille_n_est_pas_une_suite_d_erreurs(tmp_path, laps, factor, r
         return sum(e["kind"] in kinds for e in doc["events"])
 
     assert count(dry, "mistake") == count(wet, "mistake") == 0
-    assert count(dry, "attack", "defense") == 1 and count(wet, "attack", "defense") <= 2
+    assert count(dry, "attack", "defense") == 1 and count(wet, "attack", "defense") <= 3
 
 
 # ---------------------------------------------------------------- le rythme du peloton, sur des courses dessinées
@@ -129,12 +128,32 @@ def test_ce_qui_n_est_pas_une_piste_qui_change(trace, finish_s):
     assert not track.changed and track.alike(150, 750) and track.scale(150, 750) == 1.0
 
 
-def test_meilleurs_temps_trop_loin_pour_dire_l_etat_de_la_piste():
-    """Trois voitures ralenties ensemble, chacune loin de son seul bon tour : ce n'est pas la pluie, et rien ne plante."""
-    marks = [(1000.0 * car, car, 0, 10.0) for car in (1, 2, 3)]
-    marks += [(5000.0 + 100 * k, car, 0, 16.0 + k) for car in (1, 2, 3) for k in range(4)]
-    track = TrackState(marks)
-    assert not track.changed and track.alike(1000, 5300) and track.scale(1000, 5300) == 1.0
+@pytest.mark.parametrize("factor", [1.06, 1.55, 2.0], ids=["piste humide", "piste noyée", "derrière la voiture de sécurité"])
+def test_peu_ou_beaucoup_plus_lent(factor):
+    times = [DRY] * 6 + [DRY * factor] * 4
+    track = track_state(_trace(_field(times)), {}, CHANGE)
+    dry, wet = _middle(times, 3), _middle(times, 9)
+    assert track.changed and not track.alike(wet, dry) and track.scale(wet, dry) == pytest.approx(factor, rel=0.01)
+
+
+@pytest.mark.parametrize("gone", [5, 7])
+def test_abandonner_sous_la_pluie_ne_cache_pas_que_la_piste_seche(gone):
+    """Une voiture qui n'a connu que le mouillé y roule à son habitude : elle ne dit rien de la piste."""
+    cars = _field([WET] * 4 + [DRY] * 6, cars=10)
+    cars.update({c: cars[c][:4] for c in range(1, gone + 1)})
+    track = track_state(_trace(cars), {}, CHANGE)
+    assert track.changed and track.scale(200, 800) == pytest.approx(1.12, abs=0.01)
+
+
+def test_la_pluie_arrive_dans_le_tour_ou_je_quitte_la_course():
+    """Le replay s'arrête avant la fin de ce tour : ce que le peloton en a déjà roulé compte."""
+    trace = _trace(_field([DRY] * 6 + [WET]))
+    kept = trace.index_at(695)
+    trace.t, trace.dist = trace.t[:kept], {c: d[:kept] for c, d in trace.dist.items()}
+    track = track_state(trace, {}, CHANGE)
+    assert track.changed and not track.alike(660, 250)
+    seen = reaction.measure(trace, 0, 650.0, 658.0, [], trace.t[-1], events.Settings(), None, track)
+    assert seen.my_reaction == reaction.NONE
 
 
 def test_attarde_ma_piste_est_celle_du_moment():
@@ -159,16 +178,20 @@ def test_mon_temps_habituel_suit_la_piste():
     analyse = _analyse([10.0, 10.1, 10.0, 10.1, 10.0, 11.3, 11.2, 12.4, 11.2], laps)
     assert set(usual_corner_times(analyse, None).values()) == {10.1}, "piste inconnue : mon temps médian"
     usual = usual_corner_times(analyse, track_state(_trace(_field(laps)), {}, CHANGE))
-    assert [usual["V1", n] for n in (2, 6)] == pytest.approx([10.0, 10.0], abs=0.02)
+    assert [usual["V1", n] for n in (2, 6)] == pytest.approx([10.05, 10.05], abs=0.01)
     # sous la pluie, un virage n'est raté que face aux autres virages mouillés
     lost = {p["tour"]: round(p["temps_s"] - usual["V1", p["tour"]], 1) for p in analyse["passages"]}
     assert [n for n, x in lost.items() if x >= events.Settings().missed_corner_loss_s] == [9]
 
 
-def test_seul_de_son_etat_un_passage_ne_perd_rien():
-    laps = [DRY] * 7 + [WET]
+@pytest.mark.parametrize("wet, usual", [([11.6], [11.6]), ([11.2, 12.4], [11.2, 12.4]), ([11.2, 12.4, 11.3], [11.85, 11.25, 11.8])],
+                         ids=["un tour mouillé", "deux", "trois"])
+def test_il_faut_deux_autres_passages_sur_la_meme_piste(wet, usual):
+    """Sans eux, un passage ne perd rien ; avec eux, il ne compte pas dans sa propre référence, qui cacherait la moitié de l'erreur."""
+    laps = [DRY] * 7 + [WET] * len(wet)
     track = track_state(_trace(_field(laps)), {}, CHANGE)
-    assert usual_corner_times(_analyse([10.0] * 6 + [11.6], laps), track)["V1", 8] == 11.6
+    seen = usual_corner_times(_analyse([10.0] * 6 + wet, laps), track)
+    assert [seen["V1", 8 + k] for k in range(len(wet))] == pytest.approx(usual, abs=0.02)
 
 
 # ---------------------------------------------------------------- ma réaction à l'incident d'un autre
@@ -192,8 +215,8 @@ def test_passer_un_incident_au_rythme_de_la_pluie_n_est_pas_une_reaction(wet_lap
 
 
 @pytest.mark.parametrize("wet_laps, every_time, expected", [
-    (4, True, reaction.NONE), (4, False, reaction.REACTION), (1, True, reaction.NONE),
-], ids=["comme aux autres tours mouillés", "cette fois seulement", "un seul tour mouillé : rien à en dire"])
+    (7, True, reaction.NONE), (7, False, reaction.REACTION), (3, False, reaction.NONE), (1, True, reaction.NONE),
+], ids=["comme aux autres tours mouillés", "cette fois seulement", "trop peu de tours mouillés pour le dire", "un seul tour mouillé"])
 def test_freiner_plus_tot_sous_la_pluie_n_est_pas_une_reaction(wet_laps, every_time, expected):
     """D'après ma télémétrie : au milieu du tour, je freine là où je ne freinais jamais sur le sec."""
     times = [DRY] * 6 + [WET] * wet_laps

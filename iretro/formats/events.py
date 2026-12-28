@@ -36,7 +36,8 @@ l'habitude), et un contact qu'iRacing compte en deux fois (`settings.loss_points
 1.17 = une voiture qui a moins de trois tours est jugée face à celles de sa classe (accident des premiers tours), et ma
 vitesse autour d'un arrêt au stand n'est plus une faute ni une réaction ; rien à compléter dans un fichier 1.16.
 1.18 = quand la piste change en cours de course (pluie, piste qui sèche), mes virages ne se comparent qu'aux passages faits sur une
-piste dans le même état (`settings.track_change`) ; rien à compléter dans un fichier 1.17.
+piste dans le même état (`settings.track_change`), et la télémétrie ne juge ma réaction que face à au moins 5 autres tours
+(`settings.reaction_telemetry_laps`) ; rien à compléter dans un fichier 1.17.
 """
 from __future__ import annotations
 

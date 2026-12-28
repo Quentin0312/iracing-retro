@@ -21,10 +21,11 @@ def track_state(trace: Trace, finish_s: dict[int, float], track_change: float) -
 
 
 def _sectors(trace: Trace, car: int, finish_s: dict[int, float]) -> Iterator[Mark]:
-    """Le temps d'une voiture dans chaque dixième de tour, du deuxième tour à son arrivée."""
-    last = int(max((x for x in trace.dist[car] if x is not None), default=0.0))
+    """Le temps d'une voiture dans chaque dixième de tour, du deuxième tour à son arrivée (au dernier dixième bouclé, si la
+    course s'arrête avant)."""
+    last = max((x for x in trace.dist[car] if x is not None), default=0.0)
     end = finish_s.get(car, trace.t[-1]) + 1.0
-    at = [trace.time_at_dist(car, 1 + i / SECTORS) for i in range((last - 1) * SECTORS + 1)]
+    at = [trace.time_at_dist(car, 1 + i / SECTORS) for i in range(int((last - 1) * SECTORS) + 1)]
     for i, (a, b) in enumerate(zip(at, at[1:])):
         if a is not None and b is not None and a < b <= end:
             yield (a + b) / 2, car, i % SECTORS, b - a
@@ -32,8 +33,8 @@ def _sectors(trace: Trace, car: int, finish_s: dict[int, float]) -> Iterator[Mar
 
 def usual_corner_times(analyse: dict, track: TrackState | None) -> dict[tuple[str, int], float]:
     """Mon temps habituel dans chaque virage, à chacun de mes passages propres : {(virage, tour): secondes}. Mon temps médian
-    de la course ; quand la piste change, celui de mes passages sur une piste dans le même état. Seul de son état, un
-    passage n'a que lui-même pour référence : il ne perd rien, plutôt qu'un temps inventé."""
+    de la course ; quand la piste change, celui de mes autres passages sur une piste dans le même état. Sans deux autres, un
+    passage ne perd rien : ramener ceux d'une autre piste inventerait deux fois plus de virages ratés."""
     median = {v["virage"]: v.get("median_s") for v in analyse.get("virages") or []}
     clean: dict[str, list[dict]] = {}
     for p in analyse.get("passages") or []:
@@ -42,8 +43,10 @@ def usual_corner_times(analyse: dict, track: TrackState | None) -> dict[tuple[st
     out = {}
     for corner, passes in clean.items():
         for p in passes:
-            here = p["debut_s"]
-            out[corner, p["tour"]] = median[corner] if track is None or not track.changed else rounded(
-                statistics.median(q["temps_s"] * track.scale(here, q["debut_s"]) for q in passes
-                                  if track.alike(here, q["debut_s"])))
+            out[corner, p["tour"]] = median[corner]
+            if track is not None and track.changed:
+                here = p["debut_s"]
+                same = [q["temps_s"] * track.scale(here, q["debut_s"]) for q in passes
+                        if q is not p and track.alike(here, q["debut_s"])]
+                out[corner, p["tour"]] = rounded(statistics.median(same)) if len(same) >= 2 else p["temps_s"]
     return out

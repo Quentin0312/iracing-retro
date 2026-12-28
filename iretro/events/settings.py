@@ -46,7 +46,8 @@ class Settings:
     reaction_cost_s: float = 0.2     # réaction si j'y perds au moins 0,2 s face à mes autres tours…
     reaction_speed_drop: float = 0.1  # … ou si ma vitesse mini y tombe 10 points sous mon habitude
     reaction_steer_deg: float = 15.0  # télémétrie : coup de volant de plus de 15° hors de mon habitude…
-    reaction_brake: float = 0.3      # … ou 30 % de frein en plus de mon habitude
+    reaction_brake: float = 0.3      # … ou 30 % de frein en plus de mon habitude…
+    reaction_telemetry_laps: int = 5  # … prise dans au moins 5 autres tours
     recovery_max_s: float = 10.0     # retour à un rythme normal (fin d'un incident) cherché au plus 10 s après
     pace_s: float = 1.0              # rythme pris ou retrouvé : au moins onset_ratio de la vitesse habituelle pendant 1 s
     pace_max_s: float = 20.0         # au départ : fautes cherchées dès le rythme pris, au plus tard 20 s après le départ

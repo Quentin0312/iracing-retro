@@ -356,7 +356,7 @@ def test_telemetrie_un_freinage_decale_de_quelques_metres_n_est_pas_une_reaction
     channels = {"t": sum((x[0] for x in laps), []), "lap_pct": sum((x[1] for x in laps), []),
                 "brake": sum((x[2] for x in laps), []), "steering_deg": [0.0] * 1600}
     usual = [(100.0, 120.0), (200.0, 220.0), (300.0, 320.0)]
-    r = reaction.telemetry_reaction(channels, 400.0, 420.0, usual, steer_deg=15.0, brake=0.3)
+    r = reaction.telemetry_reaction(channels, 400.0, 420.0, usual, steer_deg=15.0, brake=0.3, min_laps=3)
     assert r["reacted"] is False
 
 
