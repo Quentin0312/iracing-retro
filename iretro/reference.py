@@ -267,14 +267,15 @@ def build(course: dict, analyse: dict, data: Course | None = None) -> dict:
     timed = {v["car_idx"]: v for v in analyse["voitures"]}
     cut = analyse["decoupage"]["virages"]
     periods = analyse.get("periodes_comparees")
-    # nos meilleurs tours aussi, sauf si je n'en ai aucun de propre sur cette piste-là
+    # nos meilleurs tours aussi ; sans tour propre de ma part sur cette piste-là, ceux d'une autre choisissent encore un pilote,
+    # mais mes passages ne se comparent pas à ceux de mon meilleur tour
     lap_periods = periods if best_clean_lap(cars[me], periods) else None
     my_best = best_clean_lap(cars[me], lap_periods)
     chosen = choose_reference(course["voitures"], me, {c: coverage(v, len(cut)) for c, v in timed.items()}, lap_periods)
     if chosen:
         kind, ref, ref_best, gap = DRIVER, chosen["car_idx"], chosen["best_lap"], chosen["gap_s"]
     else:
-        kind, ref, ref_best, gap = (MY_BEST_LAP, me, my_best, 0.0) if my_best else (None, None, None, None)
+        kind, ref, ref_best, gap = (MY_BEST_LAP, me, my_best, 0.0) if my_best and lap_periods is periods else (None, None, None, None)
     if data:
         data = replace(data, t=frame_clock(data.t))
     my_driver = Driver(data, me, cut, periods) if data else None

@@ -162,7 +162,7 @@ def comparaison_semaine(virages: list[dict], ecarts: dict[str, list[tuple[str, d
     }
 
 
-def enchainements_semaine(courses: list[CourseSemaine], ok: set[str], carte: list[dict]) -> dict:
+def enchainements_semaine(courses: list[CourseSemaine], ok: set[str]) -> dict:
     """Mes enchaînements de virages consécutifs sur la semaine (calculés course par course par iretro.perf).
 
     Pour chaque suite : mon meilleur passage continu de la semaine (et où le
@@ -171,10 +171,13 @@ def enchainements_semaine(courses: list[CourseSemaine], ok: set[str], carte: lis
     pilotes de ma classe à rythme égal. Le meilleur enchaînement est celui où
     cet écart, en %, est le plus favorable ; sans comparaison possible, celui
     que j'enchaîne le mieux."""
-    meilleurs_virages = {v["id"]: v["meilleur_s"] for v in carte}
+    bests: dict[str, list[float]] = {}   # mon meilleur passage de chaque course, pris sur les mêmes tours que ses enchaînements
     par: dict[str, list[tuple[str, dict]]] = {}
     for c in courses:
         if c.id in ok:
+            for s in c.analyse.get("virages") or []:
+                if s.get("meilleur_s") is not None:
+                    bests.setdefault(s["virage"], []).append(s["meilleur_s"])
             for e in (c.analyse.get("enchainements") or {}).get("liste") or []:
                 par.setdefault(e["id"], []).append((c.id, e))
     liste = []
@@ -182,8 +185,7 @@ def enchainements_semaine(courses: list[CourseSemaine], ok: set[str], carte: lis
         virs = es[-1][1]["virages"]
         avec = [(cid, e) for cid, e in es if e.get("meilleur_s") is not None]
         best = min(avec, key=lambda x: x[1]["meilleur_s"], default=None)
-        somme = [meilleurs_virages.get(v) for v in virs]
-        somme = rounded(sum(somme)) if None not in somme else None
+        somme = rounded(sum(min(bests[v]) for v in virs)) if all(v in bests for v in virs) else None
         liste.append({
             "id": eid, "virages": virs, "courses": len(avec),
             "passages_propres": sum(e.get("passages_propres") or 0 for _, e in es),

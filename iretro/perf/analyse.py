@@ -95,7 +95,8 @@ def periodes_comparees(course: Course, tous: dict[int, dict[int, list[dict]]]) -
         return (p["debut_s"] + p["fin_s"]) / 2
 
     track = TrackState((milieu(p), c, k, p["temps_s"]) for c, tours in tous.items() if c != course.joueur
-                       for n, ps in tours.items() if n > 1 for k, p in enumerate(ps) if p["temps_s"] is not None)
+                       for n, ps in tours.items() if n > 1 for k, p in enumerate(ps)
+                       if p["temps_s"] is not None and not p["stand"])
     miens = [milieu(p) for ps in tous[course.joueur].values() for p in ps if p["propre"]]
     periodes = track.main_periods(miens, course.t[0], course.t[-1])
     return periodes and [{"debut_s": rounded(a), "fin_s": rounded(b)} for a, b in periodes]

@@ -8,6 +8,7 @@ import gzip
 import json
 import random
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -16,6 +17,9 @@ from iretro import trace as tr
 from iretro.events import reaction
 from iretro.events.track import track_state, usual_corner_times
 from iretro.perf import synthetique
+from iretro.perf.analyse import periodes_comparees
+from iretro.semaine.donnees import CourseSemaine
+from iretro.semaine.virages import enchainements_semaine
 from iretro.track_state import TrackState
 
 TRACE = Path(__file__).resolve().parent / "donnees" / "oulton_park" / "trace.jsonl.gz"
@@ -193,6 +197,20 @@ def test_les_bords_d_une_periode(pace, expected):
     assert track.main_periods(track.t, 0.0, track.t[-1]) == expected
 
 
+def test_des_arrets_au_stand_ne_sont_pas_une_averse():
+    """Un circuit coupé en deux virages, et presque tout le monde s'arrête au même tour."""
+    def laps(car):
+        t, out = 0.0, {n: [] for n in range(1, 9)}
+        for n, passes in out.items():
+            for stop in (False, car > 1 and n == 4):
+                seconds = 90.0 if stop else 50.0
+                passes.append({"debut_s": t, "fin_s": t + seconds, "temps_s": seconds, "propre": n > 1 and not stop, "stand": stop})
+                t += seconds
+        return out
+
+    assert periodes_comparees(SimpleNamespace(joueur=0, t=[0.0, 900.0]), {car: laps(car) for car in range(5)}) is None
+
+
 # ---------------------------------------------------------------- moi face aux autres, virage par virage
 
 def _compared(root: Path, dry_laps: int | None = None) -> tuple[dict, dict]:
@@ -228,6 +246,9 @@ def test_la_pluie_ne_change_pas_mon_ecart_aux_autres(tmp_path, monkeypatch, dry_
         assert b["rang"] == a["rang"]
     for a, b in zip(dry["enchainements"]["liste"], wet["enchainements"]["liste"]):
         assert b["ecart_a_rythme_egal_s"] == pytest.approx(factor * a["ecart_a_rythme_egal_s"], abs=0.03), a["id"]
+    week = [enchainements_semaine([CourseSemaine("c", None, {}, x, None)], {"c"})["liste"] for x in (dry, wet)]
+    for a, b in zip(*week):
+        assert b["perte_enchainement_s"] == pytest.approx(factor * a["perte_enchainement_s"], abs=0.03), a["id"]
     # face au pilote plus rapide, nos vitesses et nos freinages viennent des mêmes tours que nos temps
     assert dry_duel["reference"]["car_idx"] == wet_duel["reference"]["car_idx"]
     for a, b in zip(dry_duel["corners"], wet_duel["corners"]):
@@ -242,21 +263,27 @@ def test_la_pluie_ne_change_pas_mon_ecart_aux_autres(tmp_path, monkeypatch, dry_
 
 
 def test_mon_meilleur_tour_est_celui_de_la_piste_comparee(tmp_path):
-    """Un seul tour propre au sec, puis la pluie : le duel compare nos tours mouillés. Sans tour propre sous la pluie, il
-    prend celui que j'ai."""
+    """Un seul tour propre au sec, puis la pluie : le duel compare nos tours mouillés. Sans tour propre sous la pluie, celui
+    que j'ai choisit encore un pilote plus rapide, mais mes virages mouillés ne se comparent pas aux siens."""
     wet, duel = _compared(tmp_path, 2)
     assert duel["me"]["best_lap"]["n"] > 2 and duel["reference"]["best_lap"]["n"] > 2
     course = json.loads((tmp_path / "courses" / "pluie_2" / "course.json").read_text(encoding="utf-8"))
     for lap in course["voitures"][synthetique.JOUEUR]["tours"]:
         lap["propre"] = lap["n"] == 2
-    assert reference.build(course, wet)["me"]["best_lap"]["n"] == 2
+    duel = reference.build(course, wet)
+    assert duel["me"]["best_lap"]["n"] == 2 and duel["reference"]["kind"] == reference.DRIVER
+    for car in course["voitures"]:
+        car["tours"] = [lap for lap in car["tours"] if car["car_idx"] == synthetique.JOUEUR]
+    alone = reference.build(course, wet)
+    assert alone["reference"] is None and all(c["loss_s"] is None for c in alone["corners"])
 
 
 # ---------------------------------------------------------------- mes temps habituels
 
 def _analyse(corner: list[float], laps: list[float]) -> dict:
-    """Un virage au milieu du tour ; `corner` : mon temps à chaque tour, à partir du deuxième."""
-    return {"virages": [{"virage": "V1", "median_s": sorted(corner)[len(corner) // 2]}],
+    """Un virage au milieu du tour ; `corner` : mon temps à chaque tour, à partir du deuxième. Le temps médian d'analyse.json
+    ne vient que de mes tours secs."""
+    return {"virages": [{"virage": "V1", "median_s": 10.0}],
             "passages": [{"virage": "V1", "tour": n, "propre": True, "temps_s": x, "debut_s": _middle(laps, n)}
                          for n, x in enumerate(corner, 2)]}
 

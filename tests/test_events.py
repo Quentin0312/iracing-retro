@@ -837,7 +837,7 @@ def test_bataille_reunie_filmee_comme_ses_morceaux():
 
 
 def _missed(passages, found=(), stops=(), other=None):
-    """Mes virages ratés (médiane 21,4 s) ; `passages` : (début, temps perdu) ; `other` : l'avance de l'autre voiture,
+    """Mes virages ratés (d'habitude 21,4 s) ; `passages` : (début, temps perdu) ; `other` : l'avance de l'autre voiture,
     en tours (tour de 100 s)."""
     from types import SimpleNamespace
     from iretro.events.faults import detect_missed_corners
@@ -846,9 +846,8 @@ def _missed(passages, found=(), stops=(), other=None):
     trace = tr.Trace(t=t, player=0, cars=[0, 1], state=[], surface={}, pit={}, dist=dist)
     trace.on_track = lambda c, k: True
     race = SimpleNamespace(standing=SimpleNamespace(position=lambda *_: 3), ref_lap_s=100.0, track=None)
-    analyse = {"virages": [{"virage": "V5", "median_s": 21.4}],
-               "passages": [{"virage": "V5", "tour": 2, "propre": True, "debut_s": a, "fin_s": a + 21.4 + cost,
-                             "temps_s": 21.4 + cost} for a, cost in passages]}
+    analyse = {"passages": [{"virage": "V5", "tour": 2, "propre": True, "debut_s": a, "fin_s": a + 21.4 + cost,
+                             "temps_s": 21.4 + cost} for a, cost in [*passages, *[(x, 0.0) for x in (0, 10, 260, 270)]]]}
     return [e.start_s for e in detect_missed_corners(trace, race, events.Settings(), list(found), analyse, list(stops))]
 
 
@@ -858,8 +857,8 @@ def test_freiner_pour_mon_arret_n_est_pas_une_defense():
     from iretro.events.battles import detect_contested
     t = [k / 4 for k in range(1200)]
     race = SimpleNamespace(standing=SimpleNamespace(position=lambda *_: 3), track=None)
-    analyse = {"virages": [{"virage": "V5", "median_s": 9.7}], "passages": [
-        {"virage": "V5", "tour": 2, "propre": True, "debut_s": 100, "fin_s": 110, "temps_s": 10.0}]}
+    analyse = {"passages": [{"virage": "V5", "tour": 2, "propre": True, "debut_s": a, "fin_s": a + x, "temps_s": x}
+                            for a, x in ((100, 10.0), (200, 9.7), (250, 9.7))]}
     gaps = SimpleNamespace(closest_cars=lambda a, b: ((None, None), (0.3, 1)))
     for entry, kinds in ((114, []), (116, ["defense"])):
         trace = tr.Trace(t=t, player=0, cars=[0, 1], state=[], surface={}, dist={}, pit={0: [entry <= x <= 140 for x in t]})
