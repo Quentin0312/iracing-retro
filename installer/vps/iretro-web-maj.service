@@ -1,0 +1,13 @@
+# Chaque nuit, les corrections de la page web. Posé par installer/vps/install.sh ; docs/acces-distance.md.
+[Unit]
+Description=Mise à jour de la page web privée de Rétro iRacing
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/iretro-web maj-auto
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes

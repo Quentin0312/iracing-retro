@@ -1,0 +1,48 @@
+# La page web privée. Posé par installer/vps/install.sh ; docs/acces-distance.md.
+[Unit]
+Description=Page web privée de Rétro iRacing
+After=network.target
+
+[Service]
+User=iretro
+WorkingDirectory=/opt/iretro
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -m iretro.remote.server --dossier /var/lib/iretro --port 8787
+Restart=always
+RestartSec=5
+MemoryMax=512M
+TasksMax=300
+
+# Un défaut du serveur n'ouvrirait que les données de la page, jamais le reste de la machine : il n'écrit que dans son
+# dossier, et répond au serveur web sans pouvoir appeler personne, ni dehors ni ici.
+UMask=0077
+ProtectSystem=strict
+ReadWritePaths=/var/lib/iretro
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProcSubset=pid
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_INET6
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources connect
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+
+[Install]
+WantedBy=multi-user.target

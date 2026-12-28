@@ -1,0 +1,10 @@
+[Unit]
+Description=Mise à jour de la page web privée de Rétro iRacing, chaque nuit
+
+[Timer]
+OnCalendar=*-*-* 04:30:00
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
