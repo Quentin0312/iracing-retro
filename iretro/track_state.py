@@ -18,6 +18,7 @@ from collections.abc import Callable, Iterable
 
 TRACK_CHANGE = 0.04    # la piste change : le rythme du peloton bouge de plus de 4 % entre deux moments de la course
 STEP_S = 5.0
+BRIEF_S = 2 * STEP_S
 MIN_CARS = 3           # au-dessous, une voiture lente passerait pour une piste qui change
 WITNESS_SHARE = 0.75   # une voiture qui n'a pas roulé les trois quarts de la course peut n'avoir connu que le mouillé : elle n'en dit rien
 RUNNING_SHARE = 0.6    # à un moment donné, une voiture compte si elle y couvre au moins 60 % d'un tour : ni accident, ni stand
@@ -55,6 +56,22 @@ class TrackState:
     def alike(self, time_s: float, other_s: float) -> bool:
         """La piste était-elle dans le même état à ces deux instants ?"""
         return abs(self.scale(time_s, other_s) - 1) <= self.track_change
+
+    def main_periods(self, times_s: Iterable[float], start_s: float, end_s: float) -> list[tuple[float, float]] | None:
+        """Entre `start_s` et `end_s`, les périodes où la piste est dans l'état où tombent le plus de ces instants ; None
+        tant qu'elle ne change pas. Mesuré sur un tour entier, le rythme n'en sort pas pour de bon en BRIEF_S."""
+        paces = sorted(self._at(t) for t in times_s) if self.changed else []
+        if not paces:
+            return None
+        less, more = 1 - self.track_change, 1 + self.track_change
+        groups = (paces[bisect.bisect_left(paces, p / more):bisect.bisect_right(paces, p / less)] for p in paces)
+        main = statistics.median(max(groups, key=len))   # le milieu du groupe : son bord mêlerait le sec et le mouillé
+        edges = [start_s, *((a + b) / 2 for a, b in zip(self.t, self.t[1:])), end_s]
+        out: list[tuple[float, float]] = []
+        for pace, a, b in zip(self.pace, edges, edges[1:]):
+            if less <= main / pace <= more:
+                out = [*out[:-1], (out[-1][0], b)] if out and a - out[-1][1] <= BRIEF_S else [*out, (a, b)]
+        return out
 
 
 def _witnesses(cars: dict[int, dict[int, list[tuple[float, float]]]]) -> dict[int, dict[int, list[tuple[float, float]]]]:

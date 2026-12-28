@@ -53,22 +53,24 @@ Le replay ne dit pas où sont les virages. Deux façons de le savoir :
 
 ## Conventions
 
-Celles de `course.json` : temps en secondes de session (la même horloge que les vidéos), avancement sur le tour de 0 à 1, chemins relatifs à `iRacingRetro/`, `null` pour une valeur inconnue. Versions : `"format": "iretro.analyse"`, `"version": "majeur.mineur"` (mineur = champs ajoutés ; majeur = changement incompatible, `perf.charger` refuse alors l'ancien fichier, qu'on recalcule avec `--tout`). Après une version mineure, `perf.a_jour` dit qu'un ancien fichier est à refaire : le lot suivant le recalcule. 1.1 : `enchainements`. 1.2 : `iracing`, la version du simulateur qui a produit les données (reprise de `course.json`, voir [format-course.md](format-course.md#version-diracing-et-lecture-tolérante)). 1.4 : un seul tour théorique, celui par secteurs ; un fichier plus ancien est converti à la lecture (version mineure bien que deux champs facultatifs disparaissent : aucune brique ne les lisait, et une 2.0 demanderait de passer toutes les clés en anglais). Toute modification du format met à jour ce document, son schéma ([schemas/analyse.schema.json](schemas/analyse.schema.json)) et la version dans `iretro/formats/analyse.py` (règles communes : [formats.md](formats.md)). `decoupage.json` ([schéma](schemas/decoupage.schema.json)) notait `"version": 1` (nombre) : il passe à `"1.0"`, lu de la même façon.
+Celles de `course.json` : temps en secondes de session (la même horloge que les vidéos), avancement sur le tour de 0 à 1, chemins relatifs à `iRacingRetro/`, `null` pour une valeur inconnue. Versions : `"format": "iretro.analyse"`, `"version": "majeur.mineur"` (mineur = champs ajoutés ; majeur = changement incompatible, `perf.charger` refuse alors l'ancien fichier, qu'on recalcule avec `--tout`). Après une version mineure, `perf.a_jour` dit qu'un ancien fichier est à refaire : le lot suivant le recalcule. 1.1 : `enchainements`. 1.2 : `iracing`, la version du simulateur qui a produit les données (reprise de `course.json`, voir [format-course.md](format-course.md#version-diracing-et-lecture-tolérante)). 1.4 : un seul tour théorique, celui par secteurs ; un fichier plus ancien est converti à la lecture (version mineure bien que deux champs facultatifs disparaissent : aucune brique ne les lisait, et une 2.0 demanderait de passer toutes les clés en anglais). 1.5 : `periodes_comparees`, quand la piste change en pleine course. Toute modification du format met à jour ce document, son schéma ([schemas/analyse.schema.json](schemas/analyse.schema.json)) et la version dans `iretro/formats/analyse.py` (règles communes : [formats.md](formats.md)). `decoupage.json` ([schéma](schemas/decoupage.schema.json)) notait `"version": 1` (nombre) : il passe à `"1.0"`, lu de la même façon.
 
 **Passage propre** : ni premier tour (départ), ni sortie de piste, ni voie des stands, ni perte de contrôle restée sur la piste (vitesse mini sous la moitié de l'habituelle dans ce virage : tête-à-queue, contact ; depuis la 1.3) **dans ce virage**. Une sortie de piste n'écarte que le virage où elle a lieu, pas tout le tour. Seuls les passages propres entrent dans les meilleurs temps, les médianes et la régularité.
+
+**La piste change en pleine course** (depuis la 1.5 ; pluie, piste qui sèche) : mes tours mouillés ne se comparent pas à des tours secs, ni aux miens ni à ceux des autres. Le rythme des autres voitures dit quand elle change (`iretro/track_state.py`, la règle des événements, voir [format-events.md](format-events.md)). Seuls comptent alors les passages faits tout entiers dans les périodes où la piste est dans l'état où j'ai le plus roulé : `periodes_comparees`, en secondes de session, `null` tant que toute la course se compare. C'est vrai des temps par virage de chaque voiture, de `comparaison`, des enchaînements, et de ce qu'en tirent [reference_gap.json](format-reference.md) et [pilotage.json](format-telemetrie.md). `passages` garde tous les miens, propres ou non, et `resume` les tours de toute la course. Mesuré en mouillant par le calcul les 15 courses de Quentin, toutes au sec (pluie à 60 % de la course) : l'écart d'un virage aux autres pilotes se trompait de 0,17 s (0,53 s une fois sur dix) ; il reste 0,07 s (0,19 s), l'effet d'avoir moins de tours.
 
 ## Contenu
 
 ```json
 {
- "format": "iretro.analyse", "version": "1.4", "course": "spa_course",
+ "format": "iretro.analyse", "version": "1.5", "course": "spa_course",
  "iracing": {"version": "2026.12.16.02", "source": "installation", "build": "Release", "sdk": 2},
  "calcul": {"le": "...", "outil": "69454cb", "course_version": "1.1", "carte": true},
  "decoupage": {"source": "référence du circuit", "reference": "circuits/341/decoupage.json",
                "nb_virages": 7, "longueur_m": 4000.0, "profil_vitesse_kmh": [270.1, ...],
                "virages": [{"id": "V1", "nom": "V1", "debut_pct": 0.0, "fin_pct": 0.1537, "apex_pct": 0.0813,
                             "vitesse_apex_kmh": 117.5, "vitesse_max_avant_kmh": 269.8, "carte": {"x": 63.2, "y": 315.7}}]},
- "pilote": {"car_idx": 3, "nom": "Moi"},
+ "pilote": {"car_idx": 3, "nom": "Moi"}, "periodes_comparees": null,
  "resume": {"tours_propres": 6, "meilleur_tour_s": 63.698, "tour_moyen_s": 64.105, "tour_theorique_s": 63.2,
             "gain_theorique_s": 0.498, "regularite_tours_s": 0.289,
             "regularite_virages_s": 0.126, "perte_moyenne_par_tour_s": 1.138},
@@ -85,8 +87,9 @@ Celles de `course.json` : temps en secondes de session (la même horloge que les
 
 - `decoupage` : les virages de cette analyse. `carte` place l'apex sur le tracé de `circuit.json` (absent sans tracé). `profil_vitesse_kmh` : le profil de vitesse médian du tour, une valeur par case de ~10 m (pour un graphique de vitesse).
 - `resume` : mes indicateurs. `tour_theorique_s` = celui de `course.json`, mes meilleurs secteurs réunis (seul calcul du tour théorique depuis la 1.4 ; la somme des meilleurs virages, jamais réalisable dans un enchaînement, est retirée). `gain_theorique_s` = meilleur tour moins théorique. `regularite_tours_s` = écart-type de mes tours propres ; `regularite_virages_s` = écart-type moyen de mes passages dans un virage. `perte_moyenne_par_tour_s` = ce que je perds en moyenne par tour face à mes meilleurs passages.
+- `periodes_comparees` : `null`, ou `[{"debut_s": 0.0, "fin_s": 605.9}]` quand la piste change (voir « La piste change en pleine course »).
 - `virages` : mes statistiques par virage. `perte_moyenne_s` = moyen moins meilleur : là où je suis le moins constant.
-- `tours` : chaque tour, avec le temps de chaque virage et `perte_s`, l'écart à mon meilleur passage dans ce virage (de quoi colorer le tracé selon le temps perdu).
+- `tours` : chaque tour, avec le temps de chaque virage et `perte_s`, l'écart à mon meilleur passage dans ce virage (de quoi colorer le tracé selon le temps perdu) ; `null` hors des périodes comparées.
 
 ### `comparaison` : où je gagne et où je perds face aux autres
 

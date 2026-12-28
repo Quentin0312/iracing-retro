@@ -30,6 +30,7 @@ import time
 from pathlib import Path
 
 from ..formats import ANALYSE, COURSE, DECOUPAGE, DRIVING, video_sources, videos_covering
+from ..perf.analyse import se_compare
 from ..values import rounded
 from ..version import code_version
 from . import extraction, grip, pilotage, references, techniques
@@ -125,8 +126,9 @@ def _voiture(s: Signals, telem: dict, racine: Path | None) -> dict:
 
 
 def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: dict,
-             manifeste: dict | None = None, racine: Path | None = None) -> dict:
-    """Le document pilotage.json à partir de la télémétrie, des tours et des virages."""
+             manifeste: dict | None = None, racine: Path | None = None, periodes: list[dict] | None = None) -> dict:
+    """Le document pilotage.json à partir de la télémétrie, des tours et des virages. `periodes` : quand la piste change en
+    pleine course, celles que compare l'analyse de performance (`periodes_comparees`) ; mes habitudes et mon adhérence n'en sortent pas."""
     ch = telem["channels"]
     longueur = (telem.get("track") or {}).get("length_m") \
         or ((manifeste or {}).get("circuit") or {}).get("longueur_m")
@@ -137,13 +139,14 @@ def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: 
         sources = video_sources(manifeste)
         for p in ps:
             p["videos"] = _videos(p["start_s"], p["end_s"], sources) if p.get("time_s") else []
-    adherence = grip.budget(ch, longueur, [t for t in tours if t.get("debut_s") is not None and t.get("fin_s") is not None], ps)
+    compares = [p for p in ps if se_compare(periodes, p["start_s"], p["end_s"])]
+    adherence = grip.budget(ch, longueur, [t for t in tours if t.get("debut_s") is not None and t.get("fin_s") is not None], compares)
     s = Signals(ch, (telem.get("vehicle") or {}).get("front_weight"))
     voiture = _voiture(s, telem, racine)
     par_tour = {t["n"]: t for t in tours}
     resume = []
     for vir in virages:
-        propres = [p for p in ps if p["corner"] == vir["id"] and p.get("clean") and p.get("time_s")]
+        propres = [p for p in compares if p["corner"] == vir["id"] and p.get("clean") and p.get("time_s")]
         e = {"corner": vir["id"], "name": vir.get("nom") or vir["id"], "clean_passes": len(propres),
              "best": None, "worst": None, "median_brake_start_m": None, "median_min_speed_kmh": None,
              "median_full_throttle_m": None, "comparison": None}
@@ -161,7 +164,7 @@ def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: 
             e.update(best=a["id"], worst=b["id"], comparison=comparer_passages(a, b, ta, tb, apex))
         resume.append(e)
     gestes = techniques.detect(s, longueur, tours, virages)
-    habitudes = usual(gestes, ps, virages, ch, longueur)
+    habitudes = usual(gestes, compares, virages, ch, longueur)
     for e in resume:
         e["usual"] = habitudes[e["corner"]]
     return {
@@ -223,7 +226,7 @@ def analyser_dossier(dossier: Path, dossier_ibt: Path | None = None, racine: Pat
     longueur = (telem.get("track") or {}).get("length_m") or (manifeste.get("circuit") or {}).get("longueur_m")
     virages, info = virages_de(dossier, racine, (manifeste.get("circuit") or {}).get("id"), telem["channels"],
                                longueur, tours)
-    doc = calculer(telem, tours, virages, info, manifeste, racine)
+    doc = calculer(telem, tours, virages, info, manifeste, racine, (ANALYSE.read(dossier) or {}).get("periodes_comparees"))
     if ecrire:
         DRIVING.write(dossier, doc)   # la télémétrie précise ma réaction aux incidents : étape des événements du lot
     return doc

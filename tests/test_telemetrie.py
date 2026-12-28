@@ -193,6 +193,26 @@ def test_freinage_trop_tot_retrouve(synth):
             assert abs(v["comparison"]["deltas"]["brake_start_m"]) < 5, v["corner"]
 
 
+def test_la_piste_change_mes_gestes_viennent_des_tours_que_l_analyse_compare(synth, tmp_path):
+    """La pluie arrive au tour 6 (`periodes_comparees` d'analyse.json) : ni mon habitude, ni mon pire passage, ni mon adhérence
+    n'y sont pris."""
+    _, r, analyse, whole = synth
+    d = tmp_path / "courses" / "c"
+    shutil.copytree(r["dossier"], d)
+    end = next(p["fin_s"] for p in analyse["passages"] if p["id"] == "V7-T5")
+    (d / "analyse.json").write_text(json.dumps({**analyse, "periodes_comparees": [{"debut_s": 0.0, "fin_s": end}]}), encoding="utf-8")
+    doc = telemetrie.analyser_dossier(d, ecrire=False)
+    kept = {p["id"] for p in doc["passes"] if p.get("clean") and p["lap"] <= 5}
+    assert {p["id"] for p in doc["passes"] if "grip" in p} == {p["id"] for p in whole["passes"] if "grip" in p} & kept
+    for a, b in zip(doc["passes"], whole["passes"]):
+        assert {**a, "grip": None} == {**b, "grip": None}
+    assert doc["techniques"] == whole["techniques"]
+    for c, w in zip(doc["corners"], whole["corners"]):
+        assert c["clean_passes"] == sum(p.startswith(c["corner"] + "-") for p in kept) < w["clean_passes"]
+        assert {c["best"], c["worst"]} <= kept
+        assert c["usual"] is None or c["usual"]["passes"] == c["clean_passes"]
+
+
 def test_comparer_deux_passages(synth):
     _, r, _, doc = synth
     a, b = "V3-T6", f"V3-T{r['tour_frein_tot']}"

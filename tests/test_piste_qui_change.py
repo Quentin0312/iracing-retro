@@ -1,19 +1,26 @@
 """La pluie arrive, ou la piste sèche, en pleine course (iretro/track_state.py).
 
-Mes tours ne se comparent entre eux que sur une piste dans le même état. Sans cela, la vraie course d'Oulton Park, ralentie
-de 12 % à la fin de mon quatrième tour, donnait six virages ratés au lieu d'aucun ; sur une piste qui sèche, onze attaques et
-défenses au lieu d'une.
+Mes tours ne se comparent entre eux, et à ceux des autres, que sur une piste dans le même état. Sans cela, la vraie course
+d'Oulton Park, ralentie de 12 % à la fin de mon quatrième tour, donnait six virages ratés au lieu d'aucun ; sur une piste qui
+sèche, onze attaques et défenses au lieu d'une.
 """
 import gzip
 import json
+import random
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from iretro import course_data, events, perf
+from iretro import course_data, events, perf, reference
 from iretro import trace as tr
 from iretro.events import reaction
 from iretro.events.track import track_state, usual_corner_times
+from iretro.perf import synthetique
+from iretro.perf.analyse import periodes_comparees
+from iretro.semaine.donnees import CourseSemaine
+from iretro.semaine.virages import enchainements_semaine
+from iretro.track_state import TrackState
 
 TRACE = Path(__file__).resolve().parent / "donnees" / "oulton_park" / "trace.jsonl.gz"
 CHANGE = events.Settings().track_change
@@ -164,11 +171,119 @@ def test_attarde_ma_piste_est_celle_du_moment():
     assert track.changed and track.alike(fourth, fifth) and track.alike(sixth, ninth) and not track.alike(fifth, sixth)
 
 
+@pytest.mark.parametrize("times, mine, expected", [
+    ([DRY] * 7 + [WET] * 3, None, [(0.0, 700.0)]),
+    ([DRY] * 3 + [WET] * 5, None, [(300.0, 860.0)]),
+    ([DRY] * 3 + [WET] * 2 + [DRY] * 3, None, [(0.0, 300.0), (524.0, 824.0)]),
+    ([DRY] * 7 + [WET] * 3, [750.0, 850.0, 150.0], [(700.0, 1036.0)]),
+    ([DRY] * 8, None, None),
+    ([DRY] * 7 + [WET] * 3, [], None),
+], ids=["sèche surtout", "mouillée surtout", "une averse", "j'ai surtout roulé sous la pluie", "même piste", "aucun passage à moi"])
+def test_les_periodes_ou_j_ai_le_plus_roule(times, mine, expected):
+    end = sum(times)
+    seen = track_state(_trace(_field(times)), {}, CHANGE).main_periods(
+        [_middle(times, n) for n in range(2, len(times) + 1)] if mine is None else mine, 0.0, end)
+    assert seen == (expected and [pytest.approx(p, abs=15) for p in expected])
+
+
+@pytest.mark.parametrize("pace, expected", [
+    ([1.0] * 10 + [1.065, 1.07, 1.08, 1.09, 1.1] + [1.12, 1.13, 1.14] * 3 + [1.17] * 3 + [1.12, 1.13, 1.14] * 3, [(62.5, 175.0)]),
+    ([1.0] * 6 + [1.12] * 9 + [1.17] * 2 + [1.12] * 9, [(27.5, 125.0)]),
+    ([1.0] * 6 + [1.12] * 9 + [1.17] * 3 + [1.12] * 9, [(27.5, 72.5), (87.5, 130.0)]),
+], ids=["le milieu du mouillé, pas son début", "dix secondes de bruit", "elle change encore"])
+def test_les_bords_d_une_periode(pace, expected):
+    track = TrackState([])
+    track.t, track.pace, track.changed = [5.0 * i for i in range(len(pace))], pace, True
+    assert track.main_periods(track.t, 0.0, track.t[-1]) == expected
+
+
+def test_des_arrets_au_stand_ne_sont_pas_une_averse():
+    """Un circuit coupé en deux virages, et presque tout le monde s'arrête au même tour."""
+    def laps(car):
+        t, out = 0.0, {n: [] for n in range(1, 9)}
+        for n, passes in out.items():
+            for stop in (False, car > 1 and n == 4):
+                seconds = 90.0 if stop else 50.0
+                passes.append({"debut_s": t, "fin_s": t + seconds, "temps_s": seconds, "propre": n > 1 and not stop, "stand": stop})
+                t += seconds
+        return out
+
+    assert periodes_comparees(SimpleNamespace(joueur=0, t=[0.0, 900.0]), {car: laps(car) for car in range(5)}) is None
+
+
+# ---------------------------------------------------------------- moi face aux autres, virage par virage
+
+def _compared(root: Path, dry_laps: int | None = None) -> tuple[dict, dict]:
+    """analyse.json et reference_gap.json de la course dessinée ; tout le monde met 12 % de temps en plus après mon tour
+    `dry_laps`. J'ai quitté la piste au V4 du tour 4."""
+    race = synthetique.generer()
+    rain_s = race.instant(synthetique.JOUEUR, dry_laps) if dry_laps else race.t[-1]
+
+    def when(t):
+        return t + 0.12 * max(0.0, t - rain_s)
+
+    race.t = [when(t) for t in race.t]
+    for car in race.manifeste["voitures"]:
+        for lap in car["tours"]:
+            lap["debut_s"], lap["fin_s"] = when(lap["debut_s"]), when(lap["fin_s"])
+            lap["temps_s"] = lap["fin_s"] - lap["debut_s"]
+    d = root / "courses" / f"pluie_{dry_laps}"
+    synthetique.ecrire(d, race)
+    return perf.analyser_dossier(d, root), reference.analyse_folder(d)   # mêmes virages d'une course à l'autre : ceux de la première
+
+
+@pytest.mark.parametrize("dry_laps, factor", [(5, 1.0), (2, 1.12)], ids=["surtout au sec", "surtout sous la pluie"])
+def test_la_pluie_ne_change_pas_mon_ecart_aux_autres(tmp_path, monkeypatch, dry_laps, factor):
+    """Chaque pilote prend chaque virage toujours dans le même temps. Mon tour 4 ne compte pas au V4 : la moitié de mes
+    passages y étaient mouillés, moins de la moitié des leurs, et j'y perdais 0,5 s pour rien."""
+    monkeypatch.setattr(random.Random, "gauss", lambda *_: 0.0)
+    dry, dry_duel = _compared(tmp_path)
+    wet, wet_duel = _compared(tmp_path, dry_laps)
+    assert dry["periodes_comparees"] is None and len(wet["periodes_comparees"]) == 1
+    for a, b in zip(dry["comparaison"]["virages"], wet["comparaison"]["virages"]):
+        assert b["mon_median_s"] == pytest.approx(factor * a["mon_median_s"], abs=0.02), a["virage"]
+        assert b["ecart_a_rythme_egal_s"] == pytest.approx(factor * a["ecart_a_rythme_egal_s"], abs=0.02), a["virage"]
+        assert b["rang"] == a["rang"]
+    for a, b in zip(dry["enchainements"]["liste"], wet["enchainements"]["liste"]):
+        assert b["ecart_a_rythme_egal_s"] == pytest.approx(factor * a["ecart_a_rythme_egal_s"], abs=0.03), a["id"]
+    week = [enchainements_semaine([CourseSemaine("c", None, {}, x, None)], {"c"})["liste"] for x in (dry, wet)]
+    for a, b in zip(*week):
+        assert b["perte_enchainement_s"] == pytest.approx(factor * a["perte_enchainement_s"], abs=0.03), a["id"]
+    # face au pilote plus rapide, nos vitesses et nos freinages viennent des mêmes tours que nos temps
+    assert dry_duel["reference"]["car_idx"] == wet_duel["reference"]["car_idx"]
+    for a, b in zip(dry_duel["corners"], wet_duel["corners"]):
+        for key, close in (("loss_s", 0.02), ("entry_loss_s", 0.05), ("best_lap_loss_s", 0.05)):
+            assert b[key] == pytest.approx(factor * a[key], abs=close), (a["id"], key)
+        for key in ("my_min_speed_kmh", "ref_min_speed_kmh", "my_exit_speed_kmh", "ref_exit_speed_kmh"):
+            assert b[key] == pytest.approx(a[key] / factor, abs=1.5), (a["id"], key)
+    # mes passages restent tous propres : c'est la comparaison qui les trie
+    assert [p["propre"] for p in wet["passages"]] == [p["propre"] for p in dry["passages"]]
+    lost = {t["n"]: t["perte_s"] for t in wet["tours"]}
+    assert all(x is None for x in lost[8 if factor == 1.0 else 2]) and None not in lost[5 if factor == 1.0 else 8]
+
+
+def test_mon_meilleur_tour_est_celui_de_la_piste_comparee(tmp_path):
+    """Un seul tour propre au sec, puis la pluie : le duel compare nos tours mouillés. Sans tour propre sous la pluie, celui
+    que j'ai choisit encore un pilote plus rapide, mais mes virages mouillés ne se comparent pas aux siens."""
+    wet, duel = _compared(tmp_path, 2)
+    assert duel["me"]["best_lap"]["n"] > 2 and duel["reference"]["best_lap"]["n"] > 2
+    course = json.loads((tmp_path / "courses" / "pluie_2" / "course.json").read_text(encoding="utf-8"))
+    for lap in course["voitures"][synthetique.JOUEUR]["tours"]:
+        lap["propre"] = lap["n"] == 2
+    duel = reference.build(course, wet)
+    assert duel["me"]["best_lap"]["n"] == 2 and duel["reference"]["kind"] == reference.DRIVER
+    for car in course["voitures"]:
+        car["tours"] = [lap for lap in car["tours"] if car["car_idx"] == synthetique.JOUEUR]
+    alone = reference.build(course, wet)
+    assert alone["reference"] is None and all(c["loss_s"] is None for c in alone["corners"])
+
+
 # ---------------------------------------------------------------- mes temps habituels
 
 def _analyse(corner: list[float], laps: list[float]) -> dict:
-    """Un virage au milieu du tour ; `corner` : mon temps à chaque tour, à partir du deuxième."""
-    return {"virages": [{"virage": "V1", "median_s": sorted(corner)[len(corner) // 2]}],
+    """Un virage au milieu du tour ; `corner` : mon temps à chaque tour, à partir du deuxième. Le temps médian d'analyse.json
+    ne vient que de mes tours secs."""
+    return {"virages": [{"virage": "V1", "median_s": 10.0}],
             "passages": [{"virage": "V1", "tour": n, "propre": True, "temps_s": x, "debut_s": _middle(laps, n)}
                          for n, x in enumerate(corner, 2)]}
 
