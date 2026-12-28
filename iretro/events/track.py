@@ -35,18 +35,18 @@ def usual_corner_times(analyse: dict, track: TrackState | None) -> dict[tuple[st
     """Mon temps habituel dans chaque virage, à chacun de mes passages propres : {(virage, tour): secondes}. Mon temps médian
     de la course ; quand la piste change, celui de mes autres passages sur une piste dans le même état. Sans deux autres, un
     passage ne perd rien : ramener ceux d'une autre piste inventerait deux fois plus de virages ratés."""
-    median = {v["virage"]: v.get("median_s") for v in analyse.get("virages") or []}
     clean: dict[str, list[dict]] = {}
     for p in analyse.get("passages") or []:
-        if p.get("propre") and median.get(p["virage"]) is not None and None not in (p.get("temps_s"), p.get("debut_s")):
+        if p.get("propre") and None not in (p.get("temps_s"), p.get("debut_s")):
             clean.setdefault(p["virage"], []).append(p)
+    if track is None or not track.changed:
+        median = {v["virage"]: v.get("median_s") for v in analyse.get("virages") or []}
+        return {(corner, p["tour"]): median[corner] for corner, passes in clean.items() for p in passes
+                if median.get(corner) is not None}
     out = {}
     for corner, passes in clean.items():
         for p in passes:
-            out[corner, p["tour"]] = median[corner]
-            if track is not None and track.changed:
-                here = p["debut_s"]
-                same = [q["temps_s"] * track.scale(here, q["debut_s"]) for q in passes
-                        if q is not p and track.alike(here, q["debut_s"])]
-                out[corner, p["tour"]] = rounded(statistics.median(same)) if len(same) >= 2 else p["temps_s"]
+            here = p["debut_s"]
+            same = [q["temps_s"] * track.scale(here, q["debut_s"]) for q in passes if q is not p and track.alike(here, q["debut_s"])]
+            out[corner, p["tour"]] = rounded(statistics.median(same)) if len(same) >= 2 else p["temps_s"]
     return out

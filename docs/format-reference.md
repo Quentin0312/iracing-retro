@@ -19,6 +19,7 @@ Décision de Quentin du 22/12/2026 : un pilote de ma course, environ 1 s plus ra
 - Assez de données : un pilote dont on connaît le temps habituel dans au moins trois virages sur quatre passe avant les autres. Celui qui a abandonné après un seul tour rapide n'est pris qu'à défaut.
 - Personne de plus rapide : `kind` vaut `my_best_lap`, et je suis comparé à mon meilleur tour **de cette course** (pas encore à celui de mes autres courses sur ce circuit).
 - Aucun tour propre de ma part : `reference` est `null` et les écarts aussi.
+- La piste change en pleine course (pluie, piste qui sèche) : tours et passages ne comptent que dans les périodes comparées d'`analyse.json` ([format-analyse.md](format-analyse.md#conventions)). Sans tour propre de ma part dans ces périodes, les meilleurs tours sont ceux de toute la course.
 
 ## Contenu
 

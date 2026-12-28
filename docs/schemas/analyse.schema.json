@@ -13,7 +13,7 @@
         "string",
         "integer"
       ],
-      "description": "« majeur.mineur » ; version courante 1.3, toute 1.x se lit"
+      "description": "« majeur.mineur » ; version courante 1.5, toute 1.x se lit"
     },
     "course": {
       "type": "string"
@@ -110,6 +110,28 @@
       "required": [
         "car_idx"
       ]
+    },
+    "periodes_comparees": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "La piste change en pleine course (pluie, piste qui sèche) : seules périodes dont les tours et les passages se comparent, en secondes de session ; null : toute la course",
+      "items": {
+        "type": "object",
+        "properties": {
+          "debut_s": {
+            "type": "number"
+          },
+          "fin_s": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "debut_s",
+          "fin_s"
+        ]
+      }
     },
     "resume": {
       "type": "object",

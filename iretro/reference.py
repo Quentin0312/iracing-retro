@@ -28,7 +28,7 @@ from pathlib import Path
 
 from .formats import ANALYSE, COURSE, POSITIONS, REFERENCE_GAP
 from .formats.core import file_exists
-from .perf.analyse import PASSAGES_MIN, SEUIL_POINT_S, passages_voiture
+from .perf.analyse import PASSAGES_MIN, SEUIL_POINT_S, passages_voiture, se_compare
 from .perf.donnees import TROU_MAX_S, Course, charger, instants
 from .perf.driving import MAX_LENGTH_M, brakings, frame_clock, speeds
 from .version import code_version
@@ -56,9 +56,11 @@ def _diff(mine, ref, nd: int = 3):
     return None if mine is None or ref is None else rounded(mine - ref, nd)
 
 
-def best_clean_lap(car: dict) -> dict | None:
-    """Le meilleur tour propre d'une voiture de course.json : {"n", "time_s"}, ou None."""
-    laps = [(t.get("temps_officiel_s") or t.get("temps_s"), t["n"]) for t in car.get("tours") or [] if t.get("propre")]
+def best_clean_lap(car: dict, periods: list[dict] | None = None) -> dict | None:
+    """Le meilleur tour propre d'une voiture de course.json : {"n", "time_s"}, ou None. `periods` : les périodes comparées
+    d'analyse.json, quand la piste change en pleine course."""
+    laps = [(t.get("temps_officiel_s") or t.get("temps_s"), t["n"]) for t in car.get("tours") or []
+            if t.get("propre") and se_compare(periods, t.get("debut_s"), t.get("fin_s"))]
     laps = [x for x in laps if x[0]]
     if not laps:
         return None
@@ -79,18 +81,19 @@ def coverage(timed: dict | None, corners: int) -> float:
     return known / corners if corners else 0.0
 
 
-def choose_reference(cars: list[dict], me: int, covered: dict[int, float], target_s: float = TARGET_GAP_S) -> dict | None:
+def choose_reference(cars: list[dict], me: int, covered: dict[int, float], periods: list[dict] | None = None,
+                     target_s: float = TARGET_GAP_S) -> dict | None:
     """Le pilote de référence parmi les voitures de course.json : {"car_idx", "gap_s", "best_lap"}.
     `covered` : part des virages connus de chaque voiture (`coverage`). Un pilote qui a abandonné après un
     seul tour rapide ne dirait presque rien virage par virage : il n'est pris qu'à défaut d'un autre.
     None si je n'ai aucun tour propre, ou si personne n'est plus rapide que moi."""
     mine = next(v for v in cars if v["car_idx"] == me)
-    my_best = best_clean_lap(mine)
+    my_best = best_clean_lap(mine, periods)
     if my_best is None:
         return None
     faster = []
     for v in cars:
-        best = best_clean_lap(v) if v["car_idx"] != me and _same_car(v, mine) else None
+        best = best_clean_lap(v, periods) if v["car_idx"] != me and _same_car(v, mine) else None
         if best and best["time_s"] < my_best["time_s"]:
             faster.append({"car_idx": v["car_idx"], "gap_s": rounded(my_best["time_s"] - best["time_s"]), "best_lap": best})
     return min(faster, key=lambda x: (covered.get(x["car_idx"], 0.0) < MIN_COVERAGE,
@@ -113,6 +116,7 @@ class Driver:
     data: Course
     car_idx: int
     corners: list[dict]
+    periods: list[dict] | None                            # périodes comparées d'analyse.json ; None : toute la course
     passes: dict[str, list[Pass]] = field(init=False)     # passages propres, par virage
 
     def __post_init__(self) -> None:
@@ -123,7 +127,7 @@ class Driver:
         brakes = brakings(t, d, length) if length else []
         self.passes = {c["id"]: [] for c in self.corners}
         clean = [(p["tour"] - 1, k) for laps in passages_voiture(self.data, car, self.corners).values()
-                 for k, p in enumerate(laps) if p["propre"]]
+                 for k, p in enumerate(laps) if p["propre"] and se_compare(self.periods, p["debut_s"], p["fin_s"])]
         clean.sort()
         # en une fois : relire la course à chaque passage serait long sur une course d'endurance
         points = [lap + self.corners[k][at] for lap, k in clean for at in ("debut_pct", "fin_pct")]
@@ -262,16 +266,19 @@ def build(course: dict, analyse: dict, data: Course | None = None) -> dict:
     cars = {v["car_idx"]: v for v in course["voitures"]}
     timed = {v["car_idx"]: v for v in analyse["voitures"]}
     cut = analyse["decoupage"]["virages"]
-    my_best = best_clean_lap(cars[me])
-    chosen = choose_reference(course["voitures"], me, {c: coverage(v, len(cut)) for c, v in timed.items()})
+    periods = analyse.get("periodes_comparees")
+    # nos meilleurs tours aussi, sauf si je n'en ai aucun de propre sur cette piste-là
+    lap_periods = periods if best_clean_lap(cars[me], periods) else None
+    my_best = best_clean_lap(cars[me], lap_periods)
+    chosen = choose_reference(course["voitures"], me, {c: coverage(v, len(cut)) for c, v in timed.items()}, lap_periods)
     if chosen:
         kind, ref, ref_best, gap = DRIVER, chosen["car_idx"], chosen["best_lap"], chosen["gap_s"]
     else:
         kind, ref, ref_best, gap = (MY_BEST_LAP, me, my_best, 0.0) if my_best else (None, None, None, None)
     if data:
         data = replace(data, t=frame_clock(data.t))
-    my_driver = Driver(data, me, cut) if data else None
-    ref_driver = Driver(data, ref, cut) if data and kind == DRIVER and ref in data.voitures else None
+    my_driver = Driver(data, me, cut, periods) if data else None
+    ref_driver = Driver(data, ref, cut, periods) if data and kind == DRIVER and ref in data.voitures else None
 
     def lap_corners(car_idx, lap) -> list:
         return ((timed.get(car_idx) or {}).get("tours") or {}).get(str(lap["n"])) or [] if lap else []

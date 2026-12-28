@@ -328,7 +328,7 @@ def test_montees_de_version_en_memoire():
     c = COURSE.check({"format": "iretro.course", "version": "1.0", "session": {"version_simulateur": "2026.03"}})
     assert c["version"] == "1.0" and c["iracing"]["version"] == "2026.03" and c["iracing"]["source"] == "WeekendInfo"
     a = ANALYSE.check({"format": "iretro.analyse", "version": "1.0"})
-    assert a["iracing"] is None
+    assert a["iracing"] is None and a["periodes_comparees"] is None
     i = INDEX.check({"format": "iretro.index", "version": "1.0", "courses": [{"id": "x"}]})
     assert i["courses"][0]["iracing"] is None and i["courses"][0]["ecart_meilleur_tour_s"] is None
     assert i["courses"][0]["vignette"] is None and i["courses"][0]["categorie"] is None
