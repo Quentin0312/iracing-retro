@@ -8,7 +8,7 @@
 export interface CourseDoc {
   format: 'iretro.course';
   /**
-   * « majeur.mineur » ; version courante 1.9, toute 1.x se lit
+   * « majeur.mineur » ; version courante 1.10, toute 1.x se lit
    */
   version: string | number;
   id: string;
@@ -63,6 +63,22 @@ export interface CourseDoc {
     [k: string]: unknown | undefined;
   };
   conditions?: {
+    /**
+     * Vent moyen pendant ma course, m/s (depuis 1.10)
+     */
+    measured_wind_ms?: number | null;
+    /**
+     * D'où il venait, degrés depuis le nord, sens horaire (depuis 1.10)
+     */
+    measured_wind_from_deg?: number | null;
+    /**
+     * Pluie moyenne pendant ma course, en % comme la donne iRacing (depuis 1.10)
+     */
+    measured_rain_pct?: number | null;
+    /**
+     * Part de ma course courue sur une piste mouillée, en % (depuis 1.10)
+     */
+    wet_track_pct?: number | null;
     /**
      * Ciel qu'il a fait le plus longtemps pendant la course
      */

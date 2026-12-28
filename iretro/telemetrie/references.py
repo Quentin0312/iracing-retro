@@ -18,7 +18,9 @@ from ..values import rounded
 from .car import AXLES, ENOUGH_SAMPLES
 
 MAX_RACES = 5                           # les plus récentes suffisent
-PART_OF_RACE = "part of the race"       # la piste a changé en pleine course : ni prêtés, ni complétés
+PART_OF_RACE = "part of the race"       # la piste a changé en pleine course
+WET_RACE = "wet race"                   # elle était mouillée : la course se juge mieux sur elle-même que sur une autre, même mouillée
+ALONE = (PART_OF_RACE, WET_RACE)        # ni prêtés, ni complétés
 
 
 @lru_cache(maxsize=1000)

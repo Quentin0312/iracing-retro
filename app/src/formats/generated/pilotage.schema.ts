@@ -195,9 +195,9 @@ export interface PilotageDoc {
       [k: string]: unknown | undefined;
     };
     /**
-     * Mesurés sur cette course, ou repris de mes autres courses avec la voiture (`races`), ou, la piste ayant changé en pleine course, mesurés sur les périodes comparées d'analyse.json seules (depuis 1.7) ; null : aucun des trois
+     * Mesurés sur cette course, ou repris de mes autres courses avec la voiture (`races`), ou, la piste ayant changé en pleine course, mesurés sur les périodes comparées d'analyse.json seules (depuis 1.7), ou sur cette course seule parce qu'elle était mouillée (depuis 1.8) ; null : aucun des quatre
      */
-    source: 'race' | 'other races' | 'part of the race' | null;
+    source: 'race' | 'other races' | 'part of the race' | 'wet race' | null;
     races: string[];
     /**
      * Plus grand travers relevé en ligne droite : voiture faussée par un choc
