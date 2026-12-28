@@ -328,6 +328,27 @@ def test_ma_vitesse_habituelle_suit_la_piste(cars, others_class, lap, pace):
     assert [seen[place] for place in (0.4, 0.5, 0.6, 0.7, 0.9)] == pytest.approx([pace] * 5, abs=0.02)
 
 
+def _at_pace(trace: tr.Trace, car: int, time_s: float) -> float:
+    trace.follow(track_state(trace, {}, CHANGE))
+    assert trace.track.changed
+    k = trace.index_at(time_s)
+    return trace.speed(car)[k] / trace.expected_speed(car, k)
+
+
+def test_un_carambolage_au_premier_virage_mouille_n_est_pas_la_pluie():
+    """Toutes les autres voitures s'y arrêtent, à leur seul tour mouillé."""
+    trace = _trace(_field([DRY] * 7 + [WET]), slow=(8, 0.5, 20.0))
+    assert _at_pace(trace, 1, 765.0) < events.Settings().spin_ratio
+
+
+def test_chaque_classe_a_son_prix_de_la_pluie():
+    """La mienne perd 12 %, l'autre, plus nombreuse, 6 % : au rythme de ma classe, je ne suis pas en retard."""
+    mine, others = [DRY] * 6 + [WET] * 3, [DRY] * 6 + [1.06 * DRY] * 4
+    trace = _trace(_field(mine, cars=3) | {c: others for c in range(4, 12)})
+    trace.drivers = {c: {"CarClassID": int(c > 3)} for c in trace.cars}
+    assert _at_pace(trace, 0, _middle(mine, 8)) == pytest.approx(1.0, abs=0.02)
+
+
 # ---------------------------------------------------------------- mes temps habituels
 
 def _analyse(corner: list[float], laps: list[float]) -> dict:

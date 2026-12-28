@@ -31,6 +31,8 @@ STATE_RACING, STATE_CHECKERED, STATE_COOLDOWN = 4, 5, 6
 
 PROFILE_BINS = 100
 USUAL_LAPS = 3          # au-dessous, la médiane des tours d'une voiture à un endroit peut être son accident
+WET_CORNER = 3          # un virage ne perd pas plus que le cube de ce que perd le tour (au pire de nos circuits, par le calcul) :
+                        # sans cette borne, un carambolage au premier virage mouillé passait pour l'effet de la pluie
 MAX_BLINK_S = 5.0       # absence brève (déconnexion d'un instant) : la voiture a continué de rouler…
 BLINK_SPEED = 2.0       # … si elle n'a pas avancé plus de deux fois plus vite qu'avant, sinon elle a été remorquée
 
@@ -225,7 +227,7 @@ class Trace:
     _profile: dict[tuple[int, float], list[float]] = field(default_factory=dict, repr=False)
     _laps: dict[tuple[int, bool], list[list[tuple[float, float]]]] = field(default_factory=dict, repr=False)
     _speeds_on: dict[tuple[int, float], list[float | None]] = field(default_factory=dict, repr=False)
-    _changes: dict[tuple[float, float], list[float]] = field(default_factory=dict, repr=False)
+    _changes: dict[tuple, list[float]] = field(default_factory=dict, repr=False)
     _reach: dict[int, Reach] = field(default_factory=dict, repr=False)
 
     # ---------- accès simples ----------
@@ -321,7 +323,7 @@ class Trace:
 
     def _laps_on(self, car: int, first_lap: bool, pace: float) -> list[list[float]]:
         """Les vitesses de `_lap_speeds`, ramenées à une piste dans cet état."""
-        return [[v * self._change(pace, was)[i] for v, was in laps] for i, laps in enumerate(self._lap_speeds(car, first_lap))]
+        return [[v * self._change(car, pace, was)[i] for v, was in laps] for i, laps in enumerate(self._lap_speeds(car, first_lap))]
 
     def _lap_speeds(self, car: int, first_lap: bool) -> list[list[tuple[float, float]]]:
         """Vitesse médiane de la voiture à chaque endroit, tour par tour, et l'état de la piste alors (`_pace`) ; hors stand
@@ -339,14 +341,14 @@ class Trace:
         out = self._laps[car, first_lap] = [[(statistics.median(v[k] for k in ks), self._pace(ks[0])) for ks in b.values()] for b in bins]
         return out
 
+    def _class_of(self, car: int):
+        return self.drivers.get(car, {}).get("CarClassID")
+
     def _class_profile(self, car: int, pace: float) -> list[float]:
         """Vitesse à chaque endroit des autres voitures de sa classe : la médiane de leurs médianes. Là où moins de
         USUAL_LAPS d'entre elles ont fait un deuxième tour, celle de tous les tours connus, un par un, le premier et
         les siens compris : une seule autre voiture peut y avoir eu un accident. À défaut, celle des endroits voisins."""
-        def class_of(c: int):
-            return self.drivers.get(c, {}).get("CarClassID")
-
-        others = [c for c in self.cars if c != car and class_of(c) == class_of(car)]
+        others = [c for c in self.cars if c != car and self._class_of(c) == self._class_of(car)]
         later = [self._laps_on(c, False, pace) for c in others]
         every = [self._laps_on(c, first_lap, pace) for c in (*others, car) for first_lap in (True, False)]
         out: list[float | None] = []
@@ -375,15 +377,27 @@ class Trace:
         """L'état de la piste à cet échantillon : le rythme du peloton (`TrackState.pace_at`), au centième."""
         return round(self.track.pace_at(self.t[k]), 2)
 
-    def _change(self, now: float, then: float) -> list[float]:
+    def _change(self, car: int, now: float, then: float) -> list[float]:
         """Ce que devient à chaque endroit, sur une piste dans l'état `now`, une vitesse atteinte dans l'état `then` : ce qu'y
-        ont perdu ou gagné les voitures qui ont roulé dans les deux, car la pluie ralentit bien plus un virage qu'une ligne
-        droite. Où moins de USUAL_LAPS d'entre elles le disent, le rapport des rythmes du peloton."""
-        if (now, then) not in self._changes:
-            cars = [(self._speed_on(c, now), self._speed_on(c, then)) for c in self.cars]
-            both = [[a[i] / b[i] for a, b in cars if a[i] and b[i]] for i in range(PROFILE_BINS)]
-            self._changes[now, then] = [statistics.median(xs) if len(xs) >= USUAL_LAPS else then / now for xs in both]
-        return self._changes[now, then]
+        ont perdu ou gagné les voitures de sa classe qui ont roulé dans les deux, car la pluie ralentit bien plus un virage
+        qu'une ligne droite. Où moins de USUAL_LAPS d'entre elles le disent : toutes les voitures, puis le rythme du peloton."""
+        key = (self._class_of(car), now, then)
+        if key not in self._changes:
+            speeds = {c: (self._speed_on(c, now), self._speed_on(c, then)) for c in self.cars}
+            peers = [c for c in self.cars if self._class_of(c) == key[0]]
+            lap = then / now
+            low, high = sorted((1.0, lap ** WET_CORNER))
+
+            def seen(cars: list[int], i: int) -> list[float]:
+                return [a / b for c in cars if (a := speeds[c][0][i]) and (b := speeds[c][1][i])]
+
+            out = self._changes[key] = []
+            for i in range(PROFILE_BINS):
+                ratios = seen(peers, i)
+                if len(ratios) < USUAL_LAPS:
+                    ratios = seen(self.cars, i)
+                out.append(min(high, max(low, statistics.median(ratios) if len(ratios) >= USUAL_LAPS else lap)))
+        return self._changes[key]
 
     def _speed_on(self, car: int, pace: float) -> list[float | None]:
         """Vitesse médiane de la voiture à chaque endroit, sur une piste dans cet état ; None où elle n'y a pas roulé."""
