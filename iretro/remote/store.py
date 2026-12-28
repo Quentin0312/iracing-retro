@@ -46,7 +46,7 @@ def check(doc: object) -> dict:
         raise StoreError("publication incomplète")
     for path, entry in files.items():
         if not _PATH.fullmatch(path) or not isinstance(entry, dict) or not _SHA.fullmatch(str(entry.get("sha256"))) \
-                or not re.fullmatch(r"[\w.+\-/]+(; charset=utf-8)?", str(entry.get("type"))):
+                or not re.fullmatch(r"[\w.+\-/]+(; charset=utf-8)?", str(entry.get("type")), re.ASCII):
             raise StoreError(f"fichier refusé : {path}")
     return doc
 

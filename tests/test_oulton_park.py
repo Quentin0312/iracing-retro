@@ -71,6 +71,7 @@ def releve(root: Path) -> dict:
         "positions": {"echantillons": len(pos["t"]), "voitures": len(pos["voitures"]),
                       "ma_distance_finale": round(max(x for x in pos["voitures"][str(me)]["distance"] if x is not None), 3)},
         "perf": {
+            "source": a["decoupage"]["source"],          # les virages livrés vont au tracé relevé dans ce vrai replay
             "virages": [[v["id"], v["debut_pct"], v["fin_pct"]] for v in a["decoupage"]["virages"]],
             "tours_propres": a["resume"]["tours_propres"],
             "meilleur_tour_s": a["resume"]["meilleur_tour_s"],
@@ -144,6 +145,7 @@ def test_resultat_et_positions(obtenu, attendu):
 
 def test_analyse_de_performance(obtenu, attendu):
     p, e = obtenu["perf"], attendu["perf"]
+    assert p["source"] == e["source"]
     assert [v[0] for v in p["virages"]] == [v[0] for v in e["virages"]]
     for g, m in zip(p["virages"], e["virages"]):
         assert abs(g[1] - m[1]) <= TOL_PCT and abs(g[2] - m[2]) <= TOL_PCT, m[0]

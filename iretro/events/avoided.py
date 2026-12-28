@@ -18,7 +18,8 @@ def detect_avoided(trace: Trace, race: Race, s: Settings, incidents: dict[int, l
     """Incident d'une voiture jusqu'à avoided_max_gap_s devant moi, où je ne suis pas pris, vu à sa perte
     de vitesse. Un marqueur du replay seul n'en crée pas : il double un incident déjà vu, ou ne coûte
     presque rien à cette voiture (mesuré le 22/12). Ma
-    réaction y est mesurée (règle 1) : sans réaction, events.json l'écrit `nearby_incident`."""
+    réaction y est mesurée (règle 1) : sans réaction, events.json l'écrit `nearby_incident` ; à mon stand, il ne
+    me concerne pas."""
     me, t = trace.player, trace.t
     mine = incidents.get(me, [])
     out = []
@@ -36,9 +37,12 @@ def detect_avoided(trace: Trace, race: Race, s: Settings, incidents: dict[int, l
                 continue  # j'ai été pris dedans : déjà couvert par mon propre incident
             score = int(55 + (s.avoided_max_gap_s - g) * 8)
             window = incident_window(trace, c, inc, s)
+            r = my_reaction(trace, race, s, incidents, c, window, g, channels)
+            if r is None:
+                continue  # garé après un abandon, je « réagissais » à toute la course
             e = Event("avoidance", t[k] - 4, t[k] + 8, t[k], score, lap=lap_of(trace, k), opponent=c,
                       details={"gap_s": round(g, 2), "opponent_time_lost_s": inc["time_lost_s"]},
                       incident_window=window)
-            apply_reaction(e, my_reaction(trace, race, s, incidents, c, window, g, channels))
+            apply_reaction(e, r)
             out.append(e)
     return out

@@ -87,7 +87,7 @@ def test_variables_renommees():
     assert compat.resolve_vars(["TrackTempCrew"], ["TrackTemp", "TrackTempCrew"]) == {"TrackTempCrew": "TrackTempCrew"}
     assert compat.normalise_row({"TrackTemp": 30.0}) == {"TrackTemp": 30.0, "TrackTempCrew": 30.0}
     assert compat.normalise_row({"TrackTemp": 30.0, "TrackTempCrew": 31.0})["TrackTempCrew"] == 31.0
-    assert compat.missing_vars(["SessionTime"]) == ["CarIdxLapDistPct"]
+    assert compat.missing_vars(["SessionTime", "SessionState"]) == ["CarIdxLapDistPct"]
 
 
 def test_version_iracing():
@@ -273,7 +273,7 @@ def test_version_dans_chaque_fichier(tmp_path):
     folder, moments = make_course(tmp_path, transform=both)
     assert moments["iracing"]["version"] == VERSION_IR                    # moments.json
     c = course_data.extraire(folder, say=quiet)
-    assert c["version"] == "1.9"
+    assert c["version"] == "1.10"
     assert c["iracing"] == {"version": VERSION_IR, "source": "WeekendInfo", "build": "Release", "sdk": 2}
     assert c["session"]["version_simulateur"] == VERSION_IR              # champ 1.0 gardé
     assert POSITIONS.load(folder)["iracing"]["version"] == VERSION_IR
@@ -283,7 +283,7 @@ def test_version_dans_chaque_fichier(tmp_path):
     assert idx["version"] == "1.3" and idx["courses"][0]["iracing"]["version"] == VERSION_IR
     # analyse.json reprend la version notée dans course.json
     doc = perf.analyser_dossier(folder, racine=folder.parent.parent)
-    assert doc["version"] == perf.VERSION == "1.4" and doc["iracing"]["version"] == VERSION_IR
+    assert doc["version"] == perf.VERSION == "1.5" and doc["iracing"]["version"] == VERSION_IR
     assert perf.charger(folder)["iracing"]["version"] == VERSION_IR
 
 

@@ -8,7 +8,7 @@ import pytest
 
 from iretro import telemetrie
 from iretro.formats import DRIVING, TELEMETRY
-from iretro.telemetrie import extraction, synthetique, techniques
+from iretro.telemetrie import extraction, pilotage, synthetique, techniques
 from iretro.telemetrie.car import WHEELBASE_M
 from iretro.telemetrie.signals import Signals
 
@@ -70,9 +70,25 @@ def _voies(**change):
     return ch
 
 
+MIROIR = {"lf": "rf", "rf": "lf", "lr": "rr", "rr": "lr"}
+
+
+def _miroir(ch):
+    """Les mêmes tours sur un circuit vu dans un miroir : le virage à gauche devient un virage à droite."""
+    signes = ("steering_deg", "lat_accel_g", "yaw_rate_deg_s", "velocity_y_ms")
+    out = {k: [None if x is None else -x for x in v] if k in signes else v for k, v in ch.items()}
+    return {**out, **{f"{w}_speed_kmh": ch[f"{autre}_speed_kmh"] for w, autre in MIROIR.items() if f"{autre}_speed_kmh" in ch}}
+
+
 def _detecter(ch):
+    """Mes techniques, les mêmes à droite qu'à gauche : vérifié à chaque appel."""
     tours = [{"n": n + 1, "debut_s": n * TOUR_S, "fin_s": (n + 1) * TOUR_S} for n in range(TOURS)]
-    return techniques.detect(Signals(ch, AVANT), LONGUEUR, tours, VIRAGES)
+    trouvees, a_droite = (techniques.detect(Signals(x, AVANT), LONGUEUR, tours, VIRAGES) for x in (ch, _miroir(ch)))
+    for m in a_droite:
+        if "wheels" in m["measures"]:
+            m["measures"]["wheels"] = [w for w in MIROIR if MIROIR[w] in m["measures"]["wheels"]]
+    assert a_droite == trouvees
+    return trouvees
 
 
 def _tour(moments, n=4, track=None):
@@ -265,6 +281,16 @@ def test_voies_absentes():
     m = _tour(_detecter(ch))
     assert [x["kind"] for x in m] == ["straight_braking", "clean_throttle"]
     assert m[0]["measures"]["at_limit"] is None
+
+
+@pytest.mark.parametrize("absente, attendu", [("throttle", ["straight_braking", "trail_braking"]), ("brake", [])])
+def test_pedale_absente(absente, attendu):
+    """Une pédale qu'iRacing ne donne pas n'est pas une pédale jamais touchée : ni roue libre, ni lever de pied."""
+    ch = _voies()
+    del ch[absente]
+    assert _types(_detecter(ch)) == attendu
+    passage = pilotage.passages(ch, LONGUEUR, [{"n": 4, "debut_s": 60.0, "fin_s": 80.0}], VIRAGES)[0]
+    assert passage["min_speed_kmh"] == 90 and passage.get("coast_s") is None and passage.get("lift_m") is None
 
 
 # ---------------------------------------------------------------- dans pilotage.json

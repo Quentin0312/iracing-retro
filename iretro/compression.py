@@ -27,6 +27,7 @@ import time
 import uuid
 from pathlib import Path
 
+from .ffmpeg import nvenc_available, trouver_outils
 from .formats import COMPRESSED_SUFFIX, replace_file, segment_compressed
 
 SUFFIXE = COMPRESSED_SUFFIX
@@ -77,13 +78,6 @@ def sur_le_disque(p: Path) -> None:
 
 
 # ---------- ffmpeg ----------
-def _nvenc_hevc(ffmpeg: str) -> bool:
-    r = subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
-                        "color=black:s=256x256:d=0.2", "-c:v", "hevc_nvenc", "-f", "null", "-"],
-                       capture_output=True, text=True)
-    return r.returncode == 0
-
-
 def pistes(outils, p: Path) -> dict[str, float]:
     """Durée de chaque piste image et son, dans l'ordre : {"video0": 806.4, "audio0": 806.4}."""
     r = subprocess.run([outils.ffprobe, "-v", "error", "-show_entries", "stream=codec_type,duration",
@@ -260,10 +254,9 @@ def compresser_course(dossier: Path, remplacer: bool = True, outils=None, say=pr
         say("Pas de course entière dans ce dossier.")
         return False
     if outils is None:
-        from .ffmpeg import trouver_outils
         outils = trouver_outils(None, "x264", False)
     effacer_provisoires(dossier)
-    nvenc = _nvenc_hevc(outils.ffmpeg)
+    nvenc = nvenc_available(outils.ffmpeg, "hevc_nvenc")
     fini = True
     for seg in m.get("segments", []):
         reprendre_note(dossier, m, seg, outils, say)

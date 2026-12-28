@@ -11,8 +11,9 @@ horloge que les vidéos (secondes de session).
 Rattachement d'un .ibt à une course (course.json) :
   1. même numéro de sous-session iRacing (`SubSessionID`) et le fichier
      contient la session de course (`SessionNum`) ;
-  2. sinon (sous-session inconnue d'un côté) : même circuit, fichier commencé
-     moins de 12 h avant ou après la course, et contenant la session de course.
+  2. sinon (sous-session inconnue d'un côté : course hors ligne, contre l'IA) : même
+     circuit, fichier commencé moins de 12 h avant ou après la course, et mes passages
+     de la ligne aux mêmes instants que dans la course.
 """
 from __future__ import annotations
 
@@ -25,9 +26,11 @@ from pathlib import Path
 from ..compat import iracing_info
 from ..formats import TELEMETRY
 from .ibt import FormatIbtInvalide, Ibt
+from .pilotage import passages_ligne
 
 FORMAT, VERSION, FICHIER = TELEMETRY.name, TELEMETRY.version, TELEMETRY.filename
 ECART_DATE_MAX_H = 12
+ECART_LIGNE_S = 0.2     # mes passages de la ligne, télémétrie contre replay : 0,02 s au plus sur 7 vraies courses
 
 # nom dans le .ibt -> (voie gardée, conversion, décimales) ; clés en anglais (règle des nouveaux formats)
 VOIES = {
@@ -142,21 +145,31 @@ def correspond(info: dict, manifeste: dict) -> str | None:
     return None
 
 
-def _sans_chevauchement(candidats: list[dict], manifeste: dict) -> list[dict]:
-    """Rattachement par circuit et date : plusieurs courses le même soir sur le
-    même circuit (hors ligne, contre l'IA) peuvent correspondre. On part du
-    fichier le plus proche de la date de la course et on n'ajoute que ceux dont
-    la plage de SessionTime ne chevauche pas celles déjà gardées (une course
-    répartie sur plusieurs fichiers se suit dans le temps ; deux courses
-    différentes repartent de zéro et se chevauchent)."""
-    dc = _date_course(manifeste)
-    loin = float("inf")
-    ordre = sorted(candidats, key=lambda i: abs((dc - i["date"]).total_seconds()) if dc and i["date"] else loin)
-    gardes: list[dict] = []
-    for i in ordre:
-        if all(i["fin_s"] <= g["debut_s"] or i["debut_s"] >= g["fin_s"] for g in gardes):
-            gardes.append(i)
-    return gardes
+def mes_tours(manifeste: dict) -> list[dict]:
+    """Mes tours de course.json, ceux dont le début et la fin sont datés."""
+    moi = (manifeste.get("pilote") or {}).get("car_idx")
+    for v in manifeste.get("voitures") or []:
+        if v.get("car_idx") == moi:
+            return [t for t in v.get("tours") or [] if t.get("debut_s") is not None and t.get("fin_s") is not None]
+    return []
+
+
+def _meme_course(chemin: Path, manifeste: dict) -> bool:
+    """Rattachement par circuit et date : plusieurs courses le même soir sur le même circuit (hors ligne, contre
+    l'IA) peuvent correspondre. Mes passages de la ligne tranchent : ceux de course.json qui tombent pendant ce
+    fichier s'y retrouvent, sauf un tour que le replay me compte pendant un remorquage. Un fichier où je ne boucle
+    aucun tour n'est pas gardé : rien ne dit de quelle course il vient."""
+    num = (manifeste.get("session") or {}).get("num_session_course")
+    with Ibt(chemin) as f:
+        voies = f.voies(["SessionNum", "SessionTime", "LapDistPct"])
+    temps, nums, pct = (voies.get(nom) or [] for nom in ("SessionTime", "SessionNum", "LapDistPct"))
+    course = [i for i in range(len(pct)) if num is None or not nums or nums[i] == num]
+    if not course:
+        return False
+    vus = [t for _, t in passages_ligne([temps[i] for i in course], [pct[i] if 0.0 <= pct[i] <= 1.0 else None for i in course])]
+    attendus = [tour["fin_s"] for tour in mes_tours(manifeste) if temps[course[0]] <= tour["fin_s"] <= temps[course[-1]]]
+    trouves = sum(any(abs(t - x) <= ECART_LIGNE_S for x in vus) for t in attendus)
+    return trouves > 0 and 2 * trouves >= len(attendus)
 
 
 def trouver(manifeste: dict, dossier_ibt: Path | None = None) -> list[Path]:
@@ -175,7 +188,7 @@ def trouver(manifeste: dict, dossier_ibt: Path | None = None) -> list[Path]:
         mode = correspond(i, manifeste) if i else None
         if mode:
             par_mode[mode].append(i)
-    trouves = par_mode["sous-session"] or _sans_chevauchement(par_mode["circuit et date"], manifeste)
+    trouves = par_mode["sous-session"] or [i for i in par_mode["circuit et date"] if _meme_course(i["chemin"], manifeste)]
     trouves.sort(key=lambda i: (i["date"] or datetime.min.replace(tzinfo=timezone.utc), i["chemin"].name))
     return [i["chemin"] for i in trouves]
 

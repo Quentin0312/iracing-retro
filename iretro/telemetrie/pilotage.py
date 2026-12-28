@@ -37,21 +37,27 @@ def tours_depuis_telemetrie(ch: dict) -> list[dict]:
     """Tours vus par la télémétrie seule (sans course.json) : un tour à chaque
     passage de la ligne, numéroté par la voie `lap` d'iRacing. Même forme que
     les tours de course.json (n, debut_s, fin_s)."""
-    t, p = ch["t"], ch["lap_pct"]
-    lap = ch.get("lap") or [None] * len(t)
-    lignes = [i for i in range(1, len(t)) if p[i - 1] is not None and p[i] is not None and p[i - 1] - p[i] > 0.5]
+    lap = ch.get("lap") or [None] * len(ch["t"])
     out = []
-    for a, b in zip(lignes, lignes[1:]):
-        n = lap[a] if lap[a] is not None else len(out) + 1
-        out.append({"n": n, "debut_s": _ligne(t, p, a), "fin_s": _ligne(t, p, b)})
+    lignes = passages_ligne(ch["t"], ch["lap_pct"])
+    for (i, debut), (_, fin) in zip(lignes, lignes[1:]):
+        n = lap[i] if lap[i] is not None else len(out) + 1
+        out.append({"n": n, "debut_s": debut, "fin_s": fin})
     return out
 
 
-def _ligne(t, p, i) -> float:
-    """Instant du passage de la ligne entre les échantillons i-1 et i."""
-    a, b = p[i - 1], p[i] + 1.0
-    w = (1.0 - a) / (b - a) if b > a else 0.0
-    return t[i - 1] + w * (t[i] - t[i - 1])
+def passages_ligne(t: list[float], p: list[float | None]) -> list[tuple[int, float]]:
+    """Mes passages de la ligne : l'échantillon qui la suit, et l'instant interpolé. Pile sur la ligne, un échantillon
+    peut manquer (0,99982 puis rien puis 0,00018 : 3 vraies courses sur 7), le passage reste vu."""
+    out, avant = [], None
+    for i, b in enumerate(p):
+        if b is None:
+            continue
+        if avant is not None and p[avant] - b > 0.5 and (avant == i - 1 or t[i] - t[avant] <= MAX_GAP_S):
+            w = (1.0 - p[avant]) / (b + 1.0 - p[avant])
+            out.append((i, t[avant] + w * (t[i] - t[avant])))
+        avant = i
+    return out
 
 
 # ---------------------------------------------------------------- passages
@@ -142,11 +148,11 @@ def indicateurs(tr: Tour, ks: list[int]) -> dict:
     if gaz and all(g is not None for g in gaz):
         # pied levé sans freiner (courbe rapide)
         kl = next((k for k in range(kmin + 1) if gaz[k] < 0.5), None)
-        out["lift_m"] = rounded(X[kl], 1) if kl is not None and k0 is None else None
+        out["lift_m"] = rounded(X[kl], 1) if kl is not None and k0 is None and ch.get("brake") else None
         kp = next((k for k in range(kmin, len(gaz)) if gaz[k] >= FULL_THROTTLE), None)
         out["full_throttle_m"] = rounded(X[kp], 1) if kp is not None else None
         out["coast_s"] = rounded(sum(T[k + 1] - T[k] for k in range(len(T) - 1)
-                                if gaz[k] < LIFTED and frein[k] < BRAKE_ON))
+                                if gaz[k] < LIFTED and frein[k] < BRAKE_ON)) if ch.get("brake") else None
         out["full_throttle_share_pct"] = rounded(100 * sum(T[k + 1] - T[k] for k in range(len(T) - 1)
                                                       if gaz[k] >= FULL_THROTTLE) / max(1e-9, T[-1] - T[0]), 1)
     rap = [x for x in (_val(ch, "gear", i) for i in idx) if x is not None and x > 0]

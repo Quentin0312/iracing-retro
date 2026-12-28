@@ -43,6 +43,9 @@ npm run dev                   # dans le navigateur ; catalogue des composants : 
 npm run runtime && npm run dist   # (Windows) installateur dans app/release/ (docs/installation.md)
 ```
 
+Installation de la page web privée (Linux, Docker) : `tests/vps/lancer.sh debian:12` l'installe sur une machine neuve,
+la met à jour, la casse et la retire (`vps.yml` en CI, quand ce qui tourne sur le VPS change).
+
 La CI (`.github/workflows/tests.yml`) lance lint + tests sous Linux et Windows à chaque PR, et pour
 l'appli `npm run check` (Linux et Windows) + les tests visuels (Linux), et sous Windows construit et
 essaie l'appli installable (runtime + installateur, gardé 7 jours dans les artefacts).
@@ -106,6 +109,8 @@ En attendant, chaque besoin a un seul endroit :
 | Place en course, voisines au classement, arrivée figée (seule définition : trace, vue d'une course, montage) | `trace.py` (`Standing`), par `Race.standing` dans la détection |
 | Place à l'arrivée selon la règle d'iRacing, même quand je quitte la course avant la fin ; résultats du replay encore provisoires ou non | `events/race.py` (`Race.finish_positions`, `Race.final_results`) |
 | Événements de ma course (dépassements, batailles, incidents, pression…) : seul endroit qui les détecte | `events/` → `events.json` (`detect_events`, `events.gaps`) ; conception : https://claude.ai/artifact/UbvuokvqX7QCkfACwhi6RM ; règles et seuils : tableau des événements détectés (Références) |
+| La piste change en cours de course (pluie, piste qui sèche) : quels moments se comparent ; lu dans le rythme du peloton, jamais dans la météo | `track_state.py` (`TrackState`) ; mon temps habituel dans un virage, à un moment de la course : `events/track.py` ; la vitesse habituelle d'une voiture : `Trace.expected_speed` ; périodes dont les tours se comparent (carte des virages, duel, mes gestes) : `perf/analyse.py` (`periodes_comparees` d'analyse.json, `se_compare`) ; mes techniques, jugées à part dans chaque état : `Signals.measured_during` |
+| Météo de ma course, mesurée dans le replay pendant la course (ce que la session annonce est faux : « 0 % » de pluie sous une averse) ; course mouillée, donc comparable à aucune autre : `is_wet` | `course_data/metadata.py` (`conditions` de course.json), `weather.py` |
 | Moments forts (ce qu'on filme), à partir des événements ; caméra selon l'écart (`GapCameras`) | `highlights/` |
 | Règle des caméras (jamais de TV), rôles de caméra et leurs groupes iRacing | `cameras.py` (`is_forbidden`, `CAMERA_GROUPS`, `camera_group`) ; liste des groupes d'un replay : `common.camera_groups` |
 | Arrêts au stand de toutes les voitures | `stands.py` |
@@ -117,11 +122,12 @@ En attendant, chaque besoin a un seul endroit :
 | Ma place au rythme (tour médian face à ma classe) et à l'arrivée, course par course | `pace.py` (`places`), servi dans La semaine |
 | Analyse de performance, bilan de la semaine | `perf/`, `semaine/` |
 | Retour sur un circuit : mes semaines au même endroit avec la même voiture (`combo`), réunies dans le même bilan, et ce que chaque virage a changé depuis la fois d'avant (jugé contre le hasard) | `semaine/visits.py` (`gather`), servi par la vue de La semaine (`week_view.py`) ; quelles semaines vont ensemble : `visits_by_combo` de `semaine/donnees.py` |
-| Vrais noms des virages (par circuit et tracé ; « Vn » quand un nom manque) | `corner_names.py` (`name_at`), données `data/corner_names.json` |
+| Virages de chaque circuit, livrés avec l'appli : place, numéro, vrai nom (« Vn » quand un nom manque) ; découpage du tour, stable dès la première course | `corner_names.py`, données `data/corner_names.json` (ajouter un circuit : `docs/format-analyse.md`) ; `perf/decoupage.py` (`first_split`) |
 | Moi face à un pilote de ma course environ 1 s plus rapide (choix de la référence, écart mètre par mètre, entrée et sortie de chaque virage, freinage et courbe de vitesse des deux) | `reference.py` → `reference_gap.json` |
 | Vitesse et début de freinage de n'importe quelle voiture à partir de ses positions ; instants recalés sur les images du replay (`frame_clock`) | `perf/driving.py` |
 | Télémétrie de ma voiture (.ibt) : lecture, rattachement à la course, pilotage par virage, mes gestes habituels dans chaque virage (`usual.py`) | `telemetrie/` (`ibt.py` seul lecteur du format .ibt) |
 | Mes techniques de pilotage : pédales, équilibre, repères mesurés de chaque voiture (jamais de réglage par voiture), budget d'adhérence | `telemetrie/` : `techniques.py`, `balance.py`, `car.py` (`references.py` pour une course trop courte), `grip.py`. Changer un seuil de l'équilibre : nouvel examen sur des voitures simulées jamais vues (`python -m tests.examen_techniques`), règles dans `docs/connaissances-appliquees.md` |
+| Trail braking d'un autre pilote, lu dans le replay (60 valeurs par seconde) d'après mes propres `.ibt` ; calcul seul, rien ne l'affiche | `other_driver/` ; ce qui passe l'examen et ce qui ne passe pas : `docs/connaissances-appliquees.md`. Changer la lecture demande un nouvel examen sur des séances jamais vues |
 | Chaîne complète, lot du soir, tâche planifiée | `retro.py`, `lot/` (`python -m iretro.lot` ; `race.py` une course, `steps.py` ses étapes, `process.py` chien de garde et arrêt, `recovery.py` remise en ordre après un arrêt net), `planification.py` |
 | État du lot, verrou, demande d'arrêt, choix des courses à analyser (interface publique du lot : le serveur n'importe jamais `lot`) | `batch_state.py` (`load_state`, `read_lock`, `select`, `runs` : quels lots ont tourné ; `identify` : quel replay est quelle course, iRacing réutilise ses noms), formats `BATCH_STATE`, `REPLAY_ARCHIVE` |
 | Page Réglages : réglages montrés, valeurs permises, enregistrement (`config.write_setting`) | `settings_view.py` ; un réglage n'y entre que s'il est à l'utilisateur (jamais un seuil de détection, une caméra ni un choix technique) |
@@ -134,7 +140,7 @@ En attendant, chaque besoin a un seul endroit :
 | Envoyer une belle action : extrait léger (H.264, 20 Mo au plus) mis dans le presse-papiers de Windows | `share.py`, dernier extrait dans `partage/` |
 | Saison et semaine de course d'iRacing d'une date (servies dans `season_week` ; écriture et regroupement côté appli : `app/src/lib/seasonWeek.ts`) | `season.py` ; une saison à rallonge s'y ajoute dans `LONG_SEASONS` |
 | Appli graphique : composants, design tokens, mise en forme des valeurs, types des formats | `app/` (voir « Appli graphique » plus bas) |
-| Page web privée (V2) : ce que le PC publie (`publication.py`, jamais une vidéo : elles se lisent sur le PC), l'envoi (`sync.py`, section `[distance]`) et son arrêt avant de toucher aux données ou à l'appli (`one_send.py`), le serveur du VPS (`server.py`, `store.py`, `access.py`, `admin.py`) ; installation du VPS | `remote/`, `installer/vps/` ; contrat et mise en route : `docs/acces-distance.md` |
+| Page web privée (V2) : ce que le PC publie (`publication.py`, jamais une vidéo : elles se lisent sur le PC), l'envoi (`sync.py`, section `[distance]`) et son arrêt avant de toucher aux données ou à l'appli (`one_send.py`), le serveur du VPS (`server.py`, `store.py`, `access.py`, `admin.py`) ; installation du VPS, commande `iretro-web`, mise à jour chaque nuit | `remote/`, `installer/vps/`, essayée pour de vrai par `tests/vps/` ; contrat, mise en route et sécurité : `docs/acces-distance.md` |
 | Appli installée : Python embarqué, ffmpeg, installateur, mises à jour ; version du code qui tourne | `installer/` (`build_runtime.py`), `iretro/version.py` ; conception et raisons : `docs/installation.md` |
 | Allumage du PC à distance (V2, inactif sans réglage) : partie du VPS (`hub.py`, bibliothèque standard seule), agent du PC, extinction, tâche au démarrage ; programme de l'ESP32 | `remote_pc/`, `firmware/atom-wake/` ; protocole et raisons : `docs/allumage-a-distance.md` |
 | Vidéos que l'appli a le droit de servir, chez soi et à distance | `media.py` (`media_file`) |

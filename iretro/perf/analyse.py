@@ -16,6 +16,7 @@ from ..circuit import position_on_map
 from .donnees import HORS_PISTE, SURFACES_STAND, Course, Voiture, instants
 
 from ..formats import ANALYSE, video_sources, videos_covering
+from ..track_state import TrackState
 from ..version import code_version
 from ..values import rounded
 
@@ -84,6 +85,36 @@ def drop_lost_control(passes: list[dict], corner: str, speed: str, clean: str) -
                 p[clean] = False
 
 
+# ---------------------------------------------------------------- la piste change en pleine course
+
+def periodes_comparees(course: Course, tous: dict[int, dict[int, list[dict]]]) -> list[dict] | None:
+    """Quand la pluie arrive ou que la piste sèche (`iretro.track_state`), les périodes où la piste est dans l'état où j'ai le plus
+    roulé : [{"debut_s", "fin_s"}]. Elles seules se comparent : les tours mouillés de l'un face aux tours secs de l'autre
+    disaient que je perds 0,3 s par virage là où nous sommes à égalité. None : toute la course."""
+    def milieu(p: dict) -> float:
+        return (p["debut_s"] + p["fin_s"]) / 2
+
+    track = TrackState((milieu(p), c, k, p["temps_s"]) for c, tours in tous.items() if c != course.joueur
+                       for n, ps in tours.items() if n > 1 for k, p in enumerate(ps)
+                       if p["temps_s"] is not None and not p["stand"])
+    miens = [milieu(p) for ps in tous[course.joueur].values() for p in ps if p["propre"]]
+    periodes = track.main_periods(miens, course.t[0], course.t[-1])
+    return periodes and [{"debut_s": rounded(a), "fin_s": rounded(b)} for a, b in periodes]
+
+
+def se_compare(periodes: list[dict] | None, debut_s: float | None, fin_s: float | None) -> bool:
+    """Ce passage, ou ce tour, est-il tout entier dans une période comparée (`periodes_comparees`) ? Un tour commencé juste
+    avant la pluie serait le meilleur des tours mouillés."""
+    return periodes is None or (None not in (debut_s, fin_s)
+                                and any(p["debut_s"] <= debut_s and fin_s <= p["fin_s"] for p in periodes))
+
+
+def _compares(passages: dict[int, list[dict]], periodes: list[dict] | None) -> dict[int, list[dict]]:
+    """Les passages d'une voiture, où ne restent propres que ceux des périodes comparées."""
+    return {n: [{**p, "propre": p["propre"] and se_compare(periodes, p["debut_s"], p["fin_s"])} for p in ps]
+            for n, ps in passages.items()}
+
+
 def _stats(temps: list[float]) -> dict:
     return {
         "passages_propres": len(temps),
@@ -105,14 +136,6 @@ def stats_par_virage(passages: dict[int, list[dict]], virages: list[dict]) -> li
                     "vitesse_min_mediane_kmh": rounded(statistics.median(vmin), 1) if vmin else None,
                     "perte_moyenne_s": rounded(s["moyen_s"] - s["meilleur_s"]) if propres else None})
     return out
-
-
-# ---------------------------------------------------------------- vidéos
-
-# Où voir un passage (vidéos de course.json) : outils communs à l'analyse, la semaine et la
-# télémétrie, rangés avec le format qu'ils lisent (iretro.formats.course). Anciens noms gardés.
-sources_video = video_sources
-videos_du_passage = videos_covering
 
 
 # ---------------------------------------------------------------- comparaison aux autres
@@ -244,7 +267,7 @@ def enchainements(tous: dict[int, dict[int, list[dict]]], moi: int, autres: list
              "ecart_a_rythme_egal_s": None, "ecart_a_rythme_egal_pct": None, "rang": None,
              "meilleur_passage": None}
         if best:
-            e["meilleur_passage"] = {**best, "videos": videos_du_passage(sources, best["debut_s"], best["fin_s"])
+            e["meilleur_passage"] = {**best, "videos": videos_covering(sources, best["debut_s"], best["fin_s"])
                                      if best["debut_s"] is not None and best["fin_s"] is not None else []}
         if mien is not None and meds:
             pm = statistics.median(meds)
@@ -270,15 +293,12 @@ def enchainements(tous: dict[int, dict[int, list[dict]]], moi: int, autres: list
 
 # ---------------------------------------------------------------- document complet
 
-def version_outil() -> str | None:
-    """Le commit du code qui a fait le calcul (iretro.version, appli installée comprise)."""
-    return code_version()
-
-
 def analyser(course: Course, virages: list[dict], info_decoupage: dict) -> dict:
     moi = course.moi
     tous = {c: passages_voiture(course, v, virages) for c, v in course.voitures.items()}
-    stats = {c: stats_par_virage(p, virages) for c, p in tous.items()}
+    periodes = periodes_comparees(course, tous)
+    compares = {c: _compares(p, periodes) for c, p in tous.items()}
+    stats = {c: stats_par_virage(p, virages) for c, p in compares.items()}
     mes_passages, mes_stats = tous[moi.car_idx], stats[moi.car_idx]
     autres = {c: s for c, s in stats.items() if c != moi.car_idx and course.voitures[c].classe_id == moi.classe_id}
     noms = {c: v.nom for c, v in course.voitures.items()}
@@ -292,18 +312,18 @@ def analyser(course: Course, virages: list[dict], info_decoupage: dict) -> dict:
         tours.append({
             "n": tr["n"], "temps_s": tr.get("temps_officiel_s") or tr.get("temps_s"), "propre": bool(tr.get("propre")),
             "virages_s": [p["temps_s"] for p in ps],
-            "perte_s": [rounded(p["temps_s"] - s["meilleur_s"]) if p["temps_s"] is not None and s["meilleur_s"] is not None
-                        else None for p, s in zip(ps, mes_stats)],
+            "perte_s": [rounded(p["temps_s"] - s["meilleur_s"]) if None not in (p["temps_s"], s["meilleur_s"])
+                        and se_compare(periodes, p["debut_s"], p["fin_s"]) else None for p, s in zip(ps, mes_stats)],
         })
     propres = [t["temps_s"] for t in tours if t["propre"] and t["temps_s"]]
     meilleur_tour = min(propres, default=None)
     theo = moi.tour_theorique_s
 
-    sources = sources_video(course.manifeste)
+    sources = video_sources(course.manifeste)
     passages = []
     for n in sorted(mes_passages):
         for p in mes_passages[n]:
-            videos = (videos_du_passage(sources, p["debut_s"], p["fin_s"])
+            videos = (videos_covering(sources, p["debut_s"], p["fin_s"])
                       if p["debut_s"] is not None and p["fin_s"] is not None else [])
             passages.append({"id": f"{p['virage']}-T{n}", **p, "videos": videos})
 
@@ -331,11 +351,12 @@ def analyser(course: Course, virages: list[dict], info_decoupage: dict) -> dict:
     return {
         "format": FORMAT, "version": VERSION, "course": course.id,
         "iracing": course.manifeste.get("iracing"),   # version du simulateur qui a produit les données
-        "calcul": {"le": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "outil": version_outil(),
+        "calcul": {"le": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "outil": code_version(),
                    "course_version": course.manifeste.get("version"), "carte": bool(carte)},
         "decoupage": {**info_decoupage, "nb_virages": len(virages), "longueur_m": course.longueur_m,
                       "virages": sortie_virages},
         "pilote": {"car_idx": moi.car_idx, "nom": moi.nom},
+        "periodes_comparees": periodes,
         "resume": {
             "tours_propres": len(propres),
             "meilleur_tour_s": rounded(meilleur_tour),
@@ -349,7 +370,7 @@ def analyser(course: Course, virages: list[dict], info_decoupage: dict) -> dict:
         "virages": mes_stats,
         "tours": tours,
         "comparaison": cmp_,
-        "enchainements": enchainements(tous, moi.car_idx, list(autres), virages, mes_stats,
+        "enchainements": enchainements(compares, moi.car_idx, list(autres), virages, mes_stats,
                                        cmp_["rythme_relatif"], sources),
         "passages": passages,
         "voitures": voitures,

@@ -9,6 +9,8 @@ Versions d'analyse.json : 1.1 = enchainements ; 1.2 = bloc « iracing » ; 1.3 =
 contrôle restée sur la piste n'est plus un passage propre (rien à compléter dans un fichier 1.2) ;
 1.4 = un seul tour théorique, celui de course.json (meilleurs secteurs réunis). La somme des meilleurs
 virages est retirée : dans un enchaînement, le meilleur passage d'un virage peut se payer dans le suivant.
+1.5 = quand la piste change en pleine course (pluie, piste qui sèche), seules se comparent les périodes où elle est dans le même
+état (`periodes_comparees` ; null dans un fichier plus ancien : toute la course y était comparée).
 """
 from __future__ import annotations
 
@@ -17,6 +19,7 @@ from .core import Format
 
 def _upgrade_analyse(doc: dict) -> dict:
     doc.setdefault("iracing", None)        # 1.0 et 1.1 : version d'iRacing non notée
+    doc.setdefault("periodes_comparees", None)
     _sector_theoretical_lap(doc)
     return doc
 
@@ -34,7 +37,7 @@ def _sector_theoretical_lap(doc: dict) -> None:
         car.pop("tour_theorique_s", None)
 
 
-ANALYSE = Format(name="iretro.analyse", version="1.4", filename="analyse.json", page="format-analyse.md",
+ANALYSE = Format(name="iretro.analyse", version="1.5", filename="analyse.json", page="format-analyse.md",
                  compact=True, upgrade=_upgrade_analyse)
 DECOUPAGE = Format(name="iretro.decoupage", version="1.0", filename="decoupage.json",
                    page="format-analyse.md#découpage-en-virages")

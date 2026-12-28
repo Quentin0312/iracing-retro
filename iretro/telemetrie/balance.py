@@ -110,7 +110,8 @@ def balance(s: Signals, brakes: list[dict]) -> list[dict]:
             continue            # rattrapé au contre-braquage ou parti en tête-à-queue : c'est un survirage
         drifting[a:b + 1] = [True] * (b + 1 - a)
         out.append(moment("four_wheel_drift", a, b, {
-            **rear_measures(a, b), "mean_throttle_pct": rounded(100 * statistics.fmean(s.throttle[a:b + 1]), 1)}))
+            **rear_measures(a, b),
+            "mean_throttle_pct": rounded(100 * statistics.fmean(s.throttle[a:b + 1]), 1) if s.pedals else None}))
 
     # la voiture pivote pendant que le frein se relâche, avec bien moins de volant que d'habitude pour cette courbe
     rotating = [False] * s.n

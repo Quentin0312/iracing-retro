@@ -54,6 +54,7 @@ def car_docs(trace: Trace, race, rows: list[dict], official: dict, starts: list[
     """Une entrée par voiture : pilote, résultat, tours. `official` : verdict d'iRacing par UserID."""
     standing, results = race.standing, trace.results
     places, final = race.finish_positions(trace), race.final_results(trace)
+    start = race.start_s if race.start_seen else None
     # Un replay enregistré avant que les compteurs arrivent donne 0 incident à tous les pilotes :
     # l'information manque, ce n'est pas un vrai 0.
     counted = any(compat.to_int(r.get("Incidents")) for r in results.values())
@@ -62,7 +63,7 @@ def car_docs(trace: Trace, race, rows: list[dict], official: dict, starts: list[
         d = trace.drivers.get(c, {})
         end = race.finish_s.get(c)
         verdict = official.get(compat.to_int(d.get("UserID")))
-        laps = laps_of(trace, standing, rows, c, race.start_s, end, starts, verdict["laps"] if verdict else None)
+        laps = laps_of(trace, standing, rows, c, start, end, starts, verdict["laps"] if verdict else None)
         res = results.get(c) or {}
         class_position = compat.to_int(compat.get(final, c, "ClassPosition"))  # 0 = premier chez iRacing
         cars.append({
@@ -80,7 +81,7 @@ def car_docs(trace: Trace, race, rows: list[dict], official: dict, starts: list[
             "abandon": res.get("ReasonOutStr") or None,
             "damier_s": rounded(end),
             "tours": laps, "resume": lap_summary(laps),
-            "unfinished_lap": unfinished_lap(trace, standing, c, laps, race.start_s, end),
+            "unfinished_lap": unfinished_lap(trace, standing, c, laps, start, end),
         })
     return cars
 
@@ -101,7 +102,8 @@ def result_doc(mine: dict, cars: list[dict], race_laps) -> dict:
     return {
         "grille": mine["grille"], "arrivee": arrivee,
         "places_gagnees": (mine["grille"] - arrivee) if mine["grille"] and arrivee else None,
-        "tours": len(mine["tours"]), "tours_course": race_laps, "incidents": mine["incidents"],
+        # le numéro du dernier tour bouclé : les premiers manquent quand le replay commence plus tard
+        "tours": mine["tours"][-1]["n"] if mine["tours"] else 0, "tours_course": race_laps, "incidents": mine["incidents"],
         **{k: my[k] for k in ("meilleur_tour_s", "tour_moyen_s", "regularite_s", "tour_theorique_s")},
         "meilleur_tour_course_s": best_any, "ecart_meilleur_tour_s": g_best, "ecart_meilleur_tour_pct": g_best_pct,
         "meilleur_tour_moyen_course_s": best_avg, "ecart_tour_moyen_s": g_avg, "ecart_tour_moyen_pct": g_avg_pct,
@@ -206,7 +208,8 @@ def build(folder: Path) -> tuple[dict, dict, dict | None]:
     replay = REPLAY_ARCHIVE.read(folder)
 
     pos = positions_doc(trace, rows, header)
-    meta = metadata(session, me, rows)
+    my_end = race.finish_s.get(me) or trace.retired_s(me) or trace.t[-1]
+    meta = metadata(session, me, [r for r in rows if race.start_s <= r["SessionTime"] <= my_end])
     # sans tour propre : le tracé d'une autre course ici, plus sûr qu'un tour avec une sortie de piste
     circ = (circuit_doc(trace, rows, session, mine["tours"]) or known_circuit(folder, meta["circuit"]["id"])
             or circuit_doc(trace, rows, session, mine["tours"], clean=False))

@@ -19,6 +19,7 @@ Décision de Quentin du 22/12/2026 : un pilote de ma course, environ 1 s plus ra
 - Assez de données : un pilote dont on connaît le temps habituel dans au moins trois virages sur quatre passe avant les autres. Celui qui a abandonné après un seul tour rapide n'est pris qu'à défaut.
 - Personne de plus rapide : `kind` vaut `my_best_lap`, et je suis comparé à mon meilleur tour **de cette course** (pas encore à celui de mes autres courses sur ce circuit).
 - Aucun tour propre de ma part : `reference` est `null` et les écarts aussi.
+- La piste change en pleine course (pluie, piste qui sèche) : tours et passages ne comptent que dans les périodes comparées d'`analyse.json` ([format-analyse.md](format-analyse.md#conventions)). Sans tour propre de ma part dans ces périodes, les meilleurs tours de toute la course désignent encore un pilote plus rapide ; s'il n'y en a pas, `reference` est `null`.
 
 ## Contenu
 
@@ -73,5 +74,5 @@ Tout vient de l'avancement des voitures, environ quatre fois par seconde (`iretr
 - Un freinage qui fait perdre moins de 18 km/h ne se distingue pas d'un lever de pied : il n'est pas donné.
 - Au-delà de 10 km de tour (Nordschleife, Le Mans), l'arrondi de `positions.json.gz` rendrait le début de freinage faux de plus de 5 m : `null`, tout le reste est donné.
 - La vitesse la plus basse est celle de l'avancement le long du circuit : un pilote qui passe large avance moins vite que sa voiture ne roule. L'**écart** entre deux médianes est juste à 1 km/h près, 4,4 km/h au pire (49 paires de courses face à la télémétrie ; le pire est au Red Bull Ring, 1,3 km/h au plus à Oulton Park). À partir de 4 km/h, son sens est toujours bon ; en dessous, il ne compte pas. Même résultat face à la vraie vitesse d'un autre pilote, reconstruite avec sa trajectoire : 1,3 km/h d'erreur au plus dans les cinq virages mesurés. Au bout de la ligne droite, cet effet disparaît.
-- La **fin** du freinage n'est pas donnée : 0,2 s de dispersion. La durée d'un freinage, le trail braking et l'accélérateur d'un autre pilote demandent une relecture du replay en vitesse normale ([connaissances-appliquees.md](connaissances-appliquees.md#lire-un-autre-pilote-dans-le-replay)).
+- La **fin** du freinage n'est pas donnée : 0,2 s de dispersion. La durée d'un freinage et le trail braking d'un autre pilote demandent une relecture du replay en vitesse normale ([connaissances-appliquees.md](connaissances-appliquees.md#son-trail-braking)).
 - Rien ici ne dit quoi faire. À vitesse et freinage différents, deux pilotes peuvent valoir le même temps.

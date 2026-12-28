@@ -100,6 +100,10 @@ d'éteindre le PC, puis l'arrête et la supprime depuis un compte sans droits d'
 **Mises à jour de l'appli.** L'agent utilise le Python installé. L'installateur arrête la tâche avant de remplacer
 les fichiers et la relance après ; la désinstallation la supprime (`app/installer.nsh`).
 
+**Changement de réglages.** L'agent relit `[reveil]` pendant qu'il tourne : un nouveau jeton ou une nouvelle adresse
+comptent tout de suite. Un PC délié (`python -m iretro.remote.sync --delier`) ne répond plus ; relié de nouveau, il relance
+la tâche.
+
 Ne se vérifie que chez Quentin :
 
 - le réveil PC éteint (carte mère) et le passage du paquet du Wi-Fi vers le câble par la box ;

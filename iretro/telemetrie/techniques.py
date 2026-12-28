@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import bisect
 import math
+from operator import itemgetter
 
 from ..values import rounded
 from .balance import balance, moment
@@ -48,6 +49,7 @@ KINDS = {
     "wheel_lock": (BALANCE, "Blocage de roue"),
     "partial_wheel_lock": (BALANCE, "Début de blocage"),
 }
+IN_ORDER = itemgetter("start_s", "track", "kind")
 
 
 # ---------------------------------------------------------------- frein
@@ -177,6 +179,8 @@ def _pick_ups(s: Signals, a: int) -> list[dict]:
 
 def _throttle(s: Signals, brakes: list[dict]) -> list[dict]:
     c, out = s.cfg, []
+    if not s.pedals:
+        return out              # une voie absente se lirait comme une pédale jamais touchée
     # une seule reprise par freinage : le freinage en ligne et le trail braking qui le suit n'en font qu'un
     ends = [x["j"] for k, x in enumerate(brakes) if k + 1 == len(brakes) or brakes[k + 1]["i"] > x["j"]]
     for j in ends:
@@ -226,5 +230,4 @@ def detect(s: Signals, length_m: float, laps: list[dict], corners: list[dict]) -
         out.append({"kind": x["kind"], "track": KINDS[x["kind"]][0], "lap": lap, "corner": corner,
                     "start_s": rounded(s.t[a]), "end_s": rounded(s.t[b]), "start_m": rounded(p * length_m, 1),
                     "measures": x["measures"]})
-    out.sort(key=lambda e: (e["start_s"], e["track"], e["kind"]))
-    return out
+    return sorted(out, key=IN_ORDER)

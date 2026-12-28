@@ -12,6 +12,7 @@ from ..values import rounded
 SOF_K = 1600 / math.log(2)
 # variable `Skies` du replay
 SKIES = {0: "clear", 1: "partly_cloudy", 2: "mostly_cloudy", 3: "overcast"}
+WET_FROM = 3    # variable `TrackWetness` : 1 sèche, 2 presque sèche, de 3 (« very lightly wet ») à 7 mouillée ; 0, pas encore connue
 
 
 def _num(raw) -> float | None:
@@ -27,7 +28,34 @@ def sof(iratings: list[int]) -> int | None:
     return round(SOF_K * math.log(len(ir) / sum(math.exp(-x / SOF_K) for x in ir)))
 
 
+def _measured(rows: list[dict]) -> dict:
+    """La météo pendant ma course, lue dans le replay ; null quand il ne la donne pas. Celle que la session annonce date de son
+    chargement : « 0 % » de pluie sous une averse, 33 °C pour une piste courue à 20, un vent à 5 km/h et 29° près."""
+    def column(name: str) -> list[float]:
+        return [v for v in (compat.to_float(r.get(name)) for r in rows) if v is not None]
+
+    def mean(name: str, digits: int = 2, scale: float = 1.0) -> float | None:
+        values = column(name)
+        return rounded(scale * statistics.fmean(values), digits) if values else None
+
+    skies = [v for v in column("Skies") if v in SKIES]
+    wetness = [v for v in column("TrackWetness") if v]
+    wind = [(speed, angle) for r in rows if (speed := compat.to_float(r.get("WindVel"))) is not None
+            and (angle := compat.to_float(r.get("WindDir"))) is not None]
+    east, north = (sum(speed * side(angle) for speed, angle in wind) for side in (math.sin, math.cos))
+    return {
+        "air_moyen_c": mean("AirTemp"), "piste_moyenne_c": mean("TrackTempCrew") or mean("TrackTemp"),
+        "measured_wind_ms": mean("WindVel"),
+        "measured_wind_from_deg": rounded(math.degrees(math.atan2(east, north)) % 360, 1) if east or north else None,
+        "measured_rain_pct": mean("Precipitation", 0, 100),       # entier, comme l'annonce : trois gouttes ne s'affichent pas « 0 % »
+        "wet_track_pct": rounded(100 * statistics.fmean(v >= WET_FROM for v in wetness), 1) if wetness else None,
+        # le ciel qu'il a fait le plus longtemps : l'annonce dit seulement « Dynamic » quand il change
+        "sky": SKIES[statistics.mode(skies)] if skies else None,
+    }
+
+
 def metadata(session: dict, player: int, rows: list[dict]) -> dict:
+    """`rows` : les relevés du replay pendant ma course."""
     session = compat.as_dict(session)
     wk = compat.as_dict(session.get("WeekendInfo"))
     opts = compat.as_dict(wk.get("WeekendOptions"))
@@ -35,12 +63,6 @@ def metadata(session: dict, player: int, rows: list[dict]) -> dict:
     me = drivers.get(player, {})
     race = next((s for s in compat.as_list(compat.get(session, "SessionInfo", "Sessions"))
                  if isinstance(s, dict) and str(s.get("SessionType", "")).lower() == "race"), {})
-
-    def mean_of(var):
-        vals = [v for v in (compat.to_float(r.get(var)) for r in rows) if v is not None]
-        return rounded(statistics.fmean(vals), 2) if vals else None
-
-    skies = [v for v in (compat.to_float(r.get("Skies")) for r in rows) if v in SKIES]
 
     my_class = me.get("CarClassID")
     field = [d for d in drivers.values() if not d.get("CarIsPaceCar") and not d.get("IsSpectator")
@@ -78,10 +100,7 @@ def metadata(session: dict, player: int, rows: list[dict]) -> dict:
             "vent_ms": _num(wk.get("TrackWindVel")), "vent_direction": wk.get("TrackWindDir"),
             "humidite_pct": _num(wk.get("TrackRelativeHumidity")), "brouillard_pct": _num(wk.get("TrackFogLevel")),
             "pluie_pct": _num(wk.get("TrackPrecipitation")),
-            # moyennes sur la course, lues dans le replay quand le simulateur les donne
-            "air_moyen_c": mean_of("AirTemp"), "piste_moyenne_c": mean_of("TrackTempCrew") or mean_of("TrackTemp"),
-            # le ciel qu'il a fait le plus longtemps : l'annonce dit seulement « Dynamic » quand il change
-            "sky": SKIES[statistics.mode(skies)] if skies else None,
+            **_measured(rows),
         },
         "plateau": {
             "partants": len(field),
