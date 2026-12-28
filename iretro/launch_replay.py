@@ -27,7 +27,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from .awake import press_unassigned_key, session_locked
+from .awake import session_locked
 from .config import config
 from .fermeture import SIM_EXE, UI_EXE
 from .iracing import display_mode
@@ -282,7 +282,6 @@ def open_replay(replay=None, say=print, ecran=None):
         return None
     say(f"Ouverture de {name}…")
     from .fenetres_ui import garder, ranger
-    press_unassigned_key()          # écran éteint : rallumé
     garder(ecran)                   # prévenu dès qu'une fenêtre d'iRacing se montre
     vu = {"app": None, "mode": None}
     deja = display_mode.game_pids()

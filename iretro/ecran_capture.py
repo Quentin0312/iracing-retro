@@ -48,6 +48,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from . import depart_sim, souris
+from .awake import in_use, press_unassigned_key
 from .common import DATA_DIR
 from .config import config
 from .filet import lancer_gardien, pid_vivant, reparer_runonce, runonce
@@ -266,6 +267,20 @@ class EcranOccupe(RuntimeError):
 
 
 CODE_SANS_ECRAN = 4          # code de retro : l'écran virtuel n'est pas venu, la course n'y est pour rien
+CALME_S, CALME_MAX_S = 6.0, 30.0        # un écran rallumé met quelques secondes à revenir dans Windows
+
+
+def rallumer() -> None:
+    """Rallume les écrans endormis, et attend qu'ils soient tous revenus : certains quittent le bureau de Windows en
+    s'éteignant, et leur retour déplacerait l'écran virtuel, posé à leur droite."""
+    dormaient = not in_use()
+    press_unassigned_key()
+    debut = depuis = time.monotonic()
+    vus = lister_ecrans()
+    while dormaient and (t := time.monotonic()) - depuis < CALME_S and t - debut < CALME_MAX_S:
+        time.sleep(0.5)
+        if (ecrans := lister_ecrans()) != vus:
+            vus, depuis = ecrans, time.monotonic()
 
 
 class EcranVirtuelAbsent(RuntimeError):
@@ -571,6 +586,7 @@ def preparer(mode: str = "auto", sim_deja_ouvert: bool = False, say=print) -> bo
     if sim_deja_ouvert:
         say("Simulateur déjà ouvert : il garde son affichage actuel.")
         return False
+    rallumer()
     if mode == "principal":
         restaurer(say=say)           # écran laissé par un traitement interrompu
     _poser_filet(say)

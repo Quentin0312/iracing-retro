@@ -23,7 +23,7 @@ from .app_ui import letters
 MONITOR = "monitor"
 MODES = (MONITOR, "oculus", "openvr", "openxr", "cloudxr")
 MODE_NAMES = {**{mode: mode for mode in MODES}, "moniteur": MONITOR, "ecran": MONITOR}   # l'application se traduit
-ABOUT_DISPLAY = ("display", "affichage", "mode")
+ABOUT_DISPLAY = ("display", "affichage", "mode", "graphi", "device", "monitor", "screen", "ecran", "headset", "casque")
 CLICKABLE = {"Button", "SplitButton", "ComboBox", "MenuItem", "ListItem", "RadioButton", "CheckBox", "Hyperlink", "TabItem"}
 ICON_ONLY = {"", "button", "menu", "options", "icon"}      # nom d'un bouton sans texte, dit ou non par la page
 PROMPT = ("simdisplaymode", "selectthedisplaymode")        # son titre, absent selon la version, et la phrase dessous
@@ -89,7 +89,7 @@ class Selector:
     def __init__(self, app, reveal: Callable[[], None] | None = None):
         self.app, self._reveal = app, reveal
         self.tried: list[dict] = []  # chaque bouton essayé et ce que son menu montrait, pour comprendre un échec
-        self._at = None              # la place du sélecteur, une fois trouvé : essayée en premier ensuite
+        self._at = None              # le sélecteur, une fois trouvé : (type, place)
 
     def read(self) -> str | None:
         """Le mode choisi : écrit en toutes lettres, sinon lu dans son menu, refermé aussitôt. None s'il n'est pas reconnu."""
@@ -134,27 +134,36 @@ class Selector:
         trouvé. L'application répond avec un léger retard : un bouton essayé est reconnu à sa place, pas à son état."""
         done = []
         while not self._is_open():
-            nodes = self.app.read()
-            i = next((i for i in self._openers(nodes) if (nodes[i][1], self.app.where(i)) not in done), None)
+            nodes = self.app.read() or []
+            i = next((i for i in self._openers(nodes) if self._key(nodes, i) not in done), None)
             if i is None or len(done) == MOST_TRIED:
                 return None
-            (name, ctype), place, close = nodes[i], self.app.where(i), self.app.open(i)
-            done.append((ctype, place))
+            name, key, close = nodes[i][0], self._key(nodes, i), self.app.open(i)
+            done.append(key)
             if close is None:
                 continue
-            found = wait(self._is_open, MENU_S)
-            new = set(self.app.read() or []) - set(nodes)
+            found, new = wait(self._is_open, MENU_S), self._since(nodes)
             if not found and self._reveal and not CLICKABLE & {ctype for _name, ctype in new}:
                 self._reveal()
                 self._reveal = None
-                found = wait(self._is_open, REVEAL_S)
-            self.tried.append({"tried": name, "rect": place, "found": found, "shows": sorted(name for name, _type in new)})
-            says = said(self.app.read())                   # sa bulle, qui le dit même quand le menu ne se montre pas
+                found, new = wait(self._is_open, REVEAL_S), self._since(nodes)
+            self.tried.append({"tried": name, "rect": key[1], "found": found, "shows": sorted(name for name, _type in new)})
+            says = said(new)                               # sa bulle, qui le dit même quand le menu ne se montre pas
             if found or says:
-                self._at = place
+                self._at = key
                 return says or mode_of(name), partial(self._close, close)
             close()                                        # c'était le menu d'un autre bouton
+            if key == self._at:
+                return None                                # le sélecteur, qui n'a pas répondu : inutile d'essayer les autres
         return None, lambda: None                          # déjà ouvert : laissé comme il est
+
+    def _key(self, nodes, i: int) -> tuple[str, list[int]]:
+        """De quoi reconnaître un élément d'une lecture à l'autre : son type et sa place."""
+        return nodes[i][1], self.app.where(i)
+
+    def _since(self, nodes) -> set[tuple[str, str]]:
+        """Ce qui est apparu depuis la lecture `nodes`."""
+        return set(self.app.read() or []) - set(nodes)
 
     def _close(self, close: Callable[[], None]) -> None:
         close()
@@ -171,13 +180,13 @@ class Selector:
             return i in popups and (icon_only or about_display(name)) or mode_of(name) and (i in popups or ctype in CLICKABLE)
 
         def rank(i):
-            left, top, right, bottom = self.app.where(i)
-            return [left, top, right, bottom] != self._at, not (mode_of(nodes[i][0]) or about_display(nodes[i][0])), top + bottom, -left
+            left, top, _right, bottom = self.app.where(i)
+            return self._key(nodes, i) != self._at, not (mode_of(nodes[i][0]) or about_display(nodes[i][0])), top + bottom, -left
         return sorted(filter(possible, range(len(nodes))), key=rank)
 
     def _chosen(self, named: str | None) -> str | None:
         """Menu ouvert : le choix que disent le bouton (`named`), sa bulle et l'entrée cochée, s'ils s'accordent. À défaut
-        d'une coche connue de Windows, la seule entrée qui porte une icône de plus."""
+        d'une coche connue de Windows, la seule entrée qui porte une icône de plus que la sienne."""
         nodes = self.app.read()
         entries = shown(nodes)
         ticked = {mode for mode, elements in entries.items() if any(self.app.picked(i) for i in elements)}
@@ -185,7 +194,8 @@ class Selector:
         if not proofs:
             icons = {mode: max(sum(not c.isalnum() and not c.isspace() for c in nodes[i][0]) for i in elements)
                      for mode, elements in entries.items()}
-            proofs = [mode for mode, n in icons.items() if n == max(icons.values())]
+            usual = min(icons.values(), default=0)          # aucune : une icône sur une seule entrée peut n'être qu'un décor
+            proofs = [mode for mode, n in icons.items() if n > usual > 0]
         return only(proofs)
 
 

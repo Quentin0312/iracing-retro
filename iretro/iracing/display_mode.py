@@ -141,9 +141,9 @@ def force_monitor(app, say=print) -> str | None:
                        "le jeu s'ouvrirait dans le casque VR.")
 
 
-def restore(app, say=print) -> bool:
+def restore(app, say=print, reveal: Callable[[], None] | None = None) -> bool:
     """Remet le choix noté dans l'application ouverte. True s'il ne reste rien à remettre : c'est fait, ou Quentin
-    a déjà choisi lui-même un autre mode que Monitor."""
+    a déjà choisi lui-même un autre mode que Monitor. `reveal` : voir `Selector`."""
     if read_note() is None:
         return True
     with file_lock(LOCK, wait_s=LOCK_S) as mine:
@@ -152,7 +152,7 @@ def restore(app, say=print) -> bool:
             return True
         if not mine or _in_other_hands(note):              # relue sous le verrou : une chaîne a pu commencer entre-temps
             return False
-        selector = Selector(app, None if SIM_EXE.lower() in process_names() else fenetres_ui.montrer)   # jamais devant le jeu
+        selector = Selector(app, reveal)
         if selector.read() in (None, MONITOR) and not selector.choose(note["mode"]):
             return False
         _clear_note()
@@ -164,7 +164,9 @@ def try_restore(app=None, say=print) -> bool:
     """`restore`, sans jamais lever : dès que le jeu a démarré, et encore avant de fermer l'application si ça n'a pas
     marché pendant son chargement. Raté, le gardien le fait quand l'application est ouverte."""
     try:
-        if read_note() is None or (UI_EXE.lower() in process_names() and restore(app or App(), say)):
+        names = process_names()
+        reveal = None if SIM_EXE.lower() in names else fenetres_ui.montrer      # jamais devant le jeu
+        if read_note() is None or (UI_EXE.lower() in names and restore(app or App(), say, reveal)):
             return True
         runonce(RUNONCE_NAME, MODULE, ["--remettre"], True)
         why = ""
@@ -299,7 +301,7 @@ def _try_out() -> bool:
     except NotOnMonitor as e:
         print(e)
         forced = None
-    restore(app)
+    restore(app, reveal=fenetres_ui.montrer)
     after = Selector(app).read()
     print(f"Aller-retour : {before}, {forced}, {after}.")
     if (forced, after) != (MONITOR, before):

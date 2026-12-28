@@ -77,11 +77,13 @@ class FakeApp:
 class IconApp(FakeApp):
     """L'application comme la montre l'aide d'iRacing : le sélecteur n'est qu'une icône parmi d'autres boutons, l'entrée
     choisie de son menu est cochée. `label` : ce que la page dit du bouton. `mark` : ce que Windows sait de la coche.
-    Un bouton se dit encore ouvert un instant après s'être refermé. `hidden` : page couverte, ses menus ne se montrent pas."""
+    Un bouton se dit encore ouvert un instant après s'être refermé. `hidden` : page couverte, ses menus ne se montrent pas.
+    `tooltip` : la bulle du sélecteur, affichée tant que la souris reste dessus."""
 
-    def __init__(self, mode="openxr", label="", mark="picked", hidden=False, **k):
+    def __init__(self, mode="openxr", label="", mark="picked", hidden=False, tooltip=False, **k):
         super().__init__(mode=mode, **k)
         self.label, self.mark, self.hidden, self.tried, self.late = label, mark, hidden, [], (None, 0)
+        self.tooltip = tooltip
 
     def read(self):
         self.late = (self.late[0], self.late[1] - 1)
@@ -93,13 +95,14 @@ class IconApp(FakeApp):
         found = [button("", "cloche", 700), El("\ue05d107", "Button", "mises à jour", left=750, top=40),
                  button(self.label, "menu", 800), button("\ue05f$899.05", "solde", 850), button("Cart", "panier", 900),
                  button("", "profil", 950), *FILLER, button("", "colonnes", 980, 300)]
+        found += [El("Display Mode: " + self.mode.upper(), "50022")] * (self.tooltip or self.hidden and self.opened == "menu")
         if self.hidden:
-            return found + [El("Display Mode: " + self.mode.upper(), "50022")] * (self.opened == "menu")      # sa bulle
+            return found
         if self.opened == "menu":
             found.append(El("Select Display Mode"))
             for m in MODES:
                 on = m.lower() == self.mode
-                icons = "\ue05e" * (on and self.mark == "icône") + ("\ue05a" if m == "Monitor" else "\ue05b")
+                icons = "\ue05e" * (on and self.mark == "icône") + ("\ue05a" if m == "Monitor" else "\ue05b" * (self.mark != "décor"))
                 found += [El(icons + m, "RadioButton", m.lower(), picked=on and self.mark == "picked"), El(m)]
         return found + [El("Sign Out", "MenuItem", "sortie")] * (self.opened == "profil")
 
@@ -164,6 +167,7 @@ def write_note(mode, pid):
 # ---------- lire l'application et le jeu ----------
 @pytest.mark.parametrize("name, mode", [("OpenXR", "openxr"), ("\ue01c Monitor ", "monitor"), ("Display Mode: OpenXR", "openxr"),
                                         ("Mode d'affichage : Écran", "monitor"), ("Moniteur", "monitor"),
+                                        ("Sim Graphics Device: OpenVR", "openvr"),
                                         ("Monitor setup", None), ("Triple Monitor", None), ("Monitor: 60 Hz", None), ("", None)])
 def test_mode_nomme_par_un_element(name, mode):
     assert ms.mode_of(name) == mode
@@ -228,7 +232,7 @@ def test_selecteur_inconnu_laisse_le_jeu_trancher(pc, app):
     assert app.clicks == 0 and dm.read_note() is None and "non reconnu" in pc.said[0]
 
 
-@pytest.mark.parametrize("label", ["", "\ue05b", "button", "Display Mode", "Mode d'affichage"])
+@pytest.mark.parametrize("label", ["", "\ue05b", "button", "Display Mode", "Mode d'affichage", "Graphics device"])
 @pytest.mark.parametrize("mark", ["picked", "icône"])
 def test_selecteur_sans_texte_lu_dans_son_menu(pc, label, mark):
     """Le vrai : une icône, dont le menu dit le choix. Il est refermé après chaque lecture, et les menus voisins ne
@@ -237,7 +241,7 @@ def test_selecteur_sans_texte_lu_dans_son_menu(pc, label, mark):
     assert ms.Selector(app).read() == "openxr" and not app.opened and app.history == ["openxr"]
     assert dm.force_monitor(app, pc.say) == dm.MONITOR and app.mode == "monitor" and not app.opened
     assert dm.restore(app, pc.say) and app.history == ["openxr", "monitor", "openxr"] and not app.opened
-    assert dm.read_note() is None and set(app.tried) == ({"menu"} if "Mode" in label else {"profil", "menu"})
+    assert dm.read_note() is None and set(app.tried) == ({"menu"} if ms.about_display(label) else {"profil", "menu"})
     assert app.tried.count("profil") in (0, 3)             # une fois trouvé, il est rouvert sans repasser par les autres
 
 
@@ -261,9 +265,29 @@ def test_choix_rendu_sans_passer_devant_le_jeu(pc):
     app, shown = IconApp("monitor", hidden=True), []
     pc.reveal = lambda: shown.append(1) or setattr(app, "hidden", False)
     pc.games[10] = (SIM, "")
-    assert not dm.restore(app, pc.say) and shown == [] and dm.read_note()
+    assert not dm.try_restore(app, pc.say) and shown == [] and dm.read_note()
     pc.games.clear()
-    assert dm.restore(app, pc.say) and shown == [1] and app.mode == "openxr"
+    assert dm.try_restore(app, pc.say) and shown == [1] and app.mode == "openxr"
+
+
+def test_bulle_deja_affichee_pas_prise_pour_la_reponse_d_un_autre_bouton(pc):
+    app = IconApp("openxr", tooltip=True)                  # la souris est restée sur l'icône
+    assert dm.force_monitor(app, pc.say) == dm.MONITOR and dm.restore(app, pc.say)
+    assert app.history == ["openxr", "monitor", "openxr"] and app.tried == ["profil", "menu"] * 2      # une fois par lecture
+
+
+def test_icone_de_decor_pas_prise_pour_une_coche(pc):
+    """Seule l'entrée Monitor porte une icône : rien ne dit le choix, et surtout pas que c'est l'écran."""
+    app = IconApp("openxr", mark="décor")
+    assert dm.force_monitor(app, pc.say) is None and app.history == ["openxr"]
+
+
+@pytest.mark.parametrize("always", [False, True])
+def test_fenetre_illisible_un_instant(pc, always):
+    app, reads = IconApp("openxr"), []
+    read = app.read
+    app.read = lambda: reads.append(1) or (None if always or len(reads) <= 3 else read())
+    assert dm.force_monitor(app, pc.say) == (None if always else dm.MONITOR)
 
 
 def test_selecteur_sans_texte_deja_sur_l_ecran(pc):
@@ -515,7 +539,6 @@ def replay(pc, monkeypatch):
     monkeypatch.setattr(lr, "save_tree", lambda app, name: name)
     monkeypatch.setattr(lr, "process_running", lambda exe: exe == dm.UI_EXE)
     monkeypatch.setattr(lr, "resolve_replay", lambda r: "a.rpy")
-    monkeypatch.setattr(lr, "press_unassigned_key", lambda: None)
     monkeypatch.setattr(lr, "session_locked", lambda: pc.locked)
     monkeypatch.setattr(fenetres_ui, "garder", lambda ecran: None)
     monkeypatch.setattr(lr, "wait_for_replay", lambda **k: "connexion")

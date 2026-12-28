@@ -25,7 +25,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from .awake import press_unassigned_key
+from .awake import in_use, press_unassigned_key
 from .ecran_capture import Ecran
 from .fermeture import SIM_EXE, UI_EXE
 from .filet import lancer_gardien, pid_vivant, reparer_runonce, runonce
@@ -34,7 +34,6 @@ RUNONCE_APPLI = "iRetroRemettreAppli"
 _exes = {UI_EXE.lower()}   # programmes dont les fenêtres sont gardées (autre chose : essai)
 SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE = 7, 4
 SWP_NOSIZE, SWP_NOZORDER, SWP_NOACTIVATE = 0x1, 0x4, 0x10
-PC_SERT_MS = 60_000        # clavier ou souris touchés depuis moins longtemps : quelqu'un est là
 
 
 # ---------- fonctions pures (testées sans Windows) ----------
@@ -334,16 +333,9 @@ def montrer() -> None:
 def regardee() -> bool:
     """Quelqu'un peut avoir l'application sous les yeux : le PC vient de servir, et elle n'est ni réduite ni couverte.
     Sinon elle ne dessine pas sa page (voir `montrer`)."""
-    if sys.platform != "win32":
+    if sys.platform != "win32" or not in_use():
         return False
     ctypes, wintypes, user32, _ = _api()
-
-    class LASTINPUTINFO(ctypes.Structure):
-        _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
-    saisie = LASTINPUTINFO(ctypes.sizeof(LASTINPUTINFO))
-    user32.GetLastInputInfo(ctypes.byref(saisie))
-    if (ctypes.windll.kernel32.GetTickCount() - saisie.dwTime) % 2 ** 32 > PC_SERT_MS:
-        return False
     for hwnd in _fenetres_ui():
         r = wintypes.RECT()
         user32.GetWindowRect(hwnd, ctypes.byref(r))
