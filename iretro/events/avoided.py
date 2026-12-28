@@ -30,8 +30,8 @@ def detect_avoided(trace: Trace, race: Race, s: Settings, incidents: dict[int, l
                 continue
             k = inc["a"]
             g = physical_gap_s(trace, race, c, k)
-            if g is None or not (0 < g <= s.avoided_max_gap_s) or not race.racing(me, t[k]):
-                continue
+            if g is None or not (0 < g <= s.avoided_max_gap_s) or not race.racing(me, t[k]) or not trace.on_track(me, k):
+                continue  # à mon stand, je n'évite rien (garé après un abandon, je « réagissais » à toute la course)
             if any(m["start"] - 2 <= t[k] <= m["end"] + 2 or t[k] <= m["start"] <= t[k] + 8 for m in mine):
                 continue  # j'ai été pris dedans : déjà couvert par mon propre incident
             score = int(55 + (s.avoided_max_gap_s - g) * 8)

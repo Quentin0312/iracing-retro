@@ -9,7 +9,7 @@ Bibliothèque standard seulement : tourne sous Windows et Linux, sans iRacing.
 """
 from __future__ import annotations
 
-from ..trace import OFF_TRACK, Trace
+from ..trace import IN_PIT_STALL, OFF_TRACK, Trace
 from .race import Race, runs
 from .settings import Settings
 
@@ -32,6 +32,26 @@ def at_pace_s(trace: Trace, car: int, k0: int, s: Settings, until_s: float = flo
     return None
 
 
+def around_pits(trace: Trace, car: int, s: Settings) -> set[int]:
+    """Échantillons où la voiture ralentit pour entrer dans la voie des stands, ou reprend de la vitesse en en sortant
+    (Oulton Park : 36 à 60 % de son habitude dans les 3 s avant l'entrée) : au plus pit_margin_s de chaque côté, et
+    seulement si elle garde au moins spin_ratio de sa vitesse, sinon elle y a eu un accident. Une voiture remorquée
+    (posée à son stand) n'entre pas aux stands."""
+    t, v, out = trace.t, trace.speed(car), set()
+    for k in range(1, len(t)):
+        if trace.pit[car][k] == trace.pit[car][k - 1] or not (trace.valid(car, k - 1) and trace.valid(car, k)) \
+                or IN_PIT_STALL in (trace.surface[car][k - 1], trace.surface[car][k]):
+            continue
+        step = -1 if trace.pit[car][k] else 1   # entrée : juste avant ; sortie : juste après
+        j, near = k if step > 0 else k - 1, []
+        while 0 <= j < len(t) and abs(t[j] - t[k]) <= s.pit_margin_s and trace.on_track(car, j):
+            near.append(j)
+            j += step
+        if all(v[j] is None or v[j] >= s.spin_ratio * (trace.expected_speed(car, j) or 0) for j in near):
+            out.update(near)
+    return out
+
+
 def anomalies(trace: Trace, race: Race, car: int, s: Settings) -> list[dict]:
     """Ralentissements anormaux et sorties de piste d'une voiture, fusionnés. Cherchés dès que la
     voiture a pris son rythme après le départ (décision du 21/12, écart N°13), au plus tard
@@ -45,7 +65,8 @@ def anomalies(trace: Trace, race: Race, car: int, s: Settings) -> list[dict]:
     paced = at_pace_s(trace, car, trace.index_at(race.start_s), s, until_s=race.start_s + s.pace_max_s)
     paced = min(paced, race.start_s + s.pace_max_s) if paced is not None else race.start_s + s.pace_max_s
     usable = [paced <= t[k] <= end and trace.on_track(car, k) for k in range(len(t))]
-    slow = [usable[k] and v[k] is not None and v[k] < s.slow_ratio * (trace.expected_speed(car, k) or 0)
+    pits = around_pits(trace, car, s)
+    slow = [usable[k] and k not in pits and v[k] is not None and v[k] < s.slow_ratio * (trace.expected_speed(car, k) or 0)
             for k in range(len(t))]
     off = [usable[k] and trace.surface[car][k] == OFF_TRACK for k in range(len(t))]
     spans = runs(slow, t, s.slow_min_s) + runs(off, t, s.offtrack_min_s)
@@ -80,7 +101,7 @@ def anomalies(trace: Trace, race: Race, car: int, s: Settings) -> list[dict]:
             if t[k] > t_to:
                 break
             exp = trace.expected_speed(car, k) or 0
-            if t[k] < t_from or exp <= 0 or v[k] is None or not usable[k]:
+            if t[k] < t_from or exp <= 0 or v[k] is None or not usable[k] or k in pits:
                 continue
             r = max(0.0, v[k] / exp)
             ratios.append(r)

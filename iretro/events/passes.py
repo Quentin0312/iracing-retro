@@ -56,7 +56,7 @@ def _overtake(trace: Trace, race: Race, s: Settings, c: int, kc: int, gained: bo
     if not (race.racing(me, tc) and race.racing(c, tc)):
         return None
     # Au moins une des deux voitures au stand autour du croisement : ce n'est pas un dépassement en piste
-    k_lo, k_hi = trace.index_at(tc - 5), trace.index_at(tc + 5)
+    k_lo, k_hi = trace.index_at(tc - s.pit_margin_s), trace.index_at(tc + s.pit_margin_s)
     if any(trace.pit[me][k] or trace.pit[c][k] for k in range(k_lo, k_hi + 1)):
         return None
     # Croisement brutal (téléportation, voiture retirée) : écart trop grand juste avant ou après

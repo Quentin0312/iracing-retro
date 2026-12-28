@@ -11,6 +11,7 @@ from ..stands import StandSettings
 class Settings:
     confirm_pass_s: float = 2.0      # un dépassement doit tenir au moins ce temps
     pass_max_gap_s: float = 3.0      # écart max autour du croisement pour un vrai dépassement
+    pit_margin_s: float = 5.0        # 5 s avant d'entrer dans la voie des stands et après en être sorti : ni dépassement ni faute
     battle_gap_s: float = 1.0        # écart max pour parler de bataille
     battle_min_s: float = 10.0       # durée min d'une bataille
     battle_tolerance_s: float = 3.0  # trou toléré dans une bataille (écart > seuil brièvement)

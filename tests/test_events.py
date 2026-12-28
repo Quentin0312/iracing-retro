@@ -178,6 +178,63 @@ def test_un_long_arret_n_est_pas_ma_vitesse_habituelle():
     assert max(abs(a - b) for a, b in zip(usual, mine)) < 0.1 * max(usual)
 
 
+def on_track(me, remi_gaps=((S, 30.0),), **kw):
+    """Moi (voiture 1) et Rémi (voiture 2), dans une course sans autre histoire ; `kw` : mes absences, mes stands."""
+    cars = [simulate.Car("Léo Leader", "1", [(S, 0.0)]), simulate.Car("Moi", "42", list(me), **kw),
+            simulate.Car("Rémi Gros", "3", list(remi_gaps)), simulate.Car("Inès Faure", "66", [(S, 40.0)])]
+    return simulate.generate(simulate.Scenario(cars=cars, player=1, start_s=S))
+
+
+def my_faults(rows_of):
+    return [e for e in events.document(tr.from_rows(*rows_of))["events"] if e["kind"] in ("mistake", "off_track", "incident")]
+
+
+@pytest.mark.parametrize("lap", [1, 2, 3])
+def test_accident_des_premiers_tours(lap):
+    """Partie au premier tour, une voiture n'avait pas de vitesse habituelle ; au deuxième, c'était celle de son
+    accident : dans les deux cas il passait inaperçu, le mien comme celui d'un autre."""
+    at = S + (lap - 0.5) * 90
+    crash = [(at, 0.0), (at + 12, 11.0)]   # presque arrêtée 12 s, puis partie
+    (mine,) = my_faults(on_track([(S, 2.0), *((t, 2.0 + g) for t, g in crash)], absent=[(at + 12, 1e9)]))
+    assert mine["kind"] == "incident" and "lost_control" in mine["tags"] and mine["peak_s"] == pytest.approx(at, abs=1.5)
+    assert mine["details"]["time_lost_s"] >= 9
+
+    header, rows = on_track([(S, 2.0)], [(S, 1.0), *((t, 1.0 + g) for t, g in crash)])
+    found = events.document(tr.from_rows(header, [r for r in rows if r["SessionTime"] <= at + 12]))["events"]
+    (over,) = [e for e in found if e["kind"] == "overtake"]
+    assert not over["counted"] and "opponent_in_trouble" in over["tags"]
+
+
+def test_gare_a_mon_stand_je_n_evite_plus_rien():
+    """Après mon abandon, chaque accident d'une voiture qui passait près de mon stand était un incident évité."""
+    parked = [(S, 2.0), (300, 2.0), (1000, 702.0)]                         # à l'arrêt, au stand, depuis 300 s
+    remi_spins = [(S, 1.0), (390, 1.0), (394, 5.0), (400, 11.0)]           # une seconde devant mon stand
+    doc = events.document(tr.from_rows(*on_track(parked, remi_spins, pit=[(300, 1e9)])))
+    assert not [e for e in doc["events"] if e["kind"] in ("avoidance", "nearby_incident")]
+
+
+STOP = [(400, 1.5), (410, 7.5), (425, 22.5), (433, 27.3), (436, 28.8)]     # entrée à 400 s, arrêt de 15 s, sortie à 433 s
+
+
+def test_ralentir_pour_entrer_au_stand_n_est_pas_une_faute():
+    assert my_faults(on_track([(S, 10.0), (397, 10.0), *((t, 10.0 + g) for t, g in STOP)], pit=[(400, 433)])) == []
+
+
+def test_accident_juste_avant_le_stand_reste_un_incident():
+    spin = [(S, 5.0), (393, 5.0), (396, 8.0), (397, 8.1), *((t, 8.0 + g) for t, g in STOP)]
+    (mine,) = my_faults(on_track(spin, pit=[(400, 433)]))
+    assert mine["kind"] == "incident" and "lost_control" in mine["tags"]
+
+
+def test_ralentir_puis_etre_remorque_n_est_pas_une_entree_au_stand():
+    header, rows = on_track([(S, 10.0), (397, 10.0), (400, 11.5)])
+    towed = next(r for r in rows if r["SessionTime"] >= 400)["CarIdxLapDistPct"][1]
+    for r in rows:
+        if r["SessionTime"] >= 400:   # posée à son stand
+            r["CarIdxLapDistPct"][1], r["CarIdxTrackSurface"][1], r["CarIdxOnPitRoad"][1] = towed, tr.IN_PIT_STALL, True
+    assert [e["kind"] for e in my_faults((header, rows))] == ["mistake"]
+
+
 def test_je_le_touche_contact():
     # il ralentit devant moi puis part en tête-à-queue ; je suis contre lui et j'y pars aussi
     me = [(S, 1.2), (400.9, 1.2), (404, 7.9), (1000, 7.9)]
