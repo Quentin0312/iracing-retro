@@ -30,6 +30,8 @@ course.json 1.10 : vent, pluie et état de la piste mesurés pendant la course (
 comptent plus que ma course.
 course.json 1.11 : mêmes champs, valeurs corrigées (mes tours propres jugés par le compteur d'incidents de ma
 télémétrie quand le verdict d'iRacing manque, `clean_source` : « telemetry » ; partants de toutes les classes).
+course.json 1.12 : mêmes champs, valeurs corrigées (un moment filmé retrouve la même scène, pas celle qui a pris son
+numéro depuis : `retenu`, `id` et `clip` des moments).
 Index 1.2 : écart au meilleur tour en secondes, catégorie et vignette (page
 « Mes courses »), null dans un index plus ancien. Index 1.3 : saison et semaine de course
 (`season_week`), recalculées à chaque lecture depuis la date.
@@ -96,7 +98,7 @@ def _upgrade_index(doc: dict) -> dict:
     return doc
 
 
-COURSE = Format(name="iretro.course", version="1.11", filename="course.json", page="format-course.md",
+COURSE = Format(name="iretro.course", version="1.12", filename="course.json", page="format-course.md",
                 upgrade=_upgrade_course)
 POSITIONS = Format(name="iretro.positions", version="1.1", filename="positions.json.gz",
                    page="format-course.md#positionsjsongz", compact=True, upgrade=_upgrade_iracing_block)
