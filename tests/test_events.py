@@ -838,9 +838,9 @@ def test_bataille_reunie_filmee_comme_ses_morceaux():
     assert [(p["start_s"], p["end_s"]) for p in pieces] == [(-3.0, 22.75), (24.0, 49.75)]
 
 
-def _missed(passages, found=(), stops=(), other=None):
+def _missed(passages, found=(), stops=(), other=None, **seen):
     """Mes virages ratés (d'habitude 21,4 s) ; `passages` : (début, temps perdu) ; `other` : l'avance de l'autre voiture,
-    en tours (tour de 100 s)."""
+    en tours (tour de 100 s) ; `seen` : ce qu'analyse.json dit de ces passages."""
     from types import SimpleNamespace
     from iretro.events.faults import detect_missed_corners
     t = [k / 4 for k in range(1200)]
@@ -849,7 +849,8 @@ def _missed(passages, found=(), stops=(), other=None):
     trace.on_track = lambda c, k: True
     race = SimpleNamespace(standing=SimpleNamespace(position=lambda *_: 3), ref_lap_s=100.0)
     analyse = {"passages": [{"virage": "V5", "tour": 2, "propre": True, "debut_s": a, "fin_s": a + 21.4 + cost,
-                             "temps_s": 21.4 + cost} for a, cost in [*passages, *[(x, 0.0) for x in (0, 10, 260, 270)]]]}
+                             "temps_s": 21.4 + cost, **more} for a, cost, more in
+                            [*[(a, cost, seen) for a, cost in passages], *[(x, 0.0, {}) for x in (0, 10, 260, 270)]]]}
     return [e.start_s for e in detect_missed_corners(trace, race, events.Settings(), list(found), analyse, list(stops))]
 
 
@@ -872,6 +873,14 @@ def test_virage_rate_seul_est_une_erreur():
     assert _missed([(100, 0.6)]) == []
     assert _missed([(100, 0.8)], other=0.05) == [100] and _missed([(100, 0.8)], other=0.005) == []
     assert _missed([(100, 0.8)], other=1.005) == [] == _missed([(100, 0.8)], other=-0.995)   # tour pris, attardé
+
+
+def test_virage_rate_ou_iracing_m_a_compte_un_point():
+    """Son passage n'est plus propre, mais c'est la faute la plus sûre. Le premier tour, une sortie vue par le replay et le stand ont
+    leurs propres règles."""
+    assert _missed([(100, 0.8), (150, 0.6)], propre=False) == [100]
+    for other_rule in ({"tour": 1}, {"hors_piste": True}, {"stand": True}):
+        assert _missed([(100, 0.8)], propre=False, **other_rule) == []
 
 
 def test_virage_rate_explique_par_autre_chose():

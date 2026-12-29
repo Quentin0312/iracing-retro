@@ -182,8 +182,10 @@ def counted_rises(channels: dict | None, start_s: float = float("-inf"), end_s: 
 
 def counted_between(rises: list[Rise], start_s: float, end_s: float) -> bool:
     """iRacing m'a-t-il compté un incident arrivé entre ces deux instants ? Le compteur monte un peu après lui (COUNT_DELAY_S) :
-    au début d'un virage, l'incident est peut-être celui de la fin du précédent, et compte pour les deux."""
-    return any(r.dated and start_s <= r.at_s and r.at_s - COUNT_DELAY_S <= end_s for r in rises)
+    au début d'un virage, l'incident est peut-être celui de la fin du précédent, et compte pour les deux. Compté pendant un trou
+    de l'enregistrement, il ne l'est que si le trou y tient tout entier : sinon le replay juge, comme sans télémétrie."""
+    return any(start_s <= r.at_s and r.at_s - COUNT_DELAY_S <= end_s if r.dated else start_s <= r.since_s and r.at_s <= end_s
+               for r in rises)
 
 
 def _counter(channels: dict | None, start_s: float, end_s: float) -> list[tuple[float, int]]:

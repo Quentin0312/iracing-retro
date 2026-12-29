@@ -13,7 +13,7 @@ export interface PassageRow {
   id: string;
   /** Où le retrouver (« mer. 16 déc., 21 h 40, tour 6 »). */
   label: string;
-  /** Temps perdu face à mon meilleur passage, en secondes (0 pour le meilleur). */
+  /** Temps perdu face à mon meilleur passage, en secondes (0 pour le meilleur). Négatif : plus rapide, mais pas propre ; rien n'est écrit. */
   lost: number;
   /** Pas de vidéo sur le disque : le bouton n'apparaît pas. */
   onPlay?: () => void;
@@ -40,7 +40,7 @@ export function PassageList({ rows, label, bars = true }: { rows: readonly Passa
             </span>
           )}
           <span className={styles.value} data-best={index === 0}>
-            {index === 0 ? 'meilleur' : formatGap(row.lost)}
+            {index === 0 ? 'meilleur' : row.lost >= 0 && formatGap(row.lost)}
           </span>
           {row.onPlay ? (
             <button type="button" className={styles.play} onClick={row.onPlay} aria-label={`Voir la vidéo du passage : ${row.label}`}>
