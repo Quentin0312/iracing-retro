@@ -67,6 +67,47 @@ def test_overlay_et_evenements_gardent_la_place(tmp_path):
     assert not [e for e in found if e["kind"] in ("overtake", "overtaken")]
 
 
+def test_une_place_defaite_en_moins_de_3_s_ne_se_montre_pas():
+    def shown(*places):
+        return [places[k] for k in tr.steady([float(k) for k in range(len(places))], list(places))]
+    assert shown(3, 3, 4, 4, 3, 3) == [3] * 6                    # perdue, reprise 2 s après
+    assert shown(3, 4, 2, 3, 3) == [3] * 5
+    assert shown(3, 3, 4, 4, 4, 3) == [3, 3, 4, 4, 4, 3]         # 3 s : elle a changé
+    assert shown(6, 7, 9, 12, 14, 14) == [6, 7, 9, 12, 14, 14]   # un accident, toute la file passe : aussitôt
+    assert shown(3, None, 4, 3, 2) == [3, None, 3, 3, 2]
+
+
+def test_la_video_a_partager_montre_la_place_du_lecteur(tmp_path):
+    """Deux voitures collées s'échangent la place une seconde et demie : elle clignotait dans la vidéo, en vert puis en
+    rouge. Un vrai dépassement s'y voit à l'image où il se fait."""
+    sc = scenario(0, 8, [(0, 8.4), (150, 8.4), (150.3, 7.8), (151.7, 7.8), (152, 8.4), (200, 8.4), (200.5, 7.6)], 20)
+    tl = extract(tmp_path, sc)[1]["timeline"]
+    trace = tr.load(tmp_path / "courses" / "course" / "trace.jsonl.gz")
+    race = events.find_race(trace)
+    assert {race.standing.position(2, trace.index_at(s)) for s in (149, 151, 153)} == {2, 3}   # image par image, elle change
+    video = highlights.overlay(trace, race, 140, 230)
+    passed = next(o["t"] for o in video if o["position"] == 2)
+    assert 200 < passed < 201 and {o["position"] for o in video if o["t"] >= passed} == {2}
+    assert {(o["position"], o["ahead"], o["behind"]) for o in video if o["t"] < passed} == {(3, "Pilote 1", "Pilote 3")}
+    for o in video:
+        i = round((o["t"] - tl["start_s"]) / tl["step_s"])
+        assert o["position"] in tl["position"][i - 1:i + 2]
+
+
+def test_la_video_garde_la_grille_jusqu_au_feu_vert():
+    """Départ lancé sur deux files (Red Bull Ring, course 1) : ma voisine de file roule un peu devant moi, qui pars devant elle."""
+    header, rows = simulate.generate(scenario(0, 8, 8.3, 20))
+    header["session"]["SessionInfo"]["Sessions"].insert(0, {
+        "SessionNum": 9, "SessionType": "Lone Qualify",
+        "ResultsPositions": [{"CarIdx": c, "Position": i + 1} for i, c in enumerate((0, 2, 1, 3))]})
+    trace = tr.from_rows(header, rows)
+    race = events.find_race(trace)
+    video = highlights.overlay(trace, race, race.start_s - 10, race.start_s + 10)
+    around = [(o["position"], o["ahead"], o["gap_ahead_s"], o["behind"], o["gap_behind_s"]) for o in video if o["t"] <= race.start_s]
+    assert set(around) == {(2, "Pilote 0", None, "Pilote 1", None)}
+    assert {(o["position"], o["ahead"], o["behind"]) for o in video if o["t"] > race.start_s} == {(3, "Pilote 1", "Pilote 3")}
+
+
 def test_voiture_a_un_tour_arrivee_avant_moi_reste_derriere(tmp_path):
     # la voiture 1 perd un tour : elle passe sous le damier avant moi, à un tour
     course, view = extract(tmp_path, leave_after_finish(scenario(0, [(0, 5), (120, 5), (200, 95)], 20), delay=8.0))

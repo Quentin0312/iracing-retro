@@ -106,7 +106,7 @@ En attendant, chaque besoin a un seul endroit :
 | Verrou entre programmes, levé tout seul si l'un meurt | `file_lock.py` |
 | Lecture du replay en accéléré vers la trace | `scan_replay.py` ; lecture de la trace : `trace.py` |
 | Course d'un autre pilote (replay enregistré en spectateur, ou pilote de ma course) : la même trace racontée de sa place, dans `spectateur/`, jamais dans `courses/` | `spectator.py` (`python -m iretro.spectator TRACE --pilote N`) ; pilotes en course : `trace.race_drivers` |
-| Place en course, voisines au classement, arrivée figée (seule définition : trace, vue d'une course, montage) | `trace.py` (`Standing`), par `Race.standing` dans la détection |
+| Place en course, voisines au classement, arrivée figée (seule définition : trace, vue d'une course, montage) ; place montrée, sans celle défaite en moins de 3 s (vidéo à partager ; le lecteur a encore sa règle, `race_view.steady`, à remplacer par elle) | `trace.py` (`Standing` ; `steady`), par `Race.standing` dans la détection |
 | Où est une voiture, même perdue de vue un instant (connexion instable) : écarts, dépassements, batailles. Jamais pour un contact ni un ralentissement, jugés sur ce qui a été vu | `Trace.path` (`filled=True`) |
 | Place à l'arrivée selon la règle d'iRacing, même quand je quitte la course avant la fin ; résultats du replay encore provisoires ou non | `events/race.py` (`Race.finish_positions`, `Race.final_results`) |
 | Événements de ma course (dépassements, batailles, incidents, pression…) : seul endroit qui les détecte | `events/` → `events.json` (`detect_events`, `events.gaps`) ; conception : https://claude.ai/artifact/UbvuokvqX7QCkfACwhi6RM ; règles et seuils : tableau des événements détectés (Références) |

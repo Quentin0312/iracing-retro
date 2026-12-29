@@ -38,6 +38,7 @@ BLINK_SPEED = 2.0       # … si elle n'a pas avancé plus de deux fois plus vit
 
 GRID_PCT = 0.9          # une voiture vue pour la première fois après le départ est sur la grille au-delà, dans son premier tour avant
 STANDING_GAP_S = 10.0   # trou du replay comblé au classement (vu jusqu'à 9,9 s au Red Bull Ring, course 4)
+STEADY_S = 3.0          # une place reperdue ou reprise plus vite que cela n'a pas changé (`steady`)
 TAPE_END_S = 1.0        # au bout du replay, la recherche d'incidents d'iRacing se pose sur la dernière image : pas un incident
 
 
@@ -197,6 +198,22 @@ class Standing:
         keys = {c: self._key(c, k) for c in self.dist if c != car and self._present(c, k) and not self._waits(c, k)}
         return (min((c for c, x in keys.items() if x > mine), key=keys.get, default=None),
                 max((c for c, x in keys.items() if x < mine), key=keys.get, default=None))
+
+
+def steady(t: list[float], places: list[int | None]) -> list[int]:
+    """L'instant dont la place se montre, pour chaque instant : le dernier dont la place n'est pas défaite en moins de
+    `STEADY_S`. Deux voitures collées s'échangent la place d'une image à l'autre : perdue puis reprise (ou gagnée puis
+    reperdue) dans ce délai, elle n'a pas changé. Une place qui continue de descendre ou de monter se montre aussitôt."""
+    out: list[int] = []
+    shown = None
+    for k, place in enumerate(places):
+        if place is not None:
+            before = place if shown is None else places[shown]
+            soon = places[k:bisect.bisect_left(t, t[k] + STEADY_S, k)] if place != before else []
+            if not any(p is not None and (p <= before if place > before else p >= before) for p in soon):
+                shown = k
+        out.append(k if place is None else shown)
+    return out
 
 
 @dataclass
