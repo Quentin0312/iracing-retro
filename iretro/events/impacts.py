@@ -98,8 +98,9 @@ def _window(e: Event) -> tuple[float, float]:
 
 def _owner(at: float, faults: list[Event]) -> Event | None:
     """Ma faute pour laquelle iRacing a compté un point à cet instant, à SAME_INCIDENT_S au plus : celle qui commence au plus
-    près, même pendant le retour au rythme de la précédente. iRacing compte au début d'une faute (de 0,1 s avant à 1,5 s après
-    dans mes courses), plutôt après : un écart avant le début pèse double. Un choc nu n'a que ses propres points."""
+    près, même pendant le retour au rythme de la précédente. iRacing compte au début d'une faute (dans mes courses, 6 fois sur
+    7 de 0,1 s avant à 1,5 s après ; l'autre, 2,6 s avant) : un écart avant ce début pèse double. Un choc nu n'a que ses
+    propres points."""
     near = [e for e in faults if not e.bare_shock
             and _window(e)[0] - SAME_INCIDENT_S <= at <= _window(e)[1] + SAME_INCIDENT_S]
     return min(near, key=lambda e: max(at - _window(e)[0], 2 * (_window(e)[0] - at)), default=None)
