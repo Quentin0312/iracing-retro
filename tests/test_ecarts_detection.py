@@ -361,6 +361,17 @@ def test_un_trou_de_la_telemetrie_ne_retire_pas_une_faute(monkeypatch):
     assert of(wide(monkeypatch, None, points={}, until=401), "off_track") and not of(wide(monkeypatch, None, points={}), "off_track")
 
 
+def test_un_trou_pendant_la_faute_laisse_l_avis_du_replay():
+    """Un point vu, puis l'enregistrement coupé : le reste de l'enchaînement est peut-être dans le trou."""
+    channels = counter({400.5: 1, 403: 1})
+    keep = [k for k, t in enumerate(channels["t"]) if not 401 < t < 404]
+    spin = ev("incident", 400, window=(400.0, 408.0))
+    count_points([spin], {key: [values[k] for k in keep] for key, values in channels.items()}, Settings())
+    assert spin.counted_points is None
+    count_points([spin], channels, Settings())
+    assert [r.points for r in spin.counted_points] == [1, 1]
+
+
 def test_deux_sorties_de_pres_une_seule_comptee(monkeypatch):
     """Le point est celui de la première : la seconde, à 0,0 s et sans point à elle, n'est pas un événement."""
     offs = of(wide(monkeypatch, None, points={400.8: 1}, off=[(400, 401), (405.3, 406.3)]), "off_track")
@@ -380,7 +391,7 @@ OFF, LOST = ("off_track", ["off_track"]), ("incident", ["lost_control"])
 
 
 def test_un_point_ne_juge_qu_une_faute():
-    """La faute pendant laquelle il est compté, sinon la plus proche, à 3 s au plus."""
+    """Celle qui commence au plus près, à 3 s au plus ; un écart avant son début pèse double."""
     def faults():
         return ev("off_track", 400, window=(400.0, 401.0)), ev("mistake", 404.5, window=(404.5, 407.0))
 
@@ -388,8 +399,10 @@ def test_un_point_ne_juge_qu_une_faute():
     assert judged({403.5: 1}, *faults()) == [("off_track", None), OFF]             # juste avant la seconde
     assert judged({400.5: 1, 405: 2}, *faults()) == [OFF, LOST]
     assert judged({396: 2, 411: 2}, *faults()) == [("off_track", None), ("mistake", None)]         # ni l'une ni l'autre
-    # la seconde commence avant mon retour au rythme après la première : le point est à elle
-    assert judged({405: 2}, ev("mistake", 400, window=(400.0, 406.0)), ev("mistake", 404.5, window=(404.5, 407.0))) == [("mistake", None), LOST]
+    # la seconde commence avant mon retour au rythme après la première : à chacune le point compté à son début, même un peu avant
+    for at, seen in ((400.8, [LOST, ("mistake", None)]), (404.2, [("mistake", None), LOST]), (405, [("mistake", None), LOST])):
+        assert judged({at: 2}, ev("mistake", 400, window=(400.0, 406.0)), ev("mistake", 404.5, window=(404.5, 407.0))) == seen
+    assert judged({400.8: 2}, ev("mistake", 400, window=(400.0, 401.0)), ev("mistake", 401.5, window=(401.5, 404.0))) == [LOST, ("mistake", None)]
 
 
 def test_deux_points_en_deux_fois():
@@ -415,9 +428,12 @@ def test_un_contact_compte_ne_fait_qu_un_incident(points):
     off.details["time_lost_s"] = 0.0
     assert judged(points, hit, off) == [("incident", None), ("off_track", None)]
     assert verdict.costless_faults(course([(S, 2.0), (1000, 2.0)], []), [hit, off], None) == [off]
-    # la sortie comptée avant le choc garde son point (1, puis 3 de plus)
-    hit, off = contact(402, 402.0, 402.0), ev("off_track", 400, window=(400.0, 401.0))
-    assert judged({400.8: 1, 402.3: 3}, hit, off) == [("incident", None), OFF]
+    for at in (400.8, 401.8):   # la sortie comptée avant un choc nu garde son point (1, puis 3 de plus)
+        hit, off = contact(402, 402.0, 402.0), ev("off_track", 400, window=(400.0, 401.0))
+        assert judged({at: 1, 402.3: 3}, hit, off) == [("incident", None), OFF]
+    # une voiture tout près d'après le replay, mais 2 points comptés : ils sont à cette faute-là, pas à la sortie d'avant
+    hit, off = contact(400, 400.0, 405.0), ev("off_track", 396, window=(396.0, 397.0))
+    assert judged({399.8: 2}, hit, off) == [("incident", None), ("off_track", None)]
 
 
 def test_un_contact_plus_tot_dans_la_course_ne_change_rien():

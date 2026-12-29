@@ -77,23 +77,32 @@ def contacts(channels: dict | None, s: Settings) -> list[Contact]:
 
 
 def count_points(faults: list[Event], channels: dict | None, s: Settings, known: list[Event] | tuple = ()) -> None:
-    """Les points d'incident qu'iRacing m'a comptés pour chacune de mes fautes (`Event.counted_points`, en place), hors
-    contacts : ceux-là sont à la faute qu'ils ont causée (`qualify_impacts`). Un point ne va qu'à une faute : celle dont la
-    fenêtre le contient (la dernière commencée, s'il y en a deux), sinon la plus proche, à SAME_INCIDENT_S au plus : compté
-    juste après mon retour au rythme, ou un peu avant que le replay me voie dehors. `known` : mes fautes qui ont déjà les
-    leurs. Rien de compté : None si un trou de l'enregistrement a pu le cacher."""
-    windows = {id(e): e.incident_window or (e.peak_s, e.peak_s) for e in [*known, *faults]}
-    own: dict[int, list] = {i: [] for i in windows}
-    of_contacts = {at for c in contacts(channels, s) for at in c.rises}
-    for r in counted_rises(channels) if faults else []:
-        away = {i: max(a - r.at_s, r.at_s - b, 0.0) for i, (a, b) in windows.items()}
-        nearest = min(windows, key=lambda i: (away[i], abs(r.at_s - windows[i][0])))
-        if away[nearest] <= SAME_INCIDENT_S and r.dated and r.at_s not in of_contacts:
-            own[nearest].append(r)
+    """Les points d'incident qu'iRacing m'a comptés pour chacune de mes fautes (`Event.counted_points`, en place). Un point ne va
+    qu'à une faute (`_owner`) : ceux d'un contact sont à celle qu'il a causée (`qualify_impacts`), ceux de `known`, mes fautes
+    déjà comptées, leur restent. None si un trou de l'enregistrement a pu en cacher un."""
+    taken = {at for c in contacts(channels, s) for at in c.rises} | {r.at_s for e in known for r in e.counted_points or []}
+    own: dict[int, list] = {id(e): [] for e in faults}
+    for r in counted_rises(channels):
+        fault = _owner(r.at_s, faults) if r.dated and r.at_s not in taken else None
+        if fault is not None:
+            own[id(fault)].append(r)
     for e in faults:
-        a, b = windows[id(e)]
+        a, b = _window(e)
         hidden = may_miss_incidents(channels, a - SAME_INCIDENT_S, b + SAME_INCIDENT_S)
-        e.counted_points = own[id(e)] or (None if hidden else [])
+        e.counted_points = None if hidden else own[id(e)]
+
+
+def _window(e: Event) -> tuple[float, float]:
+    return e.incident_window or (e.peak_s, e.peak_s)
+
+
+def _owner(at: float, faults: list[Event]) -> Event | None:
+    """Ma faute pour laquelle iRacing a compté un point à cet instant, à SAME_INCIDENT_S au plus : celle qui commence au plus
+    près, même pendant le retour au rythme de la précédente. iRacing compte au début d'une faute (de 0,1 s avant à 1,5 s après
+    dans mes courses), plutôt après : un écart avant le début pèse double. Un choc nu n'a que ses propres points."""
+    near = [e for e in faults if not e.bare_shock
+            and _window(e)[0] - SAME_INCIDENT_S <= at <= _window(e)[1] + SAME_INCIDENT_S]
+    return min(near, key=lambda e: max(at - _window(e)[0], 2 * (_window(e)[0] - at)), default=None)
 
 
 def touched_car(trace: Trace, race: Race, s: Settings, time_s: float) -> int | None:

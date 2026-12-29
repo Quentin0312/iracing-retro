@@ -104,10 +104,15 @@ def qualify_contacts(trace: Trace, events: list, doc: dict | None) -> bool:
     return True
 
 
+def not_judged(e) -> bool:
+    """Contact probable, dégâts ou suite de dégâts : ni le temps perdu ni les points d'incident ne disent ce qu'est cette
+    faute (un contact léger ne coûte rien et vaut 0 point)."""
+    return bool({"probable_contact", "damage", "after_damage"} & set(e.tags))
+
+
 def costs_nothing(e) -> bool:
     """Ma faute n'a rien coûté : 0,0 s perdue, sans contact probable, ni dégâts, ni suite de dégâts."""
-    return (e.type in MY_FAULTS and e.details.get("time_lost_s") == 0
-            and not {"probable_contact", "damage", "after_damage"} & set(e.tags))
+    return e.type in MY_FAULTS and e.details.get("time_lost_s") == 0 and not not_judged(e)
 
 
 def costless_faults(trace: Trace, faults: list, doc: dict | None) -> list:
@@ -158,9 +163,9 @@ def _qualify_by_points(e) -> None:
     """Ma faute selon les points qu'iRacing a comptés pour elle (`Event.counted_points`) : 2 ou plus d'un coup, un incident ;
     1, une sortie de piste. Un point compté juste après un autre peut aussi être l'étape d'une perte de contrôle (1 puis 2) :
     un incident du replay le reste. Aucun point ne change pas ma faute : iRacing ne recompte pas une sortie qui en suit une
-    autre de près. Ni ceux d'un contact probable : le contact léger, à 0 point, n'y est pas."""
+    autre de près."""
     rises = e.counted_points
-    if not rises or {"probable_contact", "damage", "after_damage"} & set(e.tags):
+    if not rises or not_judged(e):
         return
     lost = any(r.points > 1 for r in rises)
     alone = len(rises) == 1 and rises[0].total == 1

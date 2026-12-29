@@ -80,7 +80,7 @@ def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dic
     for i, e in enumerate(events):
         e.number = i + 1
     struck = qualify_impacts(trace, race, s, events, telemetry)   # chocs que le replay ne montre pas
-    count_points(faults + struck, telemetry, s)
+    count_points(faults, telemetry, s)
     # Une faute sans coût ni note d'iRacing n'est pas un événement (écart N°22) : la scène se lit comme si
     # elle n'avait pas eu lieu. La numérotation reste celle du replay seul, avec un trou à sa place.
     added = len(events)
