@@ -5,6 +5,8 @@ Bibliothèque standard seulement : tourne sous Windows et Linux, sans iRacing.
 """
 from __future__ import annotations
 
+import bisect
+
 from ..trace import Trace
 from .event import Event
 from .my_reaction import apply_reaction, my_reaction
@@ -38,7 +40,7 @@ def detect_overtakes(trace: Trace, race: Race, s: Settings, incidents: dict[int,
                 continue
             if cand is None or cand[1] != cur:
                 cand = (k, cur)
-            if t[k] - t[cand[0]] < s.confirm_pass_s:
+            if t[k] - t[cand[0]] < s.confirm_pass_s or not (trace.valid(c, k) and trace.valid(me, k)):
                 continue
             kc = cand[0]
             side, cand = cur, None
@@ -49,9 +51,22 @@ def detect_overtakes(trace: Trace, race: Race, s: Settings, incidents: dict[int,
     return out
 
 
+def _seen_around(trace: Trace, c: int, kc: int) -> tuple[int, int]:
+    """Le dernier relevé avant un croisement et le premier après où l'on voit les deux voitures : kc - 1 et kc, ou plus
+    loin quand l'une est perdue de vue un instant (`Trace.path`)."""
+    seen = [k for k in range(len(trace)) if trace.valid(c, k) and trace.valid(trace.player, k)]
+    i = bisect.bisect_left(seen, kc)
+    return seen[max(0, i - 1)], seen[i]
+
+
 def _overtake(trace: Trace, race: Race, s: Settings, c: int, kc: int, gained: bool, incidents,
               mine: list[tuple[float, float]], channels: dict | None = None) -> Event | None:
     me, t = trace.player, trace.t
+    a, b = _seen_around(trace, c, kc)
+    hidden = b - a > 1     # croisement pendant une absence : son instant n'est qu'estimé
+    if hidden and not gained:   # j'ai perdu le contrôle pendant ce temps : c'est là que j'ai perdu la place
+        fault = next((w for w in mine if w[0] <= t[b] and t[a] <= w[1]), None)
+        kc = kc if fault is None else trace.index_at(min(max(t[kc], fault[0]), fault[1]))
     tc = t[kc]
     if not (race.racing(me, tc) and race.racing(c, tc)):
         return None
@@ -68,15 +83,17 @@ def _overtake(trace: Trace, race: Race, s: Settings, c: int, kc: int, gained: bo
     score = 80 if gained else 70
     tags = []
     if gained:   # elle est en perdition (`in_trouble`) quand je la passe, ou l'était à 4 s ou moins
-        trouble = next((a for a in incidents.get(c, []) if a["start"] - 4 <= tc <= a["end"] + 4 and in_trouble(a, s)),
+        trouble = next((x for x in incidents.get(c, []) if x["start"] - 4 <= tc <= x["end"] + 4 and in_trouble(x, s)),
                        None)
+        if trouble is None and hidden and gap_s(trace, race, c, a) - gap_s(trace, race, c, b) >= s.in_trouble_lost_s:
+            trouble = {"a": a, "b": b, "start": t[a], "end": t[b]}   # tout ce temps perdu pendant qu'on ne la voyait pas
     else:        # pendant ma faute : de 1 s avant ma perte de contrôle à mon retour au rythme (écart N°15)
         trouble = next((w for w in mine if w[0] - 1.0 <= tc <= w[1]), None)
     if trouble is not None:
         tags.append("opponent_in_trouble" if gained else "during_my_incident")
         score -= 20
-    before = race.standing.position(me, trace.index_at(tc - 3))
-    after = race.standing.position(me, trace.index_at(tc + 3))
+    before = race.standing.position(me, min(a, trace.index_at(tc - 3)))
+    after = race.standing.position(me, max(b, trace.index_at(tc + 3)))
     start = tc - 8
     # dépassé sans être pris dans mon propre incident : une défense, dont on veut voir l'approche
     if not gained and "during_my_incident" not in tags:

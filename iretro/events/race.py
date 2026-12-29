@@ -187,7 +187,7 @@ def best_car(trace: Trace, time_s: float) -> int | None:
 
 
 def lap_of(trace: Trace, k: int) -> int | None:
-    d = trace.dist[trace.player][k]
+    d = trace.path(trace.player)[k]
     return int(d) + 1 if d is not None and d >= 0 else (1 if d is not None else None)
 
 

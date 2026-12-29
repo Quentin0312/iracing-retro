@@ -845,8 +845,7 @@ def _missed(passages, found=(), stops=(), other=None, **seen):
     from iretro.events.faults import detect_missed_corners
     t = [k / 4 for k in range(1200)]
     dist = {0: [x / 100 for x in t], 1: [None if other is None else x / 100 + other for x in t]}
-    trace = tr.Trace(t=t, player=0, cars=[0, 1], state=[], surface={}, pit={}, dist=dist)
-    trace.on_track = lambda c, k: True
+    trace = tr.Trace(t=t, player=0, cars=[0, 1], state=[], surface={}, pit={c: [False] * len(t) for c in dist}, dist=dist)
     race = SimpleNamespace(standing=SimpleNamespace(position=lambda *_: 3), ref_lap_s=100.0)
     analyse = {"passages": [{"virage": "V5", "tour": 2, "propre": True, "debut_s": a, "fin_s": a + 21.4 + cost,
                              "temps_s": 21.4 + cost, **more} for a, cost, more in
