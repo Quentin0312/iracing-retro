@@ -86,7 +86,7 @@ Une valeur par enregistrement (1/60 s), toutes les listes de `channels` ont la m
 | `lat_accel_g`, `long_accel_g` | `LatAccel`, `LongAccel` | g |
 | `lat`, `lon`, `alt_m` | `Lat`, `Lon`, `Alt` | degrés, m (tracé GPS du circuit) |
 | `fuel_l` | `FuelLevel` | l |
-| `incident_count` | `PlayerCarMyIncidentCount` | points d'incident de la session (1.2) ; en viennent le contact de [events.json](format-events.md) et mes tours propres de [course.json](format-course.md) |
+| `incident_count` | `PlayerCarMyIncidentCount` | points d'incident de la session (1.2) ; en viennent le contact et, sans le verdict d'iRacing, le type de mes fautes dans [events.json](format-events.md), et mes tours propres de [course.json](format-course.md) |
 | `yaw_rate_deg_s` | `YawRate` | degrés/s (positif à gauche) |
 | `velocity_x_ms`, `velocity_y_ms` | `VelocityX`, `VelocityY` | m/s, vers l'avant et vers la gauche de la voiture |
 | `vert_accel_g` | `VertAccel` | g, 1 à plat : la charge que portent les pneus, bosses et creux compris (1.3) |
