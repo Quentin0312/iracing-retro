@@ -67,7 +67,7 @@ Historique : 1.0, première version ; 1.1, `mistakes` (mes erreurs, sorties de p
 
 ### `passages` : tous mes passages d'un virage, du meilleur au pire
 
-`{"V3": [...]}` : les passages propres triés par temps, puis les autres. Chacun : `id` (`<course>/<virage>-T<tour>`), `course`, `date`, `tour`, `temps_s`, `ecart_meilleur_s` (au meilleur de la semaine), `rang` (`null` si pas propre), `vitesse_min_kmh`, `propre`, `hors_piste`, `stand`, `debut_s`, `fin_s`, `videos` (comme dans `analyse.json`). Le meilleur et le pire côte à côte : `carte.virages[].meilleur_passage` et `pire_passage`.
+`{"V3": [...]}` : les passages propres triés par temps, puis les autres. Chacun : `id` (`<course>/<virage>-T<tour>`), `course`, `date`, `tour`, `temps_s`, `ecart_meilleur_s` (au meilleur de la semaine ; négatif si le passage est plus rapide mais pas propre, et l'appli n'écrit rien), `rang` (`null` si pas propre), `vitesse_min_kmh`, `propre`, `hors_piste`, `stand`, `debut_s`, `fin_s`, `videos` (comme dans `analyse.json`). Le meilleur et le pire côte à côte : `carte.virages[].meilleur_passage` et `pire_passage`.
 
 ### `comparaison` : moi face aux autres dans chaque virage
 

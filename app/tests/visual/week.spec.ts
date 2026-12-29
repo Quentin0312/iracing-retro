@@ -19,6 +19,7 @@ interface WeekMontage {
     depassements: { liste: { gagne: boolean; avoided_incident?: boolean; position_avant: number | null; position_apres: number | null }[] };
     evolution: { courses: { course: string; arrivee: number | null; meilleur_tour_s: number | null; tour_moyen_s: number | null; best_lap_n?: number; best_lap_videos?: object[] }[] };
     montage: { moments: { ordre: number; video: { fichier: string; debut_video_s: number; fin_video_s: number } }[] };
+    passages: Record<string, { propre: boolean; ecart_meilleur_s: number | null }[]>;
   };
 }
 
@@ -163,6 +164,14 @@ test('les barres de mes passages se comparent malgré un tête-à-queue', async 
   const bars = await rows.evaluateAll((items) => items.map((item) => (item.querySelector('[class*="bar"]') as HTMLElement).style.width));
   expect(bars.slice(0, 3)).toEqual(['0%', '9.1%', '14.5%']);
   expect(bars.at(-1)).toBe('100%'); // 5,42 s perdues : barre pleine, son écart est écrit à côté
+});
+
+test('un passage plus rapide que mon meilleur, mais pas propre, ne contredit pas la liste', async ({ page }) => {
+  await openWeek(page, { edit: (week) => Object.values(week.passages).forEach((passes) => Object.assign(passes.at(-1) ?? {}, { propre: false, ecart_meilleur_s: -0.04 })) });
+  const rows = page.getByRole('list', { name: /^Mes passages/ }).getByRole('listitem');
+  await expect(rows.first()).toHaveText(/tour \d+meilleur$/);
+  await expect(rows.nth(1)).toHaveText(/\+0,\d+\u00a0s$/);
+  await expect(rows.last()).toHaveText(/tour \d+$/);
 });
 
 test('le choix de la semaine dit la saison, la semaine et le circuit, sans croix', async ({ page }) => {

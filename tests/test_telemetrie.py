@@ -162,6 +162,30 @@ def test_memes_virages_et_memes_temps_que_l_analyse(synth):
     assert set(par_id["V3-T3"]["videos"][0]) == {"source", "id", "file", "video_start_s", "video_end_s"}
 
 
+def test_un_passage_ou_iracing_me_compte_un_incident_n_est_pas_propre(synth, tmp_path):
+    """Au-delà des lignes, l'asphalte passe pour la piste : seul le compteur d'iRacing le sait. Même règle dans l'analyse et dans mon
+    pilotage ; les autres pilotes, au même instant, gardent leurs passages."""
+    _, r, analyse, doc = synth
+    d = tmp_path / "courses" / "c"
+    shutil.copytree(r["dossier"], d)
+    entry = {p["id"]: p["debut_s"] for p in analyse["passages"]}
+    counted = [entry["V3-T3"] + 0.4, entry["V5-T5"] + 1.5]   # juste après l'entrée du V3 : sorti dans le V2, ou dans le V3
+    telem = TELEMETRY.load(d)
+    telem["channels"]["incident_count"] = [sum(at <= t for at in counted) for t in telem["channels"]["t"]]
+    TELEMETRY.write(d, telem)
+    os.utime(d / TELEMETRY.filename, (2e9, 2e9))
+    assert not perf.a_jour(d)
+    after, driving = perf.analyser_dossier(d), telemetrie.analyser_dossier(d, ecrire=False)
+
+    def clean(passes, key):
+        return {p["id"] for p in passes if p[key]}
+    dirty = {"V2-T3", "V3-T3", "V5-T5"}
+    assert clean(analyse["passages"], "propre") - clean(after["passages"], "propre") == dirty
+    assert clean(doc["passes"], "clean") - clean(driving["passes"], "clean") == dirty
+    assert not dirty & {c[k] for c in driving["corners"] for k in ("best", "worst")}
+    assert [v for v in after["voitures"] if not v["moi"]] == [v for v in analyse["voitures"] if not v["moi"]]
+
+
 def test_indicateurs(synth):
     _, _, _, doc = synth
     L = doc["track_length_m"]

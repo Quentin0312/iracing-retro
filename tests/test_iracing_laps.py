@@ -210,6 +210,22 @@ def test_incidents_comptes_par_ma_telemetrie():
     assert counted(0, 90, {"t": [0.0, 90.0], "lap_pct": [0, 1]}) is None and counted(0, 90, None) is None   # sans le compteur
 
 
+def test_les_passages_d_un_incident_compte():
+    """Un peu après l'incident, donc parfois au début du virage suivant : les deux passages. Dans un trou de l'enregistrement, seul
+    le passage qui le contient tout entier ; ailleurs, le replay juge."""
+    channels = _channels({10: 1, 50: 2}, end_s=100)
+    kept = [k for k, x in enumerate(channels["t"]) if not 45 < x < 55]
+    cut = {key: [values[k] for k in kept] for key, values in channels.items()}
+
+    def dirty(channels, *bounds):
+        rises = iracing_laps.counted_rises(channels)
+        return [iracing_laps.counted_between(rises, a, b) for a, b in zip(bounds, bounds[1:])]
+
+    assert dirty(channels, 0, 9.5, 20, 40, 60) == [True, True, False, True]
+    assert dirty(channels, 0, 9.3, 20) == [False, True]
+    assert dirty(cut, 0, 20, 40, 60) == [True, False, True] and dirty(cut, 40, 50, 60) == [False, False]
+
+
 def _laps(folder):
     c = COURSE.load(folder)
     return {v["car_idx"]: v["tours"] for v in c["voitures"]}, c["pilote"]["car_idx"]

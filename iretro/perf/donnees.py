@@ -2,7 +2,8 @@
 
 Seule porte d'entrée de la brique vers les fichiers écrits par l'extraction
 (`iretro.course_data`, format décrit dans docs/format-course.md) :
-course.json, positions.json.gz et, s'il existe, circuit.json, tous lus par
+course.json, positions.json.gz et, s'ils existent, circuit.json et
+telemetrie.json.gz (les incidents qu'iRacing m'a comptés), tous lus par
 `iretro.formats` (noms, versions, montée de version). Rien ici ne dépend
 d'iRacing ni de la trace brute : si le contenu des données change, c'est le
 seul fichier de la brique à adapter.
@@ -14,7 +15,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..compat import as_dict, as_list
-from ..formats import CIRCUIT, COURSE, POSITIONS
+from ..formats import CIRCUIT, COURSE, POSITIONS, TELEMETRY
+from ..iracing_laps import Rise, counted_rises
 
 EN_PISTE = 3
 HORS_PISTE = 0
@@ -44,7 +46,7 @@ class Course:
     joueur: int
     longueur_m: float | None
     circuit: dict | None = None         # circuit.json (tracé), s'il existe
-    fichiers: list[Path] = field(default_factory=list)   # fichiers lus (pour savoir si l'analyse est à jour)
+    incidents: list[Rise] = field(default_factory=list)  # ceux qu'iRacing m'a comptés, d'après ma télémétrie
 
     @property
     def moi(self) -> Voiture:
@@ -63,7 +65,6 @@ def charger(dossier: Path) -> Course:
         manifeste = COURSE.load(dossier)   # complété au format courant (ex. bloc « iracing »)
     except FileNotFoundError:
         raise FileNotFoundError(f"course.json absent ou illisible dans {dossier} (lancer iretro.course_data)") from None
-    pos_path = POSITIONS.path(dossier)
     pos = POSITIONS.load(dossier)
     t = pos.get("t")
     if not isinstance(t, list) or not t:
@@ -86,9 +87,9 @@ def charger(dossier: Path) -> Course:
         raise ValueError("ma voiture est absente des positions")
     circuit = CIRCUIT.read(dossier)
     longueur = (manifeste.get("circuit") or {}).get("longueur_m") or (circuit or {}).get("longueur_officielle_m")
-    fichiers = [COURSE.path(dossier), pos_path] + ([CIRCUIT.path(dossier)] if circuit else [])
     return Course(dossier=dossier, id=manifeste.get("id") or dossier.name, manifeste=manifeste, t=t,
-                  voitures=voitures, joueur=joueur, longueur_m=longueur, circuit=circuit, fichiers=fichiers)
+                  voitures=voitures, joueur=joueur, longueur_m=longueur, circuit=circuit,
+                  incidents=counted_rises((TELEMETRY.read(dossier) or {}).get("channels")))
 
 
 def instants(t: list[float], d: list[float | None], cibles: list[float]) -> list[float | None]:
