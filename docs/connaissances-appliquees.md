@@ -149,7 +149,7 @@ Théorie : [course-et-strategie.md](connaissances/course-et-strategie.md).
 
 L'événement *Incident* de l'appli n'est pas le *point d'incident* d'iRacing : il exclut la sortie de piste seule et ajoute les dégâts.
 
-**Pluie ou piste qui sèche en pleine course** : la base dit de ne rien comparer entre sec et mouillé ([météo](connaissances/meteo-et-piste.md#7-comparer-deux-séances)). L'appli l'applique à l'intérieur d'une course (`iretro/track_state.py`, 28/12/2026) : virage raté, attaque, défense et réaction ne se jugent que face à mes passages sur une piste dans le même état, lu dans le rythme du peloton (4 % d'écart) ; un ralentissement ou des dégâts, que face à la vitesse habituelle de la voiture ramenée à la piste du moment ; la carte des virages, le duel avec un pilote plus rapide et mes gestes habituels ne prennent que les tours de l'état où j'ai le plus roulé. Mes techniques se jugent à part dans chaque état ([ci-dessus](#changer-de-voiture)). Les 15 courses analysées ont toutes été courues au sec : la règle est éprouvée sur elles, mouillées par le calcul, pas sur une vraie averse.
+**Pluie ou piste qui sèche en pleine course** : la base dit de ne rien comparer entre sec et mouillé ([météo](connaissances/meteo-et-piste.md#7-comparer-deux-séances)). L'appli l'applique à l'intérieur d'une course (`iretro/track_state.py`, 28/12/2026) : virage raté, attaque, défense et réaction ne se jugent que face à mes passages sur une piste dans le même état, lu dans le rythme du peloton (4 % d'écart) ; un ralentissement ou des dégâts, que face à la vitesse habituelle de la voiture ramenée à la piste du moment ; la carte des virages, le duel avec un pilote plus rapide et mes gestes habituels ne prennent que les tours de l'état où j'ai le plus roulé. Ma place au rythme (`iretro/pace.py`) compare alors chaque pilote à moi tour par tour, sur les tours faits tous les deux : parti avant la pluie, il n'a que des tours au sec. Mes techniques se jugent à part dans chaque état ([ci-dessus](#changer-de-voiture)). Les 15 courses analysées ont toutes été courues au sec : la règle est éprouvée sur elles, mouillées par le calcul, pas sur une vraie averse.
 
 ## Chiffres affichés
 
@@ -164,7 +164,7 @@ Théorie : [analyse-de-donnees.md](connaissances/analyse-de-donnees.md).
 - **Mes virages face aux pilotes de mon niveau** : l'écart *à rythme égal* (`ecart_a_rythme_egal_s`, toute la classe ramenée à mon rythme par un rapport médian), le même calcul dans Une course et La semaine.
 - **Couleur d'un virage** : dès 0,15 s sur une course, 0,1 s sur la semaine (médiane de plusieurs courses). Mesuré sur 10 courses d'Oulton Park : le hasard seul colore environ 22 % des virages d'une course, presque aucun sur la semaine. Pas de « pire virage » sur une seule course.
 - **Points forts et faibles** (fichiers d'analyse) : 0,1 s et 2 % du virage. Solide seulement si cela se répète sur plusieurs courses.
-- **Progression** (`perf/progression.py`) : conclut « progrès » ou « recul » dès 0,05 s, bien sous le bruit d'une course à l'autre. À revoir avant de l'afficher.
+- **Progression** (`perf/progression.py`) : conclut « progrès » ou « recul » dès 0,05 s, bien sous le bruit d'une course à l'autre, et compte une course mouillée comme les autres. À revoir avant de l'afficher.
 
 ## Règles iRacing
 
