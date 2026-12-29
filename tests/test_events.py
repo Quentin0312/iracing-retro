@@ -698,16 +698,16 @@ def test_contact_compte_en_deux_fois_par_iracing():
     def count(*steps):
         times = [k / 10 for k in range(3000)]
         return {"t": times, "incident_count": [max([n for a, n in steps if a <= t], default=0) for t in times]}
-    assert contacts(count((100.0, 2), (100.5, 4)), s) == [(100.5, 4)]
+    assert contacts(count((100.0, 2), (100.5, 4)), s) == [(100.5, 4, (100.0, 100.5))]
     assert not contacts(count((100.0, 2), (110.0, 4)), s)          # deux pertes de contrôle sans rapport
     assert not contacts(count((100.0, 1), (101.0, 2)), s)
-    assert contacts(count((100.0, 1), (101.0, 5), (102.0, 6)), s) == [(101.0, 4)]   # le choc, pas l'herbe d'avant
+    assert contacts(count((100.0, 1), (101.0, 5), (102.0, 6)), s) == [(101.0, 4, (101.0,))]   # le choc, pas l'herbe d'avant
     assert not contacts(count((100.0, 1), (102.0, 2), (104.0, 3), (106.0, 4)), s)   # quatre fois hors piste
-    assert contacts(count((100.0, 4), (102.5, 5), (105.0, 9)), s) == [(100.0, 4), (105.0, 4)]   # deux contacts
+    assert contacts(count((100.0, 4), (102.5, 5), (105.0, 9)), s) == [(100.0, 4, (100.0,)), (105.0, 4, (105.0,))]   # deux contacts
     late = count((100.0, 2), (102.5, 4))   # le choc se voit à la secousse, avant la 2e hausse
     late["lat_accel_g"] = [3.0 if 102.25 < t < 102.35 else 0.0 for t in late["t"]]
     late["long_accel_g"] = [0.0] * len(late["t"])
-    assert contacts(late, s) == [(102.3, 4)]
+    assert contacts(late, s) == [(102.3, 4, (100.0, 102.5))]
 
 
 def test_contact_a_trois_de_front_ou_sans_voisine_sans_adversaire():
@@ -756,7 +756,9 @@ def test_deux_hausses_du_meme_accrochage_un_seul_incident():
 def test_hausse_pendant_une_coupure_de_l_enregistrement_ignoree():
     s = Settings()
     assert not contacts({"t": [400.0, 900.0, 900.1], "incident_count": [0, 4, 4]}, s)
-    assert contacts({"t": [400.0, 400.1], "incident_count": [0, 4]}, s) == [(400.1, 4)]
+    assert contacts({"t": [400.0, 400.1], "incident_count": [0, 4]}, s) == [(400.1, 4, (400.1,))]
+    # la suite, reprise juste après la coupure, n'est pas l'étape d'un enchaînement dont on ignore l'instant
+    assert not contacts({"t": [400.0, 900.0, 901.0, 901.1], "incident_count": [0, 2, 2, 4]}, s)
 
 
 def shocked(peak=420.0, **kw):

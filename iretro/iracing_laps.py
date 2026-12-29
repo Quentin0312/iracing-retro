@@ -34,6 +34,7 @@ import sys
 import time
 from itertools import pairwise
 from pathlib import Path
+from typing import NamedTuple
 
 from . import compat
 from .formats import IRACING_LAPS, read_json
@@ -146,27 +147,57 @@ def counts_for_best_lap(lap: dict) -> bool:
     return not lap.get("incident") and not any(e in NOT_RACING_EVENTS for e in lap.get("events") or [])
 
 
-def counted_incidents(channels: dict | None, start_s: float, end_s: float) -> list[str] | None:
-    """Ce qu'iRacing m'a compté entre deux instants, comme `events` d'un tour d'iracing_laps.json, d'après le compteur de
-    points d'incident gardé par ma télémétrie (voie `incident_count` de telemetrie.json.gz). 1 point : sortie de piste ;
-    2 : perte de contrôle (ou choc contre un objet, qui vaut autant) ; au-delà : contact fort avec une voiture. Un contact
-    léger, à 0 point, n'y est pas (docs/connaissances/regles-des-simulateurs.md). Rien de compté : None si un trou de
-    l'enregistrement a pu cacher un point."""
-    t, count = (channels or {}).get("t") or [], (channels or {}).get("incident_count") or []
-    span = range(max(0, bisect.bisect_right(t, start_s - SAME_INCIDENT_S) - 1), bisect.bisect_right(t, end_s))
-    known = [(t[i], count[i]) for i in span if i < len(count) and count[i] is not None]
-    events, worst, last = [], 0, float("-inf")
-    for (since, before), (at, now) in pairwise(known):
+class Rise(NamedTuple):
+    """Une hausse du compteur de points d'incident gardé par ma télémétrie (voie `incident_count` de telemetrie.json.gz)."""
+    since_s: float   # relevé d'avant
+    at_s: float      # relevé qui la montre
+    points: int      # points ajoutés
+    # points de l'incident. 1 : sortie de piste ; 2 : perte de contrôle (ou choc contre un objet, qui vaut autant) ; au-delà : contact
+    # fort avec une voiture. Un contact léger, à 0 point, n'y est pas (docs/connaissances/regles-des-simulateurs.md). D'un
+    # enchaînement, seul le plus grave compte : le compteur monte alors de la différence (1 puis 2, 2 puis 4)
+    total: int
+
+    @property
+    def dated(self) -> bool:
+        """Faux pendant un trou de l'enregistrement : l'incident n'a pas d'instant."""
+        return self.at_s - self.since_s <= RECORDING_SLACK_S
+
+
+def counted_rises(channels: dict | None, start_s: float = float("-inf"), end_s: float = float("inf")) -> list[Rise]:
+    """Chaque incident qu'iRacing m'a compté entre deux instants."""
+    out: list[Rise] = []
+    total, last = 0, float("-inf")
+    for (since, before), (at, now) in pairwise(_counter(channels, start_s - SAME_INCIDENT_S, end_s)):
         if now <= before or (since < start_s < at and at - since > RECORDING_SLACK_S):   # pendant un trou : avant start_s ?
             continue
-        # d'un enchaînement, seul le plus grave compte : le compteur monte alors de la différence (1 puis 2, 2 puis 4)
-        same = at - last <= SAME_INCIDENT_S and worst + now - before in (2, 4)
-        worst, last = (worst if same else 0) + now - before, at
+        points = now - before
+        total = total + points if at - last <= SAME_INCIDENT_S and total + points in (2, 4) else points
+        rise = Rise(since, at, points, total)
+        last = at if rise.dated else float("-inf")
         if at > start_s:
-            events.append("off_track" if worst == 1 else "lost_control" if worst == 2 else "car_contact")
-    if not events and any(b - a > RECORDING_SLACK_S for a, b in pairwise([start_s, *(at for at, _ in known if at > start_s), end_s])):
-        return None
-    return list(dict.fromkeys(events))
+            out.append(rise)
+    return out
+
+
+def _counter(channels: dict | None, start_s: float, end_s: float) -> list[tuple[float, int]]:
+    """Les relevés du compteur, du dernier avant start_s au dernier avant end_s : (instant, points)."""
+    t, count = (channels or {}).get("t") or [], (channels or {}).get("incident_count") or []
+    span = range(max(0, bisect.bisect_right(t, start_s) - 1), min(len(count), bisect.bisect_right(t, end_s)))
+    return [(t[i], count[i]) for i in span if count[i] is not None]
+
+
+def may_miss_incidents(channels: dict | None, start_s: float, end_s: float) -> bool:
+    """Un trou de l'enregistrement (ou pas de compteur) a pu cacher un incident entre ces deux instants."""
+    seen = [at for at, _ in _counter(channels, start_s, end_s) if at > start_s]
+    return any(b - a > RECORDING_SLACK_S for a, b in pairwise([start_s, *seen, end_s]))
+
+
+def counted_incidents(channels: dict | None, start_s: float, end_s: float) -> list[str] | None:
+    """Ce qu'iRacing m'a compté entre deux instants (`counted_rises`), comme `events` d'un tour d'iracing_laps.json. Rien de
+    compté : None si un trou de l'enregistrement a pu le cacher."""
+    names = {1: "off_track", 2: "lost_control"}
+    events = list(dict.fromkeys(names.get(r.total, "car_contact") for r in counted_rises(channels, start_s, end_s)))
+    return events if events or not may_miss_incidents(channels, start_s, end_s) else None
 
 
 def read(folder: Path) -> dict | None:

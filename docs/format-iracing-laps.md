@@ -72,8 +72,8 @@ récupération sans intervention, donc.
 
 **Ne pas la refaire en attendant** (vérifié le 21/12/2026) : les conditions d'utilisation du site interdisent
 les robots et l'extraction de données sans accord écrit d'iRacing. Sans ce fichier, l'outil juge avec le
-meilleur tour d'iRacing, puis, pour mes tours, le compteur d'incidents de ma télémétrie
-(`iracing_laps.counted_incidents`), puis le replay. « Supprimer toutes les données » garde les fichiers déjà récupérés.
+meilleur tour d'iRacing, puis, pour mes tours et mes fautes, le compteur d'incidents de ma télémétrie
+(`iracing_laps.counted_rises`), puis le replay. « Supprimer toutes les données » garde les fichiers déjà récupérés.
 
 Pour mémoire, les 8 courses du 19/12/2026 ont été récupérées depuis une session connectée au site des membres
 (par exemple le navigateur de l'appli Claude, une fois Quentin connecté), dans la console de la page :

@@ -1,4 +1,4 @@
-"""Mes contacts comptés par iRacing dans la télémétrie : le compteur de points d'incident de ma voiture.
+"""Ce qu'iRacing m'a compté, d'après ma télémétrie : mes contacts, et les points d'incident de mes autres fautes.
 
 Le replay ne montre aucun choc : `faults.contact_car` déduit un contact d'une vraie perte de vitesse, et
 un choc latéral qui ne ralentit pas la voiture lui échappe. Le compteur d'iRacing, gardé dans
@@ -9,13 +9,17 @@ ne peut être qu'un contact. Une hausse de 2 est le plus souvent une perte de co
 rien. Suivie d'une autre dans le même enchaînement, si : iRacing a compté la perte de contrôle, puis le
 choc fort qui la remplace (de 2 à 4 ; accident du Red Bull Ring, 24/12).
 
+Les autres hausses sont celles de mes fautes, une par une (`count_points`) : elles disent ce qu'est chacune quand le
+verdict d'iRacing manque (`verdict.py`).
+
 Bibliothèque standard seulement : tourne sous Windows et Linux, sans iRacing.
 """
 from __future__ import annotations
 
 import bisect
-from itertools import pairwise
+from typing import NamedTuple
 
+from ..iracing_laps import SAME_INCIDENT_S, counted_rises, may_miss_incidents
 from ..trace import Trace
 from .event import Event
 from .neighbours import apart_m
@@ -39,36 +43,67 @@ def shock_s(channels: dict, counted_s: float, s: Settings, since_s: float | None
     return max(jolts, key=lambda j: j[0])[1] if jolts else counted_s
 
 
-def contacts(channels: dict | None, s: Settings) -> list[tuple[float, int]]:
-    """Mes contacts forts selon le compteur d'iRacing : (instant du choc, points comptés). Une hausse d'au moins
-    contact_points, ou deux pertes de contrôle (loss_points) de suite. Deux contacts à moins
-    d'incident_merge_s l'un de l'autre sont le même accrochage. Une hausse pendant une coupure de
-    l'enregistrement (deux .ibt) n'a pas d'instant : ignorée."""
-    t, count = (channels or {}).get("t"), (channels or {}).get("incident_count")
-    if not t or not count:
-        return []
-    known = [(tk, n) for tk, n in zip(t, count) if n is not None]
-    rises = [(tb, b - a) for (ta, a), (tb, b) in pairwise(known) if b > a and tb - ta <= s.shock_lookback_s]
-    hits: list[tuple[float, float, int]] = []   # première et dernière hausse du choc, points
-    loss_s: float | None = None                 # perte de contrôle qu'aucun choc n'a encore remplacée
-    for at, points in rises:
-        if points >= s.contact_points:
-            hits.append((at, at, points))
+class Contact(NamedTuple):
+    """Un contact fort avec une voiture, compté par iRacing."""
+    at_s: float               # instant du choc
+    points: int
+    rises: tuple[float, ...]  # instants où le compteur monte pour lui
+
+
+def contacts(channels: dict | None, s: Settings) -> list[Contact]:
+    """Mes contacts forts selon le compteur d'iRacing. Une hausse d'au moins contact_points, ou deux pertes de contrôle
+    (loss_points) de suite. Deux contacts à moins d'incident_merge_s l'un de l'autre sont le même accrochage. Une hausse
+    pendant une coupure de l'enregistrement (deux .ibt) n'a pas d'instant : ignorée."""
+    hits: list[tuple[tuple[float, ...], int]] = []   # hausses du choc, points
+    loss_s: float | None = None                      # perte de contrôle qu'aucun choc n'a encore remplacée
+    for r in counted_rises(channels):
+        if r.at_s - r.since_s > s.shock_lookback_s:
+            continue
+        if r.points >= s.contact_points:
+            hits.append(((r.at_s,), r.points))
             loss_s = None
-        elif points == s.loss_points and loss_s is not None and at - loss_s <= s.incident_merge_s:
-            hits.append((loss_s, at, 2 * points))
+        elif r.points == s.loss_points and loss_s is not None and r.at_s - loss_s <= s.incident_merge_s:
+            hits.append(((loss_s, r.at_s), 2 * r.points))
             loss_s = None
-        elif points == s.loss_points:
-            loss_s = at
-    out: list[tuple[float, int]] = []
-    last = float("-inf")
-    for first, at, points in hits:
-        if first - last <= s.incident_merge_s:
-            out[-1] = (out[-1][0], out[-1][1] + points)
+        elif r.points == s.loss_points:
+            loss_s = r.at_s
+    out: list[Contact] = []
+    for rises, points in hits:
+        if out and rises[0] - out[-1].rises[-1] <= s.incident_merge_s:
+            out[-1] = Contact(out[-1].at_s, out[-1].points + points, out[-1].rises + rises)
         else:
-            out.append((shock_s(channels, at, s, since_s=first), points))
-        last = at
+            out.append(Contact(shock_s(channels, rises[-1], s, since_s=rises[0]), points, rises))
     return out
+
+
+def count_points(faults: list[Event], channels: dict | None, s: Settings, known: list[Event] | tuple = ()) -> None:
+    """Les points d'incident qu'iRacing m'a comptés pour chacune de mes fautes (`Event.counted_points`, en place). Un point ne va
+    qu'à une faute (`_owner`) : ceux d'un contact sont à celle qu'il a causée (`qualify_impacts`), ceux de `known`, mes fautes
+    déjà comptées, leur restent. None si un trou de l'enregistrement a pu en cacher un."""
+    taken = {at for c in contacts(channels, s) for at in c.rises} | {r.at_s for e in known for r in e.counted_points or []}
+    own: dict[int, list] = {id(e): [] for e in faults}
+    for r in counted_rises(channels):
+        fault = _owner(r.at_s, faults) if r.dated and r.at_s not in taken else None
+        if fault is not None:
+            own[id(fault)].append(r)
+    for e in faults:
+        a, b = _window(e)
+        hidden = may_miss_incidents(channels, a - SAME_INCIDENT_S, b + SAME_INCIDENT_S)
+        e.counted_points = None if hidden else own[id(e)]
+
+
+def _window(e: Event) -> tuple[float, float]:
+    return e.incident_window or (e.peak_s, e.peak_s)
+
+
+def _owner(at: float, faults: list[Event]) -> Event | None:
+    """Ma faute pour laquelle iRacing a compté un point à cet instant, à SAME_INCIDENT_S au plus : celle qui commence au plus
+    près, même pendant le retour au rythme de la précédente. iRacing compte au début d'une faute (dans mes courses, 6 fois sur
+    7 de 0,1 s avant à 1,5 s après ; l'autre, 2,6 s avant) : un écart avant ce début pèse double. Un choc nu n'a que ses
+    propres points."""
+    near = [e for e in faults if not e.bare_shock
+            and _window(e)[0] - SAME_INCIDENT_S <= at <= _window(e)[1] + SAME_INCIDENT_S]
+    return min(near, key=lambda e: max(at - _window(e)[0], 2 * (_window(e)[0] - at)), default=None)
 
 
 def touched_car(trace: Trace, race: Race, s: Settings, time_s: float) -> int | None:
@@ -107,7 +142,7 @@ def qualify_impacts(trace: Trace, race: Race, s: Settings, events: list[Event], 
     des événements filmés. Un tel choc ne m'a pas ralenti : sa fenêtre se réduit à son instant, et une
     place perdue juste après reste un dépassement subi. À appliquer avant `causes.link_causes`."""
     new = []
-    for shock, points in contacts(channels, s):
+    for shock, points, _ in contacts(channels, s):
         if not race.racing(trace.player, shock):
             continue
         opponent = touched_car(trace, race, s, shock)

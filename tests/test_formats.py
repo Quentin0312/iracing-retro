@@ -65,6 +65,8 @@ def test_chaque_format_a_son_schema_et_sa_page(fmt):
     overview = (formats.DOCS_DIR / "formats.md").read_text(encoding="utf-8")
     row = next((line for line in overview.splitlines() if line.startswith(f"| `{fmt.name}` |")), "")
     assert fmt.schema.name in row and row.split("|")[3].strip() == fmt.version, f"docs/formats.md, ligne {fmt.name} : à jour ?"
+    said = re.findall(rf"{re.escape(fmt.name)}\b.*?version (?:courante )?\*\*([\d.]+)\*\*", page.read_text(encoding="utf-8"))
+    assert set(said) <= {fmt.version}, f"docs/{page.name} : {fmt.name} est à la version {fmt.version}"
 
 
 def test_a_jour_version_et_fichiers_d_entree(tmp_path):
