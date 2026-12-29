@@ -68,7 +68,7 @@ export interface WeekViewDoc {
            */
           finish: number | null;
           /**
-           * ma place si seul le rythme comptait : mon tour médian face à celui des pilotes de ma classe, sans le premier tour ni les tours passés par le stand ; null avec moins de 3 tours
+           * ma place si seul le rythme comptait : mon tour médian face à celui des pilotes de ma classe, sans le premier tour ni les tours passés par le stand (dans une course mouillée, tour par tour, sur ceux que nous avons faits tous les deux) ; null avec moins de 3 tours
            */
           pace: number | null;
         }
