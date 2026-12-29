@@ -156,8 +156,8 @@ L'événement *Incident* de l'appli n'est pas le *point d'incident* d'iRacing : 
 Théorie : [analyse-de-donnees.md](connaissances/analyse-de-donnees.md).
 
 - **Tour propre et tour à l'air libre** sont séparés dans l'appli, et c'est juste.
-- **Sans verdict d'iRacing**, l'appli juge avec le meilleur tour d'iRacing, puis avec la surface relevée dans le replay, qui ne voit pas un contact sans sortie ; `clean_source` dit laquelle a servi ([format-course.md](format-course.md)).
-- **Passage propre n'est pas tour propre** : dans l'analyse par virage (`perf/analyse.py`), un passage est propre s'il est hors premier tour, sans sortie relevée, ni stand, ni perte de contrôle restée sur la piste (vitesse mini sous la moitié de l'habituelle).
+- **Sans verdict d'iRacing**, l'appli juge avec le meilleur tour d'iRacing, puis, pour mes tours, avec les points que compte ma télémétrie, sinon avec la surface relevée dans le replay, qui ne voit pas un contact sans sortie ; `clean_source` dit laquelle a servi ([format-course.md](format-course.md)).
+- **Passage propre n'est pas tour propre** : dans l'analyse par virage (`perf/analyse.py`), un passage est propre s'il est hors premier tour, sans sortie relevée, ni stand, ni perte de contrôle restée sur la piste (vitesse mini sous la moitié de l'habituelle). Les miens, sans incident compté par ma télémétrie non plus.
 - **Tour théorique** : un seul calcul, la somme des meilleurs **secteurs**, faite à l'extraction (`course.json`) et reprise par `analyse.json` et `semaine.json` ; la page Une course additionne encore elle-même les mêmes secteurs. La somme des meilleurs **virages**, bien plus optimiste, a été retirée le 22/12.
 - **Régularité** : écart-type des tours propres (`regularite_*_s`) dans les fichiers, points et zone à l'écran. Montrer les points est le bon choix : on voit la tendance et le tour raté.
 - **Mon tour moyen face au vainqueur** : moyennes sur des tours propres, mais pas à l'air libre. Écart réel sur la course, pas mesure pure du niveau.

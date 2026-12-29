@@ -16,6 +16,7 @@ from ..circuit import position_on_map
 from .donnees import HORS_PISTE, SURFACES_STAND, Course, Voiture, instants
 
 from ..formats import ANALYSE, video_sources, videos_covering
+from ..iracing_laps import counted_between
 from ..track_state import TrackState
 from ..version import code_version
 from ..values import rounded
@@ -63,7 +64,8 @@ def passages_voiture(course: Course, v: Voiture, virages: list[dict]) -> dict[in
                           if v.distance[i] is not None and v.distance[i + 1] is not None
                           and course.t[i + 1] > course.t[i] and v.distance[i + 1] > v.distance[i]]
                     p["vitesse_min_kmh"] = rounded(min(vs) * vitesse, 1) if vs else None
-            p["propre"] = (p["temps_s"] is not None and tr["n"] > 1 and not p["hors_piste"] and not p["stand"])
+            p["propre"] = (p["temps_s"] is not None and tr["n"] > 1 and not p["hors_piste"] and not p["stand"]
+                           and not (v.car_idx == course.joueur and counted_between(course.incidents, a, b)))
             ps.append(p)
         out[tr["n"]] = ps
     drop_lost_control([p for ps in out.values() for p in ps], corner="virage", speed="vitesse_min_kmh", clean="propre")

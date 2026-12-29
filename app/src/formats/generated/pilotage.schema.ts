@@ -8,7 +8,7 @@
 export interface PilotageDoc {
   format: 'iretro.pilotage';
   /**
-   * « majeur.mineur » ; version courante 1.6, toute 1.x se lit
+   * « majeur.mineur » ; version courante 1.9, toute 1.x se lit
    */
   version: string | number;
   race: string;

@@ -52,6 +52,7 @@ NOT_RACING_EVENTS = ("invalid", "pitted", "tow", "discontinuity")
 MATCH_TOL_S = 1.0  # écart toléré entre le passage de la ligne d'iRacing et celui relevé dans le replay
 SAME_INCIDENT_S = 3.0    # hausses du compteur aussi proches : le même enchaînement
 RECORDING_SLACK_S = 2.0  # au-delà, un trou de l'enregistrement
+COUNT_DELAY_S = 0.6      # iRacing compte une sortie de piste 0,2 à 0,5 s après (11 sorties mesurées, 7 courses)
 
 
 def events_from_flags(flags: int) -> list[str]:
@@ -177,6 +178,12 @@ def counted_rises(channels: dict | None, start_s: float = float("-inf"), end_s: 
         if at > start_s:
             out.append(rise)
     return out
+
+
+def counted_between(rises: list[Rise], start_s: float, end_s: float) -> bool:
+    """iRacing m'a-t-il compté un incident arrivé entre ces deux instants ? Le compteur monte un peu après lui (COUNT_DELAY_S) :
+    au début d'un virage, l'incident est peut-être celui de la fin du précédent, et compte pour les deux."""
+    return any(r.dated and start_s <= r.at_s and r.at_s - COUNT_DELAY_S <= end_s for r in rises)
 
 
 def _counter(channels: dict | None, start_s: float, end_s: float) -> list[tuple[float, int]]:
