@@ -64,7 +64,7 @@ Un clip réunit les moments qui se chevauchent ou se suivent à moins de 2 s. So
 
 **Prise unique** (décision du 20/12/2026) : la course est filmée une seule fois, et les clips sont des passages de cette vidéo. Son plan de caméras (`race_camera_plan`) suit la même règle sur toute la course : caméra selon l'écart hors des clips, plan du clip tel quel dans chaque clip (un moment découpé est donc filmé comme son clip l'aurait été). Un plan de moins de 3 s hors d'un clip est fondu dans son voisin.
 
-`overlay` donne, pour l'habillage, ma position, le tour et les écarts au chrono avec les voitures juste devant et juste derrière (au classement, tours d'avance compris), environ une fois par seconde et à chaque changement de position.
+`overlay` donne, pour l'habillage, ma position, le tour et les écarts au chrono avec les voitures juste devant et juste derrière (au classement, tours d'avance compris), environ une fois par seconde et à chaque changement de position. Jusqu'au feu vert, la place est celle de la grille. Une place perdue puis reprise en moins de 3 s (ou gagnée puis reperdue) ne se montre pas : deux voitures collées se l'échangent d'une image à l'autre, et l'habillage clignotait. Mes voisins et leurs écarts attendent alors avec elle. Une place qui continue de descendre, dans un accident, se montre aussitôt.
 
 ## Réglages
 
