@@ -11,7 +11,7 @@ Le verdict est par tour, pas par moment : avec plusieurs fautes dans le même to
 plus grave (score le plus haut) ; les autres gardent le jugement du replay, sauf dans un tour où
 iRacing n'a rien noté (toutes deviennent des erreurs). Sans verdict pour le tour (fichier absent,
 tour non rapproché), les points d'incident que compte ma télémétrie en tiennent lieu, faute par faute
-(`own_incidents`) ; sans elle, le jugement du replay reste.
+(`impacts.count_points`) ; sans elle, le jugement du replay reste.
 
 Un contact avec une voiture noté par iRacing dans mon tour et dans le sien, au moment où je passe
 son incident, est un contact (règle 1, heuristique) : ma réaction devient `contact`.
@@ -21,9 +21,7 @@ Bibliothèque standard seulement : tourne sous Windows et Linux, sans iRacing.
 from __future__ import annotations
 
 from .. import compat
-from ..iracing_laps import (
-    INCIDENT_EVENTS, RECORDING_SLACK_S, SAME_INCIDENT_S, counted_rises, for_race, lap_ending_at, may_miss_incidents,
-)
+from ..iracing_laps import INCIDENT_EVENTS, for_race, lap_ending_at
 from ..trace import Trace
 from . import reaction
 
@@ -112,49 +110,31 @@ def costs_nothing(e) -> bool:
             and not {"probable_contact", "damage", "after_damage"} & set(e.tags))
 
 
-def own_incidents(faults: list, channels: dict | None) -> dict[int, list[str] | None]:
-    """Ce que le compteur d'incidents de ma télémétrie dit de chacune de mes fautes (clé : son `id()`), comme `events` d'un tour
-    d'iRacing. Un incident compté ne va qu'à une faute : un contact, à celle qui le porte déjà (`impacts.py`) ; les autres, à
-    celle dont la fenêtre le contient, sinon la plus proche, à SAME_INCIDENT_S au plus (compté juste après mon retour au rythme,
-    ou un peu avant que le replay me voie dehors). Rien de compté : None si un trou de l'enregistrement a pu le cacher."""
-    windows = {id(e): e.incident_window or (e.peak_s, e.peak_s) for e in faults}
-    out = {i: None if may_miss_incidents(channels, a - SAME_INCIDENT_S, b + SAME_INCIDENT_S) else [] for i, (a, b) in windows.items()}
-    struck = [id(e) for e in faults if "incident_points" in e.evidence]
-    rises = [(at, name) for since, at, name in counted_rises(channels) if at - since <= RECORDING_SLACK_S]   # pendant un trou : sans instant
-    for k, (at, name) in enumerate(rises if faults else []):
-        of_contact = any(n == "car_contact" and t - at <= SAME_INCIDENT_S for t, n in rises[k:])   # lui, ou ce qui y a mené
-        away = {i: max(windows[i][0] - at, at - windows[i][1], 0.0) for i in (of_contact and struck) or windows}
-        mine = min(away, key=lambda i: (away[i], abs(at - windows[i][0])))   # deux fenêtres le contiennent : la dernière commencée
-        if away[mine] <= SAME_INCIDENT_S:
-            out[mine] = [*(out[mine] or []), name]
-    return out
-
-
-def costless_faults(trace: Trace, faults: list, doc: dict | None, channels: dict | None = None) -> list:
+def costless_faults(trace: Trace, faults: list, doc: dict | None) -> list:
     """Mes fautes à 0,0 s perdue qu'iRacing n'a pas notées : pas des événements, une erreur, c'est du temps perdu
     (décision de Quentin du 22/12, écart N°22). Il n'a rien noté : ni dans leur tour (verdict), ni à défaut pour la
-    faute (`own_incidents`). Sans l'un ni l'autre, la faute reste."""
-    mine, counted = laps_of_car(trace, doc, trace.player), own_incidents(faults, channels)
+    faute (`Event.counted_points`). Sans l'un ni l'autre, la faute reste."""
+    mine = laps_of_car(trace, doc, trace.player)
     out = []
     for e in filter(costs_nothing, faults):
         lap = lap_at(mine, e.peak_s)
-        if (noted(lap) if lap is not None else counted[id(e)]) == []:
+        if (noted(lap) if lap is not None else e.counted_points) == []:
             out.append(e)
     return out
 
 
-def qualify_faults(trace: Trace, events: list, doc: dict | None, channels: dict | None = None, known: list | tuple = ()) -> bool:
-    """Le type de mes fautes selon le verdict d'iRacing de leur tour (en place), à défaut selon les points que ma télémétrie
-    compte pour elles (`channels`). `known` : mes fautes déjà jugées, à qui vont le verdict de leur tour et leurs points.
-    Vrai si le verdict a servi."""
-    mine = laps_of_car(trace, doc, trace.player)
-    faults = [e for e in events if e.type in MY_FAULTS]
-    counted, judged = own_incidents([*known, *faults], channels), {e.lap for e in known}
+def qualify_faults(trace: Trace, events: list, doc: dict | None, known: list | tuple = ()) -> bool:
+    """Le type de mes fautes selon le verdict d'iRacing de leur tour (en place), à défaut selon les points comptés pour
+    elles (`_qualify_by_points`). `known` : mes fautes déjà jugées, à qui va le verdict de leur tour. Vrai si le verdict
+    a servi."""
+    mine, judged = laps_of_car(trace, doc, trace.player), {e.lap for e in known}
     groups: dict[int, list] = {}
-    for e in faults:
+    for e in events:
+        if e.type not in MY_FAULTS:
+            continue
         lap = lap_at(mine, e.peak_s)
         if lap is None:
-            _qualify_by_points(e, counted[id(e)])
+            _qualify_by_points(e)
         elif e.lap not in judged:
             groups.setdefault(id(lap), []).append((lap, e))
     for group in groups.values():
@@ -174,15 +154,19 @@ def qualify_faults(trace: Trace, events: list, doc: dict | None, channels: dict 
     return bool(mine)
 
 
-def _qualify_by_points(e, counted: list[str] | None) -> None:
-    """Aucun point ne change pas ma faute : iRacing ne recompte pas une sortie qui en suit une autre de près. Ni ceux d'un
-    contact probable : le contact léger, à 0 point, n'y est pas. Deux fois un point pendant un incident : deux sorties de
-    piste ou une perte de contrôle, le replay garde son avis."""
-    if not counted or {"probable_contact", "damage", "after_damage"} & set(e.tags):
+def _qualify_by_points(e) -> None:
+    """Ma faute selon les points qu'iRacing a comptés pour elle (`Event.counted_points`) : 2 ou plus d'un coup, un incident ;
+    1, une sortie de piste. Un point compté juste après un autre peut aussi être l'étape d'une perte de contrôle (1 puis 2) :
+    un incident du replay le reste. Aucun point ne change pas ma faute : iRacing ne recompte pas une sortie qui en suit une
+    autre de près. Ni ceux d'un contact probable : le contact léger, à 0 point, n'y est pas."""
+    rises = e.counted_points
+    if not rises or {"probable_contact", "damage", "after_damage"} & set(e.tags):
         return
-    v = TYPE_OF_VERDICT[verdict_of({"events": counted})]
-    if v != e.type and not (v == "off_track" and len(counted) > 1 and e.type == "incident"):
+    lost = any(r.points > 1 for r in rises)
+    alone = len(rises) == 1 and rises[0].total == 1
+    v = "incident" if lost or (e.type == "incident" and not alone) else "off_track"
+    if v != e.type:
         e.iracing_type, e.evidence["replay_kind"] = v, e.type
-    e.evidence["iracing_events"] = list(dict.fromkeys(counted))
+    e.evidence["iracing_events"] = list(dict.fromkeys("lost_control" if r.points > 1 else "off_track" for r in rises))
     if "telemetry" not in e.sources:
         e.sources.append("telemetry")

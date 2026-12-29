@@ -21,6 +21,7 @@ from iretro.events import reaction, verdict
 from iretro.events import Event, Settings
 from iretro.events.causes import link_causes
 from iretro.events.faults import follows_damage
+from iretro.events.impacts import count_points
 
 S = 30.0
 # Rémi, 0,2 s devant moi, ralentit (15 %) puis part en tête-à-queue ; je suis alors contre lui et j'y pars aussi
@@ -369,8 +370,13 @@ def test_deux_sorties_de_pres_une_seule_comptee(monkeypatch):
 
 def judged(points, *faults, known=()):
     """Le type et les preuves de chacune de mes fautes, d'après le seul compteur de ma télémétrie."""
-    verdict.qualify_faults(course([(S, 2.0), (1000, 2.0)], []), list(faults), None, counter(points), known=known)
+    count_points(list(known), counter(points), Settings())
+    count_points(list(faults), counter(points), Settings(), known)
+    verdict.qualify_faults(course([(S, 2.0), (1000, 2.0)], []), list(faults), None, known)
     return [(e.iracing_type or e.type, e.evidence.get("iracing_events")) for e in faults]
+
+
+OFF, LOST = ("off_track", ["off_track"]), ("incident", ["lost_control"])
 
 
 def test_un_point_ne_juge_qu_une_faute():
@@ -378,35 +384,52 @@ def test_un_point_ne_juge_qu_une_faute():
     def faults():
         return ev("off_track", 400, window=(400.0, 401.0)), ev("mistake", 404.5, window=(404.5, 407.0))
 
-    assert judged({401.5: 2}, *faults()) == [("incident", ["lost_control"]), ("mistake", None)]    # juste après la première
-    assert judged({403.5: 1}, *faults()) == [("off_track", None), ("off_track", ["off_track"])]    # juste avant la seconde
-    assert judged({400.5: 1, 405: 2}, *faults()) == [("off_track", ["off_track"]), ("incident", ["lost_control"])]
+    assert judged({401.5: 2}, *faults()) == [LOST, ("mistake", None)]              # juste après la première
+    assert judged({403.5: 1}, *faults()) == [("off_track", None), OFF]             # juste avant la seconde
+    assert judged({400.5: 1, 405: 2}, *faults()) == [OFF, LOST]
     assert judged({396: 2, 411: 2}, *faults()) == [("off_track", None), ("mistake", None)]         # ni l'une ni l'autre
     # la seconde commence avant mon retour au rythme après la première : le point est à elle
-    assert judged({405: 2}, ev("mistake", 400, window=(400.0, 406.0)), ev("mistake", 404.5, window=(404.5, 407.0))) == [
-        ("mistake", None), ("incident", ["lost_control"])]
+    assert judged({405: 2}, ev("mistake", 400, window=(400.0, 406.0)), ev("mistake", 404.5, window=(404.5, 407.0))) == [("mistake", None), LOST]
+
+
+def test_deux_points_en_deux_fois():
+    """Deux sorties de piste, ou une perte de contrôle comptée en deux temps (1 puis 2) ? Le compteur ne le dit pas : un incident
+    du replay le reste, une sortie de piste ou une erreur est une sortie de piste. Dans la même faute ou dans deux qui se suivent."""
+    for points in ({400.5: 1, 402: 1}, {400.5: 1, 404.5: 1}):
+        for kind, seen in (("incident", ("incident", ["off_track"])), ("off_track", OFF), ("mistake", OFF)):
+            assert judged(points, ev(kind, 400, window=(400.0, 408.0))) == [seen]
+    for kind, seen in (("off_track", OFF), ("incident", ("incident", ["off_track"]))):
+        assert judged({401.5: 1, 404.2: 1}, ev("off_track", 400, window=(400.0, 401.0)), ev(kind, 404, window=(404.0, 405.0))) == [OFF, seen]
+    assert judged({400.2: 1, 401: 1, 402: 2}, ev("off_track", 400, window=(400.0, 402.0))) == [("incident", ["off_track", "lost_control"])]
+
+
+def contact(peak, *window):
+    return ev("incident", peak, window=window, tags=["probable_contact"])
 
 
 @pytest.mark.parametrize("points", [{405: 4}, {404.6: 2, 405: 2}])
 def test_un_contact_compte_ne_fait_qu_un_incident(points):
-    """Le contact est déjà à la première faute (`impacts.py`) : la seconde, où le compteur monte aussi, garde l'avis du replay."""
-    contact, off = ev("incident", 398, window=(398.0, 406.0), tags=["probable_contact"]), ev("off_track", 404.5, window=(404.5, 408.0))
-    contact.evidence["incident_points"] = 4
-    assert judged(points, contact, off) == [("incident", None), ("off_track", None)]
+    """Ses points sont à la faute qui le porte (`impacts.qualify_impacts`), jamais à la sortie de piste d'à côté : celle-ci, à
+    0,0 s et sans point à elle, n'est pas un événement."""
+    hit, off = contact(398, 398.0, 406.0), ev("off_track", 404.5, window=(404.5, 408.0))
+    off.details["time_lost_s"] = 0.0
+    assert judged(points, hit, off) == [("incident", None), ("off_track", None)]
+    assert verdict.costless_faults(course([(S, 2.0), (1000, 2.0)], []), [hit, off], None) == [off]
+    # la sortie comptée avant le choc garde son point (1, puis 3 de plus)
+    hit, off = contact(402, 402.0, 402.0), ev("off_track", 400, window=(400.0, 401.0))
+    assert judged({400.8: 1, 402.3: 3}, hit, off) == [("incident", None), OFF]
 
 
-def test_deux_points_en_deux_fois_pendant_un_incident():
-    """Deux sorties de piste, ou une perte de contrôle comptée en deux fois ? Le tête-à-queue du replay reste un incident."""
-    assert judged({400.5: 1, 404.5: 1}, ev("incident", 400, window=(400.0, 408.0))) == [("incident", ["off_track"])]
-    assert judged({400.5: 1, 404.5: 1}, ev("mistake", 400, window=(400.0, 408.0))) == [("off_track", ["off_track"])]
+def test_un_contact_plus_tot_dans_la_course_ne_change_rien():
+    assert judged({320: 4, 400.5: 2}, contact(320, 320.0, 320.0), ev("off_track", 400, window=(400.0, 402.0))) == [("incident", None), LOST]
 
 
 def test_ce_que_le_compteur_ne_juge_pas():
     """Un contact léger ne vaut aucun point : le compteur ne contredit pas un contact probable. Un incident que seul un
     marqueur du replay signale en est souvent un : il ne change que si un point est compté à cet instant, à 3 s près."""
-    assert judged({400: 2}, ev("incident", 400, opponent=2, window=(399.0, 404.0), tags=["probable_contact"])) == [("incident", None)]
+    assert judged({400: 1}, contact(400, 399.0, 404.0)) == [("incident", None)]
     assert judged({392: 1, 405: 1}, ev("incident", 400)) == [("incident", None)]
-    assert judged({401: 1}, ev("incident", 400)) == [("off_track", ["off_track"])]
+    assert judged({401: 1}, ev("incident", 400)) == [OFF]
 
 
 def test_virage_rate_et_compte_par_iracing():
@@ -415,9 +438,9 @@ def test_virage_rate_et_compte_par_iracing():
         return ev("mistake", 450, window=(445.0, 455.0)), ev("off_track", 400, window=(400.0, 401.0))
 
     corner, off = scene()
-    assert judged({400.5: 1, 452: 1}, corner, known=[off]) == [("off_track", ["off_track"])]
+    assert judged({400.5: 1, 452: 1}, corner, known=[off]) == [OFF]
     corner, off = scene()
-    assert judged({400.5: 1}, corner, known=[off]) == [("mistake", None)] and off.iracing_type is None
+    assert judged({400.5: 1}, corner, known=[off]) == [("mistake", None)] and len(off.counted_points) == 1
 
 
 def test_faute_qui_coute_reste_une_erreur_meme_non_notee(monkeypatch):
