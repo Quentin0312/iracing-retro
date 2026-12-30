@@ -579,3 +579,46 @@ def test_position_perimee_reparee_aussi_dans_l_ini_de_la_vr(tmp_path, monkeypatc
     assert ec.ramener_fenetre(ir, say=lambda m: None)
     assert ec.lire_section((ir / "rendererDX11OpenXR.ini").read_text(), "Display")["windowedXPos"] == "0"
     assert (tmp_path / "retro" / "etat" / "ini-avant-reparation" / "rendererDX11OpenXR.ini").read_bytes() == PERIMEE
+
+
+# ---------------------------------------------------------------- un autre réglage, changé le temps d'un traitement
+MIENNE = b"[Camera]\r\nLastTrackSet=la mienne\r\n"
+
+
+def changer_la_camera(ir):
+    ec.mettre_de_cote("camera.ini", ir, say=lambda m: None).write_bytes(b"celle du filmage")
+
+
+def test_reglage_mis_de_cote_puis_chaine_tuee_et_relancee(tmp_path, monkeypatch, windows):
+    """Relancée alors que le simulateur de la première est encore ouvert : la copie qui reste est l'original."""
+    ir, _, _ = preparer(tmp_path, monkeypatch, windows)
+    (ir / "camera.ini").write_bytes(MIENNE)
+    changer_la_camera(ir)
+    mort(monkeypatch)
+    windows.simulateur = True
+    assert not ec.preparer(sim_deja_ouvert=True, say=lambda m: None)
+    changer_la_camera(ir)
+    windows.simulateur = False
+    ec._attendre_puis_remettre()
+    assert (ir / "camera.ini").read_bytes() == MIENNE and windows.filets == set()
+
+
+def test_reglage_mis_de_cote_a_son_filet_meme_si_rien_d_autre_ne_change(tmp_path, monkeypatch, rien_de_vrai):
+    """Pas d'écran virtuel, capture déjà activée : `preparer` a retiré le sien."""
+    ir, _, _ = preparer(tmp_path, monkeypatch, rien_de_vrai)
+    ec.restaurer(say=lambda m: None)
+    (ir / ec.APP_INI).write_bytes(COUPEE.replace(b"Enable=0", b"Enable=1"))
+    (ir / "camera.ini").write_bytes(MIENNE)
+    assert not preparer(tmp_path, monkeypatch, rien_de_vrai)[1] and rien_de_vrai.filets == set()
+    changer_la_camera(ir)
+    assert rien_de_vrai.filets == {ec.RUNONCE_ECRAN}
+    mort(monkeypatch)
+    ec._attendre_puis_remettre()
+    assert (ir / "camera.ini").read_bytes() == MIENNE and rien_de_vrai.filets == set()
+
+
+def test_ini_deja_garde_par_preparer_l_original_reste(tmp_path, monkeypatch, windows):
+    ir, _, _ = preparer(tmp_path, monkeypatch, windows)
+    ec.mettre_de_cote(ec.APP_INI, ir).write_bytes(b"autre chose")
+    ec.restaurer(say=lambda m: None)
+    assert (ir / ec.APP_INI).read_bytes() == COUPEE
