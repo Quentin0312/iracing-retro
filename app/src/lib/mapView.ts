@@ -92,14 +92,16 @@ export interface Box extends Point {
 
 const BUBBLE_GAP = 3;
 const REACHES = [8, 14, 22, 32, 44]; // du trait au bord de la bulle, le plus près d'abord
+const CLOSE = 3; // les places où l'on voit encore d'un coup d'œil à quel endroit va la bulle
 const SLIDES = [0, 8, -8, 16, -16, 26, -26]; // un peu avant ou après, quand la place manque
 
 /**
  * Pose les bulles de rapport à côté du trait, au plus près de l'endroit où le rapport est engagé, sans couvrir ni la
  * trajectoire, ni une autre bulle, ni un nom de virage. Dans l'ordre reçu : la dernière sans place n'est pas montrée.
+ * `close` : tout près, ou pas du tout.
  */
 export function placeBubbles(
-  marks: readonly { id: string; at: Point; heading: Point }[],
+  marks: readonly { id: string; at: Point; heading: Point; close?: boolean }[],
   { line, boxes, size, radius, clear }: { line: readonly Point[]; boxes: readonly Box[]; size: Size; radius: number; clear: number },
 ): Bubble[] {
   const placed: Bubble[] = [];
@@ -109,8 +111,8 @@ export function placeBubbles(
     placed.every((b) => Math.hypot(b.x - p.x, b.y - p.y) >= 2 * radius + BUBBLE_GAP) &&
     boxes.every((b) => Math.hypot(Math.max(Math.abs(p.x - b.x) - b.halfWidth, 0), Math.max(Math.abs(p.y - b.y) - b.halfHeight, 0)) >= radius + BUBBLE_GAP) &&
     line.every((q) => Math.hypot(q.x - p.x, q.y - p.y) >= radius + clear);
-  for (const { id, at, heading } of marks) {
-    const spots = REACHES.flatMap((reach) =>
+  for (const { id, at, heading, close = false } of marks) {
+    const spots = (close ? REACHES.slice(0, CLOSE) : REACHES).flatMap((reach) =>
       SLIDES.flatMap((slide) =>
         [1, -1].map((side) => {
           const away = side * (radius + reach);

@@ -226,10 +226,29 @@
   pointer-events: none;
 }
 
-/* Deux pilotes : une ligne chacun, leurs valeurs l'une sous l'autre. */
+/* Deux pilotes : une ligne chacun, leurs valeurs l'une sous l'autre, l'unité une seule fois. */
 .tip[data-two] {
   grid-template-columns: repeat(6, auto);
   column-gap: var(--space-3);
+}
+
+.tip[data-two] > .unit {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  align-self: center;
+  margin-left: calc(-1 * var(--space-2));
+}
+
+.tip[data-two] .values > :nth-child(2) {
+  grid-column: 3; /* après l'unité */
+}
+
+.tip[data-two] .values > :last-child {
+  grid-column: 6;
+}
+
+.values[data-other='true'] {
+  opacity: 0.6;
 }
 
 .values {
@@ -240,8 +259,13 @@
 
 .tip[data-two] .values {
   display: grid;
+  grid-row: 1;
   grid-column: 1 / span 6;
   grid-template-columns: subgrid;
+}
+
+.tip[data-two] .values[data-other='true'] {
+  grid-row: 2;
 }
 
 .tip[data-two='shared'] {
@@ -252,12 +276,6 @@
   grid-row: 1 / span 2;
   grid-column: 7;
   align-self: center;
-}
-
-.who {
-  max-width: 120px;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* Sur un écran étroit, les techniques passent sous les valeurs. */
@@ -277,14 +295,6 @@
 
 .tip[data-two='narrow'] .values > :last-child:empty {
   display: none;
-}
-
-.tip[data-two='narrow'] .who {
-  max-width: 80px;
-}
-
-.values:nth-child(2) .who {
-  color: var(--color-text-muted);
 }
 
 .technique {
@@ -313,7 +323,7 @@
   text-align: right;
 }
 
-.speed small {
+.unit {
   color: var(--color-text-muted);
   font-family: var(--font-sans);
   font-size: var(--font-size-xs);

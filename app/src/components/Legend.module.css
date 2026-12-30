@@ -53,8 +53,7 @@
   background: repeating-linear-gradient(to bottom, var(--tone) 0 3px, transparent 3px 6px);
 }
 
-.marker[data-marker='corner'],
-.marker[data-marker='gear'] {
+.marker[data-marker='corner'] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -66,11 +65,6 @@
   color: var(--color-text);
   font-family: var(--font-mono);
   font-weight: 600;
-}
-
-.marker[data-marker='gear'] {
-  border: 0;
-  background: var(--color-gear);
 }
 
 .signs {

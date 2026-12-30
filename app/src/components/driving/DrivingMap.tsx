@@ -22,7 +22,6 @@ const LEGEND: readonly LegendItem[] = [
   { label: 'pied levé', marker: 'stroke', tone: 'lifted' },
   { label: 'frein', marker: 'stroke', tone: 'brake' },
   { label: 'trail braking', marker: 'stroke', tone: 'trail' },
-  { label: 'rapport', marker: 'gear', tone: 'neutral' },
 ];
 
 const HEIGHT = { share: 0.54, least: 320, most: 640 }; // de la carte, en part de sa largeur, puis en pixels

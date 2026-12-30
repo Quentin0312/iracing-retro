@@ -14,11 +14,11 @@ export interface Read {
   name?: string;
 }
 
-// Place que prend l'aide, à peu près : elle se pose avant d'être mesurée. `values` : la ligne des valeurs, `two` : avec le nom
-// d'un pilote, `narrow` : avec un nom écourté, sur un écran étroit.
-const ROOM = { values: 190, two: 320, narrow: 280, dot: 44, char: 7.4, line: 24, padding: 18 };
+// Place que prend l'aide, à peu près : elle se pose avant d'être mesurée. `values` : la ligne des valeurs.
+const ROOM = { values: 190, dot: 44, char: 7.4, line: 24, padding: 18 };
 const AWAY_PX = 16;
 
+/** Avec deux pilotes, une ligne chacun : la mienne au-dessus et vive, comme dans le tour déroulé, qui dit leurs noms. */
 export function DrivingTip({ laps, at, view, size }: Layer & { laps: readonly [Read, ...Read[]]; at: number }) {
   const [{ lap, path }] = laps;
   const line = useMemo(() => nodesOf(path, 0, path.length).flat().map((p) => toScreen(view, size, p)), [path, view, size]);
@@ -31,9 +31,9 @@ export function DrivingTip({ laps, at, view, size }: Layer & { laps: readonly [R
   const shared = two ? (now[0] ?? []).filter(({ kind }) => now[1]?.some((other) => other.kind === kind)) : [];
   const techniques = now.map((own) => own.filter(({ kind }) => !shared.some((both) => both.kind === kind)));
   const written = (all: DrivenLap['techniques']) => (all.length > 0 ? ROOM.dot + ROOM.char * Math.max(...all.map(({ name }) => name.length)) : 0);
-  const beside = ROOM.two + written(techniques.flat()) + written(shared);
+  const beside = ROOM.values + written(techniques.flat()) + written(shared);
   const narrow = two && beside > size.width; // les techniques passent sous les valeurs
-  const width = two && !narrow ? beside : Math.max(two ? ROOM.narrow : ROOM.values, written(now.flat()));
+  const width = two && !narrow ? beside : Math.max(ROOM.values, written(now.flat()));
   const lines = two && !narrow ? techniques.reduce((sum, own) => sum + Math.max(1, own.length), 0) : laps.length + shared.length + techniques.flat().length;
   const style = placeTip({ x, y }, line, size, { width, height: lines * ROOM.line + ROOM.padding }, AWAY_PX);
   if (!two) {
@@ -41,7 +41,7 @@ export function DrivingTip({ laps, at, view, size }: Layer & { laps: readonly [R
       <div className={styles.tip} style={style}>
         <Techniques techniques={techniques[0] ?? []} />
         <div className={styles.values}>
-          <Values lap={lap} path={path} at={at} />
+          <Values lap={lap} path={path} at={at} unit />
         </div>
       </div>
     );
@@ -49,14 +49,14 @@ export function DrivingTip({ laps, at, view, size }: Layer & { laps: readonly [R
   return (
     <div className={styles.tip} data-two={narrow ? 'narrow' : shared.length > 0 ? 'shared' : ''} style={style}>
       {laps.map((read, i) => (
-        <div key={i} className={styles.values}>
-          <span className={styles.who}>{read.name}</span>
+        <div key={i} className={styles.values} data-other={i > 0}>
           <Values lap={read.lap} path={read.path} at={at} />
           <div>
             <Techniques techniques={techniques[i] ?? []} />
           </div>
         </div>
       ))}
+      <small className={styles.unit}>km/h</small>
       {shared.length > 0 && (
         <div className={styles.shared}>
           <Techniques techniques={shared} />
@@ -74,7 +74,7 @@ function Techniques({ techniques }: { techniques: DrivenLap['techniques'] }) {
   ));
 }
 
-function Values({ lap, path, at }: { lap: DrivenLap; path: Path; at: number }) {
+function Values({ lap, path, at, unit = false }: { lap: DrivenLap; path: Path; at: number; unit?: boolean }) {
   const [speed, steering] = [valueAt(lap.speed_kmh, path, at), valueAt(lap.steering_deg, path, at)];
   const gear = spanAt(lap.gears, at)?.gear;
   const pedals = [
@@ -84,7 +84,7 @@ function Values({ lap, path, at }: { lap: DrivenLap; path: Path; at: number }) {
   return (
     <>
       <span className={styles.speed}>
-        {formatNumber(speed)} <small>km/h</small>
+        {formatNumber(speed)} {unit && <small className={styles.unit}>km/h</small>}
       </span>
       <span className={styles.tipGear}>{gear}</span>
       <span className={styles.pedals}>

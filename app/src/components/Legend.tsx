@@ -18,9 +18,7 @@ export type LegendMarker =
   /** Ligne verticale tiretée : une moyenne. */
   | 'dashed-line'
   /** Le numéro d'un virage dans son cercle, comme sur la carte. */
-  | 'corner'
-  /** Un rapport dans sa bulle, comme sur ma trajectoire. */
-  | 'gear';
+  | 'corner';
 /** Sens de la couleur : gagné, perdu, neutre, discret, les deux couleurs de chrono (meilleur tour, meilleur secteur), ou les pédales. */
 export type LegendTone = 'gain' | 'loss' | 'incident' | 'neutral' | 'muted' | 'best-lap' | 'best-sector' | 'me' | 'band' | 'throttle' | 'lifted' | 'brake' | 'trail';
 
@@ -51,7 +49,7 @@ export function Legend({ items, label = 'Légende' }: { items: readonly (LegendI
             </span>
           ) : (
             <span className={styles.marker} data-marker={item.marker} data-tone={item.tone} aria-hidden="true">
-              {item.marker === 'corner' ? '1' : item.marker === 'gear' && '4'}
+              {item.marker === 'corner' && '1'}
             </span>
           )}
           {item.label}

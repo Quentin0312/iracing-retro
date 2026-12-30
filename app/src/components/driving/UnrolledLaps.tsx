@@ -57,7 +57,7 @@ export function UnrolledLaps({ laps, turns, span: [from, to], at, onRead, onPick
             {laps.map(({ lap, path }, row) => (
               <Row key={row} lap={lap} turns={whole ? turns : null} step={path.step} length={length} span={[from, to]} x={x} below={row === 1} />
             ))}
-            {cursor !== undefined && <line className={styles.cursor} x1={x(cursor)} y1={0} x2={x(cursor)} y2={HEIGHT} />}
+            {cursor !== undefined && <line className={styles.cursor} x1={x(cursor)} y1={ROW.gears - 3} x2={x(cursor)} y2={HEIGHT - ROW.gears + 3} />}
           </svg>
         )}
       </div>

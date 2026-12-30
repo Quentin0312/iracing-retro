@@ -186,10 +186,10 @@ function layOut({ lap, path, view, size, turns, chosen, bare }: LapLayer & { tur
   }).map((label) => ({ ...label, name: nameOf.get(label.id) }));
   const start = startMark(path, view, size);
   const boxes = [...names.map(({ x, y, width, height }): Box => ({ x, y, halfWidth: width / 2, halfHeight: height / 2 })), ...(start ? [start.box] : [])];
-  const marks = (bare ? [] : gearMarks(lap, turns)).flatMap(({ gear, from_m }) => {
+  const marks = (bare ? [] : gearMarks(lap, turns)).flatMap(({ gear, from_m, lowest }) => {
     const [at, heading] = [placeAt(path, from_m), headingAt(path, from_m)];
     const p = at && toScreen(view, size, at);
-    return p && heading && shown(p, 0) ? [{ id: String(from_m), gear, at: p, heading }] : [];
+    return p && heading && shown(p, 0) ? [{ id: String(from_m), gear, at: p, heading, close: !lowest }] : [];
   });
   const gears = new Map(marks.map(({ id, gear }) => [id, gear]));
   return { names, bubbles: placeBubbles(marks, { line, boxes, size, radius: BUBBLE_RADIUS, clear: BUBBLE_CLEAR }).map((bubble) => ({ ...bubble, gear: gears.get(bubble.id) })) };
@@ -215,7 +215,10 @@ export function lowestGears({ gears }: Pick<DrivenLap, 'gears'>, turns: readonly
 /** Où j'engage chaque rapport. Le plus court de chaque virage d'abord : s'il manque de la place, c'est lui qu'on veut lire. */
 function gearMarks(lap: DrivenLap, turns: readonly Turn[]) {
   const lowest = new Set(lowestGears(lap, turns).map(({ from_m }) => from_m));
-  return lap.gears.filter(({ from_m }) => from_m > 0).sort((a, b) => Number(lowest.has(b.from_m)) - Number(lowest.has(a.from_m)) || a.from_m - b.from_m);
+  return lap.gears
+    .filter(({ from_m }) => from_m > 0)
+    .map((gear) => ({ ...gear, lowest: lowest.has(gear.from_m) }))
+    .sort((a, b) => Number(b.lowest) - Number(a.lowest) || a.from_m - b.from_m);
 }
 
 /** L'étendue des techniques en cours là où on lit. */

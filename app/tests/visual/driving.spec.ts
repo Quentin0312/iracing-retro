@@ -81,7 +81,7 @@ test('un virage de près, puis face à un autre pilote, correspondent à leurs c
   await expectCapture(card(page), 'meilleur-tour-virage.png', test.info());
   await compareWith(page, 'Søren Holm');
   await readBraking(page);
-  await expect(tip(page)).toContainText('Søren Holm');
+  await expect(tip(page).getByRole('img', { name: /^Volant/ })).toHaveCount(2); // une ligne chacun
   await expect(card(page)).toContainText(/\+0,\d\d\ss/); // mon écart dans ce virage
   await expectCapture(card(page), 'meilleur-tour-compare.png', test.info());
   await steps(page).getByRole('button', { name: 'Tout le tour' }).click();

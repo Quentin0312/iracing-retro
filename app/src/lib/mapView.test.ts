@@ -79,6 +79,14 @@ describe('ce qui se pose à côté', () => {
     expect(placed.at(-1)?.y).toBeGreaterThan(200); // le nom est au-dessus
   });
 
+  it('une bulle qui n’a de place que loin n’est montrée que si elle compte', () => {
+    const box = { x: 400, y: 200, halfWidth: 60, halfHeight: 26 }; // couvre les deux côtés du trait, tout près
+    const far = { id: 'a', at: { x: 400, y: 200 }, heading };
+    const place = (mark: typeof far & { close?: boolean }) => placeBubbles([mark], { line, boxes: [box], size, radius: 9, clear: 6 });
+    expect(place(far)).toHaveLength(1);
+    expect(place({ ...far, close: true })).toEqual([]);
+  });
+
   it('sans place, la bulle n’est pas montrée', () => {
     expect(placeBubbles([{ id: 'a', at: { x: 5, y: 5 }, heading }], { line: [], boxes: [], size: { width: 12, height: 12 }, radius: 9, clear: 6 })).toEqual([]);
   });
