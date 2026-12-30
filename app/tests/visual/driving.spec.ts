@@ -118,8 +118,8 @@ const films = (page: Page) => page.getByRole('dialog').locator('video');
 const playing = (page: Page) => films(page).evaluateAll((all) => (all as HTMLVideoElement[]).map(({ currentTime, paused, muted }) => ({ currentTime, paused, muted })));
 
 /** Lodge en vidéo : un clic sur mon freinage. */
-async function watchLodge(page: Page, laps: (typeof mine)[]): Promise<void> {
-  await page.route('**/media/**', (route) => fulfillVideo(route, read('clip.webm')));
+async function watchLodge(page: Page, laps: (typeof mine)[], serve = true): Promise<void> {
+  if (serve) await page.route('**/media/**', (route) => fulfillVideo(route, read('clip.webm')));
   await openLap(page, laps);
   await map(page).getByRole('button', { name: 'Lodge' }).click();
   await map(page).scrollIntoViewIfNeeded();
@@ -156,6 +156,31 @@ test('un clic devant un virage lance nos deux vidéos, au même endroit de la pi
   await expect.poll(async () => (await playing(page)).map(({ currentTime }, i) => Math.round(((before[i]?.currentTime ?? 0) - currentTime) * 10) / 10)).toEqual([1, 1]);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+});
+
+test('les deux vidéos partent ensemble, même quand l’une met du temps à arriver', async ({ page }) => {
+  // Relevé à chaque image, dès l'ouverture : l'une ne doit jamais avancer pendant que l'autre attend.
+  await page.addInitScript(() => {
+    const alone: number[] = [];
+    Object.assign(window, { alone });
+    const look = () => {
+      const [one, two] = document.querySelectorAll<HTMLVideoElement>('dialog video');
+      if (one && two && one.paused !== two.paused) alone.push(performance.now());
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  const slow = filmed(faster, 500);
+  await page.route('**/media/**', (route) => fulfillVideo(route, read('clip.webm')));
+  await page.route('**/media/courses/test/lent.webm', async (route) => {
+    await new Promise((done) => setTimeout(done, 800));
+    await fulfillVideo(route, read('clip.webm'));
+  });
+  await watchLodge(page, [filmed(mine, 100), { ...slow, video: { ...slow.video, path: 'courses/test/lent.webm' } }], false);
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Pause' })).toBeVisible(); // la lecture est demandée
+  expect((await playing(page)).map(({ paused }) => paused)).toEqual([true, true]);
+  await expect.poll(async () => (await playing(page)).map(({ paused }) => paused)).toEqual([false, false]);
+  expect(await page.evaluate(() => (window as unknown as { alone: number[] }).alone.length)).toBeLessThanOrEqual(1);
 });
 
 test('son tour pas filmé : ses gestes suivent quand même ma vidéo', async ({ page }) => {

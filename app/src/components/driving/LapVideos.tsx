@@ -67,8 +67,8 @@ export function LapVideos({ driving, laps, corner, span, m, onClose }: LapVideos
   }, [laps, driving, clip, asleep]);
   const [me] = filmed;
   const start = whereAt(me.lap, me.path, whenAt(me.lap, me.path, m) - LEAD_S);
-  const { sides, leader, controls: played, goToPlace } = useLapVideos(filmed, clip, start, sound, Number(rate));
-  const { playing, now, position, duration } = leader;
+  const { sides, leader, playing, controls: played, goToPlace } = useLapVideos(filmed, clip, start, sound, Number(rate));
+  const { now, position, duration } = leader;
   useKeepPcOn(onPc && !asleep, playing);
   // Lecture allume le PC quand il dort ; il répond, et les films partent d'eux-mêmes.
   const controls = useMemo(() => (asleep ? { ...played, toggle: () => { if (pc && canWake(pc)) wakePc(); } } : played), [asleep, pc, played]);
