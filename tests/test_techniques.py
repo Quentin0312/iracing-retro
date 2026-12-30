@@ -143,6 +143,23 @@ def test_frein_relache_quand_la_voiture_se_redresse():
     assert _types(_detecter(ch), track="brake") == ["straight_braking", "trail_braking"]
 
 
+def test_frein_qui_finit_de_monter_en_tournant_puis_se_relache():
+    """Le relâchement se juge depuis la pression la plus forte, pas depuis l'instant où elle finit de monter."""
+    ch = _voies(brake=[(7.4, 0), (7.6, .25), (7.9, .28), (8.15, .26), (8.8, 0)])
+    assert _types(_detecter(ch), track="brake") == ["trail_braking"]
+
+
+def test_vibreur_dans_le_virage():
+    """Red Bull Ring, dernier virage : la secousse d'un vibreur, plus forte que ce que le pneu tient, ne fait
+    pas commencer le virage plus tard."""
+    virage = [(6.3, 0), (7.0, 1.5), (7.9, 1.5), (9.5, 1.5), (11, 0)]
+    vibreur = [*virage[:3], (7.95, 4.5), (8.0, 1.5), *virage[3:]]
+    frein = [(5.0, 0), (5.3, .9), (6.3, .8), (6.85, 0)]
+    sans, avec = (_tour(_detecter(_voies(brake=frein, lat_accel_g=x)), track="brake") for x in (virage, vibreur))
+    assert [m["kind"] for m in sans] == [m["kind"] for m in avec] == ["straight_braking", "trail_braking"]
+    assert avec[1]["start_s"] == pytest.approx(sans[1]["start_s"], abs=0.05)
+
+
 def test_mesures_a_l_entree_du_virage():
     """Pression à l'entrée, pas au pic ; frein lâché après le moment le plus chargé : positif."""
     m = _tour(_detecter(_voies(brake=[(6.5, 0), (7.4, .9), (7.5, .88), (8.2, 0)])), track="brake")

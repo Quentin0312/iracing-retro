@@ -15,7 +15,8 @@ pilotage 1.5 = mes gestes habituels par virage (`corners[].usual`) ;
 télémétrie 1.4 = hauteur de caisse aux quatre roues ; pilotage 1.6 = appui de chaque essieu, et si la course a montré sa limite ;
 pilotage 1.7 = quand la piste change en pleine course, équilibre et freinages jugés à part dans chaque état (`car.source` : « part of the race ») ;
 pilotage 1.8 = une course mouillée se juge sur elle-même seule et ne prête rien aux autres (`car.source` : « wet race ») ;
-pilotage 1.9 = un passage où iRacing m'a compté un incident n'est plus propre.
+pilotage 1.9 = un passage où iRacing m'a compté un incident n'est plus propre ;
+pilotage 1.10 = trail braking jugé depuis la pression la plus forte, et un vibreur ne recule plus le début du virage.
 """
 from __future__ import annotations
 
@@ -62,5 +63,5 @@ def _upgrade_driving(doc: dict) -> dict:
 
 TELEMETRY = Format(name="iretro.telemetrie", version="1.4", filename="telemetrie.json.gz",
                    page="format-telemetrie.md#telemetriejsongz--les-voies-de-la-session-de-course", compact=True)
-DRIVING = Format(name="iretro.pilotage", version="1.9", filename="pilotage.json",
+DRIVING = Format(name="iretro.pilotage", version="1.10", filename="pilotage.json",
                  page="format-telemetrie.md#pilotagejson--virage-par-virage", compact=True, upgrade=_upgrade_driving)
