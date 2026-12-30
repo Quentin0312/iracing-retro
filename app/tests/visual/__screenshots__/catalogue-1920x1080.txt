@@ -359,9 +359,13 @@ frein
 trail braking
 +1,22 s
 Virage 1
++0,10
 Shell Oils
++0,45
 Lodge
++0,49
 Virage 4
++0,18
 Moi
 1:48.111
 Keller
