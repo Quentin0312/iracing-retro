@@ -37,7 +37,7 @@ laquelle est choisie, et près de 600 éléments sur la page des replays. -->
     }
   }
   document.getElementById("menu-button-:rn:").onclick = () => setTimeout(show, LATE_MS, !menu.firstChild);
-  document.getElementById("page").innerHTML = Array.from({ length: 115 }, (_, i) =>
+  document.getElementById("page").innerHTML = Array.from({ length: 260 }, (_, i) =>
     `<li class="css-1"><a href="https://exemple.invalid/course/${i}">course ${i}</a> <span>piste ${i}</span></li>`).join("");
   show(false);
 </script>

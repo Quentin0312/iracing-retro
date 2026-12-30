@@ -23,6 +23,8 @@ FAKE_APP = Path(__file__).with_name("fake_iracing_app.py")
 FAKE_PAGE = Path(__file__).with_name("fake_iracing_page.html")
 BROWSERS = (r"Microsoft\Edge\Application\msedge.exe", r"Google\Chrome\Application\chrome.exe")
 SLEEP = "import time; time.sleep(120)"
+FROZEN = ("import ctypes, time; ctypes.WinDLL('user32').CreateWindowExW(0x08000080, 'STATIC', 'programme en panne', 0x10C00000, "
+          "30, 700, 200, 60, None, None, None, None); print('figee', flush=True); time.sleep(120)")
 
 
 @pytest.fixture
@@ -92,6 +94,16 @@ def test_lire_ecrire_et_cliquer_dans_une_vraie_fenetre(app):
 
 
 @pytest.fixture
+def frozen():
+    """Un programme figé : sa fenêtre, dans un coin de l'écran, ne répond plus à rien."""
+    p = subprocess.Popen([sys.executable, "-c", FROZEN], stdout=subprocess.PIPE, encoding="utf-8")
+    assert p.stdout.readline().strip() == "figee"
+    yield
+    p.kill()
+    p.wait(10)
+
+
+@pytest.fixture
 def web_app(tmp_path, monkeypatch):
     """La fausse page dans une vraie fenêtre de navigateur, comme l'application iRacing."""
     folders = [Path(os.environ[name]) for name in ("ProgramFiles(x86)", "ProgramFiles") if name in os.environ]
@@ -103,57 +115,57 @@ def web_app(tmp_path, monkeypatch):
                           "--no-default-browser-check", "--force-renderer-accessibility", "--window-size=1000,900"])
     app = app_ui.App()
     try:
-        ready = ms.wait(lambda: choice(app) == "openxr", 60)
-        assert ready, [app_ui.exe_of(w.CurrentProcessId) + " : " + (w.CurrentName or "") for w in top_windows(app)]
+        assert ms.wait(lambda: choice(app) == "openxr", 60), [app_ui.title_of(h) for h in app_ui.windows_of({browser.name})]
         yield app
     finally:
         subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
         p.wait(10)
 
 
-def top_windows(app):
-    found = app._uia.GetRootElement().FindAll(app_ui.SCOPE_CHILDREN, app._uia.CreateTrueCondition())
-    return [found.GetElement(i) for i in range(found.Length)]
-
-
-def test_vraie_page_lue_d_un_coup_et_reglee(web_app):
-    """Près de 600 éléments : demandés un par un, le choix changeait trop lentement pour être vérifié (30/12)."""
+def seconds(what):
     begun = time.perf_counter()
-    nodes = web_app.read()
-    seconds = time.perf_counter() - begun
-    assert len(nodes) > 500 and ("Display", "Button") in nodes and seconds < 2, (len(nodes), seconds)
+    out = what()
+    return time.perf_counter() - begun, out
+
+
+def test_vraie_page_lue_vite_et_reglee(web_app, frozen):
+    """30/12 : une lecture prenait plus de 3 s, le temps d'interroger toutes les fenêtres du PC, et le choix changé n'était
+    jamais relu. Près de 600 éléments ici, comme la page des replays, à côté d'un programme figé."""
+    took, nodes = seconds(web_app.read)
+    assert len(nodes) > 500 and ("Display", "Button") in nodes and took < 2, (len(nodes), took)
     selector = ms.Selector(web_app)
     for mode in ("openxr", "monitor", "openvr", "openxr"):
         assert selector.choose(mode) is True and choice(web_app) == mode and selector.read() == mode
-    link = next(i for i, (n, t) in enumerate(web_app.read()) if (n, t) == ("course 7", "Hyperlink"))
+    link = next(i for i, node in enumerate(web_app.read()) if node == ("course 7", "Hyperlink"))
     assert web_app.value(link) == "https://exemple.invalid/course/7"
 
 
-def test_mesure(web_app):
-    """Combien coûte une lecture, d'un coup ou élément par élément ; mesure à retirer."""
+def test_mesure(web_app, request):
+    """Ce que coûte une lecture, avant et après, avec ou sans programme figé ; mesure à retirer."""
     import warnings
-    def cost(what):
-        begun = time.perf_counter()
-        out = what()
-        return time.perf_counter() - begun, out
+    uia = web_app._uia
+
+    def old_window():
+        found = uia.GetRootElement().FindAll(2, uia.CreateTrueCondition())
+        names = [(e.CurrentName, app_ui.exe_of(e.CurrentProcessId)) for e in (found.GetElement(i) for i in range(found.Length))]
+        return next(n for n in names if n[0] == "iRacing"), len(names)
 
     def one_by_one():
-        found = web_app._window().FindAll(app_ui.SCOPE_DESCENDANTS, web_app._uia.CreateTrueCondition())
+        found = web_app._window().FindAll(app_ui.SCOPE_DESCENDANTS, uia.CreateTrueCondition())
         els = [found.GetElement(i) for i in range(found.Length)]
         return [(e.CurrentName, e.CurrentControlType, e.CurrentControlType) for e in els]
-    said = [f"fenêtre {cost(web_app._window)[0]:.3f} s"]
-    for _ in range(3):
-        t, nodes = cost(web_app.read)
-        said.append(f"d'un coup {t:.3f} s pour {len(nodes)}")
-    t, nodes = cost(one_by_one)
-    said.append(f"un par un {t:.3f} s pour {len(nodes)}")
-    t, nodes = cost(lambda: web_app._window().FindAll(app_ui.SCOPE_DESCENDANTS, web_app._uia.CreateTrueCondition()).Length)
-    said.append(f"FindAll seul {t:.3f} s pour {nodes}")
-    t, nodes = cost(web_app.describe)
-    said.append(f"describe {t:.3f} s pour {len(nodes)}")
-    said.append(f"read du choix {cost(ms.Selector(web_app).read)[0]:.3f} s, choose {cost(lambda: ms.Selector(web_app).choose('monitor'))[0]:.3f} s")
-    entry = next(d for d in web_app.describe() if d["name"] == "Display")
-    warnings.warn(" ; ".join([*said, str(entry), str(sorted({t for _n, t in web_app.read()}))]), stacklevel=1)
+    said = []
+    for state in ("sans figé", "avec figé", "figé depuis 8 s"):
+        if state == "avec figé":
+            request.getfixturevalue("frozen")
+        if state == "figé depuis 8 s":
+            time.sleep(8)
+        for name, what in (("ancienne fenêtre", old_window), ("nouvelle fenêtre", web_app._window), ("d'un coup", web_app.read),
+                           ("un par un", one_by_one)):
+            took, out = seconds(what)
+            said.append(f"{state}, {name} {took:.3f} s {len(out) if isinstance(out, list) else out if isinstance(out, tuple) else ''}")
+    said.append(f"read {seconds(ms.Selector(web_app).read)[0]:.2f} s, choose {seconds(lambda: ms.Selector(web_app).choose('monitor'))[0]:.2f} s")
+    warnings.warn(" ; ".join(said), stacklevel=1)
 
 
 def test_vrai_jeu_ouvert_dans_le_casque_referme_avec_son_lanceur(python_as, tmp_path):

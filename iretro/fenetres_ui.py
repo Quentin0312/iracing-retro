@@ -209,21 +209,8 @@ def _api():
 
 def _fenetres_ui() -> list:
     """Fenêtres visibles de premier niveau de l'application iRacing."""
-    ctypes, wintypes, user32, _ = _api()
-    from .iracing.app_ui import exe_of
-    trouvees = []
-    Proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-
-    def rappel(hwnd, _):
-        if user32.IsWindowVisible(hwnd):
-            pid = wintypes.DWORD()
-            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-            if exe_of(pid.value).lower() in _exes:
-                trouvees.append(hwnd)
-        return True
-
-    user32.EnumWindows(Proc(rappel), 0)
-    return trouvees
+    from .iracing.app_ui import windows_of
+    return windows_of(_exes)
 
 
 def _decalage_espace_travail():

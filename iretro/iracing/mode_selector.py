@@ -142,7 +142,7 @@ class Selector:
         found = [mode for mode, elements in entries.items() if self.app.picked(elements[0])]
         if not found:
             looks = {mode: self.app.look(elements[0]) for mode, elements in entries.items()}
-            if all(looks.values()):
+            if all(looks.values()):                        # sans classe : l'entrée est partie avec le menu
                 found = [mode for mode, look in looks.items() if [*looks.values()].count(look) == 1]
         if len(found) == 1:
             return found[0]
