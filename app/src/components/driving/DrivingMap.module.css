@@ -17,12 +17,10 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
   gap: var(--space-1) var(--space-4);
-  margin-left: auto;
 }
 
-/* Le chiffre de ce qu'on voit : mon temps au tour, ou mon écart avec l'autre. */
+/* Le chiffre de ce qu'on voit : mon temps au tour, ou mon écart avec l'autre. Sous « Mon meilleur tour », pas sous le nom de l'autre : c'est le mien. */
 .figure {
   color: var(--color-text);
   font-family: var(--font-mono);
@@ -35,6 +33,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
+  margin-left: -7px; /* le dessin de la loupe, pas son bouton, s'aligne sur le titre */
 }
 
 .steps strong {

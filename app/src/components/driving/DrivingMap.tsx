@@ -132,7 +132,6 @@ export function DrivingMap({ driving, lap, other, corners, label }: DrivingMapPr
   return (
     <div className={styles.root}>
       <div className={styles.bar}>
-        <Legend items={LEGEND} label="Légende de la trajectoire" />
         <div className={styles.shown}>
           {chosen && (
             <div className={styles.steps} role="group" aria-label="Virage montré">
@@ -163,6 +162,7 @@ export function DrivingMap({ driving, lap, other, corners, label }: DrivingMapPr
           )}
           {!chosen && !theirs && <span className={styles.figure}>{formatLapTime(lap.time_s)}</span>}
         </div>
+        <Legend items={LEGEND} label="Légende de la trajectoire" />
       </div>
       <div ref={box} className={styles.box} style={{ height: size.height }}>
         {width > 0 && (
