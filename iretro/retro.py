@@ -183,7 +183,7 @@ def main(argv=None):
                        result.get("race", {}).get("session_num"), say=log, son=id_son,
                        max_s=a.course_max_min * 60 if a.course_max_min else None,
                        fin_course_s=fin_course_s, marge_s=marge_de_fin(fin_course_s, result["moments"]),
-                       plan=result.get("race_camera_plan"),
+                       plan=result.get("race_camera_plan"), time_jumps=trace.time_jumps,
                        taille=(session.screen.largeur, session.screen.hauteur) if session.screen else None)
             if capture_ratee(m, essai=bool(a.course_max_min)):
                 log("Attention : la course entière n'a pas été filmée en entier.")

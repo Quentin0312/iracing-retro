@@ -23,13 +23,14 @@ from .events import Settings
 from .events.gaps import NeighbourGaps, Reach, lap_context, standing_gap_s
 from .corner_names import corner_name
 from .actions import MOMENT_LONG_S, PASS_LEAD_S, START_LEAD_S, actions, clip_window
-from .formats import ANALYSE, CIRCUIT, COURSE, DRIVEN_LAP, DRIVING, EVENTS, POSITIONS, REFERENCE_GAP, SEEN_LAPS, TELEMETRY, TRACK_EDGES, TRACK_PHOTO, circuit_folder
+from .formats import (ANALYSE, CIRCUIT, COURSE, DRIVEN_LAP, DRIVING, EVENTS, POSITIONS, REFERENCE_GAP, SEEN_LAPS, TELEMETRY, TRACK_EDGES, TRACK_PHOTO,
+                      circuit_folder, time_jumps)
 from .formats.events import shown_events
 from .formats.telemetrie import TECHNIQUES
 from .trace import IN_PIT_STALL, Standing, waiting_in_pits
 from .values import rounded
 
-VERSION = "3.8"
+VERSION = "3.9"
 HIGHLIGHT_JOIN_S = 2.0  # deux moments forts plus proches que cela s'enchaînent sans coupe
 TIMELINE_STEP_S = 1.0   # un échantillon par seconde ; l'appli interpole entre deux
 CLOCK_SLACK_S = 2.0     # la télémétrie et le replay ne s'arrêtent pas au même dixième
@@ -195,7 +196,7 @@ def _media(rel: str | None, root: Path) -> str | None:
 def videos(course: dict, root: Path) -> dict:
     """Les deux vidéos de la page. Résumé : les clips bruts (sans overlay) mis bout à bout, chacun
     avec le temps de session de sa première image ; l'appli dessine l'overlay par-dessus.
-    Course entière : ses segments (iRacing coupe parfois la capture en plusieurs fichiers)."""
+    Course entière : ses segments (iRacing coupe parfois la capture en plusieurs fichiers), et les trous du replay."""
     summary = []
     for clip in course.get("clips") or []:
         path = _media(clip.get("fichier"), root)
@@ -207,14 +208,14 @@ def videos(course: dict, root: Path) -> dict:
                                                 else clip["debut_s"], 3)})
     full = []
     whole = (course.get("videos") or {}).get("course_entiere") or {}
-    segments = whole.get("segments") or ([whole] if whole.get("fichier") else [])
+    segments, jumps = whole.get("segments") or ([whole] if whole.get("fichier") else []), time_jumps(course)
     for seg in segments:
         path = _media(seg.get("fichier"), root)
         if path is None or seg.get("video_debut_s") is None:
             continue
         full.append({"path": path, "video_start_s": rounded(seg["video_debut_s"], 3),
                      "video_end_s": rounded(seg.get("video_fin_s"), 3)})
-    return {"summary": summary, "full": full}
+    return {"summary": summary, "full": full, **({"time_jumps": jumps} if jumps else {})}
 
 
 def clips(events: dict | None, course: dict | None = None) -> dict[str, tuple[float, float]]:

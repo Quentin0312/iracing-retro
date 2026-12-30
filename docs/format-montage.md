@@ -11,7 +11,7 @@ Le plan de montage fait le lien entre la détection des moments forts, la captur
 2. la **capture** enregistre un clip vidéo par moment (avec un peu de marge avant et après) et note le temps de session au début du clip (`clip_debut_session_s`) ;
 3. le **montage** (`python -m iretro.montage plan.json`) découpe, incruste l'overlay, applique les ralentis et assemble.
 
-Tous les temps sont en **secondes de session iRacing** (`SessionTime` du SDK), sauf mention contraire. C'est la même horloge que celle des données du replay, ce qui évite toute conversion entre détection et montage.
+Tous les temps sont en **secondes de session iRacing** (`SessionTime` du SDK), sauf mention contraire. C'est la même horloge que celle des données du replay, ce qui évite toute conversion entre détection et montage. Une exception, rare : quand le jeu s'est figé pendant la course, les instants du plan sont à l'horloge de la vidéo, sans les secondes que le replay n'a pas ([les trous du replay](format-course-entiere.md#les-trous-du-replay), `plan_montage.on_tape`). Le montage, lui, n'a rien à savoir.
 
 ## Exemple
 

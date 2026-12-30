@@ -36,11 +36,13 @@ function raceRange(race: RaceViewDoc): TimeRange {
  */
 export function raceSegments(race: RaceViewDoc, src: (path: string) => string): VideoSegment[] {
   const range = raceRange(race);
+  const jumps = race.videos.time_jumps?.map((jump) => ({ from: jump.from_s, to: jump.to_s }));
   const full = race.videos.full.map((part) => ({
     src: src(part.path),
     videoStart: part.video_start_s,
     from: part.video_start_s,
     to: part.video_end_s ?? range.to,
+    ...(jumps && { jumps }),
   }));
   if (full.length > 0) return clipSegments(full, range);
   const clips = race.videos.summary.map((clip) => ({ src: src(clip.path), videoStart: clip.video_start_s, from: clip.start_s, to: clip.end_s }));

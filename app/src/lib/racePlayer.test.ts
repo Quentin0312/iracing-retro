@@ -37,6 +37,12 @@ describe('ce que lit le lecteur', () => {
     ]);
   });
 
+  it('sait où le jeu s’est figé pendant la course', () => {
+    const [segment] = raceSegments(withVideos({ full: [part], time_jumps: [{ from_s: 55, to_s: 57 }] }), src);
+    expect(segment?.jumps).toEqual([{ from: 55, to: 57 }]);
+    expect(raceSegments(withVideos({ full: [part] }), src)[0]).not.toHaveProperty('jumps');
+  });
+
   it('ne lance un tour que si la vidéo en montre quelque chose', () => {
     const clips = raceSegments(withVideos({ summary: [clip] }), src);
     expect([{ start_s: 20, end_s: 110 }, { start_s: 110, end_s: 200 }, { start_s: 130, end_s: 240 }, { start_s: null, end_s: null }].map((lap) => lapShown(lap, clips))).toEqual([true, true, false, false]);

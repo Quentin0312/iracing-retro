@@ -167,7 +167,7 @@ class Builder:
         for m in view["moments"]:
             self.check()
             video = m["video"]
-            at = min(max(video["start_s"] + m["peak_s"] - m["start_s"], video["start_s"]), video["end_s"])
+            at = min(max(video["peak_s"], video["start_s"]), video["end_s"])
             m["image"] = self._image(m["id"], video["path"], round(at, 3))
         self._add_json("api/moments", view)
 

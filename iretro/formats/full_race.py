@@ -9,6 +9,8 @@ daté). 1.1 = champ « format », changements de caméra réellement faits (`cam
 de la synchro en cours de vidéo (`sync_check`), début et fin de chaque morceau ; `null` dans un
 fichier 1.0, dont la caméra est celle de `camera` du début à la fin. 1.2 = `original_to_delete`
 sur un morceau : originale que la compression doit encore supprimer (absent : rien à supprimer).
+1.3 = `time_jumps`, les trous du replay : le jeu s'est figé pendant la course, l'heure de session y saute
+d'une image à la suivante et la vidéo continue (`tape_time`) ; `[]` dans un fichier plus ancien.
 
 Les clés d'origine restent en français (pas de renommage hors version majeure) ; les nouvelles
 sont en anglais.
@@ -25,11 +27,33 @@ def _upgrade(doc: dict) -> dict:
     # 1.0 → 1.1 : une seule caméra (celle de `camera`), synchro non contrôlée en cours de vidéo
     doc.setdefault("camera_changes", None)
     doc.setdefault("sync_check", None)
+    # 1.2 → 1.3 : trous du replay, aucun de connu
+    doc.setdefault("time_jumps", [])
     return doc
 
 
-FULL_RACE = Format(name="iretro.full-race", version="1.2", filename="course_entiere.json",
+FULL_RACE = Format(name="iretro.full-race", version="1.3", filename="course_entiere.json",
                    page="format-course-entiere.md", legacy_unnamed=True, upgrade=_upgrade)
+
+
+def tape_time(t: float, jumps: list[dict]) -> float:
+    """L'instant de session `t` à l'horloge de la vidéo : sans les secondes que le replay n'a pas (`time_jumps`). La vidéo met
+    `tape_time(b) - tape_time(a)` secondes à aller de l'instant `a` à l'instant `b`."""
+    return t - sum(min(max(t - j["from_s"], 0.0), j["to_s"] - j["from_s"]) for j in jumps)
+
+
+def session_time(tape_s: float, jumps: list[dict]) -> float:
+    """L'inverse de `tape_time` ; là où l'heure saute, l'image d'avant le trou."""
+    t = tape_s
+    for j in jumps:
+        if t > j["from_s"]:
+            t += j["to_s"] - j["from_s"]
+    return t
+
+
+def video_time(t: float, start_s: float, jumps: list[dict]) -> float:
+    """Où est l'instant de session `t` dans une vidéo dont la première image est à l'instant `start_s`."""
+    return tape_time(t, jumps) - tape_time(start_s, jumps)
 
 
 def segment_at(doc: dict | None, start_s: float) -> dict | None:
@@ -68,15 +92,17 @@ def passage(doc: dict | None, start_s: float, end_s: float) -> dict | None:
     `{"fichier", "debut_s" (temps de session de la 1re image du fichier), "start_s", "end_s"}`.
     Un passage à cheval sur deux morceaux (iRacing a coupé la capture pendant) est coupé à la fin du
     premier, ou pris dans le suivant s'il ne reste presque rien dans le premier. None s'il n'est pas
-    dans la course entière, ou s'il en reste moins de MIN_PASSAGE_S."""
+    dans la course entière, ou s'il en reste moins de MIN_PASSAGE_S. Un trou du replay ne le coupe pas : ses
+    instants se placent dans le fichier par `video_time`, avec les `time_jumps` de `doc`."""
+    jumps = (doc or {}).get("time_jumps") or []
     seg = segment_at(doc, start_s)
-    if seg is not None and seg["fin_s"] is not None and seg["fin_s"] - start_s < MIN_PASSAGE_S:
+    if seg is not None and seg["fin_s"] is not None and video_time(seg["fin_s"], start_s, jumps) < MIN_PASSAGE_S:
         start_s = seg["fin_s"]
         seg = segment_at(doc, start_s)
     if seg is None:
         return None
     end = end_s if seg["fin_s"] is None else min(end_s, seg["fin_s"])
-    if end - start_s < MIN_PASSAGE_S:
+    if video_time(end, start_s, jumps) < MIN_PASSAGE_S:
         return None
     return {"fichier": seg["fichier"], "debut_s": seg["debut_s"], "start_s": start_s, "end_s": end}
 

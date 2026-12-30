@@ -11,7 +11,7 @@ import types
 import pytest
 
 from iretro import course_entiere as ce
-from iretro.formats import read_car_frames
+from iretro.formats import read_car_frames, session_time
 from iretro.synchro import LATENCE_CAMERA_S, EcartHorloges
 
 from .test_car_frames import Sim, lap, silent
@@ -39,13 +39,13 @@ class Simulateur:
     def __init__(self, temps, fige_s):
         self.temps, self.fige_s, self.capture_a, self.fin_a = temps, fige_s, None, None
         self.t0, self.session0, self.camera, self.coupes = temps.t, 0.3, FAR, []
-        self.depart_absent = None
+        self.depart_absent, self.trous = None, []
 
     def session(self):
         ecoule = self.temps.t - self.t0
         if self.capture_a is not None:                       # figé juste après l'ordre de capture
             ecoule -= min(self.fige_s, max(0.0, self.temps.t - self.capture_a - 0.3))
-        return round((self.session0 + ecoule) * 60) / 60
+        return session_time(round((self.session0 + ecoule) * 60) / 60, self.trous)      # l'heure saute, le replay défile
 
     def __getitem__(self, cle):
         s = self.session()
@@ -105,7 +105,7 @@ def filmer(tmp_path, monkeypatch):
     def lancer(plan, retard_image_s, fige_s, **options):
         muet[0] = options.pop("muet", False)
         sim = Simulateur(temps, fige_s)
-        sim.depart_absent = options.pop("depart_absent", None)
+        sim.depart_absent, sim.trous = options.pop("depart_absent", None), options.get("time_jumps", [])
 
         def video(dossier, avant, timeout):
             debut, fin = sim.capture_a + retard_image_s, sim.fin_a
@@ -123,7 +123,7 @@ def filmer(tmp_path, monkeypatch):
         monkeypatch.setattr("iretro.iracing.videos.wait_new_file", video)
         journal = []
         m = ce.filmer(sim, tmp_path / "courses" / "c", "Chase", plan=plan, son="virtuel", say=journal.append, **options)
-        # la vérité, une fois le replay reparti : temps de session de la 1re image, et son instant à l'horloge du PC
+        # la vérité, une fois le replay reparti : l'heure de la 1re image (sans trou avant elle), et son instant à l'horloge du PC
         vrai = sim.capture_a + retard_image_s - (sim.t0 + sim.fige_s - sim.session0)
         return types.SimpleNamespace(m=m, journal="\n".join(journal), vrai=vrai, sim=sim, son=son,
                                      image0_pc=sim.capture_a + retard_image_s)
@@ -142,6 +142,25 @@ def test_course_calee_par_les_reperes_de_la_grille(filmer, retard, fige):
     assert r.m["sync_check"]["checked"] == r.m["sync_check"]["found"] == 1
     assert {c["group"] for c in r.m["camera_changes"]} == {"Chase", "Far Chase"}   # jamais de Rear Chase
     assert abs(r.m["fin_s"] - 50.0) < 0.6                                # 5 s après l'arrivée
+
+
+@pytest.mark.skipif(not FFMPEG, reason="ffmpeg absent")
+@pytest.mark.parametrize("trous", [
+    [(34.0, 35.95), (37.0, 38.54), (41.0, 43.04)],      # le Nordschleife du 30/12, en raccourci : trois arrêts du jeu en course
+    [(12.0, 14.2), (38.0, 39.0)],                       # l'un pendant les coupes de repère de la grille
+])
+def test_le_jeu_s_est_fige_pendant_la_course(filmer, trous):
+    """Le replay n'a pas ces secondes, la vidéo non plus : elle reste datée à l'image près, avant et après chacune."""
+    jumps = [{"from_s": a, "to_s": b} for a, b in trous]
+    plan = [{"from_s": 0.3, "to_s": 36.5, "group": "Far Chase"}, {"from_s": 36.5, "to_s": 40.0, "group": "Chase"},
+            {"from_s": 40.0, "to_s": 90.0, "group": "Far Chase"}]
+    r = filmer(plan, 0.7, 0.75, fin_course_s=45.0, time_jumps=jumps)
+    assert r.m["segments"][0]["synchro"] == "coupe" and "figé en cours de capture" not in r.journal, r.journal
+    assert abs(r.m["debut_s"] - r.vrai) < 0.05 and r.m["time_jumps"] == jumps
+    assert r.m["sync_check"]["checked"] == r.m["sync_check"]["found"] == 2      # les changements d'après les trous aussi
+    assert abs(r.m["sync_check"]["max_offset_s"]) < 0.05
+    assert r.son == [pytest.approx(r.image0_pc + ce.RETARD_SON_S, abs=0.05)]
+    assert abs(r.m["fin_s"] - 50.0) < 0.6
 
 
 @pytest.mark.skipif(not FFMPEG, reason="ffmpeg absent")

@@ -9,6 +9,7 @@ import copy
 import pytest
 
 from iretro import course_data, events, race_view, simulate, trace as tr, weather
+from iretro.formats import time_jumps, video_sources, videos_covering
 
 from .test_course_data import depart_lance, enrich
 
@@ -79,6 +80,19 @@ def test_course_rejointe_apres_une_coupure_racontee_en_entier(tmp_path, whole):
     assert joined["resultat"] == whole[0]["resultat"]
     assert {n: laps.keys() for n, laps in laps_of(joined).items()} == {n: laps.keys() for n, laps in laps_of(whole[0]).items()}
     assert [car["resume"] for car in joined["voitures"]] == [car["resume"] for car in whole[0]["voitures"]]
+
+
+def test_deux_videos_chacune_ses_trous(whole):
+    """Le jeu s'est figé avant et après la coupure : chaque instant reste sur son image, dans l'une et l'autre vidéo."""
+    def part(name, begins_s, ends_s, *holes):
+        film = {"fichier": name, "video_debut_s": begins_s, "video_fin_s": ends_s}
+        return {**whole[0], "clips": [], "videos": {"course_entiere": {
+            **film, "camera": "Chase", "segments": [film], "time_jumps": [{"from_s": a, "to_s": b} for a, b in holes]}}}
+
+    joined = course_data.join_parts([part("a.mp4", 0.0, 300.0, (100.0, 102.0), (310.0, 311.0)), part("b.mp4", 330.0, 600.0, (400.0, 403.0))])
+    assert [j["from_s"] for j in time_jumps(joined)] == [100.0, 400.0]            # le deuxième n'est dans aucune vidéo
+    seen = [videos_covering(video_sources(joined), t, t + 10)[0] for t in (50.0, 120.0, 350.0, 420.0)]
+    assert [(v["fichier"], v["debut_video_s"]) for v in seen] == [("a.mp4", 50.0), ("a.mp4", 118.0), ("b.mp4", 20.0), ("b.mp4", 87.0)]
 
 
 def test_abandon_avant_que_je_rejoigne_la_course(tmp_path):

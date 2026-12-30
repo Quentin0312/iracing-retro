@@ -40,6 +40,9 @@ GRID_PCT = 0.9          # une voiture vue pour la première fois après le dépa
 STANDING_GAP_S = 10.0   # trou du replay comblé au classement (vu jusqu'à 9,9 s au Red Bull Ring, course 4)
 STEADY_S = 3.0          # une place reperdue ou reprise plus vite que cela n'a pas changé (`steady`)
 TAPE_END_S = 1.0        # au bout du replay, la recherche d'incidents d'iRacing se pose sur la dernière image : pas un incident
+IMAGES_PER_S = 60       # images du replay
+JUMP_S = 0.1            # au-delà, un trou du replay ; en deçà, le jeu date parfois une image à 0,08 s près (15 courses)
+JUMP_SEEN = 5           # relevés d'après le trou qui le confirment
 
 
 class Reach:
@@ -238,6 +241,7 @@ class Trace:
     subsession_id: int | None = None  # WeekendInfo.SubSessionID : rapproche les résultats officiels d'iRacing
     lap_length_m: float | None = None  # WeekendInfo.TrackLength, en mètres ; None si le replay ne la donne pas
     recorder: int | None = None  # voiture de celui qui a enregistré le replay (`player`, sauf vu par `iretro.spectator`)
+    time_jumps: list[dict] = field(default_factory=list)  # les trous du replay (`find_time_jumps`) : une vidéo ne les montre pas
     # l'état de la piste tout au long de la course (`follow`) ; en attendant, toujours le même
     track: TrackState = field(default_factory=lambda: TrackState([]), repr=False, compare=False)
     _speed: dict[int, list[float | None]] = field(default_factory=dict, repr=False)
@@ -614,6 +618,30 @@ def green_index(state: list[int | None]) -> int | None:
     return None
 
 
+def find_time_jumps(t: list[float], images: list[int | None]) -> list[dict]:
+    """Les trous du replay, `{"from_s", "to_s"}` : le jeu s'est figé pendant la course et n'a rien enregistré, l'heure de
+    session saute de `from_s` à `to_s` d'une image à la suivante. Partout ailleurs, l'heure et le numéro de l'image avancent
+    ensemble ; sinon ces numéros ne disent rien, et la liste est vide. L'instant du trou est connu à un relevé près
+    (0,13 s en x16), sa durée à l'image près."""
+    seen = [(x, i) for x, i in zip(t, images) if i is not None]
+    paces = [(b - a) / (j - i) for (a, i), (b, j) in zip(seen, seen[min(30, len(seen) - 1):]) if j > i]
+    if not paces or not 0.9 < statistics.median(paces) * IMAGES_PER_S < 1.1:
+        return []
+    late = [x - i / IMAGES_PER_S for x, i in seen]
+    cuts, level = [0], statistics.median(late[:JUMP_SEEN])
+    for k in range(1, len(late) - JUMP_SEEN + 1):
+        if abs(late[k] - level) > JUMP_S and abs((after := statistics.median(late[k:k + JUMP_SEEN])) - level) > JUMP_S:
+            cuts.append(k)
+            level = after
+    levels = [statistics.median(late[a:b]) for a, b in zip(cuts, [*cuts[1:], len(late)])]
+    out = []
+    for k, before, after in zip(cuts[1:], levels, levels[1:]):
+        if (skipped := after - before) > 0:
+            start = (seen[k - 1][0] + seen[k][0] - skipped) / 2
+            out.append({"from_s": round(start, 3), "to_s": round(start + skipped, 3)})
+    return out
+
+
 def _remove_formation_laps(dist: dict[int, list[float | None]], pit: dict[int, list[bool]], green: int) -> None:
     """Compte les distances depuis la ligne franchie au départ. Départ lancé : au feu vert, le peloton a
     bouclé son tour de formation à un cheveu près (0,98 à 1,01 tour, vu au Red Bull Ring), et ce tour ne
@@ -768,6 +796,7 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
         incident_count=[compat.to_int(r.get("PlayerCarMyIncidentCount")) if recorder in (None, player) else None
                         for r in rows],
         recorder=player if recorder is None else recorder,
+        time_jumps=find_time_jumps(t, [compat.to_int(r.get("ReplayFrameNum")) for r in rows]),
         session_num=session_num,
         results=results, qualifying=_qualifying(session),
         iracing=compat.merge_info(header.get("iracing"), compat.iracing_info(session)),

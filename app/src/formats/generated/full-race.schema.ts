@@ -8,7 +8,7 @@
 export interface FullRaceDoc {
   format?: 'iretro.full-race';
   /**
-   * « majeur.mineur » ; version courante 1.2, toute 1.x se lit
+   * « majeur.mineur » ; version courante 1.3, toute 1.x se lit
    */
   version?: string | number;
   /**
@@ -60,6 +60,20 @@ export interface FullRaceDoc {
     max_offset_s?: number | null;
     [k: string]: unknown | undefined;
   } | null;
+  /**
+   * Trous du replay (1.3) : le jeu s'est figé pendant la course, l'heure de session saute d'une image à la suivante et la vidéo continue
+   */
+  time_jumps?: {
+    /**
+     * Dernier instant de session avant le trou
+     */
+    from_s: number;
+    /**
+     * Premier instant de session après le trou
+     */
+    to_s: number;
+    [k: string]: unknown | undefined;
+  }[];
   [k: string]: unknown | undefined;
 }
 export interface Segment {

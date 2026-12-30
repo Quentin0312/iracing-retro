@@ -21,7 +21,7 @@ import tempfile
 from pathlib import Path
 
 from ..common import DATA_DIR
-from ..formats import DRIVING, FULL_RACE, TELEMETRY
+from ..formats import DRIVING, FULL_RACE, TELEMETRY, video_time
 from ..formats.telemetrie import BALANCE, BRAKE, TECHNIQUES, THROTTLE
 from ..ffmpeg import trouver_outils
 
@@ -264,7 +264,7 @@ def produire(dossier: Path, extraits: list[tuple[float, float]], sortie: Path, f
     doc, telem = DRIVING.load(dossier), TELEMETRY.load(dossier)
     if videos is None:
         m = FULL_RACE.load(dossier)
-        videos = [(Path(DATA_DIR) / m["fichier"], m["debut_s"])] * len(extraits)
+        videos = [(Path(DATA_DIR) / m["fichier"], a - video_time(a, m["debut_s"], m["time_jumps"])) for a, _ in extraits]
     o = trouver_outils(ffmpeg, encodeur, False)
     sortie.parent.mkdir(parents=True, exist_ok=True)
     entrees, filtres = [], []

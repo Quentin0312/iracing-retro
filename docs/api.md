@@ -56,7 +56,7 @@ Calculée par `iretro/race_view.py` à partir de `course.json`, `positions.json.
 `circuit.json` et `analyse.json` (s'il existe), et gardée en mémoire tant qu'aucun fichier de la course ni les bords
 d'un circuit ne changent. Schéma :
 [race-view.schema.json](schemas/race-view.schema.json) ; l'appli en a les types
-(`RaceViewDoc`, généré par `npm run gen:types`). Version **3.8** (3.8 : `driving` ; 3.7 : `laps[].stance`, `winner.laps[].stance`, `position`, `places` et `pit` ; 3.6 : `weather.sky` ; 3.5 : `reference.corners[].speed` et `me.phases` ; 3.4 : `timeline.ahead_position` et `behind_position` ; 3.3 : `reference` ; 3.2 : `field.my_theoretical_lap_s` ; 3.1 : `videos.highlights`, `moments[].play_from_s` ; 3.0 : `corners[].gap_s` à rythme égal, comme La semaine ; `level`, `level_median_s` et `level_drivers` retirés ; 2.1 : `weather` ; 1.1 : bas de la page, `level`, `corners`, `field`, `winner`, contexte des tours et virage des erreurs ; 2.0 : `moments` lus dans `events.json`, tous les événements, `kind` en anglais à la place de `type`, `part_of`, `counted`, `my_reaction`, `time_lost_s`) ; même règle que les formats :
+(`RaceViewDoc`, généré par `npm run gen:types`). Version **3.9** (3.9 : `videos.time_jumps` ; 3.8 : `driving` ; 3.7 : `laps[].stance`, `winner.laps[].stance`, `position`, `places` et `pit` ; 3.6 : `weather.sky` ; 3.5 : `reference.corners[].speed` et `me.phases` ; 3.4 : `timeline.ahead_position` et `behind_position` ; 3.3 : `reference` ; 3.2 : `field.my_theoretical_lap_s` ; 3.1 : `videos.highlights`, `moments[].play_from_s` ; 3.0 : `corners[].gap_s` à rythme égal, comme La semaine ; `level`, `level_median_s` et `level_drivers` retirés ; 2.1 : `weather` ; 1.1 : bas de la page, `level`, `corners`, `field`, `winner`, contexte des tours et virage des erreurs ; 2.0 : `moments` lus dans `events.json`, tous les événements, `kind` en anglais à la place de `type`, `part_of`, `counted`, `my_reaction`, `time_lost_s`) ; même règle que les formats :
 mineure = champ ajouté, majeure = changement incompatible.
 
 Rien n'y est mis en forme : pas de texte, pas de couleur. L'appli écrit les libellés en français.
@@ -72,6 +72,7 @@ Tous les temps sont en secondes de session, l'horloge de `course.json` et des vi
 | `map` | `{"points": [[avancement, x, y], …], "sectors": [début de chaque secteur, en avancement]}` de `circuit.json` et `course.json`, ou `null` si le tracé n'a pas pu être reconstitué |
 | `timeline` | Une fois par seconde depuis 10 s avant le départ : ma position (jusqu'au feu vert, celle de la grille ; une place tenue moins de 3 s ne se montre pas, mes voisins et leurs écarts attendent avec elle), mon tour, la voiture juste devant et juste derrière avec leur vraie place et l'écart au chrono (même calcul que l'overlay de la détection ; une voiture arrivée garde sa place et son écart sur la ligne ; une voiture qui a quitté la course garde la sienne jusqu'à ce qu'on la dépasse), et l'avancement de chaque voiture sur le tour pour la carte |
 | `videos.full` | La course entière, en un ou plusieurs segments. C'est elle que lit l'appli, avec l'overlay dessiné par-dessus : les vidéos restent sans overlay incrusté |
+| `videos.time_jumps` | Seulement quand le jeu s'est figé pendant la course : la vidéo passe de `from_s` à `to_s` d'une image à la suivante ([les trous du replay](format-course-entiere.md#les-trous-du-replay)) |
 | `videos.highlights` | Ce que « uniquement les moments forts » enchaîne dans la course entière : des passages (`start_s` à `end_s`), dans l'ordre et sans chevauchement (`race_view.highlights`). Un contact y commence au début du moment filmé, avant le choc |
 | `videos.summary` | Les clips bruts de la course, dans l'ordre, chacun avec le temps de session de sa première image (`video_start_s`) et la partie à montrer (`start_s` à `end_s`). L'appli ne les lit que pour une course sans vidéo entière |
 | `laps[].pressing`, `pressed` | Vocabulaire de la course : je mets la pression (voiture devant à moins de 1 s), je suis sous pression (derrière), pendant au moins la moitié du tour ; la part exacte dans `pressing_share`, `pressed_share`. Lu dans `events.json` (`laps`) ; `null` et `false` sans ce fichier |
@@ -129,7 +130,7 @@ bilan (`videos`, `video`) se lisent par `/media/<fichier>` à partir de `debut_v
 ## Vue « Mes moments » (`iretro.moments-view`)
 
 Calculée par `iretro/moments_view.py` : mes plus belles actions de toutes les courses, la course la plus
-récente d'abord, chacune dans l'ordre du temps. Schéma : [moments-view.schema.json](schemas/moments-view.schema.json), version **1.2** (1.1 : `season_week`, comme dans [index.json](format-course.md#indexjson) ; 1.2 : `image`, une image du moment, seulement sur la page web). Rien n'y est
+récente d'abord, chacune dans l'ordre du temps. Schéma : [moments-view.schema.json](schemas/moments-view.schema.json), version **1.3** (1.1 : `season_week`, comme dans [index.json](format-course.md#indexjson) ; 1.2 : `image`, une image du moment, seulement sur la page web ; 1.3 : `video.peak_s`). Rien n'y est
 détecté : elle choisit parmi les événements d'`events.json` ([format-events.md](format-events.md)).
 
 | `type` | Gardé |
