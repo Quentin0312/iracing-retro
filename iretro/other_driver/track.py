@@ -21,11 +21,13 @@ from .filters import odd, polynomial
 STEP_M = 1.0
 SMOOTH_M = 3.0              # à peine : les sauts de courbure doivent rester
 SLOPE_M, CREST_M, CAMBER_M, SPREAD_M = 25, 15, 21, 51
+LOAD_M = 5                  # une bosse charge ou allège la voiture sur quelques mètres
 ROAD_M = 151                # assez large pour ne plus voir que le tracé : virage ou ligne droite
 LINE_M = 60.0               # un tour entier commence et finit à moins de 60 m de la ligne
 MIN_SPEED = 8.0             # m/s : plus lent, le tour n'est pas à garder
 MIN_SHARE_ON_TRACK = 0.97
 MIN_SPREAD_M = 0.5
+G = 9.80665
 MIN_LAPS = 4                # en deçà, mes positions ne donnent pas la direction de la perpendiculaire
 
 
@@ -46,6 +48,11 @@ class Track:
         if values.ndim == 1:
             return np.interp(u, self.s, values, period=self.length_m)
         return np.stack([np.interp(u, self.s, c, period=self.length_m) for c in values.T], axis=1)
+
+    def direction(self, x: np.ndarray) -> np.ndarray:
+        """Où va la piste, en radians depuis l'est."""
+        normal = self.at(x, "normal")
+        return np.unwrap(np.arctan2(-normal[:, 0], normal[:, 1]))
 
     def between(self, x: np.ndarray, name: str) -> np.ndarray:
         """La moyenne d'une valeur sur le chemin de chaque image à la suivante."""
@@ -93,13 +100,29 @@ def _laps_on_grid(recordings: list[Recording], s: np.ndarray, origin) -> tuple[n
     return np.array(points), np.array(heights)
 
 
-def learn(recordings: list[Recording]) -> Track:
-    """Le repère du circuit de mes enregistrements."""
+def _load(recordings: list[Recording], length_m: float, n: int) -> np.ndarray:
+    """Ce que le relief ajoute au poids de la voiture, en part du poids par (m/s)² : bosses, creux, cuvettes."""
+    added, square = np.zeros(n), np.zeros(n)
+    for r in recordings:
+        if r.vert_accel is None:
+            continue
+        weight = np.convolve(np.pad(r.vert_accel, 4, mode="edge"), np.ones(9) / 9, "valid") / G - 1
+        i = np.flatnonzero((r.seen.surface == ON_TRACK) & (r.speed > 2 * MIN_SPEED))
+        where = (np.mod(r.seen.x[i], length_m) / length_m * n).astype(int) % n
+        added += np.bincount(where, weight[i] * r.speed[i] ** 2, n)
+        square += np.bincount(where, r.speed[i] ** 4, n)
+    around = np.ones(LOAD_M)
+    added, square = (np.convolve(np.pad(v, LOAD_M // 2, mode="wrap"), around, "valid") for v in (added, square))
+    return added / np.maximum(square, 1.0)
+
+
+def learn(recordings: list[Recording], origin: tuple[float, float] | None = None) -> Track:
+    """Le repère du circuit de mes enregistrements. `origin` : la latitude et la longitude de son point (0, 0)."""
     length = recordings[0].seen.length_m
     n = round(length / STEP_M)
     step = length / n
     s = np.arange(n) * step
-    origin = (float(np.median(recordings[0].lat)), float(np.median(recordings[0].lon)))
+    origin = origin or (float(np.median(recordings[0].lat)), float(np.median(recordings[0].lon)))
     points, heights = _laps_on_grid(recordings, s, origin)
 
     def smooth(values, width_m, order=0, derivative=0):
@@ -132,4 +155,4 @@ def learn(recordings: list[Recording]) -> Track:
         "bend_rate": np.gradient(bend, step), "road_bend": smooth(bend, ROAD_M),
         "slope": smooth(height, SLOPE_M, 2, 1), "crest": smooth(height, CREST_M, 2, 2),
         "camber": smooth((aside * above).mean(0), CAMBER_M) / np.maximum(smooth((aside ** 2).mean(0), CAMBER_M), 0.05),
-        "spread": smooth(np.maximum(MIN_SPREAD_M, off), SPREAD_M)})
+        "spread": smooth(np.maximum(MIN_SPREAD_M, off), SPREAD_M), "load": _load(recordings, length, n)})

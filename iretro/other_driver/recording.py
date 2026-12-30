@@ -25,6 +25,7 @@ ON_TRACK, PIT_SURFACES, NOWHERE = 3, (1, 2), -1     # surfaces d'iRacing
 MISSED = 8                              # images manquées d'affilée : au-delà, ce que la voiture a fait ne se devine plus
 PROGRESS_NOISE_M = 0.002
 WHEEL_STEP_DEG, WHEEL_STEP_SHARE = 0.47, 0.024
+WHEEL_DEG, WHEEL_STEP = 44.1637325, 0.0116715946    # le volant des autres, exactement : une valeur sur 8 bits (63 voitures, 30/12/2026)
 
 
 @dataclass
@@ -52,6 +53,10 @@ class Recording:
     long_accel: np.ndarray
     brake: np.ndarray           # 0 à 1
     throttle: np.ndarray
+    # ce que demande en plus un tour filmé (iretro/seen_laps) ; None si l'enregistrement ne l'a pas
+    vert_accel: np.ndarray | None = None    # m/s², pesanteur comprise
+    rpm: np.ndarray | None = None
+    slip: np.ndarray | None = None          # de là où pointe la voiture à là où elle va, en radians, positif à gauche
 
     def as_seen(self, draw: int = 0) -> Seen:
         """Ce qu'un replay aurait montré de moi. `draw` : numéro du tirage du bruit."""
@@ -60,6 +65,11 @@ class Recording:
         step = WHEEL_STEP_DEG + WHEEL_STEP_SHARE * np.abs(wheel)
         noise = np.random.default_rng(draw).normal(0, PROGRESS_NOISE_M, n)
         return Seen(s.t, s.x + noise, np.round(wheel / step) * step, s.gear, s.surface, s.pit, s.lap, s.length_m)
+
+
+def wheel_of_others(steering_deg: np.ndarray) -> np.ndarray:
+    """L'angle de mon volant, tel qu'un replay le donnerait si j'étais un autre pilote : 44,16° x tan(0,01167 x k)."""
+    return WHEEL_DEG * np.tan(WHEEL_STEP * np.round(np.arctan(np.asarray(steering_deg, float) / WHEEL_DEG) / WHEEL_STEP))
 
 
 class _Clock:
@@ -114,15 +124,19 @@ def seen(frame, t, lap_pct, steering_deg, gear, track_surface, lap, length_m: fl
 
 
 MINE = ("SessionTime", "SessionTick", "LapDistPct", "Lap", "Speed", "Throttle", "Brake", "SteeringWheelAngle", "Gear",
-        "LatAccel", "LongAccel", "Lat", "Lon", "Alt", "PlayerTrackSurface", "OnPitRoad")
+        "LatAccel", "LongAccel", "Lat", "Lon", "Alt", "PlayerTrackSurface", "OnPitRoad", "VertAccel", "RPM", "VelocityX", "VelocityY")
 
 
-def from_ibt(path: str | Path) -> Recording:
+def from_ibt(path: str | Path, session: int | None = None) -> Recording:
     """Un de mes enregistrements d'iRacing. Lu dans le .ibt lui-même : `telemetrie.json.gz` arrondit l'avancement à 4 cm,
-    vingt fois plus que ce qu'un replay en montre."""
+    vingt fois plus que ce qu'un replay en montre. `session` : la séance à garder s'il en tient plusieurs, dont le temps repart
+    chacune de zéro ; sans elle, la plus longue."""
     with Ibt(path) as f:
-        raw = {name: np.array(values, float) for name, values in f.voies([n for n in MINE if f.a(n)]).items()}
+        raw = {name: np.array(values, float) for name, values in f.voies([n for n in (*MINE, "SessionNum") if f.a(n)]).items()}
         length_m = longueur_m(f.session)
+    if len(number := raw.pop("SessionNum", np.empty(0))):
+        each, count = np.unique(number, return_counts=True)
+        raw = {name: values[number == (each[count.argmax()] if session is None else session)] for name, values in raw.items()}
     if not length_m or not len(raw["SessionTime"]):
         raise ValueError(f"{Path(path).name} : circuit ou données absents")
     frame = np.round(raw["SessionTick"] if "SessionTick" in raw else raw["SessionTime"] * RATE).astype(int)
@@ -130,5 +144,8 @@ def from_ibt(path: str | Path) -> Recording:
     x = clock.progress(raw["LapDistPct"], length_m)
     mine = Seen(clock.t, x, np.degrees(clock.between(raw["SteeringWheelAngle"])), clock.held(raw["Gear"]),
                 clock.surface(raw["PlayerTrackSurface"]), clock.held(raw["OnPitRoad"]) > 0, clock.lap(raw["Lap"], x, length_m), length_m)
+    ahead, left = (clock.between(raw[n]) if n in raw else None for n in ("VelocityX", "VelocityY"))
     return Recording(mine, *(clock.between(raw[n]) for n in
-                             ("Lat", "Lon", "Alt", "Speed", "LatAccel", "LongAccel", "Brake", "Throttle")))
+                             ("Lat", "Lon", "Alt", "Speed", "LatAccel", "LongAccel", "Brake", "Throttle")),
+                     *(clock.between(raw[n]) if n in raw else None for n in ("VertAccel", "RPM")),
+                     None if ahead is None or left is None else np.arctan2(left, ahead))

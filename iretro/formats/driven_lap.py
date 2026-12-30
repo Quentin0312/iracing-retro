@@ -3,9 +3,10 @@
 Écrits par `iretro.driven_lap` :
   courses/<course>/driven_lap.json   DRIVEN_LAP    mon meilleur tour : trajectoire, pédales, rapports, techniques
   circuits/<id>/edges.json           TRACK_EDGES   les bords de la piste
-Écrits par la brique qui lit le replay :
+Écrit par `iretro.seen_laps` :
   courses/<course>/seen_laps.json    SEEN_LAPS     d'autres tours au même format, avec ce que le replay donne de n'importe quelle
                                                    voiture : un pilote plus rapide, et le mien, pour vérifier
+Écrit par `iretro.driven_lap.photo` :
   circuits/<id>/photo.json           TRACK_PHOTO   le circuit photographié d'au-dessus : où se pose l'image, rangée à côté
 """
 from __future__ import annotations

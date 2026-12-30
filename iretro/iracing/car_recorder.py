@@ -54,13 +54,13 @@ class CarRecorder:
         if self._thread.is_alive():
             self._thread.join(STOP_S)
 
-    def save(self, folder: Path, say=print) -> None:
-        """Écrit le relevé et dit au journal ce qu'il vaut."""
+    def save(self, folder: Path, say=print, filmed: str = "Course entière") -> None:
+        """Écrit le relevé et dit au journal ce qu'il vaut. `filmed` : ce qui vient d'être filmé."""
         try:
             said = self._save(folder)
         except Exception as e:  # noqa: BLE001
             said = f"voitures non relevées ({e}), la vidéo n'en dépend pas."
-        say(f"Course entière : {said}")
+        say(f"{filmed} : {said}")
 
     def _save(self, folder: Path) -> str:
         if self._thread.is_alive():

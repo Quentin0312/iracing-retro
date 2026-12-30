@@ -2,7 +2,7 @@
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "https://github.com/Quentin0312/iracing-retro/docs/schemas/driven-lap.schema.json",
  "title": "Des tours vus de près : trajectoire, pédales, rapports, techniques (driven_lap.json, seen_laps.json)",
- "description": "driven_lap.json est écrit par iretro.driven_lap (mon meilleur tour), seen_laps.json par la brique qui lit le replay. Voir docs/format-tour.md.",
+ "description": "driven_lap.json est écrit par iretro.driven_lap (mon meilleur tour), seen_laps.json par iretro.seen_laps (un tour lu dans le replay). Voir docs/format-tour.md.",
  "type": "object",
  "required": [
   "format",

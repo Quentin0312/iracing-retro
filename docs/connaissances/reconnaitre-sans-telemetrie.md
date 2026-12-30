@@ -185,6 +185,19 @@ Précautions, à l'œil comme avec un programme :
 - **Autre voiture**, pendant la mise au point : sur une monoplace école sans appui (Ray FF1600) à Oulton Park, même précision pour la fin du frein (1,4 m) et la reprise (1,3 m). Le début du trail braking y est flou dans un virage où la force latérale monte par paliers.
 - **Sur un vrai adversaire**, dont une vidéo montre les feux stop : 64 freinages sur 66 retrouvés, un en trop, début à 0,01 s près et fin à 0,05 s.
 
+## Vu d'en haut, avec une caméra que l'on place
+
+**[mesuré]** Décembre 2026, dans iRacing, dont le replay accepte des caméras posées où l'on veut. Une caméra se tient à 60 m à la verticale de la voiture ; chaque image du sol se pose sur celle du même endroit, filmée pendant un tour dont chaque place est connue. La trajectoire en sort, la vitesse et les accélérations en découlent, et les pédales se lisent dans ces accélérations, apprises sur la même voiture. Contrôlé sur des tours dont on connaissait les pédales, avec deux voitures et sur deux circuits : place à 3 mm une fois sur deux et à 3 cm dans 99 % des cas, tous les freinages et tous les rapports retrouvés, la même pédale sur 97 à 99 % du tour.
+
+- **Le sol porte une empreinte** : le grain du bitume, les taches et les lignes suffisent à poser une image au centimètre, sans rien savoir du circuit. Mais dans un jeu ce grain est un motif répété (tous les 5 m ici) : une image se pose aussi bien un motif à côté. C'est la suite des images, et non chacune, qui dit la bonne place.
+- **Le haut de la pédale ne se voit pas** : un moteur donne souvent toute sa force bien avant le plancher (70 % de l'accélérateur sur une monoplace de 1 600 cm³, 80 à 85 % sur un coupé de 2,4 litres). Au-dessus, la voiture avance pareil : un accélérateur dosé là se lit à fond.
+- **La glisse se voit** : l'angle de la voiture dans l'image, face à la direction où elle va, donne sa dérive. La voiture penche en virage, et son toit se décale : cela se corrige sur un tour connu.
+- **L'heure d'une vidéo ne vient pas de son son.** Celui d'une autre voiture arrive 0,1 à 0,2 s après son mouvement ; le sien, non. Deux changements de caméra dont le moment est connu datent chaque image.
+- **Il manque parfois une image à une vidéo** : comptées par leur rang, toutes celles qui suivent sont décalées de 0,017 s à 60 images par seconde, soit 0,7 m à 150 km/h. L'heure inscrite avec chaque image, elle, reste juste.
+- **Un replay n'est pas toujours exact** : par endroits, la voiture y dérive de quelques centimètres pendant une demi-seconde, puis revient d'un coup (jusqu'à 20 cm, une fois en six tours). L'image le montre, elle ne peut pas le corriger.
+- **Les feux stop** disent ce que le mouvement ne dit pas : un frein effleuré alors que l'accélérateur est encore enfoncé. Ceux d'une voiture suivie par le réseau s'allument parfois en retard sur son ralentissement, de 0,1 s au pire.
+- **Vérifier sur sa propre voiture ne suffit pas** : le son et les feux des autres n'arrivent pas à la même heure. Il faut des contrôles qui se passent de la vérité : la place lue dans l'image contre l'avancement que donne le jeu, l'adhérence demandée, le temps au tour.
+
 ## Autres signes d'une technique
 
 - Le volant d'un autre pilote est souvent transmis avec peu de finesse, en ligne comme à la télévision : les petites corrections disparaissent, le contre-braquage franc reste. Mesurer le pas et la cadence avant de compter des corrections.
