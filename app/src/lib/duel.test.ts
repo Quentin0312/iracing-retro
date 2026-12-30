@@ -153,6 +153,9 @@ describe('mon passage', () => {
     const video = duelVideo(race, corner, [{ src: '/media/a.mp4', ...range }]);
     expect(video?.segments).toHaveLength(1);
     expect(video?.thumbnail.at).toBeCloseTo(duelPassage(race, corner)?.apex ?? 0);
+    // Le jeu s'est figé 2 s avant ce tour : la vidéo ne les a pas.
+    const frozen = duelVideo(race, corner, [{ src: '/media/a.mp4', ...range, jumps: [{ from: 1, to: 3 }] }]);
+    expect(frozen?.thumbnail.at).toBeCloseTo((duelPassage(race, corner)?.apex ?? 0) - 2);
     expect(duelVideo(race, corner, [{ src: null, ...range }])).toBeNull();
     // Un extrait qui s'arrête avant le point le plus lent ne montre pas le virage.
     expect(duelVideo(race, corner, [{ src: '/media/a.mp4', from: 0, to: (duelPassage(race, corner)?.apex ?? 0) - 1, videoStart: 0 }])).toBeNull();

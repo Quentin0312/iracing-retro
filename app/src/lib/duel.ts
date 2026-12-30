@@ -1,7 +1,7 @@
 // Moi face à un pilote plus rapide de ma course, virage par virage : où poser chaque chose sur la ligne d'un
 // virage, et quel passage de la vidéo le montre. Fonctions pures, testées sans navigateur.
 import type { RaceViewDoc } from '@/formats/generated';
-import { clipSegments, type TimeRange, type VideoSegment } from './player/playlist';
+import { clipSegments, videoSeconds, type TimeRange, type VideoSegment } from './player/playlist';
 import { carProgressAt } from './race';
 
 export type RaceReference = NonNullable<RaceViewDoc['reference']>;
@@ -178,7 +178,7 @@ export function duelVideo(race: RaceViewDoc, corner: DuelSpan, segments: readonl
   // Sans le point le plus lent, l'extrait ne montrerait pas le virage.
   const still = shown.find((s) => passage && passage.apex >= s.from && passage.apex <= s.to);
   if (!passage || !still?.src) return null;
-  return { segments: shown, thumbnail: { src: still.src, at: passage.apex - still.videoStart } };
+  return { segments: shown, thumbnail: { src: still.src, at: videoSeconds(still, still.videoStart, passage.apex) } };
 }
 
 /** Au centième, arrondi comme l'écrit `formatGap` : 0.145 donne 0,15 et −0.125 donne −0,13 (0.145 × 100 vaut 14,499…). */
