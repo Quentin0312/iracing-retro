@@ -42,7 +42,6 @@
 .marker[data-marker='dot'] { width: 8px; height: 8px; border-radius: 50%; }
 .marker[data-marker='bar'] { width: 18px; height: 9px; border-radius: 3px; background: var(--color-battle); }
 .marker[data-marker='line'] { width: 3px; height: 12px; }
-.marker[data-marker='hollow-square'] { width: 10px; height: 10px; border: 2px solid var(--tone); background: none; }
 .marker[data-marker='dashed-line'] {
   width: 2px;
   height: 12px;
@@ -63,29 +62,19 @@
   font-weight: 600;
 }
 
-.band {
-  --tone: var(--color-text);
-  flex: none;
+.signs {
+  display: inline-flex;
+  color: var(--color-text);
 }
 
-.band[data-tone='muted'] { --tone: var(--color-text-muted); }
-.band[data-tone='winner'] { --tone: var(--color-series-amber); }
-
-.bandLine {
-  stroke: var(--tone);
-  stroke-width: 2;
-}
-
-.bandAbove,
-.bandBelow {
-  stroke: var(--tone);
-  stroke-width: 5;
+.signs svg {
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 2.2;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.bandAbove { stroke-opacity: 0.45; }
-
-.bandBelow {
-  stroke-opacity: 0.8;
-  stroke-dasharray: 0.1 6;
+.signs svg[data-hollow] {
+  fill: none;
 }

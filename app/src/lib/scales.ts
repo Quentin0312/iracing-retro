@@ -20,10 +20,13 @@ export interface Axis {
 
 const DAY = 24 * 3600 * 1000;
 
-/** Axe numérique aux graduations rondes (0,5 s, 1 s, 100 points…) qui englobe toutes les valeurs. */
+/**
+ * Axe numérique aux graduations rondes (0,5 s, 1 s, 100 points…) qui englobe toutes les valeurs. L'écriture
+ * reçoit aussi le pas : des graduations entières s'écrivent sans décimale inutile.
+ */
 export function linearAxis(
   values: readonly number[],
-  format: (value: number) => string,
+  format: (value: number, step: number) => string,
   options: { tickCount?: number; includeZero?: boolean; integer?: boolean } = {},
 ): Axis {
   const { tickCount = 4, includeZero = false, integer = false } = options;
@@ -50,7 +53,7 @@ export function linearAxis(
     for (let i = 0; d0 + i * step <= d1 + step * 1e-6; i++) {
       // Arrondi pour effacer les erreurs de virgule flottante (0.30000000000000004).
       const value = Number((d0 + i * step).toPrecision(12));
-      ticks.push({ value, label: format(value) });
+      ticks.push({ value, label: format(value, step) });
     }
     // Deux graduations ne portent jamais le même libellé : si l'écriture n'a pas assez de décimales
     // pour ce pas (« 1:32.5 » deux fois), on passe au pas rond suivant.

@@ -94,6 +94,10 @@ export interface RaceViewDoc {
        */
       close_car: 'ahead' | 'behind';
     }[];
+    /**
+     * le tour en un mot : une place s'est jouée (attack : dépassement ou attaque probable ; defense : place perdue ou défense probable), sinon la pression seule (pressing : mise, pressed : subie) ; null à l'air libre
+     */
+    stance: 'attack' | 'defense' | 'pressing' | 'pressed' | null;
     [k: string]: unknown | undefined;
   }[];
   /**
@@ -306,14 +310,24 @@ export interface RaceViewDoc {
     laps: {
       n: number;
       time_s: number | null;
+      position: number | null;
+      /**
+       * places gagnées (positif) ou perdues (négatif) sur le tour ; tour 1 : par rapport à la grille
+       */
+      places: number | null;
       /**
        * tour propre (course_data.is_clean_lap)
        */
       clean: boolean;
+      pit: boolean;
       pressing_share: number | null;
       pressed_share: number | null;
       pressing: boolean;
       pressed: boolean;
+      /**
+       * le tour en un mot : une place s'est jouée (attack : dépassement ou attaque probable ; defense : place perdue ou défense probable), sinon la pression seule (pressing : mise, pressed : subie) ; null à l'air libre
+       */
+      stance: 'attack' | 'defense' | 'pressing' | 'pressed' | null;
     }[];
   };
   reference: null | {

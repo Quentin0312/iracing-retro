@@ -224,7 +224,7 @@ l'exemple à suivre, et le catalogue (`#/catalogue`) montre chaque composant.
 | Cadre, barre de navigation en haut, en-tête de page, groupe de cartes (qui se plie : `fold`), grille (`wideFirst` : plus de place à la carte du circuit sur un écran étroit) | `AppShell`, `PageHeader`, `Section`, `Grid`, `Stack` (`fill` : mêmes hauteurs que la carte d'à côté), `Inline` |
 | Bloc avec titre | `Card` (titre obligatoire, `info` pour l'icône i, `level={3}` dans une `Section`) |
 | Chiffre clé, écart de temps | `Stat`, `GapText`, `PositionChange` |
-| Graphique | `Chart`, le seul composant graphique en courbe (légende des signes posés sur les courbes : `signs`, sur la ligne de celle des tracés) ; `PositionChart` pour une place en course (P1 en haut), `PlaceGapChart` pour deux places par course |
+| Graphique | `Chart`, le seul composant graphique en courbe ; ce qui s'écrit près d'un point (écart, épée ou bouclier, quelques mots) : son `label`, posé sans rien recouvrir (`src/lib/pointLabels.ts`) ; espace coloré entre deux courbes : `between` ; légende des signes : `signs`, sur la ligne de celle des tracés ; `PositionChart` pour une place en course (P1 en haut), `PlaceGapChart` pour deux places par course |
 | Lecteur vidéo, le même partout : `VideoPlayer` (image, barre de lecture, commandes, bouton « Moments forts » qui n'éclaire que les passages lus, menu d'affichage), dans une fenêtre avec `VideoDialog`. Ce qui se pose sur l'image est un calque donné par la page (`layers` : `corner`, `side` ou `bottom`), avec sa case dans le menu et son choix retenu ; il suit la vidéo par `usePlayer` et `usePlayerTime`, jamais par un état de la page | `src/components/player/` ; exemples de calques : `src/pages/race/RacePlayer.tsx` (`RaceTower`, `TrackMap`, `MomentsLayer`), `WeekPage.tsx` (carte, passages) |
 | De la vue d'une course à ce que montre son lecteur (vidéo, tours, moments forts, mes moments, ma place) | `src/lib/racePlayer.ts` ; mise en place du calque Mes moments : `src/lib/player/momentsBand.ts` |
 | Forme d'un moment, carte du circuit (dans une carte, ou `overlay` sur la vidéo ; un virage sans `value` n'y est qu'un numéro), légende (seulement ce que la carte montre) | `MomentShape`, `TrackMap`, `Legend` |
@@ -276,7 +276,8 @@ Règles, vérifiées par la CI quand c'est possible :
   l'air libre, pression, moment…) est jugée par une seule fonction Python et servie finale par le
   serveur ; l'appli l'affiche sans la recalculer ni la compléter. Tour propre :
   `course_data.is_clean_lap` (champ `clean` de la vue d'une course) ; tour à l'air libre :
-  `events/laps.py` (`clear_air`). Les deux restent séparés (décision du 20/12).
+  `events/laps.py` (`clear_air`). Les deux restent séparés (décision du 20/12). J'attaque ou je défends,
+  un tour en un mot : `race_view.stance` (champ `stance`, aussi pour le vainqueur).
 - **Types** : TypeScript strict, pas de `any`. Les données d'un fichier `iRacingRetro/` sont typées
   par `src/formats/generated/` ; ne jamais réécrire ces types à la main. Après un changement de
   schéma dans `docs/schemas/` : `npm run gen:types` et committer (la CI échoue sinon).

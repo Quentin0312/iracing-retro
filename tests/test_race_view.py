@@ -143,6 +143,42 @@ def test_contexte_de_chaque_tour(view):
     assert laps[2]["contested"][0]["close_car"] == "ahead"
     # tour 4 : l'incident évité explique le temps perdu au V2, ce n'est pas une défense
     assert laps[4]["contested"] == []
+    # en un mot : l'attaque du V1 avant la pression ; ni la place gagnée en évitant un incident (tour 4)
+    # ni celles perdues pendant le mien (tour 5) ne sont une attaque ou une défense
+    assert [laps[n]["stance"] for n in sorted(laps)] == ["pressing", "attack", "pressing", None, None, None]
+
+
+@pytest.mark.parametrize("fought, places, pressing, pressed, expected", [
+    ([], 0, False, False, None),
+    ([], 0, True, True, "pressing"),                       # celle que je mets avant celle que je subis
+    ([], -1, False, True, "pressed"),
+    (["defense"], 0, True, False, "defense"),              # une place s'est jouée : avant la pression
+    (["attack", "defense"], -1, True, False, "defense"),   # les deux : la place perdue décide
+    (["attack", "defense"], 0, False, False, "attack"),    # aucune place : le plus parlant d'abord
+    (["attack"], -2, False, False, "attack"),              # places perdues autrement (mon erreur)
+    (["defense"], None, False, False, "defense"),          # place inconnue
+])
+def test_un_tour_en_un_mot(fought, places, pressing, pressed, expected):
+    assert race_view.stance({"places": places, "pressing": pressing, "pressed": pressed}, fought) == expected
+
+
+def test_un_depassement_passe_avant_une_attaque_ou_une_defense_probable():
+    def contexte(*found):
+        laps = [{"n": 2, "places": 0}]
+        race_view.events_context(laps, {"events": [{"lap": 2, **e} for e in found]}, {"V1", "V2"})
+        return laps[0]["stance"]
+
+    passed, lost = {"kind": "overtake", "counted": True, "peak_s": 95}, {"kind": "overtaken", "counted": True, "peak_s": 100}
+    attack, defense = {"kind": "attack", "corner": "V1", "cost_s": 0.2}, {"kind": "defense", "corner": "V2", "cost_s": 0.3}
+    assert contexte(attack, defense) == "defense"                 # la plus coûteuse
+    assert contexte(attack, defense, passed) == "attack"          # un fait avant une probabilité
+    # le dernier, à son instant fort : un dépassement subi est rangé plus tôt, son approche en fait partie
+    assert contexte(lost, passed) == "defense" and contexte(lost, {**passed, "peak_s": 105}) == "attack"
+    assert contexte({**passed, "counted": False}) is None         # voiture en perdition : rien d'attaqué
+    assert contexte({"kind": "overtake"}) == "attack"             # events.json plus ancien, sans `counted`
+    # une place reprise à la sortie des stands n'a pas d'autre événement
+    assert contexte({"kind": "pit_exit", "details": {"exchange": "lost"}}) == "defense"
+    assert contexte({"kind": "pit_exit", "details": {"exchange": None}}) is None
 
 
 def test_virages_face_aux_pilotes_de_mon_niveau(view, root):
@@ -157,9 +193,26 @@ def test_virages_face_aux_pilotes_de_mon_niveau(view, root):
 def test_vainqueur_et_meilleurs_tours(view):
     w = view["winner"]
     assert w["name"] == "Luka Novak" and len(w["laps"]) >= 6 and w["mean_lap_s"] < view["field"]["my_mean_lap_s"]
+    # la bataille pour la tête : P2 au premier tour, la tête reprise au tour 4 et gardée
+    assert [(lap["position"], lap["places"]) for lap in w["laps"]] == [(2, -1), (1, 1), (2, -1), (1, 1), (1, 0), (1, 0), (1, 0)]
+    assert [lap["stance"] for lap in w["laps"]] == ["defense", "pressed", "defense", "attack", None, None, None]
     assert view["field"]["my_best_rank"] == 6 and view["field"]["cars"] == 12
     assert view["field"]["my_theoretical_lap_s"] == pytest.approx(31.343 + 39.972 + 33.356)   # mes meilleurs secteurs
     assert view["field"]["won"] is False
+
+
+@pytest.mark.parametrize("stopped", ["vainqueur", "rival"])
+def test_une_place_perdue_au_stand_n_a_pas_ete_defendue(tmp_path, root, stopped):
+    d = tmp_path / "courses" / RACE
+    shutil.copytree(root / "courses" / RACE, d)
+    course = COURSE.load(d)
+    first = race_view.class_ranking(course)[0]
+    leader = next(v for v in course["voitures"] if any(lap["n"] == 3 and lap["position"] == 1 for lap in v["tours"]))
+    (first if stopped == "vainqueur" else leader)["tours"][2]["stand"] = True
+    COURSE.write(d, course)
+    laps = race_view.build(d, tmp_path)["winner"]["laps"]
+    assert [lap["n"] for lap in laps if lap["pit"]] == ([3] if stopped == "vainqueur" else [])
+    assert laps[2]["places"] == -1 and laps[2]["stance"] == "pressing"   # une voiture devant à moins de 1 s, 75 % du tour
 
 
 def test_tour_theorique_tu_si_tous_mes_meilleurs_secteurs_sont_du_meme_tour():

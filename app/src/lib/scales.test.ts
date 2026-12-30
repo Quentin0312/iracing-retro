@@ -28,6 +28,11 @@ describe('linearAxis', () => {
     expect(new Set(labels).size).toBe(labels.length);
     expect(labels).toEqual(['92.4', '92.5', '92.6']);
   });
+  it('donne le pas à l’écriture : pas de décimale sur des graduations entières', () => {
+    const byStep = (value: number, step: number) => value.toFixed(step < 1 ? 1 : 0);
+    expect(linearAxis([108.3, 113.6], byStep).ticks.map((t) => t.label)).toEqual(['108', '110', '112', '114']);
+    expect(linearAxis([104.6, 106.4], byStep).ticks.map((t) => t.label)).toEqual(['104.5', '105.0', '105.5', '106.0', '106.5']);
+  });
   it('ne garde que des entiers quand on le demande', () => {
     const axis = linearAxis([1, 2, 3], text, { integer: true, tickCount: 8 });
     expect(axis.ticks.every((t) => Number.isInteger(t.value))).toBe(true);

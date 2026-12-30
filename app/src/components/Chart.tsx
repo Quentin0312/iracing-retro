@@ -5,15 +5,18 @@
 //   - chaque point est dessiné (on voit combien de données il y a), valeur au survol et au clavier ;
 //   - axe jamais inversé : le plus petit est en bas, aucune option ne le retourne ;
 //   - un seul axe vertical (jamais deux échelles sur le même graphique).
-import { useId, useMemo, useState, type KeyboardEvent, type PointerEvent, type ReactElement, type ReactNode } from 'react';
-import type { MarkTone, SeriesTone } from '@/design/tones';
+import { Fragment, useId, useMemo, useState, type KeyboardEvent, type PointerEvent, type ReactElement, type ReactNode } from 'react';
+import type { SeriesTone, Tone } from '@/design/tones';
 import { SERIES_TONES } from '@/design/tones';
 import { formatDate } from '@/lib/format';
+import { gapArea } from '@/lib/gapArea';
 import { filterByPeriod, type Period } from '@/lib/period';
+import { placePointLabels, type Segment } from '@/lib/pointLabels';
 import { linearAxis, nearest, position, timeAxis, type Axis } from '@/lib/scales';
 import { useElementWidth } from '@/lib/useElementWidth';
 import { iconShape, type IconName } from './Icon';
 import { InfoTip } from './InfoTip';
+import { labelSizes, lineWidth, PointLabel } from './PointLabel';
 import styles from './Chart.module.css';
 
 export interface ChartPoint {
@@ -22,26 +25,33 @@ export interface ChartPoint {
   y: number;
   /**
    * Hors échelle (un tour avec arrêt au stand) : le point ne compte pas dans l'axe, il est posé au-dessus, passé
-   * la coupure de l'axe, avec sa valeur écrite. La page juge ce qui est hors échelle (`splitSlowLaps`).
+   * la coupure de l'axe. La page juge ce qui est hors échelle, et dit dans le `label` du point ce qu'il vaut.
    */
   offScale?: boolean;
-  /** Rouge : ce point ne vaut pas les autres (un tour pas propre). La légende de la page dit ce que c'est. */
-  tone?: 'loss';
+  /** Rouge : ce point ne vaut pas les autres (un tour pas propre). Jaune, en losange : une erreur. La légende de la page dit ce que c'est. */
+  tone?: 'loss' | 'incident';
   /** Ce que ce point a de particulier, dans l'infobulle (« arrêt au stand »). */
   note?: string;
+  label?: ChartLabel;
+  /** Phrases de l'infobulle, une par ligne sous la valeur du point (« Je dépasse Rossi, P5 à P4 »). */
+  details?: readonly string[];
 }
 
-/**
- * Contexte d'un point, dessiné comme une bande le long de la courbe, de la couleur de la série :
- * pleine au-dessus, perlée au-dessous (vocabulaire de la course : au-dessus = je mets la pression,
- * au-dessous = je suis sous pression). La légende de la page dit ce que veut dire chaque bande.
- */
-export interface ChartBand {
-  x: number;
-  above?: boolean;
-  below?: boolean;
-  /** Ce que dit la bande, repris dans l'infobulle (« je mets la pression 100 % du tour »). */
-  description?: string;
+/** Ce qui s'écrit à côté d'un point : un chiffre et un signe sur une ligne, quelques mots sur une autre. */
+export interface ChartLabel {
+  /** Un écart, court (« +3,6 »), et son écriture complète pour l'infobulle (« +3,62 s »). */
+  value?: string;
+  fullValue?: string;
+  tone?: Tone;
+  sign?: ChartSign;
+  /** Premiers à disparaître quand la place manque : l'infobulle les reprend dans `details`. */
+  text?: string;
+}
+
+/** Un signe à côté d'un point, de la couleur de sa série : l'épée (attaque) ou le bouclier (défense) ; creux, moins fort (la pression seule). */
+export interface ChartSign {
+  shape: 'attack' | 'defense';
+  hollow?: boolean;
 }
 
 export interface ChartSeries {
@@ -54,27 +64,8 @@ export interface ChartSeries {
    */
   tone?: SeriesTone;
   points: readonly ChartPoint[];
-  bands?: readonly ChartBand[];
   /** Avec `showValues` : la valeur écrite sur un point se clique (voir la vidéo du tour). `null` : ce point-là, non. */
   action?: (point: ChartPoint) => { label: string; onClick: () => void } | null;
-}
-
-/**
- * Repère posé sur un point (`on`, il remplace le point), au-dessus ou au-dessous : un dépassement
- * (triangle), une erreur (losange), une attaque ou défense probable (carré creux). Mêmes formes et
- * couleurs que la frise « Mes moments ».
- */
-export interface ChartMark {
-  x: number;
-  y: number;
-  shape: 'up' | 'down' | 'diamond' | 'square';
-  tone: MarkTone;
-  place?: 'on' | 'above' | 'below';
-  /** Quelques mots écrits à côté du repère (« V1 »), et un chiffre dessous, de la couleur du repère. */
-  label?: string;
-  detail?: string;
-  /** Phrase complète, dans l'infobulle et pour les lecteurs d'écran. */
-  description: string;
 }
 
 export type ChartX =
@@ -85,12 +76,14 @@ export type ChartX =
   | { kind: 'number'; label: string; integer?: boolean; hideLabel?: boolean };
 
 export interface ChartY {
-  /** Unité de l'axe (« s », « min:s », « points ») : toujours affichée au-dessus de l'axe. */
+  /** Unité de l'axe (« s », « min:s », « points »), affichée au-dessus de l'axe. */
   unit: string;
+  /** Les graduations se lisent sans leur unité (« 1:52 » sous un titre qui dit « chrono »). */
+  hideUnit?: boolean;
   /** Ce que mesure l'axe, seulement si le titre du graphique ne le dit pas déjà (pas d'intitulé en double). */
   label?: string;
-  /** Écriture d'une graduation, sans l'unité (« 0,5 », « 1:32.0 »). */
-  format: (value: number) => string;
+  /** Écriture d'une graduation, sans l'unité (« 0,5 », « 1:32.0 ») ; `step` : le pas de l'axe, pour ne pas écrire de décimale inutile. */
+  format: (value: number, step?: number) => string;
   /** Écriture complète d'une valeur dans l'infobulle ; par défaut `format` suivi de l'unité. */
   formatValue?: (value: number) => string;
   /** Écriture d'une valeur écrite sur son point (`showValues`) ; par défaut `format`. */
@@ -144,7 +137,11 @@ export interface ChartProps {
   height?: number;
   /** Texte affiché quand aucune donnée ne tombe dans la période. */
   empty?: string;
-  marks?: readonly ChartMark[];
+  /**
+   * Colore l'espace entre deux séries (leurs `id`) : vert là où la première passe sous la seconde (un chrono plus bas
+   * est du temps gagné), rouge là où elle est au-dessus. L'écart écrit va dans le `label` de chaque point.
+   */
+  between?: readonly [string, string];
   /**
    * Écrit la valeur sur chaque point (peu de points, valeurs à lire sans survoler) : au-dessus de la
    * courbe la plus haute, au-dessous de l'autre. Les graduations restent peu nombreuses. Tout est alors
@@ -152,7 +149,7 @@ export interface ChartProps {
    */
   showValues?: boolean;
   xRows?: readonly ChartXRow[];
-  /** Légende des signes posés sur les courbes (bandes, repères), sur la même ligne que celle des tracés. */
+  /** Légende des signes posés à côté des points, sur la même ligne que celle des tracés. */
   signs?: ReactNode;
 }
 
@@ -162,14 +159,10 @@ type Shape = 'circle' | 'diamond' | 'square' | 'triangle';
 const SHAPES: Record<SeriesTone, Shape> = { main: 'circle', blue: 'diamond', amber: 'square', purple: 'triangle', reference: 'circle' };
 
 const MARGIN = { top: 10, right: 14, bottom: 26 };
-const BAND_OFFSET = 9; // écart entre le point et sa bande de contexte, en pixels
-const BAND_CLEARANCE = 5; // entre une bande et l'axe du bas
-const BAND_HALF = 8; // demi-longueur du trait d'une bande, en pixels
-const MARK_STEP = 15; // écart entre deux repères empilés au-dessus ou au-dessous d'un point
-const LABEL_LINE = 14; // hauteur d'une ligne de texte d'un repère
 const VALUE_ROOM = 18; // place gardée au-dessus et au-dessous du tracé pour les valeurs écrites sur les points
 const OFF_SCALE_ROW = 24; // hauteur d'une rangée de points hors échelle, au-dessus du tracé
-const OFF_SCALE_VALUE = 76; // place d'une valeur hors échelle à côté de son point
+const LABEL_ROOM = 5; // entre une étiquette et l'axe du bas
+const RING_RADIUS = 8; // deux points confondus : celui de la série de comparaison entoure l'autre
 const ROW_LINE = 24; // hauteur d'une rangée de valeurs sous les graduations
 const ROW_ARROW = 46; // place des flèches au-dessus des valeurs
 const ROW_ICON = 20;
@@ -188,6 +181,44 @@ function runs(points: readonly ChartPoint[]): ChartPoint[][] {
   return pieces;
 }
 
+interface VisibleSeries extends Pick<ChartSeries, 'id' | 'name' | 'action'> {
+  tone: SeriesTone;
+  points: ChartPoint[];
+}
+
+/** La plus haute à cette abscisse ; à égalité, la première série : deux valeurs ne s'écrivent jamais du même côté. */
+const isHighest = (series: readonly VisibleSeries[], rank: number, p: ChartPoint) =>
+  series.every((other, i) => i === rank || other.points.every((q) => q.x !== p.x || q.y < p.y || (q.y === p.y && i > rank)));
+
+/** Rangée d'un point hors échelle, à partir du tracé ; 0 : à l'échelle. À la même abscisse, le plus grand des deux est au-dessus. */
+const offScaleRow = (series: readonly VisibleSeries[], p: ChartPoint) =>
+  p.offScale ? 1 + series.filter((item) => item.points.some((q) => q.offScale && q.x === p.x && q.y < p.y)).length : 0;
+
+/**
+ * Pose l'étiquette de chaque point : au-dessus de la courbe la plus haute, au-dessous de l'autre, l'espace entre les
+ * deux reste libre. La première série passe avant ; dans une série, les points qui ont des mots, puis les plus grands
+ * écarts : ce sont eux qui restent quand tout ne tient pas.
+ */
+function layoutLabels(series: readonly VisibleSeries[], place: (p: ChartPoint) => { x: number; y: number }, edges: { left: number; right: number }) {
+  const dots = series.flatMap((item) => item.points.map(place));
+  const columns = [...new Set(dots.map((dot) => dot.x))].sort((a, b) => a - b);
+  const apart = Math.min(...columns.slice(1).map((x, i) => x - (columns[i] ?? x)));
+  const stacked = series.some((item) => item.points.some((p) => p.label && lineWidth(p.label) > apart - 4));
+  const requests = series.flatMap((item, rank) =>
+    item.points
+      .flatMap((p) => {
+        if (!p.label) return [];
+        const others = series.flatMap((other) => (other === item ? [] : other.points.filter((q) => q.x === p.x)));
+        const above = others.length > 0 ? isHighest(series, rank, p) : item.tone !== 'reference';
+        const gap = Math.max(0, ...others.map((q) => Math.abs(q.y - p.y)));
+        return [{ ...place(p), id: `${item.id}:${p.x}`, side: above ? ('above' as const) : ('below' as const), sizes: labelSizes(p.label, stacked), label: p.label, series: item.tone, stacked, gap }];
+      })
+      .sort((a, b) => Number(Boolean(b.label.text)) - Number(Boolean(a.label.text)) || b.gap - a.gap),
+  );
+  const lines = series.flatMap((item) => item.points.slice(1).map((p, i): Segment => [place(item.points[i] ?? p), place(p)]));
+  return placePointLabels(requests, { lines, dots, ...edges });
+}
+
 /** Une flèche vers le haut, centrée : plus la force est grande, plus elle est longue et épaisse. */
 function strengthArrow(strength: number): string {
   const half = 9 + 16.8 * strength;
@@ -197,23 +228,10 @@ function strengthArrow(strength: number): string {
   return `M0 ${-half}L${head} ${neck}H${stem}V${half}H${-stem}V${neck}H${-head}Z`;
 }
 
-function MarkShape({ mark, cx, cy }: { mark: ChartMark; cx: number; cy: number }) {
-  const r = 6;
-  switch (mark.shape) {
-    case 'up':
-      return <path className={styles.mark} data-tone={mark.tone} d={`M${cx} ${cy - r}L${cx + r} ${cy + r * 0.8}L${cx - r} ${cy + r * 0.8}Z`} />;
-    case 'down':
-      return <path className={styles.mark} data-tone={mark.tone} d={`M${cx - r} ${cy - r * 0.8}L${cx + r} ${cy - r * 0.8}L${cx} ${cy + r}Z`} />;
-    case 'diamond':
-      return <path className={styles.mark} data-tone={mark.tone} d={`M${cx} ${cy - r - 1}L${cx + r + 1} ${cy}L${cx} ${cy + r + 1}L${cx - r - 1} ${cy}Z`} />;
-    case 'square':
-      return <rect className={styles.markHollow} data-tone={mark.tone} x={cx - r + 1} y={cy - r + 1} width={2 * r - 2} height={2 * r - 2} />;
-  }
-}
 const POINT_RADIUS = 4;
+const INCIDENT_RADIUS = 5.6;
+const TONED_POINT = { loss: 'pointLoss', incident: 'pointIncident' } as const;
 const POINT_ROOM = 2 * POINT_RADIUS + 3; // en dessous, deux points se cachent l'un l'autre
-/** La série de comparaison écarte un peu plus ses bandes : deux courbes proches ne les confondent pas. */
-const bandOffset = (tone: SeriesTone) => (tone === 'reference' ? BAND_OFFSET + 5 : BAND_OFFSET);
 const Y_TICK_CHAR_WIDTH = 7.4; // chasse fixe en --font-size-sm
 
 function Marker({ shape, cx, cy, r, className }: { shape: Shape; cx: number; cy: number; r: number; className?: string | undefined }) {
@@ -253,7 +271,7 @@ export function Chart({
   pointMeaning,
   height = 200,
   empty = 'Pas de données sur cette période.',
-  marks = [],
+  between,
   showValues = false,
   xRows = [],
   signs,
@@ -265,11 +283,11 @@ export function Chart({
   // Séries prêtes à tracer : couleur fixée, points de la période, triés par abscisse.
   const visible = useMemo(
     () =>
-      series.map((item, index) => {
+      series.map((item, index): VisibleSeries => {
         const tone = item.tone ?? SERIES_TONES[index % SERIES_TONES.length] ?? 'main';
         const inPeriod = x.kind === 'time' ? filterByPeriod(item.points, (p) => p.x, x.period, x.end) : [...item.points];
         const points = inPeriod.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)).sort((a, b) => a.x - b.x);
-        return { id: item.id, name: item.name, tone, points, bands: item.bands ?? [], action: item.action };
+        return { id: item.id, name: item.name, tone, points, ...(item.action ? { action: item.action } : {}) };
       }),
     [series, x],
   );
@@ -295,42 +313,8 @@ export function Chart({
     [visible, references, y],
   );
 
-  // Points hors échelle : une rangée par série au-dessus du tracé, pour que deux séries ne se cachent pas.
-  const offScaleRows = visible.filter((item) => item.points.some((p) => p.offScale)).map((item) => item.id);
-  const offScaleRowOf = (mark: ChartMark) =>
-    visible.find((item) => item.points.some((p) => p.offScale && p.x === mark.x && p.y === mark.y))?.id;
-  // Hauteur des repères au-dessus de leur point : leur pile, puis les lignes de leur texte.
-  const markRoom = (mark: ChartMark) => {
-    const here = marks.filter((o) => o.x === mark.x && o.y === mark.y);
-    const lines = Math.max(0, ...here.map((o) => Number(Boolean(o.label)) + Number(Boolean(o.detail))));
-    return BAND_OFFSET + 8 + here.filter((o) => o.place === 'above').length * MARK_STEP + (lines > 0 ? 11 + lines * LABEL_LINE : 0);
-  };
-  const offScaleTop = MARGIN.top + Math.max(0, ...marks.filter((m) => offScaleRowOf(m) !== undefined).map(markRoom));
-  const top =
-    offScaleTop +
-    offScaleRows.length * OFF_SCALE_ROW +
-    (showValues ? VALUE_ROOM : 0) +
-    // Seul ce qui dépasse du tracé demande de la place : un point plus bas en a déjà au-dessus de lui.
-    Math.max(0, ...marks.filter((m) => offScaleRowOf(m) === undefined).map((m) => markRoom(m) - position(m.y, yAxis.domain, [height, 0])));
   const marginLeft = Math.ceil(Math.max(...yAxis.ticks.map((tick) => tick.label.length), 2) * Y_TICK_CHAR_WIDTH) + 12;
   const plotWidth = Math.max(0, width - marginLeft - MARGIN.right);
-  const plotBottom = top + height;
-  // Une bande sous un point du bas du tracé descend sous lui : l'axe s'écarte, elle ne touche pas les graduations.
-  const lowestBand = Math.max(
-    0,
-    ...visible.flatMap((item) =>
-      item.bands.flatMap((band) => {
-        const point = band.below ? item.points.find((p) => p.x === band.x && !p.offScale) : undefined;
-        return point ? [position(point.y, yAxis.domain, [plotBottom, top]) + bandOffset(item.tone) + BAND_CLEARANCE] : [];
-      }),
-    ),
-  );
-  const bottom = Math.max(
-    plotBottom + (marks.some((m) => m.place === 'below') ? MARK_STEP : 0) + (showValues ? VALUE_ROOM : 0),
-    lowestBand,
-  );
-  const xRange = [marginLeft, marginLeft + plotWidth] as const;
-  const yRange = [plotBottom, top] as const; // le plus petit en bas, toujours
 
   const xAxis: Axis = useMemo(() => {
     const maxTicks = Math.max(2, Math.floor(plotWidth / 64));
@@ -349,11 +333,30 @@ export function Chart({
     return { domain: [first - pad, last + pad], ticks };
   }, [x, xValues, columns, plotWidth]);
 
-  const px = (value: number) => position(value, xAxis.domain, xRange);
-  const py = (value: number) => position(value, yAxis.domain, yRange);
-  const offScaleY = (id: string) => offScaleTop + (offScaleRows.indexOf(id) + 0.5) * OFF_SCALE_ROW;
-  const pointY = (id: string, p: ChartPoint) => (p.offScale ? offScaleY(id) : py(p.y));
-  const plotTop = offScaleRows.length > 0 ? offScaleTop : top;
+  // Hauteurs comptées depuis le haut de l'échelle (0) : les points hors échelle sont au-dessus, donc négatives.
+  const valueRoom = showValues ? VALUE_ROOM : 0;
+  const offScaleRows = Math.max(0, ...visible.flatMap((item) => item.points.map((p) => offScaleRow(visible, p))));
+  const labels = useMemo(
+    () =>
+      layoutLabels(
+        visible,
+        (p) => ({
+          x: position(p.x, xAxis.domain, [marginLeft, marginLeft + plotWidth]),
+          y: p.offScale ? -valueRoom - OFF_SCALE_ROW * offScaleRow(visible, p) : position(p.y, yAxis.domain, [height, 0]),
+        }),
+        { left: marginLeft + 8, right: marginLeft + plotWidth + MARGIN.right },
+      ),
+    [visible, xAxis, yAxis, marginLeft, plotWidth, height, valueRoom],
+  );
+  // Seul ce qui dépasse du tracé demande de la place : une étiquette plus bas en a déjà.
+  const top = MARGIN.top - Math.min(-valueRoom - OFF_SCALE_ROW * offScaleRows, ...labels.map((label) => label.box.y0));
+  const plotBottom = top + height;
+  const bottom = plotBottom + Math.max(valueRoom, ...labels.map((label) => label.box.y1 - height + LABEL_ROOM));
+  const plotTop = offScaleRows > 0 ? top - valueRoom - OFF_SCALE_ROW * offScaleRows : top;
+
+  const px = (value: number) => position(value, xAxis.domain, [marginLeft, marginLeft + plotWidth]);
+  const py = (value: number) => position(value, yAxis.domain, [plotBottom, top]); // le plus petit en bas, toujours
+  const pointY = (p: ChartPoint) => (p.offScale ? top - valueRoom - OFF_SCALE_ROW * offScaleRow(visible, p) : py(p.y));
 
   const formatX = (value: number) =>
     x.kind === 'time' ? formatDate(value, 'day-month-year') : `${x.label} ${value}`;
@@ -391,35 +394,14 @@ export function Chart({
           x: activeX,
           rows: visible.flatMap((item) => {
             const point = item.points.find((p) => p.x === activeX);
-            const band = item.bands.find((b) => b.x === activeX);
-            return point ? [{ id: item.id, name: item.name, tone: item.tone, y: point.y, context: [point.note, band?.description].filter(Boolean).join(' · ') }] : [];
+            return point ? [{ id: item.id, name: item.name, tone: item.tone, point }] : [];
           }),
-          marks: marks.filter((m) => m.x === activeX),
         };
   // L'infobulle se range du côté opposé au point survolé, pour ne pas cacher ses voisins.
   const tooltipOnLeft = active !== null && px(active.x) > marginLeft + plotWidth / 2;
   const rowHeights = xRows.map((row) => ROW_LINE + (row.values.some((value) => value.arrow) ? ROW_ARROW : 0));
   const noteRoom = rowHeights.reduce((sum, height) => sum + height, 0);
   const svgHeight = bottom + MARGIN.bottom + noteRoom + (x.kind === 'number' && !x.hideLabel ? 18 : 0);
-
-  // Une bande est un trait court collé à son point, au-dessus ou au-dessous : elle appartient à son
-  // point seul et ne croise jamais la courbe, même quand deux courbes se croisent.
-  // Quand plusieurs séries ont un trait au même tour, chacune décale le sien sur le côté (la première
-  // à gauche) : deux points confondus gardent chacun leurs traits visibles.
-  const withBands = visible.filter((item) => item.bands.length > 0).map((item) => item.id);
-  const bandShift = (id: string, x0: number) => {
-    const here = withBands.filter((other) => visible.find((v) => v.id === other)?.bands.some((b) => b.x === x0));
-    const i = here.indexOf(id);
-    return here.length > 1 ? (i - (here.length - 1) / 2) * (2 * BAND_HALF + 3) : 0;
-  };
-  const bandPath = (id: string, points: readonly ChartPoint[], x0: number, offset: number, shift = 0) => {
-    const point = points.find((p) => p.x === x0);
-    if (!point) return '';
-    const y = pointY(id, point) + offset;
-    const x = px(x0) + shift;
-    return `${(x - BAND_HALF).toFixed(1)},${y.toFixed(1)} ${(x + BAND_HALF).toFixed(1)},${y.toFixed(1)}`;
-  };
-  const isOn = (p: ChartPoint) => marks.some((m) => (m.place ?? 'on') === 'on' && m.x === p.x && m.y === p.y);
 
   // Valeurs écrites sur les points : deux points de la même abscisse qui se toucheraient se posent
   // côte à côte, les deux se voient.
@@ -428,13 +410,11 @@ export function Chart({
     const near = visible.filter((o) => o.points.some((q) => q.x === p.x && Math.abs(py(q.y) - py(p.y)) < POINT_ROOM));
     return near.length > 1 ? (near.findIndex((o) => o.id === id) - (near.length - 1) / 2) * POINT_ROOM : 0;
   };
-  // La valeur d'un point hors échelle est écrite à sa droite, à sa gauche au bord du tracé, si la place est libre.
-  const isLastRoom = (p: ChartPoint) => px(p.x) + OFF_SCALE_VALUE > marginLeft + plotWidth;
-  const hasValueRoom = (points: readonly ChartPoint[], p: ChartPoint) =>
-    points.every((o) => {
-      const distance = isLastRoom(p) ? px(p.x) - px(o.x) : px(o.x) - px(p.x);
-      return !o.offScale || distance <= 0 || distance > OFF_SCALE_VALUE;
-    });
+  // La série de comparaison entoure le point qui la cache : deux tours au même temps se voient tous les deux.
+  const isCovered = (id: string, p: ChartPoint) =>
+    visible.some((other) => other.id !== id && other.points.some((q) => q.x === p.x && Math.abs(pointY(q) - pointY(p)) < POINT_RADIUS));
+  const plotted = (id: string | undefined) => visible.find((item) => item.id === id)?.points.map((p) => ({ at: p.x, x: px(p.x), y: pointY(p) })) ?? [];
+  const area = between ? gapArea(plotted(between[0]), plotted(between[1])) : null;
 
   const drawn: ReactElement[] = [];
   // La série de comparaison passe dessous : quand deux points se confondent, c'est le mien qu'on voit.
@@ -442,47 +422,24 @@ export function Chart({
   for (const item of inDrawingOrder) {
     drawn.push(
       <g key={item.id} data-tone={item.tone}>
-        {item.bands.map((band) => (
-          <g key={band.x}>
-            {band.above && <polyline className={styles.bandAbove} points={bandPath(item.id, item.points, band.x, -bandOffset(item.tone), bandShift(item.id, band.x))} />}
-            {band.below && <polyline className={styles.bandBelow} points={bandPath(item.id, item.points, band.x, bandOffset(item.tone), bandShift(item.id, band.x))} />}
-          </g>
-        ))}
         {/* La courbe s'interrompt autour d'un point hors échelle : un trait estompé y mène, sa pente ne veut rien dire. */}
         {runs(item.points).map((run) => (
           <polyline
             key={run[0]?.x}
             className={run.some((p) => p.offScale) ? styles.lineOffScale : styles.line}
-            points={run.map((p) => `${px(p.x) + sideBySide(item.id, p)},${pointY(item.id, p)}`).join(' ')}
+            points={run.map((p) => `${px(p.x) + sideBySide(item.id, p)},${pointY(p)}`).join(' ')}
           />
         ))}
-        {item.points.filter((p) => !isOn(p)).map((p) => (
+        {item.points.map((p) => (
           <Marker
             key={p.x}
-            shape={SHAPES[item.tone]}
+            shape={p.tone === 'incident' ? 'diamond' : SHAPES[item.tone]}
             cx={px(p.x) + sideBySide(item.id, p)}
-            cy={pointY(item.id, p)}
-            r={p.x === activeX ? POINT_RADIUS + 2 : POINT_RADIUS}
-            className={p.tone ? styles.pointLoss : styles.point}
+            cy={pointY(p)}
+            r={(item.tone === 'reference' && isCovered(item.id, p) ? RING_RADIUS : p.tone === 'incident' ? INCIDENT_RADIUS : POINT_RADIUS) + (p.x === activeX ? 2 : 0)}
+            className={p.tone ? styles[TONED_POINT[p.tone]] : styles.point}
           />
         ))}
-        {!showValues &&
-          item.points.filter((p) => p.offScale && hasValueRoom(item.points, p)).map((p) => {
-            const before = isLastRoom(p);
-            return (
-              <text
-                key={p.x}
-                className={styles.pointValue}
-                data-tone={item.tone}
-                x={px(p.x) + (before ? -12 : 12)}
-                y={pointY(item.id, p)}
-                dy="0.35em"
-                textAnchor={before ? 'end' : 'start'}
-              >
-                {y.formatValue?.(p.y) ?? y.format(p.y)}
-              </text>
-            );
-          })}
       </g>,
     );
   }
@@ -490,9 +447,7 @@ export function Chart({
   const valueEls = showValues
     ? visible.flatMap((item) =>
         item.points.map((p) => {
-          // À égalité, la première série écrit la sienne au-dessus : jamais deux valeurs l'une sur l'autre.
-          const rank = visible.indexOf(item);
-          const above = visible.every((o, i) => i === rank || o.points.every((q) => q.x !== p.x || q.y < p.y || (q.y === p.y && i > rank)));
+          const above = isHighest(visible, visible.indexOf(item), p);
           const key = `${item.id}:${p.x}`;
           const baseline = py(p.y) + (above ? -(POINT_RADIUS + 6) : POINT_RADIUS + 14);
           const text = (
@@ -526,41 +481,7 @@ export function Chart({
         }),
       )
     : [];
-  // Repères : sur le point, puis empilés au-dessus (au-delà de la bande) ou au-dessous.
-  const stack = new Map<string, number>();
-  // Le texte d'un repère posé sur le point passe au-dessus des repères empilés au-dessus de ce point.
-  const aboveAt = (x: number) => marks.filter((m) => m.place === 'above' && m.x === x).length;
-  const markEls = marks.map((mark, i) => {
-    const place = mark.place ?? 'on';
-    const key = `${mark.x}:${place}`;
-    const rank = stack.get(key) ?? 0;
-    stack.set(key, rank + 1);
-    const cx = px(mark.x);
-    const shift = place === 'on' ? 0 : (BAND_OFFSET + 8 + rank * MARK_STEP) * (place === 'above' ? -1 : 1);
-    const offScaleRow = offScaleRowOf(mark);
-    const cy = (offScaleRow === undefined ? py(mark.y) : offScaleY(offScaleRow)) + shift;
-    const stacked = place === 'on' && aboveAt(mark.x) > 0 ? 8 + aboveAt(mark.x) * MARK_STEP : 0;
-    const textBottom = place === 'below' ? cy + 20 : cy - 11 - (place === 'on' ? BAND_OFFSET + stacked : 0);
-    // Près d'un bord, le texte part du repère vers l'intérieur au lieu d'être centré (il couvrirait l'axe).
-    const anchor = cx - marginLeft < 70 ? 'start' : marginLeft + plotWidth - cx < 70 ? 'end' : 'middle';
-    const tx = anchor === 'start' ? cx - 6 : anchor === 'end' ? cx + 6 : cx;
-    return (
-      <g key={i}>
-        <MarkShape mark={mark} cx={cx} cy={cy} />
-        {(mark.label || mark.detail) && (
-          <text className={styles.markLabel} x={tx} y={place === 'below' ? textBottom : textBottom - (mark.detail && mark.label ? LABEL_LINE : 0)} textAnchor={anchor}>
-            {mark.label && <tspan x={tx}>{mark.label}</tspan>}
-            {mark.detail && (
-              <tspan x={tx} dy={mark.label ? LABEL_LINE : 0} className={styles.markDetail} data-tone={mark.tone}>
-                {mark.detail}
-              </tspan>
-            )}
-          </text>
-        )}
-      </g>
-    );
-  });
-
+  const described = visible.flatMap((item) => item.points.flatMap((p) => (p.details?.length ? [{ id: `${item.id}:${p.x}`, at: p.x, name: item.name, details: p.details }] : [])));
   return (
     <figure className={styles.figure} aria-labelledby={titleId}>
       <figcaption className={styles.head}>
@@ -589,9 +510,7 @@ export function Chart({
         )}
         {signs}
       </figcaption>
-      <div className={styles.axisTitle}>
-        {y.label ? `${y.label} (${y.unit})` : y.unit}
-      </div>
+      {!y.hideUnit && <div className={styles.axisTitle}>{y.label ? `${y.label} (${y.unit})` : y.unit}</div>}
       <div
         ref={plotRef}
         className={styles.plot}
@@ -626,7 +545,7 @@ export function Chart({
             <line className={styles.axis} x1={marginLeft} x2={marginLeft} y1={top} y2={bottom} />
             <line className={styles.axis} x1={marginLeft} x2={marginLeft + plotWidth} y1={bottom} y2={bottom} />
             {/* La coupure de l'axe dit que les points du dessus ne sont pas à l'échelle. */}
-            {offScaleRows.length > 0 && (
+            {offScaleRows > 0 && (
               <path className={styles.axisBreak} d={`M${marginLeft} ${top}v-3l-5 -3l10 -5l-5 -3V${plotTop}`} />
             )}
             {x.kind === 'number' && !x.hideLabel && (
@@ -681,19 +600,28 @@ export function Chart({
                   y2={py(reference.y)}
                 />
               ))}
+            {area && <path className={styles.area} data-tone="loss" d={area.loss} />}
+            {area && <path className={styles.area} data-tone="gain" d={area.gain} />}
             {active && <line className={styles.crosshair} x1={px(active.x)} x2={px(active.x)} y1={plotTop} y2={bottom} />}
             {drawn}
             {valueEls}
-            {markEls}
+            <g transform={`translate(0 ${top})`}>
+              {labels.map(({ id, label, series: tone, side, stacked, size, box }) => (
+                <PointLabel key={id} label={label} series={tone} side={side} stacked={stacked} size={size} box={box} />
+              ))}
+            </g>
             {hoverable && (
               <rect
                 className={styles.hit}
                 x={marginLeft}
-                y={plotTop}
+                y={0}
                 width={plotWidth}
-                height={bottom - plotTop}
+                height={bottom}
+                onPointerDown={onPointerMove}
                 onPointerMove={onPointerMove}
-                onPointerLeave={() => setActiveX(null)}
+                // Le doigt levé, l'infobulle reste : elle se ferme en touchant ailleurs (onBlur). Un doigt qui fait défiler la page la ferme.
+                onPointerCancel={() => setActiveX(null)}
+                onPointerLeave={(event) => event.pointerType !== 'touch' && setActiveX(null)}
               />
             )}
           </svg>
@@ -705,23 +633,26 @@ export function Chart({
             role="status"
             style={
               tooltipOnLeft
-                ? { left: marginLeft + 8, top: top + 4 }
-                : { right: MARGIN.right + 8, top: top + 4 }
+                ? { left: marginLeft + 8, top: top + 4, maxWidth: plotWidth - 16 }
+                : { right: MARGIN.right + 8, top: top + 4, maxWidth: plotWidth - 16 }
             }
           >
             <div className={styles.tooltipTitle}>{formatX(active.x)}</div>
-            {active.rows.map((row) => (
-              <div key={row.id} className={styles.tooltipRow}>
-                <Key tone={row.tone} />
-                <strong>{formatY(row.y)}</strong>
-                {visible.length > 1 && <span>{row.name}</span>}
-                {row.context && <span>· {row.context}</span>}
-              </div>
-            ))}
-            {active.marks.map((mark, i) => (
-              <div key={i} className={styles.tooltipRow}>
-                {mark.description}
-              </div>
+            {active.rows.map(({ id, name, tone, point }) => (
+              <Fragment key={id}>
+                <div className={styles.tooltipRow}>
+                  <Key tone={tone} />
+                  <strong>{formatY(point.y)}</strong>
+                  {point.label?.fullValue && <strong data-tone={point.label.tone}>{point.label.fullValue}</strong>}
+                  {visible.length > 1 && <span>{name}</span>}
+                  {point.note && <span>· {point.note}</span>}
+                </div>
+                {point.details?.map((detail) => (
+                  <div key={detail} className={styles.tooltipDetail}>
+                    {detail}
+                  </div>
+                ))}
+              </Fragment>
             ))}
           </div>
         )}
@@ -752,7 +683,7 @@ export function Chart({
                 <th scope="row">{formatX(value)}</th>
                 {visible.map((item) => {
                   const point = item.points.find((p) => p.x === value);
-                  return <td key={item.id}>{point ? [formatY(point.y), point.offScale && 'hors échelle', point.note].filter(Boolean).join(', ') : ''}</td>;
+                  return <td key={item.id}>{point ? [formatY(point.y), point.label?.fullValue, point.offScale && 'hors échelle', point.note].filter(Boolean).join(', ') : ''}</td>;
                 })}
                 {xRows.map((row) => (
                   <td key={row.name}>{row.values.find((v) => v.x === value)?.text}</td>
@@ -762,12 +693,11 @@ export function Chart({
           </tbody>
         </table>
       )}
-      {hasData && marks.length > 0 && (
+      {/* Les phrases à part : un tableau ne se laisse pas réduire à un pixel, une longue ligne élargirait la page. */}
+      {described.length > 0 && (
         <ul className={styles.srOnly}>
-          {marks.map((mark, i) => (
-            <li key={i}>
-              {formatX(mark.x)} : {mark.description}
-            </li>
+          {described.map(({ id, at, name, details }) => (
+            <li key={id}>{`${formatX(at)}, ${name} : ${details.join(' ; ')}`}</li>
           ))}
         </ul>
       )}

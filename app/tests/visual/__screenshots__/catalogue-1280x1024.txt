@@ -288,18 +288,15 @@ Mes virages face aux pilotes de mon niveau
 +0,02 s
 3
 +0,38 s
-Mon chrono face au vainqueur, tour par tour
+Mon chrono face au vainqueur
 Moi
-Vainqueur
-je mets la pression
-sous pression
-attaque ou défense
-Temps au tour (min:s)
-1:31.0
-1:32.0
-1:33.0
-1:34.0
-1:35.0
+Keller
+pression
+1:31
+1:32
+1:33
+1:34
+1:35
 2
 3
 4
@@ -315,10 +312,23 @@ Temps au tour (min:s)
 14
 15
 16
-Tour
-3:16.240
-défense au virage 1
-+0,25 s
+arrêt au stand
++104,5
+sortie de piste
++2,5
++0,9
++0,9
++0,6
++0,6
++0,3
++0,3
++0,3
+−0,2
+−0,2
+−0,2
++0,1
++0,1
++0,1
 Face à un pilote plus rapide
 ·
 TrackMap aux tronçons colorés (colorZones), CornerDuel
