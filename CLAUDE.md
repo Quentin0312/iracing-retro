@@ -30,6 +30,7 @@ incomplet, le corriger dans la même PR.
 pip install -r requirements.txt -r requirements-dev.txt
 python -m pytest -n auto --dist loadfile   # tous les tests, un processus par cœur (Windows ; Linux en CI pour la partie portable)
 ruff check iretro tests installer   # lint, bloquant en CI
+python -m tests.essai_capture [COURSE]     # (sur le PC de Quentin) essai réel de la capture : 20 min sans rien toucher, puis un rapport
 ```
 
 Appli graphique (dossier `app/`, Node 22) :
