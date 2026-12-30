@@ -120,6 +120,7 @@ const BUBBLE_CLEAR = 6; // entre une bulle et la trajectoire
 const NAME = { charWidth: 6.7, height: 18, room: 8 };
 const TURN_M = 60; // avant et après le point le plus lent : de quel côté tourne le virage
 const LOWEST_M = { before: 120, after: 60 }; // où chercher le rapport le plus court d'un virage
+const FEW_SCALE = 3; // mètres par pixel : de plus loin (un téléphone), seul le rapport le plus court de chaque virage tient
 
 export interface Turn extends CornerAt {
   name: string;
@@ -186,7 +187,8 @@ function layOut({ lap, path, view, size, turns, chosen, bare }: LapLayer & { tur
   }).map((label) => ({ ...label, name: nameOf.get(label.id) }));
   const start = startMark(path, view, size);
   const boxes = [...names.map(({ x, y, width, height }): Box => ({ x, y, halfWidth: width / 2, halfHeight: height / 2 })), ...(start ? [start.box] : [])];
-  const marks = (bare ? [] : gearMarks(lap, turns)).flatMap(({ gear, from_m, lowest }) => {
+  const gearsShown = bare ? [] : gearMarks(lap, turns).filter(({ lowest }) => lowest || view.scale < FEW_SCALE);
+  const marks = gearsShown.flatMap(({ gear, from_m, lowest }) => {
     const [at, heading] = [placeAt(path, from_m), headingAt(path, from_m)];
     const p = at && toScreen(view, size, at);
     return p && heading && shown(p, 0) ? [{ id: String(from_m), gear, at: p, heading, close: !lowest }] : [];
