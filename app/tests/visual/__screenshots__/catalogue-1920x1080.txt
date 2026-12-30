@@ -333,11 +333,11 @@ Mon meilleur tour
 ·
 DrivingMap : un tour seul, puis comparé à un autre
 Mon meilleur tour
+1:48.111
 accélérateur
 pied levé
 frein
 trail braking
-1:48.111
 2
 2
 3
@@ -353,11 +353,11 @@ Shell Oils
 Lodge
 Virage 4
 Mon meilleur tour face à Keller
++1,22 s
 accélérateur
 pied levé
 frein
 trail braking
-+1,22 s
 Virage 1
 +0,10
 Shell Oils
