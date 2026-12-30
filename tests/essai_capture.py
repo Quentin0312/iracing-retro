@@ -43,7 +43,6 @@ MINUTES = 3
 CHAIN_S = 20 * 60.0          # un filmage qui dure plus est figé
 SOUND_S, SETTLE_S = 60.0, 150.0      # les gardiens passent toutes les 2 à 5 s, et refont ce que Windows a refusé
 QUIET_DB = -40.0             # au-dessous, la vidéo est muette
-SLOW_S, SLOW_MOST_S = 0.5, 40.0      # un programme figé met jusqu'à 10 s à ne pas répondre
 LAST_LINES = 8               # du journal d'un filmage raté, recopiées dans le rapport
 
 RETRO = [sys.executable, "-m", "iretro.retro"]
@@ -98,20 +97,15 @@ def snapshot() -> dict[str, list[str]]:
             **{p.name: p.read_text(encoding="utf-8", errors="replace").splitlines() for p in settings_files()}}
 
 
-def slow_programs() -> list[str]:
-    """Les programmes longs à dire le nom de leur fenêtre : chercher celle d'iRacing parmi elles coûtait ce temps à chaque
-    lecture, le 30/12."""
-    app, found, end = App(), [], time.monotonic() + SLOW_MOST_S
-    for exe in sorted(running.process_names()):
-        begun = time.monotonic()
-        for hwnd in windows_of({exe}) if begun < end else ():
-            try:
-                _ = app._uia.ElementFromHandle(hwnd).CurrentName
-            except Exception:  # noqa: BLE001  (fenêtre qui disparaît, ou qui ne répond pas)
-                continue
-        if (took := time.monotonic() - begun) > SLOW_S:
-            found.append(f"{exe} {took:.1f} s")
-    return found
+def silent_programs() -> list[str]:
+    """Les programmes dont une fenêtre ne répond plus : le 30/12, il fallait plus de 3 s pour trouver celle d'iRacing parmi
+    toutes. Une seconde au plus pour chacun."""
+    import ctypes
+    from ctypes import wintypes as w
+    send = ctypes.WinDLL("user32").SendMessageTimeoutW
+    send.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM, w.UINT, w.UINT, ctypes.c_void_p]
+    return [exe for exe in sorted(running.process_names())
+            if not all(send(hwnd, 0, 0, 0, 2, 1000, None) for hwnd in windows_of({exe}))]      # WM_NULL, SMTO_ABORTIFHUNG
 
 
 def night() -> str:
@@ -223,7 +217,7 @@ class Trial:
         for key, values in self.before.items():
             if not key.endswith(".ini"):
                 self.say(f"     {key} : {', '.join(values) or 'rien'}")
-        self.say(f"     programmes lents à répondre : {', '.join(slow_programs()) or 'aucun'}")
+        self.say(f"     programmes qui ne répondent plus : {', '.join(silent_programs()) or 'aucun'}")
         chosen = self.current_choice()
         self.say(f"     choix de l'application : {chosen}")
         if chosen == MONITOR:

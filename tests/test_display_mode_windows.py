@@ -143,7 +143,7 @@ def test_vraie_page_lue_vite_et_reglee(web_app, frozen):
     nodes = web_app.read()
     took = time.perf_counter() - begun
     assert len(nodes) > 500 and ("Display", "Button") in nodes and took < 2, (len(nodes), took)
-    assert [p for p in essai_capture.slow_programs() if p.startswith(Path(sys.executable).name.lower())]    # l'essai le nomme
+    assert Path(sys.executable).name.lower() in essai_capture.silent_programs()      # l'essai sur le PC le nomme
     selector = ms.Selector(web_app)
     for mode in ("openvr", "openxr"):
         assert selector.choose(mode) is True and choice(web_app) == mode and selector.read() == mode
