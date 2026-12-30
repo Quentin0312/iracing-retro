@@ -85,7 +85,7 @@ jobs:
 
       - name: Tests
         # Un processus par cœur ; un fichier de tests reste dans le même (ses courses simulées ne sont faites qu'une fois).
-        run: python -m pytest -rs -n auto --dist loadfile
+        run: python -m pytest -rs --durations=20 -n auto --dist loadfile
 
   app:
     name: Appli · ${{ matrix.os }}
