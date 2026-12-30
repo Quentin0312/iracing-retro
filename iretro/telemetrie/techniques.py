@@ -39,14 +39,16 @@ def _released(s: Signals, a: int, b: int) -> bool:
     baissant nettement.
     Gardé à fond puis lâché d'un coup, c'est un freinage en virage, pas du trail braking."""
     part = s.brake[a:b + 1]
-    return s.t[b] - s.t[a] >= s.cfg.trail_min_s and sum(part) / len(part) <= s.cfg.trail_release * s.brake[a]
+    return s.t[b] - s.t[a] >= s.cfg.trail_min_s and sum(part) / len(part) <= s.cfg.trail_release * max(part)
 
 
 def _turn_around(s: Signals, k: int) -> tuple[int, int, int]:
-    """(début, instant le plus chargé, fin) du virage en cours en k : même côté, sans se décharger."""
-    sign, share = math.copysign(1.0, s.lat[k]), s.cfg.turn_in_share
+    """(début, instant le plus chargé, fin) du virage en cours en k : même côté, sans se décharger. Un vibreur secoue
+    la voiture plus fort que ce que le pneu tient : au-delà de mon maximum, la secousse ne recule pas le début du virage."""
+    sign = math.copysign(1.0, s.lat[k])
 
-    def bounds(level):
+    def bounds(charged):
+        level = s.cfg.turn_in_share * min(abs(s.lat[charged]), s.max_lat)
         i = j = k
         while i > 0 and s.lat[i - 1] * sign >= level:
             i -= 1
@@ -54,9 +56,9 @@ def _turn_around(s: Signals, k: int) -> tuple[int, int, int]:
             j += 1
         return i, j
 
-    i, j = bounds(share * abs(s.lat[k]))
+    i, j = bounds(k)
     peak = max(range(i, j + 1), key=lambda x: s.lat[x] * sign)
-    i, j = bounds(share * abs(s.lat[peak]))
+    i, j = bounds(peak)
     return i, peak, j
 
 

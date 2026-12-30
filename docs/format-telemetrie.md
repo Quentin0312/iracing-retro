@@ -103,7 +103,7 @@ Les mouvements de la voiture et les roues datent de la 1.1. Une course extraite 
 Lu et écrit par `iretro.formats.DRIVING`.
 
 ```json
-{"format": "iretro.pilotage", "version": "1.9", "race": "spa_course",
+{"format": "iretro.pilotage", "version": "1.10", "race": "spa_course",
  "computed": {"at": "...", "tool": "abc1234", "telemetry_version": "1.1"},
  "iracing": {"version": "2026.12.10.01", "source": "WeekendInfo", "build": "Release", "sdk": null},
  "telemetry": {"sources": ["....ibt"], "rate_hz": 60, "channels": ["brake", "throttle", ...]},
@@ -196,7 +196,7 @@ Le moteur de détection (`techniques.py`) lit ensemble frein, accélérateur, vo
 | `track` | `kind` | Nom affiché | Quand |
 |---|---|---|---|
 | `brake` | `straight_braking` | Freinage en ligne | frein avant que la voiture tourne |
-| | `trail_braking` | Trail braking | frein gardé au moins 0,25 s en tournant, en le relâchant progressivement (pression moyenne sous 80 % de celle à l'entrée du virage) |
+| | `trail_braking` | Trail braking | frein gardé au moins 0,25 s en tournant, en le relâchant progressivement (pression moyenne sous 80 % de la plus forte en tournant) |
 | | `corner_braking` | Freinage en virage | frein gardé ou appuyé en tournant, sans relâchement progressif |
 | | `light_braking` | Petit freinage | moins de 35 % de pression et moins de 1 s, hors virage |
 | `throttle` | `clean_throttle` | Reprise franche | de la fin du frein à la pleine charge (tenue 0,3 s) sans redescendre |
@@ -212,7 +212,7 @@ Le moteur de détection (`techniques.py`) lit ensemble frein, accélérateur, vo
 | | `wheel_lock` | Blocage de roue | la même chose, roue au moins 50 % plus lente que la voiture, retard normal compris |
 
 - Un freinage qui commence en ligne et se prolonge en tournant donne deux moments qui se suivent (`straight_braking` puis `trail_braking`), avec les mêmes mesures.
-- « Tourner » se lit dans la force latérale, pas dans le tronçon : un tronçon contient parfois plusieurs virages.
+- « Tourner » se lit dans la force latérale, pas dans le tronçon : un tronçon contient parfois plusieurs virages. Un virage commence à 25 % de sa force la plus forte ; la secousse d'un vibreur, au-delà de mon maximum, n'y compte pas.
 - **Un essieu glisse** quand sa dérive dépasse mon neuvième décile à l'avant (1,6 fois cet écart à l'arrière), jamais sous 60 % de sa dérive complète. Au-delà de 100 %, il glisse toujours, même si c'est mon habitude : un défaut constant ne devient pas normal. Aucun réglage par voiture ni par circuit.
 - Sous une minute de virage au total, les repères viennent de mes autres courses avec la voiture ; à défaut, de cette course dès 10 s de virage ; sinon l'équilibre n'est pas détecté.
 - Un survirage où `max_rear_slip_deg` reste sous 75 % du `full_deg` de l'arrière est une glisse légère, peu sûre (un tiers des annonces sur une monoplace légère à l'examen) : il reste dans les données, aucun écran ne l'affiche.
@@ -221,6 +221,7 @@ Le moteur de détection (`techniques.py`) lit ensemble frein, accélérateur, vo
 
 ## Historique des versions
 
+- `iretro.pilotage` 1.10 : trail braking jugé depuis la pression la plus forte, et un vibreur ne recule plus le début du virage (30/12/2026).
 - `iretro.pilotage` 1.9 : un passage où iRacing m'a compté un incident n'est plus propre (29/12/2026).
 - `iretro.pilotage` 1.8 : une course mouillée (`conditions.wet_track_pct` de `course.json`) n'emprunte ni ne prête ses repères, `car.source` `wet race` (28/12/2026). Au sec, rien ne change.
 - `iretro.pilotage` 1.7 : quand la piste change en pleine course, `techniques` jugé à part dans chaque état, `car.source` `part of the race` (28/12/2026). Sur une piste constante, rien ne change.

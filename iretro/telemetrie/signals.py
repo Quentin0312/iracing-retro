@@ -31,10 +31,10 @@ class Settings:
     light_peak: float = 0.35            # petit freinage : pression max sous 35 %...
     light_max_s: float = 1.0            # ... et bref
     turn_min_share: float = 0.40        # un virage : force latérale d'au moins 40 % de mon maximum
-    turn_in_share: float = 0.25         # il commence à 25 % de sa propre force maximale
+    turn_in_share: float = 0.25         # il commence à 25 % de sa propre force maximale, la mienne au plus
     turn_after_s: float = 1.5           # le virage qui suit un freinage : jusqu'à 1,5 s après
     trail_min_s: float = 0.25           # frein gardé en tournant au moins ce temps
-    trail_release: float = 0.80         # et en baisse : pression moyenne sous 80 % de celle à l'entrée
+    trail_release: float = 0.80         # et en baisse : pression moyenne sous 80 % de la plus forte en tournant
     limit_share: float = 0.90           # freinage à la limite : 90 % de ma décélération maximale
     reapply: float = 0.08               # frein remis : pression qui remonte de 8 points
     # accélérateur

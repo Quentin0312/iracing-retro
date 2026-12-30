@@ -94,6 +94,13 @@ Limites :
 - Une voiture simulée n'est pas iRacing : sur une voiture à appui, aucun geste n'a encore été confirmé à l'œil.
 - L'empattement est supposé de 2,6 m : une erreur de 10 % change d'autant la démultiplication affichée, sans changer les gestes.
 
+### Trail braking ou freinage en virage
+
+La base les sépare par la pression pendant que la voiture tourne : en baisse, ou tenue. Entre les deux, pas de creux : sur mes neuf courses (509 freinages, 30/12/2026), tous les dosages existent. Un nom au bord du seuil peut donc basculer d'une lecture à l'autre. Sur la carte d'un tour, la largeur du trait montre la pression telle qu'elle est.
+
+- **La règle** : pression moyenne en tournant sous 80 % de la plus forte. Jusqu'au 30/12, sous 80 % de celle de l'instant où le frein finit de monter, jusqu'à 3 points plus basse : un frein léger relâché en douceur passait pour tenu.
+- **Essayé et écarté** : compter la durée du relâchement (0,2 s au moins). Le nom bascule moins souvent (2,9 % au lieu de 4,6 %, avec les erreurs d'une lecture du replay), mais un frein tenu une seconde puis lâché en 0,3 s devient du trail braking. C'est justement ce qu'il faut distinguer.
+
 ### Budget d'adhérence
 
 `grip.py` compare la force que la voiture encaisse à la plus grande atteinte au même endroit dans la course. Sur mes six courses avec télémétrie, 35 virages sur 39 sont d'autant plus lents que j'en utilise moins (corrélation de rang moyenne −0,46). C'est un indice, pas une note : une trajectoire trop serrée remplit aussi le budget.
