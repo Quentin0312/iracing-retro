@@ -13,6 +13,7 @@ from jsonschema import Draft202012Validator
 from iretro import driven_lap as dl
 from iretro import perf, race_view, telemetrie
 from iretro.driven_lap.__main__ import main as cli
+from iretro.driven_lap.agreement import agreement, of_race, told
 from iretro.driven_lap.edges import HALF_CAR_M
 from iretro.formats import (COURSE, DRIVEN_LAP, DRIVING, SEEN_LAPS, TELEMETRY, TRACK_EDGES, circuit_folder, read_session)
 from iretro.formats.telemetrie import TECHNIQUES
@@ -75,7 +76,7 @@ def at_60hz(*steps_):
     return (np.arange(len(out)) / 60).tolist(), out.tolist()
 
 
-def told(found, t):
+def starts(found, t):
     return [(kind, round(t[a], 1)) for kind, a, _ in found]
 
 
@@ -85,15 +86,15 @@ def test_un_virage_en_quatre_phases():
     techniques = [{"kind": "straight_braking", "start_s": 2.4, "end_s": 3.6}, {"kind": "trail_braking", "start_s": 3.6, "end_s": 5.0},
                   {"kind": "clean_throttle", "start_s": 6.0, "end_s": 7.0}]
     found = dl.phases(t, throttle, techniques)
-    assert told(found, t) == [("throttle", 0.0), ("off_throttle", 2.0), ("braking", 2.4), ("trail_braking", 3.6), ("off_throttle", 5.0), ("throttle", 6.0)]
+    assert starts(found, t) == [("throttle", 0.0), ("off_throttle", 2.0), ("braking", 2.4), ("trail_braking", 3.6), ("off_throttle", 5.0), ("throttle", 6.0)]
     assert all(b == a + 1 for (_, _, a), (_, b, _) in zip(found, found[1:])) and (found[0][1], found[-1][2]) == (0, len(t) - 1), "sans trou"
 
 
 def test_un_pied_qui_tremble_ou_un_coup_de_gaz_ne_font_pas_une_phase():
     t, trembling = at_60hz((1, 1, 1), (.3, 1, .9), (.3, .9, 1), (1, 1, 1))
-    assert told(dl.phases(t, trembling, []), t) == [("throttle", 0.0)]
+    assert starts(dl.phases(t, trembling, []), t) == [("throttle", 0.0)]
     t, blip = at_60hz((1, 0, 0), (.04, 0, 1), (.04, 1, 0), (1, 0, 0))       # en rétrogradant
-    assert told(dl.phases(t, blip, []), t) == [("off_throttle", 0.0)]
+    assert starts(dl.phases(t, blip, []), t) == [("off_throttle", 0.0)]
     t, eased = at_60hz((1, 1, 1), (.5, 1, .6), (1, .6, .6), (.5, .6, 1), (1, 1, 1))     # à moitié lâché : c'est lâcher
     assert [kind for kind, *_ in dl.phases(t, eased, [])] == ["throttle", "off_throttle", "throttle"]
 
@@ -289,3 +290,37 @@ def test_l_etape_sans_objet_n_est_pas_un_echec(race, monkeypatch):
     assert steps.dessiner_tour("c") == progress.IGNOREE
     DRIVING.path(race).unlink()
     assert steps.dessiner_tour("c") == progress.ECHEC, "la télémétrie devait y être"
+
+
+# ---------------------------------------------------------------- deux lectures du même tour
+
+def circle_lap(outside_m=0.0, phases=(("throttle", 0), ("braking", 400), ("throttle", 600)), gears=((4, 0), (3, 450)), step_m=2.0):
+    along = np.arange(0, LENGTH_M, step_m)
+    x, y = on_circle(along / LENGTH_M, outside_m)
+
+    def spans(found, name):
+        ends = [m for _, m in found[1:]] + [LENGTH_M]
+        return [{name: what, "from_m": float(m), "to_m": float(end)} for (what, m), end in zip(found, ends)]
+    return {"me": True, "lap": 3, "x_m": x.tolist(), "y_m": y.tolist(), "speed_kmh": [180.0] * len(x), "phases": spans(phases, "kind"), "gears": spans(gears, "gear")}
+
+
+def test_accord_de_deux_lectures():
+    truth = circle_lap()
+    same = agreement(truth, circle_lap(), 2.0, LENGTH_M)
+    assert (same["line_m"]["max"], same["speed_kmh"]["max"], same["same_phase"]) == (0, 0, 1) and not same["phases"]["missed"] + same["phases"]["extra"]
+    # 0,3 m à côté, un freinage lu 10 m trop tard, un rapport manqué, une phase inventée
+    read = circle_lap(0.3, (("throttle", 0), ("braking", 410), ("throttle", 600), ("off_throttle", 2000), ("throttle", 2050)), ((4, 0),))
+    found = agreement(truth, {**read, "speed_kmh": None}, 2.0, LENGTH_M)
+    assert found["line_m"]["median"] == pytest.approx(0.3, abs=.01) and found["speed_kmh"] is None
+    assert found["phases"]["found"] == [{"what": "braking", "at_m": 400.0, "off_m": 10.0}, {"what": "throttle", "at_m": 600.0, "off_m": 0.0}]
+    assert found["phases"]["extra"] == [("off_throttle", 2000.0), ("throttle", 2050.0)] and found["gears"]["missed"] == [(3, 450.0)]
+    assert found["same_phase"] == pytest.approx(1 - 60 / LENGTH_M, abs=.001)
+
+
+def test_accord_dans_une_course(race):
+    dl.analyse_folder(race)
+    assert of_race(race) is None, "mon tour n'a été lu que d'une façon"
+    doc = DRIVEN_LAP.load(race)
+    SEEN_LAPS.write(race, {**doc, "laps": [{**doc["laps"][0], "car_idx": 0, "me": False}, {**doc["laps"][0], "data": "any_car"}]})
+    found = of_race(race)
+    assert found["same_phase"] == 1 and "Même phase sur 100.0 % du tour" in told(found)

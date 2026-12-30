@@ -55,6 +55,10 @@ Un changement est daté du début du geste, pas du moment où le seuil est franc
 
 `iretro.driven_lap.driven_lap(ch, length_m, lap, techniques, origin)` fait ce calcul pour n'importe quel pilote : `ch` contient ses voies, nommées comme celles de `telemetrie.json.gz` (`t`, `lap_pct`, `lat` et `lon` ou `x_m` et `y_m`, `speed_kmh`, `throttle`, `brake`, `gear`, `steering_deg`), avec `None` où on ne sait pas. Une pédale connue en tout ou rien se donne en 0 et 1. Ainsi deux tours ne diffèrent à l'écran que par leurs voies, jamais par leur calcul.
 
+### Vérifier la lecture d'un autre pilote
+
+`python -m iretro.driven_lap.agreement iRacingRetro\courses\<course>` compare les deux lectures de mon meilleur tour : la mienne (`driven_lap.json`) et celle tirée du seul replay (`seen_laps.json`). Distance entre les deux trajectoires, écart de chaque début de phase et de chaque rapport, manqués et en trop. Ce que vaut la lecture sur ma voiture dit ce qu'elle vaut sur celle d'un autre, dont personne n'a la vérité.
+
 ## Les bords de la piste
 
 `circuits/<id>/edges.json` : format `iretro.track-edges`, version **1.0**. Schéma : [schemas/track-edges.schema.json](schemas/track-edges.schema.json). `left` et `right` sont les deux bords dans le sens de la course, un point `[est, nord]` tous les `step_m` mètres environ, dans le même repère.

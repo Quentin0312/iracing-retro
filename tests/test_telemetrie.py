@@ -449,7 +449,7 @@ def test_lot_retente_une_course_sans_telemetrie(synth, tmp_path, monkeypatch):
     monkeypatch.setattr(steps, "evenements_a_jour", lambda d: True)
     etat = {"replays": {"x.rpy": {"etapes": {"retro": "ok", "extraction": "ok", "telemetrie": "ignoree"}}}}
     steps.rattraper_extractions(etat)
-    assert lances and lances[-1][-2:] == ["iretro.telemetrie", str(r["dossier"])]
+    assert [cmd[-2:] for cmd in lances[-2:]] == [[module, str(r["dossier"])] for module in ("iretro.telemetrie", "iretro.driven_lap")]
     assert etat["replays"]["x.rpy"]["etapes"]["telemetrie"] == "ok"
 
 
