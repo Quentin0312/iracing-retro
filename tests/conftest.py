@@ -25,6 +25,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 # lit le vrai fichier de la machine (%APPDATA%\iRacingRetro, ~/.config/iRacingRetro).
 _REGLAGES = tempfile.mkdtemp(prefix="iretro-reglages-")
 os.environ["IRETRO_CONFIG_DIR"] = _REGLAGES
+# Et ses données : à côté du dossier du code, celles de Quentin seraient à portée d'un test qui oublie de choisir les siennes.
+os.environ["IRETRO_DIR"] = str(Path(_REGLAGES) / "iRacingRetro")
 
 # Tests lancés à plusieurs (`-n auto`) : un dossier temporaire par processus, sinon ils se disputent les
 # verrous que l'outil y pose (iretro/file_lock.py, batch_state.py).

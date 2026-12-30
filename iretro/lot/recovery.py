@@ -115,15 +115,20 @@ def replay_hors_ligne(ir) -> bool:
 
 
 def fermer_sim_orphelin() -> None:
-    """iRacing resté ouvert par un lot mort. Le simulateur est refermé seulement s'il lit un replay
-    hors ligne (jamais une session en direct). L'appli iRacing l'est seulement si la chaîne l'a
+    """iRacing resté ouvert par un lot mort. Le simulateur est refermé seulement si c'est encore le sien
+    (`ecran_capture.reglages_a_remettre` : refermé depuis, tout a été remis, et celui-ci est à Quentin) et
+    s'il lit un replay hors ligne (jamais une session en direct). L'appli iRacing l'est seulement si la chaîne l'a
     ouverte et déplacée (`fenetres_ui.appli_deplacee`) : sinon, elle a pu l'être par Quentin.
     Sans réponse du SDK, on ne sait pas : tout reste ouvert (le lot attend alors que le simulateur
     soit fermé, comme pour une course)."""
+    from ..ecran_capture import reglages_a_remettre
     from ..fenetres_ui import appli_deplacee
     from ..fermeture import SIM_EXE, UI_EXE, fermer_iracing, mettre_en_pause, processus, sim_ouvert
     garder = set() if appli_deplacee() else {UI_EXE}
     if sim_ouvert():
+        if not reglages_a_remettre():
+            log("iRacing a été rouvert depuis : laissé ouvert.")
+            return
         from ..common import connect
         ir = connect(timeout_s=10)
         if ir is None or not replay_hors_ligne(ir):
@@ -147,17 +152,21 @@ def remettre_iracing() -> None:
 
 
 def reprendre_lecture_morte() -> None:
-    """Une lecture du tour d'un autre pilote (iretro.seen_laps) tuée net en plein film : iRacing enregistre encore sur l'écran virtuel, et
+    """Une lecture du tour d'un autre pilote (iretro.seen_laps) tuée net. En plein film, iRacing enregistre encore sur l'écran virtuel, et
     le lot attendrait qu'il se ferme. À faire une fois le verrou pris : aucune lecture ne vit."""
     from ..seen_laps import cut_short
     if not cut_short():
         return
     from ..fermeture import sim_ouvert
-    from ..seen_laps import filming
-    log("Une lecture du tour d'un autre pilote s'est arrêtée net (processus disparu, rien de remis) : remise en ordre.")
+    log("Une lecture du tour d'un autre pilote s'est arrêtée net (processus disparu) : remise en ordre.")
     remettre_iracing()
-    if not sim_ouvert():             # laissé ouvert, il sert à autre chose : ses films s'effaceront la prochaine fois
+    if sim_ouvert():                 # laissé ouvert, il sert à autre chose : ses films s'effaceront la prochaine fois
+        return
+    try:
+        from ..seen_laps import filming
         filming.clean_up(log)
+    except Exception as err:  # noqa: BLE001  (fichier occupé : l'analyse n'attend pas après des films)
+        log(f"Films de cette lecture non effacés : {err} (nouvel essai à la prochaine analyse).")
 
 
 def reprendre_apres_lot_mort(etat: dict, morts: list[tuple[str, str | None, float | None]], sauver=None) -> None:
