@@ -1,8 +1,8 @@
 """Deux lectures du même tour : à quel point elles disent la même chose.
 
 La référence est mon tour lu avec tout ce qui existe pour ma voiture ; l'autre lecture, le même tour tiré seulement de ce qu'un
-replay donne de n'importe laquelle. On compare ce que la carte montre : la trajectoire, où commence chaque phase, où s'engage
-chaque rapport. Ce que vaut la lecture sur ma voiture est ce qu'elle vaut sur celle d'un autre pilote, dont personne n'a la
+replay donne de n'importe laquelle. On compare ce que la carte montre : la trajectoire, où commence chaque phase et chaque
+technique, où s'engage chaque rapport. Ce que vaut la lecture sur ma voiture est ce qu'elle vaut sur celle d'un autre pilote, dont personne n'a la
 vérité.
 
   python -m iretro.driven_lap.agreement iRacingRetro/courses/<course>
@@ -17,6 +17,7 @@ import numpy as np
 from ..formats import DRIVEN_LAP, SEEN_LAPS
 
 REACH_M = 40.0      # un changement lu à plus de ça de sa vraie place n'est pas le même
+PEDALS = ("throttle", "brake")
 AROUND_M = 60.0     # où chercher ma ligne près d'un point lu : jamais sur une autre partie du circuit, qui peut passer à côté
 
 
@@ -49,8 +50,8 @@ def beside(reference: dict, reading: dict, step_m: float) -> np.ndarray:
 
 
 def changes(reference: list[dict], reading: list[dict], name: str, length_m: float) -> dict:
-    """Où commence chaque phase (`name` : `kind`) ou chaque rapport (`gear`) : l'écart avec le plus proche du même genre dans
-    l'autre lecture (positif : lu trop loin), ceux qu'elle a manqués, ceux qu'elle a en trop."""
+    """Où commence chaque phase, chaque technique (`name` : `kind`) ou chaque rapport (`gear`) : l'écart avec le plus proche du
+    même genre dans l'autre lecture (positif : lu trop loin), ceux qu'elle a manqués, ceux qu'elle a en trop."""
     left = [(s[name], s["from_m"]) for s in reading if s["from_m"] > 0]
     out = {"found": [], "missed": [], "extra": left}
     for what, at in [(s[name], s["from_m"]) for s in reference if s["from_m"] > 0]:
@@ -77,14 +78,21 @@ def agreement(reference: dict, reading: dict, step_m: float, length_m: float) ->
     def known(name):
         return reference.get(name) is not None and reading.get(name) is not None
 
-    phases = changes(reference["phases"], reading["phases"], "kind", length_m)
-    gears = changes(reference["gears"], reading["gears"], "gear", length_m)
+    def off(name, scale=1.0):
+        return spread((_column(reading, name) - _column(reference, name)) * scale) if known(name) else None
+
+    def off_places(key, name):
+        found = changes(reference[key], reading[key], name, length_m)
+        return {**found, "off_m": spread([x["off_m"] for x in found["found"]])}
+
     return {
         "line_m": spread(beside(reference, reading, step_m)) if known("x_m") else None,
-        "speed_kmh": spread(_column(reading, "speed_kmh") - _column(reference, "speed_kmh")) if known("speed_kmh") else None,
+        "speed_kmh": off("speed_kmh"),
+        **{f"{pedal}_pct": off(pedal, 100) for pedal in PEDALS},
         "same_phase": round(same_phase(reference["phases"], reading["phases"], length_m), 3),
-        "phases": {**phases, "off_m": spread([x["off_m"] for x in phases["found"]])},
-        "gears": {**gears, "off_m": spread([x["off_m"] for x in gears["found"]])},
+        "phases": off_places("phases", "kind"),
+        "gears": off_places("gears", "gear"),
+        "techniques": off_places("techniques", "kind"),
     }
 
 
@@ -104,11 +112,17 @@ def told(found: dict) -> str:
         return "inconnu" if errors is None else f"{errors['median']} {unit} une fois sur deux, {errors['p95']} dans 95 % des cas, {errors['max']} au pire"
 
     lines = [f"Trajectoire : {size(found['line_m'], 'm')}", f"Vitesse : {size(found['speed_kmh'], 'km/h')}",
+             f"Accélérateur : {size(found['throttle_pct'], '%')}", f"Frein : {size(found['brake_pct'], '%')}",
              f"Même phase sur {100 * found['same_phase']:.1f} % du tour"]
-    for key, name in (("phases", "Phases"), ("gears", "Rapports")):
+    for key, name in (("phases", "Phases"), ("gears", "Rapports"), ("techniques", "Techniques")):
         part = found[key]
         lines.append(f"{name} : {len(part['found'])} retrouvés ({size(part['off_m'], 'm')}), {len(part['missed'])} manqués {part['missed']}, "
                      f"{len(part['extra'])} en trop {part['extra']}")
+        kinds = {x["what"]: [0, 0, 0] for x in part["found"]}
+        for at, whats in enumerate(([x["what"] for x in part["found"]], [w for w, _ in part["missed"]], [w for w, _ in part["extra"]])):
+            for what in whats:
+                kinds.setdefault(what, [0, 0, 0])[at] += 1
+        lines += [f"  {what} : {found_} sur {found_ + missed}, {extra} en trop" for what, (found_, missed, extra) in kinds.items() if key != "gears"]
     return "\n".join(lines)
 
 

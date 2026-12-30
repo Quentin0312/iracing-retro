@@ -58,7 +58,7 @@ Un changement est daté du début du geste, pas du moment où le seuil est franc
 
 ### Vérifier la lecture d'un autre pilote
 
-`python -m iretro.driven_lap.agreement iRacingRetro\courses\<course>` compare les deux lectures de mon meilleur tour : la mienne (`driven_lap.json`) et celle tirée du seul replay (`seen_laps.json`). Distance entre les deux trajectoires, écart de chaque début de phase et de chaque rapport, manqués et en trop. Ce que vaut la lecture sur ma voiture dit ce qu'elle vaut sur celle d'un autre, dont personne n'a la vérité.
+`python -m iretro.driven_lap.agreement iRacingRetro\courses\<course>` compare les deux lectures de mon meilleur tour : la mienne (`driven_lap.json`) et celle tirée du seul replay (`seen_laps.json`). Distance entre les deux trajectoires, écart de vitesse et de pédales, puis chaque phase, chaque rapport et chaque technique : à combien de mètres, manqués et en trop. Ce que vaut la lecture sur ma voiture dit ce qu'elle vaut sur celle d'un autre, dont personne n'a la vérité.
 
 ## Les bords de la piste
 

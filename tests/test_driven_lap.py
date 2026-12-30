@@ -386,27 +386,33 @@ def test_l_etape_sans_objet_n_est_pas_un_echec(race, monkeypatch):
 
 # ---------------------------------------------------------------- deux lectures du même tour
 
-def circle_lap(outside_m=0.0, phases=(("throttle", 0), ("braking", 400), ("throttle", 600)), gears=((4, 0), (3, 450)), step_m=2.0):
+def circle_lap(outside_m=0.0, phases=(("throttle", 0), ("braking", 400), ("throttle", 600)), gears=((4, 0), (3, 450)), step_m=2.0,
+               brake=0.5, techniques=(("straight_braking", 400),)):
     along = np.arange(0, LENGTH_M, step_m)
     x, y = on_circle(along / LENGTH_M, outside_m)
 
     def spans(found, name):
         ends = [m for _, m in found[1:]] + [LENGTH_M]
         return [{name: what, "from_m": float(m), "to_m": float(end)} for (what, m), end in zip(found, ends)]
-    return {"me": True, "lap": 3, "x_m": x.tolist(), "y_m": y.tolist(), "speed_kmh": [180.0] * len(x), "phases": spans(phases, "kind"), "gears": spans(gears, "gear")}
+    return {"me": True, "lap": 3, "x_m": x.tolist(), "y_m": y.tolist(), "speed_kmh": [180.0] * len(x), "throttle": [1.0] * len(x), "brake": [brake] * len(x),
+            "phases": spans(phases, "kind"), "gears": spans(gears, "gear"), "techniques": spans(techniques, "kind")}
 
 
 def test_accord_de_deux_lectures():
     truth = circle_lap()
     same = agreement(truth, circle_lap(), 2.0, LENGTH_M)
     assert (same["line_m"]["max"], same["speed_kmh"]["max"], same["same_phase"]) == (0, 0, 1) and not same["phases"]["missed"] + same["phases"]["extra"]
-    # 0,3 m à côté, un freinage lu 10 m trop tard, un rapport manqué, une phase inventée
-    read = circle_lap(0.3, (("throttle", 0), ("braking", 410), ("throttle", 600), ("off_throttle", 2000), ("throttle", 2050)), ((4, 0),))
+    # 0,3 m à côté, un freinage lu 10 m trop tard et trop fort, un rapport manqué, une phase inventée, une technique prise pour une autre
+    read = circle_lap(0.3, (("throttle", 0), ("braking", 410), ("throttle", 600), ("off_throttle", 2000), ("throttle", 2050)), ((4, 0),),
+                      brake=0.55, techniques=(("trail_braking", 400),))
     found = agreement(truth, {**read, "speed_kmh": None}, 2.0, LENGTH_M)
     assert found["line_m"]["median"] == pytest.approx(0.3, abs=.01) and found["speed_kmh"] is None
     assert found["phases"]["found"] == [{"what": "braking", "at_m": 400.0, "off_m": 10.0}, {"what": "throttle", "at_m": 600.0, "off_m": 0.0}]
     assert found["phases"]["extra"] == [("off_throttle", 2000.0), ("throttle", 2050.0)] and found["gears"]["missed"] == [(3, 450.0)]
     assert found["same_phase"] == pytest.approx(1 - 60 / LENGTH_M, abs=.001)
+    assert (found["brake_pct"]["max"], found["throttle_pct"]["max"]) == (5, 0)
+    assert (found["techniques"]["missed"], found["techniques"]["extra"]) == ([("straight_braking", 400.0)], [("trail_braking", 400.0)])
+    assert "  braking : 1 sur 1, 0 en trop" in told(found) and "  off_throttle : 0 sur 0, 1 en trop" in told(found)
 
 
 def test_accord_dans_une_course(race):
