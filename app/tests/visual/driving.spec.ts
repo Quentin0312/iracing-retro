@@ -173,6 +173,18 @@ test('sur un écran de téléphone, la carte et ce qu’on y lit tiennent en lar
   });
 });
 
+test('la carte suit la fenêtre, plus étroite comme plus large', async ({ page }) => {
+  await openLap(page);
+  await compareWith(page, 'Søren Holm');
+  for (const width of [900, 1500]) {
+    await page.setViewportSize({ width, height: 900 });
+    const room = async () => (await card(page).evaluate((element) => element.clientWidth)) - ((await map(page).boundingBox())?.width ?? 0);
+    await expect.poll(room).toBeGreaterThanOrEqual(0);
+    await expect.poll(room).toBeLessThan(60); // les marges de la carte
+    expect(await layoutProblems(page)).toEqual([]);
+  }
+});
+
 test('au clavier : les flèches parcourent le tour, Échap quitte le virage', async ({ page }) => {
   await openLap(page);
   await map(page).getByRole('button', { name: 'Lodge' }).press('Enter');

@@ -1,5 +1,6 @@
 .root {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* sans quoi le dessin garde la carte à sa largeur, même quand la fenêtre rétrécit */
   gap: var(--space-3);
 }
 
