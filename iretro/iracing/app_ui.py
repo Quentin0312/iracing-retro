@@ -93,14 +93,6 @@ def windows_of(exes: Collection[str]) -> list[int]:
     return found
 
 
-def title_of(hwnd: int) -> str:
-    """Le titre d'une fenêtre, sans rien demander à son programme."""
-    import ctypes
-    text = ctypes.create_unicode_buffer(256)
-    ctypes.WinDLL("user32").GetWindowTextW(hwnd, text, len(text))
-    return text.value
-
-
 class App:
     """La fenêtre de l'application iRacing. OSError ou ImportError si UI Automation est indisponible."""
 
@@ -116,11 +108,14 @@ class App:
             self._page.AddProperty(self._id(name))
 
     def _window(self):
-        try:
-            hwnd = next((h for h in windows_of({UI_EXE.lower()}) if title_of(h) == WINDOW_NAME), None)
-            return self._uia.ElementFromHandle(hwnd) if hwnd else None
-        except Exception:  # noqa: BLE001  (fenêtre qui vient de disparaître, session verrouillée : COMError, au tour suivant)
-            return None
+        for hwnd in windows_of({UI_EXE.lower()}):
+            try:
+                el = self._uia.ElementFromHandle(hwnd)
+                if el.CurrentName == WINDOW_NAME:
+                    return el
+            except Exception:  # noqa: BLE001  (fenêtre qui disparaît, session verrouillée : COMError, au tour suivant)
+                continue
+        return None
 
     def read(self) -> list[tuple[str, str]] | None:
         """Les éléments de la fenêtre, dans l'ordre du document, en paires (nom, type). None sans fenêtre."""
@@ -245,4 +240,4 @@ class App:
         return True
 
 
-__all__ = ["App", "MIN_NODES", "NO_WINDOW", "exe_of", "find_by_label", "letters", "save_tree", "title_of", "windows_of"]
+__all__ = ["App", "MIN_NODES", "NO_WINDOW", "exe_of", "find_by_label", "letters", "save_tree", "windows_of"]

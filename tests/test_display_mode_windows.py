@@ -115,7 +115,7 @@ def web_app(tmp_path, monkeypatch):
                           "--no-default-browser-check", "--force-renderer-accessibility", "--window-size=1000,900"])
     app = app_ui.App()
     try:
-        assert ms.wait(lambda: choice(app) == "openxr", 60), [app_ui.title_of(h) for h in app_ui.windows_of({browser.name})]
+        assert ms.wait(lambda: choice(app) == "openxr", 60), app.describe()
         yield app
     finally:
         subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
