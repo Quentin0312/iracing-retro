@@ -20,6 +20,7 @@ from .analyse import ANALYSE, DECOUPAGE
 from .analyses import ANALYSIS_SETTINGS
 from .batch import BATCH_STATE, REPLAY_ARCHIVE
 from .capture import CLIP_CAPTURES, MONTAGE_PLAN, clip_captures
+from .car_frames import CAR_FRAMES, CarFrames, CarFramesWriter, read_car_frames
 from .core import (DOCS_DIR, REPLACE_FOR_S, SCHEMAS_DIR, Format, FormatError, dumps, file_exists, read_file, read_json,
                    remove_file, replace_file, retry_while_locked, write_bytes_atomic, write_json)
 from .driven_lap import DRIVEN_LAP, PHOTO_DIR, SEEN_LAPS, TRACK_EDGES, TRACK_PHOTO, circuit_folder
@@ -36,7 +37,7 @@ from .telemetrie import DRIVING, TELEMETRY
 from .trace import TRACE, read_raw, read_session
 
 # Tous les formats, dans l'ordre de la chaîne : chacun a sa page dans docs/ et son schéma.
-ALL: tuple[Format, ...] = (TRACE, MOMENTS, FULL_RACE, IRACING_LAPS, EVENTS, COURSE, POSITIONS, CIRCUIT, INDEX, ANALYSE, DECOUPAGE, REFERENCE_GAP, SEMAINE,
+ALL: tuple[Format, ...] = (TRACE, MOMENTS, FULL_RACE, CAR_FRAMES, IRACING_LAPS, EVENTS, COURSE, POSITIONS, CIRCUIT, INDEX, ANALYSE, DECOUPAGE, REFERENCE_GAP, SEMAINE,
                           TELEMETRY, DRIVING, DRIVEN_LAP, TRACK_EDGES, TRACK_PHOTO, ANALYSIS_SETTINGS, BATCH_STATE, REPLAY_ARCHIVE,
                           CLIP_CAPTURES, MONTAGE_PLAN, FAVORITES, PUBLICATION)
 BY_NAME: dict[str, Format] = {f.name: f for f in ALL}
@@ -44,5 +45,5 @@ BY_NAME: dict[str, Format] = {f.name: f for f in ALL}
 __all__ = ["MY_FAULTS", "Format", "FormatError", "file_exists", "read_file", "read_json", "remove_file", "retry_while_locked", "write_json", "write_bytes_atomic", "replace_file", "dumps", "read_raw", "read_session",
            "DOCS_DIR", "REPLACE_FOR_S", "SCHEMAS_DIR", "ALL", "BY_NAME",
            "TRACE", "MOMENTS", "FULL_RACE", "passage", "segment_at", "COMPRESSED_SUFFIX", "is_filmed", "needs_compression",
-           "segment_compressed", "video_sources", "videos_covering", "BATCH_STATE", "REPLAY_ARCHIVE", "CLIP_CAPTURES", "MONTAGE_PLAN", "clip_captures", "IRACING_LAPS", "EVENTS", "COURSE", "POSITIONS", "CIRCUIT", "INDEX", "ANALYSE", "DECOUPAGE", "REFERENCE_GAP", "SEMAINE",
+           "segment_compressed", "video_sources", "videos_covering", "BATCH_STATE", "REPLAY_ARCHIVE", "CLIP_CAPTURES", "MONTAGE_PLAN", "clip_captures", "CAR_FRAMES", "CarFrames", "CarFramesWriter", "read_car_frames", "IRACING_LAPS", "EVENTS", "COURSE", "POSITIONS", "CIRCUIT", "INDEX", "ANALYSE", "DECOUPAGE", "REFERENCE_GAP", "SEMAINE",
            "TELEMETRY", "DRIVING", "DRIVEN_LAP", "SEEN_LAPS", "TRACK_EDGES", "TRACK_PHOTO", "PHOTO_DIR", "circuit_folder", "ANALYSIS_SETTINGS", "FAVORITES", "PUBLICATION"]

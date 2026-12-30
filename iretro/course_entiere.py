@@ -12,6 +12,8 @@ Sorties, dans le dossier de la course (iRacingRetro/courses/<replay>/) :
   course_entiere.json   de quoi la synchroniser avec les données (format iretro.full-race,
                         docs/format-course-entiere.md) : temps de session de la 1re image de chaque
                         morceau, caméras réellement filmées, contrôle de la synchro en cours de vidéo.
+  car_frames.jsonl.gz   toutes les voitures à chaque image du replay, relevées pendant la capture
+                        (iracing.car_recorder, docs/format-car-frames.md) ; s'il rate, la vidéo n'en dépend pas.
   Les chemins sont relatifs à la racine iRacingRetro/.
 
 La capture s'arrête `marge_apres_damier_s` (config, 5 s) après mon passage sous le damier
@@ -303,6 +305,7 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
     from contextlib import nullcontext
     from .enregistreur_son import DureeInconnue, Enregistreur, duree_video, remettre_son, taille_video
     from .synchro import trouver_coupe_vers
+    from .iracing.car_recorder import CarRecorder
     from .iracing.videos import discard_interrupted_capture, new_files, snapshot, wait_new_file
     from .scan_replay import attendre_temps_frais, race_session_num, seek
     from .common import player_car
@@ -342,6 +345,8 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
     # 19/12 : 491 s lu alors que la vidéo partait de 0 s). On attend qu'il avance
     # vraiment à vitesse normale avant de lancer la capture et de noter le début.
     attendre_temps_frais(lambda: ir["SessionTime"])
+    releve = CarRecorder(sn)
+    releve.start()
     enreg = Enregistreur(son, dossier / f"{NOM_VIDEO}.wav") if son else nullcontext()
     enreg.__enter__()
     capture_lancee = False
@@ -413,9 +418,11 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
             ir.replay_set_play_speed(0)
         finally:
             enreg.__exit__(None, None, None)
+            releve.stop()
         if interrompu:          # bouton Arrêter : ni vidéo ni son partiels qui traînent
             discard_interrupted_capture(vdir, avant, [dossier / f"{NOM_VIDEO}.wav"] if son else [], say)
 
+    releve.save(dossier, say)
     # Chaque étape après la capture le dit au journal : si l'une ne répond plus, on sait laquelle.
     say("Course entière : capture arrêtée, attente de la fin d'écriture de la vidéo par iRacing…")
     dernier = wait_new_file(vdir, avant, timeout=180)

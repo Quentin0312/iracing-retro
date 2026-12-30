@@ -11,7 +11,7 @@ import time
 from ..formats import SEMAINE
 from ..perf.progression import progression as progression_courses
 from ..version import code_version
-from .donnees import CourseSemaine
+from .donnees import CourseSemaine, one_per_race
 from .evenements import mes_erreurs, zones_de_depassement
 from .evolution import evolution
 from .faits import faits
@@ -35,9 +35,10 @@ def bilan(cle: str, courses: list[CourseSemaine], reference: dict | None = None,
     ecarts = ecarts_aux_autres(courses, ok)
     carte = carte_des_virages(virages, passages, ecarts)
     cmp_ = comparaison_semaine(virages, ecarts)
-    evo = evolution(courses)
+    races = one_per_race(courses)
+    evo = evolution(races)
     ench = enchainements_semaine(courses, ok)
-    prog = progression_courses([c.analyse for c in courses if c.id in ok])
+    prog = progression_courses([c.analyse for c in races if c.id in ok])
     trace = next((c for c in reversed(courses) if c.circuit), None)
     plan = trace.circuit if trace else None
     dep = zones_de_depassement(courses, ok, virages, plan)
@@ -53,7 +54,7 @@ def bilan(cle: str, courses: list[CourseSemaine], reference: dict | None = None,
                     "categorie": serie.get("categorie"),
                     "circuit": {k: circuit.get(k) for k in ("id", "nom_affiche", "configuration", "longueur_m")},
                     "voiture": {k: voiture.get(k) for k in ("id", "nom", "classe")},
-                    "du": courses[0].date, "au": courses[-1].date, "nb_courses": len(courses)},
+                    "du": courses[0].date, "au": courses[-1].date, "nb_courses": len(races)},
         "avertissements": avert,
         "carte": {"trace": f"courses/{trace.id}/circuit.json" if trace else None,
                   "decoupage": chemin_reference if reference else None, "virages": carte},

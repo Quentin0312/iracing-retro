@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 import iretro
+from iretro.formats import CarFramesWriter
 from tests import essai_capture as essai
 
 
@@ -30,6 +31,21 @@ def test_mots_cherches_ecrits_par_la_chaine():
     """Un message reformulé ferait échouer l'essai sur le PC, ou pire, ne plus rien vérifier."""
     code = "\n".join(p.read_text(encoding="utf-8") for p in Path(iretro.__file__).parent.rglob("*.py"))
     assert [words for _wanted, words, _what in essai.JOURNAL if words not in code] == []
+
+
+@pytest.mark.parametrize("missing, worst", [(range(0), 0), (range(20, 60), 0), (range(300, 308), 8), (range(300, 309), 9)])
+def test_voitures_relevees_sans_trou(tmp_path, missing, worst):
+    """Huit images manquées d'affilée au plus, celles des trois premières secondes à part."""
+    frames = [f for f in range(600) if f not in missing]
+    record = CarFramesWriter(2, {})
+    record.add(frames, [f / 60 for f in frames], {i: {"lap_pct": [0.5] * len(frames)} for i in range(3)})
+    record.save(tmp_path)
+    assert essai.recording_check(tmp_path) == (worst <= 8, f"3 voitures relevées sur {len(frames)} images en 10 s, "
+                                                           f"{len(missing)} manquées, {worst} d'affilée au plus")
+
+
+def test_voitures_pas_relevees(tmp_path):
+    assert essai.recording_check(tmp_path) == (False, "voitures : aucun relevé")
 
 
 @pytest.mark.windows

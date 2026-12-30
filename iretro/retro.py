@@ -31,7 +31,8 @@ Usage :
 Options pour reprendre une étape : --sans-scan (réutilise trace.jsonl.gz),
 --sans-capture (ne filme pas : données et moments seulement, ou course déjà filmée), --sans-montage.
 --reprendre : saute tout ce qui est déjà fait (trace, course filmée, vidéo
-finale), pour relancer une course qui a échoué.
+finale), pour relancer une course qui a échoué. Une course déjà filmée depuis un
+autre fichier de replay ne l'est pas deux fois (code de sortie 8) : voir iretro.same_race.
 --garder-iracing : ne pas refermer iRacing à la fin.
 --ecran principal : ne pas utiliser l'écran virtuel (par défaut, s'il existe un
 écran virtuel 16/9, iRacing s'y ouvre en fond et la capture sort en 16/9 :
@@ -47,6 +48,7 @@ import argparse
 import time
 from pathlib import Path
 
+from . import same_race
 from .awake import keep_awake
 from .common import arret_propre, connect, data_dir, lower_priority, videos_dir
 from .config import config
@@ -55,8 +57,9 @@ from .formats import FULL_RACE, MOMENTS, MONTAGE_PLAN, clip_captures, is_filmed
 from .iracing import display_mode
 
 
-CODE_SPECTATEUR = 5            # code de sortie : replay enregistré en spectateur, aucune course à moi dedans
+CODE_SPECTATEUR = 5            # code de sortie : replay enregistré en spectateur, ma voiture n'y roule pas
 CODE_SANS_COURSE = 6           # code de sortie : replay d'une séance sans course (essais libres…)
+CODE_DEJA_FILMEE = 8           # code de sortie : course déjà filmée, depuis un autre fichier de replay
 
 
 def log(msg: str) -> None:
@@ -186,19 +189,22 @@ def main(argv=None):
         # verdict d'iRacing seuls, comme à l'extraction. Pas écrits ici : events.json est écrit par
         # l'étape des événements du lot, après l'analyse et la télémétrie qui le précisent.
         from . import events
+        from .course_entiere import fin_de_course
         from .highlights import detect, filter_score, summary
         evenements = events.for_moments(folder, trace)
         result = filter_score(detect(trace, events=evenements), a.score_min)
+        fin_course_s = fin_de_course(result.get("race"), trace.retired_s(trace.player))
+        if a.reprendre and not a.sans_capture:
+            same_race.check(folder, trace, fin_course_s, say=log)
         MOMENTS.write(moments_path, result)
         log("Moments forts :\n" + summary(result))
 
         id_son = sortie_son.id if sortie_son else None
         if not a.sans_capture:
-            from .course_entiere import capture_ratee, filmer, fin_de_course, marge_de_fin
+            from .course_entiere import capture_ratee, filmer, marge_de_fin
             from .fenetre_sim import remplir
             if ecran_ui is not None:
                 remplir(ecran_ui, say=log)
-            fin_course_s = fin_de_course(result.get("race"), trace.retired_s(trace.player))
             m = filmer(ir, folder, a.camera_course, result["player"].get("car_number"),
                        result.get("race", {}).get("session_num"), say=log, son=id_son,
                        max_s=a.course_max_min * 60 if a.course_max_min else None,
@@ -268,13 +274,14 @@ def main(argv=None):
 
 def lancer(argv=None) -> None:
     """`main`, avec un code de sortie à lui pour un replay qui n'est pas une course à moi (spectateur, essais
-    libres) : le lot l'écarte sans le retenter."""
+    libres) ou dont la course est déjà filmée : le lot l'écarte sans le retenter."""
     from .trace import NoRaceReplay, SpectatorReplay
+    codes = {SpectatorReplay: CODE_SPECTATEUR, NoRaceReplay: CODE_SANS_COURSE, same_race.AlreadyFilmed: CODE_DEJA_FILMEE}
     try:
         main(argv)
-    except (SpectatorReplay, NoRaceReplay) as e:   # iRacing, son et écran déjà remis par main
+    except tuple(codes) as e:   # iRacing, son et écran déjà remis par main
         log(f"Rien à analyser : {e}")
-        raise SystemExit(CODE_SPECTATEUR if isinstance(e, SpectatorReplay) else CODE_SANS_COURSE) from None
+        raise SystemExit(codes[type(e)]) from None
 
 
 if __name__ == "__main__":

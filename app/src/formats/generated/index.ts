@@ -4,6 +4,7 @@ export type { AnalysesViewDoc } from './analyses-view.schema';
 export type { AnalysisSettingsDoc } from './analysis-settings.schema';
 export type { BackgroundViewDoc } from './background-view.schema';
 export type { BatchStateDoc } from './batch-state.schema';
+export type { CarFramesDoc } from './car-frames.schema';
 export type { CircuitDoc } from './circuit.schema';
 export type { ClipCapturesDoc } from './clip-captures.schema';
 export type { CourseDoc } from './course.schema';

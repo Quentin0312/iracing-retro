@@ -6,11 +6,11 @@ verrou, demande d'arrêt, règle qui choisit les courses), qui passe par `iretro
 
 ## L'état du lot (`lot/etat.json`)
 
-Format `iretro.batch-state`, version **1.2** ([schéma](schemas/batch-state.schema.json)), écrit
+Format `iretro.batch-state`, version **1.3** ([schéma](schemas/batch-state.schema.json)), écrit
 après chaque étape (`essai.json` à la place pour un essai court, même format) :
 
 ```json
-{"format": "iretro.batch-state", "version": "1.2",
+{"format": "iretro.batch-state", "version": "1.3",
  "dernier_lot": "2026-12-20T20:59:00",
  "replays": {
   "rf_1600_oulton_park8.rpy": {
@@ -31,9 +31,11 @@ après chaque étape (`essai.json` à la place pour un essai court, même format
 - Un replay choisi mais pas traité (arrêt demandé, plus assez de place) a une entrée vierge
   (`{"essais": 0, "etapes": {}}`) : il reste à analyser même si `dernier_lot` avance.
 - `statut` : `en_cours`, `fait`, `echec` (retenté au lot suivant tant qu'il reste des essais,
-  réglage `[lot] max_essais`), `abandonne`, `spectateur` (replay enregistré en spectateur : ce n'est pas
-  ma course, il sort de la file sans être retenté ni montré dans l'historique ; 1.1),
-  `sans_course` (séance d'essais libres ou de qualification seule, ou session quittée avant le départ : écarté de la même façon ; 1.2). `erreur` : la cause du dernier échec. Un `en_cours` sans
+  réglage `[lot] max_essais`), `abandonne`, `spectateur` (ma voiture n'y roule pas : replay
+  enregistré en spectateur, ou course rejointe seulement pour la regarder ; il sort de la file sans être retenté ni
+  montré dans l'historique ; 1.1),
+  `sans_course` (séance d'essais libres ou de qualification seule, ou session quittée avant le départ : écarté de la même façon ; 1.2),
+  `doublon` (course déjà filmée depuis un autre fichier de replay, voir « La même course dans deux replays » : écarté de la même façon ; 1.3). `erreur` : la cause du dernier échec. Un `en_cours` sans
   lot vivant (verrou absent ou pid disparu) vient d'un lot mort en route : le lot suivant remet en
   ordre ce qu'il a laissé, le passe en `echec` (« lot arrêté net pendant … ») et le reprend.
 - `etapes` : `ok`, `echec`, `ignoree` (sans objet) ; `module absent` ne s'écrit plus, mais un état
@@ -42,8 +44,24 @@ après chaque étape (`essai.json` à la place pour un essai court, même format
   (reference_gap.json), depuis le 24/12, et `tour` (driven_lap.json, seulement après une télémétrie `ok`), depuis le 30/12.
 - Les clés d'origine restent en français (pas de renommage hors version majeure).
 
-Historique : 1.2, statut `sans_course` ; 1.1, statut `spectateur`. Avant la 1.0 versionnée, le fichier notait `"version": 1` sans champ `format` ; il se
+Historique : 1.3, statut `doublon` ; 1.2, statut `sans_course` ; 1.1, statut `spectateur`. Avant la 1.0 versionnée, le fichier notait `"version": 1` sans champ `format` ; il se
 lit tel quel (`legacy_unnamed`) et prend le champ `format` à sa prochaine écriture.
+
+### La même course dans deux replays
+
+iRacing numérote chaque session (`SubSessionID`) et je n'y ai qu'une voiture : `iretro.same_race` reconnaît ainsi la
+course d'un replay, quel que soit le nom du fichier, une fois le replay lu (2 minutes) et avant de filmer.
+
+- **Enregistrée deux fois** (en sortant de la voiture, puis en quittant la session) : la vidéo de l'autre course montre
+  déjà tout ce que ce replay montre de ma course. Il est écarté (`doublon`). Le relevé le plus long des deux sert aux
+  deux : si je suis parti avant les autres, le replay enregistré en dernier a leur arrivée et les résultats définitifs, et
+  les données de la course déjà filmée sont refaites avec lui à la fin du lot.
+- **Rejointe après une coupure**, ou premier enregistrement fait en pleine course : aucune vidéo ne montre tout. Les deux
+  replays sont filmés et analysés, chacun dans son dossier, et le journal le dit. [La semaine](format-semaine.md) n'y
+  compte qu'une course. Mes courses en montre deux.
+- **Rejointe seulement pour la regarder** (ma voiture absente, ou jamais sortie de son stand) : rien de moi à montrer, le
+  replay est écarté (`spectateur`).
+- Sans numéro de session (hors ligne), ou si l'autre vidéo manque, est coupée ou n'est pas datée : filmée, comme n'importe quelle course.
 
 ### Avancement d'une analyse en cours (`progress`)
 
@@ -65,7 +83,7 @@ La page Analyses lit `replays.<nom>.progress` pour montrer le vrai avancement.
   désactivée, extraction échouée) est absente de `finished` ou notée aussitôt finie. L'étape
   `evenements` (quelques secondes) n'a pas d'entrée à elle : elle est comptée dans `telemetrie`, comme `tour`, et `comparaison` dans `analyse`.
 - `progress` est remis à zéro au début de chaque essai. Le statut du replay (`statut` : `en_cours`,
-  `fait`, `echec`, `abandonne`, `spectateur`, `sans_course`) et `etapes` (résultat de chaque étape) restent inchangés.
+  `fait`, `echec`, `abandonne`, `spectateur`, `sans_course`, `doublon`) et `etapes` (résultat de chaque étape) restent inchangés.
 
 ## Le verrou du lot (`lot/lot.verrou`)
 

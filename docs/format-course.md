@@ -19,6 +19,7 @@ Dans `iRacingRetro/courses/<course>/` (`<course>` = nom du replay sans extension
 | `moments.json` | détection | Moments forts et clips retenus pour la vidéo. |
 | `clips/` , `clips/captures.json` | capture des clips (courses filmées avant la prise unique) | Clips bruts (sans overlay) et temps de session de leur première image. |
 | `course_entiere.json` , `course_entiere.mp4` | capture de la course entière (lot du soir) | Vidéo brute de toute la course et temps de session de sa première image ([format-course-entiere.md](format-course-entiere.md)). Prise unique : les clips y sont découpés. |
+| `car_frames.jsonl.gz` | capture de la course entière | Avancement, volant et rapport de toutes les voitures, 60 fois par seconde ([format-car-frames.md](format-car-frames.md)). Absent d'une course filmée avant lui, ou quand il a raté. |
 | `replay.json` | archivage (lot du soir) | Nom, empreinte et emplacement du replay archivé (`iRacingRetro/replays/`). |
 | `iracing_laps.json` | `iretro.iracing_laps` (résultats officiels d'iRacing, s'ils ont été récupérés) | Verdict d'iRacing tour par tour pour tous les pilotes : [format-iracing-laps.md](format-iracing-laps.md). |
 | **`course.json`** | **extraction** | Le manifeste, décrit ci-dessous. |

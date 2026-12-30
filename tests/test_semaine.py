@@ -421,6 +421,97 @@ def test_une_course_sans_trace_ou_sans_evenements(sem, tmp_path):
     assert sem[1]["avertissements"] == [] and [a.split(" : ")[0] for a in doc["avertissements"]] == [second]
 
 
+def _en_replays(source, racine, replays):
+    """La même semaine, sa troisième course gardée dans plusieurs replays : {nom: mes tours qu'il montre}."""
+    shutil.copytree(source, racine)
+    entiere = racine / "courses" / "semaine_synth_3"
+    for nom, tours in replays.items():
+        dossier = racine / "courses" / nom
+        shutil.copytree(entiere, dossier)
+        docs = {f: json.loads((dossier / f).read_text(encoding="utf-8")) for f in ("course.json", "analyse.json", "events.json")}
+        course, analyse_, evenements = docs.values()
+        course.update(id=nom, date=f"2026-12-18T20:{30 + tours.stop}:00",
+                      chrono={"depart_s": 100.0 * tours.start, "fin_trace_s": 100.0 * max(tours.stop, tours.start + 1) - 5},
+                      session={"subsession_id": 333, "num_session_course": 2})
+        resultat = course["resultat"]
+        resultat["tours_course"] = 8
+        miens = [t for t in course["voitures"][course["pilote"]["car_idx"]]["tours"] if t["n"] in tours]
+        course["clips"] = []
+        course["videos"]["course_entiere"]["segments"] = [
+            {"fichier": f"courses/{nom}/course.mp4", "video_debut_s": miens[0]["debut_s"], "video_fin_s": miens[-1]["fin_s"]}] if miens else []
+        for voiture in course["voitures"]:
+            moi = voiture["car_idx"] == course["pilote"]["car_idx"]
+            voiture["tours"] = [t for t in voiture["tours"] if t["n"] in tours]
+            voiture.update(grille=resultat["grille"] if moi and 1 in tours else None, arrivee=resultat["arrivee"] if moi else None,
+                           arrivee_officielle=None)
+        analyse_.update(course=nom, passages=[p for p in analyse_["passages"] if p["tour"] in tours])
+        evenements["events"] = [e for e in evenements["events"] if e["lap"] in tours]
+        for f, doc in docs.items():
+            (dossier / f).write_text(json.dumps(doc), encoding="utf-8")
+    shutil.rmtree(entiere)
+    return racine
+
+
+def _compte(doc):
+    """Ce que la semaine compte, sans dire d'où : courses, tours, places, dépassements, passages dans chaque virage."""
+    faits = {f["id"]: f["valeurs"] for f in doc["faits"]}
+    return (doc["semaine"]["nb_courses"], faits["volume"], faits["places"],
+            {v: [(p["tour"], p["temps_s"], p["rang"]) for p in ps] for v, ps in doc["passages"].items()})
+
+
+def test_course_rejointe_apres_une_coupure(sem, tmp_path):
+    """Deux replays, chacun sa partie : tous mes passages comptent, dans une seule course, celle du replay qui a l'arrivée."""
+    from iretro import week_view
+    racine = _en_replays(sem[0], tmp_path / "retro", {"avant": range(1, 5), "apres": range(5, 9)})
+    doc = semaine.calculer(racine, CLE)
+    assert _compte(doc) == _compte(sem[1]) and semaine.a_jour(racine, CLE)
+    ligne, entiere = doc["evolution"]["courses"][-1], sem[1]["evolution"]["courses"][-1]
+    assert [v["fichier"] for v in ligne["best_lap_videos"]] == [f"courses/{'avant' if ligne['best_lap_n'] < 5 else 'apres'}/course.mp4"]
+    memes = ("grille", "arrivee", "tours_propres", "meilleur_tour_s", "best_lap_n", "tour_moyen_s", "regularite_s", "ecart_meilleur_tour_s")
+    assert ligne["course"] == "apres" and [ligne[k] for k in memes] == [entiere[k] for k in memes]
+    assert doc["progression"]["courses"] == ["semaine_synth_1", "semaine_synth_2", "apres"]
+    vue = week_view.build(racine, CLE)
+    assert vue["places"]["apres"] == week_view.build(sem[0], CLE)["places"]["semaine_synth_3"] and len(vue["places"]) == 3
+    assert {p["course"] for p in doc["passages"]["V1"]} == {"semaine_synth_1", "semaine_synth_2", "avant", "apres"}
+    assert week_view.listing(racine)["weeks"][0]["races"] == 3
+
+
+def test_course_rejointe_sans_y_boucler_un_tour(sem, tmp_path):
+    """Le second replay n'a aucun tour à moi, mais il a l'arrivée : il compte aussi."""
+    racine = _en_replays(sem[0], tmp_path / "retro", {"avant": range(1, 5), "apres": range(9, 9)})
+    course = json.loads((racine / "courses" / "apres" / "course.json").read_text(encoding="utf-8"))
+    course["voitures"][course["pilote"]["car_idx"]]["arrivee"] = 7
+    (racine / "courses" / "apres" / "course.json").write_text(json.dumps(course), encoding="utf-8")
+    doc = semaine.calculer(racine, CLE)
+    ligne = doc["evolution"]["courses"][-1]
+    assert doc["semaine"]["nb_courses"] == 3
+    assert (ligne["course"], ligne["grille"], ligne["arrivee"], ligne["tours_propres"]) == ("apres", 5, 7, 2)
+
+
+@pytest.mark.parametrize("filmes, garde", [(["bref"], "bref"), (["bref", "long"], "long"), ([], "long")])
+def test_course_analysee_depuis_deux_replays(sem, tmp_path, filmes, garde):
+    """Un replay qui n'apprend rien de plus ne compte pas ; à tours égaux reste celui qui est filmé, puis le plus long."""
+    from iretro.formats import COURSE, FULL_RACE
+    racine = _en_replays(sem[0], tmp_path / "retro", {"debut": range(1, 4), "long": range(1, 9), "bref": range(1, 9)})
+    course = COURSE.load(racine / "courses" / "long")
+    course["chrono"]["fin_trace_s"] += 100
+    COURSE.write(racine / "courses" / "long", course)
+    for nom in filmes:
+        FULL_RACE.write(racine / "courses" / nom, {"segments": [{"fichier": "course.mp4", "debut_s": 1.0, "fin_s": 800.0}]})
+        (racine / "courses" / nom / "course.mp4").write_bytes(b"x")
+    doc = semaine.calculer(racine, CLE)
+    assert _compte(doc) == _compte(sem[1]) and semaine.a_jour(racine, CLE)
+    assert [c["id"] for c in doc["calcul"]["courses"]] == ["semaine_synth_1", "semaine_synth_2", garde]
+
+
+def test_course_dont_deux_replays_se_recouvrent(sem, tmp_path):
+    """Course longue : enregistrée en route, puis à la fin, où la mémoire du replay n'en a plus le début."""
+    racine = _en_replays(sem[0], tmp_path / "retro", {"debut": range(1, 6), "fin": range(3, 9)})
+    doc = semaine.calculer(racine, CLE)
+    assert _compte(doc) == _compte(sem[1])
+    assert {p["tour"] for p in doc["passages"]["V1"] if p["course"] == "debut"} == {1, 2}
+
+
 def test_bilan_1_x_recalcule(sem):
     """Un semaine.json 1.x n'est plus lu (2.0 : dépassements et fautes d'events.json) : l'appli le recalcule."""
     from iretro.formats import SEMAINE, write_json

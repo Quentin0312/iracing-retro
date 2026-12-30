@@ -153,9 +153,10 @@ def evenements(nom: str) -> str:
 
 def rattraper_extractions(etat: dict, deja_vues: Collection[str] = ()) -> None:
     """Courses terminées dont les données ne sont plus à jour (extraction, analyse, comparaison, télémétrie, tour, événements).
-    `deja_vues` : celles que ce lot vient de traiter, déjà à jour (sinon « Pas de télémétrie » deux fois)."""
+    `deja_vues` : celles que ce lot vient de traiter, déjà à jour (sinon « Pas de télémétrie » deux fois), sauf si un
+    autre replay de la même course vient de lui donner un relevé plus long (`iretro.same_race`)."""
     for nom, e in etat["replays"].items():
-        if nom in deja_vues:
+        if nom in deja_vues and (e.get("etapes", {}).get("extraction") != OK or extraction_a_jour(paths.dossier_course(nom))):
             continue
         if stop.arret_demande():
             return

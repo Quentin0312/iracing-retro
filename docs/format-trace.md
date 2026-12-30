@@ -12,7 +12,7 @@ Fichier `.jsonl` ou `.jsonl.gz`, écrit par le parcours du replay (`iretro/scan_
   - `format` et `version` (`"iretro.trace"`, `"1.1"`) ; une trace sans `version` est une 1.0, lue de la même façon ;
   - `iracing` (depuis 1.1) : version du simulateur qui a produit la trace, `{"version", "build", "sdk"}` (voir [format-course.md](format-course.md#version-diracing-et-lecture-tolérante)) ;
   - `available_vars` (depuis 1.1) : toutes les variables de télémétrie que ce simulateur donnait, pour voir après coup ce qu'une mise à jour d'iRacing a changé ;
-  - `player.car_idx` : ma voiture (sinon `DriverInfo.DriverCarIdx`) ; un autre pilote dans une trace récrite par `iretro/spectator.py`, où `DriverCarIdx` reste celui qui a enregistré le replay. Quand il n'a pas couru (spectateur), la trace se lit, mais ses lecteurs demandent quel pilote suivre (`trace.SpectatorReplay`) ;
+  - `player.car_idx` : ma voiture (sinon `DriverInfo.DriverCarIdx`) ; un autre pilote dans une trace récrite par `iretro/spectator.py`, où `DriverCarIdx` reste celui qui a enregistré le replay. Quand il n'y roule pas (spectateur, ou revenu dans sa course seulement pour la regarder), la trace se lit, mais ses lecteurs demandent quel pilote suivre (`trace.SpectatorReplay`) ;
   - `session` : `SessionInfo`, `DriverInfo` (noms, numéros, voiture de sécurité exclue), `WeekendInfo` ;
   - `camera_groups` (facultatif) : `[{"num", "name"}]`, pour traduire les caméras suggérées en groupes qui existent vraiment ;
   - `incident_markers` (facultatif) : `[{"SessionTime", "CarIdx"}]`.
@@ -43,7 +43,7 @@ Lu dans iRacing sur 115 s de la course 9, caméra sur moi puis sur un autre pilo
 
 - Caméra sur un autre pilote : `Speed`, `Throttle`, `Yaw` et les autres variables sans `CarIdx` restent celles de ma voiture.
 - `LatAccel` et `LongAccel` sont fausses quand la lecture est accélérée.
-- La lecture en x16 ne voit qu'une image sur 16 ; à 60 valeurs par seconde, il faut lire en x1.
+- La lecture en x16 ne voit qu'une image sur 16 ; à 60 valeurs par seconde, il faut lire en x1 : c'est ce que fait le relevé pris pendant le filmage ([format-car-frames.md](format-car-frames.md)).
 - `SessionTime` se décale par moments d'une à trois images (environ 3 % du temps en x1) : pour dater à l'image près, lire aussi `ReplayFrameNum`.
 - En x1, aucune image n'a manqué sur 120 000 sans filmer. Pendant un filmage, 90 sur 59 000, par trous de 1 à 4 images, toutes dans la première seconde et demie d'une prise.
 
