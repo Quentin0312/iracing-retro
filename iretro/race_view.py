@@ -337,9 +337,13 @@ PICTURE_KEYS = ("left_m", "top_m", "width_m", "height_m", "m_per_px")
 
 def on_the_map(folder: Path, root: Path) -> dict | None:
     """Mon meilleur tour vu de près (`driven_lap.json`), les tours lus dans le replay (`seen_laps.json`), les bords du circuit
-    (`edges.json`) et sa photo (`photo.json`), tous dans le même repère. `None` sans télémétrie, ou sans tour propre."""
-    drawn = DRIVEN_LAP.read(folder)
-    if not drawn or not drawn["laps"]:
+    (`edges.json`) et sa photo (`photo.json`), tous dans le même repère. Sans télémétrie, le mien est celui que le replay donne ;
+    `None` s'il n'y est pas non plus."""
+    drawn, seen = DRIVEN_LAP.read(folder), SEEN_LAPS.read(folder)
+    mine, others = drawn["laps"] if drawn else [], seen["laps"] if seen else []
+    if not mine:
+        drawn, mine, others = seen, [lap for lap in others if lap["me"]], [lap for lap in others if not lap["me"]]
+    if not mine:
         return None
     track, step_m = drawn["track"], drawn["step_m"]
 
@@ -348,8 +352,8 @@ def on_the_map(folder: Path, root: Path) -> dict | None:
         return doc is not None and doc["track"]["origin"] == track["origin"]
 
     where = circuit_folder(root, track["id"])
-    edges, photo, seen = TRACK_EDGES.read(where), TRACK_PHOTO.read(where), SEEN_LAPS.read(folder)
-    laps = drawn["laps"] + (seen["laps"] if comparable(seen) and seen["step_m"] == step_m else [])
+    edges, photo = TRACK_EDGES.read(where), TRACK_PHOTO.read(where)
+    laps = mine + (others if comparable(seen) and seen["step_m"] == step_m else [])
     return {"length_m": track["length_m"], "step_m": step_m, "edges": {k: edges[k] for k in EDGE_KEYS} if comparable(edges) else None,
             "photo": [{"path": (where / one["image"]).relative_to(root).as_posix(), **{k: one[k] for k in PICTURE_KEYS}}
                       for one in photo["pictures"]] if comparable(photo) else None,

@@ -5,14 +5,14 @@ Format `iretro.driven-lap`, version **1.0**. Schéma : [schemas/driven-lap.schem
 | Fichier | Écrit par | Contient |
 | --- | --- | --- |
 | `courses/<course>/driven_lap.json` | `iretro.driven_lap`, étape `tour` du lot | mon meilleur tour, avec toutes mes données (`data: "all"`) |
-| `courses/<course>/seen_laps.json` | la brique qui lit le replay | des tours tirés seulement de ce qu'un replay donne de n'importe quelle voiture (`data: "any_car"`) : un pilote plus rapide, et le mien, pour vérifier que la lecture tombe juste |
+| `courses/<course>/seen_laps.json` | la brique qui lit le replay | des tours tirés seulement de ce qu'un replay donne de n'importe quelle voiture (`data: "any_car"`) : un pilote plus rapide, et le mien, pour vérifier que la lecture tombe juste, ou pour le montrer quand la course n'a pas de télémétrie |
 
 ```
 python -m iretro.driven_lap iRacingRetro\courses\<course>     une course
 python -m iretro.driven_lap --tout                            toutes les courses qui ont une télémétrie
 ```
 
-`iretro.driven_lap` lit `course.json`, `telemetrie.json.gz` (à partir de la 1.3 pour les bords), `pilotage.json` et l'en-tête de la trace, qui dit où est le circuit. Sans télémétrie, rien n'est écrit (code de retour 2). Sans tour propre, `laps` est vide. L'appli le montre dans « Une course » (`driving` de la vue, [api.md](api.md)).
+`iretro.driven_lap` lit `course.json`, `telemetrie.json.gz` (à partir de la 1.3 pour les bords), `pilotage.json` et l'en-tête de la trace, qui dit où est le circuit. Sans télémétrie, rien n'est écrit (code de retour 2) : l'appli montre alors mon tour de `seen_laps.json`, s'il y est. Sans tour propre, `laps` est vide. L'appli le montre dans « Une course » (`driving` de la vue, [api.md](api.md)).
 
 ## Le repère
 
