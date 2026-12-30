@@ -3,7 +3,7 @@
     python -m tests.essai_capture [COURSE]          rend la main tout de suite, l'essai continue sans fenêtre
     python -m tests.essai_capture [COURSE] --ici    dans cette console
 
-Avant : simulateur fermé, application iRacing ouverte et connectée. COURSE : une course déjà filmée dont iRacing a encore le
+Avant : simulateur fermé, session Windows ouverte. COURSE : une course déjà filmée dont iRacing a encore le
 replay ; sans elle, la plus courte.
 
 1. Le choix écran ou casque de l'application passe sur l'écran puis revient, même quand le programme est tué entre les deux.
@@ -30,7 +30,7 @@ from iretro.ffmpeg import trouver_outils
 from iretro.filet import demarrer_detache
 from iretro.formats import COURSE, FULL_RACE, TELEMETRY, TRACE, is_filmed
 from iretro.iracing import display_mode, videos
-from iretro.iracing.app_ui import App
+from iretro.iracing.app_ui import MIN_NODES, App
 from iretro.iracing.mode_selector import MONITOR, Selector, wait
 from iretro.version import code_version
 
@@ -161,6 +161,7 @@ class Trial:
         self.race, self.replay = race, replay
         self.begun = time.time()  # noqa: TID251  (comparé à l'âge des fichiers)
         self.choice = HEADSET
+        self.opened = fermeture.instantane()
         self.before: dict[str, list[str]] = {}
         self.inis: list[Path] = []
         self.failed = 0
@@ -181,6 +182,14 @@ class Trial:
             self.failed += not ok
         return all(ok for ok, _ in checks)
 
+    def current_choice(self) -> str | None:
+        """Le choix que montre l'application. Sans fenêtre, elle est démarrée de nouveau : sa croix la laisse parfois tourner."""
+        app = App()
+        if app.read() is None:
+            launch_replay.start_app(say=self.say)
+            wait(lambda: len(app.read() or []) > MIN_NODES, launch_replay.COLD_START_S)
+        return selector().read()
+
     def settled(self) -> None:
         wait(lambda: snapshot() == self.before, SETTLE_S)
         changed = differences(self.before, snapshot())
@@ -195,14 +204,14 @@ class Trial:
         for key, values in self.before.items():
             if not key.endswith(".ini"):
                 self.say(f"     {key} : {', '.join(values) or 'rien'}")
-        chosen = selector().read()
+        chosen = self.current_choice()
         self.say(f"     choix de l'application : {chosen}")
         if chosen == MONITOR:
             selector().choose(self.choice)
         self.choice = self.choice if chosen in (None, MONITOR) else chosen
         try:
             self.choice_goes_and_returns()
-            if selector().read() is None:
+            if self.current_choice() is None:
                 self.check((False, "choix de l'application pas reconnu : aucun filmage ne serait accepté, essai arrêté là"))
             elif self.filmed("filmage-de-nuit") or self.filmed("filmage", at_night=False):
                 self.killed()
@@ -273,19 +282,18 @@ class Trial:
         self.settled()
 
     def left_as_it_was(self, chosen: str | None) -> None:
-        """Les fichiers de réglage d'iRacing remis si un filmage ne l'a pas fait, l'application rouverte sur son choix."""
+        """Les fichiers de réglage d'iRacing remis si un filmage ne l'a pas fait ; l'application sur son choix, ouverte ou fermée
+        comme au début."""
         for ini in self.inis:
             if ini.read_bytes() != (OUT / ini.name).read_bytes():
                 shutil.copy2(OUT / ini.name, ini)
                 self.say(f"     {ini.name} : remis par l'essai")
-        if not fermeture.processus():
-            launch_replay.start_app(say=self.say)
-        if chosen is None:
-            return
-        now = wait(lambda: selector().read(), launch_replay.COLD_START_S)
-        self.check((now == self.choice and not display_mode.pending(), f"application restée sur {now}"))
+        now = self.current_choice()
+        if chosen:
+            self.check((now == self.choice and not display_mode.pending(), f"application restée sur {now}"))
         if chosen == MONITOR:
             self.check((selector().choose(MONITOR), "application remise sur l'écran, comme au début"))
+        fermeture.fermer_iracing(self.opened, say=self.say)
 
 
 def pick(name: str | None) -> tuple[Path, str]:
@@ -326,8 +334,6 @@ def main() -> None:
     race, replay = pick(a.course)
     if batch_state.read_lock(DATA_DIR / "lot") or fermeture.sim_ouvert() or awake.session_locked():
         raise SystemExit("Une analyse est en cours, le simulateur est ouvert ou la session est verrouillée : rien n'est essayé.")
-    if not fermeture.processus():
-        raise SystemExit("Ouvrir d'abord l'application iRacing.")
     if not a.ici:
         if demarrer_detache([sys.executable, "-X", "utf8", "-m", "tests.essai_capture", race.name, "--ici"], cwd=ROOT, console=True) is None:
             raise SystemExit("L'essai n'a pas pu démarrer.")
