@@ -8,7 +8,7 @@
 export interface DrivenLapDoc {
   format: 'iretro.driven-lap';
   /**
-   * « majeur.mineur » ; version courante 1.0, toute 1.x se lit
+   * « majeur.mineur » ; version courante 1.1, toute 1.x se lit
    */
   version: string;
   /**
@@ -148,5 +148,23 @@ export interface Lap {
     };
     [k: string]: unknown | undefined;
   }[];
+  /**
+   * le film de ce tour, vu de derrière la voiture ; null ou absent s'il n'a pas été filmé, et pour le mien, qui est dans la course entière (1.1)
+   */
+  video?: null | {
+    /**
+     * chemin relatif à iRacingRetro/
+     */
+    path: string;
+    /**
+     * temps de session de la première image
+     */
+    start_s: number;
+    /**
+     * temps de session de la dernière image
+     */
+    end_s: number;
+    [k: string]: unknown | undefined;
+  };
   [k: string]: unknown | undefined;
 }
