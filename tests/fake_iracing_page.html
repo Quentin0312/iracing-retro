@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- Une fausse page de l'application iRacing (une page web dans une fenêtre), pour tests/test_display_mode_windows.py. Sur le
+relevé de la vraie, le 30/12 : un bouton « Display » que rien n'annonce comme un menu, des entrées dont seule la classe dit
+laquelle est choisie, et plus de 500 éléments sur la page des replays. « Launch » redit le replay et le choix qu'aurait le jeu :
+une page ne peut pas le lancer. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>iRacing</title>
+<style>
+  body { font: 13px sans-serif }
+  [role=menuitem] { display: block; background: none }
+  .css-o3t31j { background: silver }
+</style>
+<header>
+  <button class="chakra-button css-2uoodc" aria-label="Cart">C</button>
+  <button class="chakra-button css-2uoodc" aria-label="Display" id="menu-button-:rn:">D</button>
+  <button class="chakra-button css-2uoodc">P</button>
+  <div id="menu"></div>
+</header>
+<p id="choice"></p>
+<p id="launched"></p>
+<table>
+  <thead><tr><th>Name</th><th>Track</th><th></th></tr></thead>
+  <tbody id="page"></tbody>
+</table>
+<script>
+  const MODES = ["Monitor", "Oculus", "OpenVR", "OpenXR", "CloudXR"], LATE_MS = 150;
+  const menu = document.getElementById("menu");
+  let chosen = "OpenXR";
+  function show(open) {
+    document.getElementById("choice").textContent = `choix ${chosen}`;
+    menu.innerHTML = "";
+    if (!open) return;
+    const list = menu.appendChild(document.createElement("div"));
+    list.setAttribute("role", "menu");
+    for (const mode of MODES) {
+      const entry = list.appendChild(document.createElement("button"));
+      entry.setAttribute("role", "menuitem");
+      entry.className = `chakra-menu__menuitem ${mode === chosen ? "css-o3t31j" : "css-1x0ygc6"}`;
+      entry.textContent = mode;
+      entry.onclick = () => { chosen = mode; setTimeout(show, LATE_MS, false); };
+    }
+  }
+  document.getElementById("menu-button-:rn:").onclick = () => setTimeout(show, LATE_MS, !menu.firstChild);
+  document.getElementById("page").innerHTML = Array.from({ length: 130 }, (_, i) =>
+    `<tr><td>course_${i}.rpy</td><td>piste ${i}</td><td><a href="#course_${i}.rpy">\ue01eLaunch</a></td></tr>`).join("");
+  window.onhashchange = () => { document.getElementById("launched").textContent = `lancé ${location.hash.slice(1)} en ${chosen}`; };
+  show(false);
+</script>
+</html>

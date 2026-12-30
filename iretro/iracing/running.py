@@ -1,7 +1,7 @@
-"""Le simulateur d'iRacing tourne-t-il ? Question posée toutes les quelques secondes par l'appli restée en
-fond (`iretro.background_view`) : elle doit ne rien coûter. La liste des processus vient donc directement de
-Windows (moins de 10 ms), sans lancer `tasklist` comme `iretro.fermeture`, qui a besoin des numéros de
-processus pour fermer iRacing.
+"""Quels programmes sont ouverts sur le PC ? La liste vient directement de Windows : moins de 10 ms (l'appli restée en
+fond la demande toutes les quelques secondes), et aucun texte à décoder (celui de `tasklist` dépend de la langue).
+
+`command_line` : les mots avec lesquels un programme a été lancé (`iracing.display_mode` y lit où le jeu s'ouvre).
 """
 from __future__ import annotations
 
@@ -10,10 +10,10 @@ import sys
 from ..fermeture import SIM_EXE
 
 
-def process_names() -> set[str]:
-    """Les programmes ouverts, en minuscules ; vide hors de Windows. OSError si Windows refuse la liste."""
+def processes() -> list[tuple[str, int]]:
+    """Les programmes ouverts, (nom en minuscules, numéro) ; vide hors de Windows. OSError si Windows refuse la liste."""
     if sys.platform != "win32":
-        return set()
+        return []
     import ctypes
     from ctypes import wintypes
 
@@ -32,21 +32,62 @@ def process_names() -> set[str]:
     snapshot = k32.CreateToolhelp32Snapshot(0x00000002, 0)    # TH32CS_SNAPPROCESS
     if snapshot == wintypes.HANDLE(-1).value:
         raise ctypes.WinError(ctypes.get_last_error())
-    names, entry = set(), PROCESSENTRY32W()
+    found, entry = [], PROCESSENTRY32W()
     entry.dwSize = ctypes.sizeof(entry)
     try:
         more = k32.Process32FirstW(snapshot, ctypes.byref(entry))
         while more:
-            names.add(entry.szExeFile.lower())
+            found.append((entry.szExeFile.lower(), entry.th32ProcessID))
             more = k32.Process32NextW(snapshot, ctypes.byref(entry))
     finally:
         k32.CloseHandle(snapshot)
-    return names
+    return found
+
+
+def process_names() -> set[str]:
+    """Les programmes ouverts, en minuscules ; vide hors de Windows. OSError si Windows refuse la liste."""
+    return {name for name, _pid in processes()}
+
+
+def command_line(pid: int) -> str | None:
+    """La ligne de commande du programme `pid`, None si Windows ne la donne pas (fini, ou protégé).
+    Demandée au système (NtQueryInformationProcess), sans lire la mémoire du programme : le droit le plus
+    faible suffit, celui qu'un anti-triche laisse en général aux autres programmes."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    class UNICODE_STRING(ctypes.Structure):
+        _fields_ = [("Length", wintypes.USHORT), ("MaximumLength", wintypes.USHORT), ("Buffer", ctypes.c_void_p)]
+
+    k32, ntdll = ctypes.WinDLL("kernel32", use_last_error=True), ctypes.WinDLL("ntdll")
+    k32.OpenProcess.restype = wintypes.HANDLE
+    k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    ntdll.NtQueryInformationProcess.restype = wintypes.LONG
+    ntdll.NtQueryInformationProcess.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.ULONG,
+                                                ctypes.POINTER(wintypes.ULONG)]
+    handle = k32.OpenProcess(0x1000, False, pid)              # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return None
+    try:
+        buffer = ctypes.create_string_buffer(ctypes.sizeof(UNICODE_STRING) + 0x10000)     # 64 Ko : la plus longue possible
+        if ntdll.NtQueryInformationProcess(handle, 60, buffer, len(buffer), None):        # ProcessCommandLineInformation
+            return None
+        text = UNICODE_STRING.from_buffer(buffer)
+        return ctypes.wstring_at(text.Buffer, text.Length // 2) if text.Buffer else None
+    finally:
+        k32.CloseHandle(handle)
+
+
+def process_running(exe: str) -> bool:
+    return exe.lower() in process_names()
 
 
 def sim_running() -> bool:
     """Le simulateur est-il ouvert (une course, ou un filmage) ?"""
-    return SIM_EXE.lower() in process_names()
+    return process_running(SIM_EXE)
 
 
-__all__ = ["process_names", "sim_running"]
+__all__ = ["command_line", "process_names", "process_running", "processes", "sim_running"]

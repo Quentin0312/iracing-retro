@@ -25,6 +25,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from .awake import press_unassigned_key, someone_here
 from .ecran_capture import Ecran
 from .fermeture import SIM_EXE, UI_EXE
 from .filet import lancer_gardien, pid_vivant, reparer_runonce, runonce
@@ -103,7 +104,7 @@ def _note_appli() -> Path:
 
 
 def _appli_ouverte() -> bool:
-    from .launch_replay import process_running
+    from .iracing.running import process_running
     return sys.platform == "win32" and process_running(UI_EXE)
 
 
@@ -208,21 +209,8 @@ def _api():
 
 def _fenetres_ui() -> list:
     """Fenêtres visibles de premier niveau de l'application iRacing."""
-    ctypes, wintypes, user32, _ = _api()
-    from .launch_replay import exe_of
-    trouvees = []
-    Proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-
-    def rappel(hwnd, _):
-        if user32.IsWindowVisible(hwnd):
-            pid = wintypes.DWORD()
-            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-            if exe_of(pid.value).lower() in _exes:
-                trouvees.append(hwnd)
-        return True
-
-    user32.EnumWindows(Proc(rappel), 0)
-    return trouvees
+    from .iracing.app_ui import windows_of
+    return windows_of(_exes)
 
 
 def _decalage_espace_travail():
@@ -301,6 +289,50 @@ def reduire() -> None:
         pass
 
 
+def rouvrir() -> None:
+    """L'application, réduite pendant le filmage, est rouverte sur l'écran virtuel : réduite, elle
+    n'expose pas sa page. Sans effet si la garde ne tourne pas."""
+    if _garde.get("ecran") is not None:
+        _etat["laisser_reduites"] = False
+        ranger(_garde["ecran"])
+
+
+def montrer() -> None:
+    """L'application passe devant les autres fenêtres, sans être activée, et l'écran éteint se rallume. Couverte, ou
+    écran éteint, elle ne dessine plus sa page : ses menus ne s'ouvrent pas. Ne lève jamais."""
+    if sys.platform != "win32":
+        return
+    try:
+        ctypes, wintypes, user32, _ = _api()
+        press_unassigned_key()
+        for hwnd in _fenetres_ui():
+            if user32.IsIconic(hwnd):
+                user32.ShowWindow(hwnd, SW_SHOWNOACTIVATE)
+            r = wintypes.RECT()
+            user32.GetWindowRect(hwnd, ctypes.byref(r))
+            # Décalée d'un point puis remise : c'est en bougeant qu'elle vérifie si elle est visible.
+            for devant, dx in ((-1, 1), (-2, 0)):          # HWND_TOPMOST, puis HWND_NOTOPMOST
+                user32.SetWindowPos(hwnd, wintypes.HWND(devant), r.left + dx, r.top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def regardee() -> bool:
+    """Quelqu'un peut avoir l'application sous les yeux : le PC vient de servir, et elle n'est ni réduite ni couverte.
+    Sinon elle ne dessine pas sa page (voir `montrer`)."""
+    if sys.platform != "win32" or not someone_here():
+        return False
+    ctypes, wintypes, user32, _ = _api()
+    for hwnd in _fenetres_ui():
+        r = wintypes.RECT()
+        user32.GetWindowRect(hwnd, ctypes.byref(r))
+        points = [wintypes.POINT(r.left + (r.right - r.left) * i // 10, r.top + (r.bottom - r.top) * j // 10)
+                  for i in range(1, 10) for j in range(1, 10)]
+        if not user32.IsIconic(hwnd) and any(user32.GetAncestor(user32.WindowFromPoint(p), 2) == hwnd for p in points):
+            return True
+    return False
+
+
 def remettre() -> None:
     """Position d'origine pour chaque fenêtre encore ouverte, réduite et sans activation.
     À appeler avant de fermer iRacing : l'application enregistre alors sa vraie position."""
@@ -341,7 +373,7 @@ def _exe_fenetre(hwnd, cache: dict) -> str:
     pid = wintypes.DWORD()
     user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
     if pid.value not in cache:
-        from .launch_replay import exe_of
+        from .iracing.app_ui import exe_of
         cache[pid.value] = exe_of(pid.value).lower()
     return cache[pid.value]
 
@@ -351,10 +383,7 @@ def _rendre_premier_plan(hwnd) -> None:
     ctypes, wintypes, user32, _ = _api()
     if not hwnd or not user32.IsWindow(hwnd):
         return
-    # Windows ne cède le premier plan qu'au programme qui a reçu la dernière saisie : une
-    # touche sans effet (code non attribué 0xE8) nous la donne.
-    user32.keybd_event(0xE8, 0, 0, 0)
-    user32.keybd_event(0xE8, 0, 2, 0)          # KEYEVENTF_KEYUP
+    press_unassigned_key()    # Windows ne cède le premier plan qu'au programme qui a reçu la dernière saisie
     k32 = ctypes.windll.kernel32
     moi = k32.GetCurrentThreadId()
     lui = user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), None)
@@ -526,7 +555,7 @@ def _essai_sur(ecran: Ecran | None, ecrans: list[Ecran]) -> bool:
     garder(ecran, exes={exe.name})
     try:
         out = subprocess.run([str(exe), "-I", "-c", _FENETRE_ESSAI, str(principal.x + 100), str(principal.y + 100)],
-                             capture_output=True, text=True, timeout=20).stdout.split()
+                             capture_output=True, text=True, errors="replace", timeout=20).stdout.split()
     finally:
         liberer(attente_s=0)
         _exes.clear()

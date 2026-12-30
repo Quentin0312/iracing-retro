@@ -25,7 +25,7 @@ page web ── /api/pc/*, /media/ ──> VPS (iretro/remote_pc/hub.py)
 |---|---|
 | `iretro/remote_pc/hub.py` | Sur le VPS : `WakeHub`, monté dans le serveur de la page web. Bibliothèque standard seule, n'écrit rien sur le disque |
 | `iretro/remote_pc/agent.py` | Sur le PC : envoie les morceaux de vidéo demandés, décide de l'extinction. N'écoute sur aucun port |
-| `iretro/remote_pc/power.py` | Session Windows ouverte ?, analyse en cours ?, veille, arrêt |
+| `iretro/remote_pc/power.py` | Session Windows ouverte ?, analyse en cours ?, arrêt (tenir le PC éveillé : `iretro/awake.py`) |
 | `iretro/remote_pc/boot.py` | Tâche du Planificateur qui lance l'agent au démarrage, sans ouvrir la session |
 | `firmware/atom-wake/` | Programme de l'ESP32 ; `wake_core.h` (sa logique) est aussi compilé pour les tests ; `configure.py` le règle par USB |
 

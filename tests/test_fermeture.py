@@ -4,18 +4,16 @@ import sys
 import pytest
 
 from iretro import fermeture as f
-
-TASKLIST = '''"System Idle Process","0","Services","0","8 K"
-"iRacingUI.exe","4120","Console","1","210 000 K"
-"iRacingUI.exe","4188","Console","1","90 000 K"
-"iRacingSim64DX11.exe","7312","Console","1","2 100 000 K"
-'''
+from iretro.iracing import running
 
 
-def test_lecture_tasklist():
-    p = f.parse_tasklist(TASKLIST)
-    assert p["iracingui.exe"] == [4120, 4188]
-    assert p["iracingsim64dx11.exe"] == [7312]
+def test_programmes_d_iracing_ouverts(monkeypatch):
+    open_now = [("system", 4), ("iracingui.exe", 4120), ("iracingui.exe", 4188), ("iracingsim64dx11.exe", 7312)]
+    monkeypatch.setattr(running, "processes", lambda: open_now)
+    assert f.processus() == {"iracingui.exe": [4120, 4188], "iracingsim64dx11.exe": [7312]}
+    assert f.sim_ouvert() and f.instantane() == {"iracingui.exe", "iracingsim64dx11.exe"}
+    open_now.clear()
+    assert f.processus() == {} and not f.sim_ouvert()
 
 
 def test_ne_ferme_que_ce_que_l_outil_a_ouvert():

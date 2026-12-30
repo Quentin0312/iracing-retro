@@ -19,7 +19,8 @@ Sans écran virtuel, l'affichage n'est pas touché : iRacing garde les réglages
 
 Dans tous les cas, la capture vidéo d'iRacing est activée le temps du traitement
 (app.ini, vidCaptureEnable) : désactivée, le simulateur ne charge pas son module de
-capture et aucune vidéo ne sort. Le réglage d'origine est remis avec les autres.
+capture et aucune vidéo ne sort. Le réglage d'origine est remis avec les autres, comme les réglages
+de jeu qui gêneraient le filmage (iretro.depart_sim).
 
 iRacing a un ini d'affichage par mode (écran, VR) et lit celui du dernier choisi : ils sont tous réglés.
 Les ini sont lus par le simulateur à son lancement et réécrits à sa fermeture :
@@ -46,7 +47,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from . import souris
+from . import depart_sim, souris
+from .awake import press_unassigned_key, someone_here
 from .common import DATA_DIR
 from .config import config
 from .filet import lancer_gardien, pid_vivant, reparer_runonce, runonce
@@ -88,9 +90,9 @@ class Ecran:
 
 # ---------- fonctions pures (testées sans Windows) ----------
 def choisir_ecran(ecrans: list[Ecran]) -> Ecran | None:
-    """L'écran où envoyer iRacing : un écran secondaire en 16/9, le virtuel d'abord, sinon le plus grand.
-    None s'il n'y en a pas (on ne change alors rien)."""
-    candidats = [e for e in ecrans if not e.principal and e.est_16_9]
+    """L'écran où envoyer iRacing : le virtuel, principal si les vrais sont éteints ou débranchés, sinon le plus grand
+    des écrans secondaires en 16/9. None s'il n'y en a pas (on ne change alors rien)."""
+    candidats = [e for e in ecrans if (e.virtuel or not e.principal) and e.est_16_9]
     return max(candidats, key=lambda e: (e.virtuel, e.largeur * e.hauteur), default=None)
 
 
@@ -265,6 +267,20 @@ class EcranOccupe(RuntimeError):
 
 
 CODE_SANS_ECRAN = 4          # code de retro : l'écran virtuel n'est pas venu, la course n'y est pour rien
+CALME_S, CALME_MAX_S = 6.0, 30.0        # un écran rallumé met quelques secondes à revenir dans Windows
+
+
+def rallumer() -> None:
+    """Rallume les écrans endormis, et attend qu'ils soient tous revenus : certains quittent le bureau de Windows en
+    s'éteignant, et leur retour déplacerait l'écran virtuel, posé à leur droite."""
+    dormaient = not someone_here()
+    press_unassigned_key()
+    debut = depuis = time.monotonic()
+    vus = lister_ecrans()
+    while dormaient and (t := time.monotonic()) - depuis < CALME_S and t - debut < CALME_MAX_S:
+        time.sleep(0.5)
+        if (ecrans := lister_ecrans()) != vus:
+            vus, depuis = ecrans, time.monotonic()
 
 
 class EcranVirtuelAbsent(RuntimeError):
@@ -517,6 +533,14 @@ def _ramener(ini: Path, say) -> bool:
     return True
 
 
+def _sortie_par_defaut() -> str | None:
+    from .routage_audio import lister_sorties
+    try:
+        return lister_sorties()[1]
+    except Exception:  # noqa: BLE001  (COM : le nom seul suffira)
+        return None
+
+
 def appliquer(ecran: Ecran | None, dossier_iracing: Path = IRACING_DOCS, say=print) -> bool:
     """Sauvegarde les ini puis y écrit le placement sur `ecran` (None : l'affichage reste celui de
     Quentin) et la capture vidéo activée. À appeler simulateur fermé. False si rien n'a changé."""
@@ -528,10 +552,13 @@ def appliquer(ecran: Ecran | None, dossier_iracing: Path = IRACING_DOCS, say=pri
     if not all(p.exists() for p in fichiers.values()):
         say("Fichiers de réglages d'iRacing introuvables : affichage inchangé.")
         return False
-    nouveaux = {}
+    nouveaux, mis_de_cote = {}, []
     for nom, (section, valeurs) in voulus.items():
-        texte = fichiers[nom].read_bytes().decode("utf-8", errors="surrogateescape")
-        nouveau = modifier_ini(texte, section, valeurs)
+        texte = nouveau = fichiers[nom].read_bytes().decode("utf-8", errors="surrogateescape")
+        en_plus = depart_sim.app(texte, _sortie_par_defaut) if nom == APP_INI else depart_sim.affichage(texte)
+        for section_, valeurs_ in [(section, valeurs), *(r[:2] for r in en_plus)]:
+            nouveau = modifier_ini(nouveau, section_, valeurs_)
+        mis_de_cote += [r[2] for r in en_plus if r[2] not in mis_de_cote]
         if nouveau != texte:
             nouveaux[nom] = nouveau
     if ecran is None and not nouveaux:
@@ -542,6 +569,8 @@ def appliquer(ecran: Ecran | None, dossier_iracing: Path = IRACING_DOCS, say=pri
         write_bytes_atomic(sauv / p.name, p.read_bytes())     # PC coupé ici : jamais de copie tronquée
     for nom, nouveau in nouveaux.items():
         fichiers[nom].write_bytes(nouveau.encode("utf-8", errors="surrogateescape"))
+    if mis_de_cote:
+        say(f"Réglages de jeu mis de côté le temps du traitement : {', '.join(mis_de_cote)}.")
     if ecran is None:
         say("Capture vidéo d'iRacing activée le temps du traitement.")
         return True
@@ -557,6 +586,7 @@ def preparer(mode: str = "auto", sim_deja_ouvert: bool = False, say=print) -> bo
     if sim_deja_ouvert:
         say("Simulateur déjà ouvert : il garde son affichage actuel.")
         return False
+    rallumer()
     if mode == "principal":
         restaurer(say=say)           # écran laissé par un traitement interrompu
     _poser_filet(say)

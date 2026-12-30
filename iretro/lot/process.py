@@ -99,6 +99,11 @@ def silence_s(maintenant: float, derniere_ligne: float, dernier_changement: floa
     return maintenant - max(derniere_ligne, dernier_changement)
 
 
+def environnement_etape() -> dict[str, str]:
+    """Ce que reçoit chaque étape : son journal en UTF-8, écrit au fil de l'eau."""
+    return {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
+
+
 def lancer(cmd: list[str], delai_s: float, surveiller: Collection[Path] = (), silence_max_s: float | None = None) -> int:
     """Lance une commande et recopie sa sortie (écran et journal, via sys.stdout).
     Renvoie son code de sortie (-1 si arrêtée pour dépassement du temps).
@@ -106,13 +111,12 @@ def lancer(cmd: list[str], delai_s: float, surveiller: Collection[Path] = (), si
     journal et ne modifie plus aucun fichier sous `surveiller` pendant `silence_max_s` (défaut :
     `[lot] silence_max_min`), elle est figée : arrêtée net, code CODE_FIGEE, la cause au journal.
     Les étapes courtes (extraction, analyse) n'ont que leur temps limite."""
-    env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
     flags = drapeaux_etape(sys.platform == "win32", a_une_console())
     if not surveiller:
         silence_max_s = None
     elif silence_max_s is None:
         silence_max_s = config().lot.silence_max_min * 60
-    p = subprocess.Popen(cmd, cwd=REPO_DIR, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    p = subprocess.Popen(cmd, cwd=REPO_DIR, env=environnement_etape(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          text=True, encoding="utf-8", errors="replace", creationflags=flags)
     vie = {"t": time.time(), "ligne": "", "fichiers": signe_de_vie(surveiller), "t_fichiers": time.time()}
 

@@ -296,7 +296,7 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
     (défaut : [capture] marge_apres_damier_s) ; sans, fin du replay.
     plan : plan de caméras de toute la course (`race_camera_plan` de moments.json) ; sans, la
     caméra `camera` du début à la fin.
-    son : sortie audio virtuelle où joue iRacing (iretro.son_capture), enregistrée et
+    son : id de la sortie audio virtuelle où joue iRacing (iretro.son_capture), enregistrée et
     remise dans la vidéo.
     taille : (largeur, hauteur) attendue de l'image ; une autre est dite au journal. Renvoie le manifeste, ou None."""
     import irsdk
@@ -492,6 +492,11 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
     dater_segments(segments, durees)
     if son and enreg.prise is None:
         say(f"Course entière : son non enregistré ({enreg.erreur}).")
+    elif son and enreg.prise.muette:
+        # iRacing jouait ailleurs que sur la sortie virtuelle. Sa propre capture enregistre la sortie par défaut :
+        # elle a peut-être le son, un silence posé par-dessus l'effacerait.
+        say("Attention : aucun son d'iRacing sur la sortie virtuelle, la vidéo garde celui de sa propre capture.")
+        enreg.prise.wav.unlink(missing_ok=True)
     elif son:
         say("Course entière : remise du son enregistré dans la vidéo…")
         # Les morceaux se suivent sans trou : chacun commence où le précédent finit.

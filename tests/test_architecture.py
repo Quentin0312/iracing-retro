@@ -12,6 +12,8 @@ découplage des briques ne régresse pas sans qu'on le voie.
 - Le serveur de la page web, sur le VPS, ne charge rien d'autre du paquet que les formats et l'allumage du PC.
 - L'allumage à distance (`remote_pc`) ne se lance que par sa propre tâche : rien d'autre ne le charge, et sa
   partie du VPS (`remote_pc.hub`) s'y copie seule, sans le reste d'iretro.
+- Le texte d'un autre programme se lit avec `errors=` : un caractère d'une autre langue ou d'un autre réglage de
+  Windows n'arrête rien (30/12 : la capture s'arrêtait sur une espace de `tasklist`).
 
 Analyse statique (ast) : aucun module n'est importé, rien ne dépend de Windows.
 """
@@ -180,6 +182,22 @@ def test_l_allumage_a_distance_reste_a_part():
     assert outside == [], repr(outside)
 
 
+def _fragile_outputs(package_dir: Path = PACKAGE_DIR) -> list[str]:
+    """Les programmes lancés dont le texte est lu sans dire quoi faire d'un caractère inattendu."""
+    found = []
+    for path in sorted(package_dir.rglob("*.py")):
+        for call in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            words = {k.arg: ast.unparse(k.value) for k in call.keywords} if isinstance(call, ast.Call) else {}
+            as_text = words.get("text") == "True" or ("encoding" in words and {"capture_output", "stdout"} & words.keys())
+            if as_text and "errors" not in words:
+                found.append(f"{path.relative_to(package_dir)}:{call.lineno}")
+    return found
+
+
+def test_le_texte_d_un_autre_programme_n_arrete_rien():
+    assert _fragile_outputs() == []
+
+
 def test_le_detecteur_voit_les_violations(tmp_path):
     """Contrôle du contrôle, sur un faux paquet : import et accès d'attribut privés, imports relatifs."""
     pkg = tmp_path / "iretro"
@@ -189,6 +207,9 @@ def test_le_detecteur_voit_les_violations(tmp_path):
     (pkg / "a.py").write_text("def _cache():\n    pass\n", encoding="utf-8")
     (pkg / "b.py").write_text("from .a import _cache\nfrom . import a\nx = a._cache\n", encoding="utf-8")
     (pkg / "sous" / "c.py").write_text("from ..lot import selection\nfrom .. import lot\n", encoding="utf-8")
+    (pkg / "d.py").write_text("run(c, text=True)\nrun(c, stdout=P, encoding='u8')\nrun(c, text=True, errors='replace')\nrun(c, text=x)\n",
+                              encoding="utf-8")
+    assert _fragile_outputs(pkg) == ["d.py:1", "d.py:2"]
     imports, privates = scan(pkg)
     assert sorted(set(privates)) == [("iretro.b", "iretro.a", "_cache")]
     assert ("iretro.sous.c", "iretro.lot") in imports

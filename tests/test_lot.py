@@ -277,9 +277,10 @@ def test_replay_pas_a_moi_ecarte_sans_etre_retente(tmp_path, monkeypatch, nom_co
     from iretro import analyses_view, retro
     from iretro.formats import BATCH_STATE
     from iretro.ecran_capture import CODE_SANS_ECRAN
+    from iretro.iracing.display_mode import CODE_NOT_ON_MONITOR
     code = getattr(retro, nom_code)
     assert code == getattr(progress, nom_code) and retro.CODE_SPECTATEUR != retro.CODE_SANS_COURSE
-    assert code not in (0, 1, 2, progress.CODE_COURSE_RATEE, CODE_SANS_ECRAN)
+    assert code not in (0, 1, 2, progress.CODE_COURSE_RATEE, CODE_SANS_ECRAN, CODE_NOT_ON_MONITOR)
     monkeypatch.setattr(paths, "DATA_DIR", tmp_path / "sorties")
     monkeypatch.setattr(steps, "extraire", lambda nom: pytest.fail("rien à extraire"))
     import iretro.fermeture as f
@@ -699,8 +700,12 @@ def test_lot_arrete_remet_la_course_comme_avant_et_n_eteint_pas(tmp_path, monkey
     assert eteint == [] and not stop.fichier_arret().exists() and not (paths.dossier_lot() / "lot.verrou").exists()
 
 
-def test_sans_ecran_virtuel_le_lot_s_arrete_sans_compter_d_essai(tmp_path, monkeypatch):
+@pytest.mark.parametrize("casque", [False, True])
+def test_sans_ecran_le_lot_s_arrete_sans_compter_d_essai(tmp_path, monkeypatch, capsys, casque):
+    """Écran virtuel absent, ou jeu qui s'ouvrirait dans le casque VR."""
     import iretro.ecran_capture as ec
+    from iretro.iracing.display_mode import CODE_NOT_ON_MONITOR
+    code = CODE_NOT_ON_MONITOR if casque else ec.CODE_SANS_ECRAN
     import iretro.fermeture as f
     rdir = tmp_path / "replay"
     rdir.mkdir()
@@ -713,11 +718,13 @@ def test_sans_ecran_virtuel_le_lot_s_arrete_sans_compter_d_essai(tmp_path, monke
     monkeypatch.setattr(paths, "espace_libre_go", lambda: 1000.0)
     monkeypatch.setattr(f, "fermer_iracing", lambda *a, **k: [])
     monkeypatch.setattr(ec, "restaurer", lambda *a, **k: None)
-    lances = []
-    monkeypatch.setattr(process, "lancer", lambda cmd, delai, **k: lances.append(cmd) or ec.CODE_SANS_ECRAN)
+    lances, eveille = [], []
+    monkeypatch.setattr("iretro.awake.keep_awake", lambda: eveille.append(True))
+    monkeypatch.setattr(process, "lancer", lambda cmd, delai, **k: lances.append((cmd, eveille[0])) or code)
     assert main(["--replay", "a", "--replay", "b"]) == 0
     e = batch_state.load_state(paths.dossier_lot() / "etat.json")
     assert len(lances) == 1 and e["replays"] == {n: {"essais": 0, "etapes": {}} for n in ("a.rpy", "b.rpy")}
+    assert ("Le jeu ne s'ouvre pas à l'écran" in capsys.readouterr().out) == casque
 
 
 def test_course_ancienne_arretee_reste_a_analyser(tmp_path, monkeypatch):
@@ -1078,10 +1085,12 @@ def test_lot_mort_en_pleine_capture_remis_en_ordre(tmp_path, monkeypatch, capsys
                 "rf_1600_oulton_park8.rpy": {"statut": "fait", "essais": 1, "etapes": {}}})
     morts = recovery.lots_morts(e)
     assert morts == [("rf_1600_oulton_park9.rpy", "capture", debut.timestamp())]
-    sauvees = []
+    sauvees, ouvert = [], []
+    monkeypatch.setattr("iretro.fermeture.sim_ouvert", lambda: ouvert.append(1) or True)
+    monkeypatch.setattr(recovery, "remettre_mode_affichage", lambda: pytest.fail("Quentin est peut-être en course"))
     recovery.reprendre_apres_lot_mort(e, morts, sauver=lambda: sauvees.append(1))
     r = e["replays"]["rf_1600_oulton_park9.rpy"]
-    assert faits == ["simulateur", "écran", "son"] and sauvees == [1]
+    assert faits == ["simulateur", "écran", "son"] and sauvees == [1] and ouvert
     assert r["statut"] == "echec" and "capture" in r["erreur"] and r["progress"]["current"] is None
     if os.name != "nt":                   # l'heure de création ne se règle pas sous Windows
         assert vieille.exists() and plus_tard.exists()

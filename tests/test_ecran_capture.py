@@ -30,6 +30,8 @@ def test_choix_de_l_ecran_virtuel():
     assert ec.choisir_ecran([PRINCIPAL, Ecran(1280, 0, 1280, 1024, False)]) is None  # pas 16/9
     grand = Ecran(3200, 0, 2560, 1440, False)
     assert ec.choisir_ecran([PRINCIPAL, VIRTUEL, grand]) == grand
+    seul = Ecran(0, 0, 1920, 1080, True, virtuel=True)                            # les vrais écrans sont débranchés
+    assert ec.choisir_ecran([seul]) == seul
 
 
 def test_modification_ini_garde_le_reste():
@@ -158,6 +160,9 @@ class Windows:
     def liberer_souris(self):
         self.souris_tenue = False
 
+    def reveiller(self):
+        pass
+
     def runonce(self, nom, module, args, actif):
         (self.filets.add if actif else self.filets.discard)(nom)
 
@@ -180,6 +185,8 @@ def rien_de_vrai(tmp_path, monkeypatch):
     monkeypatch.setattr(ec, "simulateur_ouvert", lambda: w.simulateur)
     monkeypatch.setattr(ec.time, "sleep", lambda s: None)
     monkeypatch.setattr(ec, "lancer_gardien", lambda module, args, say: w.gardiens.append((module, args)))
+    monkeypatch.setattr(ec, "press_unassigned_key", lambda: w.reveiller())
+    monkeypatch.setattr(ec, "someone_here", lambda: True)
     return w
 
 
@@ -223,6 +230,25 @@ def test_l_ecran_apparait_pour_filmer_puis_disparait(tmp_path, monkeypatch, wind
     assert ec.restaurer(say=lambda m: None)
     assert windows.ecran is None and windows.filets == set() and (ir / ec.APP_INI).read_bytes() == COUPEE
     assert not ec.restaurer(say=lambda m: None)
+
+
+def test_ecrans_endormis_rallumes_avant_de_poser_le_virtuel(tmp_path, monkeypatch, windows):
+    """En s'éteignant, un écran peut quitter le bureau de Windows ; rallumé après coup, il déplacerait le virtuel."""
+    horloge, vrai = [0.0], [PRINCIPAL]
+    revient = []
+
+    def ecrans():
+        if revient and horloge[0] >= revient[0]:
+            vrai[:] = [PRINCIPAL]
+        return vrai + ([windows.ecran] if windows.ecran else [])
+    monkeypatch.setattr(windows, "ecrans", ecrans)
+    monkeypatch.setattr(ec, "time", type("Horloge", (), {"monotonic": lambda: horloge[0], "time": lambda: horloge[0],
+                                                         "sleep": lambda s: horloge.__setitem__(0, horloge[0] + s)}))
+    monkeypatch.setattr(ec, "someone_here", lambda: False)
+    monkeypatch.setattr(windows, "reveiller", lambda: revient.append(4.0))    # l'écran met 4 s à revenir
+    vrai.clear()
+    preparer(tmp_path, monkeypatch, windows)
+    assert vrai == [PRINCIPAL] and windows.ecran.x == PRINCIPAL.largeur and 10 <= horloge[0] < 12
 
 
 def test_ecran_reste_en_permanence_d_avant_est_repris_puis_retire(tmp_path, monkeypatch, windows):

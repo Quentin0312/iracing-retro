@@ -56,6 +56,13 @@ def lacher_son() -> None:
         log(f"Son d'iRacing non rendu avant fermeture : {err} (le gardien le remettra).")
 
 
+def remettre_mode_affichage() -> None:
+    """Appli iRacing encore ouverte, juste avant de la fermer : le choix écran ou casque VR y est remis (sinon le
+    gardien le remet à sa prochaine ouverture). Ne lève jamais."""
+    from ..iracing.display_mode import try_restore
+    try_restore(say=log)
+
+
 def remettre_ecran() -> None:
     """Réglages d'écran d'iRacing remis et écran virtuel retiré, si la chaîne n'a pas pu le faire."""
     try:
@@ -82,9 +89,9 @@ def remettre_son_et_appli() -> None:
 
 
 def reparer_filets() -> None:
-    """Entrées RunOnce (son, appli iRacing, écran virtuel) d'une chaîne tuée net : reposées ou retirées si leur
+    """Entrées RunOnce (son, appli iRacing, écran virtuel, choix écran ou casque VR) d'une chaîne tuée net : reposées ou retirées si leur
     script a disparu, pour que Windows ne lance rien d'absent à l'ouverture de session."""
-    for module in ("son_capture", "fenetres_ui", "ecran_capture"):
+    for module in ("son_capture", "fenetres_ui", "ecran_capture", "iracing.display_mode"):
         try:
             importlib.import_module(f".{module}", "iretro").reparer_filet(say=log)
         except Exception as err:  # noqa: BLE001
@@ -139,6 +146,9 @@ def reprendre_apres_lot_mort(etat: dict, morts: list[tuple[str, str | None, floa
         log(f"Le lot précédent s'est arrêté net pendant « {etape or 'une étape'} » de {nom} "
             "(processus disparu, rien de remis) : remise en ordre.")
     if any(etape == "capture" for _, etape, _ in morts):
+        from ..fermeture import sim_ouvert
+        if not sim_ouvert():             # ouvert, Quentin est peut-être en course : le gardien le fera après
+            remettre_mode_affichage()
         fermer_sim_orphelin()
         remettre_ecran()
         remettre_son_et_appli()
