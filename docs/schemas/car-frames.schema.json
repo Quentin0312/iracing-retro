@@ -1,0 +1,67 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://github.com/Quentin0312/iracing-retro/docs/schemas/car-frames.schema.json",
+ "title": "Ligne d'un relevé des voitures (car_frames.jsonl.gz)",
+ "description": "Chaque ligne du relevé est un objet JSON validé par ce schéma, distingué par « type ». Voir docs/format-car-frames.md.",
+ "type": "object",
+ "required": ["type"],
+ "oneOf": [
+  {"$ref": "#/$defs/header"},
+  {"$ref": "#/$defs/frames"}
+ ],
+ "$defs": {
+  "iracing": {
+   "type": "object",
+   "properties": {
+    "version": {"type": ["string", "null"]},
+    "source": {"enum": ["WeekendInfo", "installation", null]},
+    "build": {"type": ["string", "null"]},
+    "sdk": {"type": ["integer", "null"]}
+   },
+   "required": ["version", "source", "build", "sdk"]
+  },
+  "header": {
+   "type": "object",
+   "properties": {
+    "type": {"const": "header"},
+    "format": {"const": "iretro.car-frames"},
+    "version": {"type": "string"},
+    "iracing": {"$ref": "#/$defs/iracing"},
+    "session_num": {"type": "integer", "description": "session de course du replay (SessionNum)"},
+    "rate_hz": {"const": 60, "description": "images du replay par seconde de course"}
+   },
+   "required": ["type", "format", "version", "iracing", "session_num", "rate_hz"]
+  },
+  "frames": {
+   "type": "object",
+   "properties": {
+    "type": {"const": "frames"},
+    "frame": {
+     "type": "array", "items": {"type": "integer"},
+     "description": "numéro de chaque image du replay (ReplayFrameNum) : c'est lui qui la date"
+    },
+    "t": {
+     "type": "array", "items": {"type": ["number", "null"]},
+     "description": "temps de session lu avec l'image, parfois en retard d'une image ou plus"
+    },
+    "cars": {
+     "type": "object",
+     "description": "par CarIdx, les voitures dans le décor pendant ces images ; une valeur par image",
+     "additionalProperties": {"$ref": "#/$defs/car"}
+    }
+   },
+   "required": ["type", "frame", "t", "cars"]
+  },
+  "car": {
+   "type": "object",
+   "properties": {
+    "lap_pct": {"type": "array", "items": {"type": ["number", "null"]}, "description": "avancement sur le tour, de 0 à 1 ; -1 hors du décor"},
+    "steering_deg": {"type": "array", "items": {"type": ["number", "null"]}, "description": "volant en degrés, positif à gauche"},
+    "gear": {"type": "array", "items": {"type": "integer"}, "description": "rapport ; 0 point mort, -1 marche arrière ou hors du décor"},
+    "track_surface": {"type": "array", "items": {"type": "integer"}, "description": "-1 hors du décor, 0 hors piste, 1 à son stand, 2 voie des stands, 3 en piste"},
+    "lap": {"type": "array", "items": {"type": "integer"}, "description": "tour en cours ; -1 hors du décor"}
+   },
+   "required": ["lap_pct"]
+  }
+ }
+}

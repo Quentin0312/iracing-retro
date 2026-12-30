@@ -19,7 +19,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from iretro import course_data, events, formats, perf, semaine, simulate, trace as tr
-from iretro.formats import (ALL, ANALYSE, CIRCUIT, COURSE, DECOUPAGE, EVENTS, INDEX, MOMENTS, POSITIONS, SEMAINE, TRACE, FormatError, core,
+from iretro.formats import (ALL, ANALYSE, CAR_FRAMES, CIRCUIT, COURSE, DECOUPAGE, EVENTS, INDEX, MOMENTS, POSITIONS, SEMAINE, TRACE, FormatError, core,
                             read_json, write_json)
 from iretro.highlights.__main__ import main as highlights_main
 from iretro.perf import synthetique as perf_synth
@@ -55,7 +55,7 @@ def racine(tmp_path_factory):
 def test_chaque_format_a_son_schema_et_sa_page(fmt):
     schema = json.loads(fmt.schema.read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)
-    if fmt is TRACE:
+    if fmt in (TRACE, CAR_FRAMES):       # une ligne JSON par enregistrement : le format est dans la première
         assert schema["$defs"]["header"]["properties"]["format"]["const"] == fmt.name
     else:
         assert schema["properties"]["format"]["const"] == fmt.name

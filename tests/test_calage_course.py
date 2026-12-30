@@ -11,7 +11,10 @@ import types
 import pytest
 
 from iretro import course_entiere as ce
+from iretro.formats import read_car_frames
 from iretro.synchro import LATENCE_CAMERA_S, EcartHorloges
+
+from .test_car_frames import Sim, lap, silent
 
 FFMPEG = shutil.which("ffmpeg")
 CHASE, REAR, FAR = 3, 4, 5
@@ -189,3 +192,21 @@ def test_ecart_des_horloges():
     for i in range(400, 600):
         h.noter(100.0 + i, i - 1.24)                         # figé une seconde fois, en pleine course
     assert h.derive() == pytest.approx(0.5)
+
+
+@pytest.mark.skipif(not FFMPEG, reason="ffmpeg absent")
+def test_les_voitures_sont_relevees_sans_que_le_filmage_en_depende(filmer, tmp_path, monkeypatch):
+    """Même vidéo, mêmes données, que le relevé marche ou que sa connexion au simulateur reste bloquée."""
+    plan, releve = [{"from_s": 0.3, "to_s": 90.0, "group": "Chase"}], Sim(tmp_path / "memoire", lap(1000, 1050, _0=(0.1, 0.0, 3, 3, 1)))
+    monkeypatch.setattr("iretro.iracing.car_recorder.PAUSE_S", 0)
+    monkeypatch.setattr("iretro.iracing.car_recorder.STOP_S", 0.1)
+    monkeypatch.setattr("iretro.iracing.car_recorder.connect", lambda _: releve)
+    monkeypatch.setattr("iretro.enregistreur_son.Enregistreur.__enter__", lambda son: releve.done.wait(20))     # lu avant la capture
+    marche = filmer(plan, 0.9, 0.0, fin_course_s=40.0)
+    assert "1 voitures relevées sur 50 images, 0 manquées" in marche.journal
+    assert len(read_car_frames(tmp_path / "courses" / "c").frame) == 50
+    (tmp_path / "courses" / "c" / "course_entiere.mp4").unlink()
+    monkeypatch.setattr("iretro.iracing.car_recorder.connect", silent)
+    bloque = filmer(plan, 0.9, 0.0, fin_course_s=40.0)
+    assert "voitures non relevées (la lecture ne s'est pas arrêtée)" in bloque.journal
+    assert bloque.m == marche.m and bloque.m["complete"]
