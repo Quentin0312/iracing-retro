@@ -224,6 +224,24 @@ def test_ses_pedales_se_lisent_dans_son_mouvement(world):
     assert (braking & truly).sum() > 0.85 * truly.sum() and (braking & ~truly).mean() < 0.03
 
 
+def test_un_film_qui_s_arrete_pied_au_plancher_ne_finit_pas_sur_un_lever_de_pied(world):
+    """À ses deux bouts, il manque des images pour dire le geste : la pédale y garde sa position."""
+    other, track = world["other"], world["track"]
+    flat_out = np.flatnonzero(np.convolve(other.throttle > 0.99, np.ones(81), "same") == 81)      # au milieu de 81 images à fond
+    first = flat_out[0]
+    last = flat_out[flat_out > first + 400][0]
+    rows = np.arange(first, last + 1)
+    y = track.place(other)[rows]
+    y[:9] += np.linspace(0.05, 0, 9)                # une place se connaît mal quand elle n'a pas de voisines des deux côtés
+    y[-9:] += np.linspace(0, 0.05, 9)
+    moving = motion(Line(rows, other.seen.x[rows], y, np.zeros(len(rows), bool)), track)
+    gear = other.seen.gear[rows].astype(int)
+    link = world["pedals"]
+    throttle, brake = link.read(link.raw(moving, gear, wheel_of_others(other.seen.steering_deg[rows])), moving, gear)
+    assert throttle.min() < 0.5                     # entre les deux, il a freiné
+    assert (throttle[:30] == 1).all() and (throttle[-30:] == 1).all() and not brake[:30].any() and not brake[-30:].any()
+
+
 def test_ce_que_vaut_le_lien_se_sait_avant_de_filmer(world, monkeypatch, tmp_path):
     """Il se mesure sur une de mes séances, relue par un lien qui ne l'a pas apprise. Quand mon pied ne suit pas le mouvement, rien ne se lit."""
     monkeypatch.setattr(pedals, "CENTRES", 300)

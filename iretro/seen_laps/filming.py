@@ -28,7 +28,7 @@ from .camera_set import CHASE, FILE, SETTINGS, encoded, with_chosen
 from .film import FORMAT, Film
 
 LEAD = 240                      # images jouées avant le tour : la vidéo commence jusqu'à 90 images après l'ordre (le premier film est le pire)
-MARGIN = 30                     # images filmées par la caméra de mesure avant et après le tour
+MARGIN = 60                     # images filmées par la caméra de mesure avant et après le tour : au bout d'un film, les pédales se lisent mal
 AFTER = 120                     # images jouées après la seconde coupe : la vidéo ne garde pas la dernière seconde, entamée
 LOADED_S, AGAIN_S = 120.0, 2.0  # le SDK répond avant que le jeu ait fini de charger : un ordre donné trop tôt se perd, il se redonne
 THERE_S = 20.0                  # une fois chargé, il va vite : plus long que cela, il ne répond plus

@@ -49,17 +49,19 @@ def positions(travelled, off):
 
 
 def write_ibt(path, car, laps, seed, qualifying_s=0.0, **driver):
-    """Une course simulée, écrite comme iRacing l'enregistre. `qualifying_s` : ses premières secondes sont une autre séance."""
+    """Une course simulée, écrite comme iRacing l'enregistre. `qualifying_s` : ses premières secondes sont une autre séance.
+    Le moteur y reçoit des coups de gaz que ma pédale n'a pas donnés, comme quand la voiture rétrograde seule."""
     run = race(car, CIRCUIT, laps, seed, **driver)
     ch, truth = run["channels"], run["truth"]
     xy, progress = positions(truth["travelled"], np.array(truth["off"]))
     degree = plane(np.array([ORIGIN[0], ORIGIN[0] + 1]), np.array([ORIGIN[1] + 1, ORIGIN[1]]), ORIGIN)
     speed = np.array(ch["speed_kmh"]) / 3.6
     wheel = np.radians(polynomial(np.array(ch["steering_deg"]), 15, 1))         # le volant d'iRacing ne tremble pas
+    engine = [0.75 if brake > 0.3 and k % 30 < 6 else pedal for k, (pedal, brake) in enumerate(zip(ch["throttle"], ch["brake"]))]
     ecrire_ibt(path, [
         ("SessionTime", 5, "s", ch["t"]), ("SessionNum", 2, "", [1 if t < qualifying_s else 2 for t in ch["t"]]), ("LapDistPct", 4, "%", (progress / CIRCUIT.n % 1.0).tolist()),
         ("Lap", 2, "", (progress // CIRCUIT.n + 1).astype(int).tolist()), ("Speed", 4, "m/s", speed.tolist()),
-        ("Throttle", 4, "%", ch["throttle"]), ("Brake", 4, "%", ch["brake"]),
+        ("Throttle", 4, "%", engine), ("ThrottleRaw", 4, "%", ch["throttle"]), ("Brake", 4, "%", ch["brake"]),
         ("SteeringWheelAngle", 4, "rad", wheel.tolist()), ("Gear", 2, "", [3] * len(speed)), ("RPM", 4, "revs/min", (speed * RPM_PER_MS).tolist()),
         *((name, 4, "m/s^2", [x * G for x in ch[key]]) for name, key in
           (("LatAccel", "lat_accel_g"), ("LongAccel", "long_accel_g"), ("VertAccel", "vert_accel_g"))),
