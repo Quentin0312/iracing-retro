@@ -118,12 +118,12 @@ def web_app(python_as, tmp_path):
     browser = next((folder / tail for tail in BROWSERS for folder in folders if (folder / tail).exists()), None)
     if not os.environ.get("IRETRO_CI") or browser is None:
         pytest.skip("ouvre une fenêtre de navigateur : seulement en CI")
-    import _winapi
-    exe, versions = tmp_path / "ui" / dm.UI_EXE, [d for d in browser.parent.iterdir() if d.is_dir() and d.name[0].isdigit()]
+    exe = tmp_path / "ui" / dm.UI_EXE
     exe.parent.mkdir()
     shutil.copy(browser, exe)
-    for folder in versions:                                # le reste du navigateur, sans le copier
-        _winapi.CreateJunction(str(folder), str(exe.parent / folder.name))
+    for folder in browser.parent.iterdir():
+        if folder.name[0].isdigit():                       # sa version, en liens : 700 Mo qui ne sont pas copiés
+            shutil.copytree(folder, exe.parent / folder.name, copy_function=os.link)
     p = subprocess.Popen([str(exe), f"--app={FAKE_PAGE.as_uri()}", f"--user-data-dir={tmp_path / 'profil'}", "--no-first-run",
                           "--no-default-browser-check", "--force-renderer-accessibility", "--window-size=1000,900"])
     app = app_ui.App()
@@ -133,8 +133,6 @@ def web_app(python_as, tmp_path):
     finally:
         subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
         p.wait(10)
-        for folder in versions:
-            os.rmdir(exe.parent / folder.name)             # le lien seul
 
 
 def test_vraie_page_lue_vite_et_reglee(web_app, frozen):
