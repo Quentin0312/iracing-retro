@@ -69,7 +69,12 @@ test('un virage de près, puis face à un autre pilote, correspondent à leurs c
   await compareWith(page, 'Søren Holm');
   await readBraking(page);
   await expect(tip(page)).toContainText('Søren Holm');
+  await expect(card(page)).toContainText(/\+0,\d\d\ss/); // mon écart dans ce virage
   await expectCapture(card(page), 'meilleur-tour-compare.png', test.info());
+  await steps(page).getByRole('button', { name: 'Tout le tour' }).click();
+  await page.mouse.move(2, 2);
+  await expect(card(page)).toContainText(/\+1,\d\d\ss/); // sur le tour
+  await expectCapture(card(page), 'meilleur-tour-compare-tour.png', test.info());
 });
 
 /** Tout le tour, puis chaque virage face à un autre pilote. */

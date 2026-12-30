@@ -110,9 +110,9 @@ export interface Turn extends CornerAt {
   name: string;
 }
 
-/** Les noms des virages et mes rapports, posés une fois la carte immobile. Un clic sur un nom ouvre le virage. */
-export const Marks = memo(function Marks({ lap, path, view, size, turns, chosen, onOpen }: LapLayer & { turns: readonly Turn[]; chosen: string | null; onOpen: (id: string) => void }) {
-  const { names, bubbles } = useMemo(() => layOut({ lap, path, view, size, turns, chosen }), [lap, path, view, size, turns, chosen]);
+/** Les noms des virages et mes rapports, posés une fois la carte immobile. Un clic sur un nom ouvre le virage. `bare` : sans les rapports. */
+export const Marks = memo(function Marks({ lap, path, view, size, turns, chosen, onOpen, bare }: LapLayer & { turns: readonly Turn[]; chosen: string | null; onOpen: (id: string) => void; bare: boolean }) {
+  const { names, bubbles } = useMemo(() => layOut({ lap, path, view, size, turns, chosen, bare }), [lap, path, view, size, turns, chosen, bare]);
   const onKeyDown = (event: KeyboardEvent, id: string) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
@@ -150,7 +150,7 @@ export const Marks = memo(function Marks({ lap, path, view, size, turns, chosen,
   );
 });
 
-function layOut({ lap, path, view, size, turns, chosen }: LapLayer & { turns: readonly Turn[]; chosen: string | null }) {
+function layOut({ lap, path, view, size, turns, chosen, bare }: LapLayer & { turns: readonly Turn[]; chosen: string | null; bare: boolean }) {
   const shown = (p: Point, margin: number) => p.x > margin && p.x < size.width - margin && p.y > margin && p.y < size.height - margin;
   const line = nodesOf(path, 0, path.length)
     .flat()
@@ -171,7 +171,7 @@ function layOut({ lap, path, view, size, turns, chosen }: LapLayer & { turns: re
   }).map((label) => ({ ...label, name: nameOf.get(label.id) }));
   const start = startMark(path, view, size);
   const boxes = [...names.map(({ x, y, width, height }): Box => ({ x, y, halfWidth: width / 2, halfHeight: height / 2 })), ...(start ? [start.box] : [])];
-  const marks = gearMarks(lap, turns).flatMap(({ gear, from_m }) => {
+  const marks = (bare ? [] : gearMarks(lap, turns)).flatMap(({ gear, from_m }) => {
     const [at, heading] = [placeAt(path, from_m), headingAt(path, from_m)];
     const p = at && toScreen(view, size, at);
     return p && heading && shown(p, 0) ? [{ id: String(from_m), gear, at: p, heading }] : [];
@@ -189,10 +189,18 @@ function outsideOf(path: Path, apex: number): Point | null {
   return away > 3 ? { x: x / away, y: y / away } : null;
 }
 
+/** Le rapport le plus court de chaque virage, et où il est engagé, au plus tôt à l'approche du virage. */
+export function lowestGears({ gears }: Pick<DrivenLap, 'gears'>, turns: readonly CornerAt[]): { gear: number; from_m: number; at: number }[] {
+  return turns.flatMap(({ apex }) => {
+    const [lowest] = gears.filter(({ from_m, to_m }) => to_m > apex - LOWEST_M.before && from_m < apex + LOWEST_M.after).sort((a, b) => a.gear - b.gear);
+    return lowest ? [{ gear: lowest.gear, from_m: lowest.from_m, at: Math.max(lowest.from_m, apex - LOWEST_M.before) }] : [];
+  });
+}
+
 /** Où j'engage chaque rapport. Le plus court de chaque virage d'abord : s'il manque de la place, c'est lui qu'on veut lire. */
-function gearMarks({ gears }: DrivenLap, turns: readonly Turn[]) {
-  const lowest = new Set(turns.map(({ apex }) => gears.filter(({ from_m, to_m }) => to_m > apex - LOWEST_M.before && from_m < apex + LOWEST_M.after).sort((a, b) => a.gear - b.gear)[0]?.from_m));
-  return gears.filter(({ from_m }) => from_m > 0).sort((a, b) => Number(lowest.has(b.from_m)) - Number(lowest.has(a.from_m)) || a.from_m - b.from_m);
+function gearMarks(lap: DrivenLap, turns: readonly Turn[]) {
+  const lowest = new Set(lowestGears(lap, turns).map(({ from_m }) => from_m));
+  return lap.gears.filter(({ from_m }) => from_m > 0).sort((a, b) => Number(lowest.has(b.from_m)) - Number(lowest.has(a.from_m)) || a.from_m - b.from_m);
 }
 
 /** L'étendue des techniques en cours là où on lit. */

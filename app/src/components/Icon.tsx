@@ -1,7 +1,7 @@
 // Icônes en SVG dessinées au trait : jamais d'emoji ni de caractère spécial (rendu variable selon l'écran).
 import type { ReactElement } from 'react';
 
-export type IconName = 'menu' | 'chevron-down' | 'home' | 'list' | 'calendar' | 'trend' | 'clock' | 'info' | 'play' | 'pause' | 'arrow-right' | 'arrow-left' | 'fullscreen' | 'close' | 'moments' | 'star' | 'star-filled' | 'flag' | 'climb' | 'side-by-side' | 'laps' | 'corner' | 'car' | 'battle' | 'driver' | 'previous' | 'next' | 'volume' | 'muted' | 'wind' | 'track' | 'air' | 'rain' | 'sky-clear' | 'sky-partly-cloudy' | 'sky-mostly-cloudy' | 'sky-overcast' | 'layers' | 'distance' | 'download' | 'filter' | 'power' | 'retry' | 'warning' | 'share' | 'check' | 'attack' | 'defense' | 'steering-wheel';
+export type IconName = 'menu' | 'chevron-down' | 'home' | 'list' | 'calendar' | 'trend' | 'clock' | 'info' | 'play' | 'pause' | 'arrow-right' | 'arrow-left' | 'fullscreen' | 'close' | 'moments' | 'star' | 'star-filled' | 'flag' | 'climb' | 'side-by-side' | 'laps' | 'corner' | 'car' | 'battle' | 'driver' | 'previous' | 'next' | 'volume' | 'muted' | 'wind' | 'track' | 'air' | 'rain' | 'sky-clear' | 'sky-partly-cloudy' | 'sky-mostly-cloudy' | 'sky-overcast' | 'layers' | 'distance' | 'download' | 'filter' | 'power' | 'retry' | 'warning' | 'share' | 'check' | 'attack' | 'defense' | 'steering-wheel' | 'zoom-out';
 
 const paths: Record<IconName, ReactElement> = {
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
@@ -19,6 +19,7 @@ const paths: Record<IconName, ReactElement> = {
   fullscreen: <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />,
   warning: <path d="M12 4 21 19.5H3zM12 10v4.5M12 17h.01" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
+  'zoom-out': <path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.3 15.3 20 20M7.6 10.5h5.8" />,
   star: <path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z" />,
   'star-filled': <path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z" fill="currentColor" />,
   // Drapeau à damier : le dernier tour, l'arrivée.

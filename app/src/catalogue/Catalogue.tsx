@@ -106,10 +106,10 @@ const RACE_LAYERS: readonly PlayerLayer[] = [
 ];
 
 const slowest = [
-  { id: 'V1', apex: 0.12, kmh: 150 },
-  { id: 'V2', name: 'Shell Oils', apex: 0.37, kmh: 72 },
-  { id: 'V3', name: 'Lodge', apex: 0.63, kmh: 66 },
-  { id: 'V4', apex: 0.88, kmh: 128 },
+  { id: 'V1', apex: 0.12, kmh: 150, span: [0, 0.25] as const },
+  { id: 'V2', name: 'Shell Oils', apex: 0.37, kmh: 72, span: [0.25, 0.5] as const },
+  { id: 'V3', name: 'Lodge', apex: 0.63, kmh: 66, span: [0.5, 0.75] as const },
+  { id: 'V4', apex: 0.88, kmh: 128, span: [0.75, 1] as const },
 ];
 const driving = inventedDriving(trackPoints, slowest, 5056);
 const drivenCorners = slowest.map(({ apex, ...corner }) => ({ ...corner, progress: apex }));

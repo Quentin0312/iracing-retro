@@ -13,7 +13,17 @@
   min-height: 32px;
 }
 
-.time {
+.shown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-4);
+  margin-left: auto;
+}
+
+/* Le chiffre de ce qu'on voit : mon temps au tour, ou mon écart avec l'autre. */
+.figure {
   color: var(--color-text);
   font-family: var(--font-mono);
   font-size: var(--font-size-value);
@@ -95,7 +105,7 @@
 .phase[data-kind='braking'] { fill: var(--color-brake); }
 .phase[data-kind='trail_braking'] { fill: var(--color-trail); }
 
-/* L'autre tour : large et à demi transparent, sous le mien. */
+/* L'autre pilote est sombre partout, moi vif : sa trajectoire, plus large sous la mienne, son tour déroulé, son nom. */
 .other {
   opacity: 0.45;
 }
@@ -184,6 +194,7 @@
   z-index: 1;
   display: grid;
   gap: var(--space-1);
+  width: max-content;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
@@ -196,7 +207,7 @@
 
 /* Deux pilotes : une ligne chacun, leurs valeurs l'une sous l'autre. */
 .tip[data-two] {
-  grid-template-columns: repeat(5, auto) minmax(0, auto);
+  grid-template-columns: repeat(6, auto);
   column-gap: var(--space-3);
 }
 
@@ -208,15 +219,28 @@
 
 .tip[data-two] .values {
   display: grid;
-  grid-column: 1 / -1;
+  grid-column: 1 / span 6;
   grid-template-columns: subgrid;
+}
+
+.tip[data-two='shared'] {
+  grid-template-columns: repeat(7, auto);
+}
+
+.shared {
+  grid-row: 1 / span 2;
+  grid-column: 7;
+  align-self: center;
 }
 
 .who {
   max-width: 120px;
   overflow: hidden;
-  color: var(--color-text-secondary);
   text-overflow: ellipsis;
+}
+
+.values:nth-child(2) .who {
+  color: var(--color-text-muted);
 }
 
 .technique {
@@ -311,19 +335,8 @@
   font-size: var(--font-size-md);
 }
 
-/* Le même trait que sur la carte : le mien net, l'autre large et à demi transparent. */
-.drivers li::before {
-  flex: none;
-  width: 18px;
-  height: 5px;
-  border-radius: 1px;
-  background: var(--color-text);
-  content: '';
-}
-
-.drivers li[data-other='true']::before {
-  height: 12px;
-  opacity: 0.45;
+.drivers li[data-other='true'] {
+  color: var(--color-text-muted);
 }
 
 .driver {
@@ -334,8 +347,12 @@
 
 .lapTime {
   margin-left: auto;
-  color: var(--color-text-secondary);
   font-family: var(--font-mono);
+}
+
+/* Devant un seul virage, le temps du tour n'a rien à dire ; sa place reste, le tour déroulé ne bouge pas. */
+.lapTime[data-shown='false'] {
+  visibility: hidden;
 }
 
 .rows svg {

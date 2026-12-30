@@ -9,7 +9,7 @@ import { ALL } from '@/lib/races';
 
 export function BestLap({ race, driving }: { race: RaceViewDoc; driving: Driving }) {
   const [against, setAgainst] = useState(ALL);
-  const corners = useMemo(() => race.corners.flatMap(({ id, name, apex_pct }) => (apex_pct == null ? [] : [{ id, name, progress: apex_pct }])), [race.corners]);
+  const corners = useMemo(() => race.corners.flatMap(({ id, name, apex_pct, start_pct, end_pct }) => (apex_pct == null ? [] : [{ id, name, progress: apex_pct, span: start_pct == null || end_pct == null ? undefined : ([start_pct, end_pct] as const) }])), [race.corners]);
   const others = useMemo(
     () =>
       driving.laps.slice(1).map((lap, i) => ({
@@ -24,7 +24,7 @@ export function BestLap({ race, driving }: { race: RaceViewDoc; driving: Driving
   return (
     <Card
       title="Mon meilleur tour"
-      info="Ma trajectoire. La couleur : ce que je fais des pédales ; plus le trait est épais, plus j’appuie. La bulle : le rapport que j’engage à cet endroit. En gris : là où je roule d’habitude. Mes techniques au survol, et un clic sur un virage s’en approche. Comparer : un autre tour passe sous le mien, plus large, et les deux se déroulent en bas, calés sur le même endroit de la piste."
+      info="Ma trajectoire. La couleur : ce que je fais des pédales ; plus le trait est épais, plus j’appuie. La bulle : le rapport que j’engage à cet endroit. En gris : là où je roule d’habitude. Mes techniques au survol, et un clic sur un virage s’en approche. Comparer : un autre tour passe sous le mien, plus large et plus sombre, et les deux se déroulent en bas, calés sur le même endroit de la piste ; en haut à droite, mon écart de temps, sur le tour ou dans le virage montré."
       action={others.length > 0 && <FilterMenu label="Comparer" options={others.map(({ id, name, lap }) => ({ id, label: name, detail: formatLapTime(lap.time_s) }))} value={against} onChange={setAgainst} />}
     >
       <DrivingMap driving={driving} lap={lap} other={others.find(({ id }) => id === against)} corners={corners} label={`Ma trajectoire au tour ${lap.lap}`} />

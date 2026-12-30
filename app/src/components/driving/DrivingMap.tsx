@@ -3,13 +3,14 @@
 // dessus, et les deux se déroulent l'un sous l'autre.
 import { useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { cornerHeading } from '@/lib/corners';
-import { cornerNear, cornerSpans, lapPath, nearestOn, nodesOf, onLap, type DrivenLap, type Driving } from '@/lib/drivenLap';
+import { cornerNear, cornerSpans, elapsed, lapPath, nearestOn, nodesOf, onLap, type DrivenLap, type Driving, type Span } from '@/lib/drivenLap';
 import { formatLapTime } from '@/lib/format';
 import { fromScreen, viewOf, type Size } from '@/lib/mapView';
 import type { Point } from '@/lib/labelLayout';
 import { useElementWidth } from '@/lib/useElementWidth';
 import { Icon } from '../Icon';
 import { Legend, type LegendItem } from '../Legend';
+import { GapText } from '../Stat';
 import { DrivingTip, type Read } from './DrivingTip';
 import { atScale, Dot, Highlight, LapLine, Marks, Road, StartMark, type Turn } from './layers';
 import { UnrolledLaps } from './UnrolledLaps';
@@ -37,8 +38,8 @@ export interface DrivingMapProps {
   lap: DrivenLap;
   /** Un second tour, pour comparer. */
   other?: { lap: DrivenLap; name: string } | undefined;
-  /** Les virages du circuit : leur nom, et l'avancement de leur point le plus lent, de 0 à 1. */
-  corners: readonly { id: string; name?: string | null; progress: number }[];
+  /** Les virages du circuit, en avancement de 0 à 1 : le point le plus lent, et le tronçon où l'écart d'un virage se compte. */
+  corners: readonly { id: string; name?: string | null; progress: number; span: Span | undefined }[];
   /** Description pour les lecteurs d'écran. */
   label: string;
 }
@@ -87,27 +88,37 @@ export function DrivingMap({ driving, lap, other, corners, label }: DrivingMapPr
     event.preventDefault();
   };
   const chosen = turns.find(({ id }) => id === corner);
+  const counted: Span | undefined = chosen ? corners.find(({ id }) => id === corner)?.span : [0, 1];
+  const [mine, other_s] = [lap, theirs?.lap].map((one) => (one && counted ? elapsed(one, path, counted[0] * length, counted[1] * length) : null));
+  const gap = mine == null || other_s == null ? null : mine - other_s;
   const layer = { view, size };
 
   return (
     <div className={styles.root}>
       <div className={styles.bar}>
         <Legend items={LEGEND} label="Légende de la trajectoire" />
-        {!chosen && !other && <span className={styles.time}>{formatLapTime(lap.time_s)}</span>}
-        {chosen && (
-          <div className={styles.steps} role="group" aria-label="Virage montré">
-            <button type="button" aria-label="Virage précédent" onClick={() => step(-1)}>
-              <Icon name="arrow-left" size={16} />
-            </button>
-            <strong>{chosen.name}</strong>
-            <button type="button" aria-label="Virage suivant" onClick={() => step(1)}>
-              <Icon name="arrow-right" size={16} />
-            </button>
-            <button type="button" aria-label="Tout le tour" title="Tout le tour" onClick={() => open(null)}>
-              <Icon name="close" size={16} />
-            </button>
-          </div>
-        )}
+        <div className={styles.shown}>
+          {chosen && (
+            <div className={styles.steps} role="group" aria-label="Virage montré">
+              <button type="button" aria-label="Tout le tour" title="Tout le tour" onClick={() => open(null)}>
+                <Icon name="zoom-out" size={18} />
+              </button>
+              <button type="button" aria-label="Virage précédent" onClick={() => step(-1)}>
+                <Icon name="arrow-left" size={16} />
+              </button>
+              <strong>{chosen.name}</strong>
+              <button type="button" aria-label="Virage suivant" onClick={() => step(1)}>
+                <Icon name="arrow-right" size={16} />
+              </button>
+            </div>
+          )}
+          {gap !== null && (
+            <span className={styles.figure}>
+              <GapText seconds={gap} />
+            </span>
+          )}
+          {!chosen && !theirs && <span className={styles.figure}>{formatLapTime(lap.time_s)}</span>}
+        </div>
       </div>
       <div ref={box} className={styles.box} style={{ height: size.height }}>
         {width > 0 && (
@@ -129,14 +140,14 @@ export function DrivingMap({ driving, lap, other, corners, label }: DrivingMapPr
             {theirs && <LapLine lap={theirs.lap} path={theirs.path} {...layer} halo />}
             {at !== null && !theirs && <Highlight lap={lap} path={path} at={at} {...layer} />}
             <LapLine lap={lap} path={path} {...layer} />
-            {frame === target && <Marks lap={lap} path={path} turns={turns} chosen={corner} onOpen={open} {...layer} />}
+            {frame === target && <Marks lap={lap} path={path} turns={turns} chosen={corner} onOpen={open} bare={theirs !== null} {...layer} />}
             {at !== null && theirs && <Dot path={theirs.path} at={at} {...layer} other />}
             {at !== null && <Dot path={path} at={at} {...layer} />}
           </svg>
         )}
         {at !== null && <DrivingTip laps={theirs ? [{ lap, path, name: 'Moi' }, theirs] : [{ lap, path }]} at={at} {...layer} />}
       </div>
-      {theirs && <UnrolledLaps laps={[{ lap, path, name: 'Moi' }, theirs]} span={frame.span} at={at} onRead={setAt} onPick={openAt} />}
+      {theirs && <UnrolledLaps laps={[{ lap, path, name: 'Moi' }, theirs]} turns={turns} span={frame.span} at={at} onRead={setAt} onPick={openAt} />}
     </div>
   );
 }

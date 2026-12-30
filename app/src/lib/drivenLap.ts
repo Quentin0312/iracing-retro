@@ -55,6 +55,19 @@ export function valueAt(column: Column, { step, length }: Pick<Path, 'step' | 'l
   return a == null || b == null ? null : mix(a, b, share);
 }
 
+/** Le temps mis entre deux avancements, la ligne de départ passée comprise ; `null` si on ne le sait pas. */
+export function elapsed(lap: Pick<DrivenLap, 't_s' | 'time_s'>, { step, length }: Pick<Path, 'step' | 'length'>, from: number, to: number): number | null {
+  const at = (m: number) => {
+    const count = lap.t_s?.length ?? 0;
+    const i = Math.min(Math.floor(onLap(m, length) / step), count - 1);
+    const last = i === count - 1; // après elle vient la ligne : le temps du tour
+    const [a, b] = [lap.t_s?.[i], last ? lap.time_s : lap.t_s?.[i + 1]];
+    return a == null || b == null ? null : mix(a, b, (onLap(m, length) - i * step) / (last ? length - i * step : step)) + Math.floor(m / length) * lap.time_s;
+  };
+  const [start, end] = [at(from), at(to)];
+  return start === null || end === null ? null : end - start;
+}
+
 /** Le tronçon qui contient cet avancement. */
 export function spanAt<T extends { from_m: number; to_m: number }>(spans: readonly T[], m: number): T | undefined {
   return spans.find((span) => m >= span.from_m && m < span.to_m);
