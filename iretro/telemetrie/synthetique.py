@@ -179,6 +179,11 @@ def generer_voies(s: course_synth.Synthese) -> tuple[list[tuple[str, int, str, l
         volant.append(a)
     rapport = [0 if x < 1 else min(6, 1 + int(x / 13)) for x in v]
     n = len(t)
+    # ce que reçoit le moteur : ma pédale, et le coup de gaz que la voiture donne seule à chaque rapport descendu
+    moteur = list(gaz)
+    for i in range(1, n):
+        if rapport[i] < rapport[i - 1]:
+            moteur[i:i + 4] = [0.75] * len(moteur[i:i + 4])
     voies = [
         ("SessionTime", 5, "s", t),
         ("SessionNum", 2, "", [SESSION_COURSE] * n),
@@ -186,7 +191,8 @@ def generer_voies(s: course_synth.Synthese) -> tuple[list[tuple[str, int, str, l
         ("LapDistPct", 4, "%", [x % 1.0 for x in d]),
         ("LapDist", 4, "m", [(x % 1.0) * L for x in d]),
         ("Speed", 4, "m/s", v),
-        ("Throttle", 4, "%", gaz),
+        ("Throttle", 4, "%", moteur),
+        ("ThrottleRaw", 4, "%", gaz),
         ("Brake", 4, "%", frein),
         ("Clutch", 4, "%", [1.0] * n),
         ("SteeringWheelAngle", 4, "rad", volant),

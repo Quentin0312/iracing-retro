@@ -57,7 +57,7 @@ Celles des autres formats ([formats.md](formats.md)) : temps en secondes de sess
 Clés en anglais (règle des nouveaux formats, voir [formats.md](formats.md#langue-des-clés)) ; lu et écrit par `iretro.formats.TELEMETRY`.
 
 ```json
-{"format": "iretro.telemetrie", "version": "1.4", "race": "spa_course",
+{"format": "iretro.telemetrie", "version": "1.5", "race": "spa_course",
  "extracted": {"at": "2026-12-19T23:10:02+0100"},
  "iracing": {"version": "2026.12.10.01", "source": "WeekendInfo", "build": "Release", "sdk": null},
  "sources": [{"file": "bmwm4gt3_spa 2026-12-19 21-40-12.ibt", "path": "C:\\Users\\...\\telemetry\\...",
@@ -77,7 +77,8 @@ Une valeur par enregistrement (1/60 s), toutes les listes de `channels` ont la m
 | `lap_pct` | `LapDistPct` | 0 à 1 sur le tour |
 | `lap` | `Lap` | numéro iRacing |
 | `speed_kmh` | `Speed` | km/h |
-| `throttle`, `brake`, `clutch` | `Throttle`, `Brake`, `Clutch` | 0 à 1 |
+| `throttle` | `ThrottleRaw` | 0 à 1 : ma pédale (1.5). `Throttle`, lu à défaut, y ajoute le coup de gaz que la voiture donne seule quand je rétrograde |
+| `brake`, `clutch` | `Brake`, `Clutch` | 0 à 1 |
 | `steering_deg` | `SteeringWheelAngle` | degrés (positif à gauche) |
 | `gear` | `Gear` | -1 marche arrière, 0 point mort |
 | `rpm` | `RPM` | tr/min |
@@ -103,7 +104,7 @@ Les mouvements de la voiture et les roues datent de la 1.1. Une course extraite 
 Lu et écrit par `iretro.formats.DRIVING`.
 
 ```json
-{"format": "iretro.pilotage", "version": "1.10", "race": "spa_course",
+{"format": "iretro.pilotage", "version": "1.11", "race": "spa_course",
  "computed": {"at": "...", "tool": "abc1234", "telemetry_version": "1.1"},
  "iracing": {"version": "2026.12.10.01", "source": "WeekendInfo", "build": "Release", "sdk": null},
  "telemetry": {"sources": ["....ibt"], "rate_hz": 60, "channels": ["brake", "throttle", ...]},
@@ -216,11 +217,12 @@ Le moteur de détection (`techniques.py`) lit ensemble frein, accélérateur, vo
 - **Un essieu glisse** quand sa dérive dépasse mon neuvième décile à l'avant (1,6 fois cet écart à l'arrière), jamais sous 60 % de sa dérive complète. Au-delà de 100 %, il glisse toujours, même si c'est mon habitude : un défaut constant ne devient pas normal. Aucun réglage par voiture ni par circuit.
 - Sous une minute de virage au total, les repères viennent de mes autres courses avec la voiture ; à défaut, de cette course dès 10 s de virage ; sinon l'équilibre n'est pas détecté.
 - Un survirage où `max_rear_slip_deg` reste sous 75 % du `full_deg` de l'arrière est une glisse légère, peu sûre (un tiers des annonces sur une monoplace légère à l'examen) : il reste dans les données, aucun écran ne l'affiche.
-- Les coups d'accélérateur du rétrogradage, frein appuyé, sont ignorés.
+- Le coup de gaz du rétrogradage n'est pas une reprise : celui de la voiture n'est pas dans ma pédale, le mien se donne frein appuyé.
 - Seuls les tours de la course comptent, au-dessus de 40 km/h et sur la piste. `techniques` vaut `null` dans un fichier relu en 1.0 : à recalculer.
 
 ## Historique des versions
 
+- `iretro.telemetrie` 1.5 : `throttle` est ma pédale, et non plus ce que reçoit le moteur. `iretro.pilotage` 1.11 : mêmes règles, jugées sur elle (30/12/2026). Les `.ibt` encore là sont relus ; un fichier plus ancien garde l'accélérateur du moteur.
 - `iretro.pilotage` 1.10 : trail braking jugé depuis la pression la plus forte, et un vibreur ne recule plus le début du virage (30/12/2026).
 - `iretro.pilotage` 1.9 : un passage où iRacing m'a compté un incident n'est plus propre (29/12/2026).
 - `iretro.pilotage` 1.8 : une course mouillée (`conditions.wet_track_pct` de `course.json`) n'emprunte ni ne prête ses repères, `car.source` `wet race` (28/12/2026). Au sec, rien ne change.
