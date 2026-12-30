@@ -80,6 +80,11 @@
   cursor: default;
 }
 
+/* Le navigateur entoure un dessin dès qu'on y clique : seulement au clavier. */
+.map:focus:not(:focus-visible) {
+  outline: none;
+}
+
 .road {
   fill: var(--color-road);
 }
