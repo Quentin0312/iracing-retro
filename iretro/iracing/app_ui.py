@@ -4,9 +4,9 @@ L'interface d'accessibilité de Windows (UI Automation) donne la liste des élé
 on en retrouve un par son nom, puis on l'active, sans souris ni clavier et sans prendre le premier
 plan. Technique reprise de stevencase243/iracing-benchmark (code réécrit ici).
 
-Une lecture prenait 3 à 4 secondes sur le PC de Quentin (30/12), quelle que soit la page : pour trouver la fenêtre
-d'iRacing, UI Automation interrogeait une par une toutes celles du PC, et attendait celles qui ne répondent pas. La fenêtre
-est donc demandée à Windows, et toute sa page en un seul échange avec l'application.
+La fenêtre d'iRacing est demandée à Windows : pour la trouver, UI Automation interroge une par une toutes celles du PC, et un
+seul programme figé lui coûte 10 secondes à chaque lecture (mesuré ; 3 à 4 secondes sur le PC de Quentin le 30/12). Sa page
+est ensuite demandée en un seul échange.
 
 - `launch_replay` y ouvre un replay ; `mode_selector` y règle où le jeu s'ouvre (écran ou casque VR).
 - `App` : `read()` puis `invoke`, `activate`, `set_value` sur l'index d'un élément lu.

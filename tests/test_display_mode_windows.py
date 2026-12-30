@@ -122,50 +122,18 @@ def web_app(tmp_path, monkeypatch):
         p.wait(10)
 
 
-def seconds(what):
-    begun = time.perf_counter()
-    out = what()
-    return time.perf_counter() - begun, out
-
-
 def test_vraie_page_lue_vite_et_reglee(web_app, frozen):
-    """30/12 : une lecture prenait plus de 3 s, le temps d'interroger toutes les fenêtres du PC, et le choix changé n'était
-    jamais relu. Près de 600 éléments ici, comme la page des replays, à côté d'un programme figé."""
-    took, nodes = seconds(web_app.read)
+    """30/12 : une lecture prenait plus de 3 s sur le PC, et le choix changé n'était jamais relu. Près de 600 éléments ici,
+    comme la page des replays, à côté d'un programme figé, qui coûtait 10 s à chaque lecture."""
+    begun = time.perf_counter()
+    nodes = web_app.read()
+    took = time.perf_counter() - begun
     assert len(nodes) > 500 and ("Display", "Button") in nodes and took < 2, (len(nodes), took)
     selector = ms.Selector(web_app)
     for mode in ("openxr", "monitor", "openvr", "openxr"):
         assert selector.choose(mode) is True and choice(web_app) == mode and selector.read() == mode
     link = next(i for i, node in enumerate(web_app.read()) if node == ("course 7", "Hyperlink"))
     assert web_app.value(link) == "https://exemple.invalid/course/7"
-
-
-def test_mesure(web_app, request):
-    """Ce que coûte une lecture, avant et après, avec ou sans programme figé ; mesure à retirer."""
-    import warnings
-    uia = web_app._uia
-
-    def old_window():
-        found = uia.GetRootElement().FindAll(2, uia.CreateTrueCondition())
-        names = [(e.CurrentName, app_ui.exe_of(e.CurrentProcessId)) for e in (found.GetElement(i) for i in range(found.Length))]
-        return next(n for n in names if n[0] == "iRacing"), len(names)
-
-    def one_by_one():
-        found = web_app._window().FindAll(app_ui.SCOPE_DESCENDANTS, uia.CreateTrueCondition())
-        els = [found.GetElement(i) for i in range(found.Length)]
-        return [(e.CurrentName, e.CurrentControlType, e.CurrentControlType) for e in els]
-    said = []
-    for state in ("sans figé", "avec figé", "figé depuis 8 s"):
-        if state == "avec figé":
-            request.getfixturevalue("frozen")
-        if state == "figé depuis 8 s":
-            time.sleep(8)
-        for name, what in (("ancienne fenêtre", old_window), ("nouvelle fenêtre", web_app._window), ("d'un coup", web_app.read),
-                           ("un par un", one_by_one)):
-            took, out = seconds(what)
-            said.append(f"{state}, {name} {took:.3f} s {len(out) if isinstance(out, list) else out if isinstance(out, tuple) else ''}")
-    said.append(f"read {seconds(ms.Selector(web_app).read)[0]:.2f} s, choose {seconds(lambda: ms.Selector(web_app).choose('monitor'))[0]:.2f} s")
-    warnings.warn(" ; ".join(said), stacklevel=1)
 
 
 def test_vrai_jeu_ouvert_dans_le_casque_referme_avec_son_lanceur(python_as, tmp_path):
