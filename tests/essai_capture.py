@@ -99,13 +99,16 @@ def snapshot() -> dict[str, list[str]]:
 
 def silent_programs() -> list[str]:
     """Les programmes dont une fenêtre ne répond plus : le 30/12, il fallait plus de 3 s pour trouver celle d'iRacing parmi
-    toutes. Une seconde au plus pour chacun."""
+    toutes. Une seconde au plus pour chacun. Ne lève jamais : ce n'est qu'un renseignement."""
     import ctypes
     from ctypes import wintypes as w
-    send = ctypes.WinDLL("user32").SendMessageTimeoutW
-    send.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM, w.UINT, w.UINT, ctypes.c_void_p]
-    return [exe for exe in sorted(running.process_names())
-            if not all(send(hwnd, 0, 0, 0, 2, 1000, None) for hwnd in windows_of({exe}))]      # WM_NULL, SMTO_ABORTIFHUNG
+    try:
+        send = ctypes.WinDLL("user32").SendMessageTimeoutW
+        send.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM, w.UINT, w.UINT, ctypes.c_void_p]
+        return [exe for exe in sorted(running.process_names())
+                if not all(send(hwnd, 0, 0, 0, 2, 1000, None) for hwnd in windows_of({exe}))]  # WM_NULL, SMTO_ABORTIFHUNG
+    except Exception as e:  # noqa: BLE001
+        return [f"illisible ({e})"]
 
 
 def night() -> str:
