@@ -1,6 +1,6 @@
 // Une vue du circuit dont on s'approche : des mètres aux pixels, le tracé d'une ligne, la place des bulles et de l'aide.
 // Fonctions pures, testées sans navigateur.
-import type { Node } from './drivenLap';
+import type { Node, TrackPicture } from './drivenLap';
 import type { Point } from './labelLayout';
 
 /** Ce que montre la carte : le mètre au centre, et combien de mètres tiennent dans un pixel. */
@@ -32,6 +32,24 @@ export function viewBetween(a: View, b: View, share: number): View {
   const scale = a.scale * (b.scale / a.scale) ** share;
   const moved = Math.abs(a.scale - b.scale) < 1e-9 ? share : (a.scale - scale) / (a.scale - b.scale);
   return { x: a.x + (b.x - a.x) * moved, y: a.y + (b.y - a.y) * moved, scale };
+}
+
+const FINE_ENOUGH = 1.25; // une image agrandie d'un quart paraît nette encore, et la finesse au-dessus pèse quatre fois plus
+
+/**
+ * Les images de la photo à montrer dans une vue, des plus grossières aux plus fines : celles qu'on y voit, jusqu'à la finesse
+ * de l'écran (`density` : ses pixels par pixel de la page). Les grossières restent dessous : elles tiennent la place des fines
+ * pendant qu'elles arrivent.
+ */
+export function picturesOf(pictures: readonly TrackPicture[], view: View, size: Size, density: number): TrackPicture[] {
+  const levels = [...new Set(pictures.map(({ m_per_px }) => m_per_px))].sort((a, b) => b - a);
+  const enough = levels.find((level) => level <= (FINE_ENOUGH * view.scale) / density) ?? levels.at(-1) ?? 0;
+  return pictures
+    .filter(({ m_per_px, left_m, top_m, width_m, height_m }) => {
+      const [from, to] = [toScreen(view, size, { x: left_m, y: -top_m }), toScreen(view, size, { x: left_m + width_m, y: height_m - top_m })];
+      return m_per_px >= enough && from.x < size.width && from.y < size.height && to.x > 0 && to.y > 0;
+    })
+    .sort((a, b) => b.m_per_px - a.m_per_px);
 }
 
 const px = (p: Point) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`;

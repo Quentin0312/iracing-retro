@@ -1,10 +1,12 @@
-"""Un tour vu de près, et les bords du circuit où il se dessine : docs/format-tour.md.
+"""Un tour vu de près, et le circuit où il se dessine : docs/format-tour.md.
 
 Écrits par `iretro.driven_lap` :
   courses/<course>/driven_lap.json   DRIVEN_LAP    mon meilleur tour : trajectoire, pédales, rapports, techniques
   circuits/<id>/edges.json           TRACK_EDGES   les bords de la piste
-Écrit par la brique qui lit le replay, avec ce qu'il donne de n'importe quelle voiture :
-  courses/<course>/seen_laps.json    SEEN_LAPS     d'autres tours au même format : un pilote plus rapide, et le mien, pour vérifier
+Écrits par la brique qui lit le replay :
+  courses/<course>/seen_laps.json    SEEN_LAPS     d'autres tours au même format, avec ce que le replay donne de n'importe quelle
+                                                   voiture : un pilote plus rapide, et le mien, pour vérifier
+  circuits/<id>/photo.json           TRACK_PHOTO   le circuit photographié d'au-dessus : où se pose l'image, rangée à côté
 """
 from __future__ import annotations
 
@@ -16,6 +18,8 @@ from .core import Format
 DRIVEN_LAP = Format(name="iretro.driven-lap", version="1.0", filename="driven_lap.json", page="format-tour.md", compact=True)
 SEEN_LAPS = replace(DRIVEN_LAP, filename="seen_laps.json")
 TRACK_EDGES = Format(name="iretro.track-edges", version="1.0", filename="edges.json", page="format-tour.md#les-bords-de-la-piste", compact=True)
+
+TRACK_PHOTO = Format(name="iretro.track-photo", version="1.0", filename="photo.json", page="format-tour.md#la-photo-du-circuit")
 
 
 def circuit_folder(root: str | Path, circuit_id) -> Path:

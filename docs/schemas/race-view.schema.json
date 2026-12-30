@@ -1241,7 +1241,7 @@
         },
         {
           "type": "object",
-          "description": "mon meilleur tour vu de près et les bords du circuit (driven_lap.json, edges.json), en mètres vers l'est et le nord depuis le point du circuit ; null sans télémétrie ou sans tour propre (3.8)",
+          "description": "mon meilleur tour vu de près et les bords du circuit (driven_lap.json, edges.json, photo.json), en mètres vers l'est et le nord depuis le point du circuit ; null sans télémétrie ou sans tour propre (3.8)",
           "properties": {
             "length_m": {
               "type": "number",
@@ -1307,6 +1307,53 @@
                     "left_line",
                     "right_line"
                   ]
+                }
+              ]
+            },
+            "photo": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "array",
+                  "description": "le circuit vu d'au-dessus (photo.json) : tout le circuit d'abord, puis des morceaux plus fins, le nord en haut",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "description": "l'image, chemin relatif à iRacingRetro/"
+                      },
+                      "left_m": {
+                        "type": "number",
+                        "description": "place du bord gauche : mètres vers l'est"
+                      },
+                      "top_m": {
+                        "type": "number",
+                        "description": "place du bord haut : mètres vers le nord"
+                      },
+                      "width_m": {
+                        "type": "number",
+                        "description": "ce que l'image couvre, en mètres"
+                      },
+                      "height_m": {
+                        "type": "number"
+                      },
+                      "m_per_px": {
+                        "type": "number",
+                        "description": "finesse de l'image : mètres par pixel"
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "left_m",
+                      "top_m",
+                      "width_m",
+                      "height_m",
+                      "m_per_px"
+                    ]
+                  }
                 }
               ]
             },
@@ -1533,6 +1580,7 @@
             "length_m",
             "step_m",
             "edges",
+            "photo",
             "laps"
           ]
         }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fromScreen, placeBubbles, placeTip, ribbon, smoothLoop, toScreen, viewBetween, viewOf, type Size } from './mapView';
+import { fromScreen, picturesOf, placeBubbles, placeTip, ribbon, smoothLoop, toScreen, viewBetween, viewOf, type Size } from './mapView';
 
 const size: Size = { width: 800, height: 400 };
 const corners = [
@@ -30,6 +30,24 @@ describe('la vue du circuit', () => {
       expect(seen.x).toBeGreaterThanOrEqual(size.width / 2 - 1);
       expect(seen.x).toBeLessThanOrEqual(size.width);
     }
+  });
+});
+
+describe('la photo du circuit', () => {
+  const picture = (m_per_px: number, left_m: number, width_m: number) => ({ path: `${m_per_px}@${left_m}`, left_m, top_m: 100, width_m, height_m: 200, m_per_px });
+  const pictures = [picture(0.1, -100, 100), picture(0.1, 0, 100), picture(0.1, 100, 100), picture(0.2, -100, 200), picture(0.2, 100, 200), picture(0.8, -400, 800)];
+  const shown = (scale: number, density = 1) => picturesOf(pictures, { x: 50, y: 0, scale }, size, density).map(({ path }) => path);
+
+  it('ne charge que ce qu’on voit, et rien de plus fin que l’écran', () => {
+    expect(shown(1.2)).toEqual(['0.8@-400']);
+    expect(shown(0.24)).toEqual(['0.8@-400', '0.2@-100', '0.2@100']);
+    expect(shown(0.17)).toEqual(['0.8@-400', '0.2@-100', '0.2@100']); // à peine agrandie
+    expect(shown(0.12)).toEqual(['0.8@-400', '0.2@-100', '0.1@0']); // 96 m de large : un seul morceau de 100 m
+  });
+
+  it('va chercher plus fin sur un écran plus fin, jusqu’à ce qui existe', () => {
+    expect(shown(1.2, 2)).toEqual(['0.8@-400', '0.2@-100', '0.2@100']);
+    expect(shown(0.05, 2)).toEqual(['0.8@-400', '0.2@-100', '0.1@0']);
   });
 });
 

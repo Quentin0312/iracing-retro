@@ -71,4 +71,18 @@ iRacing ne donne la place des bords nulle part. `source` dit d'où ils viennent 
 
 Mesuré le 30/12/2026 : un pneu qui touche le vibreur (`TireLF_RumblePitch`) situe le même bord 0,2 m plus loin, sans rien apprendre de plus, donc la télémétrie gardée suffit. Et deviner les bords jamais touchés en leur donnant une largeur constante se trompe de 1,3 m une fois sur deux à Oulton Park (jugé contre les lignes blanches lues dans la vidéo) : ils ne sont pas devinés.
 
+## La photo du circuit
+
+`circuits/<id>/photo.json` : format `iretro.track-photo`, version **1.0**. Schéma : [schemas/track-photo.schema.json](schemas/track-photo.schema.json). La carte la pose sous la trajectoire, à la place de la piste dessinée d'après les bords : la vraie route, ses lignes blanches et ses vibreurs, au bon endroit.
+
+La grande photo vient de la brique qui filme le replay d'en haut, circuit vide : le nord en haut, avec la place de son coin en haut à gauche (`left_m`, `top_m`) et sa finesse (`m_per_px`) dans le repère ci-dessus. La course dit de quel circuit il s'agit :
+
+```
+python -m iretro.driven_lap.photo photo.jpg photo.json iRacingRetro\courses\<course>
+```
+
+`pictures` : tout le circuit d'abord (`photo/whole.webp`, 0,8 m par pixel), puis des carrés de 1024 pixels à 0,2 et à 0,1 m par pixel. L'appli ne charge que ceux qu'elle montre, à la finesse de l'écran. Un endroit resté noir dans la grande photo n'a pas été filmé : il est transparent, d'un bord qui s'efface sur 5 m. Le Red Bull Ring tient en 98 images, 3,5 Mo.
+
+Cette image est celle d'iRacing : elle reste sur le PC et sur la page web privée, jamais dans le dépôt. Les tests en dessinent une.
+
 Historique : première version (30/12/2026).

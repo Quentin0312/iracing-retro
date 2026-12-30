@@ -7,6 +7,7 @@ import type { Point } from './labelLayout';
 export type Driving = NonNullable<RaceViewDoc['driving']>;
 export type DrivenLap = Driving['laps'][number];
 export type TrackEdges = NonNullable<Driving['edges']>;
+export type TrackPicture = NonNullable<Driving['photo']>[number];
 export type Phase = NonNullable<DrivenLap['phases'][number]['kind']>;
 type Column = readonly (number | null)[] | null;
 
@@ -16,6 +17,8 @@ export interface Path {
   step: number;
   /** Longueur du tour, en avancement. */
   length: number;
+  /** Le tour finit là où il a commencé. Sinon la voiture a passé la ligne une fois à gauche et une fois à droite : rien ne relie ses deux bouts. */
+  closed: boolean;
 }
 
 export function lapPath(lap: Pick<DrivenLap, 'x_m' | 'y_m'>, driving: Pick<Driving, 'step_m' | 'length_m'>): Path {
@@ -23,7 +26,10 @@ export function lapPath(lap: Pick<DrivenLap, 'x_m' | 'y_m'>, driving: Pick<Drivi
     const y = lap.y_m?.[i];
     return x == null || y == null ? null : { x, y: -y };
   });
-  return { points, step: driving.step_m, length: driving.length_m };
+  const { step_m: step, length_m: length } = driving;
+  const [first, last] = [points[0], points.at(-1)];
+  const closed = !first || !last || Math.hypot(first.x - last.x, first.y - last.y) < 1.5 * (length - (points.length - 1) * step) + 0.5;
+  return { points, step, length, closed };
 }
 
 /** Ramène un avancement dans le tour : 10 m avant la ligne, c'est la fin du tour. */
@@ -40,10 +46,10 @@ function between(m: number, step: number, count: number, length: number): { i: n
 const mix = (a: number, b: number, share: number) => a + (b - a) * share;
 
 /** Où est la voiture à cet avancement ; `null` si on ne le sait pas. */
-export function placeAt({ points, step, length }: Path, m: number): Point | null {
+export function placeAt({ points, step, length, closed }: Path, m: number): Point | null {
   if (points.length === 0) return null;
   const { i, j, share } = between(m, step, points.length, length);
-  const [a, b] = [points[i], points[j]];
+  const [a, b] = [points[i], points[closed || j > 0 ? j : i]];
   return a && b ? { x: mix(a.x, b.x, share), y: mix(a.y, b.y, share) } : null;
 }
 
@@ -75,10 +81,12 @@ export function spanAt<T extends { from_m: number; to_m: number }>(spans: readon
 
 /** La direction de la marche, en vecteur unité ; `null` si on ne la sait pas. */
 export function headingAt(path: Path, m: number): Point | null {
-  const [a, b] = [placeAt(path, m - path.step), placeAt(path, m + path.step)];
+  const { step, length, closed, points } = path;
+  const line = Math.floor(m / length) * length; // le dernier passage de la ligne : sans tour fermé, on ne regarde pas au-delà
+  const [a, b] = [placeAt(path, closed ? m - step : Math.max(m - step, line)), placeAt(path, closed ? m + step : Math.min(m + step, line + (points.length - 1) * step))];
   if (!a || !b) return null;
-  const length = Math.hypot(b.x - a.x, b.y - a.y);
-  return length > 0 ? { x: (b.x - a.x) / length, y: (b.y - a.y) / length } : null;
+  const moved = Math.hypot(b.x - a.x, b.y - a.y);
+  return moved > 0 ? { x: (b.x - a.x) / moved, y: (b.y - a.y) / moved } : null;
 }
 
 /** Les avancements où s'arrêter pour dessiner de `from` à `to` : les deux bouts exacts, et chaque valeur entre eux. */
@@ -94,8 +102,13 @@ export interface Node extends Point {
   pressure: number | null;
 }
 
-/** Un bout du tour à dessiner, coupé là où la place manque. */
+/** Un bout du tour à dessiner, coupé là où la place manque, et sur la ligne quand le tour ne s'y referme pas. */
 export function nodesOf(path: Path, from: number, to: number, pressure: Column = null): Node[][] {
+  const line = (Math.floor(from / path.length) + 1) * path.length;
+  if (!path.closed && to >= line) {
+    const last = line - path.length + (path.points.length - 1) * path.step;
+    return [...(from < last ? nodesOf(path, from, last, pressure) : []), ...(to > line ? nodesOf(path, line, to, pressure) : [])];
+  }
   const parts: Node[][] = [[]];
   for (const m of stopsOf(from, to, path.step)) {
     const [at, heading] = [placeAt(path, m), headingAt(path, m)];
@@ -134,6 +147,7 @@ export function nearestOn(path: Path, to: Point): { m: number; away: number } | 
   let best: { m: number; away: number } | null = null;
   path.points.forEach((a, i) => {
     const last = i === path.points.length - 1;
+    if (last && !path.closed) return;
     const b = path.points[last ? 0 : i + 1];
     if (!a || !b) return;
     const [dx, dy] = [b.x - a.x, b.y - a.y];

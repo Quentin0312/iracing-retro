@@ -2,7 +2,8 @@
 
 La page web lit les mêmes réponses que l'appli (docs/api.md), calculées ici par les mêmes vues et envoyées
 toutes faites : le VPS ne sait rien d'une course. Toutes les vidéos restent sur le PC et se lisent là, une fois
-allumé. Pour que la page se parcoure sans lui, chaque course et chaque moment a une petite image (`posters/`).
+allumé. Pour que la page se parcoure sans lui, chaque course et chaque moment a une petite image (`posters/`), et
+les photos de mes circuits (`circuits/`) partent avec elles.
 
 Ce qui coûte à calculer est gardé dans `iRacingRetro/distance/` ; tout s'y refait, rien n'y est à sauvegarder.
 """
@@ -17,7 +18,7 @@ from pathlib import Path
 from .. import moments_view, race_view, week_view
 from ..config import REPO_DIR
 from ..ffmpeg import Outils
-from ..formats import INDEX, PUBLICATION, FormatError, dumps, write_bytes_atomic
+from ..formats import INDEX, PUBLICATION, TRACK_PHOTO, FormatError, dumps, write_bytes_atomic
 from ..version import code_version
 
 CACHE_DIR = "distance"
@@ -25,10 +26,10 @@ DIST = REPO_DIR / "app" / "dist"
 # Les types de l'interface, écrits ici : sous Windows, `mimetypes` lit le registre, que d'autres programmes changent.
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".json": "application/json; charset=utf-8", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml",
-         ".png": "image/png", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff"}
+         ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff"}
 JSON = TYPES[".json"]
 POSTER_WIDTH = 640           # assez pour un téléphone et pour une carte de Mes courses : une cinquantaine de Ko
-COMPRESSED = (".png", ".jpg", ".ico", ".woff2", ".woff")     # déjà compressés : gzip n'y gagnerait rien
+COMPRESSED = (".png", ".jpg", ".webp", ".ico", ".woff2", ".woff")     # déjà compressés : gzip n'y gagnerait rien
 EMPTY = {"format": PUBLICATION.name, "version": PUBLICATION.version, "files": {}}     # rien : pour demander seulement ce qui attend
 _CSP = re.compile(r"\s*<meta\s+http-equiv=\"Content-Security-Policy\".*?/>", re.S)
 
@@ -80,6 +81,7 @@ class Builder:
         self._add_json("api/races", races)
         self._weeks()
         self._moments()
+        self._circuits()
         self.cache.clean()
         return self
 
@@ -147,6 +149,17 @@ class Builder:
         path = f"posters/{name}.jpg"
         self._add(path, image, TYPES[".jpg"])
         return path
+
+    def _circuits(self) -> None:
+        """Les photos de mes circuits, sous la trajectoire de mon meilleur tour."""
+        for path in sorted(self.root.glob(f"circuits/*/{TRACK_PHOTO.filename}")):
+            self.check()
+            try:
+                for one in TRACK_PHOTO.load(path.parent)["pictures"]:
+                    image = path.parent / one["image"]
+                    self._add(image.relative_to(self.root).as_posix(), image.read_bytes(), TYPES[image.suffix])
+            except (FormatError, FileNotFoundError) as e:
+                self.say(f"Photo du circuit {path.parent.name} : pas envoyée ({e})")
 
     def _moments(self) -> None:
         """Mes moments, chacun avec l'image de son point fort : la page les montre tous, PC éteint."""

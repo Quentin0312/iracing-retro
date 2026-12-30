@@ -7,7 +7,7 @@ Il écoute sur 127.0.0.1, derrière un proxy HTTPS (Caddy ou nginx, installer/vp
     GET  /api/session            {"signed_in": …} ; POST {"password": …} : cet appareil entre, pour de bon
     GET  /api/races, /api/races/<id>, /api/weeks, /api/weeks/<clé>, /api/moments   les réponses publiées par le PC
     POST /api/moments/favorite   une étoile, reprise par le PC à son prochain envoi
-    GET  /media/posters/…        une image publiée ; tout le reste de /media/ est une vidéo, lue sur le PC (`pc`)
+    GET  /media/posters/…, /media/circuits/…   une image publiée ; tout le reste de /media/ est une vidéo, lue sur le PC (`pc`)
     /api/pc, /device/…           l'allumage du PC (`pc.route`)
     /sync/…                      ce que le PC envoie, avec son jeton
     GET  /…                      l'interface, publiée par le PC : elle ne contient rien de personnel
@@ -34,6 +34,7 @@ from .access import BROWSER, SESSION_S, Access, Throttle
 from .store import MAX_FILE, Store, StoreError
 
 COOKIE = "iretro"
+IMAGES = ("posters/", "circuits/")      # les images que le PC publie
 MAX_BODY = 4096                 # une demande de la page
 BODY_S = 10.0                   # et le temps qu'elle a pour arriver en entier
 MAX_MANIFEST = 8 << 20
@@ -314,11 +315,13 @@ class Handler(BaseHTTPRequestHandler):
             import gzip
             data, gzipped = gzip.decompress(data), False
         # Le contenu d'un nom de fichier de l'interface construite ne change jamais : son nom porte son empreinte.
-        extra = {"Cache-Control": "public, max-age=31536000, immutable"} if path.startswith("assets/") else {}
+        # La photo d'un circuit peut être refaite, mais un virage en lit une dizaine de morceaux : gardés le temps de la regarder.
+        kept = {"assets/": "public, max-age=31536000, immutable", "circuits/": "private, max-age=3600"}
+        extra = next(({"Cache-Control": rule} for start, rule in kept.items() if path.startswith(start)), {})
         self._send(200, entry["type"], data, {**extra, **({"Content-Encoding": "gzip"} if gzipped else {}), "Vary": "Accept-Encoding"})
 
     def _interface(self, path: str) -> None:
-        if path.startswith(("api/", "posters/")):
+        if path.startswith(("api/", *IMAGES)):
             return self._error(404, "adresse inconnue")
         if self.store.read(path) is None:
             if re.search(r"\.\w+$", path):
@@ -329,7 +332,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._published(path, missing="fichier inconnu")
 
     def _media(self, path: str) -> None:
-        if path.startswith("posters/"):
+        if path.startswith(IMAGES):
             return self._published(path, missing="image introuvable")
         if self.pc is None:
             return self._error(503, "Le PC ne répond pas.")

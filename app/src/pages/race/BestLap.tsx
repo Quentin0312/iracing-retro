@@ -24,7 +24,7 @@ export function BestLap({ race, driving }: { race: RaceViewDoc; driving: Driving
   return (
     <Card
       title="Mon meilleur tour"
-      info="Ma trajectoire. La couleur : ce que je fais des pédales ; plus le trait est épais, plus j’appuie. La bulle : le rapport que j’engage à cet endroit. En gris : là où je roule d’habitude. Mes techniques au survol, et un clic sur un virage s’en approche. Comparer : un autre tour passe sous le mien, plus large et plus sombre, et les deux se déroulent en bas, calés sur le même endroit de la piste ; en haut à droite, mon écart de temps, sur le tour ou dans le virage montré."
+      info={`Ma trajectoire. La couleur : ce que je fais des pédales ; plus le trait est épais, plus j’appuie. La bulle : le rapport que j’engage à cet endroit.${driving.photo ? '' : ' En gris : là où je roule d’habitude.'} Mes techniques au survol. Un clic sur un virage s’en approche, un autre s’approche encore. Comparer : un autre tour passe sous le mien, plus large et plus sombre, et les deux se déroulent en bas, calés sur le même endroit de la piste ; en haut à droite, mon écart de temps, sur le tour ou dans le virage montré.`}
       action={others.length > 0 && <FilterMenu label="Comparer" options={others.map(({ id, name, lap }) => ({ id, label: name, detail: formatLapTime(lap.time_s) }))} value={against} onChange={setAgainst} />}
     >
       <DrivingMap driving={driving} lap={lap} other={others.find(({ id }) => id === against)} corners={corners} label={`Ma trajectoire au tour ${lap.lap}`} />

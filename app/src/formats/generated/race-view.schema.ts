@@ -482,6 +482,32 @@ export interface RaceViewDoc {
       right_line: boolean[];
       [k: string]: unknown | undefined;
     };
+    photo:
+      | null
+      | {
+          /**
+           * l'image, chemin relatif à iRacingRetro/
+           */
+          path: string;
+          /**
+           * place du bord gauche : mètres vers l'est
+           */
+          left_m: number;
+          /**
+           * place du bord haut : mètres vers le nord
+           */
+          top_m: number;
+          /**
+           * ce que l'image couvre, en mètres
+           */
+          width_m: number;
+          height_m: number;
+          /**
+           * finesse de l'image : mètres par pixel
+           */
+          m_per_px: number;
+          [k: string]: unknown | undefined;
+        }[];
     laps: {
       car_idx: number;
       me: boolean;

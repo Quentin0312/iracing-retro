@@ -23,7 +23,7 @@ from .events import Settings
 from .events.gaps import NeighbourGaps, Reach, lap_context, standing_gap_s
 from .corner_names import corner_name
 from .actions import MOMENT_LONG_S, PASS_LEAD_S, START_LEAD_S, actions, clip_window
-from .formats import ANALYSE, CIRCUIT, COURSE, DRIVEN_LAP, DRIVING, EVENTS, POSITIONS, REFERENCE_GAP, SEEN_LAPS, TELEMETRY, TRACK_EDGES, circuit_folder
+from .formats import ANALYSE, CIRCUIT, COURSE, DRIVEN_LAP, DRIVING, EVENTS, POSITIONS, REFERENCE_GAP, SEEN_LAPS, TELEMETRY, TRACK_EDGES, TRACK_PHOTO, circuit_folder
 from .formats.events import shown_events
 from .formats.telemetrie import TECHNIQUES
 from .trace import IN_PIT_STALL, Standing, waiting_in_pits
@@ -332,11 +332,12 @@ def driving(corner: dict, who: str) -> dict:
 
 
 EDGE_KEYS = ("step_m", "left", "right", "left_line", "right_line")
+PICTURE_KEYS = ("left_m", "top_m", "width_m", "height_m", "m_per_px")
 
 
 def on_the_map(folder: Path, root: Path) -> dict | None:
-    """Mon meilleur tour vu de près (`driven_lap.json`), les tours lus dans le replay (`seen_laps.json`) et les bords du circuit
-    (`edges.json`), tous dans le même repère. `None` sans télémétrie, ou sans tour propre."""
+    """Mon meilleur tour vu de près (`driven_lap.json`), les tours lus dans le replay (`seen_laps.json`), les bords du circuit
+    (`edges.json`) et sa photo (`photo.json`), tous dans le même repère. `None` sans télémétrie, ou sans tour propre."""
     drawn = DRIVEN_LAP.read(folder)
     if not drawn or not drawn["laps"]:
         return None
@@ -346,9 +347,12 @@ def on_the_map(folder: Path, root: Path) -> dict | None:
         """Les mêmes endroits sous les mêmes nombres : iRacing peut déplacer le point du circuit dans une mise à jour."""
         return doc is not None and doc["track"]["origin"] == track["origin"]
 
-    edges, seen = TRACK_EDGES.read(circuit_folder(root, track["id"])), SEEN_LAPS.read(folder)
+    where = circuit_folder(root, track["id"])
+    edges, photo, seen = TRACK_EDGES.read(where), TRACK_PHOTO.read(where), SEEN_LAPS.read(folder)
     laps = drawn["laps"] + (seen["laps"] if comparable(seen) and seen["step_m"] == step_m else [])
     return {"length_m": track["length_m"], "step_m": step_m, "edges": {k: edges[k] for k in EDGE_KEYS} if comparable(edges) else None,
+            "photo": [{"path": (where / one["image"]).relative_to(root).as_posix(), **{k: one[k] for k in PICTURE_KEYS}}
+                      for one in photo["pictures"]] if comparable(photo) else None,
             "laps": [{**lap, "techniques": named(lap["techniques"])} for lap in laps]}
 
 
@@ -519,8 +523,8 @@ def my_incidents(result: dict, folder: Path, finish_s: float | None) -> int | No
 
 
 def state(folder: Path, root: Path) -> tuple:
-    """Ce qui change quand la vue est à refaire : un fichier de la course, ou les bords d'un circuit."""
-    read = [*(p for p in folder.iterdir() if p.is_file()), *root.glob(f"circuits/*/{TRACK_EDGES.filename}")]
+    """Ce qui change quand la vue est à refaire : un fichier de la course, les bords ou la photo d'un circuit."""
+    read = [*(p for p in folder.iterdir() if p.is_file()), *(p for f in (TRACK_EDGES, TRACK_PHOTO) for p in root.glob(f"circuits/*/{f.filename}"))]
     return tuple(sorted((p.relative_to(root).as_posix(), p.stat().st_mtime_ns) for p in read))
 
 

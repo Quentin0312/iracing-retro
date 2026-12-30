@@ -1,9 +1,10 @@
 // Ce qui se dessine sur la carte d'un tour, du fond vers le dessus : la route, la ligne de départ, la trajectoire, les noms
 // des virages et les rapports, ce qu'on lit sous la souris.
 import { memo, useMemo, type KeyboardEvent } from 'react';
-import { headingAt, nodesOf, pedalOf, placeAt, type CornerAt, type DrivenLap, type Path, type TrackEdges } from '@/lib/drivenLap';
+import { mediaUrl } from '@/lib/api';
+import { headingAt, nodesOf, pedalOf, placeAt, type CornerAt, type DrivenLap, type Path, type TrackEdges, type TrackPicture } from '@/lib/drivenLap';
 import { placeLabels, type Point } from '@/lib/labelLayout';
-import { placeBubbles, ribbon, smoothLoop, toScreen, trace, type Box, type Size, type View } from '@/lib/mapView';
+import { picturesOf, placeBubbles, ribbon, smoothLoop, toScreen, trace, type Box, type Size, type View } from '@/lib/mapView';
 import styles from './DrivingMap.module.css';
 
 export interface Layer {
@@ -22,6 +23,7 @@ const THIN: Sized = { far: 1.8, near: 2.4 }; // épaisseur du trait, pédale rel
 const THICK: Sized = { far: 5.5, near: 8.5 }; // et pédale à fond
 export const UNKNOWN_PRESSURE = 0.55; // la pression n'est pas connue : un trait toujours pareil
 const HALO = 8; // l'autre tour, sous le mien : plus large
+const RIM = 2; // un liseré sombre détache mon trait de la photo, et du tour qui passe dessous
 const FADE_M = 0.7; // un bord qui n'est pas mesuré partout se fond dans le noir : rien ne dit qu'il est exactement là
 
 /** La grandeur à cette échelle. */
@@ -42,6 +44,18 @@ export const Road = memo(function Road({ edges, view, size }: Layer & { edges: T
   );
 });
 
+/** Le circuit vu d'au-dessus. Les images à charger sont celles de la vue où l'on va (`aim`), pas de chaque pas du trajet. */
+export const Photo = memo(function Photo({ pictures, aim, view, size }: Layer & { pictures: readonly TrackPicture[]; aim: View }) {
+  const shown = useMemo(() => picturesOf(pictures, aim, size, window.devicePixelRatio), [pictures, aim, size]);
+  return (
+    <g className={styles.photo}>
+      {shown.map((one) => (
+        <image key={one.path} href={mediaUrl(one.path)} {...toScreen(view, size, { x: one.left_m, y: -one.top_m })} width={one.width_m / view.scale} height={one.height_m / view.scale} preserveAspectRatio="none" />
+      ))}
+    </g>
+  );
+});
+
 export interface LapLayer extends Layer {
   lap: DrivenLap;
   path: Path;
@@ -54,6 +68,7 @@ export const LapLine = memo(function LapLine({ lap, path, view, size, halo = fal
   const width = (pressure: number | null) => (halo ? thick + HALO : thin + (thick - thin) * (pressure ?? UNKNOWN_PRESSURE));
   return (
     <g className={halo ? styles.other : undefined}>
+      {!halo && <path className={styles.rim} d={pieces.map(({ nodes }) => ribbon(nodes, (p) => toScreen(view, size, p), (pressure) => width(pressure) + 2 * RIM)).join('')} />}
       {pieces.map(({ kind, nodes }, i) => (
         <path key={i} className={styles.phase} data-kind={kind} d={ribbon(nodes, (p) => toScreen(view, size, p), width)} />
       ))}

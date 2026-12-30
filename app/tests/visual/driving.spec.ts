@@ -23,9 +23,22 @@ const [mine, faster] = driving.laps;
 /** Le mien, tel qu'un replay montre n'importe quelle voiture. */
 const seen = { ...mine, data: 'any_car' as const, throttle: null, brake: null };
 
-async function openLap(page: Page, laps = [mine, faster, seen]): Promise<void> {
+/** Le circuit vu d'au-dessus, dessiné d'après son tracé : la vraie photo n'est pas publique. La même image à trois finesses. */
+const GROUND = { left_m: -720, top_m: 460, width_m: 1000, height_m: 1680 }; // autour du tracé
+const photo = [0.8, 0.2, 0.1].map((m_per_px) => ({ path: `circuits/180/photo/${m_per_px * 100}.webp`, ...GROUND, m_per_px }));
+const road = `M${race.map.points.map(([, x = 0, y = 0]) => `${x} ${-y}`).join('L')}Z`;
+const layers = [
+  [70, '#5c6b3a'], // l'herbe
+  [15, '#c8c4bc'], // les vibreurs
+  [15, '#a8322c', '3 3'],
+  [12.6, '#d8d6d0'], // les lignes blanches
+  [12, '#4a4845'],
+].map(([width, colour, dash = '']) => `<path d="${road}" fill="none" stroke="${colour}" stroke-width="${width}" stroke-linejoin="round" stroke-dasharray="${dash}"/>`);
+const drawn = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${GROUND.left_m} ${-GROUND.top_m} ${GROUND.width_m} ${GROUND.height_m}">${layers.join('')}</svg>`;
+
+async function openLap(page: Page, laps = [mine, faster, seen], more: object = {}): Promise<void> {
   await page.route('**/api/races', (route) => route.fulfill({ contentType: 'application/json', body: read('races.json') }));
-  await page.route('**/api/races/*', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...race, videos: { ...race.videos, summary: [] }, driving: { ...driving, laps } }) }));
+  await page.route('**/api/races/*', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...race, videos: { ...race.videos, summary: [] }, driving: { ...driving, ...more, laps } }) }));
   await page.goto('/#/course');
   await loadFonts(page);
   await expect(map(page)).toBeVisible();
@@ -75,6 +88,34 @@ test('un virage de près, puis face à un autre pilote, correspondent à leurs c
   await page.mouse.move(2, 2);
   await expect(card(page)).toContainText(/\+1,\d\d\ss/); // sur le tour
   await expectCapture(card(page), 'meilleur-tour-compare-tour.png', test.info());
+});
+
+test('un second clic s’approche encore, et la photo du circuit devient plus fine', async ({ page }) => {
+  const read = new Set<string>();
+  await page.route('**/media/circuits/180/photo/*.webp', (route) => {
+    read.add(path.basename(route.request().url(), '.webp'));
+    return route.fulfill({ contentType: 'image/svg+xml', body: drawn });
+  });
+  await openLap(page, [mine, faster], { photo });
+  await expect.poll(() => [...read]).toEqual(['80']); // de loin, la plus grossière suffit
+  await map(page).getByRole('button', { name: 'Lodge' }).click();
+  await expect.poll(() => [...read]).toEqual(['80', '20']);
+  await compareWith(page, 'Søren Holm');
+  await map(page).scrollIntoViewIfNeeded();
+  await readBraking(page);
+  await expect(map(page)).toHaveCSS('cursor', 'zoom-in');
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(steps(page).getByRole('button', { name: 'Tout le virage' })).toBeVisible();
+  await expect.poll(() => [...read]).toEqual(['80', '20', '10']);
+  await expect(steps(page)).toContainText('Lodge');
+  await expect(card(page)).toContainText(/\+0,\d\d\ss/); // l'écart reste celui du virage
+  await page.mouse.move(2, 2);
+  expect(await layoutProblems(page)).toEqual([]);
+  await expectCapture(card(page), 'meilleur-tour-photo.png', test.info());
+  await page.keyboard.press('Escape');
+  await steps(page).getByRole('button', { name: 'Tout le tour' }).click();
+  await expect(steps(page)).toHaveCount(0);
 });
 
 /** Tout le tour, puis chaque virage face à un autre pilote. */

@@ -29,5 +29,6 @@ export type { SettingsViewDoc } from './settings-view.schema';
 export type { TelemetrieDoc } from './telemetrie.schema';
 export type { TraceDoc } from './trace.schema';
 export type { TrackEdgesDoc } from './track-edges.schema';
+export type { TrackPhotoDoc } from './track-photo.schema';
 export type { WeekListDoc } from './week-list.schema';
 export type { WeekViewDoc } from './week-view.schema';

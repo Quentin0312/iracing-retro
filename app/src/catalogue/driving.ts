@@ -143,6 +143,7 @@ export function inventedDriving(points: readonly (readonly number[])[], corners:
   return {
     length_m: length,
     step_m: STEP_M,
+    photo: null,
     edges: {
       step_m: STEP_M,
       left: stops.map((m) => [...beside(m, HALF_ROAD_M)]),

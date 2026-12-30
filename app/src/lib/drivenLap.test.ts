@@ -24,6 +24,17 @@ describe('un tour lu à un avancement', () => {
     expect(valueAt([1, 2, 3], { step: 4, length: 10 }, 9)).toBeCloseTo(2); // à mi-chemin entre 3 et la première valeur
   });
 
+  it('ne relie pas les deux bouts d’un tour fini de l’autre côté de la piste', () => {
+    const apart = lapPath({ x_m: square.x_m.map((x, i) => x + (i > 60 ? 6 : 0)), y_m: square.y_m }, { step_m: 4, length_m: LENGTH }); // 6 m à droite à la fin
+    expect([path.closed, apart.closed]).toEqual([true, false]);
+    const parts = nodesOf(apart, 380, 420);
+    expect(parts).toHaveLength(2);
+    expect(parts[0]?.every(({ x }) => x === 6) && parts[1]?.[0]).toMatchObject({ x: 0, heading: { x: 1 } });
+    expect(parts[0]?.at(-1)?.heading.y).toBeCloseTo(1); // il descend jusqu'au bout, sans se tourner vers le début
+    expect(nodesOf(apart, 0, LENGTH)[0]?.at(-1)?.x).toBe(6);
+    expect(nodesOf(path, 380, 420)).toHaveLength(1);
+  });
+
   it('dit ne pas savoir plutôt que d’inventer', () => {
     const holed = { ...path, points: path.points.map((p, i) => (i === 10 ? null : p)) };
     expect(placeAt(holed, 38)).toBeNull();

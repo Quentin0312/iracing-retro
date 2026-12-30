@@ -1,9 +1,9 @@
 // Ma trajectoire sur un tour : la ligne prend la couleur de ce que je fais des pédales et l'épaisseur de ma pression, une bulle
-// dit le rapport engagé, le détail vient au survol. Un clic sur un virage s'en approche. Avec un second tour, le mien passe
-// dessus, et les deux se déroulent l'un sous l'autre.
+// dit le rapport engagé, le détail vient au survol. Un clic sur un virage s'en approche, un autre s'approche encore. Avec un
+// second tour, le mien passe dessus, et les deux se déroulent l'un sous l'autre.
 import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { cornerHeading } from '@/lib/corners';
-import { cornerNear, cornerSpans, elapsed, lapPath, nearestOn, nodesOf, onLap, type DrivenLap, type Driving, type Span } from '@/lib/drivenLap';
+import { cornerNear, cornerSpans, elapsed, lapPath, nearestOn, nodesOf, onLap, placeAt, type DrivenLap, type Driving, type Span } from '@/lib/drivenLap';
 import { formatLapTime } from '@/lib/format';
 import { fromScreen, viewOf, type Size } from '@/lib/mapView';
 import type { Point } from '@/lib/labelLayout';
@@ -12,7 +12,7 @@ import { Icon } from '../Icon';
 import { Legend, type LegendItem } from '../Legend';
 import { GapText } from '../Stat';
 import { DrivingTip, type Read } from './DrivingTip';
-import { atScale, Dot, Highlight, LapLine, Marks, Road, StartMark, type Turn } from './layers';
+import { atScale, Dot, Highlight, LapLine, Marks, Photo, Road, StartMark, type Turn } from './layers';
 import { UnrolledLaps } from './UnrolledLaps';
 import { useGlide, type Frame } from './useGlide';
 import styles from './DrivingMap.module.css';
@@ -29,6 +29,7 @@ const HEIGHT = { share: 0.54, least: 320, most: 640 }; // de la carte, en part d
 const LAP_MARGIN = 44; // autour du tour entier : la place des noms et des bulles
 const CORNER_MARGIN = 56;
 const CLOSEST = 0.12; // mètres par pixel : plus près, la trajectoire n'apprend plus rien
+const SPOT_M = 40; // de tout près, le tour déroulé montre au moins ça de chaque côté
 const REACH_PX = { far: 26, near: 90 }; // jusqu'où la souris accroche la trajectoire
 const KEY_STEP_PX = 6;
 
@@ -49,6 +50,7 @@ export function DrivingMap({ driving, lap, other, corners, label }: DrivingMapPr
   const map = useRef<SVGSVGElement>(null);
   const size = useMemo<Size>(() => ({ width, height: Math.round(Math.min(Math.max(width * HEIGHT.share, HEIGHT.least), HEIGHT.most)) }), [width]);
   const [corner, setCorner] = useState<string | null>(null);
+  const [spot, setSpot] = useState<number | null>(null); // l'endroit du virage regardé de tout près
   const [at, setAt] = useState<number | null>(null);
 
   const { length_m: length } = driving;
@@ -60,22 +62,27 @@ export function DrivingMap({ driving, lap, other, corners, label }: DrivingMapPr
   const target = useMemo<Frame>(() => {
     const span = corner === null ? undefined : spans.get(corner);
     if (!span) return { view: viewOf(path.points.filter((p): p is Point => p !== null), size, LAP_MARGIN), span: [0, length] };
+    const middle = spot === null ? null : placeAt(path, spot);
+    if (spot !== null && middle) {
+      const half = Math.max(SPOT_M, (size.width * CLOSEST) / 2);
+      return { view: { ...middle, scale: CLOSEST }, span: [spot - half, spot + half] };
+    }
     return { view: viewOf(nodesOf(path, ...span).flat(), size, CORNER_MARGIN, CLOSEST), span };
-  }, [corner, spans, path, size, length]);
+  }, [corner, spot, spans, path, size, length]);
   const frame = useGlide(target, width);
   const { view } = frame;
 
   const open = (id: string | null) => {
     setCorner(id);
+    setSpot(null);
     setAt(null);
   };
-  /** Le bouton cliqué disparaît avec la vue qu'il change : le clavier passe à la carte, au lieu de se perdre. */
-  const openFrom = (id: string | null) => {
-    open(id);
-    map.current?.focus({ preventScroll: true });
-  };
-  const openAt = (m: number | null) => {
-    if (m !== null && corner === null) open(cornerNear(spans, turns, m, length));
+  const back = () => (spot === null ? open(null) : setSpot(null));
+  const keepFocus = () => map.current?.focus({ preventScroll: true });
+  const closer = (m: number | null) => {
+    if (m === null) return;
+    if (corner === null) open(cornerNear(spans, turns, m, length));
+    else setSpot(m);
   };
   const step = (by: number) => {
     const from = turns.findIndex(({ id }) => id === corner);
@@ -88,10 +95,20 @@ export function DrivingMap({ driving, lap, other, corners, label }: DrivingMapPr
     return found && found.away / view.scale <= atScale(REACH_PX, view) ? found.m : null;
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape' && corner !== null) open(null);
-    else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') setAt((m) => onLap((m ?? target.span[0]) + (event.key === 'ArrowRight' ? 1 : -1) * KEY_STEP_PX * view.scale, length));
-    else return;
+    if (event.key === 'Escape' && corner !== null) back();
+    else if (event.key === 'Enter' && at !== null) closer(at);
+    else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      const [from, to] = target.span;
+      const m = onLap((at ?? spot ?? from) + (event.key === 'ArrowRight' ? 1 : -1) * KEY_STEP_PX * view.scale, length);
+      setAt(m);
+      if (spot !== null && onLap(m - from, length) > to - from) setSpot(m); // la vue suit
+    } else return;
     event.preventDefault();
+  };
+  /** Le nom cliqué disparaît avec la vue qu'il change : le clavier passe à la carte, au lieu de se perdre. */
+  const openName = (id: string) => {
+    open(id);
+    keepFocus();
   };
   const chosen = turns.find(({ id }) => id === corner);
   const counted: Span | undefined = chosen ? corners.find(({ id }) => id === corner)?.span : [0, 1];
@@ -106,7 +123,15 @@ export function DrivingMap({ driving, lap, other, corners, label }: DrivingMapPr
         <div className={styles.shown}>
           {chosen && (
             <div className={styles.steps} role="group" aria-label="Virage montré">
-              <button type="button" aria-label="Tout le tour" title="Tout le tour" onClick={() => openFrom(null)}>
+              <button
+                type="button"
+                aria-label={spot === null ? 'Tout le tour' : 'Tout le virage'}
+                title={spot === null ? 'Tout le tour' : 'Tout le virage'}
+                onClick={() => {
+                  back();
+                  keepFocus();
+                }}
+              >
                 <Icon name="zoom-out" size={18} />
               </button>
               <button type="button" aria-label="Virage précédent" onClick={() => step(-1)}>
@@ -131,7 +156,7 @@ export function DrivingMap({ driving, lap, other, corners, label }: DrivingMapPr
           <svg
             ref={map}
             className={styles.map}
-            data-near={corner !== null}
+            data-click={at === null ? undefined : spot === null ? 'closer' : 'move'}
             width={size.width}
             height={size.height}
             role="group"
@@ -140,21 +165,21 @@ export function DrivingMap({ driving, lap, other, corners, label }: DrivingMapPr
             onKeyDown={onKeyDown}
             onPointerMove={(event) => setAt(under(event))}
             onPointerLeave={() => setAt(null)}
-            onClick={(event) => openAt(under(event))}
+            onClick={(event) => closer(under(event))}
           >
-            {driving.edges && <Road edges={driving.edges} {...layer} />}
+            {driving.photo ? <Photo pictures={driving.photo} aim={target.view} {...layer} /> : driving.edges && <Road edges={driving.edges} {...layer} />}
             <StartMark path={path} {...layer} />
             {theirs && <LapLine lap={theirs.lap} path={theirs.path} {...layer} halo />}
             {at !== null && !theirs && <Highlight lap={lap} path={path} at={at} {...layer} />}
             <LapLine lap={lap} path={path} {...layer} />
-            {frame === target && <Marks lap={lap} path={path} turns={turns} chosen={corner} onOpen={openFrom} bare={theirs !== null} {...layer} />}
+            {frame === target && <Marks lap={lap} path={path} turns={turns} chosen={corner} onOpen={openName} bare={theirs !== null} {...layer} />}
             {at !== null && theirs && <Dot path={theirs.path} at={at} {...layer} other />}
             {at !== null && <Dot path={path} at={at} {...layer} />}
           </svg>
         )}
         {at !== null && <DrivingTip laps={theirs ? [{ lap, path, name: 'Moi' }, theirs] : [{ lap, path }]} at={at} {...layer} />}
       </div>
-      {theirs && <UnrolledLaps laps={[{ lap, path, name: 'Moi' }, theirs]} turns={turns} span={frame.span} at={at} onRead={setAt} onPick={openAt} />}
+      {theirs && <UnrolledLaps laps={[{ lap, path, name: 'Moi' }, theirs]} turns={turns} span={frame.span} at={at} onRead={setAt} onPick={closer} />}
     </div>
   );
 }

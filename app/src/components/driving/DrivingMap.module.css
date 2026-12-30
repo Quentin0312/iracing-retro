@@ -73,16 +73,25 @@
   border-radius: var(--radius-md);
   outline-offset: 2px;
   touch-action: pan-y;
-  cursor: pointer;
 }
 
-.map[data-near='true'] {
-  cursor: default;
+/* Sur la trajectoire seulement : un clic s'approche, puis, de tout près, se déplace. */
+.map[data-click='closer'] {
+  cursor: zoom-in;
+}
+
+.map[data-click='move'] {
+  cursor: pointer;
 }
 
 /* Le navigateur entoure un dessin dès qu'on y clique : seulement au clavier. */
 .map:focus:not(:focus-visible) {
   outline: none;
+}
+
+/* Assombrie : la trajectoire reste ce qu'on voit d'abord. */
+.photo {
+  opacity: 0.7;
 }
 
 .road {
@@ -101,6 +110,11 @@
   stroke-width: 2;
 }
 
+.rim {
+  fill: var(--color-bg);
+  opacity: 0.6;
+}
+
 .phase {
   fill: var(--color-text-muted);
 }
@@ -112,7 +126,7 @@
 
 /* L'autre pilote est sombre partout, moi vif : sa trajectoire, plus large sous la mienne, son tour déroulé, son nom. */
 .other {
-  opacity: 0.45;
+  opacity: 0.55;
 }
 
 .marks {
@@ -135,6 +149,8 @@
 
 .bubble {
   fill: var(--color-gear);
+  stroke: var(--color-bg);
+  stroke-width: 1.5;
 }
 
 .gear {

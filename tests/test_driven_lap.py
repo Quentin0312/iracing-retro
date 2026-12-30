@@ -5,6 +5,7 @@ Le circuit de ces tests est un cercle : la place exacte de la voiture et celle d
 import gzip
 import json
 import shutil
+import subprocess
 
 import numpy as np
 import pytest
@@ -15,9 +16,11 @@ from iretro import perf, race_view, telemetrie
 from iretro.driven_lap.__main__ import main as cli
 from iretro.driven_lap.agreement import agreement, of_race, told
 from iretro.driven_lap.edges import HALF_CAR_M
-from iretro.formats import (COURSE, DRIVEN_LAP, DRIVING, SEEN_LAPS, TELEMETRY, TRACK_EDGES, circuit_folder, read_session)
+from iretro.driven_lap.photo import main as photo_cli
+from iretro.formats import (COURSE, DRIVEN_LAP, DRIVING, SEEN_LAPS, TELEMETRY, TRACK_EDGES, TRACK_PHOTO, circuit_folder, read_session)
 from iretro.formats.telemetrie import TECHNIQUES
 from iretro.lot import paths, process, progress, steps
+from iretro.media import media_file
 from iretro.telemetrie import synthetique
 from iretro.track_frame import EARTH_M, FLATTENING, origin, plane
 
@@ -286,6 +289,56 @@ def test_la_vue_porte_les_tours_du_meme_repere(race):
     before = race_view.state(race, root)
     TRACK_EDGES.write(where, {**TRACK_EDGES.load(where), "track": {**doc["track"], "origin": [HERE[0] + 1, HERE[1]]}})
     assert race_view.on_the_map(race, root)["edges"] is None and race_view.state(race, root) != before
+
+
+def pixels(image, width):
+    """Une image relue : rouge, vert, bleu, opacité."""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(image), "-f", "rawvideo", "-pix_fmt", "rgba", "-"], capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.uint8).reshape(-1, width, 4).astype(int)
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg absent")
+def test_photo_du_circuit(race, tmp_path):
+    """Une photo prise d'en haut devient des images posées à leur place, transparentes là où rien n'a été filmé."""
+    root, m_per_px, (width, height) = race.parent.parent, 0.2, (1300, 700)     # 260 m sur 140 m
+    left, top = -30.0, 90.0
+
+    def square(east, north, side_m, colour):
+        row, column, side = round((top - north) / m_per_px), round((east - left) / m_per_px), round(side_m / m_per_px)
+        shot[row:row + side, column:column + side] = colour
+
+    shot = np.zeros((height, width, 3), np.uint8)
+    square(left, 50, 260, (90, 120, 60))        # rien n'est filmé dans les 40 m du haut
+    square(100, 0, 12, (220, 30, 30))
+    square(20, 0, 1, (0, 0, 0))                 # une pile de pneus noirs n'est pas un trou
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}", "-i", "-", str(tmp_path / "vue.png")],
+                   input=shot.tobytes(), check=True)
+    (tmp_path / "vue.json").write_text(json.dumps({"left_m": left, "top_m": top, "m_per_px": m_per_px}))
+    dl.analyse_folder(race)
+    assert race_view.on_the_map(race, root)["photo"] is None
+    before = race_view.state(race, root)
+    assert photo_cli([str(tmp_path / "vue.png"), str(tmp_path / "vue.json"), str(race)]) == 0
+    doc = TRACK_PHOTO.load(circuit_folder(root, 9999))
+    valid(TRACK_PHOTO, doc)
+    assert [(p["m_per_px"], p["left_m"], p["top_m"], p["width_m"]) for p in doc["pictures"]] == [(0.8, left, top, 260.0), (0.2, left, top, 204.8), (0.2, left + 204.8, top, 55.2)]
+    for picture in doc["pictures"][:2]:                                         # les deux qui partent du même coin, chacune à sa finesse
+        scale = picture["m_per_px"]
+        image = pixels(circuit_folder(root, 9999) / picture["image"], round(picture["width_m"] / scale))
+        red, grass, tyres, above, edge = (image[round((top - north) / scale), round((east - left) / scale)]
+                                          for east, north in ((106, -6), (94, -6), (20.5, -0.5), (100, 60), (100, 48)))
+        assert red[0] > 180 > 110 > grass[0], "le carré rouge est à sa place"
+        assert [one[3] for one in (red, grass, tyres, above)] == [255, 255, 255, 0] and edge[3] < 255
+    # la vue la porte, l'appli a le droit de la lire, et seulement elle
+    view = race_view.on_the_map(race, root)
+    assert race_view.state(race, root) != before and [p["path"] for p in view["photo"]] == [f"circuits/9999/{p['image']}" for p in doc["pictures"]]
+    shown = json.loads((TRACK_PHOTO.schema.parent / "race-view.schema.json").read_text(encoding="utf-8"))["properties"]["driving"]
+    assert not list(Draft202012Validator(shown).iter_errors(view))
+    assert media_file(root, view["photo"][0]["path"]) == (circuit_folder(root, 9999) / "photo" / "whole.webp", "image/webp")
+    shutil.copy(circuit_folder(root, 9999) / "photo" / "whole.webp", race / "whole.webp")
+    assert [media_file(root, path) for path in ("courses/c/whole.webp", "circuits/../courses/c/whole.webp", "circuits/9999/photo.json")] == [None] * 3
+    # une photo d'un autre repère ne se pose pas
+    TRACK_PHOTO.write(circuit_folder(root, 9999), {**doc, "track": {**doc["track"], "origin": [HERE[0] + 1, HERE[1]]}})
+    assert race_view.on_the_map(race, root)["photo"] is None
 
 
 def test_en_tete_de_trace_illisible(tmp_path):
