@@ -129,6 +129,33 @@ def test_vraie_page_lue_d_un_coup_et_reglee(web_app):
     assert web_app.value(link) == "https://exemple.invalid/course/7"
 
 
+def test_mesure(web_app):
+    """Combien coûte une lecture, d'un coup ou élément par élément ; mesure à retirer."""
+    import warnings
+    def cost(what):
+        begun = time.perf_counter()
+        out = what()
+        return time.perf_counter() - begun, out
+
+    def one_by_one():
+        found = web_app._window().FindAll(app_ui.SCOPE_DESCENDANTS, web_app._uia.CreateTrueCondition())
+        els = [found.GetElement(i) for i in range(found.Length)]
+        return [(e.CurrentName, e.CurrentControlType, e.CurrentControlType) for e in els]
+    said = [f"fenêtre {cost(web_app._window)[0]:.3f} s"]
+    for _ in range(3):
+        t, nodes = cost(web_app.read)
+        said.append(f"d'un coup {t:.3f} s pour {len(nodes)}")
+    t, nodes = cost(one_by_one)
+    said.append(f"un par un {t:.3f} s pour {len(nodes)}")
+    t, nodes = cost(lambda: web_app._window().FindAll(app_ui.SCOPE_DESCENDANTS, web_app._uia.CreateTrueCondition()).Length)
+    said.append(f"FindAll seul {t:.3f} s pour {nodes}")
+    t, nodes = cost(web_app.describe)
+    said.append(f"describe {t:.3f} s pour {len(nodes)}")
+    said.append(f"read du choix {cost(ms.Selector(web_app).read)[0]:.3f} s, choose {cost(lambda: ms.Selector(web_app).choose('monitor'))[0]:.3f} s")
+    entry = next(d for d in web_app.describe() if d["name"] == "Display")
+    warnings.warn(" ; ".join([*said, str(entry), str(sorted({t for _n, t in web_app.read()}))]), stacklevel=1)
+
+
 def test_vrai_jeu_ouvert_dans_le_casque_referme_avec_son_lanceur(python_as, tmp_path):
     """Le lanceur d'anti-triche démarre le jeu avec les mêmes arguments, comme sur le PC."""
     already = dm.game_pids()
