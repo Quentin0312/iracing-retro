@@ -38,7 +38,7 @@ VOIES = {
     "LapDistPct": ("lap_pct", 1.0, 5),
     "Lap": ("lap", None, None),
     "Speed": ("speed_kmh", 3.6, 2),
-    "Throttle": ("throttle", 1.0, 3),
+    "ThrottleRaw": ("throttle", 1.0, 3),    # (1.5) ma pédale : Throttle y ajoute le coup de gaz que la voiture donne seule quand je rétrograde
     "Brake": ("brake", 1.0, 3),
     "Clutch": ("clutch", 1.0, 3),
     "SteeringWheelAngle": ("steering_deg", 57.29577951308232, 1),
@@ -237,8 +237,9 @@ def extraire(fichiers: list[Path], num_session: int | None, course_id: str) -> d
         with Ibt(chemin) as f:
             session = session or f.session
             freq = freq or f.frequence_hz
-            brut = f.voies(list(VOIES) + ["SessionNum"])
+            brut = f.voies([*VOIES, "SessionNum", "Throttle"])
             nums = brut.pop("SessionNum", None)
+            brut.setdefault("ThrottleRaw", brut.get("Throttle"))
             garder = [i for i in range(len(brut.get("SessionTime", [])))
                       if num_session is None or nums is None or nums[i] == num_session]
             for nom_ibt, (nom, conv, nd) in VOIES.items():

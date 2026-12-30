@@ -14,6 +14,7 @@ Théorie : [technique-pilotage.md](connaissances/technique-pilotage.md). Code : 
 - Le moteur nomme sans juger, et c'est conforme à la théorie : aucune technique n'est bonne ou mauvaise hors de son virage.
 - « Plus que d'habitude » n'est pas « trop ». À l'inverse, au-delà de sa dérive complète un essieu glisse, même si c'est mon habitude.
 - Un conseil se donne avec son coût en temps, mesuré sur des tours propres et à l'air libre.
+- **Mon accélérateur se lit sur ma pédale, pas sur le moteur** (30/12/2026). Quand je rétrograde, la voiture donne un coup de gaz toute seule : jusqu'à 75 %, de 0,05 à 0,6 s selon la voiture, parfois après la fin du frein. Sur 1 693 rétrogradages avec sept voitures, la pédale (`ThrottleRaw`) et ce que reçoit le moteur (`Throttle`) ne diffèrent que là, à 5 images près. Lues sur le moteur, 17 séances en GR86 comptaient 222 reprises hésitantes ; il y en a 124. Ma reprise habituelle était datée jusqu'à 24 m trop tôt.
 - `apex_pct` du découpage est le point le plus lent du profil de vitesse, **pas** le point de corde géométrique.
 - La glisse se juge essieu par essieu (vitesse latérale − distance × lacet à l'arrière, volant en plus à l'avant), jamais sur l'angle brut au centre de la voiture : `car.py` le fait.
 - Il n'existe pas de valeur universelle en degrés. Les seuils de l'équilibre se comptent donc en part de la **dérive complète** du pneu, mesurée sur la voiture, et par rapport à l'habitude du pilote.

@@ -145,7 +145,7 @@ Ordre le plus souvent conseillé : un poste rigide et un volant honnête, puis d
 |---|---|
 | Frein qui n'atteint jamais 100 %, ou jamais 0 | Étalonnage, zone morte |
 | Petites variations rapides, pédale tenue | Bruit de capteur |
-| Coups de gaz ou d'embrayage que le pilote n'a pas faits | Aide automatique |
+| Coups de gaz ou d'embrayage que le pilote n'a pas faits | Aide automatique : lire la pédale brute, pas ce que reçoit le moteur (dans iRacing, `ThrottleRaw` et non `Throttle`) |
 | Corrections toujours tardives | Saturation du retour de force, latence |
 | Faute au même endroit et au même moment qu'une saccade | Perte d'images |
 | Freinages trop tôt ou trop tard partout après un changement | Champ de vision modifié |
