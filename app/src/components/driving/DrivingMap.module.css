@@ -178,6 +178,13 @@
   dominant-baseline: central;
 }
 
+.name .nameGap {
+  fill: var(--tone, var(--color-text-secondary));
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+.nameGap[data-tone='gain'] { --tone: var(--color-gain); }
+.nameGap[data-tone='loss'] { --tone: var(--color-loss); }
 .name:hover text,
 .name:focus-visible text {
   fill: var(--color-accent);

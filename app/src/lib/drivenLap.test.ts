@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { inventedDriving } from '@/catalogue/driving';
 import { trackPoints } from '@/catalogue/data';
-import { cornerNear, cornerSpans, elapsed, headingAt, lapPath, nearestOn, nodesOf, onLap, placeAt, spanAt, stretches, valueAt, within } from './drivenLap';
+import { cornerNear, cornerSpans, elapsed, gapOver, headingAt, lapPath, nearestOn, nodesOf, onLap, placeAt, spanAt, stretches, valueAt, within } from './drivenLap';
 
 /** Un tour carré de 402 m, un point tous les 4 m : 100 m vers l'est, puis le nord, l'ouest et le sud ; le dernier pas n'en fait que 2. */
 const LENGTH = 402;
@@ -55,14 +55,22 @@ describe('un tour lu à un avancement', () => {
     expect(parts[1]?.[0]?.x).toBeGreaterThan(40);
   });
 
+  const lap = { t_s: path.points.map((_, i) => i * 0.1), time_s: 10.05 }; // 40 m/s : les 2 derniers mètres en 0,05 s
+
   it('compte le temps entre deux endroits, ligne de départ comprise', () => {
-    const count = path.points.length;
-    const lap = { t_s: Array.from({ length: count }, (_, i) => i * 0.1), time_s: 10.05 }; // 40 m/s : les 2 derniers mètres en 0,05 s
     expect(elapsed(lap, path, 0, LENGTH)).toBeCloseTo(10.05);
     expect(elapsed(lap, path, 100, 300)).toBeCloseTo(5);
     expect(elapsed(lap, path, 390, LENGTH + 10)).toBeCloseTo(0.55);
     expect(elapsed(lap, path, -12, 10)).toBeCloseTo(0.55);
     expect(elapsed({ t_s: null, time_s: 10 }, path, 0, 100)).toBeNull();
+  });
+
+  it('mon écart sur un tronçon : positif quand je suis plus lent, même par-dessus la ligne', () => {
+    const slower = { t_s: lap.t_s.map((t) => t * 1.1), time_s: lap.time_s * 1.1 };
+    expect(gapOver(slower, lap, path, [0, 1])).toBeCloseTo(lap.time_s * 0.1);
+    expect(gapOver(lap, slower, path, [100 / LENGTH, 300 / LENGTH])).toBeCloseTo(-0.5);
+    expect(gapOver(slower, lap, path, [390 / LENGTH, 1 + 10 / LENGTH])).toBeCloseTo(0.055);
+    expect(gapOver(lap, { t_s: null, time_s: 10 }, path, [0, 1])).toBeNull();
   });
 
   it('va dans le sens de la course', () => {

@@ -87,6 +87,7 @@ test('un virage de près, puis face à un autre pilote, correspondent à leurs c
   await steps(page).getByRole('button', { name: 'Tout le tour' }).click();
   await page.mouse.move(2, 2);
   await expect(card(page)).toContainText(/\+1,\d\d\ss/); // sur le tour
+  await expect(map(page).getByRole('button', { name: /^Shell Oils ?\+0,\d\d$/ })).toBeVisible(); // et dans chaque virage
   await expectCapture(card(page), 'meilleur-tour-compare-tour.png', test.info());
 });
 
@@ -146,7 +147,7 @@ async function everyCorner(page: Page, check: (shown: string) => Promise<void>):
   await expect(map(page).getByRole('button')).toHaveCount(race.corners.length); // chaque virage a son nom sur la carte
   await check('tour entier');
   await compareWith(page, 'Søren Holm');
-  await map(page).getByRole('button', { name: 'Old Hall' }).click();
+  await map(page).getByRole('button', { name: 'Old Hall' }).locator('text').click(); // au téléphone, le nom peut être loin de son virage
   for (const { id } of race.corners) {
     await check(id);
     await steps(page).getByRole('button', { name: 'Virage suivant' }).click();

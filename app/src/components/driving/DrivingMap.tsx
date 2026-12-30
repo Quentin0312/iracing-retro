@@ -3,8 +3,9 @@
 // second tour, le mien passe dessus, et les deux se déroulent l'un sous l'autre.
 import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { cornerHeading } from '@/lib/corners';
-import { cornerNear, cornerSpans, elapsed, lapPath, nearestOn, nodesOf, onLap, placeAt, type DrivenLap, type Driving, type Span } from '@/lib/drivenLap';
+import { cornerNear, cornerSpans, gapOver, lapPath, nearestOn, nodesOf, onLap, placeAt, type DrivenLap, type Driving, type Span } from '@/lib/drivenLap';
 import { formatLapTime } from '@/lib/format';
+import { SAME_GAP_S } from '@/lib/raceLaps';
 import { fromScreen, viewOf, type Size } from '@/lib/mapView';
 import type { Point } from '@/lib/labelLayout';
 import { useElementWidth } from '@/lib/useElementWidth';
@@ -57,6 +58,14 @@ export function DrivingMap({ driving, lap, other, corners, label }: DrivingMapPr
   const theirs = useMemo<Read | null>(() => (other ? { ...other, path: lapPath(other.lap, driving) } : null), [other, driving]);
   const turns = useMemo<Turn[]>(() => corners.map(({ id, name, progress }) => ({ id, name: cornerHeading(id, name), apex: progress * length })).sort((a, b) => a.apex - b.apex), [corners, length]);
   const spans = useMemo(() => cornerSpans(lap, turns, path), [lap, turns, path]);
+  /** Mon écart dans chaque virage, face à l'autre tour. */
+  const gaps = useMemo(
+    () => new Map(corners.flatMap(({ id, span }) => {
+      const gap = theirs && span ? gapOver(lap, theirs.lap, path, span) : null;
+      return gap === null ? [] : [[id, gap] as const];
+    })),
+    [corners, theirs, lap, path],
+  );
 
   const target = useMemo<Frame>(() => {
     const span = corner === null ? undefined : spans.get(corner);
@@ -117,9 +126,7 @@ export function DrivingMap({ driving, lap, other, corners, label }: DrivingMapPr
     keepFocus();
   };
   const chosen = turns.find(({ id }) => id === corner);
-  const counted: Span | undefined = chosen ? corners.find(({ id }) => id === corner)?.span : [0, 1];
-  const [mine, other_s] = [lap, theirs?.lap].map((one) => (one && counted ? elapsed(one, path, counted[0] * length, counted[1] * length) : null));
-  const gap = mine == null || other_s == null ? null : mine - other_s;
+  const gap = theirs && (corner === null ? gapOver(lap, theirs.lap, path, [0, 1]) : (gaps.get(corner) ?? null));
   const layer = { view, size };
 
   return (
@@ -151,7 +158,7 @@ export function DrivingMap({ driving, lap, other, corners, label }: DrivingMapPr
           )}
           {gap !== null && (
             <span className={styles.figure}>
-              <GapText seconds={gap} />
+              <GapText seconds={gap} {...(chosen ? { from: SAME_GAP_S } : {})} />
             </span>
           )}
           {!chosen && !theirs && <span className={styles.figure}>{formatLapTime(lap.time_s)}</span>}
@@ -178,7 +185,7 @@ export function DrivingMap({ driving, lap, other, corners, label }: DrivingMapPr
             {theirs && <LapLine lap={theirs.lap} path={theirs.path} {...layer} halo />}
             {at !== null && !theirs && <Highlight lap={lap} path={path} at={at} {...layer} />}
             <LapLine lap={lap} path={path} {...layer} />
-            {frame === target && <Marks lap={lap} path={path} turns={turns} chosen={corner} onOpen={openName} bare={theirs !== null} {...layer} />}
+            {frame === target && <Marks lap={lap} path={path} turns={turns} chosen={corner} onOpen={openName} gaps={theirs && gaps} {...layer} />}
             {at !== null && theirs && <Dot path={theirs.path} at={at} {...layer} other />}
             {at !== null && <Dot path={path} at={at} {...layer} />}
           </svg>

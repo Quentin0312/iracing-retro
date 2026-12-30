@@ -75,6 +75,12 @@ export function elapsed(lap: Pick<DrivenLap, 't_s' | 'time_s'>, { step, length }
   return start === null || end === null ? null : end - start;
 }
 
+/** Mon écart de temps avec un autre tour sur un tronçon, donné de 0 à 1 : positif quand je suis plus lent ; `null` si l'un des deux temps manque. */
+export function gapOver(mine: Pick<DrivenLap, 't_s' | 'time_s'>, other: Pick<DrivenLap, 't_s' | 'time_s'>, path: Pick<Path, 'step' | 'length'>, [from, to]: Span): number | null {
+  const [me, them] = [mine, other].map((lap) => elapsed(lap, path, from * path.length, to * path.length));
+  return me == null || them == null ? null : me - them;
+}
+
 /** Le tronçon qui contient cet avancement. */
 export function spanAt<T extends { from_m: number; to_m: number }>(spans: readonly T[], m: number): T | undefined {
   return spans.find((span) => m >= span.from_m && m < span.to_m);

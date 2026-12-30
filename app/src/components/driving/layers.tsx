@@ -3,8 +3,10 @@
 import { memo, useMemo, type KeyboardEvent } from 'react';
 import { mediaUrl } from '@/lib/api';
 import { headingAt, nodesOf, pedalOf, placeAt, type CornerAt, type DrivenLap, type Path, type TrackEdges, type TrackPicture } from '@/lib/drivenLap';
+import { formatGapNumber, gapToneFrom } from '@/lib/format';
 import { placeLabels, type Point } from '@/lib/labelLayout';
 import { picturesOf, placeBubbles, ribbon, smoothLoop, toScreen, trace, type Box, type Size, type View } from '@/lib/mapView';
+import { SAME_GAP_S } from '@/lib/raceLaps';
 import styles from './DrivingMap.module.css';
 
 export interface Layer {
@@ -117,7 +119,7 @@ export function GearBubble({ gear, x, y, radius }: { gear: number | undefined; x
 
 export const BUBBLE_RADIUS = 9;
 const BUBBLE_CLEAR = 6; // entre une bulle et la trajectoire
-const NAME = { charWidth: 6.7, height: 18, room: 8 };
+const NAME = { charWidth: 6.7, height: 18, room: 8, gapRoom: 6, gapWidth: 42 }; // `gapWidth` : un écart écrit, « +0,47 »
 const TURN_M = 60; // avant et après le point le plus lent : de quel côté tourne le virage
 const LOWEST_M = { before: 120, after: 60 }; // où chercher le rapport le plus court d'un virage
 const FEW_SCALE = 3; // mètres par pixel : de plus loin (un téléphone), seul le rapport le plus court de chaque virage tient
@@ -126,9 +128,12 @@ export interface Turn extends CornerAt {
   name: string;
 }
 
-/** Les noms des virages et mes rapports, posés une fois la carte immobile. Un clic sur un nom ouvre le virage. `bare` : sans les rapports. */
-export const Marks = memo(function Marks({ lap, path, view, size, turns, chosen, onOpen, bare }: LapLayer & { turns: readonly Turn[]; chosen: string | null; onOpen: (id: string) => void; bare: boolean }) {
-  const { names, bubbles } = useMemo(() => layOut({ lap, path, view, size, turns, chosen, bare }), [lap, path, view, size, turns, chosen, bare]);
+/** Mon écart dans chaque virage, par identifiant ; `null` : aucun tour à comparer. */
+type Gaps = ReadonlyMap<string, number> | null;
+
+/** Les noms des virages et mes rapports, posés une fois la carte immobile. Un clic sur un nom ouvre le virage. `gaps`, face à un autre tour : mon écart dans chaque virage, à la place des rapports. */
+export const Marks = memo(function Marks({ lap, path, view, size, turns, chosen, onOpen, gaps }: LapLayer & { turns: readonly Turn[]; chosen: string | null; onOpen: (id: string) => void; gaps: Gaps }) {
+  const { names, bubbles } = useMemo(() => layOut({ lap, path, view, size, turns, chosen, gaps }), [lap, path, view, size, turns, chosen, gaps]);
   const onKeyDown = (event: KeyboardEvent, id: string) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
@@ -143,7 +148,7 @@ export const Marks = memo(function Marks({ lap, path, view, size, turns, chosen,
           <GearBubble gear={gear} x={x} y={y} radius={BUBBLE_RADIUS} />
         </g>
       ))}
-      {names.map(({ id, name, x, y, width, height, leader }) => (
+      {names.map(({ id, name, gap, x, y, width, height, leader }) => (
         <g
           key={id}
           className={styles.name}
@@ -159,6 +164,11 @@ export const Marks = memo(function Marks({ lap, path, view, size, turns, chosen,
           <rect className={styles.nameHit} x={x - width / 2} y={y - height / 2} width={width} height={height} />
           <text x={x} y={y}>
             {name}
+            {gap !== undefined && (
+              <tspan className={styles.nameGap} data-tone={gapToneFrom(gap, SAME_GAP_S)} dx={NAME.gapRoom}>
+                {formatGapNumber(gap, 2)}
+              </tspan>
+            )}
           </text>
         </g>
       ))}
@@ -166,7 +176,7 @@ export const Marks = memo(function Marks({ lap, path, view, size, turns, chosen,
   );
 });
 
-function layOut({ lap, path, view, size, turns, chosen, bare }: LapLayer & { turns: readonly Turn[]; chosen: string | null; bare: boolean }) {
+function layOut({ lap, path, view, size, turns, chosen, gaps }: LapLayer & { turns: readonly Turn[]; chosen: string | null; gaps: Gaps }) {
   const shown = (p: Point, margin: number) => p.x > margin && p.x < size.width - margin && p.y > margin && p.y < size.height - margin;
   const line = nodesOf(path, 0, path.length)
     .flat()
@@ -182,12 +192,12 @@ function layOut({ lap, path, view, size, turns, chosen, bare }: LapLayer & { tur
       const at = placeAt(path, apex);
       const anchor = at && toScreen(view, size, at);
       if (!anchor || id === chosen || !shown(anchor, 20)) return [];
-      return [{ id, anchor, outside: outsideOf(path, apex), width: name.length * NAME.charWidth + NAME.room, height: NAME.height }];
+      return [{ id, anchor, outside: outsideOf(path, apex), width: name.length * NAME.charWidth + NAME.room + (gaps?.has(id) ? NAME.gapRoom + NAME.gapWidth : 0), height: NAME.height }];
     }),
-  }).map((label) => ({ ...label, name: nameOf.get(label.id) }));
+  }).map((label) => ({ ...label, name: nameOf.get(label.id), gap: gaps?.get(label.id) }));
   const start = startMark(path, view, size);
   const boxes = [...names.map(({ x, y, width, height }): Box => ({ x, y, halfWidth: width / 2, halfHeight: height / 2 })), ...(start ? [start.box] : [])];
-  const gearsShown = bare ? [] : gearMarks(lap, turns).filter(({ lowest }) => lowest || view.scale < FEW_SCALE);
+  const gearsShown = gaps ? [] : gearMarks(lap, turns).filter(({ lowest }) => lowest || view.scale < FEW_SCALE);
   const marks = gearsShown.flatMap(({ gear, from_m, lowest }) => {
     const [at, heading] = [placeAt(path, from_m), headingAt(path, from_m)];
     const p = at && toScreen(view, size, at);
