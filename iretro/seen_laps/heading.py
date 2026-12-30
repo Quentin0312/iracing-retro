@@ -6,7 +6,6 @@ la direction de la trajectoire.
 from __future__ import annotations
 
 import math
-from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -17,6 +16,7 @@ from ..other_driver.filters import polynomial
 from ..other_driver.recording import DT
 from .car_picture import LONG_M, PX_PER_M, WIDE_M, Picture, upright
 from .film import Film, UnreadableFilm, some
+from .film import pool as film_pool
 from .motion import Motion
 
 HALF = 0.5                      # les images sont lues à moitié de leur finesse
@@ -108,7 +108,7 @@ def read(film: Film, guess: np.ndarray, picture: Picture, workers: int) -> Turne
     solid = cv2.erode(picture.solid.astype(np.uint8), np.ones((rim, rim), np.uint8))
     inside = (cv2.resize(solid, size, interpolation=cv2.INTER_AREA) > 0).astype(np.uint8) * 255
 
-    with ProcessPoolExecutor(workers) as pool:
+    with film_pool(workers) as pool:
         def run(frames, angles, models, learn, turns=(0.0,)):
             parts = [p for p in np.array_split(np.arange(len(frames)), workers * 2) if len(p)]
             tasks = [pool.submit(_read_part, film.video, frames[p], angles[p], models, inside, learn, turns) for p in parts]

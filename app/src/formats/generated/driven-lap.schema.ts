@@ -3,7 +3,7 @@
 /**
  * Des tours vus de près : trajectoire, pédales, rapports, techniques (driven_lap.json, seen_laps.json)
  *
- * driven_lap.json est écrit par iretro.driven_lap (mon meilleur tour), seen_laps.json par la brique qui lit le replay. Voir docs/format-tour.md.
+ * driven_lap.json est écrit par iretro.driven_lap (mon meilleur tour), seen_laps.json par iretro.seen_laps (un tour lu dans le replay). Voir docs/format-tour.md.
  */
 export interface DrivenLapDoc {
   format: 'iretro.driven-lap';

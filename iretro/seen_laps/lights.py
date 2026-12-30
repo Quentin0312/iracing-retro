@@ -6,7 +6,6 @@ qu'elle freine fort, et pas quand il dit qu'elle est à fond. Une voiture sans f
 """
 from __future__ import annotations
 
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import cv2
@@ -14,6 +13,7 @@ import numpy as np
 
 from ..other_driver.filters import runs
 from .film import Film, images, some, threes
+from .film import pool as film_pool
 
 HALF = 0.5                      # l'image est lue à moitié de sa finesse
 SPAN = 24                       # images voisines : l'arrière de la voiture n'y bouge presque pas
@@ -117,7 +117,7 @@ def read(film: Film, braking: np.ndarray, flat_out: np.ndarray, calm: np.ndarray
     if (lit > middle).mean() < CLEAR or (dark < middle).mean() < CLEAR:
         return None
     parts = np.linspace(film.span.start, film.span.stop, workers * 3 + 1).astype(int)
-    with ProcessPoolExecutor(workers) as pool:
+    with film_pool(workers) as pool:
         done = [pool.submit(_part, film.video, int(a), int(b), model, box, lamps) for a, b in zip(parts, parts[1:])]
         rows = np.array([row for d in done for row in d.result()])
     share = np.clip((rows[:, 0] - np.median(dark)) / (np.median(lit) - np.median(dark)), 0, 1)

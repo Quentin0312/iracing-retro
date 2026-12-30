@@ -2,6 +2,7 @@
 qui est écrit. Les films et la lecture elle-même : tests/test_seen_laps.py."""
 import gzip
 import json
+import subprocess
 import sys
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -358,6 +359,47 @@ def test_un_echec_se_dit_et_ne_laisse_pas_de_film(filmed, capsys):
     log.missed = {"reference"}
     assert cli.main([str(folder)]) == 1 and "pas écrit de vidéo" in capsys.readouterr().out
     assert not (folder / chain.FILMS).exists()
+
+
+KILLED = """
+import sys, time
+from pathlib import Path
+from iretro import common
+films, common.DATA_DIR, video = map(Path, sys.argv[1:])
+from iretro.seen_laps import filming
+with filming.temporary(films):
+    (films / "reference").mkdir(parents=True)
+    (films / "reference" / "film.mp4").write_bytes(b"x")
+    (films / "5-H60").mkdir()
+    video.write_bytes(b"x")
+    print("filme", flush=True)
+    time.sleep(60)
+"""
+
+
+def test_la_lecture_suivante_efface_ce_qu_une_lecture_tuee_net_a_laisse(filmed, pc, monkeypatch):
+    """Ses films, et la vidéo qu'iRacing écrivait. Rien d'autre : ni les vidéos de Quentin, ni des films gardés exprès."""
+    folder, _ = filmed
+    his, left, kept = pc / "videos", pc / "courses" / "tuee" / chain.FILMS, pc / "courses" / "gardee" / chain.FILMS / "film.mp4"
+    his.mkdir()
+    kept.parent.mkdir(parents=True)
+    for file in (kept, his / "avant.mp4"):
+        file.write_bytes(b"x")
+    with subprocess.Popen([sys.executable, "-c", KILLED, left, pc, his / "partielle.mp4"], stdout=subprocess.PIPE) as reading_it:
+        assert reading_it.stdout.readline().strip() == b"filme"
+        reading_it.kill()
+    (his / "apres.mp4").write_bytes(b"x")
+    created = videos.created
+    monkeypatch.setattr(videos, "created", lambda p: created(p) + 3600 * (p.name == "apres.mp4"))
+    monkeypatch.setattr(filming, "IRACING_VIDEOS", his)
+    monkeypatch.setattr(filming, "sim_ouvert", lambda: True)            # celui qu'elle avait ouvert : il écrit encore
+    with pytest.raises(filming.NotFilmed, match="déjà ouvert"):
+        chain.read_race(folder, say=lambda *_: None)
+    assert left.exists() and (his / "partielle.mp4").exists()
+    monkeypatch.setattr(filming, "sim_ouvert", lambda: False)
+    chain.read_race(folder, say=lambda *_: None)
+    assert not left.exists() and kept.exists() and sorted(p.name for p in his.iterdir()) == ["apres.mp4", "avant.mp4"]
+    assert not filming._note().exists()
 
 
 def test_la_commande_reussit(filmed):

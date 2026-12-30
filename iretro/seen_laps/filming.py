@@ -18,10 +18,10 @@ from pathlib import Path
 
 from ..common import IRACING_VIDEOS, camera_groups
 from ..fermeture import sim_ouvert
-from ..formats import read_car_frames
+from ..formats import read_car_frames, read_json, write_json
 from ..ini_iracing import modifier_ini
 from ..iracing.car_recorder import CarRecorder
-from ..iracing.videos import discard_interrupted_capture, snapshot, wait_new_file
+from ..iracing.videos import discard_interrupted_capture, new_files, snapshot, snapshot_at, wait_new_file
 from ..other_driver.recording import RATE
 from ..replay_session import ReplaySession
 from .camera_set import CHASE, FILE, SETTINGS, encoded, with_chosen
@@ -33,12 +33,56 @@ AFTER = 120                     # images jouées après la seconde coupe : la vi
 LOADED_S, AGAIN_S = 120.0, 2.0  # le SDK répond avant que le jeu ait fini de charger : un ordre donné trop tôt se perd, il se redonne
 THERE_S = 20.0                  # une fois chargé, il va vite : plus long que cela, il ne répond plus
 SETTLED_S, SPARE_S = 1.0, 30.0
+BEGUN_S = THERE_S + SETTLED_S + 10      # un film demandé : iRacing en commence la vidéo dans ce délai
 NAP_S = 0.002
 VIDEO = "film"
 
 
 class NotFilmed(RuntimeError):
     """Le film n'a pas pu être pris."""
+
+
+def _check_closed() -> None:
+    if sim_ouvert():
+        raise NotFilmed("iRacing est déjà ouvert : rien ne se filme pendant qu'il sert")
+
+
+def _note() -> Path:
+    """Là tant que des films ne sont pas effacés ; dit où ils sont."""
+    from ..common import DATA_DIR
+    return DATA_DIR / "etat" / "seen-laps.json"
+
+
+@contextmanager
+def temporary(films: Path, new: bool = True, keep: bool = False, say=print) -> Iterator[None]:
+    """Le temps d'une lecture, le dossier de ses films : effacé à la fin, sauf `keep`. `new` : ils vont être pris. Une note le désigne
+    alors, et reste si la lecture est tuée net : la suivante efface ce qu'elle a laissé."""
+    if new:
+        _check_closed()
+        _erase_left(say)
+        shutil.rmtree(films, ignore_errors=True)
+        write_json(_note(), {"films": str(films.resolve())})
+    try:
+        yield
+    finally:
+        if not keep:
+            shutil.rmtree(films, ignore_errors=True)
+        if new and (keep or not films.exists()):
+            _note().unlink(missing_ok=True)
+
+
+def _erase_left(say) -> None:
+    """Ce qu'une lecture tuée net a laissé : ses films, et la vidéo qu'iRacing écrivait, celle du dossier encore vide."""
+    if not _note().is_file():
+        return
+    films = Path(read_json(_note())["films"])
+    for folder in films.glob("*/"):
+        if not any(folder.iterdir()):
+            asked = folder.stat().st_mtime
+            before = snapshot_at(IRACING_VIDEOS, asked, asked + BEGUN_S)
+            if new_files(IRACING_VIDEOS, before):
+                discard_interrupted_capture(IRACING_VIDEOS, before, [], say, "Lecture arrêtée net")
+    shutil.rmtree(films, ignore_errors=True)
 
 
 def _put_settings(track: str) -> None:
@@ -72,8 +116,7 @@ def remove_cameras() -> None:
 @contextmanager
 def opened(replay: str, track: str, say=print) -> Iterator:
     """La connexion à un replay ouvert avec mes caméras. À la fin, iRacing est refermé et tout est remis."""
-    if sim_ouvert():
-        raise NotFilmed("iRacing est déjà ouvert : rien ne se filme pendant qu'il sert")
+    _check_closed()
     session = ReplaySession(say)
     try:
         if session.open(replay, prepare=lambda: _put_settings(track)) is None:

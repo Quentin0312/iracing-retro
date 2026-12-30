@@ -10,8 +10,10 @@ souvent la deuxième (13 films sur 70).
 from __future__ import annotations
 
 from collections.abc import Iterator
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from functools import cached_property
+from multiprocessing import get_context
 from pathlib import Path
 
 import cv2
@@ -31,6 +33,12 @@ FORMAT = 1920, 1080, RATE       # la vidéo que la lecture attend : largeur, hau
 
 class UnreadableFilm(ValueError):
     """Le film ne dit pas ce qu'il devrait : pas de coupe reconnue, voiture absente..."""
+
+
+def pool(workers: int) -> ProcessPoolExecutor:
+    """De quoi lire un film à plusieurs programmes, chacun reparti de zéro comme sous Windows : sous Linux, une copie de celui-ci
+    attendrait sans fin les fils d'OpenCV, qui ne se copient pas."""
+    return ProcessPoolExecutor(workers, mp_context=get_context("spawn"))
 
 
 def some(video: Path, numbers) -> Iterator[np.ndarray]:

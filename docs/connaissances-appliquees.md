@@ -148,7 +148,7 @@ python -m iretro.seen_laps iRacingRetro\courses\<course>               le plus r
 python -m iretro.seen_laps iRacingRetro\courses\<course> --controle    et mon meilleur tour, lu comme celui d'un autre
 ```
 
-1. **Filmer.** iRacing laisse poser ses propres caméras. Le replay s'ouvre avec deux des miennes : l'une à 60 m à la verticale de la voiture, l'autre derrière elle. Trois films : un de mes tours d'en haut, le sien d'en haut, le sien de derrière. Le jeu est ensuite refermé et ses réglages remis. Rien ne se filme quand iRacing sert déjà, ni pendant une analyse.
+1. **Filmer.** iRacing laisse poser ses propres caméras. Le replay s'ouvre avec deux des miennes : l'une à 60 m à la verticale de la voiture, l'autre derrière elle. Trois films : un de mes tours d'en haut, le sien d'en haut, le sien de derrière. Le jeu est ensuite refermé et ses réglages remis, et les films sont effacés une fois lus ; ceux d'une lecture arrêtée net le sont par la suivante. Rien ne se filme quand iRacing sert déjà, ni pendant une analyse.
 2. **Où il passe.** Le sol de chacune de ses images se pose sur celui de mon tour, dont ma télémétrie donne chaque place.
 3. **Ce qu'il fait.** Sa vitesse et ses accélérations viennent de sa trajectoire ; ses pédales, de ce que mes autres séances ont appris du lien entre mouvement et pédales ; ses freinages, de ses feux stop quand la voiture en a. Les phases, les rapports et les techniques se calculent ensuite comme les miens (`driven_lap`, `techniques.py`).
 

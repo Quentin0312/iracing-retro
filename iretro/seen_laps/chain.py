@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -124,17 +123,13 @@ def read_race(folder: Path, control: bool = False, film: bool = True, keep: bool
     films = folder / FILMS
     takes = [Take(mine.replay, mine.lap, ABOVE, films / "reference")]
     takes += [Take(replay, lap, view, films / f"{lap.car}-{view}") for lap in wanted for view in (ABOVE, BEHIND)]
-    try:
+    with filming.temporary(films, film, keep, say):
         if film:
-            shutil.rmtree(films, ignore_errors=True)
             _film(takes, course["circuit"]["nom"], say)
         against = reading.reference(Film.kept(films / "reference"), from_ibt(mine.recording, mine.session), known.track, camera, WORKERS)
         say(f"Mon tour {mine.lap.lap['n']} posé sur le circuit")
         corners = ((ANALYSE.read(folder) or {}).get("decoupage") or {}).get("virages") or []
         laps = [read for lap, car in zip(wanted, cars) if (read := _read(lap, films, against, known, car, corners, say))]
-    finally:
-        if not keep:
-            shutil.rmtree(films, ignore_errors=True)
     if laps:
         track = {"id": course["circuit"]["id"], "name": course["circuit"].get("nom_affiche"), "config": course["circuit"].get("configuration"),
                  "length_m": known.track.length_m, "origin": list(centre)}

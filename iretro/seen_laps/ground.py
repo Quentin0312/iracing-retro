@@ -10,7 +10,6 @@ défilement d'une image à la suivante fait le lien.
 from __future__ import annotations
 
 import math
-from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,6 +17,7 @@ import cv2
 import numpy as np
 
 from .film import images
+from .film import pool as film_pool
 
 WIDTH, HEIGHT = 960, 540                # les images sont lues à moitié de leur finesse
 CENTRE = np.array([(WIDTH - 1) / 2, (HEIGHT - 1) / 2])
@@ -305,7 +305,7 @@ def _read(under: Under, reference: Under | None, places, px_per_m: float, worker
     count = len(under.frame)
     out = Laid(np.full((count, 2), np.nan), np.full((count, 2), np.nan), np.full(count, -1), np.zeros(count))
     parts = [range(p[0], p[-1] + 1) for p in np.array_split(np.arange(1, count), workers * 2) if len(p)]
-    with ProcessPoolExecutor(workers) as pool:
+    with film_pool(workers) as pool:
         for done in [pool.submit(_read_part, under, part, reference, places, px_per_m) for part in parts]:
             for k, step, beside, rank, trust in done.result():
                 out.step[k], out.beside[k], out.against[k], out.trust[k] = step, beside, rank, trust
@@ -329,7 +329,7 @@ def lay_again(under: Under, reference: Under, places: np.ndarray, laid: Laid, kn
     out = Laid(laid.step, laid.beside.copy(), laid.against.copy(), np.where(missing, 0.0, laid.trust))
     ranks = np.flatnonzero(missing)
     runs = np.split(ranks, np.flatnonzero(np.diff(ranks) > 1) + 1) if len(ranks) else []
-    with ProcessPoolExecutor(workers) as pool:
+    with film_pool(workers) as pool:
         for done in [pool.submit(_lay_part, under, range(run[0], run[-1] + 1), reference, places, known, px_per_m) for run in runs]:
             for k, beside, rank, trust in done.result():
                 out.beside[k], out.against[k], out.trust[k] = beside, rank, trust
