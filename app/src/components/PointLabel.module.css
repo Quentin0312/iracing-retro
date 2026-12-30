@@ -1,0 +1,36 @@
+/* Un liseré de la couleur de la carte : l'étiquette se lit même quand la courbe passe derrière. */
+.value,
+.text {
+  paint-order: stroke;
+  stroke: var(--color-surface);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  font-size: var(--font-size-sm);
+}
+
+.value {
+  fill: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.value[data-tone='gain'] { fill: var(--color-gain); }
+.value[data-tone='loss'] { fill: var(--color-loss); }
+
+.text {
+  fill: var(--color-text-secondary);
+}
+
+/* Un signe a la couleur de sa série : on voit à qui il est. */
+.sign {
+  fill: var(--series);
+  stroke: var(--series);
+  stroke-width: 2.2; /* dans la grille de 24 d'une icône */
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sign[data-hollow] {
+  fill: var(--color-surface);
+}

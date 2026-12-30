@@ -48,6 +48,27 @@ test('graphique : la valeur de chaque point se lit au survol et au clavier', asy
   await expect(tooltip).toBeHidden();
 });
 
+test('graphique : ce qui est écrit près des points ne se recouvre jamais, même sur un écran de téléphone', async ({ page }) => {
+  for (const width of [page.viewportSize()?.width ?? 1280, 390]) {
+    await page.setViewportSize({ width, height: 1024 });
+    await openCatalogue(page);
+    const chart = page.getByRole('group', { name: /^Mon chrono face au vainqueur/ });
+    const { labels, outside, overlaps } = await chart.evaluate((element) => {
+      const room = element.getBoundingClientRect();
+      const labels = [...element.querySelectorAll('[data-point-label]')].map((label) => ({ words: label.textContent, box: label.getBoundingClientRect() }));
+      const meet = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+      return {
+        labels: labels.length,
+        outside: labels.filter(({ box }) => box.left < room.left - 1 || box.right > room.right + 1).map(({ words }) => words),
+        overlaps: labels.flatMap((a, i) => labels.slice(i + 1).filter((b) => meet(a.box, b.box)).map((b) => `${a.words} / ${b.words}`)),
+      };
+    });
+    expect(labels, `largeur ${width}`).toBeGreaterThan(8);
+    expect(outside, `largeur ${width}`).toEqual([]);
+    expect(overlaps, `largeur ${width}`).toEqual([]);
+  }
+});
+
 test('icône i : le détail s’ouvre au survol et reste dans l’écran', async ({ page }) => {
   await openCatalogue(page);
   const header = page.getByRole('columnheader', { name: /Écart au meilleur de la course/ });

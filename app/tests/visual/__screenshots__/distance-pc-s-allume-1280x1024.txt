@@ -124,25 +124,24 @@ m
 +0,16 s
 +0,13 s
 Ma vidéo
-Mon chrono face au vainqueur, tour par tour
+Mon chrono face au vainqueur
 Moi
-Vainqueur (Luka Novak)
-je mets la pression
-sous pression
-attaque ou défense
-Temps au tour (min:s)
-1:44.0
-1:45.0
-1:46.0
-1:47.0
-1:48.0
+Luka Novak
+pression
+1:44
+1:45
+1:46
+1:47
+1:48
 2
 3
 4
 5
 6
 7
-Tour
-1:54.098
 incident
-+8,85 s
++9,9
++2,3
++1,6
++0,3
+−0,1
