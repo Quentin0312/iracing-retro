@@ -329,6 +329,55 @@ sortie de piste
 +0,1
 +0,1
 +0,1
+Mon meilleur tour
+·
+DrivingMap : un tour seul, puis comparé à un autre
+Mon meilleur tour
+accélérateur
+pied levé
+frein
+trail braking
+4
+rapport
+1:48.111
+2
+2
+3
+3
+3
+4
+3
+3
+4
+4
+Virage 1
+Shell Oils
+Lodge
+Virage 4
+Mon meilleur tour face à Keller
+accélérateur
+pied levé
+frein
+trail braking
+4
+rapport
++1,22 s
+Virage 1
+Shell Oils
+Lodge
+Virage 4
+Moi
+1:48.111
+Keller
+1:46.894
+2
+2
+3
+4
+2
+2
+3
+4
 Face à un pilote plus rapide
 ·
 TrackMap aux tronçons colorés (colorZones), CornerDuel
