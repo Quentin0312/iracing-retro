@@ -1,10 +1,9 @@
 """Souris tenue sur les vrais écrans pendant le filmage : rectangles testés sans Windows."""
-import time
-
 import pytest
 
 from iretro import souris
 from iretro.ecran_capture import Ecran
+from iretro.iracing.mode_selector import wait
 
 PRINCIPAL = Ecran(0, 0, 1280, 1024, True)
 GAUCHE = Ecran(-1920, -56, 1920, 1080, False)
@@ -48,8 +47,9 @@ def test_ecran_branche_pendant_le_filmage(monkeypatch):
 
 
 @pytest.mark.windows
-def test_vraie_souris(monkeypatch):
-    """La moitié droite du vrai écran joue l'écran virtuel : la souris n'y va plus, puis y retourne."""
+def test_vraie_souris():
+    """La moitié droite du vrai écran joue l'écran virtuel : la souris n'y va plus, puis y retourne. Une autre fenêtre qui
+    passe devant fait oublier le rectangle à Windows, le temps que la garde le repose : chaque état est attendu."""
     _, wintypes, user32 = souris._api()
     g, h, d, b = souris.lire_zone()
     if user32.GetCursorPos(souris._api()[0].byref(wintypes.POINT())) == 0:
@@ -60,10 +60,9 @@ def test_vraie_souris(monkeypatch):
         pytest.skip("la souris ne bouge pas sur cette machine")
     assert souris.garder([vrai, faux])
     try:
-        assert souris.essai(faux)
-        souris.poser_zone(None)                    # Windows l'oublie : reposé aussitôt
-        time.sleep(0.4)
-        assert souris.lire_zone() == (g, h, m, b)
+        assert wait(lambda: souris.essai(faux), 10)
+        souris.poser_zone(None)                    # Windows l'oublie : reposé
+        assert wait(lambda: souris.lire_zone() == (g, h, m, b), 10)
     finally:
         souris.liberer()
-    assert souris.lire_zone() == (g, h, d, b)
+    assert wait(lambda: souris.lire_zone() == (g, h, d, b), 10)
