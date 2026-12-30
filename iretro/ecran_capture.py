@@ -533,6 +533,15 @@ def _ramener(ini: Path, say) -> bool:
     return True
 
 
+def mettre_de_cote(nom: str, dossier_iracing: Path = IRACING_DOCS) -> Path:
+    """Un autre réglage d'iRacing, à changer le temps d'un traitement : sa copie est gardée avec celles des ini d'affichage, et remise
+    avec elles, même si la chaîne est coupée net. À appeler après `preparer`, simulateur fermé. Rend le fichier à changer."""
+    fichier, copie = dossier_iracing / nom, _sauvegarde_dir() / nom
+    copie.parent.mkdir(parents=True, exist_ok=True)
+    write_bytes_atomic(copie, fichier.read_bytes() if fichier.exists() else b"")
+    return fichier
+
+
 def _sortie_par_defaut() -> str | None:
     from .routage_audio import lister_sorties
     try:
