@@ -19,7 +19,10 @@ une page ne peut pas le lancer. -->
 </header>
 <p id="choice"></p>
 <p id="launched"></p>
-<ul id="page"></ul>
+<table>
+  <thead><tr><th>Name</th><th>Track</th><th></th></tr></thead>
+  <tbody id="page"></tbody>
+</table>
 <script>
   const MODES = ["Monitor", "Oculus", "OpenVR", "OpenXR", "CloudXR"], LATE_MS = 150;
   const menu = document.getElementById("menu");
@@ -39,8 +42,8 @@ une page ne peut pas le lancer. -->
     }
   }
   document.getElementById("menu-button-:rn:").onclick = () => setTimeout(show, LATE_MS, !menu.firstChild);
-  document.getElementById("page").innerHTML = Array.from({ length: 260 }, (_, i) =>
-    `<li class="css-1"><span>course_${i}.rpy</span> <a href="#course_${i}.rpy">Launch</a></li>`).join("");
+  document.getElementById("page").innerHTML = Array.from({ length: 130 }, (_, i) =>
+    `<tr><td>course_${i}.rpy</td><td>piste ${i}</td><td><a href="#course_${i}.rpy">\ue01eLaunch</a></td></tr>`).join("");
   window.onhashchange = () => { document.getElementById("launched").textContent = `lancé ${location.hash.slice(1)} en ${chosen}`; };
   show(false);
 </script>
