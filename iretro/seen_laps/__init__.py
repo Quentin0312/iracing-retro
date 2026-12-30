@@ -18,3 +18,17 @@ autre, derrière elle, voit ses feux stop.
 Le repère de la piste et la voiture image par image sont ceux de other_driver (track.py, recording.py). Demande opencv ; seul filming.py
 demande iRacing. Ce que vaut la lecture, et ses bornes : docs/connaissances-appliquees.md.
 """
+from __future__ import annotations
+
+from pathlib import Path
+
+
+def note() -> Path:
+    """Là tant que les films d'une lecture ne sont pas effacés ; dit où ils sont."""
+    from ..common import DATA_DIR
+    return DATA_DIR / "etat" / "seen-laps.json"
+
+
+def cut_short() -> bool:
+    """La dernière lecture n'a pas rangé derrière elle : tuée net, si aucune ne vit. Se demande sans charger de quoi lire une image."""
+    return note().is_file()

@@ -136,6 +136,30 @@ def fermer_sim_orphelin() -> None:
         fermer_iracing({SIM_EXE}, None, say=log)        # l'appli seule, ouverte par le lot mort
 
 
+def remettre_iracing() -> None:
+    """Un processus mort avait ouvert iRacing : simulateur refermé, choix d'affichage, réglages, son et appli remis."""
+    from ..fermeture import sim_ouvert
+    if not sim_ouvert():             # ouvert, Quentin est peut-être en course : le gardien le fera après
+        remettre_mode_affichage()
+    fermer_sim_orphelin()
+    remettre_ecran()
+    remettre_son_et_appli()
+
+
+def reprendre_lecture_morte() -> None:
+    """Une lecture du tour d'un autre pilote (iretro.seen_laps) tuée net en plein film : iRacing enregistre encore sur l'écran virtuel, et
+    le lot attendrait qu'il se ferme. À faire une fois le verrou pris : aucune lecture ne vit."""
+    from ..seen_laps import cut_short
+    if not cut_short():
+        return
+    from ..fermeture import sim_ouvert
+    from ..seen_laps import filming
+    log("Une lecture du tour d'un autre pilote s'est arrêtée net (processus disparu, rien de remis) : remise en ordre.")
+    remettre_iracing()
+    if not sim_ouvert():             # laissé ouvert, il sert à autre chose : ses films s'effaceront la prochaine fois
+        filming.clean_up(log)
+
+
 def reprendre_apres_lot_mort(etat: dict, morts: list[tuple[str, str | None, float | None]], sauver=None) -> None:
     """Remise en ordre de ce qu'un lot mort a laissé : simulateur ouvert sur un replay, réglages
     d'écran et son d'iRacing changés, vidéo et son partiels de la capture, replay resté « en cours »
@@ -146,12 +170,7 @@ def reprendre_apres_lot_mort(etat: dict, morts: list[tuple[str, str | None, floa
         log(f"Le lot précédent s'est arrêté net pendant « {etape or 'une étape'} » de {nom} "
             "(processus disparu, rien de remis) : remise en ordre.")
     if any(etape == "capture" for _, etape, _ in morts):
-        from ..fermeture import sim_ouvert
-        if not sim_ouvert():             # ouvert, Quentin est peut-être en course : le gardien le fera après
-            remettre_mode_affichage()
-        fermer_sim_orphelin()
-        remettre_ecran()
-        remettre_son_et_appli()
+        remettre_iracing()
     for nom, etape, debut in morts:
         if etape == "capture":
             jeter_capture_partielle(nom, debut, "Capture d'un lot arrêté net")

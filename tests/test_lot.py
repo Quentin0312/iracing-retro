@@ -1111,6 +1111,32 @@ def test_lot_mort_en_pleine_capture_remis_en_ordre(tmp_path, monkeypatch, capsys
     assert batch_state.select([("rf_1600_oulton_park9.rpy", 0)], e, 1) == ["rf_1600_oulton_park9.rpy"]
 
 
+@pytest.mark.parametrize("ouvert_apres", [False, True])
+def test_une_lecture_tuee_net_est_remise_en_ordre_avant_le_lot(tmp_path, monkeypatch, capsys, ouvert_apres):
+    # iRacing, ouvert par la lecture, enregistre encore : le lot attendait des heures qu'il se ferme, puis se reportait.
+    import iretro.common as common
+    from iretro.formats import write_json
+    from iretro.seen_laps import cut_short, filming, note
+    monkeypatch.setattr(common, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(filming, "remove_cameras", lambda: faits.append("caméras"))
+    films, faits, ouvert = tmp_path / "courses" / "une" / "seen_laps_films", [], [True]
+    (films / "5-H60").mkdir(parents=True)
+    (films / "5-H60" / "film.mp4").write_bytes(b"x")
+    monkeypatch.setattr("iretro.fermeture.sim_ouvert", lambda: ouvert[0])
+    monkeypatch.setattr(recovery, "fermer_sim_orphelin", lambda: faits.append("simulateur") or ouvert.__setitem__(0, ouvert_apres))
+    for nom, fait in (("remettre_ecran", "écran"), ("remettre_son_et_appli", "son")):
+        monkeypatch.setattr(recovery, nom, lambda fait=fait: faits.append(fait))
+    recovery.reprendre_lecture_morte()
+    assert faits == [], "rien n'a été laissé : rien n'est touché"
+    write_json(note(), {"films": str(films)})
+    recovery.reprendre_lecture_morte()
+    assert faits[:3] == ["simulateur", "écran", "son"] and "arrêtée net" in capsys.readouterr().out
+    if ouvert_apres:
+        assert films.exists() and cut_short(), "Quentin s'en sert : ce qui reste attend la prochaine fois"
+    else:
+        assert faits[3:] == ["caméras"] and not films.exists() and not cut_short()
+
+
 def test_lot_mort_detecte_seulement_verrou_pris(tmp_path, monkeypatch):
     # Un autre lot vivant tient le verrou : son replay « en cours » n'est pas celui d'un lot mort,
     # rien n'est touché. Le lot mort (pid disparu) ne bloque pas : son verrou est ignoré.

@@ -57,6 +57,7 @@ def _derouler(lot: Lot, debut: datetime) -> int:
     log(f"Lot du soir : {len(lot.choisis)} replay(s) à traiter.")
     # Verrou pris : aucun autre lot ne vit, un replay « en cours » est celui d'un lot mort.
     recovery.reprendre_apres_lot_mort(lot.etat, lot.morts, sauver=lot.sauver)
+    recovery.reprendre_lecture_morte()
     if sys.platform == "win32":
         recovery.reparer_filets()
     if lot.choisis and not pc.attendre_sim_ferme(config().lot.attente_sim_max_h * 3600):
