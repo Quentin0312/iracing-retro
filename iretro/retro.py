@@ -52,9 +52,8 @@ from . import same_race
 from .awake import keep_awake
 from .common import arret_propre, connect, data_dir, lower_priority, videos_dir
 from .config import config
-from .fermeture import SIM_EXE, mettre_en_pause
 from .formats import FULL_RACE, MOMENTS, MONTAGE_PLAN, clip_captures, is_filmed
-from .iracing import display_mode
+from .replay_session import ReplaySession
 
 
 CODE_SPECTATEUR = 5            # code de sortie : replay enregistré en spectateur, ma voiture n'y roule pas
@@ -121,7 +120,7 @@ def main(argv=None):
     a = p.parse_args(argv)
     lower_priority()
 
-    from .launch_replay import open_replay, resolve_replay
+    from .launch_replay import resolve_replay
     name = resolve_replay(a.replay) if not a.deja_ouvert else (a.replay or "replay-ouvert")
     folder = data_dir("courses") / (a.course or (Path(name).stem if a.deja_ouvert else nom_de_course(name)))
     folder.mkdir(parents=True, exist_ok=True)
@@ -142,46 +141,23 @@ def main(argv=None):
             a.sans_montage = True
             log(f"Vidéo déjà montée : {out}")
 
-    from .fermeture import fermer_iracing, instantane
     from .trace import load
     # Trace déjà lue : relue avant d'ouvrir iRacing, qui ne sert à rien pour un replay de spectateur.
     trace = load(trace_path) if a.sans_scan else None
-    avant = instantane()          # ce qui était déjà ouvert ne sera jamais fermé
+    session = ReplaySession(say=log)
     needs_sim = not (a.sans_scan and a.sans_capture)
-    ir = None
-    sortie_son = None
-    ecran_ui = None              # écran virtuel où iRacing s'est ouvert
     course_ratee = False
-    ini_modifies = False
     t0 = time.time()
     keep_awake(screen=needs_sim)  # sans souris ni clavier, Windows éteindrait l'écran puis mettrait le PC en veille
     try:
         if needs_sim:
-            ir = connect(timeout_s=5) if a.deja_ouvert else None
-            if ir is None:
-                from .ecran_capture import CODE_SANS_ECRAN, EcranVirtuelAbsent, preparer
-                from .launch_replay import process_running
-                try:
-                    ini_modifies = preparer(a.ecran, sim_deja_ouvert=process_running(SIM_EXE), say=log)
-                except EcranVirtuelAbsent as e:
-                    log(str(e))
-                    raise SystemExit(CODE_SANS_ECRAN) from e
-                from .son_capture import preparer as preparer_son
-                sortie_son = preparer_son(process_running(SIM_EXE), say=log)
-                # Écran virtuel en service : l'application iRacing y est tenue aussi.
-                from .ecran_capture import choisir_ecran, lister_ecrans
-                ecran_ui = choisir_ecran(lister_ecrans()) if ini_modifies and a.ecran != "principal" else None
-                try:
-                    ir = open_replay(a.replay, say=log, ecran=ecran_ui)
-                except display_mode.NotOnMonitor as e:
-                    log(str(e))
-                    raise SystemExit(display_mode.CODE_NOT_ON_MONITOR) from e
-            if ir is None:
+            session.ir = connect(timeout_s=5) if a.deja_ouvert else None
+            if session.ir is None and session.open(a.replay, a.ecran) is None:
                 raise SystemExit("Impossible d'ouvrir le replay.")
 
         if trace is None:
             from .scan_replay import scan
-            scan(ir, trace_path, say=log)
+            scan(session.ir, trace_path, say=log)
             log(f"Trace : {trace_path}")
             trace = load(trace_path)
 
@@ -199,53 +175,22 @@ def main(argv=None):
         MOMENTS.write(moments_path, result)
         log("Moments forts :\n" + summary(result))
 
-        id_son = sortie_son.id if sortie_son else None
+        id_son = session.sound.id if session.sound else None
         if not a.sans_capture:
             from .course_entiere import capture_ratee, filmer, marge_de_fin
-            from .fenetre_sim import remplir
-            if ecran_ui is not None:
-                remplir(ecran_ui, say=log)
-            m = filmer(ir, folder, a.camera_course, result["player"].get("car_number"),
+            session.fill_screen()
+            m = filmer(session.ir, folder, a.camera_course, result["player"].get("car_number"),
                        result.get("race", {}).get("session_num"), say=log, son=id_son,
                        max_s=a.course_max_min * 60 if a.course_max_min else None,
                        fin_course_s=fin_course_s, marge_s=marge_de_fin(fin_course_s, result["moments"]),
                        plan=result.get("race_camera_plan"),
-                       taille=(ecran_ui.largeur, ecran_ui.hauteur) if ecran_ui else None)
+                       taille=(session.screen.largeur, session.screen.hauteur) if session.screen else None)
             if capture_ratee(m, essai=bool(a.course_max_min)):
                 log("Attention : la course entière n'a pas été filmée en entier.")
                 course_ratee = True
     finally:
         # iRacing ne sert plus : on le referme avant le montage, qui a besoin de la machine.
-        # Application iRacing remise à sa place d'origine (réduite) une fois le simulateur
-        # fermé et juste avant de la fermer : elle enregistre la position que Quentin lui connaît.
-        from .fenetres_ui import liberer, rouvrir
-
-        def avant_appli(**k):
-            if display_mode.pending():         # choix écran ou casque VR pas encore rendu : il se règle dans l'appli
-                rouvrir()
-                display_mode.try_restore(say=log)
-            liberer(**k)
-        if sortie_son and not a.garder_iracing:
-            from .son_capture import lacher
-            mettre_en_pause(ir)     # rendu aux enceintes, il ne doit plus rien jouer
-            lacher(say=log)         # simulateur rendu à la sortie par défaut avant sa fermeture
-        if not a.garder_iracing:
-            fermer_iracing(avant, ir, say=log, avant_appli=avant_appli)
-        else:
-            avant_appli(attente_s=0)
-        from .fenetres_ui import remettre_appli
-        remettre_appli(say=log)     # appli fermée : sa position d'origine dans config.json
-        # iRacing réécrit ses ini en se fermant : on remet ceux de Quentin après.
-        # S'il reste ouvert (--garder-iracing), la copie d'origine est gardée et
-        # remise au prochain lancement de la chaîne.
-        if ini_modifies and not a.garder_iracing:
-            from .ecran_capture import restaurer
-            restaurer(say=log)
-        # Note du réglage audio effacée ; simulateur laissé ouvert (--garder-iracing) : il est
-        # rendu à la sortie par défaut tout de suite, le son de la suite irait aux enceintes.
-        if sortie_son:
-            from .son_capture import restaurer as restaurer_son
-            restaurer_son(say=log)
+        session.close(keep_open=a.garder_iracing)
         keep_awake()                # l'écran peut s'éteindre pendant le montage
 
     if course_ratee and not a.sans_montage:
