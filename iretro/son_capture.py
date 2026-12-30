@@ -33,16 +33,13 @@ Sans sortie virtuelle installée, rien n'est modifié : le son sort comme avant.
 Usage (diagnostic) :
   python -m iretro.son_capture            sortie virtuelle trouvée, état du réglage
   python -m iretro.son_capture --remettre attend le simulateur et remet son réglage
-  python -m iretro.son_capture --essai [replay]   essai complet, simulateur fermé au départ :
-      ouvre le replay, son sur la sortie virtuelle, capture un clip de 10 s, referme
-      iRacing, remet le réglage, et vérifie le tout
+Essai réel, son compris : python -m tests.essai_capture
 """
 from __future__ import annotations
 
 import json
 import os
 import re
-import subprocess
 import sys
 import threading
 import time
@@ -51,7 +48,6 @@ from pathlib import Path
 from .config import config
 from .common import DATA_DIR
 from .fermeture import SIM_EXE
-from .ffmpeg import chemin_ffmpeg
 from .filet import lancer_gardien, pid_vivant, reparer_runonce, runonce
 from .routage_audio import Sortie, lister_sorties
 
@@ -398,105 +394,6 @@ def reparer_filet(say=print) -> None:
         say(f"Son : remise à l'ouverture de session {fait}.")
 
 
-def sessions_par_sortie(duree_s: float = 3.0) -> list[tuple[str, str, float]]:
-    """[(sortie, programme, crête 0..1 sur duree_s)] : quel programme joue quoi, où."""
-    import comtypes
-    import psutil
-    from pycaw.pycaw import IAudioMeterInformation, IAudioSessionControl2, IAudioSessionManager2
-    from pycaw.utils import AudioUtilities
-    sessions = []
-    for d in AudioUtilities.GetAllDevices(0, 1):  # eRender, actives
-        try:
-            mgr = d._dev.Activate(IAudioSessionManager2._iid_, comtypes.CLSCTX_ALL, None)
-            en = mgr.QueryInterface(IAudioSessionManager2).GetSessionEnumerator()
-            for j in range(en.GetCount()):
-                ctl = en.GetSession(j)
-                pid = ctl.QueryInterface(IAudioSessionControl2).GetProcessId()
-                if not pid:
-                    continue
-                try:
-                    nom = psutil.Process(pid).name()
-                except psutil.Error:
-                    nom = str(pid)
-                sessions.append([d.FriendlyName, nom, ctl.QueryInterface(IAudioMeterInformation), 0.0])
-        except Exception:  # noqa: BLE001
-            continue
-    fin = time.time() + duree_s
-    while time.time() < fin:
-        for s in sessions:
-            try:
-                s[3] = max(s[3], float(s[2].GetPeakValue()))
-            except Exception:  # noqa: BLE001
-                pass
-        time.sleep(0.05)
-    return [(a, b, round(c, 3)) for a, b, _, c in sessions]
-
-
-def _essai(replay: str | None) -> None:
-    from .common import data_dir
-    from .course_entiere import filmer
-    from .enregistreur_son import Enregistreur, read_wav
-    from .fermeture import fermer_iracing, instantane
-    from .launch_replay import open_replay
-    if sim_ouvert():
-        raise SystemExit("Fermer iRacing d'abord.")
-    _, defaut_avant = lister_sorties()
-    dest = data_dir("diagnostics") / "essai-son-virtuel"
-    avant = instantane()
-    from .ecran_capture import choisir_ecran, lister_ecrans
-    from .ecran_capture import preparer as preparer_ecran, restaurer as restaurer_ecran
-    ini_ecran = preparer_ecran("auto", say=print)   # en fond sur l'écran virtuel, en 16/9
-    sortie = preparer(say=print)
-    if sortie is None:
-        if ini_ecran:
-            restaurer_ecran(say=print)
-        raise SystemExit("Pas de sortie virtuelle : rien à essayer.")
-    ir = None
-    fuite = None
-    res = None
-    try:
-        ir = open_replay(replay, say=print, ecran=choisir_ecran(lister_ecrans()) if ini_ecran else None)
-        if ir is None:
-            raise SystemExit("Replay non ouvert.")
-        ir.replay_set_play_speed(1)
-        time.sleep(2)
-        print("Sessions audio (sortie, programme, crête) :", sessions_par_sortie())
-        # En parallèle : ce que joue la sortie par défaut (= les enceintes), pour vérifier
-        # qu'iRacing n'y passe pas.
-        with Enregistreur(None, dest / "enceintes.wav") as enceintes:
-            # Le début de la course suffit : les moteurs tournent sur la grille.
-            res = filmer(ir, dest, max_s=60, son=sortie.id)
-        fuite = enceintes.prise
-    finally:
-        from .fenetres_ui import liberer, remettre_appli
-        from .fermeture import mettre_en_pause
-        mettre_en_pause(ir)
-        lacher(say=print)
-        fermer_iracing(avant, ir, say=print, avant_appli=liberer)
-        remettre_appli(say=print)
-        time.sleep(2)
-        if ini_ecran:
-            restaurer_ecran(say=print)
-        restaurer(say=print)
-    print("Résultat de la capture :", res)
-    ff = chemin_ffmpeg()
-    if not res:
-        raise SystemExit("Aucune vidéo capturée.")
-    video = dest / Path(res["fichier"]).name
-    r = subprocess.run([ff, "-hide_banner", "-i", str(video), "-vn", "-af", "volumedetect", "-f", "null", "-"],
-                       capture_output=True, encoding="utf-8", errors="replace")
-    print("Son de la vidéo :", "; ".join(l.split("] ", 1)[-1] for l in r.stderr.splitlines() if "_volume" in l))
-    if fuite:
-        import numpy as np
-        x, _ = read_wav(fuite.wav)
-        crete = float(np.abs(x).max()) if len(x) else 0.0
-        print(f"Enceintes pendant la capture : crête {20 * np.log10(max(crete, 1e-6)):.1f} dBFS "
-              "(très bas = iRacing ne passait pas par les enceintes ; une musique en cours compterait)")
-        fuite.wav.unlink(missing_ok=True)
-    print("Sortie par défaut inchangée :", lister_sorties()[1] == defaut_avant)
-    print("Note de remise restante :", lire_etat() is not None)
-
-
 def main(argv=None):
     import argparse
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -504,10 +401,7 @@ def main(argv=None):
     g.add_argument("--remettre", action="store_true")
     g.add_argument("--gardien", type=int, help=argparse.SUPPRESS)
     g.add_argument("--attendre", type=int, help=argparse.SUPPRESS)
-    g.add_argument("--essai", nargs="?", const="", default=None, metavar="REPLAY")
     a = p.parse_args(argv)
-    if a.essai is not None:
-        return _essai(a.essai or None)
     if a.gardien or a.attendre:
         return _attendre_et_rendre(a.gardien)
     if a.remettre:

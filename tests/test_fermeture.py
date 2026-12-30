@@ -102,17 +102,18 @@ def test_simulateur_force_tout_de_suite_l_appli_apres_dix_secondes(monkeypatch):
 def test_vraie_fenetre_avec_un_sous_processus_sans_fenetre(tmp_path):
     """Comme l'appli iRacing (Electron) : une fenêtre et des sous-processus sans fenêtre. La demande polie doit
     lui arriver ; avec /T, elle n'arrivait pas (c'est la cause des 30 s d'attente)."""
-    code = ("import subprocess, sys, tkinter\n"
+    code = ("import os, subprocess, sys, tkinter\n"
             "enfant = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], creationflags=0x08000000)\n"
-            "r = tkinter.Tk(); r.after(100, lambda: print('prete', flush=True)); r.after(50000, r.destroy)\n"
+            "r = tkinter.Tk(); r.after(100, lambda: print(os.getpid(), flush=True)); r.after(50000, r.destroy)\n"
             "r.mainloop(); print('fermee', flush=True); enfant.kill()\n")
     p = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     try:
-        assert p.stdout.readline().strip() == "prete"
-        f._run(["taskkill", "/PID", str(p.pid), "/T"])
+        window = p.stdout.readline().strip()     # pas p.pid : dans un environnement virtuel, python.exe n'est qu'un lanceur
+        assert window.isdigit(), window
+        f._run(["taskkill", "/PID", window, "/T"])
         with pytest.raises(subprocess.TimeoutExpired):
             p.wait(3)
-        f._run(["taskkill", "/PID", str(p.pid)])
+        f._run(["taskkill", "/PID", window])
         assert p.wait(10) == 0 and "fermee" in p.stdout.read()
     finally:
         f._run(["taskkill", "/PID", str(p.pid), "/T", "/F"])

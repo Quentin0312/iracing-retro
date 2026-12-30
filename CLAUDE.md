@@ -30,7 +30,7 @@ incomplet, le corriger dans la même PR.
 pip install -r requirements.txt -r requirements-dev.txt
 python -m pytest -n auto --dist loadfile   # tous les tests, un processus par cœur (Windows ; Linux en CI pour la partie portable)
 ruff check iretro tests installer   # lint, bloquant en CI
-python -m tests.essai_capture [COURSE]     # (sur le PC de Quentin) essai réel de la capture : 20 min sans rien toucher, puis un rapport
+python -m tests.essai_capture [COURSE]     # (sur le PC de Quentin) essai réel de la capture : une douzaine de minutes sans rien toucher, puis un rapport
 ```
 
 Appli graphique (dossier `app/`, Node 22) :
@@ -60,7 +60,7 @@ Une PR ne se fusionne qu'avec une CI verte.
 2. **Regarder les PR ouvertes avant de commencer** (`gh api "repos/Quentin0312/iracing-retro/pulls?state=open"`).
    Si l'une touche la même brique (la détection, une page, un format), le dire au coordinateur : attendre sa
    fusion, ou confier le travail à son fil. Jamais de PR bâtie sur la branche d'une autre PR. La chaîne de
-   capture n'a qu'un chantier à la fois : `retro.py`, `scan_replay.py`, `course_entiere.py`,
+   capture n'a qu'un chantier à la fois : `retro.py`, `replay_session.py`, `scan_replay.py`, `course_entiere.py`,
    `ecran_capture.py`, `launch_replay.py`, `lot/`, `fermeture.py`.
 3. **Reprendre ce qui existe déjà, toujours** : chercher (`grep -rn`, maquette, spec, tableau) avant d'écrire ou
    de dessiner. Un utilitaire s'améliore à sa place ; un graphe déjà validé se réutilise tel quel sur une autre
