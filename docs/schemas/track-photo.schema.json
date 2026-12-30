@@ -1,0 +1,121 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://github.com/Quentin0312/iracing-retro/docs/schemas/track-photo.schema.json",
+ "title": "La photo d'un circuit vu d'au-dessus (circuits/<id>/photo.json)",
+ "description": "Écrit par iretro.driven_lap.photo, à partir d'une photo prise dans le replay, circuit vide. Voir docs/format-tour.md.",
+ "type": "object",
+ "required": [
+  "format",
+  "version",
+  "track",
+  "pictures"
+ ],
+ "properties": {
+  "format": {
+   "const": "iretro.track-photo"
+  },
+  "version": {
+   "type": "string",
+   "description": "« majeur.mineur » ; version courante 1.0, toute 1.x se lit"
+  },
+  "computed": {
+   "type": "object",
+   "description": "quand et avec quelle version du code",
+   "properties": {
+    "at": {
+     "type": "string"
+    },
+    "tool": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "track": {
+   "type": "object",
+   "required": [
+    "id",
+    "length_m",
+    "origin"
+   ],
+   "properties": {
+    "id": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "description": "numéro du circuit chez iRacing (TrackID)"
+    },
+    "name": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "config": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "length_m": {
+     "type": "number",
+     "description": "longueur du tour, en avancement"
+    },
+    "origin": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 2,
+     "maxItems": 2,
+     "description": "latitude et longitude qu'iRacing donne comme celles du circuit (TrackLatitude, TrackLongitude) : x_m et y_m se comptent de là"
+    }
+   }
+  },
+  "pictures": {
+   "type": "array",
+   "minItems": 1,
+   "description": "tout le circuit d'abord, puis des morceaux plus fins ; le nord en haut, transparent là où rien n'est filmé",
+   "items": {
+    "type": "object",
+    "required": [
+     "image",
+     "left_m",
+     "top_m",
+     "width_m",
+     "height_m",
+     "m_per_px"
+    ],
+    "properties": {
+     "image": {
+      "type": "string",
+      "pattern": "^photo/[\\w-]+/[\\w-]+\\.webp$",
+      "description": "le fichier, à partir du dossier de celui-ci ; jamais le même chemin d'une photo à l'autre"
+     },
+     "left_m": {
+      "type": "number",
+      "description": "place du bord gauche : mètres vers l'est"
+     },
+     "top_m": {
+      "type": "number",
+      "description": "place du bord haut : mètres vers le nord"
+     },
+     "width_m": {
+      "type": "number",
+      "description": "ce que l'image couvre, en mètres"
+     },
+     "height_m": {
+      "type": "number"
+     },
+     "m_per_px": {
+      "type": "number",
+      "description": "finesse de l'image : mètres par pixel"
+     }
+    }
+   }
+  }
+ }
+}

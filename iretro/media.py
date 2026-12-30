@@ -1,10 +1,11 @@
-"""Les vidéos de iRacingRetro/ que l'appli a le droit de servir, chez soi (`server`) comme à distance
-(`remote_pc.agent`) : une seule règle, pour qu'aucun autre fichier du PC ne puisse sortir."""
+"""Les vidéos de iRacingRetro/ et les photos de circuits que l'appli a le droit de servir, chez soi (`server`) comme à
+distance (`remote_pc.agent`) : une seule règle, pour qu'aucun autre fichier du PC ne puisse sortir."""
 from __future__ import annotations
 
 from pathlib import Path, PureWindowsPath
 
 MEDIA_TYPES = {".mp4": "video/mp4", ".webm": "video/webm", ".mkv": "video/x-matroska", ".mov": "video/quicktime"}
+IMAGE_TYPES = {".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png"}     # seulement sous circuits/
 
 
 def _stays_inside(rel: str) -> bool:
@@ -28,7 +29,8 @@ def inside(base: Path, rel: str) -> Path | None:
 
 
 def media_file(root: Path, rel: str) -> tuple[Path, str] | None:
-    """La vidéo `rel` et son type, None si ce n'en est pas une de `root`."""
+    """La vidéo `rel`, ou la photo d'un circuit, et son type ; None si ce n'en est pas une de `root`."""
     target = inside(root, rel)
-    kind = MEDIA_TYPES.get(target.suffix.lower()) if target else None
+    types = {**MEDIA_TYPES, **IMAGE_TYPES} if PureWindowsPath(rel).parts[:1] == ("circuits",) else MEDIA_TYPES
+    kind = types.get(target.suffix.lower()) if target else None
     return (target, kind) if target and kind else None

@@ -19,10 +19,11 @@ MODULE_EXTRACTION = "iretro.course_data"
 MODULE_ANALYSE = "iretro.perf"
 MODULE_COMPARAISON = "iretro.reference"
 MODULE_TELEMETRIE = "iretro.telemetrie"
+MODULE_TOUR = "iretro.driven_lap"
 MODULE_EVENEMENTS = "iretro.events"
 MODULE_DISTANCE = "iretro.remote.sync"
 MODULE_CONTROLE_SON = "iretro.controle_son"
-CODE_SANS_TELEMETRIE = 2            # code de iretro.telemetrie : aucun .ibt pour la course
+CODE_SANS_TELEMETRIE = 2            # code de iretro.telemetrie et iretro.driven_lap : la course n'a pas de quoi
 
 
 def commande_retro(nom: str, course_entiere: bool, camera: str, score_min: int | None,
@@ -74,7 +75,7 @@ def _refaire(dossier: Path, source: str, a_jour: Callable[[Path], bool], annonce
         return OK
     log(annonce)
     code = process.lancer([sys.executable, "-m", module, str(dossier)], delai_s)
-    if module == MODULE_TELEMETRIE and code == CODE_SANS_TELEMETRIE:
+    if module in (MODULE_TELEMETRIE, MODULE_TOUR) and code == CODE_SANS_TELEMETRIE:
         return IGNOREE
     return OK if code == 0 else ECHEC
 
@@ -123,6 +124,17 @@ def telemetrie(nom: str) -> str:
                     f"Télémétrie de {nom}…", MODULE_TELEMETRIE, 900)
 
 
+def tour_a_jour(dossier: Path) -> bool:
+    from ..driven_lap import is_up_to_date
+    return is_up_to_date(dossier)
+
+
+def dessiner_tour(nom: str) -> str:
+    """Mon meilleur tour sur la carte (driven_lap.json), une fois la télémétrie découpée ; sans objet sans elle."""
+    return _refaire(paths.dossier_course(nom), "pilotage.json", tour_a_jour,
+                    f"Meilleur tour de {nom}…", MODULE_TOUR, 900)
+
+
 def controler_son(dossier: Path) -> None:
     """Course qu'on vient de filmer : le son est-il calé sur l'image ? Dit au journal, sans rien décider."""
     process.lancer([sys.executable, "-m", MODULE_CONTROLE_SON, str(dossier)], 300)
@@ -140,7 +152,7 @@ def evenements(nom: str) -> str:
 
 
 def rattraper_extractions(etat: dict, deja_vues: Collection[str] = ()) -> None:
-    """Courses terminées dont les données ne sont plus à jour (extraction, analyse, comparaison, télémétrie, événements).
+    """Courses terminées dont les données ne sont plus à jour (extraction, analyse, comparaison, télémétrie, tour, événements).
     `deja_vues` : celles que ce lot vient de traiter, déjà à jour (sinon « Pas de télémétrie » deux fois), sauf si un
     autre replay de la même course vient de lui donner un relevé plus long (`iretro.same_race`)."""
     for nom, e in etat["replays"].items():
@@ -156,7 +168,7 @@ def rattraper_extractions(etat: dict, deja_vues: Collection[str] = ()) -> None:
 
 
 def rattraper_une(nom: str, e: dict) -> None:
-    """Les données d'une course terminée remises à jour (extraction, analyse, comparaison, télémétrie, événements)."""
+    """Les données d'une course terminée remises à jour (extraction, analyse, comparaison, télémétrie, tour, événements)."""
     etapes, d = e.get("etapes", {}), paths.dossier_course(nom)
     if etapes.get("retro") == OK and not extraction_a_jour(d):
         etapes["extraction"] = extraire(nom)
@@ -170,6 +182,8 @@ def rattraper_une(nom: str, e: dict) -> None:
     # complété depuis ; c'est rapide, le rattachement ne lit d'abord que les en-têtes
     if not telemetrie_a_jour(d):
         etapes["telemetrie"] = telemetrie(nom)
+    if etapes.get("telemetrie") == OK and not tour_a_jour(d):
+        etapes["tour"] = dessiner_tour(nom)
     # en dernier : ils lisent l'analyse et la télémétrie ; seul un events.json périmé est refait
     if not evenements_a_jour(d):
         etapes["evenements"] = evenements(nom)

@@ -24,7 +24,8 @@ Pour chaque nouveau replay (du plus ancien au plus récent) :
                 par virage (`python -m iretro.telemetrie`) : freinage, vitesse mini,
                 remise des gaz, meilleur passage contre pire. Sautée (« ignoree »)
                 s'il n'y a pas de .ibt pour cette course ; son échec n'empêche pas
-                non plus la course d'être « faite » ;
+                non plus la course d'être « faite ». Juste après, `tour` : mon meilleur
+                tour dessiné sur la carte (`python -m iretro.driven_lap`) ;
   8. evenements les événements de ma course (`python -m iretro.events`, events.json), une
                 fois par course, après l'extraction, l'analyse et la télémétrie qui les
                 précisent. Son échec n'empêche pas la course d'être « faite » : seule cette

@@ -23,32 +23,12 @@ import bisect
 import math
 from operator import itemgetter
 
+from ..formats.telemetrie import TECHNIQUES
 from ..values import rounded
 from .balance import balance, moment
 from .car import quantile
 from .signals import Signals
 
-# types de moments, par famille (`track`) : une famille = une ligne à l'écran
-BRAKE, THROTTLE, BALANCE = "brake", "throttle", "balance"
-
-# chaque type : sa famille et son nom affiché, seule source des noms
-KINDS = {
-    "straight_braking": (BRAKE, "Freinage en ligne"),
-    "trail_braking": (BRAKE, "Trail braking"),
-    "corner_braking": (BRAKE, "Freinage en virage"),
-    "light_braking": (BRAKE, "Petit freinage"),
-    "clean_throttle": (THROTTLE, "Reprise franche"),
-    "hesitant_throttle": (THROTTLE, "Reprise hésitante"),
-    "lift": (THROTTLE, "Lever de pied"),
-    "coasting": (THROTTLE, "Roue libre"),
-    "understeer": (BALANCE, "Sous-virage"),
-    "oversteer": (BALANCE, "Survirage"),
-    "four_wheel_drift": (BALANCE, "Glisse des quatre roues"),
-    "brake_release_rotation": (BALANCE, "Rotation au lâcher de frein"),
-    "spin": (BALANCE, "Tête-à-queue"),
-    "wheel_lock": (BALANCE, "Blocage de roue"),
-    "partial_wheel_lock": (BALANCE, "Début de blocage"),
-}
 IN_ORDER = itemgetter("start_s", "track", "kind")
 
 
@@ -227,7 +207,7 @@ def detect(s: Signals, length_m: float, laps: list[dict], corners: list[dict]) -
         if lap is None or p is None:
             continue
         corner = next((v["id"] for v in corners if v["debut_pct"] <= p < v["fin_pct"]), corners[-1]["id"] if corners else None)
-        out.append({"kind": x["kind"], "track": KINDS[x["kind"]][0], "lap": lap, "corner": corner,
+        out.append({"kind": x["kind"], "track": TECHNIQUES[x["kind"]][0], "lap": lap, "corner": corner,
                     "start_s": rounded(s.t[a]), "end_s": rounded(s.t[b]), "start_m": rounded(p * length_m, 1),
                     "measures": x["measures"]})
     return sorted(out, key=IN_ORDER)

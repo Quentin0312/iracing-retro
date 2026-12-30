@@ -530,15 +530,19 @@ def test_tout_supprimer_vide_les_donnees_et_garde_reglages_et_replays(root):
     assert [q["id"] for q in view["queue"]] == ["rf_1600_oulton_park7", "rf_1600_oulton_park8", "rf_1600_oulton_park9"]
 
 
-def test_tout_supprimer_garde_le_verdict_d_iracing(root):
-    """L'appli ne sait pas retélécharger iracing_laps.json : il reste à sa place, et lui seul."""
+def test_tout_supprimer_garde_ce_qui_ne_se_refait_pas(root):
+    """L'appli ne sait ni retélécharger iracing_laps.json ni refilmer un circuit seule : ils restent à leur place, et eux seuls."""
     filled(root)
     verdict = root / "courses" / "rf_1600_oulton_park7" / "iracing_laps.json"
     verdict.write_text("{}", encoding="utf-8")
     write_json(root / "courses" / "rf_1600_oulton_park8" / "course.json", {})
     write_json(root / "courses" / "index.json", {"courses": []})
+    photo = [root / "circuits" / "403" / name for name in ("photo.json", "photo/20261230-100000/whole.webp")]
+    for path in (*photo, root / "circuits" / "403" / "edges.json", root / "circuits" / "180" / "edges.json"):
+        write_json(path, {})
     assert analyses_actions.reset(root, {"answer": "hamilton"}) == {"reset": True}
     assert [p for p in (root / "courses").rglob("*") if p.is_file()] == [verdict]
+    assert sorted(p for p in (root / "circuits").rglob("*") if p.is_file()) == sorted(photo) and not (root / "circuits" / "180").exists()
     assert not (root / "courses" / "rf_1600_oulton_park8").exists()
     assert analyses_view.course_capacity(root, 100) is None   # ce dossier ne compte pas comme une course
 

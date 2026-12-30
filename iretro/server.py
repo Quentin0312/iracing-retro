@@ -83,14 +83,14 @@ def _replay_files(root: Path) -> list[tuple[str, float]]:
 
 
 class _Cache:
-    """Vues déjà calculées, refaites si un fichier de la course a changé (nouvelle extraction)."""
+    """Vues déjà calculées, refaites si un fichier qu'elles lisent a changé (nouvelle extraction)."""
 
     def __init__(self):
         self._lock = threading.Lock()
         self._items: dict[str, tuple[tuple, bytes]] = {}
 
     def get(self, folder: Path, root: Path) -> bytes:
-        key = tuple(sorted((p.name, p.stat().st_mtime_ns) for p in folder.iterdir() if p.is_file()))
+        key = race_view.state(folder, root)
         with self._lock:
             hit = self._items.get(folder.name)
             if hit and hit[0] == key:

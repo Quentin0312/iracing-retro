@@ -23,12 +23,13 @@ from .events import Settings
 from .events.gaps import NeighbourGaps, Reach, lap_context, standing_gap_s
 from .corner_names import corner_name
 from .actions import MOMENT_LONG_S, PASS_LEAD_S, START_LEAD_S, actions, clip_window
-from .formats import ANALYSE, CIRCUIT, COURSE, DRIVING, EVENTS, POSITIONS, REFERENCE_GAP, TELEMETRY
+from .formats import ANALYSE, CIRCUIT, COURSE, DRIVEN_LAP, DRIVING, EVENTS, POSITIONS, REFERENCE_GAP, SEEN_LAPS, TELEMETRY, TRACK_EDGES, TRACK_PHOTO, circuit_folder
 from .formats.events import shown_events
+from .formats.telemetrie import TECHNIQUES
 from .trace import IN_PIT_STALL, Standing, waiting_in_pits
 from .values import rounded
 
-VERSION = "3.7"
+VERSION = "3.8"
 HIGHLIGHT_JOIN_S = 2.0  # deux moments forts plus proches que cela s'enchaînent sans coupe
 TIMELINE_STEP_S = 1.0   # un échantillon par seconde ; l'appli interpole entre deux
 CLOCK_SLACK_S = 2.0     # la télémétrie et le replay ne s'arrêtent pas au même dixième
@@ -330,6 +331,36 @@ def driving(corner: dict, who: str) -> dict:
     return {**{k: rounded(corner.get(who + k), 1) for k in DRIVING_KEYS}, "braking_known": corner.get(who + "brakings") is not None}
 
 
+EDGE_KEYS = ("step_m", "left", "right", "left_line", "right_line")
+PICTURE_KEYS = ("left_m", "top_m", "width_m", "height_m", "m_per_px")
+
+
+def on_the_map(folder: Path, root: Path) -> dict | None:
+    """Mon meilleur tour vu de près (`driven_lap.json`), les tours lus dans le replay (`seen_laps.json`), les bords du circuit
+    (`edges.json`) et sa photo (`photo.json`), tous dans le même repère. `None` sans télémétrie, ou sans tour propre."""
+    drawn = DRIVEN_LAP.read(folder)
+    if not drawn or not drawn["laps"]:
+        return None
+    track, step_m = drawn["track"], drawn["step_m"]
+
+    def comparable(doc: dict | None) -> bool:
+        """Les mêmes endroits sous les mêmes nombres : iRacing peut déplacer le point du circuit dans une mise à jour."""
+        return doc is not None and doc["track"]["origin"] == track["origin"]
+
+    where = circuit_folder(root, track["id"])
+    edges, photo, seen = TRACK_EDGES.read(where), TRACK_PHOTO.read(where), SEEN_LAPS.read(folder)
+    laps = drawn["laps"] + (seen["laps"] if comparable(seen) and seen["step_m"] == step_m else [])
+    return {"length_m": track["length_m"], "step_m": step_m, "edges": {k: edges[k] for k in EDGE_KEYS} if comparable(edges) else None,
+            "photo": [{"path": (where / one["image"]).relative_to(root).as_posix(), **{k: one[k] for k in PICTURE_KEYS}}
+                      for one in photo["pictures"]] if comparable(photo) else None,
+            "laps": [{**lap, "techniques": named(lap["techniques"])} for lap in laps]}
+
+
+def named(techniques: list[dict]) -> list[dict]:
+    """Les techniques d'un tour, avec le nom qu'elles portent partout."""
+    return [{"name": TECHNIQUES[m["kind"]][1], **{k: m[k] for k in ("kind", "from_m", "to_m")}} for m in techniques if m["kind"] in TECHNIQUES]
+
+
 CONTEXT_KEYS = ("pressing_share", "pressed_share", "pressing", "pressed")
 CLOSE_CAR = {"attack": "ahead", "defense": "behind"}
 PLAYED = {"overtake": "attack", "overtaken": "defense", "gained": "attack", "lost": "defense"}
@@ -491,6 +522,12 @@ def my_incidents(result: dict, folder: Path, finish_s: float | None) -> int | No
     return counted[-1][1]
 
 
+def state(folder: Path, root: Path) -> tuple:
+    """Ce qui change quand la vue est à refaire : un fichier de la course, les bords ou la photo d'un circuit."""
+    read = [*(p for p in folder.iterdir() if p.is_file()), *(p for f in (TRACK_EDGES, TRACK_PHOTO) for p in root.glob(f"circuits/*/{f.filename}"))]
+    return tuple(sorted((p.relative_to(root).as_posix(), p.stat().st_mtime_ns) for p in read))
+
+
 def build(folder: Path, root: Path) -> dict:
     """La vue d'une course, à partir de son dossier `iRacingRetro/courses/<course>/`.
     Lève FileNotFoundError ou FormatError si course.json manque ou n'est pas lisible."""
@@ -548,5 +585,6 @@ def build(folder: Path, root: Path) -> dict:
         "field": field(course, laps),
         "winner": winner(course, positions, ref_lap_s),
         "reference": reference(REFERENCE_GAP.read(folder), circ, DRIVING.read(folder), cut),
+        "driving": on_the_map(folder, root),
         "weather": weather.of_course(course),
     }
