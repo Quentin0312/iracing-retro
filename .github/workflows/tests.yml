@@ -127,9 +127,11 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('app/package-lock.json') }}
 
+      # Sans --with-deps : l'image de GitHub a déjà tout ce qu'il faut à Chromium. Il n'ajoutait que des polices, jamais
+      # utilisées (l'appli embarque les siennes), et un miroir d'Ubuntu trop lent coupait alors le job à sa limite.
       - name: Chromium pour les tests visuels
         if: runner.os == 'Linux'
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
 
       - name: Tests visuels (1280×1024 et 1920×1080)
         if: runner.os == 'Linux'

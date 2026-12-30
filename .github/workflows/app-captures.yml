@@ -58,7 +58,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('app/package-lock.json') }}
 
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install chromium   # sans --with-deps, comme tests.yml : les mêmes polices des deux côtés
 
       - name: Régénérer les captures
         run: npm run test:visual:update
