@@ -30,6 +30,11 @@
   line-height: 1;
 }
 
+.whose {
+  font-family: var(--font-sans);
+  font-size: var(--font-size-base);
+}
+
 .steps {
   display: flex;
   align-items: center;
@@ -75,12 +80,12 @@
   touch-action: pan-y;
 }
 
-/* Sur la trajectoire seulement : un clic s'approche, puis, de tout près, se déplace. */
+/* Sur la trajectoire seulement : un clic s'approche, puis, devant un virage, lance la vidéo. */
 .map[data-click='closer'] {
   cursor: zoom-in;
 }
 
-.map[data-click='move'] {
+.map[data-click='watch'] {
   cursor: pointer;
 }
 
@@ -212,6 +217,11 @@
   pointer-events: none;
 }
 
+.play {
+  fill: var(--color-bg);
+  pointer-events: none;
+}
+
 .dot[data-other='true'] {
   fill: var(--color-text-muted);
 }
@@ -338,12 +348,14 @@
 
 .tipGear {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   width: 20px;
   height: 20px;
   border-radius: 50%;
   background: var(--color-gear);
+  box-shadow: 0 0 0 1px var(--gear-ring, transparent);
   font-family: var(--font-mono);
   font-size: var(--font-size-sm);
   font-weight: 600;
@@ -356,10 +368,10 @@
 
 /* Une pédale, enfoncée de bas en haut. */
 .pedal {
-  width: 7px;
-  height: 22px;
+  width: var(--pedal-width, 7px);
+  height: var(--pedal-height, 22px);
   border-radius: 2px;
-  background: linear-gradient(to top, var(--tone) calc(var(--pressed) * 100%), var(--color-border-strong) 0);
+  background: linear-gradient(to top, var(--tone) calc(var(--pressed) * 100%), color-mix(in srgb, var(--tone) var(--pedal-rest, 0%), var(--color-border-strong)) 0);
 }
 
 .pedal[data-kind='braking'] { --tone: var(--color-brake); }
@@ -373,8 +385,11 @@
 /* Les deux tours déroulés */
 .unrolled {
   display: grid;
-  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
   gap: var(--space-4);
+}
+
+.unrolled[data-named='true'] {
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
 }
 
 .drivers {
@@ -418,6 +433,9 @@
 
 .rows svg {
   display: block;
+}
+
+.rows svg[data-click='true'] {
   cursor: pointer;
 }
 

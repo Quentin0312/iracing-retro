@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { inventedDriving } from '@/catalogue/driving';
 import { trackPoints } from '@/catalogue/data';
-import { cornerNear, cornerSpans, elapsed, gapOver, gearsWithin, headingAt, lapPath, nearestOn, nodesOf, onLap, placeAt, shifts, spanAt, stretches, valueAt, within } from './drivenLap';
+import { clipAround, cornerNear, cornerSpans, elapsed, gapOver, gearsWithin, headingAt, lapPath, nearestOn, nodesOf, onLap, placeAt, shifts, spanAt, stretches, valueAt, whenAt, whereAt, within } from './drivenLap';
 
 /** Un tour carré de 402 m, un point tous les 4 m : 100 m vers l'est, puis le nord, l'ouest et le sud ; le dernier pas n'en fait que 2. */
 const LENGTH = 402;
@@ -157,5 +157,30 @@ describe('ce qu’on montre d’un virage', () => {
     expect(cornerNear(spans, turns, 0.45 * 5000 - 60, 5000)).toBe('V2');
     expect(cornerNear(spans, turns, 40, 5000)).toBe('V3'); // la sortie du dernier, juste après la ligne
     expect(cornerNear(spans, turns, 1100, 5000)).toBe('V1'); // en ligne droite
+  });
+});
+
+describe('un tour et son film', () => {
+  const line = { step: 10, length: 45 };
+  const lap = { t_s: [0, 1, null, 4, 6], time_s: 7, start_s: 100 };
+
+  it('dit quand la voiture passe à un endroit, même entre deux passages connus', () => {
+    expect([0, 5, 10, 20, 30, 45].map((m) => whenAt(lap, line, m))).toEqual([100, 100.5, 101, 102.5, 104, 107]);
+  });
+
+  it('dit où elle est à un instant ; avant et après le tour, sur la ligne', () => {
+    expect([99, 100, 102.5, 106, 106.5, 107, 120].map((t) => whereAt(lap, line, t))).toEqual([0, 0, 20, 40, 42.5, 45, 45]);
+    for (const m of [0, 3, 17, 33, 44]) expect(whereAt(lap, line, whenAt(lap, line, m))).toBeCloseTo(m);
+  });
+
+  it('sans aucun temps connu, avance à allure égale', () => {
+    expect(whereAt({ t_s: null, time_s: 10, start_s: 0 }, line, 5)).toBe(22.5);
+  });
+
+  it('montre le virage cliqué, coupé à la ligne de départ', () => {
+    expect(clipAround([1000, 1400], 1200, 4000)).toEqual([1000, 1400]);
+    expect(clipAround([-150, 300], 100, 4000)).toEqual([0, 300]); // le début du tour
+    expect(clipAround([-150, 300], 3900, 4000)).toEqual([3800, 4000]); // la fin du précédent : assez pour y voir quelque chose
+    expect(clipAround([3700, 4100], 50, 4000)).toEqual([0, 200]);
   });
 });

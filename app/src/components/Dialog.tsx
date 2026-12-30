@@ -9,8 +9,8 @@ export interface DialogProps {
   title: string;
   /** Une précision sous le titre (« mer. 16 déc., 21 h 40 »). */
   subtitle?: string;
-  /** `lg` : une vidéo, presque toute la fenêtre. */
-  size?: 'md' | 'lg';
+  /** `lg` : une vidéo, presque toute la fenêtre ; `xl` : deux vidéos côte à côte. */
+  size?: 'md' | 'lg' | 'xl';
   onClose: () => void;
   children: ReactNode;
 }

@@ -118,6 +118,7 @@ export function inventedDriving(points: readonly (readonly number[])[], corners:
     const places = stops.map((m) => beside(m, line(m)));
     const NAMES: Partial<Record<Phase, readonly [kind: string, name: string]>> = { braking: ['straight_braking', 'Freinage en ligne'], trail_braking: ['trail_braking', 'Trail braking'] };
     return {
+      video: null,
       car_idx: car,
       me,
       data: me ? 'all' : 'any_car',

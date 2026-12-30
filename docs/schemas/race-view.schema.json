@@ -1553,6 +1553,36 @@
                         "to_m"
                       ]
                     }
+                  },
+                  "video": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "chemin relatif à iRacingRetro/"
+                          },
+                          "start_s": {
+                            "type": "number",
+                            "description": "temps de session de la première image"
+                          },
+                          "end_s": {
+                            "type": "number",
+                            "description": "temps de session de la dernière image"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "start_s",
+                          "end_s"
+                        ]
+                      }
+                    ],
+                    "description": "le film de ce tour ; null s'il n'est pas sur le disque, et pour le mien, qui est dans videos.full (3.9)"
                   }
                 },
                 "required": [
@@ -1571,7 +1601,8 @@
                   "steering_deg",
                   "phases",
                   "gears",
-                  "techniques"
+                  "techniques",
+                  "video"
                 ]
               }
             }

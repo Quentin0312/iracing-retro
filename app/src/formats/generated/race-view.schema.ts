@@ -574,6 +574,24 @@ export interface RaceViewDoc {
         to_m: number;
         [k: string]: unknown | undefined;
       }[];
+      /**
+       * le film de ce tour ; null s'il n'est pas sur le disque, et pour le mien, qui est dans videos.full (3.9)
+       */
+      video: null | {
+        /**
+         * chemin relatif à iRacingRetro/
+         */
+        path: string;
+        /**
+         * temps de session de la première image
+         */
+        start_s: number;
+        /**
+         * temps de session de la dernière image
+         */
+        end_s: number;
+        [k: string]: unknown | undefined;
+      };
       [k: string]: unknown | undefined;
     }[];
     [k: string]: unknown | undefined;

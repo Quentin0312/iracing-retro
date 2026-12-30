@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { inventedDriving } from '../../src/catalogue/driving';
 import { expectCapture, layoutProblems, loadFonts } from './layout';
+import { fulfillVideo } from './media';
 
 // La carte « Mon meilleur tour » de la page « Une course ». La course est celle de race.spec.ts ; les deux tours sont inventés
 // autour du tracé d'Oulton Park : la vraie télémétrie n'est pas publique.
@@ -91,7 +92,7 @@ test('un virage de près, puis face à un autre pilote, correspondent à leurs c
   await expectCapture(card(page), 'meilleur-tour-compare-tour.png', test.info());
 });
 
-test('un second clic s’approche encore, et la photo du circuit devient plus fine', async ({ page }) => {
+test('de près, la photo du circuit devient plus fine', async ({ page }) => {
   const read = new Set<string>();
   await page.route('**/media/circuits/180/photo/*.webp', (route) => {
     read.add(path.basename(route.request().url(), '.webp'));
@@ -102,43 +103,80 @@ test('un second clic s’approche encore, et la photo du circuit devient plus fi
   await map(page).getByRole('button', { name: 'Lodge' }).click();
   await expect.poll(() => [...read]).toEqual(['80', '20']);
   await compareWith(page, 'Søren Holm');
-  await map(page).scrollIntoViewIfNeeded();
-  await readBraking(page);
-  await expect(map(page)).toHaveCSS('cursor', 'zoom-in');
-  await page.mouse.down();
-  await page.mouse.up();
-  await expect(steps(page).getByRole('button', { name: 'Tout le virage' })).toBeVisible();
-  await expect.poll(() => [...read]).toEqual(['80', '20', '10']);
-  await expect(steps(page)).toContainText('Lodge');
-  await expect(card(page)).toContainText(/\+0,\d\d\ss/); // l'écart reste celui du virage
   await page.mouse.move(2, 2);
   expect(await layoutProblems(page)).toEqual([]);
   await expectCapture(card(page), 'meilleur-tour-photo.png', test.info());
-  await page.keyboard.press('Escape');
-  await steps(page).getByRole('button', { name: 'Tout le tour' }).click();
-  await expect(steps(page)).toHaveCount(0);
 });
 
-test('de tout près, le nom du virage et l’écart suivent ce qu’on regarde', async ({ page }) => {
-  await openLap(page, [mine, faster]);
-  await compareWith(page, 'Søren Holm');
-  await map(page).getByRole('button', { name: "Hislop's" }).press('Enter');
-  await page.keyboard.press('ArrowLeft'); // au premier bout du virage : la lecture n'en sort pas
-  await expect(tip(page)).toHaveCount(0);
-  await page.keyboard.press('ArrowRight');
-  await expect(tip(page)).toBeVisible();
-  await page.keyboard.press('Enter');
-  await expect(steps(page).getByRole('button', { name: 'Tout le virage' })).toBeVisible();
-  const unrolled = page.getByRole('img', { name: /^Les deux tours déroulés/ });
-  await unrolled.scrollIntoViewIfNeeded();
-  const [box, gap] = [await unrolled.boundingBox(), await card(page).textContent()];
+const LODGE = race.corners.find(({ id }) => id === 'V7')?.apex_pct ?? 0;
+/** Le film d'un tour : le clip de test (24 s), qui commence 15 s avant le point lent de Lodge. */
+const filmed = (lap: typeof mine, start_s: number) => {
+  const slowest = start_s + (lap.t_s?.[Math.round((LODGE * driving.length_m) / driving.step_m)] ?? 0);
+  return { ...lap, start_s, video: { path: 'courses/test/tour.webm', start_s: slowest - 15, end_s: slowest + 9 } };
+};
+const films = (page: Page) => page.getByRole('dialog').locator('video');
+const playing = (page: Page) => films(page).evaluateAll((all) => (all as HTMLVideoElement[]).map(({ currentTime, paused, muted }) => ({ currentTime, paused, muted })));
+
+/** Lodge en vidéo : un clic sur mon freinage. */
+async function watchLodge(page: Page, laps: (typeof mine)[]): Promise<void> {
+  await page.route('**/media/**', (route) => fulfillVideo(route, read('clip.webm')));
+  await openLap(page, laps);
+  await map(page).getByRole('button', { name: 'Lodge' }).click();
+  await map(page).scrollIntoViewIfNeeded();
+  await readBraking(page);
+  await expect(map(page)).toHaveCSS('cursor', 'pointer');
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.getByRole('dialog', { name: 'Lodge' })).toBeVisible();
+}
+
+test('un clic devant un virage lance nos deux vidéos, au même endroit de la piste', async ({ page }) => {
+  await watchLodge(page, [filmed(mine, 100), seen, filmed(faster, 500)]);
+  await expect(films(page)).toHaveCount(2);
+  await expect.poll(async () => (await playing(page)).map(({ paused }) => paused)).toEqual([false, false]);
+  expect((await playing(page)).map(({ muted }) => muted)).toEqual([false, true]); // un seul son, le mien
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Pause' }).click();
+  // Un clic sur le tour déroulé ramène les deux voitures à cet endroit : le point lent est à 15 s de chaque film.
+  const unrolled = dialog.getByRole('img', { name: /^Les deux tours déroulés/ });
+  const box = await unrolled.boundingBox();
   if (!box) throw new Error('tour déroulé introuvable');
-  // Une soixantaine de mètres plus loin à chaque clic, jusqu'au virage suivant.
-  for (let i = 0; i < 20 && (await steps(page).textContent())?.includes("Hislop's"); i++) await page.mouse.click(box.x + box.width * 0.95, box.y + 30);
-  await expect(steps(page)).toContainText('Druids');
-  expect(await card(page).textContent()).not.toBe(gap);
-  await steps(page).getByRole('button', { name: 'Tout le virage' }).click(); // celui où l'on est arrivé, pas celui d'où l'on vient
-  await expect(steps(page)).toContainText('Druids');
+  await page.mouse.click(box.x + box.width * 0.4, box.y + 30);
+  await expect(films(page).first()).toHaveJSProperty('seeking', false);
+  await expect(films(page).last()).toHaveJSProperty('seeking', false);
+  const cursors = await unrolled.locator('[class*="cursor"]').evaluateAll((all) => all.map((line) => Number(line.getAttribute('x1'))));
+  expect(cursors).toHaveLength(2);
+  expect(Math.abs((cursors[0] ?? 0) - (cursors[1] ?? 99))).toBeLessThan(3);
+  await page.mouse.move(2, 2);
+  expect(await layoutProblems(page)).toEqual([]);
+  await expectCapture(page, 'meilleur-tour-videos.png', test.info(), { fullPage: false });
+  // Une seconde de film en arrière : les deux reculent.
+  const before = await playing(page);
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(async () => (await playing(page)).map(({ currentTime }, i) => Math.round(((before[i]?.currentTime ?? 0) - currentTime) * 10) / 10)).toEqual([1, 1]);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+});
+
+test('son tour pas filmé : ses gestes suivent quand même ma vidéo', async ({ page }) => {
+  await watchLodge(page, [filmed(mine, 100), faster]);
+  await expect(films(page)).toHaveCount(1);
+  await expect(page.getByRole('dialog')).toContainText('Tour pas filmé');
+  const his = page.getByRole('dialog').getByRole('figure', { name: 'Søren Holm' });
+  const first = await his.textContent();
+  await expect.poll(() => his.textContent()).not.toBe(first);
+});
+
+test('sans aucun film, un clic devant un virage ne fait rien', async ({ page }) => {
+  await openLap(page, [mine, faster]);
+  await map(page).getByRole('button', { name: 'Lodge' }).click();
+  await map(page).scrollIntoViewIfNeeded();
+  await readBraking(page);
+  await expect(map(page)).toHaveCSS('cursor', 'auto');
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(steps(page)).toContainText('Lodge');
 });
 
 /** Tout le tour, puis chaque virage face à un autre pilote. */

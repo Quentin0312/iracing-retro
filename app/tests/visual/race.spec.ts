@@ -84,10 +84,6 @@ test('une course avec sa vidéo correspond à sa capture de référence', async 
   await expect(page.locator('video')).toHaveJSProperty('seeking', false);
   await expect(page.locator('[data-video-player]')).toContainText('0:14 /'); // l'instant demandé, pas la seconde d'avant
   await expect(page.locator('[data-video-player]')).toContainText('Départ en P3');
-  // La vignette de mon passage, en bas de page, ne se charge qu'à l'approche de l'écran.
-  await page.getByRole('button', { name: /^Voir mon passage/ }).scrollIntoViewIfNeeded();
-  await expect.poll(() => page.getByRole('button', { name: /^Voir mon passage/ }).locator('video').evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(1);
-  await page.evaluate(() => scrollTo(0, 0));
   await expectCapture(page, 'une-course-lecteur.png', test.info());
 });
 
@@ -97,65 +93,6 @@ test('le lecteur réduit aux moments forts correspond à sa capture de référen
   await expect(page.locator('video')).toHaveJSProperty('seeking', false);
   await page.mouse.move(2, 2);
   await expectCapture(page, 'une-course-moments-forts.png', test.info(), { fullPage: false });
-});
-
-test('un virage de la carte montre nos deux pilotages, et la vidéo de mon passage les suit', async ({ page }) => {
-  await openRace(page, { full: 'from-start' });
-  await expect(page.getByRole('heading', { name: 'Nos pilotages à Cascades' })).toBeVisible(); // le plus coûteux d'emblée
-  await page.getByRole('button', { name: /^Shell Oils : \+0,26 s par tour/ }).click();
-  await expect(page.getByRole('heading', { name: 'Nos pilotages à Shell Oils' })).toBeVisible();
-  await expect(page.getByRole('img', { name: /^Moi : freinage 134 m avant/ })).toBeVisible();
-  await expect(page.getByRole('img', { name: /^Mark Dawson3 : freinage 123 m avant/ })).toBeVisible();
-});
-
-/** La course, avec une vidéo qui montre mon passage à Cascades. */
-async function openPassage(page: Page): Promise<void> {
-  await openRace(page, { full: true }); // le clip commence dans mon tour 4
-  await page.route('**/api/races/*', async (route) => {
-    const race = JSON.parse(read('race.json').toString()) as TestRace & { reference: { my_lap: number } };
-    race.reference.my_lap = 4;
-    race.videos.full = [{ path: 'courses/test/course_entiere.webm', video_start_s: 370, video_end_s: null }];
-    return route.fulfill({ contentType: 'application/json', body: JSON.stringify(race) });
-  });
-  await page.reload();
-}
-
-test('dans chaque virage, les mots au-dessus de nos gestes ne se touchent pas', async ({ page }) => {
-  await openRace(page);
-  const corners = page.getByRole('button', { name: /s par tour face à Mark Dawson3$/ });
-  await expect(corners).toHaveCount(7);
-  for (const corner of await corners.all()) {
-    await corner.dispatchEvent('click');
-    // Le mot lui-même, sans la marge de son cadre.
-    const words = await page.getByText(/^(Freinage|Trail|Reprise|Point lent|Sortie)$/).evaluateAll((all) =>
-      all.map((word) => {
-        const text = document.createRange();
-        text.selectNodeContents(word);
-        const { left, right } = text.getBoundingClientRect();
-        return { word: word.textContent, left, right };
-      }),
-    );
-    expect(words.length).toBeGreaterThan(1);
-    words.sort((a, b) => a.left - b.left);
-    words.slice(1).forEach((word, i) => expect(word.left, `${words[i]?.word} puis ${word.word}`).toBeGreaterThan((words[i]?.right ?? Infinity) + 3));
-  }
-});
-
-test('mon passage en vidéo correspond à sa capture de référence', async ({ page }) => {
-  await openPassage(page);
-  await page.getByRole('button', { name: 'Voir mon passage à Cascades' }).click();
-  const dialog = page.getByRole('dialog');
-  const video = dialog.locator('video');
-  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
-  await dialog.getByRole('button', { name: 'Pause' }).click();
-  await dialog.getByRole('slider', { name: 'Avancer dans la vidéo' }).fill('4');
-  await expect(video).toHaveJSProperty('seeking', false);
-  // Ma voiture passe sous les mots sans les couvrir (à l'interligne près).
-  const word = await dialog.getByText('Reprise').boundingBox();
-  const car = await dialog.getByRole('img', { name: /^Moi : freinage/ }).locator('svg path').boundingBox();
-  expect(car?.y).toBeGreaterThan(word ? word.y + word.height - 2 : Infinity);
-  await page.mouse.move(2, 2);
-  await expectCapture(page, 'une-course-passage.png', test.info(), { fullPage: false });
 });
 
 test('en pause, un saut fait aussitôt ne relance pas la vidéo', async ({ page }) => {
@@ -886,14 +823,4 @@ test('une vidéo illisible le dit au lieu de rester noire', async ({ page }) => 
   await expect(page.getByText('Cette vidéo ne se lit pas.')).toBeVisible();
   expect(await layoutProblems(page)).toEqual([]);
   await page.screenshot({ path: test.info().outputPath('illisible.png') });
-});
-
-test('ouvrir mon passage arrête la vidéo de la course', async ({ page }) => {
-  await openPassage(page);
-  const main = page.locator('video').first();
-  await page.getByRole('button', { name: 'Lecture', exact: true }).first().click();
-  await expect(main).toHaveJSProperty('paused', false);
-  await page.getByRole('button', { name: 'Voir mon passage à Cascades' }).click();
-  await expect(page.getByRole('dialog').locator('video')).toHaveJSProperty('paused', false);
-  await expect(main).toHaveJSProperty('paused', true);
 });

@@ -29,7 +29,6 @@ import type { VideoSeek } from '@/lib/player/usePlayback';
 import { trackName } from '@/lib/races';
 import { cornerTone, exclusionReason, SAME_GAP_S, STEADY_BAND_S, steadyLaps, winnerComparison } from '@/lib/raceLaps';
 import { BestLap } from './race/BestLap';
-import { FasterDriver } from './race/FasterDriver';
 import { LapsDialog } from './race/LapsDialog';
 import { RaceFacts } from './race/RaceFacts';
 import { RacePlayer } from './race/RacePlayer';
@@ -276,7 +275,6 @@ function RaceView({
         </Grid>
       </Section>
       <Section title="Face aux autres pilotes de la course">
-        {race.reference?.track_m != null && race.map && <FasterDriver race={race} reference={race.reference} map={race.map} trackM={race.reference.track_m} />}
         <Card
           title="Mon chrono face au vainqueur"
           level={3}

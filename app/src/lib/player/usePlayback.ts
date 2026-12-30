@@ -52,6 +52,8 @@ export interface PlaybackOptions {
   autoPlay?: boolean;
   /** La liste recommence du début quand elle finit. */
   loop?: boolean;
+  /** Une vidéo qui en accompagne une autre : la lancer n'arrête pas la première. */
+  beside?: boolean;
   /** Se tait quand l'appli est réduite ou cachée, et reprend au retour. */
   pauseWhenHidden?: boolean;
   /** Pendant la lecture et après chaque saut, avec le temps de session montré. */
@@ -112,6 +114,7 @@ export function usePlayback({
   seek = null,
   autoPlay,
   loop = false,
+  beside = false,
   pauseWhenHidden = false,
   onTime,
   onPlayingChange,
@@ -400,8 +403,10 @@ export function usePlayback({
         applyJump();
       },
       onPlay: () => {
-        if (playingVideo !== videoRef.current) playingVideo?.pause();
-        playingVideo = videoRef.current;
+        if (!beside) {
+          if (playingVideo !== videoRef.current) playingVideo?.pause();
+          playingVideo = videoRef.current;
+        }
         setPlaying(true);
         onPlayingChange?.(true);
       },

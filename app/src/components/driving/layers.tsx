@@ -3,10 +3,9 @@
 import { memo, useMemo, type KeyboardEvent } from 'react';
 import { mediaUrl } from '@/lib/api';
 import { headingAt, nodesOf, pedalOf, placeAt, shifts, type CornerAt, type DrivenLap, type Path, type TrackEdges, type TrackPicture } from '@/lib/drivenLap';
-import { formatGapNumber, gapToneFrom } from '@/lib/format';
+import { formatGapNumber, gapTone } from '@/lib/format';
 import { placeLabels, type Point } from '@/lib/labelLayout';
 import { picturesOf, placeBubbles, ribbon, smoothLoop, toScreen, trace, type Box, type Size, type View } from '@/lib/mapView';
-import { SAME_GAP_S } from '@/lib/raceLaps';
 import styles from './DrivingMap.module.css';
 
 export interface Layer {
@@ -166,7 +165,7 @@ export const Marks = memo(function Marks({ lap, path, view, size, turns, chosen,
           <text x={x} y={y}>
             {name}
             {gap !== undefined && (
-              <tspan className={styles.nameGap} data-tone={gapToneFrom(gap, SAME_GAP_S)} dx={NAME.gapRoom}>
+              <tspan className={styles.nameGap} data-tone={gapTone(gap)} dx={NAME.gapRoom}>
                 {formatGapNumber(gap, 2)}
               </tspan>
             )}
@@ -241,10 +240,15 @@ export function Highlight({ lap, path, at, view, size }: LapLayer & { at: number
     .flatMap(({ kind, from_m, to_m }) => nodesOf(path, from_m, to_m).map((nodes, i) => <path key={`${kind}-${from_m}-${i}`} className={styles.highlight} strokeWidth={width} d={trace(nodes.map((p) => toScreen(view, size, p)))} />));
 }
 
-/** La voiture, là où on lit. */
-export function Dot({ path, at, view, size, other = false }: Layer & { path: Path; at: number; other?: boolean }) {
+/** La voiture, là où on lit. `play` : un clic y lance la vidéo. */
+export function Dot({ path, at, view, size, other = false, play = false }: Layer & { path: Path; at: number; other?: boolean; play?: boolean }) {
   const place = placeAt(path, at);
   if (!place) return null;
   const { x, y } = toScreen(view, size, place);
-  return <circle className={styles.dot} data-other={other} cx={x} cy={y} r={6} />;
+  return (
+    <>
+      <circle className={styles.dot} data-other={other} cx={x} cy={y} r={play ? 11 : 6} />
+      {play && <path className={styles.play} d={`M${x - 3} ${y - 5}l8.5 5l-8.5 5z`} />}
+    </>
+  );
 }
