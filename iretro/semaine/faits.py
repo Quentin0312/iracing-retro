@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from ..values import rounded
-from .donnees import CourseSemaine
+from .donnees import CourseSemaine, one_per_race
 from .valeurs import ma_voiture
 from .videos import video_tour
 
@@ -19,8 +19,8 @@ def _chrono(s: float | None) -> str:
     return f"{int(m)}:{sec:06.3f}".replace(".", ",") if m else f"{_fr(sec, 3)} s"
 
 
-def _volume(courses: list[CourseSemaine], longueur_m: float | None) -> dict:
-    """Courses, tours, kilomètres et temps en piste."""
+def _volume(courses: list[CourseSemaine], nb: int, longueur_m: float | None) -> dict:
+    """Courses (`nb`), tours, kilomètres et temps en piste."""
     tours = 0
     temps = 0.0
     for c in courses:
@@ -30,9 +30,9 @@ def _volume(courses: list[CourseSemaine], longueur_m: float | None) -> dict:
         temps += sum(t["temps_s"] for t in trs)
     km = tours * longueur_m / 1000 if longueur_m else None
     texte = f"{tours} tours" + (f", {round(km)} km" if km else "") + \
-            f" en {len(courses)} course{'s' if len(courses) > 1 else ''}"
+            f" en {nb} course{'s' if nb > 1 else ''}"
     return {"id": "volume", "titre": "La semaine en chiffres", "texte": texte,
-            "valeurs": {"courses": len(courses), "tours": tours, "km": rounded(km, 1), "temps_en_piste_s": rounded(temps, 1)}}
+            "valeurs": {"courses": nb, "tours": tours, "km": rounded(km, 1), "temps_en_piste_s": rounded(temps, 1)}}
 
 
 def _meilleur_tour(courses: list[CourseSemaine]) -> dict | None:
@@ -192,9 +192,10 @@ def faits(courses: list[CourseSemaine], carte: list[dict], comparaison: dict, ev
           ench: dict | None = None, prog: dict | None = None) -> list[dict]:
     """Les faits marquants de la semaine : une phrase, les valeurs dont elle est tirée, et de quoi la revoir."""
     noms = {v["id"]: v["nom"] or v["id"] for v in carte}
+    races = one_per_race(courses)
     trouves = [
-        _volume(courses, longueur_m), _meilleur_tour(courses), _progression(courses, evo), _course_la_plus_propre(courses),
+        _volume(courses, len(races), longueur_m), _meilleur_tour(courses), _progression(races, evo), _course_la_plus_propre(races),
         _pire_virage(carte), _meilleur_virage(carte, comparaison), _meilleur_enchainement(ench, noms),
-        _virage_en_progres(prog, noms), _en_piste(courses, depassements), _action_marquante(action),
+        _virage_en_progres(prog, noms), _en_piste(races, depassements), _action_marquante(action),
     ]
     return [fait for fait in trouves if fait]

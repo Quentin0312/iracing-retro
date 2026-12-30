@@ -12,12 +12,14 @@ from .journal import log
 
 OK, ECHEC, IGNOREE, ABSENT = batch_state.OK, batch_state.FAILED, batch_state.SKIPPED, batch_state.MISSING
 CODE_COURSE_RATEE = 3               # code de retro : moments forts faits, course entière ratée
-CODE_SPECTATEUR = 5                 # code de retro : replay enregistré en spectateur, pas ma course
+CODE_SPECTATEUR = 5                 # code de retro : replay enregistré en spectateur, ma voiture n'y roule pas
 CODE_SANS_COURSE = 6                # code de retro : replay d'une séance sans course (essais libres…)
+CODE_DEJA_FILMEE = 8                # code de retro : course déjà filmée, depuis un autre fichier de replay
 # Replay écarté sans être retenté : code de retro -> statut, raison au journal
 ECARTES = {
-    CODE_SPECTATEUR: (batch_state.SPECTATED, "Replay enregistré en spectateur : pas une course à moi, il n'est pas analysé."),
+    CODE_SPECTATEUR: (batch_state.SPECTATED, "Replay enregistré en spectateur : ma voiture n'y roule pas, il n'est pas analysé."),
     CODE_SANS_COURSE: (batch_state.NO_RACE, "Séance sans course (essais libres, qualification…) : ce replay n'est pas analysé."),
+    CODE_DEJA_FILMEE: (batch_state.DUPLICATE, "Course déjà filmée depuis un autre replay : elle n'est ni refilmée ni comptée deux fois."),
 }
 
 

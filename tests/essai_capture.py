@@ -1,4 +1,4 @@
-"""L'essai réel de la capture, en une commande : une vingtaine de minutes sur le PC, sans y toucher.
+"""L'essai réel de la capture, en une commande : une douzaine de minutes sur le PC, sans y toucher.
 
     python -m tests.essai_capture [COURSE]          rend la main tout de suite, l'essai continue sans fenêtre
     python -m tests.essai_capture [COURSE] --ici    dans cette console
@@ -9,6 +9,7 @@ replay ; sans elle, la plus courte.
 1. Le choix écran ou casque de l'application passe sur l'écran puis revient, même quand le programme est tué entre les deux.
 2. Trois minutes filmées comme la nuit, application fermée et écrans éteints : l'image, le son, les voitures relevées.
 3. Un filmage tué net.
+4. La même course sous un autre nom : reconnue, pas refilmée.
 
 Après chaque filmage, les réglages d'iRacing et de Windows doivent être ceux du début. Le rapport, qui finit par « FINI », et les
 journaux restent dans `iRacingRetro/diagnostics/essai-capture/` ; le reste est effacé.
@@ -33,11 +34,12 @@ from iretro.iracing import display_mode, running, videos
 from iretro.iracing.app_ui import MIN_NODES, App, windows_of
 from iretro.iracing.mode_selector import MONITOR, Selector, wait
 from iretro.lot import process
+from iretro.retro import CODE_DEJA_FILMEE
 from iretro.version import code_version
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = DATA_DIR / "diagnostics" / "essai-capture"
-FILMED = "essai-capture"     # le dossier de course que l'essai crée, puis efface
+FILMED, TWIN = "essai-capture", "essai-doublon"      # les dossiers de course que l'essai crée, puis efface
 HEADSET = "openxr"           # l'application est mise dessus si elle était sur l'écran : l'essai ne prouverait rien
 MINUTES = 3
 CHAIN_S = 20 * 60.0          # un filmage qui dure plus est figé
@@ -244,8 +246,10 @@ class Trial:
                 self.check((False, "choix de l'application pas reconnu : aucun filmage ne serait accepté, essai arrêté là"))
             elif self.filmed("filmage-de-nuit") or self.filmed("filmage", at_night=False):
                 self.killed()
+                self.same_race()
         finally:
-            shutil.rmtree(DATA_DIR / "courses" / FILMED, ignore_errors=True)
+            for name in (FILMED, TWIN):
+                shutil.rmtree(DATA_DIR / "courses" / name, ignore_errors=True)
             for tree in (DATA_DIR / "diagnostics").glob("arbre-*.json"):       # ce que l'application montrait, si elle a surpris
                 if tree.stat().st_mtime >= self.begun:
                     shutil.copy2(tree, OUT)
@@ -312,6 +316,16 @@ class Trial:
             videos.discard_interrupted_capture(IRACING_VIDEOS, already, [], say=self.say, reason="Filmage tué")
         self.settled()
 
+    def same_race(self) -> None:
+        """La vraie course n'en change pas : ce replay est le sien, il n'en montre rien de plus."""
+        def files() -> dict[str, tuple[int, int]]:
+            return {p.name: (p.stat().st_size, p.stat().st_mtime_ns) for p in self.race.iterdir() if p.is_file()}
+        known = files()
+        code = Chain(self.replay, "doublon", "--course", TWIN, "--reprendre", "--course-max-min", "1").code()
+        self.check((code == CODE_DEJA_FILMEE, f"même course sous un autre nom, pas refilmée : code {code}"),
+                   (files() == known, f"{self.race.name} inchangée"))
+        self.settled()
+
     def left_as_it_was(self, chosen: str | None) -> None:
         """Les fichiers de réglage d'iRacing remis si un filmage ne l'a pas fait ; l'application sur son choix, ouverte ou fermée
         comme au début."""
@@ -368,7 +382,7 @@ def main() -> None:
     if not a.ici:
         if demarrer_detache([sys.executable, "-m", "tests.essai_capture", race.name, "--ici"], cwd=ROOT, console=True) is None:
             raise SystemExit("L'essai n'a pas pu démarrer.")
-        print(f"Essai lancé pour une vingtaine de minutes. Rapport, fini quand sa dernière ligne dit « FINI » : {OUT / 'rapport.txt'}")
+        print(f"Essai lancé pour une douzaine de minutes. Rapport, fini quand sa dernière ligne dit « FINI » : {OUT / 'rapport.txt'}")
         return
     raise SystemExit(1 if attempt(race, replay) else 0)
 

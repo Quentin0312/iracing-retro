@@ -8,7 +8,7 @@ import copy
 
 import pytest
 
-from iretro import course_data, events, race_view, simulate, trace as tr
+from iretro import course_data, events, race_view, simulate, trace as tr, weather
 
 from .test_course_data import depart_lance, enrich
 
@@ -64,6 +64,33 @@ def test_replay_qui_commence_apres_le_depart(tmp_path, whole, begins_s, first):
     assert (result["tours"], result["tours_course"]) == (LAPS, LAPS)
     counted = [(e["kind"], e["peak_s"]) for e in found["events"] if e["counted"]]
     assert counted == [(e["kind"], e["peak_s"]) for e in whole[2]["events"] if e["counted"]] != []
+
+
+def test_course_rejointe_apres_une_coupure_racontee_en_entier(tmp_path, whole):
+    """Deux replays, chacun sa partie : la course entière retrouve sa grille, ses tours et ses résultats. Ici ils se
+    chevauchent, pour que rien ne manque."""
+    header, rows = enrich(*simulate.generate(scenario()))
+    first, _, _ = extract(tmp_path / "avant", header, [r for r in rows if r["SessionTime"] <= 400])
+    last, _, _ = extract(tmp_path / "apres", header, [r for r in rows if r["SessionTime"] >= 230])
+    first["conditions"]["wet_track_pct"] = 40.0                       # il ne pleut plus quand je reviens
+    joined = course_data.join_parts([first, last])
+    assert weather.is_wet(joined) and not weather.is_wet(last)
+    assert first["resultat"]["tours"] < LAPS and last["resultat"]["grille"] is None
+    assert joined["resultat"] == whole[0]["resultat"]
+    assert {n: laps.keys() for n, laps in laps_of(joined).items()} == {n: laps.keys() for n, laps in laps_of(whole[0]).items()}
+    assert [car["resume"] for car in joined["voitures"]] == [car["resume"] for car in whole[0]["voitures"]]
+
+
+def test_abandon_avant_que_je_rejoigne_la_course(tmp_path):
+    """Absente du second replay, cette voiture garde ses tours, mais pas sa place du moment de ma coupure."""
+    sc = scenario()
+    sc.cars[0].absent.append((300, 2000))
+    header, rows = enrich(*simulate.generate(sc))
+    first, _, _ = extract(tmp_path / "avant", header, [r for r in rows if r["SessionTime"] <= 290])
+    last, _, _ = extract(tmp_path / "apres", header, [r for r in rows if r["SessionTime"] >= 310])
+    leader = course_data.join_parts([first, last])["voitures"][0]
+    assert first["voitures"][0]["arrivee"] == 1 and 0 not in laps_of(last)
+    assert (leader["arrivee"], [lap["n"] for lap in leader["tours"]]) == (None, [1, 2])
 
 
 def test_replay_arrete_avant_le_depart(tmp_path):
