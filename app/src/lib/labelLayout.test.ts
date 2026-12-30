@@ -89,4 +89,18 @@ describe('trait d’un libellé', () => {
     expect(label?.x).toBeGreaterThan(230);
     expect(label?.cutsTrack).toBe(false);
   });
+
+  it('ne passe pas sur le nom du virage d’à côté, quand il y a une autre place', () => {
+    const input: LabelLayoutInput = {
+      track: [{ x: 60, y: 60 }, { x: 170, y: 60 }, { x: 170, y: 110 }, { x: 60, y: 110 }],
+      trackHalfWidth: 5,
+      obstacles: [],
+      labels: [
+        { id: 'large', anchor: { x: 137, y: 110 }, width: 120, height: 18 },
+        { id: 'étroit', anchor: { x: 126, y: 110 }, width: 80, height: 18 },
+      ],
+      bounds: { minX: 0, minY: 0, maxX: 230, maxY: 170 },
+    };
+    expect(collisions(input, placeLabels(input))).toEqual([]);
+  });
 });

@@ -22,8 +22,8 @@ from pathlib import Path
 
 from ..common import DATA_DIR
 from ..formats import DRIVING, FULL_RACE, TELEMETRY
+from ..formats.telemetrie import BALANCE, BRAKE, TECHNIQUES, THROTTLE
 from ..ffmpeg import trouver_outils
-from .techniques import BALANCE, BRAKE, KINDS, THROTTLE
 
 L, H = 1920, 1080
 FENETRE_S = 4.0                         # passé visible dans le bandeau
@@ -194,7 +194,7 @@ class Dessin:
             libre = self.debut                      # le nom de la ligne s'affiche quand il n'y a pas de moment
             for k, m in enumerate(moments):
                 a, b = m["start_s"], m["end_s"]
-                couleur, titre = COULEURS[m["kind"]], KINDS[m["kind"]][1]
+                couleur, titre = COULEURS[m["kind"]], TECHNIQUES[m["kind"]][1]
                 suivant = moments[k + 1]["start_s"] if k + 1 < len(moments) else math.inf
                 self.defile(a, b, y + 3, _rect((b - a) * VITESSE, H_LIGNE - 6), f"\\1c{_c(couleur)}\\p1")
                 connu = _reconnu(m)

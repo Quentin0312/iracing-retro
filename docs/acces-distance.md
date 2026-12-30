@@ -93,7 +93,7 @@ Adresses de la page, derrière la connexion :
 | `POST /api/session` `{"password"}` | Connecte cet appareil ; 401 mauvais mot de passe, 429 trop d'essais |
 | `GET /api/races`, `/api/races/<id>`, `/api/weeks`, `/api/weeks/<clé>`, `/api/moments` | Comme le serveur local. `vignette` d'une course : une image `posters/…` ; `image` d'un moment : la sienne, ou `null` |
 | `POST /api/moments/favorite` | Comme le serveur local ; montrée tout de suite, reprise par le PC à son prochain envoi |
-| `GET /media/posters/…` | L'image |
+| `GET /media/posters/…`, `GET /media/circuits/…` | L'image (d'une course, d'un moment ; la photo d'un circuit) |
 | `GET /media/…` | Une vidéo : lue sur le PC, 503 s'il ne répond pas |
 | `/api/pc`, `/api/pc/wake`, `/api/pc/watching` | Allumage du PC : `docs/allumage-a-distance.md` |
 

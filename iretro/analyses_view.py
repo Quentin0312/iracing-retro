@@ -169,7 +169,7 @@ def failure_reason(entry: dict) -> str:
     steps = entry.get("etapes", {})
     for step, reason in (("archive", "copy"), ("retro", "filming"), ("course", "filming"), ("compression", "compression"),
                          ("extraction", "data"), ("analyse", "data"), ("comparaison", "data"),
-                         ("telemetrie", "data"), ("evenements", "data")):
+                         ("telemetrie", "data"), ("tour", "data"), ("evenements", "data")):
         if steps.get(step) == batch_state.FAILED:
             return reason
     return "unknown"

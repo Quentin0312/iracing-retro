@@ -23,32 +23,12 @@ import bisect
 import math
 from operator import itemgetter
 
+from ..formats.telemetrie import TECHNIQUES
 from ..values import rounded
 from .balance import balance, moment
 from .car import quantile
 from .signals import Signals
 
-# types de moments, par famille (`track`) : une famille = une ligne à l'écran
-BRAKE, THROTTLE, BALANCE = "brake", "throttle", "balance"
-
-# chaque type : sa famille et son nom affiché, seule source des noms
-KINDS = {
-    "straight_braking": (BRAKE, "Freinage en ligne"),
-    "trail_braking": (BRAKE, "Trail braking"),
-    "corner_braking": (BRAKE, "Freinage en virage"),
-    "light_braking": (BRAKE, "Petit freinage"),
-    "clean_throttle": (THROTTLE, "Reprise franche"),
-    "hesitant_throttle": (THROTTLE, "Reprise hésitante"),
-    "lift": (THROTTLE, "Lever de pied"),
-    "coasting": (THROTTLE, "Roue libre"),
-    "understeer": (BALANCE, "Sous-virage"),
-    "oversteer": (BALANCE, "Survirage"),
-    "four_wheel_drift": (BALANCE, "Glisse des quatre roues"),
-    "brake_release_rotation": (BALANCE, "Rotation au lâcher de frein"),
-    "spin": (BALANCE, "Tête-à-queue"),
-    "wheel_lock": (BALANCE, "Blocage de roue"),
-    "partial_wheel_lock": (BALANCE, "Début de blocage"),
-}
 IN_ORDER = itemgetter("start_s", "track", "kind")
 
 
@@ -59,14 +39,16 @@ def _released(s: Signals, a: int, b: int) -> bool:
     baissant nettement.
     Gardé à fond puis lâché d'un coup, c'est un freinage en virage, pas du trail braking."""
     part = s.brake[a:b + 1]
-    return s.t[b] - s.t[a] >= s.cfg.trail_min_s and sum(part) / len(part) <= s.cfg.trail_release * s.brake[a]
+    return s.t[b] - s.t[a] >= s.cfg.trail_min_s and sum(part) / len(part) <= s.cfg.trail_release * max(part)
 
 
 def _turn_around(s: Signals, k: int) -> tuple[int, int, int]:
-    """(début, instant le plus chargé, fin) du virage en cours en k : même côté, sans se décharger."""
-    sign, share = math.copysign(1.0, s.lat[k]), s.cfg.turn_in_share
+    """(début, instant le plus chargé, fin) du virage en cours en k : même côté, sans se décharger. Un vibreur secoue
+    la voiture plus fort que ce que le pneu tient : au-delà de mon maximum, la secousse ne recule pas le début du virage."""
+    sign = math.copysign(1.0, s.lat[k])
 
-    def bounds(level):
+    def bounds(charged):
+        level = s.cfg.turn_in_share * min(abs(s.lat[charged]), s.max_lat)
         i = j = k
         while i > 0 and s.lat[i - 1] * sign >= level:
             i -= 1
@@ -74,9 +56,9 @@ def _turn_around(s: Signals, k: int) -> tuple[int, int, int]:
             j += 1
         return i, j
 
-    i, j = bounds(share * abs(s.lat[k]))
+    i, j = bounds(k)
     peak = max(range(i, j + 1), key=lambda x: s.lat[x] * sign)
-    i, j = bounds(share * abs(s.lat[peak]))
+    i, j = bounds(peak)
     return i, peak, j
 
 
@@ -227,7 +209,7 @@ def detect(s: Signals, length_m: float, laps: list[dict], corners: list[dict]) -
         if lap is None or p is None:
             continue
         corner = next((v["id"] for v in corners if v["debut_pct"] <= p < v["fin_pct"]), corners[-1]["id"] if corners else None)
-        out.append({"kind": x["kind"], "track": KINDS[x["kind"]][0], "lap": lap, "corner": corner,
+        out.append({"kind": x["kind"], "track": TECHNIQUES[x["kind"]][0], "lap": lap, "corner": corner,
                     "start_s": rounded(s.t[a]), "end_s": rounded(s.t[b]), "start_m": rounded(p * length_m, 1),
                     "measures": x["measures"]})
     return sorted(out, key=IN_ORDER)

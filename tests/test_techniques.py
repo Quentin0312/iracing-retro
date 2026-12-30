@@ -8,6 +8,7 @@ import pytest
 
 from iretro import telemetrie
 from iretro.formats import DRIVING, TELEMETRY
+from iretro.formats.telemetrie import TECHNIQUES
 from iretro.telemetrie import extraction, pilotage, synthetique, techniques
 from iretro.telemetrie.car import WHEELBASE_M
 from iretro.telemetrie.signals import Signals
@@ -140,6 +141,23 @@ def test_trail_braking_dans_un_premier_virage_suivi_d_un_virage_oppose():
 def test_frein_relache_quand_la_voiture_se_redresse():
     ch = _voies(lat_accel_g=[(5.8, 0), (6.4, 1.8), (7.1, 1.8), (7.5, 0), (8.0, -1.8), (9.5, -1.8), (11, 0)])
     assert _types(_detecter(ch), track="brake") == ["straight_braking", "trail_braking"]
+
+
+def test_frein_qui_finit_de_monter_en_tournant_puis_se_relache():
+    """Le relâchement se juge depuis la pression la plus forte, pas depuis l'instant où elle finit de monter."""
+    ch = _voies(brake=[(7.4, 0), (7.6, .25), (7.9, .28), (8.15, .26), (8.8, 0)])
+    assert _types(_detecter(ch), track="brake") == ["trail_braking"]
+
+
+def test_vibreur_dans_le_virage():
+    """Red Bull Ring, dernier virage : la secousse d'un vibreur, plus forte que ce que le pneu tient, ne fait
+    pas commencer le virage plus tard."""
+    virage = [(6.3, 0), (7.0, 1.5), (7.9, 1.5), (9.5, 1.5), (11, 0)]
+    vibreur = [*virage[:3], (7.95, 4.5), (8.0, 1.5), *virage[3:]]
+    frein = [(5.0, 0), (5.3, .9), (6.3, .8), (6.85, 0)]
+    sans, avec = (_tour(_detecter(_voies(brake=frein, lat_accel_g=x)), track="brake") for x in (virage, vibreur))
+    assert [m["kind"] for m in sans] == [m["kind"] for m in avec] == ["straight_braking", "trail_braking"]
+    assert avec[1]["start_s"] == pytest.approx(sans[1]["start_s"], abs=0.05)
 
 
 def test_mesures_a_l_entree_du_virage():
@@ -308,7 +326,7 @@ def test_ecrites_dans_pilotage_et_conformes_au_schema(course):
     assert doc["techniques"] and {m["track"] for m in doc["techniques"]} >= {"brake", "throttle"}
     assert DRIVING.load(r["dossier"])["techniques"] == doc["techniques"]
     schema = json.loads(DRIVING.schema.read_text(encoding="utf-8"))
-    assert schema["properties"]["techniques"]["items"]["properties"]["kind"]["enum"] == list(techniques.KINDS)
+    assert schema["properties"]["techniques"]["items"]["properties"]["kind"]["enum"] == list(TECHNIQUES)
     strict = json.loads(json.dumps(schema["properties"]["techniques"]))
     strict["items"]["additionalProperties"] = strict["items"]["properties"]["measures"]["additionalProperties"] = False
     dessinees = _detecter(_voies(slip=[(8, 0), (8.2, 5), (9, 5), (9.2, 0)], lf=[(6, 1), (6.05, .6), (6.3, .6), (6.35, 1)]))

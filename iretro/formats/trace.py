@@ -41,6 +41,16 @@ def _open(path: Path):
     return gzip.open(path, "rt", encoding="utf-8") if str(path).endswith(".gz") else open(path, encoding="utf-8")
 
 
+def read_session(path: str | Path) -> dict:
+    """Les infos de session de l'en-tête d'une trace, sans lire la suite ; vide si elles manquent."""
+    try:
+        with _open(Path(path)) as f:
+            header = json.loads(f.readline())
+    except (OSError, EOFError, ValueError, zlib.error):
+        return {}
+    return compat.as_dict(header.get("session")) if isinstance(header, dict) else {}
+
+
 def read_raw(path: str | Path) -> tuple[dict, list[dict], list[tuple[float, int | None]]]:
     """Lit une trace sans la transformer : en-tête, échantillons, marqueurs.
 

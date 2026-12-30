@@ -1,0 +1,335 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://github.com/Quentin0312/iracing-retro/docs/schemas/driven-lap.schema.json",
+ "title": "Des tours vus de près : trajectoire, pédales, rapports, techniques (driven_lap.json, seen_laps.json)",
+ "description": "driven_lap.json est écrit par iretro.driven_lap (mon meilleur tour), seen_laps.json par la brique qui lit le replay. Voir docs/format-tour.md.",
+ "type": "object",
+ "required": [
+  "format",
+  "version",
+  "race",
+  "track",
+  "step_m",
+  "laps"
+ ],
+ "properties": {
+  "format": {
+   "const": "iretro.driven-lap"
+  },
+  "version": {
+   "type": "string",
+   "description": "« majeur.mineur » ; version courante 1.0, toute 1.x se lit"
+  },
+  "race": {
+   "type": "string",
+   "description": "identifiant de la course"
+  },
+  "computed": {
+   "type": "object",
+   "properties": {
+    "at": {
+     "type": "string"
+    },
+    "tool": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "track": {
+   "$ref": "#/$defs/track"
+  },
+  "step_m": {
+   "type": "number",
+   "description": "avancement entre deux valeurs d'une colonne ; la première est sur la ligne"
+  },
+  "laps": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/lap"
+   },
+   "description": "vide si je n'ai pas de tour propre"
+  }
+ },
+ "$defs": {
+  "track": {
+   "type": "object",
+   "required": [
+    "id",
+    "length_m",
+    "origin"
+   ],
+   "properties": {
+    "id": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "description": "numéro du circuit chez iRacing (TrackID)"
+    },
+    "name": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "config": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "length_m": {
+     "type": "number",
+     "description": "longueur du tour, en avancement"
+    },
+    "origin": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 2,
+     "maxItems": 2,
+     "description": "latitude et longitude qu'iRacing donne comme celles du circuit (TrackLatitude, TrackLongitude) : x_m et y_m se comptent de là"
+    }
+   }
+  },
+  "lap": {
+   "type": "object",
+   "properties": {
+    "car_idx": {
+     "type": "integer",
+     "description": "numéro de la voiture dans la session"
+    },
+    "me": {
+     "type": "boolean",
+     "description": "ma voiture"
+    },
+    "data": {
+     "enum": [
+      "all",
+      "any_car"
+     ],
+     "description": "all : avec tout ce qui existe pour ma voiture ; any_car : seulement ce qu'un replay donne de n'importe quelle voiture"
+    },
+    "lap": {
+     "type": "integer",
+     "description": "numéro du tour, comme dans course.json"
+    },
+    "start_s": {
+     "type": "number",
+     "description": "début du tour, en secondes de session"
+    },
+    "time_s": {
+     "type": "number",
+     "description": "temps au tour"
+    },
+    "t_s": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "description": "temps depuis le début du tour"
+    },
+    "x_m": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "description": "vers l'est"
+    },
+    "y_m": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "description": "vers le nord"
+    },
+    "speed_kmh": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "description": "vitesse"
+    },
+    "throttle": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "description": "accélérateur, de 0 à 1 ; null s'il n'est pas connu"
+    },
+    "brake": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "description": "frein, de 0 à 1"
+    },
+    "steering_deg": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "items": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "description": "volant, positif à gauche"
+    },
+    "phases": {
+     "type": "array",
+     "description": "ce que fait le pilote de ses pédales, sans trou sur tout le tour",
+     "items": {
+      "type": "object",
+      "properties": {
+       "kind": {
+        "enum": [
+         "throttle",
+         "off_throttle",
+         "braking",
+         "trail_braking",
+         null
+        ],
+        "description": "throttle : il appuie ou tient ; off_throttle : il relâche l'accélérateur, même en partie ; braking : il freine ; trail_braking : il relâche le frein en tournant ; null : pas connu"
+       },
+       "from_m": {
+        "type": "number"
+       },
+       "to_m": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "kind",
+       "from_m",
+       "to_m"
+      ]
+     }
+    },
+    "gears": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "gear": {
+        "type": "integer"
+       },
+       "from_m": {
+        "type": "number"
+       },
+       "to_m": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "gear",
+       "from_m",
+       "to_m"
+      ]
+     }
+    },
+    "techniques": {
+     "type": "array",
+     "description": "techniques du pilote pendant ce tour, dans l'ordre où elles commencent ; plusieurs peuvent se recouvrir",
+     "items": {
+      "type": "object",
+      "required": [
+       "kind",
+       "corner",
+       "from_m",
+       "to_m",
+       "duration_s",
+       "measures"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "description": "type d'une technique de pilotage.json (docs/format-telemetrie.md)"
+       },
+       "corner": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "identifiant du virage où elle commence ; null sans découpage"
+       },
+       "from_m": {
+        "type": "number"
+       },
+       "to_m": {
+        "type": "number"
+       },
+       "duration_s": {
+        "type": "number"
+       },
+       "measures": {
+        "type": "object",
+        "description": "les mesures de la technique, celles de pilotage.json"
+       }
+      }
+     }
+    }
+   },
+   "required": [
+    "car_idx",
+    "me",
+    "data",
+    "lap",
+    "start_s",
+    "time_s",
+    "t_s",
+    "x_m",
+    "y_m",
+    "speed_kmh",
+    "throttle",
+    "brake",
+    "steering_deg",
+    "phases",
+    "gears",
+    "techniques"
+   ],
+   "description": "un tour, dont chaque colonne a une valeur tous les step_m mètres d'avancement depuis la ligne"
+  }
+ }
+}

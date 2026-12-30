@@ -1,0 +1,433 @@
+.root {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* sans quoi le dessin garde la carte à sa largeur, même quand la fenêtre rétrécit */
+  gap: var(--space-3);
+}
+
+/* La place du virage choisi est réservée : la carte ne bouge pas quand on s'en approche. */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  min-height: 32px;
+}
+
+.shown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+}
+
+/* Le chiffre de ce qu'on voit : mon temps au tour, ou mon écart avec l'autre. Sous « Mon meilleur tour », pas sous le nom de l'autre : c'est le mien. */
+.figure {
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-value);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.steps {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: -7px; /* le dessin de la loupe, pas son bouton, s'aligne sur le titre */
+}
+
+.steps strong {
+  min-width: 108px;
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  text-align: center;
+}
+
+.steps button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.steps button:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.box {
+  position: relative;
+}
+
+.map {
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  outline-offset: 2px;
+  touch-action: pan-y;
+}
+
+/* Sur la trajectoire seulement : un clic s'approche, puis, de tout près, se déplace. */
+.map[data-click='closer'] {
+  cursor: zoom-in;
+}
+
+.map[data-click='move'] {
+  cursor: pointer;
+}
+
+/* Le navigateur entoure un dessin dès qu'on y clique : seulement au clavier. */
+.map:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Assombrie : la trajectoire reste ce qu'on voit d'abord. */
+.photo {
+  opacity: 0.7;
+}
+
+.road {
+  fill: var(--color-road);
+}
+
+.roadLine {
+  fill: none;
+  stroke: var(--color-road-line);
+  stroke-width: 1.2;
+}
+
+.start {
+  fill: none;
+  stroke: var(--color-text);
+  stroke-width: 2;
+}
+
+.rim {
+  fill: var(--color-bg);
+  opacity: 0.6;
+}
+
+.phase {
+  fill: var(--color-text-muted);
+}
+
+.phase[data-kind='throttle'] { fill: var(--color-throttle); }
+.phase[data-kind='off_throttle'] { fill: var(--color-lifted); }
+.phase[data-kind='braking'] { fill: var(--color-brake); }
+.phase[data-kind='trail_braking'] { fill: var(--color-trail); }
+
+/* L'autre pilote est sombre partout, moi vif : sa trajectoire, plus large sous la mienne, son tour déroulé, son nom. */
+.other {
+  opacity: 0.55;
+}
+
+.marks {
+  animation: appear 160ms ease-out;
+}
+
+@keyframes appear {
+  from { opacity: 0; }
+}
+
+.leader {
+  stroke: var(--color-text-muted);
+  stroke-width: 1;
+}
+
+.gearLeader {
+  stroke: var(--color-gear);
+  stroke-width: 1.5;
+}
+
+.bubble {
+  fill: var(--color-gear);
+  stroke: var(--color-bg);
+  stroke-width: 1.5;
+}
+
+.gear {
+  fill: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.name {
+  cursor: pointer;
+}
+
+.name text {
+  paint-order: stroke;
+  stroke: var(--color-surface);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  fill: var(--color-text-secondary);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-sm);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.name .nameGap {
+  fill: var(--tone, var(--color-text-secondary));
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+.nameGap[data-tone='gain'] { --tone: var(--color-gain); }
+.nameGap[data-tone='loss'] { --tone: var(--color-loss); }
+.name:hover text,
+.name:focus-visible text {
+  fill: var(--color-accent);
+}
+
+.name:focus-visible {
+  outline: none;
+}
+
+.nameHit {
+  fill: transparent;
+}
+
+.highlight {
+  fill: none;
+  stroke: color-mix(in srgb, var(--color-text) 30%, transparent);
+  stroke-linecap: butt;
+  stroke-linejoin: round;
+}
+
+.dot {
+  fill: var(--color-text);
+  stroke: var(--color-bg);
+  stroke-width: 2.5;
+  pointer-events: none;
+}
+
+.dot[data-other='true'] {
+  fill: var(--color-text-muted);
+}
+
+/* Ce qu'on lit sous la souris */
+.tip {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  gap: var(--space-1);
+  width: max-content;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Deux pilotes : une ligne chacun, leurs valeurs l'une sous l'autre, l'unité une seule fois. */
+.tip[data-two] {
+  grid-template-columns: repeat(6, auto);
+  column-gap: var(--space-3);
+}
+
+.tip[data-two] > .unit {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  align-self: center;
+  margin-left: calc(-1 * var(--space-2));
+}
+
+.tip[data-two] .values > :nth-child(2) {
+  grid-column: 3; /* après l'unité */
+}
+
+.tip[data-two] .values > :last-child {
+  grid-column: 6;
+}
+
+.values[data-other='true'] {
+  opacity: 0.6;
+}
+
+.values {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.tip[data-two] .values {
+  display: grid;
+  grid-row: 1;
+  grid-column: 1 / span 6;
+  grid-template-columns: subgrid;
+}
+
+.tip[data-two] .values[data-other='true'] {
+  grid-row: 2;
+}
+
+.tip[data-two='shared'] {
+  grid-template-columns: repeat(7, auto);
+}
+
+.shared {
+  grid-row: 1 / span 2;
+  grid-column: 7;
+  align-self: center;
+}
+
+/* Sur un écran étroit, les techniques passent sous les valeurs. */
+.tip[data-two='narrow'] {
+  grid-template-columns: repeat(5, auto);
+}
+
+.tip[data-two='narrow'] .values {
+  grid-column: 1 / span 5;
+}
+
+.tip[data-two='narrow'] .values > :last-child,
+.tip[data-two='narrow'] .shared {
+  grid-row: auto;
+  grid-column: 1 / span 5;
+}
+
+.tip[data-two='narrow'] .values > :last-child:empty {
+  display: none;
+}
+
+.technique {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+
+.technique::before {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+  content: '';
+}
+
+.technique[data-kind='throttle']::before { background: var(--color-throttle); }
+.technique[data-kind='off_throttle']::before { background: var(--color-lifted); }
+.technique[data-kind='braking']::before { background: var(--color-brake); }
+.technique[data-kind='trail_braking']::before { background: var(--color-trail); }
+
+.speed {
+  font-family: var(--font-mono);
+  text-align: right;
+}
+
+.unit {
+  color: var(--color-text-muted);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-xs);
+}
+
+.tipGear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--color-gear);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.pedals {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+/* Une pédale, enfoncée de bas en haut. */
+.pedal {
+  width: 7px;
+  height: 22px;
+  border-radius: 2px;
+  background: linear-gradient(to top, var(--tone) calc(var(--pressed) * 100%), var(--color-border-strong) 0);
+}
+
+.pedal[data-kind='braking'] { --tone: var(--color-brake); }
+.pedal[data-kind='throttle'] { --tone: var(--color-throttle); }
+
+.wheel {
+  display: inline-flex;
+  color: var(--color-text-secondary);
+}
+
+/* Les deux tours déroulés */
+.unrolled {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.drivers {
+  display: grid;
+  align-content: center;
+  gap: 8px; /* comme les deux rubans */
+  max-width: 220px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drivers li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 18px; /* un ruban */
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+}
+
+.drivers li[data-other='true'] {
+  color: var(--color-text-muted);
+}
+
+.driver {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lapTime {
+  margin-left: auto;
+  font-family: var(--font-mono);
+}
+
+/* Devant un seul virage, le temps du tour n'a rien à dire ; sa place reste, le tour déroulé ne bouge pas. */
+.lapTime[data-shown='false'] {
+  visibility: hidden;
+}
+
+.rows svg {
+  display: block;
+  cursor: pointer;
+}
+
+.cursor {
+  stroke: var(--color-text);
+  stroke-width: 1;
+}
+
+@media (max-width: 640px) {
+  .lapTime {
+    display: none;
+  }
+}

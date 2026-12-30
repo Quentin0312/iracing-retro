@@ -1233,6 +1233,358 @@
           "additionalProperties": false
         }
       ]
+    },
+    "driving": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "description": "mon meilleur tour vu de près et les bords du circuit (driven_lap.json, edges.json, photo.json), en mètres vers l'est et le nord depuis le point du circuit ; null sans télémétrie ou sans tour propre (3.8)",
+          "properties": {
+            "length_m": {
+              "type": "number",
+              "description": "longueur du tour, en avancement"
+            },
+            "step_m": {
+              "type": "number",
+              "description": "avancement entre deux valeurs des colonnes d'un tour"
+            },
+            "edges": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "description": "les bords de la piste, un point tous les step_m mètres",
+                  "properties": {
+                    "step_m": {
+                      "type": "number"
+                    },
+                    "left": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "description": "[est, nord] ; le bord gauche dans le sens de la course"
+                    },
+                    "right": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    },
+                    "left_line": {
+                      "type": "array",
+                      "items": {
+                        "type": "boolean"
+                      },
+                      "description": "vrai : bord mesuré ; faux : jusqu'où je roule d'habitude"
+                    },
+                    "right_line": {
+                      "type": "array",
+                      "items": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "required": [
+                    "step_m",
+                    "left",
+                    "right",
+                    "left_line",
+                    "right_line"
+                  ]
+                }
+              ]
+            },
+            "photo": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "array",
+                  "description": "le circuit vu d'au-dessus (photo.json) : tout le circuit d'abord, puis des morceaux plus fins, le nord en haut",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "description": "l'image, chemin relatif à iRacingRetro/"
+                      },
+                      "left_m": {
+                        "type": "number",
+                        "description": "place du bord gauche : mètres vers l'est"
+                      },
+                      "top_m": {
+                        "type": "number",
+                        "description": "place du bord haut : mètres vers le nord"
+                      },
+                      "width_m": {
+                        "type": "number",
+                        "description": "ce que l'image couvre, en mètres"
+                      },
+                      "height_m": {
+                        "type": "number"
+                      },
+                      "m_per_px": {
+                        "type": "number",
+                        "description": "finesse de l'image : mètres par pixel"
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "left_m",
+                      "top_m",
+                      "width_m",
+                      "height_m",
+                      "m_per_px"
+                    ]
+                  }
+                }
+              ]
+            },
+            "laps": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "car_idx": {
+                    "type": "integer"
+                  },
+                  "me": {
+                    "type": "boolean"
+                  },
+                  "data": {
+                    "enum": [
+                      "all",
+                      "any_car"
+                    ],
+                    "description": "all : avec tout ce qui existe pour ma voiture ; any_car : seulement ce qu'un replay donne de n'importe quelle voiture"
+                  },
+                  "lap": {
+                    "type": "integer"
+                  },
+                  "start_s": {
+                    "type": "number",
+                    "description": "début du tour, en secondes de session"
+                  },
+                  "time_s": {
+                    "type": "number"
+                  },
+                  "t_s": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "description": "temps depuis le début du tour"
+                  },
+                  "x_m": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "description": "vers l'est"
+                  },
+                  "y_m": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "description": "vers le nord"
+                  },
+                  "speed_kmh": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "description": "vitesse"
+                  },
+                  "throttle": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "description": "accélérateur, de 0 à 1 ; null s'il n'est pas connu"
+                  },
+                  "brake": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "description": "frein, de 0 à 1"
+                  },
+                  "steering_deg": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "description": "volant, positif à gauche"
+                  },
+                  "phases": {
+                    "type": "array",
+                    "description": "ce que fait le pilote de ses pédales, sans trou sur tout le tour",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "throttle",
+                            "off_throttle",
+                            "braking",
+                            "trail_braking",
+                            null
+                          ]
+                        },
+                        "from_m": {
+                          "type": "number"
+                        },
+                        "to_m": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "from_m",
+                        "to_m"
+                      ]
+                    }
+                  },
+                  "gears": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "gear": {
+                          "type": "integer"
+                        },
+                        "from_m": {
+                          "type": "number"
+                        },
+                        "to_m": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "gear",
+                        "from_m",
+                        "to_m"
+                      ]
+                    }
+                  },
+                  "techniques": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "nom affiché"
+                        },
+                        "from_m": {
+                          "type": "number"
+                        },
+                        "to_m": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "name",
+                        "from_m",
+                        "to_m"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "car_idx",
+                  "me",
+                  "data",
+                  "lap",
+                  "start_s",
+                  "time_s",
+                  "t_s",
+                  "x_m",
+                  "y_m",
+                  "speed_kmh",
+                  "throttle",
+                  "brake",
+                  "steering_deg",
+                  "phases",
+                  "gears",
+                  "techniques"
+                ]
+              }
+            }
+          },
+          "required": [
+            "length_m",
+            "step_m",
+            "edges",
+            "photo",
+            "laps"
+          ]
+        }
+      ]
     }
   },
   "required": [
@@ -1262,6 +1614,7 @@
     "field",
     "winner",
     "reference",
+    "driving",
     "weather"
   ]
 }

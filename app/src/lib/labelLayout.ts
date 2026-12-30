@@ -6,7 +6,8 @@
 // 2. les libellés des virages (le numéro dans un cercle, puis « −0,06 s ») se posent ensuite là où il reste
 //    de la place : jamais sur la piste, jamais sur un repère, jamais sur un autre libellé, et le plus
 //    près possible de leur virage, à l'extérieur de préférence. Un trait relie le virage au libellé, sans jamais
-//    couper la piste s'il existe une autre place : on croirait le virage là où il la coupe.
+//    couper la piste ni passer sur un autre libellé s'il existe une autre place : on croirait le virage là où il
+//    la coupe, et le libellé barré ne se lirait plus.
 // Tout se calcule en pixels de l'appli (unités de texte) : la carte convertit ensuite à son échelle.
 // Fonctions pures, testées sans navigateur.
 
@@ -217,12 +218,28 @@ function rectsOverlap(a: Rect, b: Rect, gap: number): boolean {
 }
 
 /** Vrai si le segment [p, q] passe à moins de r du point c. */
-function segmentNear(p: Point, q: Point, c: Point, r: number): boolean {
+export function segmentNear(p: Point, q: Point, c: Point, r: number): boolean {
   const vx = q.x - p.x;
   const vy = q.y - p.y;
   const len2 = vx * vx + vy * vy || 1;
   const t = Math.max(0, Math.min(1, ((c.x - p.x) * vx + (c.y - p.y) * vy) / len2));
   return Math.hypot(p.x + t * vx - c.x, p.y + t * vy - c.y) < r;
+}
+
+/** Vrai si le segment [p, q] traverse le rectangle : la part du segment qui se trouve entre ses bords n'est pas vide. */
+export function segmentCrosses(p: Point, q: Point, box: { x: number; y: number; hw: number; hh: number }): boolean {
+  let [from, to] = [0, 1];
+  for (const [at, move, half] of [
+    [p.x - box.x, q.x - p.x, box.hw],
+    [p.y - box.y, q.y - p.y, box.hh],
+  ] as const) {
+    if (move === 0 && Math.abs(at) >= half) return false;
+    if (move === 0) continue;
+    const [one, other] = [(-half - at) / move, (half - at) / move];
+    from = Math.max(from, Math.min(one, other));
+    to = Math.min(to, Math.max(one, other));
+  }
+  return from < to;
 }
 
 /** Densifie l'axe de la piste (un point tous les `step` pixels au plus), pour mesurer sa distance aux libellés. */
@@ -238,19 +255,53 @@ export function densify(track: readonly Point[], step = 3): Point[] {
   return out;
 }
 
+const CELL = 32; // côté d'un carreau, en pixels
+
+/**
+ * La piste rangée par carreaux. Rend la question « un de ses points, dans ce cadre élargi de `margin`, passe-t-il ce test ? »,
+ * sans parcourir tout le tour à chaque fois : autour d'un virage, des milliers de places s'essaient.
+ */
+function trackGrid(track: readonly Point[]) {
+  const cells = new Map<string, Point[]>();
+  for (const p of track) {
+    const key = `${Math.floor(p.x / CELL)},${Math.floor(p.y / CELL)}`;
+    const cell = cells.get(key);
+    if (cell) cell.push(p);
+    else cells.set(key, [p]);
+  }
+  return ({ x, y, hw, hh }: Rect, margin: number, test: (p: Point) => boolean): boolean => {
+    for (let column = Math.floor((x - hw - margin) / CELL); column <= (x + hw + margin) / CELL; column++) {
+      for (let row = Math.floor((y - hh - margin) / CELL); row <= (y + hh + margin) / CELL; row++) {
+        if (cells.get(`${column},${row}`)?.some(test)) return true;
+      }
+    }
+    return false;
+  };
+}
+
 /** Le trait d'un libellé : du bord de la piste, du côté `toward` du virage, jusqu'au bord du libellé. */
 function leaderEnds(anchor: Point, rect: Rect, toward: Point, trackHalfWidth: number): [Point, Point] {
   const start = { x: anchor.x + toward.x * (trackHalfWidth + 2), y: anchor.y + toward.y * (trackHalfWidth + 2) };
   return [start, { x: Math.max(rect.x - rect.hw, Math.min(start.x, rect.x + rect.hw)), y: Math.max(rect.y - rect.hh, Math.min(start.y, rect.y + rect.hh)) }];
 }
 
-interface Candidate {
+/** Une place : le libellé, et la direction dans laquelle part son trait. */
+interface Spot {
   rect: Rect;
-  cost: number;
   ux: number;
   uy: number;
+}
+
+interface Candidate extends Spot {
+  cost: number;
   /** Son trait coupe la piste : seulement s'il n'y a vraiment pas d'autre place. */
   acrossTrack: boolean;
+}
+
+interface Place extends Spot {
+  cost: number;
+  /** Jusqu'au repère le plus proche, en pixels. */
+  room: number;
 }
 
 /**
@@ -258,48 +309,41 @@ interface Candidate {
  * de places libres) passent d'abord, pour que les virages serrés (une chicane) trouvent leur place.
  */
 export function placeLabels(input: LabelLayoutInput): PlacedLabel[] {
-  const track = densify(input.track);
+  const passes = trackGrid(densify(input.track));
   const clearTrack = input.trackHalfWidth + GAP;
   const firstReach = input.trackHalfWidth + MIN_LEADER + GAP;
   const { bounds } = input;
-
-  // La piste et les repères à portée d'un virage : tout le reste est trop loin pour gêner son libellé.
-  const around = ({ anchor, width }: LabelRequest) => {
-    const near = (margin: number) => (p: Point) => Math.hypot(p.x - anchor.x, p.y - anchor.y) < 1.5 * MAX_REACH + width + margin;
-    return { track: track.filter(near(clearTrack)), obstacles: input.obstacles.filter((o) => near(o.r + GAP)(o)) };
-  };
+  const inBounds = ({ x, y, hw, hh }: Rect) => x - hw >= bounds.minX && x + hw <= bounds.maxX && y - hh >= bounds.minY && y + hh <= bounds.maxY;
+  const onTrack = (rect: Rect) => passes(rect, clearTrack, (p) => rectPointDistance(rect, p) < clearTrack);
   // Un trait qui coupe la piste : le libellé semblerait désigner cet endroit-là.
-  const cutsTrack = (start: Point, end: Point, nearby: readonly Point[] = track) => nearby.some((p) => segmentNear(start, end, p, input.trackHalfWidth + 0.5));
+  const cutsTrack = (start: Point, end: Point) => {
+    const [box, near] = [{ x: (start.x + end.x) / 2, y: (start.y + end.y) / 2, hw: Math.abs(end.x - start.x) / 2, hh: Math.abs(end.y - start.y) / 2 }, input.trackHalfWidth + 0.5];
+    return passes(box, near, (p) => segmentNear(start, end, p, near));
+  };
+  // Un trait qui passe sur un repère prêterait à confusion : très pénalisé.
+  const crossing = (start: Point, end: Point) => CROSSED_MARK_COST * input.obstacles.filter((o) => segmentNear(start, end, o, o.r * 0.7)).length;
 
-  /**
-   * La place la plus proche autour du virage, même de biais, dont le trait ne coupe pas la piste ; `squeeze` : de
-   * combien de pixels le libellé peut se serrer contre les repères.
-   */
-  const nearestClear = (label: LabelRequest, taken: readonly Rect[], squeeze: number): Candidate | null => {
+  /** Toutes les places autour d'un virage, même de biais, dont le trait ne coupe pas la piste : les plus proches d'abord. */
+  const placesAround = (label: LabelRequest): Place[] => {
     const hw = label.width / 2;
     const hh = (label.height ?? LABEL_HEIGHT) / 2;
-    const near = around(label);
-    let best: Candidate | null = null;
+    const list: Place[] = [];
     for (const { dx, dy } of SEARCH_OFFSETS) {
       const rect = { x: label.anchor.x + dx, y: label.anchor.y + dy, hw, hh };
       const reach = rectPointDistance(rect, label.anchor);
-      if (reach < firstReach || (best && reach >= best.cost)) continue;
-      if (rect.x - hw < bounds.minX || rect.x + hw > bounds.maxX || rect.y - hh < bounds.minY || rect.y + hh > bounds.maxY) continue;
-      if (taken.some((t) => rectsOverlap(rect, t, GAP)) || near.obstacles.some((o) => rectPointDistance(rect, o) < o.r + GAP - squeeze)) continue;
-      if (near.track.some((p) => rectPointDistance(rect, p) < clearTrack)) continue;
+      const room = Math.min(...input.obstacles.map((o) => rectPointDistance(rect, o) - o.r));
+      if (reach < firstReach || room < GAP - SQUEEZE || !inBounds(rect) || onTrack(rect)) continue;
       const ux = (Math.max(rect.x - hw, Math.min(label.anchor.x, rect.x + hw)) - label.anchor.x) / reach;
       const uy = (Math.max(rect.y - hh, Math.min(label.anchor.y, rect.y + hh)) - label.anchor.y) / reach;
       const [start, end] = leaderEnds(label.anchor, rect, { x: ux, y: uy }, input.trackHalfWidth);
-      const cost = reach + CROSSED_MARK_COST * near.obstacles.filter((o) => segmentNear(start, end, o, o.r * 0.7)).length;
-      if ((!best || cost < best.cost) && !cutsTrack(start, end, near.track)) best = { rect, cost, ux, uy, acrossTrack: false };
+      if (!cutsTrack(start, end)) list.push({ rect, ux, uy, room, cost: reach + crossing(start, end) });
     }
-    return best;
+    return list.sort((a, b) => a.cost - b.cost);
   };
 
   const candidatesOf = (label: LabelRequest): Candidate[] => {
     const hw = label.width / 2;
     const hh = (label.height ?? LABEL_HEIGHT) / 2;
-    const near = around(label);
     const list: Candidate[] = [];
     for (let k = 0; k < 32; k++) {
       const angle = (k / 32) * 2 * Math.PI;
@@ -308,78 +352,68 @@ export function placeLabels(input: LabelLayoutInput): PlacedLabel[] {
       const extent = Math.abs(ux) * hw + Math.abs(uy) * hh;
       for (let d = firstReach; d <= MAX_REACH; d += 4) {
         const rect = { x: label.anchor.x + ux * (d + extent), y: label.anchor.y + uy * (d + extent), hw, hh };
-        if (rect.x - hw < bounds.minX || rect.x + hw > bounds.maxX || rect.y - hh < bounds.minY || rect.y + hh > bounds.maxY) continue;
-        if (near.track.some((p) => rectPointDistance(rect, p) < clearTrack)) continue;
-        if (near.obstacles.some((o) => rectPointDistance(rect, o) < o.r + GAP)) continue;
+        if (!inBounds(rect) || onTrack(rect) || input.obstacles.some((o) => rectPointDistance(rect, o) < o.r + GAP)) continue;
         // Le plus près possible ; l'extérieur du virage l'emporte à distance presque égale.
         const out = label.outside ? ux * label.outside.x + uy * label.outside.y : 0;
-        // Un trait qui passe sur un repère prêterait à confusion : très pénalisé.
         const [start, end] = leaderEnds(label.anchor, rect, { x: ux, y: uy }, input.trackHalfWidth);
-        const crossed = near.obstacles.filter((o) => segmentNear(start, end, o, o.r * 0.7)).length;
-        list.push({ rect, cost: d - 12 * out + CROSSED_MARK_COST * crossed, ux, uy, acrossTrack: cutsTrack(start, end, near.track) });
+        list.push({ rect, cost: d - 12 * out + crossing(start, end), ux, uy, acrossTrack: cutsTrack(start, end) });
         break; // plus loin dans cette direction ne ferait que rallonger le trait
       }
     }
     return list.sort((a, b) => a.cost - b.cost);
   };
 
-  const options = input.labels.map((label) => ({ label, candidates: candidatesOf(label) }));
+  /** La place libre la plus proche, aussi loin qu'il le faut. */
+  const farthestFree = (label: LabelRequest, isApart: (spot: Spot) => boolean): Spot | null => {
+    const hw = label.width / 2;
+    const hh = (label.height ?? LABEL_HEIGHT) / 2;
+    let best: (Spot & { d: number }) | null = null;
+    for (let k = 0; k < 64; k++) {
+      const angle = (k / 64) * 2 * Math.PI;
+      const ux = Math.cos(angle);
+      const uy = Math.sin(angle);
+      for (let d = clearTrack; d < (best?.d ?? 1000); d += 4) {
+        const spot = { rect: { x: label.anchor.x + ux * d, y: label.anchor.y + uy * d, hw, hh }, ux, uy };
+        if (!inBounds(spot.rect)) break;
+        if (onTrack(spot.rect) || input.obstacles.some((o) => rectPointDistance(spot.rect, o) < o.r + GAP) || !isApart(spot)) continue;
+        best = { ...spot, d };
+        break;
+      }
+    }
+    return best;
+  };
+
+  const options = input.labels.map((label) => {
+    let places: Place[] | undefined; // calculées une seule fois, et seulement si les candidats ne suffisent pas
+    return { label, candidates: candidatesOf(label), places: () => (places ??= placesAround(label)) };
+  });
   const clear = ({ candidates }: { candidates: readonly Candidate[] }) => candidates.filter((c) => !c.acrossTrack).length;
   const order = [...options].sort((a, b) => clear(a) - clear(b));
-  const placed = new Map<string, { rect: Rect; ux: number; uy: number }>();
-  for (const { label, candidates } of order) {
+  const placed = new Map<string, Spot & { link: [Point, Point] }>();
+  for (const { label, candidates, places } of order) {
     const taken = [...placed.values()];
-    const isFree = (c: Candidate) => !taken.some((t) => rectsOverlap(c.rect, t.rect, GAP));
-    const free = candidates.find((c) => !c.acrossTrack && isFree(c)) ?? nearestClear(label, taken.map((t) => t.rect), 0) ?? nearestClear(label, taken.map((t) => t.rect), SQUEEZE) ?? candidates.find(isFree);
-    if (free) {
-      placed.set(label.id, free);
-      continue;
-    }
+    const linkOf = ({ rect, ux, uy }: Spot) => leaderEnds(label.anchor, rect, { x: ux, y: uy }, input.trackHalfWidth);
+    const isApart = ({ rect }: Spot) => !taken.some((t) => rectsOverlap(rect, t.rect, GAP));
+    // Un trait ne passe pas sur un libellé : ni celui de cette place sur les autres, ni les leurs sur elle.
+    const isReadable = (spot: Spot) => isApart(spot) && !taken.some((t) => segmentCrosses(...linkOf(spot), t.rect) || segmentCrosses(...t.link, spot.rect));
+    const nearest = (isFree: (spot: Spot) => boolean) => candidates.find((c) => !c.acrossTrack && isFree(c)) ?? places().find((c) => c.room >= GAP && isFree(c)) ?? places().find(isFree);
     // Plus de place libre près du virage : on s'éloigne (au-delà de la portée habituelle) plutôt que de recouvrir.
-    const far = farthestFree(label, input, track, clearTrack, taken.map((t) => t.rect));
-    if (far) placed.set(label.id, far);
+    const spot = nearest(isReadable) ?? nearest(isApart) ?? candidates.find(isApart) ?? farthestFree(label, isApart);
+    if (spot) placed.set(label.id, { ...spot, link: linkOf(spot) });
   }
 
   return input.labels.flatMap((label) => {
     const p = placed.get(label.id);
     if (!p) return [];
-    const { rect } = p;
-    const [start, end] = leaderEnds(label.anchor, rect, { x: p.ux, y: p.uy }, input.trackHalfWidth);
+    const { rect, link } = p;
+    const [start, end] = link;
     const len = Math.hypot(end.x - start.x, end.y - start.y);
     const leader = len > 4 ? { x1: start.x, y1: start.y, x2: end.x - ((end.x - start.x) / len) * 2, y2: end.y - ((end.y - start.y) / len) * 2 } : null;
     return [{ id: label.id, x: rect.x, y: rect.y, width: rect.hw * 2, height: rect.hh * 2, leader, cutsTrack: leader !== null && cutsTrack(start, end) }];
   });
 }
 
-function farthestFree(
-  label: LabelRequest,
-  input: LabelLayoutInput,
-  track: readonly Point[],
-  clearTrack: number,
-  taken: readonly Rect[],
-): { rect: Rect; ux: number; uy: number } | null {
-  const hw = label.width / 2;
-  const hh = (label.height ?? LABEL_HEIGHT) / 2;
-  const { bounds } = input;
-  let best: { rect: Rect; ux: number; uy: number; d: number } | null = null;
-  for (let k = 0; k < 64; k++) {
-    const angle = (k / 64) * 2 * Math.PI;
-    const ux = Math.cos(angle);
-    const uy = Math.sin(angle);
-    for (let d = clearTrack; d < 1000; d += 4) {
-      const rect = { x: label.anchor.x + ux * d, y: label.anchor.y + uy * d, hw, hh };
-      if (rect.x - hw < bounds.minX || rect.x + hw > bounds.maxX || rect.y - hh < bounds.minY || rect.y + hh > bounds.maxY) break;
-      if (track.some((p) => rectPointDistance(rect, p) < clearTrack)) continue;
-      if (input.obstacles.some((o) => rectPointDistance(rect, o) < o.r + GAP)) continue;
-      if (taken.some((t) => rectsOverlap(rect, t, GAP))) continue;
-      if (!best || d < best.d) best = { rect, ux, uy, d };
-      break;
-    }
-  }
-  return best;
-}
-
-/** Ce qui se recouvre encore (pour les tests) : libellé sur piste, sur repère, sur libellé, repères trop proches. */
+/** Ce qui se recouvre encore (pour les tests) : libellé sur piste, sur repère, sur libellé, trait sur un libellé, repères trop proches. */
 export function collisions(
   input: LabelLayoutInput,
   labels: readonly PlacedLabel[],
@@ -397,6 +431,10 @@ export function collisions(
       if (rectsOverlap(a.rect, b.rect, 0)) problems.push(`${a.id} sur ${b.id}`);
     }),
   );
+  labels.forEach(({ id, leader }) => {
+    const struck = leader && rects.find((one) => one.id !== id && segmentCrosses({ x: leader.x1, y: leader.y1 }, { x: leader.x2, y: leader.y2 }, one.rect));
+    if (struck) problems.push(`trait de ${id} sur ${struck.id}`);
+  });
   marks.forEach((a, i) =>
     marks.slice(i + 1).forEach((b, j) => {
       if (Math.hypot(a.x - b.x, a.y - b.y) < MARK_SPACING - 0.5) problems.push(`repères ${i} et ${i + j + 1} trop proches`);

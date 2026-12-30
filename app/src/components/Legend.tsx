@@ -13,12 +13,14 @@ export type LegendMarker =
   | 'dot'
   | 'bar'
   | 'line'
+  /** Un bout de trait, comme sur une trajectoire. */
+  | 'stroke'
   /** Ligne verticale tiretée : une moyenne. */
   | 'dashed-line'
   /** Le numéro d'un virage dans son cercle, comme sur la carte. */
   | 'corner';
-/** Sens de la couleur : gagné, perdu, neutre, discret, ou les deux couleurs de chrono (meilleur tour, meilleur secteur). */
-export type LegendTone = 'gain' | 'loss' | 'incident' | 'neutral' | 'muted' | 'best-lap' | 'best-sector' | 'me' | 'band';
+/** Sens de la couleur : gagné, perdu, neutre, discret, les deux couleurs de chrono (meilleur tour, meilleur secteur), ou les pédales. */
+export type LegendTone = 'gain' | 'loss' | 'incident' | 'neutral' | 'muted' | 'best-lap' | 'best-sector' | 'me' | 'band' | 'throttle' | 'lifted' | 'brake' | 'trail';
 
 export interface LegendItem {
   label: string;

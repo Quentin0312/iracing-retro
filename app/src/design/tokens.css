@@ -48,6 +48,14 @@
   --color-track: #354150; /* bitume de la carte */
   --color-track-alt: #687a90; /* un secteur sur deux, sur la carte */
   --color-battle: #3a434f; /* barre d'une bataille dans la frise */
+  /* Ma trajectoire : ce que je fais des pédales (palette vérifiée pour les daltoniens). Ni vert ni rouge : ils disent déjà gagné et perdu. */
+  --color-throttle: #31bdda;
+  --color-lifted: #e8ecf1;
+  --color-brake: #f72678;
+  --color-trail: #8c5ee8;
+  --color-gear: #3d4959; /* bulle d'un rapport, pleine : un virage a son numéro dans un cercle vide */
+  --color-road: #242d38; /* le bitume sous la trajectoire, plus sombre que sur la carte du circuit : la ligne ressort */
+  --color-road-line: #7d8997; /* la ligne blanche au bord */
   --color-axis: #2a313b;
   --color-band: #1f2a36; /* zone « à moins de 0,3 s de ma moyenne » de la régularité */
   --color-band-legend: #3a4a5c; /* la même zone dans sa légende, plus visible en petit */

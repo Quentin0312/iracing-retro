@@ -459,5 +459,124 @@ export interface RaceViewDoc {
       } | null;
     }[];
   };
+  driving: null | {
+    /**
+     * longueur du tour, en avancement
+     */
+    length_m: number;
+    /**
+     * avancement entre deux valeurs des colonnes d'un tour
+     */
+    step_m: number;
+    edges: null | {
+      step_m: number;
+      /**
+       * [est, nord] ; le bord gauche dans le sens de la course
+       */
+      left: [number, number][];
+      right: [number, number][];
+      /**
+       * vrai : bord mesuré ; faux : jusqu'où je roule d'habitude
+       */
+      left_line: boolean[];
+      right_line: boolean[];
+      [k: string]: unknown | undefined;
+    };
+    photo:
+      | null
+      | {
+          /**
+           * l'image, chemin relatif à iRacingRetro/
+           */
+          path: string;
+          /**
+           * place du bord gauche : mètres vers l'est
+           */
+          left_m: number;
+          /**
+           * place du bord haut : mètres vers le nord
+           */
+          top_m: number;
+          /**
+           * ce que l'image couvre, en mètres
+           */
+          width_m: number;
+          height_m: number;
+          /**
+           * finesse de l'image : mètres par pixel
+           */
+          m_per_px: number;
+          [k: string]: unknown | undefined;
+        }[];
+    laps: {
+      car_idx: number;
+      me: boolean;
+      /**
+       * all : avec tout ce qui existe pour ma voiture ; any_car : seulement ce qu'un replay donne de n'importe quelle voiture
+       */
+      data: 'all' | 'any_car';
+      lap: number;
+      /**
+       * début du tour, en secondes de session
+       */
+      start_s: number;
+      time_s: number;
+      /**
+       * temps depuis le début du tour
+       */
+      t_s: (number | null)[] | null;
+      /**
+       * vers l'est
+       */
+      x_m: (number | null)[] | null;
+      /**
+       * vers le nord
+       */
+      y_m: (number | null)[] | null;
+      /**
+       * vitesse
+       */
+      speed_kmh: (number | null)[] | null;
+      /**
+       * accélérateur, de 0 à 1 ; null s'il n'est pas connu
+       */
+      throttle: (number | null)[] | null;
+      /**
+       * frein, de 0 à 1
+       */
+      brake: (number | null)[] | null;
+      /**
+       * volant, positif à gauche
+       */
+      steering_deg: (number | null)[] | null;
+      /**
+       * ce que fait le pilote de ses pédales, sans trou sur tout le tour
+       */
+      phases: {
+        kind: 'throttle' | 'off_throttle' | 'braking' | 'trail_braking' | null;
+        from_m: number;
+        to_m: number;
+        [k: string]: unknown | undefined;
+      }[];
+      gears: {
+        gear: number;
+        from_m: number;
+        to_m: number;
+        [k: string]: unknown | undefined;
+      }[];
+      techniques: {
+        kind: string;
+        /**
+         * nom affiché
+         */
+        name: string;
+        from_m: number;
+        to_m: number;
+        [k: string]: unknown | undefined;
+      }[];
+      [k: string]: unknown | undefined;
+    }[];
+    [k: string]: unknown | undefined;
+  };
   [k: string]: unknown | undefined;
 }

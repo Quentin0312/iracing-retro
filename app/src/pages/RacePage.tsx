@@ -28,6 +28,7 @@ import { formatDateTime, formatGap, formatLapTime, formatNumber, formatSeconds, 
 import type { VideoSeek } from '@/lib/player/usePlayback';
 import { trackName } from '@/lib/races';
 import { cornerTone, exclusionReason, SAME_GAP_S, STEADY_BAND_S, steadyLaps, winnerComparison } from '@/lib/raceLaps';
+import { BestLap } from './race/BestLap';
 import { FasterDriver } from './race/FasterDriver';
 import { LapsDialog } from './race/LapsDialog';
 import { RaceFacts } from './race/RaceFacts';
@@ -185,6 +186,7 @@ function RaceView({
           }}
         />
       )}
+      {race.driving && <BestLap race={race} driving={race.driving} />}
       <Section title="Mes tours sur cette course">
         <Grid columns={2}>
           <Stack fill>
