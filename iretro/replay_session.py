@@ -25,7 +25,8 @@ class ReplaySession:
     def open(self, replay, screen: str = "auto", prepare=None):
         """La connexion au simulateur, replay chargé ; None s'il ne s'ouvre pas. SystemExit, avec son code, s'il manque l'écran virtuel ou
         si rien ne prouve que le jeu s'ouvre à l'écran. `screen` : voir `ecran_capture.preparer`. `prepare` : appelé juste avant de
-        lancer iRacing ; un réglage mis de côté là (`ecran_capture.mettre_de_cote`) est remis avec les autres."""
+        lancer iRacing, jamais s'il est déjà ouvert ; un réglage mis de côté là (`ecran_capture.mettre_de_cote`) est remis avec
+        les autres."""
         from .ecran_capture import CODE_SANS_ECRAN, EcranVirtuelAbsent, choisir_ecran, lister_ecrans, preparer
         from .launch_replay import open_replay, process_running
         try:
@@ -37,7 +38,7 @@ class ReplaySession:
         self.sound = preparer_son(process_running(SIM_EXE), say=self._say)
         # Écran virtuel en service : l'application iRacing y est tenue aussi.
         self.screen = choisir_ecran(lister_ecrans()) if self._changed and screen != "principal" else None
-        if prepare is not None:
+        if prepare is not None and not process_running(SIM_EXE):      # ouvert, Quentin est peut-être en course
             self._changed = True
             prepare()
         try:

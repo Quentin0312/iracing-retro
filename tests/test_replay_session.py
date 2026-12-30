@@ -75,6 +75,18 @@ def test_rien_n_etait_change(pc, monkeypatch):
         assert session.screen is None and "plein écran" not in pc and pc[-1] == last
 
 
+def test_simulateur_deja_ouvert_rien_n_est_change(pc, monkeypatch):
+    """C'est peut-être une course de Quentin. `open_replay` refuse : ses fichiers n'ont pas à bouger entre-temps."""
+    monkeypatch.setattr(launch_replay, "process_running", lambda name: True)
+    monkeypatch.setattr(launch_replay, "open_replay", lambda *a, **k: None)
+    monkeypatch.setattr(ecran_capture, "preparer", lambda *a, **k: False)
+    monkeypatch.setattr(son_capture, "preparer", lambda *a, **k: None)
+    session = ReplaySession(quiet)
+    assert session.open("une.rpy", prepare=lambda: pc.append("mes réglages")) is None
+    session.close()
+    assert "mes réglages" not in pc and "réglages remis" not in pc
+
+
 @pytest.mark.parametrize("where, name, error, code", [
     (ecran_capture, "preparer", ecran_capture.EcranVirtuelAbsent("pas d'écran virtuel"), ecran_capture.CODE_SANS_ECRAN),
     (launch_replay, "open_replay", display_mode.NotOnMonitor("rien ne le prouve"), display_mode.CODE_NOT_ON_MONITOR)])
@@ -103,6 +115,7 @@ def test_le_choix_de_l_ecran_est_rendu_avant_de_fermer_l_appli(pc, monkeypatch):
 def test_un_reglage_mis_de_cote_est_remis(tmp_path, monkeypatch, mine):
     """Même si la chaîne est coupée net : la suivante le retrouve dans ses copies. Un fichier qui n'existait pas reste, vide."""
     monkeypatch.setattr(ecran_capture, "DATA_DIR", tmp_path / "retro")
+    monkeypatch.setattr(ecran_capture, "_poser_filet", quiet)
     iracing = tmp_path / "iRacing"
     iracing.mkdir()
     if mine is not None:
