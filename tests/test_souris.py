@@ -48,8 +48,8 @@ def test_ecran_branche_pendant_le_filmage(monkeypatch):
 
 @pytest.mark.windows
 def test_vraie_souris():
-    """La moitié droite du vrai écran joue l'écran virtuel : la souris n'y va plus, puis y retourne. Chaque état est
-    attendu : Windows oublie le rectangle à chaque changement de fenêtre, et un PC chargé retarde la garde."""
+    """La moitié droite du vrai écran joue l'écran virtuel : la souris n'y va plus, puis y retourne. Une autre fenêtre qui
+    passe devant fait oublier le rectangle à Windows, le temps que la garde le repose : chaque état est attendu."""
     _, wintypes, user32 = souris._api()
     g, h, d, b = souris.lire_zone()
     if user32.GetCursorPos(souris._api()[0].byref(wintypes.POINT())) == 0:
