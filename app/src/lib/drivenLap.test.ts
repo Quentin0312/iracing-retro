@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+import { inventedDriving } from '@/catalogue/driving';
+import { trackPoints } from '@/catalogue/data';
+import { cornerNear, cornerSpans, headingAt, lapPath, nearestOn, nodesOf, onLap, placeAt, spanAt, stretches, valueAt, within } from './drivenLap';
+
+/** Un tour carré de 402 m, un point tous les 4 m : 100 m vers l'est, puis le nord, l'ouest et le sud ; le dernier pas n'en fait que 2. */
+const LENGTH = 402;
+const square = (() => {
+  const at = (m: number): [number, number] => (m < 100 ? [m, 0] : m < 200 ? [100, m - 100] : m < 300 ? [300 - m, 100] : [0, Math.max(400 - m, 0)]);
+  const places = Array.from({ length: 101 }, (_, i) => at(i * 4));
+  return { x_m: places.map(([x]) => x), y_m: places.map(([, y]) => y) };
+})();
+const path = lapPath(square, { step_m: 4, length_m: LENGTH });
+
+describe('un tour lu à un avancement', () => {
+  it('rend la place entre deux valeurs, le nord en haut de l’écran', () => {
+    expect(placeAt(path, 50)).toEqual({ x: 50, y: 0 });
+    expect(placeAt(path, 150)).toEqual({ x: 100, y: -50 });
+  });
+
+  it('boucle : la fin du tour rejoint son début', () => {
+    expect(placeAt(path, 401)).toEqual(placeAt(path, -1));
+    expect(onLap(-10, LENGTH)).toBe(392);
+    expect(valueAt([1, 2, 3], { step: 4, length: 10 }, 9)).toBeCloseTo(2); // à mi-chemin entre 3 et la première valeur
+  });
+
+  it('dit ne pas savoir plutôt que d’inventer', () => {
+    const holed = { ...path, points: path.points.map((p, i) => (i === 10 ? null : p)) };
+    expect(placeAt(holed, 38)).toBeNull();
+    expect(placeAt(holed, 46)).not.toBeNull();
+    expect(valueAt([1, null, 3], { step: 4, length: 12 }, 2)).toBeNull();
+    expect(valueAt(null, path, 2)).toBeNull();
+    // le trait s'arrête au trou et reprend après
+    const parts = nodesOf(holed, 20, 60);
+    expect(parts).toHaveLength(2);
+    expect(parts[0]?.at(-1)?.x).toBeLessThan(40);
+    expect(parts[1]?.[0]?.x).toBeGreaterThan(40);
+  });
+
+  it('va dans le sens de la course', () => {
+    expect(headingAt(path, 50)).toEqual({ x: 1, y: 0 });
+    expect(headingAt(path, 150)?.y).toBeCloseTo(-1); // vers le nord, donc vers le haut
+  });
+
+  it('retrouve l’endroit du tour sous la souris', () => {
+    const found = nearestOn(path, { x: 103, y: -51 });
+    expect(found?.m).toBeCloseTo(151);
+    expect(found?.away).toBeCloseTo(3);
+  });
+});
+
+describe('les tronçons d’un tour', () => {
+  const phases = [
+    { kind: 'throttle' as const, from_m: 0, to_m: 100 },
+    { kind: 'braking' as const, from_m: 100, to_m: 130 },
+    { kind: null, from_m: 130, to_m: LENGTH },
+  ];
+
+  it('se coupent aux bords de ce qu’on montre, ligne de départ comprise', () => {
+    expect(within(phases, -20, 110, LENGTH)).toEqual([
+      { kind: null, from_m: -20, to_m: 0 },
+      { kind: 'throttle', from_m: 0, to_m: 100 },
+      { kind: 'braking', from_m: 100, to_m: 110 },
+    ]);
+    expect(spanAt(phases, 100)?.kind).toBe('braking');
+  });
+
+  it('portent la pédale de leur phase, et se taisent là où on ne sait pas', () => {
+    const count = path.points.length;
+    const lap = { phases, throttle: Array.from({ length: count }, () => 1), brake: Array.from({ length: count }, () => 0.5) };
+    const shown = stretches(lap, 90, 140, path);
+    expect(shown.map(({ kind, pressures }) => [kind, pressures[0]?.m, pressures.at(-1)?.m, pressures[0]?.pressure])).toEqual([
+      ['throttle', 90, 100, 1],
+      ['braking', 100, 130, 0.5],
+    ]);
+  });
+});
+
+describe('ce qu’on montre d’un virage', () => {
+  const corners = [
+    { apex: 0.12, kmh: 110 },
+    { apex: 0.45, kmh: 80 },
+    { apex: 0.995, kmh: 95 },
+  ];
+  const driving = inventedDriving(trackPoints, corners, 5000);
+  const [lap] = driving.laps;
+  const turns = corners.map(({ apex }, i) => ({ id: `V${i + 1}`, apex: apex * driving.length_m }));
+  const spans = cornerSpans(lap, turns, lapPath(lap, driving));
+
+  it('va du premier geste au plein gaz retrouvé', () => {
+    const [from = 0, to = 0] = spans.get('V2') ?? [];
+    const braking = lap.phases.find(({ kind, from_m }) => kind === 'braking' && from_m > 1000);
+    expect(braking?.from_m).toBeGreaterThan(from);
+    expect((braking?.from_m ?? 0) - from).toBeLessThan(60);
+    expect(to).toBeGreaterThan(0.45 * 5000 + 100); // plein gaz 104 m après la corde
+    expect(to).toBeLessThan(0.45 * 5000 + 200);
+  });
+
+  it('passe la ligne de départ sans se couper', () => {
+    const [from = 0, to = 0] = spans.get('V3') ?? [];
+    expect(from).toBeLessThan(4975);
+    expect(to).toBeGreaterThan(5000);
+  });
+
+  it('un clic ouvre le virage qu’on y prend, sinon le plus proche', () => {
+    expect(cornerNear(spans, turns, 0.45 * 5000 - 60, 5000)).toBe('V2');
+    expect(cornerNear(spans, turns, 40, 5000)).toBe('V3'); // la sortie du dernier, juste après la ligne
+    expect(cornerNear(spans, turns, 1100, 5000)).toBe('V1'); // en ligne droite
+  });
+});

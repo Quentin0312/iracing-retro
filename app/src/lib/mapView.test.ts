@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { fromScreen, placeBubbles, placeTip, ribbon, smoothLoop, toScreen, viewBetween, viewOf, type Size } from './mapView';
+
+const size: Size = { width: 800, height: 400 };
+const corners = [
+  { x: -100, y: -20 },
+  { x: 300, y: 80 },
+];
+
+describe('la vue du circuit', () => {
+  it('fait tenir tous les points, marge comprise, sans déformer', () => {
+    const view = viewOf(corners, size, 50);
+    const [a, b] = corners.map((p) => toScreen(view, size, p));
+    expect(a?.x).toBeCloseTo(50);
+    expect(b?.x).toBeCloseTo(750);
+    expect(((a?.y ?? 0) + (b?.y ?? 0)) / 2).toBeCloseTo(200);
+    expect(fromScreen(view, size, { x: 50, y: a?.y ?? 0 })).toMatchObject({ x: expect.closeTo(-100, 6) as number, y: expect.closeTo(-20, 6) as number });
+  });
+
+  it('ne s’approche pas plus que demandé', () => {
+    expect(viewOf([{ x: 0, y: 0 }, { x: 1, y: 1 }], size, 0, 0.12).scale).toBe(0.12);
+  });
+
+  it('en s’approchant, garde à l’image ce qu’on va regarder', () => {
+    const [far, near] = [{ x: 0, y: 0, scale: 2 }, { x: 500, y: 100, scale: 0.2 }];
+    expect(viewBetween(far, near, 0)).toEqual(far);
+    expect(viewBetween(far, near, 1)).toMatchObject({ x: expect.closeTo(500, 6) as number, scale: expect.closeTo(0.2, 6) as number });
+    for (let share = 0; share <= 1; share += 0.1) {
+      const seen = toScreen(viewBetween(far, near, share), size, near);
+      expect(seen.x).toBeGreaterThanOrEqual(size.width / 2 - 1);
+      expect(seen.x).toBeLessThanOrEqual(size.width);
+    }
+  });
+});
+
+describe('les traits', () => {
+  it('l’épaisseur suit la pédale, de part et d’autre de la trajectoire', () => {
+    const nodes = [0, 1].map((pressure) => ({ x: pressure * 10, y: 5, heading: { x: 1, y: 0 }, pressure }));
+    expect(ribbon(nodes, (p) => p, (pressure) => 2 + 4 * (pressure ?? 0))).toBe('M0.0 4.0L10.0 2.0L10.0 8.0L0.0 6.0Z');
+  });
+
+  it('un bord de piste se ferme sans angle', () => {
+    expect(smoothLoop([{ x: 0, y: 0 }, { x: 10, y: 0 }])).toBe('');
+    expect(smoothLoop([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }])).toBe('M5.0 5.0Q0.0 0.0 5.0 0.0Q10.0 0.0 10.0 5.0Q10.0 10.0 5.0 5.0Z');
+  });
+});
+
+describe('ce qui se pose à côté', () => {
+  const line = Array.from({ length: 81 }, (_, i) => ({ x: i * 10, y: 200 }));
+  const heading = { x: 1, y: 0 };
+
+  it('une bulle ne couvre ni la trajectoire, ni une autre bulle, ni un nom', () => {
+    const marks = [100, 104, 108, 400].map((x) => ({ id: String(x), at: { x, y: 200 }, heading }));
+    const box = { x: 400, y: 178, halfWidth: 30, halfHeight: 9 };
+    const placed = placeBubbles(marks, { line, boxes: [box], size, radius: 9, clear: 6 });
+    expect(placed.map(({ id }) => id)).toEqual(['100', '104', '108', '400']);
+    placed.forEach((a, i) => {
+      expect(Math.abs(a.y - 200)).toBeGreaterThanOrEqual(15);
+      placed.slice(i + 1).forEach((b) => expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(20));
+    });
+    expect(placed.at(-1)?.y).toBeGreaterThan(200); // le nom est au-dessus
+  });
+
+  it('sans place, la bulle n’est pas montrée', () => {
+    expect(placeBubbles([{ id: 'a', at: { x: 5, y: 5 }, heading }], { line: [], boxes: [], size: { width: 12, height: 12 }, radius: 9, clear: 6 })).toEqual([]);
+  });
+
+  it('l’aide se pose là où elle cache le moins la trajectoire, sans sortir de la carte', () => {
+    const tip = { width: 190, height: 60 };
+    const below = Array.from({ length: 30 }, (_, i) => ({ x: 400 + i * 5, y: 200 + i * 4 })); // la piste part en bas à droite
+    expect(placeTip({ x: 400, y: 200 }, below, size, tip, 16)).not.toEqual({ right: true, below: true });
+    expect(placeTip({ x: 790, y: 390 }, [{ x: 0, y: 0 }], size, tip, 16)).toEqual({ right: false, below: false });
+  });
+});

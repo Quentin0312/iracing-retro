@@ -127,10 +127,10 @@ export function DrivingMap({ driving, lap, other, corners, label }: DrivingMapPr
             {driving.edges && <Road edges={driving.edges} {...layer} />}
             <StartMark path={path} {...layer} />
             {theirs && <LapLine lap={theirs.lap} path={theirs.path} {...layer} halo />}
-            {at !== null && <Highlight lap={lap} path={path} at={at} {...layer} />}
+            {at !== null && !theirs && <Highlight lap={lap} path={path} at={at} {...layer} />}
             <LapLine lap={lap} path={path} {...layer} />
             {frame === target && <Marks lap={lap} path={path} turns={turns} chosen={corner} onOpen={open} {...layer} />}
-            {at !== null && theirs && <Dot path={theirs.path} at={at} {...layer} />}
+            {at !== null && theirs && <Dot path={theirs.path} at={at} {...layer} other />}
             {at !== null && <Dot path={path} at={at} {...layer} />}
           </svg>
         )}

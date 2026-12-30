@@ -203,9 +203,10 @@ export function Highlight({ lap, path, at, view, size }: LapLayer & { at: number
     .flatMap(({ kind, from_m, to_m }) => nodesOf(path, from_m, to_m).map((nodes, i) => <path key={`${kind}-${from_m}-${i}`} className={styles.highlight} strokeWidth={width} d={trace(nodes.map((p) => toScreen(view, size, p)))} />));
 }
 
-export function Dot({ path, at, view, size }: Layer & { path: Path; at: number }) {
+/** La voiture, là où on lit. */
+export function Dot({ path, at, view, size, other = false }: Layer & { path: Path; at: number; other?: boolean }) {
   const place = placeAt(path, at);
   if (!place) return null;
   const { x, y } = toScreen(view, size, place);
-  return <circle className={styles.dot} cx={x} cy={y} r={6} />;
+  return <circle className={styles.dot} data-other={other} cx={x} cy={y} r={6} />;
 }

@@ -66,11 +66,13 @@ function Row({ lap, step, length, span: [from, to], x, below }: { lap: DrivenLap
   const middle = below ? HEIGHT - ROW.gears - ROW.height / 2 : ROW.gears + ROW.height / 2;
   const gearsAt = below ? HEIGHT - BUBBLE_RADIUS : BUBBLE_RADIUS;
   const half = (pressure: number | null) => (ROW.thin + (ROW.height - ROW.thin) * (pressure ?? UNKNOWN_PRESSURE)) / 2;
-  // Deux rapports si proches que leurs bulles se toucheraient : le premier seulement.
-  const gears = within(lap.gears, from, to, length).reduce<{ gear: number; at: number }[]>((shown, { gear, from_m }) => {
-    const at = Math.max(x(from_m), BUBBLE_RADIUS);
-    return at > (shown.at(-1)?.at ?? -Infinity) + 2 * BUBBLE_RADIUS ? [...shown, { gear, at }] : shown;
-  }, []);
+  // Quand deux bulles se toucheraient, celle du plus court : c'est lui qu'on vient lire, comme sur la carte.
+  const gears = within(lap.gears, from, to, length)
+    .sort((a, b) => a.gear - b.gear || a.from_m - b.from_m)
+    .reduce<{ gear: number; at: number }[]>((shown, { gear, from_m }) => {
+      const at = Math.max(x(from_m), BUBBLE_RADIUS);
+      return shown.some((other) => Math.abs(other.at - at) < 2 * BUBBLE_RADIUS) ? shown : [...shown, { gear, at }];
+    }, []);
   return (
     <g>
       {stretches(lap, from, to, { step, length }).map(({ kind, from: start, pressures }) => {
