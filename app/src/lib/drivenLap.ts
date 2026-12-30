@@ -86,11 +86,11 @@ export function spanAt<T extends { from_m: number; to_m: number }>(spans: readon
   return spans.find((span) => m >= span.from_m && m < span.to_m);
 }
 
-/** La direction de la marche, en vecteur unité ; `null` si on ne la sait pas. */
+/** La direction de la marche, en vecteur unité ; `null` si on ne la sait pas. Jamais lue par-dessus la ligne : un tour finit à côté de son début. */
 export function headingAt(path: Path, m: number): Point | null {
-  const { step, length, closed, points } = path;
-  const line = Math.floor(m / length) * length; // le dernier passage de la ligne : sans tour fermé, on ne regarde pas au-delà
-  const [a, b] = [placeAt(path, closed ? m - step : Math.max(m - step, line)), placeAt(path, closed ? m + step : Math.min(m + step, line + (points.length - 1) * step))];
+  const { step, length, points } = path;
+  const line = Math.floor(m / length) * length;
+  const [a, b] = [placeAt(path, Math.max(m - step, line)), placeAt(path, Math.min(m + step, line + (points.length - 1) * step))];
   if (!a || !b) return null;
   const moved = Math.hypot(b.x - a.x, b.y - a.y);
   return moved > 0 ? { x: (b.x - a.x) / moved, y: (b.y - a.y) / moved } : null;
@@ -141,6 +141,14 @@ export function gearsWithin(lap: Pick<DrivenLap, 'gears'>, from: number, to: num
     const last = held.at(-1);
     return last?.gear === next.gear ? [...held.slice(0, -1), { ...last, to_m: next.to_m }] : [...held, next];
   }, []);
+}
+
+const SAME_SHIFT_M = 100; // d'un tour à l'autre, le même passage de rapport se fait à quelques dizaines de mètres près
+
+/** Où le pilote engage chaque rapport. Le même juste avant la ligne, puis juste après au début du tour : un seul endroit de la piste, compté une fois. */
+export function shifts({ gears }: Pick<DrivenLap, 'gears'>, length: number): DrivenLap['gears'] {
+  const last = gears.at(-1);
+  return gears.filter(({ gear, from_m }) => from_m > 0 && !(last && gear === last.gear && from_m < last.from_m && from_m + length - last.from_m < SAME_SHIFT_M));
 }
 
 /** Une phase du tour déroulé en ligne droite : la pédale tout du long. */

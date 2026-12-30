@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { inventedDriving } from '@/catalogue/driving';
 import { trackPoints } from '@/catalogue/data';
-import { cornerNear, cornerSpans, elapsed, gapOver, gearsWithin, headingAt, lapPath, nearestOn, nodesOf, onLap, placeAt, spanAt, stretches, valueAt, within } from './drivenLap';
+import { cornerNear, cornerSpans, elapsed, gapOver, gearsWithin, headingAt, lapPath, nearestOn, nodesOf, onLap, placeAt, shifts, spanAt, stretches, valueAt, within } from './drivenLap';
 
 /** Un tour carré de 402 m, un point tous les 4 m : 100 m vers l'est, puis le nord, l'ouest et le sud ; le dernier pas n'en fait que 2. */
 const LENGTH = 402;
@@ -76,6 +76,8 @@ describe('un tour lu à un avancement', () => {
   it('va dans le sens de la course', () => {
     expect(headingAt(path, 50)).toEqual({ x: 1, y: 0 });
     expect(headingAt(path, 150)?.y).toBeCloseTo(-1); // vers le nord, donc vers le haut
+    expect([headingAt(path, 0), headingAt(path, LENGTH)]).toEqual([{ x: 1, y: 0 }, { x: 1, y: 0 }]); // sur la ligne, la fin du tour ne la fait pas tourner
+    expect(headingAt(path, LENGTH - 1)?.y).toBeCloseTo(1);
   });
 
   it('retrouve l’endroit du tour sous la souris', () => {
@@ -105,6 +107,13 @@ describe('les tronçons d’un tour', () => {
     const gears = [{ gear: 5, from_m: 0, to_m: 80 }, { gear: 3, from_m: 80, to_m: 300 }, { gear: 5, from_m: 300, to_m: LENGTH }];
     expect(gearsWithin({ gears }, -40, 120, LENGTH)).toEqual([{ gear: 5, from_m: -40, to_m: 80 }, { gear: 3, from_m: 80, to_m: 120 }]);
     expect(gearsWithin({ gears }, 100, 350, LENGTH).map(({ gear }) => gear)).toEqual([3, 5]);
+  });
+
+  it('un rapport engagé juste après la ligne, puis juste avant en fin de tour, ne se marque qu’une fois', () => {
+    const engaged = (at: number) =>
+      shifts({ gears: [{ gear: 3, from_m: 0, to_m: at }, { gear: 4, from_m: at, to_m: 200 }, { gear: 3, from_m: 200, to_m: 379 }, { gear: 4, from_m: 379, to_m: LENGTH }] }, LENGTH).map(({ from_m }) => from_m);
+    expect(engaged(22)).toEqual([200, 379]);
+    expect(engaged(120)).toEqual([120, 200, 379]);
   });
 
   it('portent la pédale de leur phase, et se taisent là où on ne sait pas', () => {

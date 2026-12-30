@@ -2,7 +2,7 @@
 // des virages et les rapports, ce qu'on lit sous la souris.
 import { memo, useMemo, type KeyboardEvent } from 'react';
 import { mediaUrl } from '@/lib/api';
-import { headingAt, nodesOf, pedalOf, placeAt, type CornerAt, type DrivenLap, type Path, type TrackEdges, type TrackPicture } from '@/lib/drivenLap';
+import { headingAt, nodesOf, pedalOf, placeAt, shifts, type CornerAt, type DrivenLap, type Path, type TrackEdges, type TrackPicture } from '@/lib/drivenLap';
 import { formatGapNumber, gapToneFrom } from '@/lib/format';
 import { placeLabels, type Point } from '@/lib/labelLayout';
 import { picturesOf, placeBubbles, ribbon, smoothLoop, toScreen, trace, type Box, type Size, type View } from '@/lib/mapView';
@@ -197,7 +197,7 @@ function layOut({ lap, path, view, size, turns, chosen, gaps }: LapLayer & { tur
   }).map((label) => ({ ...label, name: nameOf.get(label.id), gap: gaps?.get(label.id) }));
   const start = startMark(path, view, size);
   const boxes = [...names.map(({ x, y, width, height }): Box => ({ x, y, halfWidth: width / 2, halfHeight: height / 2 })), ...(start ? [start.box] : [])];
-  const gearsShown = gaps ? [] : gearMarks(lap, turns).filter(({ lowest }) => lowest || view.scale < FEW_SCALE);
+  const gearsShown = gaps ? [] : gearMarks(lap, turns, path.length).filter(({ lowest }) => lowest || view.scale < FEW_SCALE);
   const marks = gearsShown.flatMap(({ gear, from_m, lowest }) => {
     const [at, heading] = [placeAt(path, from_m), headingAt(path, from_m)];
     const p = at && toScreen(view, size, at);
@@ -225,10 +225,9 @@ export function lowestGears({ gears }: Pick<DrivenLap, 'gears'>, turns: readonly
 }
 
 /** Où j'engage chaque rapport. Le plus court de chaque virage d'abord : s'il manque de la place, c'est lui qu'on veut lire. */
-function gearMarks(lap: DrivenLap, turns: readonly Turn[]) {
+function gearMarks(lap: DrivenLap, turns: readonly Turn[], length: number) {
   const lowest = new Set(lowestGears(lap, turns).map(({ from_m }) => from_m));
-  return lap.gears
-    .filter(({ from_m }) => from_m > 0)
+  return shifts(lap, length)
     .map((gear) => ({ ...gear, lowest: lowest.has(gear.from_m) }))
     .sort((a, b) => Number(b.lowest) - Number(a.lowest) || a.from_m - b.from_m);
 }
