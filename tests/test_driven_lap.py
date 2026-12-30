@@ -291,6 +291,19 @@ def test_la_vue_porte_les_tours_du_meme_repere(race):
     assert race_view.on_the_map(race, root)["edges"] is None and race_view.state(race, root) != before
 
 
+def test_un_tour_d_avant_la_1_1_n_a_pas_de_film(race):
+    """Le film d'un tour vient avec la 1.1 : un fichier plus ancien se lit, sans film, et celui d'aujourd'hui est au schéma."""
+    dl.analyse_folder(race)
+    doc = DRIVEN_LAP.load(race)
+    old = {**doc, "version": "1.0", "laps": [{k: v for k, v in lap.items() if k != "video"} for lap in doc["laps"]]}
+    assert [lap["video"] for lap in SEEN_LAPS.check(old)["laps"]] == [None]
+    film = {"path": "courses/x/seen_laps/0.mp4", "start_s": 341.8, "end_s": 455.2}
+    SEEN_LAPS.write(race, {**doc, "laps": [{**doc["laps"][0], "car_idx": 0, "me": False, "data": "any_car", "video": film}]})
+    seen = SEEN_LAPS.load(race)
+    valid(SEEN_LAPS, seen)
+    assert seen["laps"][0]["video"] == film
+
+
 def test_sans_telemetrie_mon_tour_vient_du_replay(race):
     """Une course dont la télémétrie n'a pas été gardée : le replay donne aussi mon tour, et l'autre se compare à lui."""
     root = race.parent.parent

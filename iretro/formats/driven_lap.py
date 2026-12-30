@@ -16,7 +16,14 @@ from pathlib import Path
 
 from .core import Format
 
-DRIVEN_LAP = Format(name="iretro.driven-lap", version="1.0", filename="driven_lap.json", page="format-tour.md", compact=True)
+
+def _upgrade(doc: dict) -> dict:
+    """Avant la 1.1, aucun tour ne disait sa vidéo."""
+    return {**doc, "laps": [{"video": None, **lap} for lap in doc.get("laps") or []]}
+
+
+# 1.1 (30/12/2026) : `laps[].video`, le film de ce tour
+DRIVEN_LAP = Format(name="iretro.driven-lap", version="1.1", filename="driven_lap.json", page="format-tour.md", compact=True, upgrade=_upgrade)
 SEEN_LAPS = replace(DRIVEN_LAP, filename="seen_laps.json")
 TRACK_EDGES = Format(name="iretro.track-edges", version="1.0", filename="edges.json", page="format-tour.md#les-bords-de-la-piste", compact=True)
 

@@ -1,6 +1,6 @@
 # `driven_lap.json` et `seen_laps.json` : un tour vu de près, à poser sur la carte
 
-Format `iretro.driven-lap`, version **1.0**. Schéma : [schemas/driven-lap.schema.json](schemas/driven-lap.schema.json). Un tour y est une trajectoire en mètres, avec ce que le pilote fait des pédales, ses rapports et ses techniques. Deux fichiers par course, un seul format, un seul programme par fichier :
+Format `iretro.driven-lap`, version **1.1**. Schéma : [schemas/driven-lap.schema.json](schemas/driven-lap.schema.json). Un tour y est une trajectoire en mètres, avec ce que le pilote fait des pédales, ses rapports et ses techniques. Deux fichiers par course, un seul format, un seul programme par fichier :
 
 | Fichier | Écrit par | Contient |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ python -m iretro.seen_laps iRacingRetro\courses\<course>      le tour du plus ra
 ## Le contenu
 
 ```json
-{"format": "iretro.driven-lap", "version": "1.0", "race": "rf_1600_oulton_park9",
+{"format": "iretro.driven-lap", "version": "1.1", "race": "rf_1600_oulton_park9",
  "computed": {"at": "2026-12-30T08:00:00+0100", "tool": "59a9cbc"},
  "track": {"id": 180, "name": "Oulton Park Circuit", "config": "International", "length_m": 4286.5, "origin": [53.180009, -2.612779]},
  "step_m": 2.0,
@@ -39,6 +39,7 @@ python -m iretro.seen_laps iRacingRetro\courses\<course>      le tour du plus ra
 - Les colonnes (`t_s` à `steering_deg`) ont une valeur tous les `step_m` mètres. `null` là où elle n'est pas connue ; toute la colonne à `null` quand rien n'en est connu.
 - `phases` se suivent sans trou, de la ligne à la ligne. `gears` : le point mort d'un changement de rapport compte avec le rapport d'avant.
 - `techniques` : celles de `pilotage.json` ([format-telemetrie.md](format-telemetrie.md)), ramenées à l'avancement. Leur nom affiché n'est pas dans le fichier : la vue le pose (`formats.telemetrie.TECHNIQUES`).
+- `video` : le film de ce tour, `{"path", "start_s", "end_s"}` : son chemin relatif à `iRacingRetro/`, et le temps de session de sa première et de sa dernière image. Vu de derrière la voiture, par la même caméra Chase d'iRacing que mes courses : l'appli le met à côté du mien. `null` s'il n'a pas été filmé, et toujours pour le mien, qui est dans la course entière.
 - Jamais de nom de pilote : `car_idx` suffit.
 
 ### Les phases
@@ -86,4 +87,4 @@ python -m iretro.driven_lap.photo photo.jpg photo.json iRacingRetro\courses\<cou
 
 Cette image est celle d'iRacing : elle reste sur le PC et sur la page web privée, jamais dans le dépôt. Les tests en dessinent une.
 
-Historique : première version (30/12/2026).
+Historique : première version (30/12/2026) ; 1.1 : `laps[].video` (30/12/2026).
