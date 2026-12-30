@@ -1,0 +1,20 @@
+"""Lire le pilotage d'une autre voiture dans un replay : sa trajectoire, sa vitesse, ses pédales, ses rapports, ses techniques.
+
+Un replay ne donne d'un autre pilote que son avancement sur le tour, son volant et son rapport. Le reste se voit : une caméra
+l'accompagne à 60 m à sa verticale, et le sol de cette image se pose sur celui d'un de mes tours, dont je connais chaque place. Une
+autre, derrière elle, voit ses feux stop.
+
+  chain.py        d'une course à seen_laps.json (python -m iretro.seen_laps)
+  race.py         quels tours lire dans une course, et lequel des miens leur sert de sol
+  knowledge.py    ce que mes autres séances apprennent du circuit et de la voiture
+  filming.py      filmer un tour ; camera_set.py : mes deux caméras ; film.py : un film, et son heure
+  ground.py       le sol qui défile, et posé sur celui de mon tour ; place.py : où et quand chaque image a été prise
+  path.py         la trajectoire ; motion.py : la vitesse et les accélérations qu'elle donne
+  car_picture.py  le portrait de la voiture vue de haut ; heading.py : son angle dans chaque image, sa glisse
+  lights.py       ses feux stop, quand elle en a
+  pedals.py       les pédales qui expliquent ce mouvement, apprises sur mes tours
+  reading.py      tout cela réuni en un tour au format commun ; checks.py : ce qui s'en vérifie sans connaître la vérité
+
+Le repère de la piste et la voiture image par image sont ceux de other_driver (track.py, recording.py). Demande opencv ; seul filming.py
+demande iRacing. Ce que vaut la lecture, et ses bornes : docs/connaissances-appliquees.md.
+"""

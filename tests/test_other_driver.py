@@ -16,66 +16,10 @@ from iretro.other_driver.recording import DT, RATE
 from iretro.other_driver.regression import Regression
 from iretro.other_driver.smoother import smooth
 from iretro.other_driver.track import plane
-from iretro.telemetrie.synthetique import ecrire_ibt
-from tests.voiture_simulee import WORKSHOP, G, Track, race
+from tests.simulated_circuit import CIRCUIT, FINE, KNOT_M, REFERENCE_BEND, write_ibt
+from tests.voiture_simulee import WORKSHOP
 
 CAR = WORKSHOP[1]
-# deux moitiés identiques : le circuit se referme. Rayons choisis pour que chaque virage fasse un nombre entier de mètres
-CIRCUIT = Track([(330, 60.01 * 2 / math.pi, 90), (190, 100.01 * 2 / math.pi, 90)] * 2, seed=3)
-KNOT_M = 20                     # la ligne d'iRacing : des arcs bout à bout, dont la courbure saute à chaque nœud
-FINE = 4                        # points par mètre
-YAML = "WeekendInfo:\n TrackID: 9999\n TrackLength: {km:.4f} km\n"
-ORIGIN = (45.0, 5.0)
-
-
-def _curve(bend, step):
-    """Points et caps d'une ligne dont on donne la courbure."""
-    heading = np.concatenate([[0], np.cumsum(bend * step)])
-    middle = (heading[1:] + heading[:-1]) / 2
-    return np.concatenate([[[0, 0]], np.cumsum(np.stack([np.cos(middle), np.sin(middle)], axis=1) * step, axis=0)]), heading
-
-
-REFERENCE_BEND = np.repeat(np.array(CIRCUIT.k).reshape(-1, KNOT_M).mean(1), KNOT_M * FINE)
-REFERENCE, REFERENCE_HEADING = _curve(REFERENCE_BEND, 1 / FINE)
-
-
-def _at(table, x, step):
-    return np.stack([np.interp(x, np.arange(len(table)) * step, c) for c in np.reshape(table, (len(table), -1)).T], axis=1)
-
-
-def _positions(travelled, off):
-    """Où est la voiture (mètres vers l'est, le nord) et son avancement selon iRacing : sa projection sur la ligne de référence."""
-    line, heading = _curve(np.array(CIRCUIT.k), 1.0)
-    lap, u = np.divmod(np.asarray(travelled), CIRCUIT.n)
-    angle = _at(heading, u, 1.0)[:, 0]
-    xy = _at(line, u, 1.0) + off[:, None] * np.stack([-np.sin(angle), np.cos(angle)], axis=1)
-    x = u.copy()
-    for _ in range(12):
-        angle, bend = _at(REFERENCE_HEADING, x, 1 / FINE)[:, 0], REFERENCE_BEND[np.clip((x * FINE).astype(int), 0, len(REFERENCE_BEND) - 1)]
-        gap = xy - _at(REFERENCE, x, 1 / FINE)
-        left = gap[:, 1] * np.cos(angle) - gap[:, 0] * np.sin(angle)
-        x = x + (gap[:, 0] * np.cos(angle) + gap[:, 1] * np.sin(angle)) / (1 - bend * left)
-    return xy, lap * CIRCUIT.n + x
-
-
-def _ibt(path, laps, seed, **driver):
-    """Une course simulée, écrite comme iRacing l'enregistre."""
-    run = race(CAR, CIRCUIT, laps, seed, **driver)
-    ch, truth = run["channels"], run["truth"]
-    xy, progress = _positions(truth["travelled"], np.array(truth["off"]))
-    degree = plane(np.array([ORIGIN[0], ORIGIN[0] + 1]), np.array([ORIGIN[1] + 1, ORIGIN[1]]), ORIGIN)
-    speed = np.array(ch["speed_kmh"]) / 3.6
-    wheel = np.radians(polynomial(np.array(ch["steering_deg"]), 15, 1))         # le volant d'iRacing ne tremble pas
-    ecrire_ibt(path, [
-        ("SessionTime", 5, "s", ch["t"]), ("LapDistPct", 4, "%", (progress / CIRCUIT.n % 1.0).tolist()),
-        ("Lap", 2, "", (progress // CIRCUIT.n + 1).astype(int).tolist()), ("Speed", 4, "m/s", speed.tolist()),
-        ("Throttle", 4, "%", ch["throttle"]), ("Brake", 4, "%", ch["brake"]),
-        ("SteeringWheelAngle", 4, "rad", wheel.tolist()), ("Gear", 2, "", [3] * len(speed)),
-        ("LatAccel", 4, "m/s^2", [x * G for x in ch["lat_accel_g"]]), ("LongAccel", 4, "m/s^2", [x * G for x in ch["long_accel_g"]]),
-        ("Lat", 5, "deg", (ORIGIN[0] + xy[:, 1] / degree[1, 1]).tolist()), ("Lon", 5, "deg", (ORIGIN[1] + xy[:, 0] / degree[0, 0]).tolist()),
-        ("Alt", 4, "m", ch["alt_m"]), ("PlayerTrackSurface", 2, "", ch["track_surface"]), ("OnPitRoad", 1, "", [False] * len(speed)),
-    ], YAML.format(km=CIRCUIT.n / 1000))
-    return path
 
 
 @pytest.fixture(scope="module")
@@ -86,13 +30,13 @@ def world(tmp_path_factory):
     small.setattr(pedals, "BEND_UNITS", 120)
     small.setattr(pedals, "PEDAL_UNITS", 250)
     small.setattr(pedals, "PEDAL_DRAWS", 1)
-    model = learn([from_ibt(_ibt(here / f"moi{k}.ibt", 5, k)) for k in (1, 2)])
+    model = learn([from_ibt(write_ibt(here / f"moi{k}.ibt", CAR, 5, k)) for k in (1, 2)])
     small.undo()
     turns = [(a / CIRCUIT.n, b / CIRCUIT.n) for a, b in CIRCUIT.corners]
     edges = [0.0, *((b + c) / 2 for (_, b), (c, _) in zip(turns, turns[1:])), 1.0]
     corners = [{"id": f"V{i + 1}", "debut_pct": edges[i], "fin_pct": edges[i + 1], "apex_pct": (a + b) / 2} for i, (a, b) in enumerate(turns)]
     return {"model": model, "corners": corners, "me": from_ibt(here / "moi1.ibt"),
-            "other": from_ibt(_ibt(here / "autre.ibt", 6, 7, grip_share=0.88))}
+            "other": from_ibt(write_ibt(here / "autre.ibt", CAR, 6, 7, grip_share=0.88))}
 
 
 def _compared(world):
@@ -226,6 +170,13 @@ def test_trou_sur_la_ligne_et_prises_qui_se_chevauchent():
         assert s.lap.tolist() == whole.lap.tolist() == [4] * 105 + [5] * 95
     assert (short.surface == 3).all()
     assert long.surface.tolist() == [3] * 100 + [-1] * 9 + [3] * 91
+
+
+def test_un_enregistrement_de_plusieurs_seances(tmp_path):
+    """L'heure de session repart de zéro à chacune : sans les séparer, un instant de la course tomberait aux qualifications."""
+    path = write_ibt(tmp_path / "deux.ibt", CAR, 1, 5, qualifying_s=20.0)
+    qualifying, race = (from_ibt(path, session).seen.t for session in (1, 2))
+    assert qualifying[-1] < 20 <= race[0] and len(from_ibt(path).seen.t) == max(len(qualifying), len(race))
 
 
 def test_vu_comme_un_replay(world):

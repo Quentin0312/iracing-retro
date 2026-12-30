@@ -5,11 +5,12 @@ Format `iretro.driven-lap`, version **1.0**. Schéma : [schemas/driven-lap.schem
 | Fichier | Écrit par | Contient |
 | --- | --- | --- |
 | `courses/<course>/driven_lap.json` | `iretro.driven_lap`, étape `tour` du lot | mon meilleur tour, avec toutes mes données (`data: "all"`) |
-| `courses/<course>/seen_laps.json` | la brique qui lit le replay | des tours tirés seulement de ce qu'un replay donne de n'importe quelle voiture (`data: "any_car"`) : un pilote plus rapide, et le mien, pour vérifier que la lecture tombe juste, ou pour le montrer quand la course n'a pas de télémétrie |
+| `courses/<course>/seen_laps.json` | `iretro.seen_laps` | des tours tirés seulement de ce qu'un replay donne de n'importe quelle voiture (`data: "any_car"`) : un pilote plus rapide, et le mien, pour vérifier que la lecture tombe juste, ou pour le montrer quand la course n'a pas de télémétrie |
 
 ```
 python -m iretro.driven_lap iRacingRetro\courses\<course>     une course
 python -m iretro.driven_lap --tout                            toutes les courses qui ont une télémétrie
+python -m iretro.seen_laps iRacingRetro\courses\<course>      le tour du plus rapide, lu dans le replay (ouvre iRacing)
 ```
 
 `iretro.driven_lap` lit `course.json`, `telemetrie.json.gz` (à partir de la 1.3 pour les bords), `pilotage.json` et l'en-tête de la trace, qui dit où est le circuit. Sans télémétrie, rien n'est écrit (code de retour 2) : l'appli montre alors mon tour de `seen_laps.json`, s'il y est. Sans tour propre, `laps` est vide. L'appli le montre dans « Une course » (`driving` de la vue, [api.md](api.md)).
@@ -58,7 +59,7 @@ Un changement est daté du début du geste, pas du moment où le seuil est franc
 
 ### Vérifier la lecture d'un autre pilote
 
-`python -m iretro.driven_lap.agreement iRacingRetro\courses\<course>` compare les deux lectures de mon meilleur tour : la mienne (`driven_lap.json`) et celle tirée du seul replay (`seen_laps.json`). Distance entre les deux trajectoires, écart de vitesse et de pédales, puis chaque phase, chaque rapport et chaque technique : à combien de mètres, manqués et en trop. Ce que vaut la lecture sur ma voiture dit ce qu'elle vaut sur celle d'un autre, dont personne n'a la vérité.
+`python -m iretro.driven_lap.agreement iRacingRetro\courses\<course>` compare les deux lectures de mon meilleur tour : la mienne (`driven_lap.json`) et celle tirée du seul replay (`seen_laps.json`, où `python -m iretro.seen_laps … --controle` l'écrit). Distance entre les deux trajectoires, écart de vitesse et de pédales, puis chaque phase, chaque rapport et chaque technique : à combien de mètres, manqués et en trop. Ce que vaut la lecture sur ma voiture dit ce qu'elle vaut sur celle d'un autre, dont personne n'a la vérité.
 
 ## Les bords de la piste
 

@@ -94,6 +94,12 @@ def longueur_m(session: dict) -> float | None:
     return x or None
 
 
+def _moi(session: dict) -> dict:
+    """Ma ligne parmi les pilotes d'une séance."""
+    drv = session.get("DriverInfo") or {}
+    return next((d for d in drv.get("Drivers") or [] if d.get("CarIdx") == drv.get("DriverCarIdx")), {})
+
+
 def infos(chemin: Path, sessions: bool = True) -> dict | None:
     """Ce qu'il faut pour rattacher un .ibt : sous-session, circuit, date, plage
     de SessionTime et (si sessions) les numéros de session présents dans les
@@ -104,7 +110,7 @@ def infos(chemin: Path, sessions: bool = True) -> dict | None:
             wk = f.session.get("WeekendInfo") or {}
             nums = sorted(set(f.voies(["SessionNum"]).get("SessionNum", []))) if sessions else None
             return {"chemin": Path(chemin), "subsession_id": wk.get("SubSessionID"), "circuit_id": wk.get("TrackID"),
-                    "car_idx": (f.session.get("DriverInfo") or {}).get("DriverCarIdx"),
+                    "car_idx": (f.session.get("DriverInfo") or {}).get("DriverCarIdx"), "car_id": _moi(f.session).get("CarID"),
                     "date": f.date, "debut_s": f.debut_s, "fin_s": f.fin_s, "sessions": nums,
                     "enregistrements": f.nb_enregistrements}
     except (OSError, FormatIbtInvalide, ValueError):
@@ -257,8 +263,7 @@ def extraire(fichiers: list[Path], num_session: int | None, course_id: str) -> d
         voies = {k: [v[i] for i in ordre] for k, v in voies.items()}
     voies = {k: v for k, v in voies.items() if any(x is not None for x in v)}
     wk = session.get("WeekendInfo") or {}
-    drv = session.get("DriverInfo") or {}
-    moi = next((d for d in drv.get("Drivers") or [] if d.get("CarIdx") == drv.get("DriverCarIdx")), {})
+    drv, moi = session.get("DriverInfo") or {}, _moi(session)
     return {
         "format": TELEMETRY.name, "version": TELEMETRY.version, "race": course_id,
         "extracted": {"at": time.strftime("%Y-%m-%dT%H:%M:%S%z")},
