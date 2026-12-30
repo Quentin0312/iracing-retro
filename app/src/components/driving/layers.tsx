@@ -142,13 +142,15 @@ export const Marks = memo(function Marks({ lap, path, view, size, turns, chosen,
   };
   return (
     <g className={styles.marks}>
+      {/* Les traits des noms, puis les noms : là où il n'y a pas la place de les séparer, un trait passe derrière le nom, qui se lit. */}
+      {names.map(({ id, leader }) => leader && <line key={id} className={styles.leader} {...leader} />)}
       {bubbles.map(({ id, gear, x, y, leader }) => (
         <g key={id}>
           <line className={styles.gearLeader} {...leader} />
           <GearBubble gear={gear} x={x} y={y} radius={BUBBLE_RADIUS} />
         </g>
       ))}
-      {names.map(({ id, name, gap, x, y, width, height, leader }) => (
+      {names.map(({ id, name, gap, x, y, width, height }) => (
         <g
           key={id}
           className={styles.name}
@@ -160,7 +162,6 @@ export const Marks = memo(function Marks({ lap, path, view, size, turns, chosen,
           }}
           onKeyDown={(event) => onKeyDown(event, id)}
         >
-          {leader && <line className={styles.leader} {...leader} />}
           <rect className={styles.nameHit} x={x - width / 2} y={y - height / 2} width={width} height={height} />
           <text x={x} y={y}>
             {name}
@@ -204,7 +205,7 @@ function layOut({ lap, path, view, size, turns, chosen, gaps }: LapLayer & { tur
     return p && heading && shown(p, 0) ? [{ id: String(from_m), gear, at: p, heading, close: !lowest }] : [];
   });
   const gears = new Map(marks.map(({ id, gear }) => [id, gear]));
-  return { names, bubbles: placeBubbles(marks, { line, boxes, size, radius: BUBBLE_RADIUS, clear: BUBBLE_CLEAR }).map((bubble) => ({ ...bubble, gear: gears.get(bubble.id) })) };
+  return { names, bubbles: placeBubbles(marks, { line, boxes, links: names.flatMap(({ leader }) => leader ?? []), size, radius: BUBBLE_RADIUS, clear: BUBBLE_CLEAR }).map((bubble) => ({ ...bubble, gear: gears.get(bubble.id) })) };
 }
 
 /** Le côté extérieur d'un virage, en vecteur unité ; `null` quand la piste y est droite. */

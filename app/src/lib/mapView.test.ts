@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fromScreen, picturesOf, placeBubbles, placeTip, ribbon, smoothLoop, toScreen, viewBetween, viewOf, type Size } from './mapView';
+import { segmentNear } from './labelLayout';
+import { fromScreen, picturesOf, placeBubbles, placeTip, ribbon, smoothLoop, toScreen, viewBetween, viewOf, type Leader, type Size } from './mapView';
 
 const size: Size = { width: 800, height: 400 };
 const corners = [
@@ -77,6 +78,14 @@ describe('ce qui se pose à côté', () => {
       placed.slice(i + 1).forEach((b) => expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(20));
     });
     expect(placed.at(-1)?.y).toBeGreaterThan(200); // le nom est au-dessus
+  });
+
+  it('une bulle s’écarte du trait d’un nom', () => {
+    const at = { x: 400, y: 200 };
+    const place = (links: Leader[]) => placeBubbles([{ id: 'a', at, heading }], { line, boxes: [], links, size, radius: 9, clear: 6 })[0] ?? at;
+    const there = place([]);
+    const link = { x1: there.x, y1: there.y - 40, x2: there.x, y2: there.y + 40 }; // il passe là où elle se serait posée
+    expect(segmentNear({ x: link.x1, y: link.y1 }, { x: link.x2, y: link.y2 }, place([link]), 9)).toBe(false);
   });
 
   it('une bulle qui n’a de place que loin n’est montrée que si elle compte', () => {

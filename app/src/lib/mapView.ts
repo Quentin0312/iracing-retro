@@ -1,7 +1,7 @@
 // Une vue du circuit dont on s'approche : des mètres aux pixels, le tracé d'une ligne, la place des bulles et de l'aide.
 // Fonctions pures, testées sans navigateur.
 import type { Node, TrackPicture } from './drivenLap';
-import type { Point } from './labelLayout';
+import { segmentCrosses, segmentNear, type Point } from './labelLayout';
 
 /** Ce que montre la carte : le mètre au centre, et combien de mètres tiennent dans un pixel. */
 export interface View extends Point {
@@ -79,10 +79,17 @@ export function ribbon(nodes: readonly Node[], project: (at: Point) => Point, wi
   return `${trace([...sides.map(([left]) => left), ...sides.map(([, right]) => right).reverse()])}Z`;
 }
 
+/** Un trait, de la trajectoire à ce qu'il désigne. */
+export interface Leader {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
 export interface Bubble extends Point {
   id: string;
-  /** Du trait jusqu'à la bulle. */
-  leader: { x1: number; y1: number; x2: number; y2: number };
+  leader: Leader;
 }
 
 export interface Box extends Point {
@@ -97,12 +104,12 @@ const SLIDES = [0, 8, -8, 16, -16, 26, -26]; // un peu avant ou après, quand la
 
 /**
  * Pose les bulles de rapport à côté du trait, au plus près de l'endroit où le rapport est engagé, sans couvrir ni la
- * trajectoire, ni une autre bulle, ni un nom de virage. Dans l'ordre reçu : la dernière sans place n'est pas montrée.
- * `close` : tout près, ou pas du tout.
+ * trajectoire, ni une autre bulle, ni un nom de virage ; ni croiser un trait (`links` : ceux des noms), tant qu'une autre
+ * place existe. Dans l'ordre reçu : la dernière sans place n'est pas montrée. `close` : tout près, ou pas du tout.
  */
 export function placeBubbles(
   marks: readonly { id: string; at: Point; heading: Point; close?: boolean }[],
-  { line, boxes, size, radius, clear }: { line: readonly Point[]; boxes: readonly Box[]; size: Size; radius: number; clear: number },
+  { line, boxes, links = [], size, radius, clear }: { line: readonly Point[]; boxes: readonly Box[]; links?: readonly Leader[]; size: Size; radius: number; clear: number },
 ): Bubble[] {
   const placed: Bubble[] = [];
   const inside = (p: Point) => p.x > radius && p.x < size.width - radius && p.y > radius && p.y < size.height - radius;
@@ -120,7 +127,11 @@ export function placeBubbles(
         }),
       ),
     );
-    const p = spots.find(free);
+    const untangled = (p: Point) =>
+      links.every(({ x1, y1, x2, y2 }) => !segmentNear({ x: x1, y: y1 }, { x: x2, y: y2 }, p, radius)) &&
+      boxes.every((b) => !segmentCrosses(at, p, { ...b, hw: b.halfWidth, hh: b.halfHeight })) &&
+      placed.every((b) => !segmentNear(at, p, b, radius));
+    const p = spots.find((spot) => free(spot) && untangled(spot)) ?? spots.find(free);
     if (!p) continue;
     const d = Math.hypot(p.x - at.x, p.y - at.y);
     placed.push({ id, ...p, leader: { x1: at.x, y1: at.y, x2: p.x + ((at.x - p.x) / d) * radius, y2: p.y + ((at.y - p.y) / d) * radius } });
