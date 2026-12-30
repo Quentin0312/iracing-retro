@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { inventedDriving } from '@/catalogue/driving';
 import { trackPoints } from '@/catalogue/data';
-import { cornerNear, cornerSpans, elapsed, gapOver, headingAt, lapPath, nearestOn, nodesOf, onLap, placeAt, spanAt, stretches, valueAt, within } from './drivenLap';
+import { cornerNear, cornerSpans, elapsed, gapOver, gearsWithin, headingAt, lapPath, nearestOn, nodesOf, onLap, placeAt, spanAt, stretches, valueAt, within } from './drivenLap';
 
 /** Un tour carré de 402 m, un point tous les 4 m : 100 m vers l'est, puis le nord, l'ouest et le sud ; le dernier pas n'en fait que 2. */
 const LENGTH = 402;
@@ -99,6 +99,12 @@ describe('les tronçons d’un tour', () => {
       { kind: 'braking', from_m: 100, to_m: 110 },
     ]);
     expect(spanAt(phases, 100)?.kind).toBe('braking');
+  });
+
+  it('un rapport tenu en passant la ligne ne se lit qu’une fois', () => {
+    const gears = [{ gear: 5, from_m: 0, to_m: 80 }, { gear: 3, from_m: 80, to_m: 300 }, { gear: 5, from_m: 300, to_m: LENGTH }];
+    expect(gearsWithin({ gears }, -40, 120, LENGTH)).toEqual([{ gear: 5, from_m: -40, to_m: 80 }, { gear: 3, from_m: 80, to_m: 120 }]);
+    expect(gearsWithin({ gears }, 100, 350, LENGTH).map(({ gear }) => gear)).toEqual([3, 5]);
   });
 
   it('portent la pédale de leur phase, et se taisent là où on ne sait pas', () => {

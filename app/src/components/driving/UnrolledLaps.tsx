@@ -1,6 +1,6 @@
 // Deux tours déroulés l'un sous l'autre, calés sur le même endroit de la piste : ce que chacun fait de ses pédales, ses
 // rapports, et de combien de mètres l'un s'y prend plus tôt que l'autre.
-import { onLap, stretches, within, type CornerAt, type DrivenLap, type Span } from '@/lib/drivenLap';
+import { gearsWithin, onLap, stretches, type CornerAt, type DrivenLap, type Span } from '@/lib/drivenLap';
 import { formatLapTime } from '@/lib/format';
 import { trace } from '@/lib/mapView';
 import { useElementWidth } from '@/lib/useElementWidth';
@@ -71,8 +71,10 @@ function Row({ lap, turns, step, length, span: [from, to], x, below }: { lap: Dr
   const middle = below ? HEIGHT - ROW.gears - ROW.height / 2 : ROW.gears + ROW.height / 2;
   const gearsAt = below ? HEIGHT - BUBBLE_RADIUS : BUBBLE_RADIUS;
   const half = (pressure: number | null) => (ROW.thin + (ROW.height - ROW.thin) * (pressure ?? UNKNOWN_PRESSURE)) / 2;
+  // Au bord, la bulle d'un rapport aussitôt quitté cacherait celle du suivant.
+  const engaged = gearsWithin(lap, from, to, length).filter(({ from_m, to_m }) => from_m > from || x(to_m) - x(from) >= 3 * BUBBLE_RADIUS);
   // Quand deux bulles se toucheraient, celle du plus court : c'est lui qu'on vient lire, comme sur la carte.
-  const gears = (turns ? lowestGears(lap, turns) : within(lap.gears, from, to, length).map(({ gear, from_m }) => ({ gear, at: from_m })))
+  const gears = (turns ? lowestGears(lap, turns) : engaged.map(({ gear, from_m }) => ({ gear, at: from_m })))
     .sort((a, b) => a.gear - b.gear || a.at - b.at)
     .reduce<{ gear: number; at: number }[]>((shown, { gear, at: m }) => {
       const at = Math.min(Math.max(x(m), BUBBLE_RADIUS), x(to) - BUBBLE_RADIUS);

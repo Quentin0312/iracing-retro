@@ -135,6 +135,14 @@ export function within<T extends { from_m: number; to_m: number }>(spans: readon
     .filter((span) => span.to_m > span.from_m);
 }
 
+/** Les rapports engagés entre deux avancements ; tenu en passant la ligne, un rapport n'en fait qu'un. */
+export function gearsWithin(lap: Pick<DrivenLap, 'gears'>, from: number, to: number, length: number): DrivenLap['gears'] {
+  return within(lap.gears, from, to, length).reduce<DrivenLap['gears']>((held, next) => {
+    const last = held.at(-1);
+    return last?.gear === next.gear ? [...held.slice(0, -1), { ...last, to_m: next.to_m }] : [...held, next];
+  }, []);
+}
+
 /** Une phase du tour déroulé en ligne droite : la pédale tout du long. */
 export interface Stretch {
   kind: Phase;
