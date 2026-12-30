@@ -26,10 +26,10 @@ En ligne de commande : python -m iretro.course_data --help
 """
 from __future__ import annotations
 
-from .extraction import INPUTS, build, extraire, is_up_to_date
+from .extraction import INPUTS, build, extraire, is_up_to_date, join_parts
 from .index import index_entry, load, thumbnail, update_index
 from .laps import is_clean_lap
 from .moments import clip_entries, merge_moments
 
-__all__ = ["INPUTS", "build", "clip_entries", "extraire", "index_entry", "is_clean_lap", "is_up_to_date", "load",
-           "merge_moments", "thumbnail", "update_index"]
+__all__ = ["INPUTS", "build", "clip_entries", "extraire", "index_entry", "is_clean_lap", "is_up_to_date", "join_parts",
+           "load", "merge_moments", "thumbnail", "update_index"]

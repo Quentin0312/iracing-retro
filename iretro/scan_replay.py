@@ -52,7 +52,7 @@ def _read(ir, name):
         return None
 
 
-def _installed_version() -> str | None:
+def installed_version() -> str | None:
     """Version du simulateur installé (celui qui lit le replay) : le replay
     ne la donne pas (WeekendInfo.BuildVersion vide)."""
     extra = []
@@ -161,7 +161,7 @@ def scan(ir, out: Path, speed: int = 16, say=print) -> Path:
     if without_race(session):      # dit avant la lecture : rien à lire, ni trace à laisser
         raise NoRaceReplay("replay d'une séance sans course")
     header = {"type": "header", "format": TRACE_FORMAT, "version": TRACE_VERSION,
-              "iracing": compat.iracing_info(session, compat.sdk_version(ir), _installed_version()),
+              "iracing": compat.iracing_info(session, compat.sdk_version(ir), installed_version()),
               "player": player_car(ir), "car_vars": car_vars, "scalar_vars": scalar_vars,
               "available_vars": sorted(names),
               "camera_groups": camera_groups(ir), "race_session_num": sn,

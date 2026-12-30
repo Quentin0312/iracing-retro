@@ -12,7 +12,7 @@ from . import pace, semaine, weather
 from .corner_names import corner_name
 from .formats import CIRCUIT
 from .season import season_week
-from .semaine.donnees import lire_course, summaries_by_week
+from .semaine.donnees import lire_course, one_per_race, summaries_by_week
 
 FORMAT = "iretro.week-view"
 VERSION = "1.4"
@@ -40,12 +40,10 @@ def _map(root: Path, doc: dict) -> dict | None:
 
 def _by_race(root: Path, doc: dict) -> dict:
     """La météo et mes places (au rythme, à l'arrivée) de chaque course de la semaine, par identifiant de course."""
-    conditions, places = {}, {}
-    for race in (doc.get("evolution") or {}).get("courses") or []:
-        course = lire_course(Path(root) / "courses" / race["course"])
-        conditions[race["course"]] = weather.of_course(course.manifeste) if course else None
-        places[race["course"]] = pace.places(course.manifeste) if course else None
-    return {"weather": conditions, "places": places}
+    replays = [lire_course(Path(root) / "courses" / read["id"]) for read in doc["calcul"]["courses"]]
+    races = one_per_race([replay for replay in replays if replay])
+    return {"weather": {race.id: weather.of_course(race.manifeste) for race in races},
+            "places": {race.id: pace.places(race.manifeste) for race in races}}
 
 
 def build(root: Path, key: str) -> dict | None:
@@ -73,7 +71,7 @@ def listing(root: Path) -> dict:
             "category": last.category,
             "from": courses[0].date,
             "to": last.date,
-            "races": len(courses),
+            "races": len({course.race for course in courses}),
         })
     weeks.sort(key=lambda w: w["to"] or "", reverse=True)
     return {"format": LIST_FORMAT, "version": VERSION, "weeks": weeks}

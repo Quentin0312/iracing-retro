@@ -569,7 +569,8 @@ def race_drivers(session: dict | None) -> dict[int, dict]:
 
 
 class SpectatorReplay(ValueError):
-    """Celui qui a enregistré le replay n'a pas couru : la course à raconter est celle d'un autre pilote."""
+    """Celui qui a enregistré le replay n'y roule pas (spectateur, ou revenu dans sa course seulement pour la
+    regarder) : la course à raconter est celle d'un autre pilote."""
 
 
 class NoRaceReplay(ValueError):
@@ -739,7 +740,8 @@ def from_rows(header: dict, rows: list[dict], markers=None) -> Trace:
     if green is not None:
         _remove_formation_laps(dist, pit, green)
 
-    if player not in dist and drivers and player not in race_drivers(session):
+    drives = any(d is not None and s != IN_PIT_STALL for d, s in zip(dist.get(player, []), surface.get(player, [])))
+    if not drives and drivers and (dist or player not in race_drivers(session)):
         raise SpectatorReplay("replay enregistré en spectateur : choisir le pilote à suivre "
                               "(python -m iretro.spectator)")
     if player not in dist:

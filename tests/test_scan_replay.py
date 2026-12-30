@@ -72,7 +72,7 @@ def horloge(monkeypatch):
     monkeypatch.setattr(scan_replay, "camera_groups", lambda ir: [])
     monkeypatch.setattr(scan_replay, "incident_markers", lambda *a: [])
     monkeypatch.setattr(scan_replay.compat, "iracing_info", lambda *a: {})
-    monkeypatch.setattr(scan_replay, "_installed_version", lambda: None)
+    monkeypatch.setattr(scan_replay, "installed_version", lambda: None)
     return h
 
 

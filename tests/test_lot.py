@@ -270,8 +270,9 @@ def test_reprise_apres_echec_puis_abandon(tmp_path, monkeypatch):
     assert r["statut"] == "abandonne"
 
 
-@pytest.mark.parametrize("nom_code, statut", [("CODE_SPECTATEUR", batch_state.SPECTATED), ("CODE_SANS_COURSE", batch_state.NO_RACE)])
-def test_replay_pas_a_moi_ecarte_sans_etre_retente(tmp_path, monkeypatch, nom_code, statut):
+@pytest.mark.parametrize("nom_code, statut", [("CODE_SPECTATEUR", batch_state.SPECTATED), ("CODE_SANS_COURSE", batch_state.NO_RACE),
+                                              ("CODE_DEJA_FILMEE", batch_state.DUPLICATE)])
+def test_replay_ecarte_sans_etre_retente(tmp_path, monkeypatch, nom_code, statut):
     import types
 
     from iretro import analyses_view, retro
@@ -279,7 +280,7 @@ def test_replay_pas_a_moi_ecarte_sans_etre_retente(tmp_path, monkeypatch, nom_co
     from iretro.ecran_capture import CODE_SANS_ECRAN
     from iretro.iracing.display_mode import CODE_NOT_ON_MONITOR
     code = getattr(retro, nom_code)
-    assert code == getattr(progress, nom_code) and retro.CODE_SPECTATEUR != retro.CODE_SANS_COURSE
+    assert code == getattr(progress, nom_code) and len(progress.ECARTES) == 3
     assert code not in (0, 1, 2, progress.CODE_COURSE_RATEE, CODE_SANS_ECRAN, CODE_NOT_ON_MONITOR)
     monkeypatch.setattr(paths, "DATA_DIR", tmp_path / "sorties")
     monkeypatch.setattr(steps, "extraire", lambda nom: pytest.fail("rien à extraire"))
@@ -783,6 +784,17 @@ def test_rattrapage_saute_les_courses_de_ce_lot(tmp_path, monkeypatch):
     assert vues == ["b.rpy"]
 
 
+def test_rattrapage_refait_une_course_de_ce_lot_dont_le_releve_a_change(tmp_path, monkeypatch):
+    """Un autre replay de la même course, lu après elle, lui a laissé son relevé, plus long (iretro.same_race)."""
+    vues = []
+    monkeypatch.setattr(paths, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(steps, "rattraper_une", lambda nom, e: vues.append(nom))
+    monkeypatch.setattr(steps, "extraction_a_jour", lambda dossier: dossier.name != paths.dossier_course("a.rpy").name)
+    faite = {"etapes": {"extraction": "ok"}}
+    steps.rattraper_extractions({"replays": {"a.rpy": faite, "b.rpy": faite}}, {"a.rpy", "b.rpy"})
+    assert vues == ["a.rpy"]
+
+
 def test_duree_cumule_les_essais(tmp_path, monkeypatch):
     import types
     import iretro.fermeture as f
@@ -910,7 +922,7 @@ def test_etat_du_lot_versionne_et_ancien_relu(tmp_path):
     assert e["replays"]["a.rpy"]["statut"] == "fait"
     batch_state.save_state(tmp_path, e)
     doc = json.loads((tmp_path / "etat.json").read_text(encoding="utf-8"))
-    assert doc["format"] == "iretro.batch-state" and doc["version"] == "1.2"
+    assert doc["format"] == "iretro.batch-state" and doc["version"] == "1.3"
     _valide(BATCH_STATE, doc)
     # écrit par un outil plus récent : refusé, jamais écrasé
     (tmp_path / "etat.json").write_text(json.dumps({**doc, "version": "2.0"}), encoding="utf-8")

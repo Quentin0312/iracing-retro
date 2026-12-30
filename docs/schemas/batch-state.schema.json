@@ -34,7 +34,8 @@
               "echec",
               "abandonne",
               "spectateur",
-              "sans_course"
+              "sans_course",
+              "doublon"
             ]
           },
           "essais": {

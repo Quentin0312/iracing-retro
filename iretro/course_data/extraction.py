@@ -112,6 +112,31 @@ def result_doc(mine: dict, cars: list[dict], race_laps) -> dict:
     }
 
 
+def join_parts(parts: list[dict]) -> dict:
+    """Une course rejointe après une coupure (`iretro.same_race`), d'après les course.json de ses replays, du premier au
+    dernier : les tours et les vidéos de tous, la grille du premier qui la connaît, l'arrivée et tout le reste du dernier.
+    Une partie mouillée suffit à en faire une course mouillée (`weather.is_wet`)."""
+    last, seen = parts[-1], {}
+    for part in parts:
+        for car in part["voitures"]:
+            seen.setdefault(car["car_idx"], []).append(car)
+    arrived = {car["car_idx"]: car["arrivee"] for car in last["voitures"]}    # absente du dernier : abandon, sans place
+    cars = []
+    for idx, docs in seen.items():
+        laps = {lap["n"]: lap for car in docs for lap in car["tours"]}
+        laps = [laps[n] for n in sorted(laps)]
+        cars.append({**docs[-1], "grille": next((car["grille"] for car in docs if car["grille"]), None),
+                     "arrivee": arrived.get(idx), "tours": laps, "resume": lap_summary(laps)})
+    mine = next(car for car in cars if car["car_idx"] == last["pilote"]["car_idx"])
+    films = [film for part in parts if (film := part["videos"]["course_entiere"])]
+    wet = [pct for part in parts if (pct := compat.get(part, "conditions", "wet_track_pct")) is not None]
+    return {**last, "voitures": cars, "resultat": result_doc(mine, cars, last["resultat"]["tours_course"]),
+            "conditions": {**compat.as_dict(last.get("conditions")), "wet_track_pct": max(wet, default=None)},
+            "clips": [clip for part in parts for clip in part["clips"]],
+            "videos": {**last["videos"], "course_entiere":
+                       {**films[-1], "segments": [s for film in films for s in film["segments"]]} if films else None}}
+
+
 def circuit_doc(trace: Trace, rows: list[dict], session: dict, my_laps: list[dict], clean: bool = True) -> dict | None:
     """Tracé du circuit reconstitué depuis mes tours propres, ou (`clean=False`) depuis celui de mes autres tours
     qui se referme le mieux. None sans le cap de la voiture : le replay ne donne que celui de la voiture qui l'a

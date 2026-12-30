@@ -1,4 +1,6 @@
-"""Chaîne d'une course : images par seconde d'une vidéo, fin de la capture."""
+"""Chaîne d'une course : images par seconde d'une vidéo, fin de la capture, replays qui ne sont pas filmés."""
+import shutil
+
 import pytest
 
 from iretro import retro
@@ -86,7 +88,8 @@ def test_voiture_arretee_au_stand_pour_de_bon():
     assert fin((300.0, 480.0)) is None                                                 # longue réparation, il repart
     assert fin((200.0, 260.0), (400.0, jamais)) == pytest.approx(400.0, abs=0.5)       # un arrêt normal, puis l'abandon
     assert fin((300.0, jamais), surface=trace.ON_TRACK) is None                        # en panne sur la piste : on continue
-    assert fin((0.0, jamais)) is None                                                  # jamais partie du stand
+    with pytest.raises(trace.SpectatorReplay):                                         # jamais partie du stand : rien à filmer
+        fin((0.0, jamais))
 
 
 def test_abandon_remorque_au_stand_meme_si_iracing_lui_compte_un_tour():
@@ -122,32 +125,65 @@ def test_replay_d_une_seance_sans_course_a_son_code(monkeypatch):
     assert fin.value.code == retro.CODE_SANS_COURSE
 
 
-def test_replay_de_spectateur_a_son_code_et_n_ouvre_pas_iracing_deux_fois(tmp_path, monkeypatch):
-    """Lu une première fois : iRacing refermé, code à part. Repris : la trace suffit, iRacing reste fermé."""
-    from iretro import course_entiere, ecran_capture, fenetres_ui, fermeture, launch_replay, scan_replay, trace
+class Filmage(Exception):
+    pass
 
-    def spectateur(chemin):
-        assert chemin.exists()
-        raise trace.SpectatorReplay("replay enregistré en spectateur")
 
-    ouvertures, fermetures = [], []
+@pytest.fixture
+def iracing(tmp_path, monkeypatch):
+    """La chaîne sans iRacing : ce qu'elle fait de lui (« ouvert », « filme », « ferme »), dans l'ordre. Filmer s'arrête là."""
+    from iretro import course_entiere, ecran_capture, fenetres_ui, fermeture, launch_replay
+    faits = []
+
+    def filmer(*a, **k):
+        faits.append("filme")
+        raise Filmage
     monkeypatch.setattr(retro, "data_dir", lambda nom: tmp_path / nom)
     monkeypatch.setattr(retro, "videos_dir", lambda: tmp_path / "videos")
     monkeypatch.setattr(retro, "lower_priority", lambda: None)
     monkeypatch.setattr(retro, "arret_propre", lambda: None)
     monkeypatch.setattr(launch_replay, "resolve_replay", lambda r: r)
     monkeypatch.setattr(launch_replay, "process_running", lambda exe: False)
-    monkeypatch.setattr(launch_replay, "open_replay", lambda *a, **k: ouvertures.append(1) or object())
+    monkeypatch.setattr(launch_replay, "open_replay", lambda *a, **k: faits.append("ouvert") or object())
     monkeypatch.setattr(ecran_capture, "preparer", lambda *a, **k: False)
     monkeypatch.setattr("iretro.son_capture.preparer", lambda *a, **k: None)
+    monkeypatch.setattr(course_entiere, "filmer", filmer)
+    monkeypatch.setattr(fermeture, "instantane", lambda: set())
+    monkeypatch.setattr(fermeture, "fermer_iracing", lambda *a, **k: faits.append("ferme"))
+    monkeypatch.setattr(fenetres_ui, "remettre_appli", lambda **k: None)
+    return faits
+
+
+def test_replay_de_spectateur_a_son_code_et_n_ouvre_pas_iracing_deux_fois(iracing, monkeypatch):
+    """Lu une première fois : iRacing refermé, code à part. Repris : la trace suffit, iRacing reste fermé."""
+    from iretro import scan_replay, trace
+
+    def spectateur(chemin):
+        assert chemin.exists()
+        raise trace.SpectatorReplay("replay enregistré en spectateur")
+
     monkeypatch.setattr(scan_replay, "scan", lambda ir, out, say: out.write_bytes(b"x"))
     monkeypatch.setattr(trace, "load", spectateur)
-    monkeypatch.setattr(course_entiere, "filmer", lambda *a, **k: pytest.fail("rien à filmer"))
-    monkeypatch.setattr(fermeture, "instantane", lambda: set())
-    monkeypatch.setattr(fermeture, "fermer_iracing", lambda *a, **k: fermetures.append(1))
-    monkeypatch.setattr(fenetres_ui, "remettre_appli", lambda **k: None)
     for _ in range(2):
         with pytest.raises(SystemExit) as fin:
             retro.lancer(["r.rpy", "--course", "r", "--reprendre"])
         assert fin.value.code == retro.CODE_SPECTATEUR
-    assert len(ouvertures) == len(fermetures) == 1
+    assert iracing == ["ouvert", "ferme"]
+
+
+def test_course_deja_filmee_depuis_un_autre_replay(iracing, tmp_path, monkeypatch):
+    """Le lot ne la filme pas deux fois ; lancée à la main, la chaîne filme ce qu'on lui demande."""
+    from iretro import scan_replay
+
+    from .test_same_race import FINISH_S, film, read
+    premier, _ = read(tmp_path, "premier", ends_s=FINISH_S + 10)
+    film(premier, 1.5, FINISH_S + 9)
+    entier, _ = read(tmp_path / "ailleurs", "entier")
+    monkeypatch.setattr(scan_replay, "scan", lambda ir, out, say: shutil.copy(entier / "trace.jsonl.gz", out))
+    with pytest.raises(SystemExit) as fin:
+        retro.lancer(["r.rpy", "--course", "second", "--reprendre"])
+    assert fin.value.code == retro.CODE_DEJA_FILMEE and iracing == ["ouvert", "ferme"]
+    assert not list((tmp_path / "courses" / "second").iterdir())
+    with pytest.raises(Filmage):
+        retro.lancer(["r.rpy", "--course", "essai"])
+    assert iracing[2:] == ["ouvert", "filme", "ferme"]

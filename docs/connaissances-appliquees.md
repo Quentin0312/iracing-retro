@@ -102,7 +102,8 @@ Limites :
 
 Théorie : [reconnaitre-sans-telemetrie.md](connaissances/reconnaitre-sans-telemetrie.md). Données : [format-trace.md](format-trace.md).
 
-- **Les fichiers gardés aujourd'hui ne suffisent pas** : la trace est lue en x16 (une valeur toutes les 0,27 s environ), sans volant ni rapport des autres, et le `lap_pct` de `telemetrie.json.gz` est arrondi à 5 décimales, soit 4 cm : trop grossier pour en tirer une accélération fine. Il faut une relecture en vitesse normale pour les pédales ([ci-dessous](#son-trail-braking)). **Deux choses y sont quand même** : la vitesse partout sur le tour, et le début de chaque vrai freinage de chaque voiture, à 1 ou 2 m près (`iretro/perf/driving.py`, mesuré dans [format-reference.md](format-reference.md#ce-que-valent-ces-mesures)).
+- **Le relevé pris pendant le filmage** (`car_frames.jsonl.gz`, [format-car-frames.md](format-car-frames.md)) donne l'avancement, le volant et le rapport de chaque voiture 60 fois par seconde : il en faut autant pour les pédales ([ci-dessous](#son-trail-braking)). Une course filmée avant lui n'en a pas.
+- **Les autres fichiers ne suffisent pas** : la trace est lue en x16 (une valeur toutes les 0,27 s environ), sans volant ni rapport des autres, et le `lap_pct` de `telemetrie.json.gz` est arrondi à 5 décimales, soit 4 cm : trop grossier pour en tirer une accélération fine. **Deux choses y sont quand même** : la vitesse partout sur le tour, et le début de chaque vrai freinage de chaque voiture, à 1 ou 2 m près (`iretro/perf/driving.py`, mesuré dans [format-reference.md](format-reference.md#ce-que-valent-ces-mesures)).
 - Le régime d'un autre pilote (`CarIdxRPM`) est figé : il ne vient que du son.
 - Le volant d'un autre pilote est grossier (pas de 0,47° au centre, plus gros quand le volant tourne, environ 28 changements par seconde) : les petites corrections disparaissent, le contre-braquage franc reste.
 - Les calculs d'ordre de grandeur de la base se vérifient sur ma voiture, dont le `.ibt` donne la vérité (`rpm`, `throttle`, accélération, latitude et longitude).
@@ -111,7 +112,7 @@ Théorie : [reconnaitre-sans-telemetrie.md](connaissances/reconnaitre-sans-telem
 
 ### Son trail braking
 
-`iretro/other_driver/` (28/12/2026) le lit à partir de l'avancement, du volant et du rapport relevés 60 fois par seconde, et de mes propres `.ibt` avec la même voiture sur le même circuit. Ses pédales passent ensuite par le même moteur que les miennes. Rien n'est affiché : la chaîne de capture ne relève pas encore les autres voitures à cette cadence.
+`iretro/other_driver/` (28/12/2026) le lit à partir de ce relevé, et de mes propres `.ibt` avec la même voiture sur le même circuit. Ses pédales passent ensuite par le même moteur que les miennes. Rien n'est affiché.
 
 **Examen** : critères écrits avant, code figé, quinze séances sur le sec jamais regardées (onze avec des passages propres, 201 en tout), comparé chaque fois à « il fait comme moi ». Les nombres sont dans [la base](connaissances/reconnaitre-sans-telemetrie.md#ce-que-donne-la-mesure).
 

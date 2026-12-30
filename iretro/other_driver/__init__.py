@@ -17,8 +17,8 @@ Tout s'apprend sur mes propres enregistrements (.ibt), avec la même voiture et 
   marks.py        ses gestes habituels par virage, dans les mots et les repères de ma télémétrie
 
 Ce que la lecture vaut, mesuré sur des séances jamais regardées : docs/connaissances-appliquees.md, « Lire un autre pilote
-dans le replay ». Rien ne l'affiche dans l'appli : la chaîne de capture ne relève pas encore les autres voitures 60 fois par
-seconde (la trace d'une course ne les voit que 4 fois par seconde). Demande numpy ; ni iRacing, ni Windows.
+dans le replay ». Les autres voitures : `iretro.formats.read_car_frames`, dont les colonnes sont celles qu'attend `seen`.
+Rien ne l'affiche dans l'appli. Demande numpy ; ni iRacing, ni Windows.
 """
 from __future__ import annotations
 
