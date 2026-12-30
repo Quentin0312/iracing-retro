@@ -1,7 +1,5 @@
-"""Le simulateur d'iRacing tourne-t-il ? Question posée toutes les quelques secondes par l'appli restée en
-fond (`iretro.background_view`) : elle doit ne rien coûter. La liste des processus vient donc directement de
-Windows (moins de 10 ms), sans lancer `tasklist` comme `iretro.fermeture`, qui a besoin des numéros de
-processus pour fermer iRacing.
+"""Quels programmes sont ouverts sur le PC ? La liste vient directement de Windows : moins de 10 ms (l'appli restée en
+fond la demande toutes les quelques secondes), et aucun texte à décoder (celui de `tasklist` dépend de la langue).
 
 `command_line` : les mots avec lesquels un programme a été lancé (`iracing.display_mode` y lit où le jeu s'ouvre).
 """
@@ -83,9 +81,13 @@ def command_line(pid: int) -> str | None:
         k32.CloseHandle(handle)
 
 
+def process_running(exe: str) -> bool:
+    return exe.lower() in process_names()
+
+
 def sim_running() -> bool:
     """Le simulateur est-il ouvert (une course, ou un filmage) ?"""
-    return SIM_EXE.lower() in process_names()
+    return process_running(SIM_EXE)
 
 
-__all__ = ["command_line", "process_names", "processes", "sim_running"]
+__all__ = ["command_line", "process_names", "process_running", "processes", "sim_running"]

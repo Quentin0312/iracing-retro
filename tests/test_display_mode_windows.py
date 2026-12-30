@@ -1,6 +1,7 @@
 """Le jeu à l'écran et non dans le casque VR, essayé sous Windows avec de vrais programmes : une fausse application
 iRacing et un faux jeu, copies de Python sous les noms d'iRacing. La lecture de la fenêtre, les clics, la ligne de commande,
-la fermeture du jeu et le gardien d'un programme tué sont les vrais.
+la fermeture du jeu et le gardien d'un programme tué sont les vrais. L'application est aussi imitée par une page web, ce
+qu'elle est, ouverte dans le navigateur de la machine de CI (ailleurs, sa fenêtre prendrait le clavier).
 
 Rien n'est lancé si le vrai iRacing est ouvert : ces essais cliquent dans son application et ferment le jeu."""
 from __future__ import annotations
@@ -19,6 +20,8 @@ from iretro.iracing import app_ui, display_mode as dm, mode_selector as ms, runn
 
 pytestmark = pytest.mark.windows
 FAKE_APP = Path(__file__).with_name("fake_iracing_app.py")
+FAKE_PAGE = Path(__file__).with_name("fake_iracing_page.html")
+BROWSERS = (r"Microsoft\Edge\Application\msedge.exe", r"Google\Chrome\Application\chrome.exe")
 SLEEP = "import time; time.sleep(120)"
 
 
@@ -67,6 +70,7 @@ def test_essai_du_pc_aller_retour_puis_programme_tue(app, tmp_path):
                        timeout=200, cwd=FAKE_APP.parent.parent,
                        env={**os.environ, "IRETRO_DIR": str(tmp_path / "sorties"), "PYTHONUTF8": "1"})
     assert r.returncode == 0, r.stdout + r.stderr
+    assert "Lecture de l'application : " in r.stdout
     assert "Aller-retour : openxr, monitor, openxr." in r.stdout and "openxr, monitor, openxr (remis" in r.stdout
     assert choice(app) == "openxr"
     assert not (tmp_path / "sorties" / "etat" / "mode-affichage.json").exists() and lire_runonce(dm.RUNONCE_NAME) is None
@@ -85,6 +89,44 @@ def test_lire_ecrire_et_cliquer_dans_une_vraie_fenetre(app):
     details = {d["name"]: d for d in app.describe()}
     assert details["OpenXR"]["picked"] and not details["Monitor"]["picked"] and "Invoke" in details["Display"]["patterns"]
     assert details["Monitor"]["rect"][2] > details["Monitor"]["rect"][0]
+
+
+@pytest.fixture
+def web_app(tmp_path, monkeypatch):
+    """La fausse page dans une vraie fenêtre de navigateur, comme l'application iRacing."""
+    folders = [Path(os.environ[name]) for name in ("ProgramFiles(x86)", "ProgramFiles") if name in os.environ]
+    browser = next((folder / tail for tail in BROWSERS for folder in folders if (folder / tail).exists()), None)
+    if not os.environ.get("IRETRO_CI") or browser is None:
+        pytest.skip("ouvre une fenêtre de navigateur : seulement en CI")
+    monkeypatch.setattr(app_ui, "UI_EXE", browser.name)
+    p = subprocess.Popen([str(browser), f"--app={FAKE_PAGE.as_uri()}", f"--user-data-dir={tmp_path / 'profil'}", "--no-first-run",
+                          "--no-default-browser-check", "--force-renderer-accessibility", "--window-size=1000,900"])
+    app = app_ui.App()
+    try:
+        ready = ms.wait(lambda: choice(app) == "openxr", 60)
+        assert ready, [app_ui.exe_of(w.CurrentProcessId) + " : " + (w.CurrentName or "") for w in top_windows(app)]
+        yield app
+    finally:
+        subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
+        p.wait(10)
+
+
+def top_windows(app):
+    found = app._uia.GetRootElement().FindAll(app_ui.SCOPE_CHILDREN, app._uia.CreateTrueCondition())
+    return [found.GetElement(i) for i in range(found.Length)]
+
+
+def test_vraie_page_lue_d_un_coup_et_reglee(web_app):
+    """Près de 600 éléments : demandés un par un, le choix changeait trop lentement pour être vérifié (30/12)."""
+    begun = time.perf_counter()
+    nodes = web_app.read()
+    seconds = time.perf_counter() - begun
+    assert len(nodes) > 500 and ("Display", "Button") in nodes and seconds < 2, (len(nodes), seconds)
+    selector = ms.Selector(web_app)
+    for mode in ("openxr", "monitor", "openvr", "openxr"):
+        assert selector.choose(mode) is True and choice(web_app) == mode and selector.read() == mode
+    link = next(i for i, (n, t) in enumerate(web_app.read()) if (n, t) == ("course 7", "Hyperlink"))
+    assert web_app.value(link) == "https://exemple.invalid/course/7"
 
 
 def test_vrai_jeu_ouvert_dans_le_casque_referme_avec_son_lanceur(python_as, tmp_path):

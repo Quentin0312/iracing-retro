@@ -32,6 +32,7 @@ from iretro.formats import COURSE, FULL_RACE, TELEMETRY, TRACE, is_filmed
 from iretro.iracing import display_mode, videos
 from iretro.iracing.app_ui import MIN_NODES, App
 from iretro.iracing.mode_selector import MONITOR, Selector, wait
+from iretro.lot import process
 from iretro.version import code_version
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -44,7 +45,7 @@ SOUND_S, SETTLE_S = 60.0, 150.0      # les gardiens passent toutes les 2 à 5 s,
 QUIET_DB = -40.0             # au-dessous, la vidéo est muette
 LAST_LINES = 8               # du journal d'un filmage raté, recopiées dans le rapport
 
-RETRO = [sys.executable, "-X", "utf8", "-u", "-m", "iretro.retro"]
+RETRO = [sys.executable, "-m", "iretro.retro"]
 # Ce que le journal d'un bon filmage dit (True) ou ne dit jamais : les mots cherchés, et ce qu'ils prouvent.
 JOURNAL = ((True, "Le jeu s'ouvre à l'écran", "jeu ouvert à l'écran"),
            (True, " retrouvé.", "choix écran ou casque rendu"),
@@ -124,8 +125,9 @@ class Chain:
         self.opened = fermeture.instantane()
         self.path = OUT / f"{journal}.log"
         with self.path.open("w", encoding="utf-8") as out:
-            self.process = subprocess.Popen([*RETRO, replay, "--sans-montage", *options], cwd=ROOT, stdin=subprocess.DEVNULL,
-                                            stdout=out, stderr=subprocess.STDOUT, creationflags=fermeture.NO_WINDOW)
+            self.process = subprocess.Popen([*RETRO, replay, "--sans-montage", *options], cwd=ROOT, env=process.environnement_etape(),
+                                            stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+                                            creationflags=fermeture.NO_WINDOW)
 
     @property
     def journal(self) -> str:
@@ -223,8 +225,8 @@ class Trial:
             self.left_as_it_was(chosen)
 
     def choice_goes_and_returns(self) -> None:
-        done = subprocess.run([sys.executable, "-X", "utf8", "-m", "iretro.iracing.display_mode", "--essai"], cwd=ROOT,
-                              capture_output=True, encoding="utf-8", errors="replace", creationflags=fermeture.NO_WINDOW)
+        done = subprocess.run([sys.executable, "-m", "iretro.iracing.display_mode", "--essai"], cwd=ROOT, capture_output=True,
+                              encoding="utf-8", errors="replace", creationflags=fermeture.NO_WINDOW)
         self.quote((done.stdout + done.stderr).splitlines())
         self.check((done.returncode == 0, "choix écran ou casque changé puis rendu, même par un programme tué"))
 
@@ -335,7 +337,7 @@ def main() -> None:
     if batch_state.read_lock(DATA_DIR / "lot") or fermeture.sim_ouvert() or awake.session_locked():
         raise SystemExit("Une analyse est en cours, le simulateur est ouvert ou la session est verrouillée : rien n'est essayé.")
     if not a.ici:
-        if demarrer_detache([sys.executable, "-X", "utf8", "-m", "tests.essai_capture", race.name, "--ici"], cwd=ROOT, console=True) is None:
+        if demarrer_detache([sys.executable, "-m", "tests.essai_capture", race.name, "--ici"], cwd=ROOT, console=True) is None:
             raise SystemExit("L'essai n'a pas pu démarrer.")
         print(f"Essai lancé pour une vingtaine de minutes. Rapport, fini quand sa dernière ligne dit « FINI » : {OUT / 'rapport.txt'}")
         return

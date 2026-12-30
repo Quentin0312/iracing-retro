@@ -104,7 +104,7 @@ def _note_appli() -> Path:
 
 
 def _appli_ouverte() -> bool:
-    from .iracing.app_ui import process_running
+    from .iracing.running import process_running
     return sys.platform == "win32" and process_running(UI_EXE)
 
 
@@ -568,7 +568,7 @@ def _essai_sur(ecran: Ecran | None, ecrans: list[Ecran]) -> bool:
     garder(ecran, exes={exe.name})
     try:
         out = subprocess.run([str(exe), "-I", "-c", _FENETRE_ESSAI, str(principal.x + 100), str(principal.y + 100)],
-                             capture_output=True, text=True, timeout=20).stdout.split()
+                             capture_output=True, text=True, errors="replace", timeout=20).stdout.split()
     finally:
         liberer(attente_s=0)
         _exes.clear()

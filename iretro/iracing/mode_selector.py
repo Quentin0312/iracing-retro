@@ -29,11 +29,13 @@ NAMELESS = {"", "button", "menu", "options", "icon"}       # nom d'un bouton san
 PROMPT = ("simdisplaymode", "selectthedisplaymode")        # son titre, absent selon la version, et la phrase dessous
 LAUNCH, BACK = "launchsim", "back"
 
+# Une lecture de l'application peut prendre plusieurs secondes : aucun délai ne suffit à lui seul, chacun laisse aussi
+# un nombre d'essais (30/12 : le choix changeait, et le programme renonçait avant de l'avoir relu).
 POLL_S = 0.4
 FIND_S = 3.0                 # le bouton est sur toutes les pages : absent au bout de ce temps, il n'est pas reconnu
 MENU_S = 2.0                 # le menu met un instant à s'ouvrir ; recliquer trop tôt le refermerait
 REVEAL_S = 4.0               # l'écran se rallume, puis la page est redessinée
-SWITCH_S = 20.0              # une dizaine d'essais
+SWITCH_S, SWITCH_TRIES = 20.0, 3
 PROMPT_S = 8.0               # la fenêtre peut rester jusqu'à ce que le jeu démarre : ne pas le lancer deux fois
 
 
@@ -55,7 +57,7 @@ def shown(nodes) -> dict[str, list[int]]:
     return {mode: sorted(elements, key=lambda i: nodes[i][1] not in CLICKABLE) for mode, elements in found.items()}
 
 
-def wait(condition: Callable, delay_s: float, tries: int = 1):
+def wait(condition: Callable, delay_s: float, tries: int = 2):
     """La valeur de `condition()` dès qu'elle est vraie ; sinon la dernière, une fois passés le délai et `tries` essais."""
     end = time.monotonic() + delay_s
     while not (value := condition()):
@@ -73,79 +75,79 @@ class Selector:
 
     def __init__(self, app, reveal: Callable[[], None] | None = None):
         self.app, self._reveal = app, reveal
+        self._nodes: list[tuple[str, str]] = []
         self.menu: list[dict] = []   # les entrées du menu telles que Windows les décrit, si leur choix n'est pas compris
 
     def read(self) -> str | None:
         """Le mode choisi, lu dans le menu, refermé aussitôt. None s'il n'est pas reconnu."""
         def look():
-            close = self._open()
-            if close is None:
-                return None
-            mode = self._chosen()
-            if mode is None:
-                self.menu = [e for e in self.app.describe() if mode_of(e["name"])]
-            close()
-            return mode
-        return wait(look, FIND_S, tries=2)
-
-    def choose(self, mode: str) -> bool:
-        """Choisit `mode` ; True seulement si l'application l'affiche ensuite."""
-        end, turn = time.monotonic() + SWITCH_S, 0
-        while time.monotonic() < end:
-            close = self._open()
-            if close is None:
-                time.sleep(POLL_S)
-                continue
-            if self._chosen() == mode:
-                close()
-                return True
-            entries = shown(self.app.read()).get(mode)
+            entries = self._open()
+            mode = self._chosen(entries)
             if entries:
-                self.app.activate(entries[turn % len(entries)])     # le menu se referme de lui-même
-                turn += 1
-                wait(lambda: not self._is_open(), MENU_S)
-            else:
-                close()
-        return False
+                self._close()
+            return mode
+        return wait(look, FIND_S)
 
-    def _is_open(self) -> bool:
-        return len(shown(self.app.read())) > 1
+    def choose(self, mode: str) -> bool | None:
+        """Choisit `mode`. True : l'application l'affiche ensuite. None : demandé, mais elle ne dit pas où elle en est.
+        False : elle en affiche un autre, ou il n'a pas pu être demandé."""
+        end, tries, asked = time.monotonic() + SWITCH_S, 0, 0
+        while True:
+            entries = self._open()
+            seen = self._chosen(entries)
+            done = seen == mode or (tries >= SWITCH_TRIES and time.monotonic() >= end)
+            elements = entries.get(mode)
+            if elements and not done:
+                self.app.activate(elements[asked % len(elements)])         # le menu se referme de lui-même
+                asked += 1
+                wait(lambda: not self._entries(), MENU_S)
+            elif entries:
+                self._close()
+            if done:
+                return seen == mode or (None if asked and seen is None else False)
+            tries += 1
+            time.sleep(POLL_S)
 
-    def _open(self) -> Callable[[], None] | None:
-        """Ouvre le menu, sans rien y choisir, et renvoie de quoi le refermer. Déjà ouvert, il le reste. None s'il ne se
-        montre pas."""
-        if self._is_open():
-            return lambda: None
-        if not self._click():
-            return None
-        if not wait(self._is_open, MENU_S) and self._reveal:
+    def _entries(self) -> dict[str, list[int]]:
+        """Relit l'application. Menu ouvert : ses entrées, {mode: index des éléments} ; vide sinon."""
+        self._nodes = self.app.read() or []
+        modes = shown(self._nodes)
+        return modes if len(modes) > 1 else {}
+
+    def _open(self) -> dict[str, list[int]]:
+        """Les entrées du menu, ouvert s'il ne l'était pas, sans rien y choisir ; vide s'il ne se montre pas."""
+        entries = self._entries()
+        if entries or not self._click():
+            return entries
+        entries = wait(self._entries, MENU_S)
+        if not entries and self._reveal:
             self._reveal()
             self._reveal = None
-            wait(self._is_open, REVEAL_S)
-        if self._is_open():
-            return self._close
-        self._click()
-        return None
+            entries = wait(self._entries, REVEAL_S)
+        if not entries:
+            self._click()
+        return entries
 
     def _close(self) -> None:
-        if self._is_open():
-            self._click()
-            wait(lambda: not self._is_open(), MENU_S)
+        self._click()
+        wait(lambda: not self._entries(), MENU_S)
 
     def _click(self) -> bool:
         """Le même bouton ouvre le menu et le referme."""
-        button = find_by_label(self.app.read() or [], BUTTON_LABELS, "Button")
+        button = find_by_label(self._nodes, BUTTON_LABELS, "Button")
         return button is not None and self.app.activate(button)
 
-    def _chosen(self) -> str | None:
-        """Menu ouvert : l'entrée cochée pour Windows, sinon la seule dessinée autrement que les autres."""
-        entries = {mode: elements[0] for mode, elements in shown(self.app.read()).items()}
-        found = [mode for mode, i in entries.items() if self.app.picked(i)]
+    def _chosen(self, entries: dict[str, list[int]]) -> str | None:
+        """L'entrée cochée pour Windows, sinon la seule dessinée autrement que les autres. Pas comprise, elle est décrite."""
+        found = [mode for mode, elements in entries.items() if self.app.picked(elements[0])]
         if not found:
-            looks = {mode: self.app.look(i) for mode, i in entries.items()}
-            if all(looks.values()):                        # sans classe : l'entrée est partie avec le menu
+            looks = {mode: self.app.look(elements[0]) for mode, elements in entries.items()}
+            if all(looks.values()):
                 found = [mode for mode, look in looks.items() if [*looks.values()].count(look) == 1]
-        return found[0] if len(found) == 1 else None
+        if len(found) == 1:
+            return found[0]
+        self.menu = self.app.describe(i for elements in entries.values() for i in elements) or self.menu
+        return None
 
 
 # ---------- la fenêtre « Sim Display Mode » ----------

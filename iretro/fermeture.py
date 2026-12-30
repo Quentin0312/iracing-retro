@@ -15,8 +15,6 @@ vient d'être rendu aux enceintes, où il jouerait pendant l'attente.
 """
 from __future__ import annotations
 
-import csv
-import io
 import subprocess
 import sys
 import time
@@ -33,15 +31,6 @@ DELAI_FORCE_S = 10.0        # un simulateur forcé met quelques secondes à lib�
 
 
 # ---------- fonctions pures (testées sans Windows) ----------
-def parse_tasklist(csv_text: str) -> dict:
-    """Sortie de `tasklist /FO CSV /NH` -> {nom de l'exe en minuscules: [pid, ...]}."""
-    found = {}
-    for row in csv.reader(io.StringIO(csv_text)):
-        if len(row) >= 2 and row[1].strip().isdigit():
-            found.setdefault(row[0].strip().lower(), []).append(int(row[1]))
-    return found
-
-
 def a_fermer(avant, maintenant) -> list:
     """Programmes iRacing ouverts maintenant mais pas avant, dans l'ordre de fermeture."""
     avant = {e.lower() for e in avant}
@@ -73,16 +62,17 @@ def mettre_en_pause(ir) -> None:
 
 # ---------- Windows ----------
 def _run(args):
-    return subprocess.run(args, capture_output=True, text=True, creationflags=NO_WINDOW if sys.platform == "win32" else 0)
+    return subprocess.run(args, capture_output=True, creationflags=NO_WINDOW if sys.platform == "win32" else 0)
 
 
 def processus() -> dict:
     """Programmes iRacing ouverts : {exe en minuscules: [pid, ...]}."""
-    if sys.platform != "win32":
-        return {}
-    out = _run(["tasklist", "/FO", "CSV", "/NH"]).stdout
-    names = {e.lower() for e in IRACING_EXES}
-    return {k: v for k, v in parse_tasklist(out).items() if k in names}
+    from .iracing.running import processes       # ce module prend ici les noms des programmes
+    names, found = {e.lower() for e in IRACING_EXES}, {}
+    for name, pid in processes():
+        if name in names:
+            found.setdefault(name, []).append(pid)
+    return found
 
 
 def sim_ouvert() -> bool:

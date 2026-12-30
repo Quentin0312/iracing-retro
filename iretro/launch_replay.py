@@ -31,7 +31,8 @@ from .awake import session_locked
 from .config import config
 from .fermeture import SIM_EXE, UI_EXE
 from .iracing import display_mode
-from .iracing.app_ui import MIN_NODES, NO_WINDOW, App, find_by_label, letters, process_running, save_tree
+from .iracing.app_ui import MIN_NODES, NO_WINDOW, App, find_by_label, letters, save_tree
+from .iracing.running import process_running
 
 COLD_START_S = 240.0     # démarrer l'application et se connecter peut prendre plusieurs minutes
 POLL_S = 0.4             # on regarde l'état réel souvent plutôt que d'attendre un délai fixe

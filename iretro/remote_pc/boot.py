@@ -68,7 +68,7 @@ def parse_sid(csv_line: str) -> str:
 
 
 def current_sid() -> str:
-    return parse_sid(subprocess.run(["whoami", "/user", "/fo", "csv", "/nh"], capture_output=True, text=True).stdout)
+    return parse_sid(subprocess.run(["whoami", "/user", "/fo", "csv", "/nh"], capture_output=True, text=True, errors="replace").stdout)
 
 
 def install() -> int:

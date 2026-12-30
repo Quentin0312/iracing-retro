@@ -21,14 +21,14 @@ class Outils:
         cmd = [self.ffmpeg, "-hide_banner", "-y", "-loglevel", "info" if self.verbeux else "error", *args]
         if self.verbeux:
             print(" ".join(cmd))
-        r = subprocess.run(cmd, cwd=cwd, capture_output=not self.verbeux, text=True)
+        r = subprocess.run(cmd, cwd=cwd, capture_output=not self.verbeux, encoding="utf-8", errors="replace")
         if r.returncode != 0:
             raise RuntimeError(f"ffmpeg a échoué ({r.returncode}) :\n{(r.stderr or '')[-3000:]}")
 
     def sonder(self, fichier: Path) -> dict:
         r = subprocess.run([self.ffprobe, "-v", "error", "-show_entries",
                             "format=duration:stream=codec_type,width,height,avg_frame_rate,duration",
-                            "-of", "json", str(fichier)], capture_output=True, text=True)
+                            "-of", "json", str(fichier)], capture_output=True, encoding="utf-8", errors="replace")
         if r.returncode != 0:
             raise RuntimeError(f"ffprobe ne peut pas lire {fichier} : {r.stderr.strip()}")
         info = json.loads(r.stdout)
@@ -97,5 +97,5 @@ def nvenc_available(ffmpeg: str, codec: str) -> bool:
     """Vrai si un encodage NVENC (« h264_nvenc », « hevc_nvenc ») fonctionne réellement (carte NVIDIA présente)."""
     r = subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
                         "color=black:s=256x256:d=0.2", "-c:v", codec, "-f", "null", "-"],
-                       capture_output=True, text=True)
+                       capture_output=True)
     return r.returncode == 0

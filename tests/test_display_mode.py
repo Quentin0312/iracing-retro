@@ -32,11 +32,12 @@ FILLER = [El(f"élément {i}") for i in range(app_ui.MIN_NODES + 5)]
 class FakeApp:
     """L'application du PC de Quentin (30/12) : un bouton « Display » parmi d'autres, et le menu qu'il ouvre, où l'entrée
     choisie n'a pas la classe des autres. `label` : le nom du bouton. `mark` : ce qui distingue l'entrée choisie, sa classe ou
-    une coche. `hidden` : page couverte, le menu s'ouvre sans se montrer. `stuck` : choisir n'y change rien."""
+    une coche. `hidden` : page couverte, le menu s'ouvre sans se montrer. `stuck` : choisir n'y change rien. `slow` : (pc,
+    secondes que prend une lecture) ; la page met en plus une lecture à montrer l'effet d'un clic."""
 
-    def __init__(self, mode="openxr", label="Display", mark="classe", hidden=False, stuck=False):
-        self.mode, self.label, self.mark, self.hidden, self.stuck = mode, label, mark, hidden, stuck
-        self.opened, self.clicks, self.history = False, [], [mode]
+    def __init__(self, mode="openxr", label="Display", mark="classe", hidden=False, stuck=False, slow=None):
+        self.mode, self.label, self.mark, self.hidden, self.stuck, self.slow = mode, label, mark, hidden, stuck, slow
+        self.opened, self.clicks, self.history, self.page = False, [], [mode], None
 
     def _elements(self):
         found = [El("", "Button", "cloche"), El("Cart", "Button", "panier"), El(self.label, "Button", "menu"),
@@ -48,10 +49,16 @@ class FakeApp:
         return found
 
     def read(self):
-        return [(e.name, e.type) for e in self._elements()]
+        now = self._elements()
+        if self.slow:
+            pc, seconds = self.slow
+            pc.now += seconds
+            now, self.page = self.page or now, now
+        return [(e.name, e.type) for e in now]
 
-    def describe(self):
-        return [{"name": e.name, "class": e.look} for e in self._elements()]
+    def describe(self, which=None):
+        found = self._elements()
+        return [{"name": found[i].name, "class": found[i].look} for i in (range(len(found)) if which is None else which)]
 
     def look(self, i):
         return self._elements()[i].look
@@ -158,10 +165,10 @@ def test_choix_lu_dans_le_menu_referme_aussitot(label, mark):
     assert ms.Selector(app).read() == "openvr" and app.clicks == ["menu", "menu"] and app.history == ["openvr"]
 
 
-def test_menu_deja_ouvert_lu_et_laisse_ouvert():
+def test_menu_deja_ouvert_lu_et_referme():
     app = FakeApp()
     app.opened = True
-    assert ms.Selector(app).read() == "openxr" and app.clicks == []
+    assert ms.Selector(app).read() == "openxr" and app.clicks == ["menu"] and not app.opened
 
 
 def test_note_ecrite_avant_de_changer_le_choix(pc):
@@ -182,6 +189,24 @@ def test_choix_qui_ne_change_pas_refuse_avant_de_lancer(pc):
         dm.force_monitor(app, pc.say)
     app.opened = None
     assert dm.restore(app, pc.say) and dm.read_note() is None                    # resté sur OpenXR : rien à remettre
+
+
+@pytest.mark.parametrize("seconds", [0.3, 4, 15])
+def test_application_lente_a_lire(pc, seconds):
+    """30/12, 4 s par lecture sur le PC de Quentin : l'écran était bien choisi, et le programme renonçait avant de le voir."""
+    app = FakeApp("openxr", slow=(pc, seconds))
+    assert dm.force_monitor(app, pc.say) == dm.MONITOR and app.mode == "monitor"
+    assert dm.restore(app, pc.say) and app.mode == "openxr" and not app.opened and dm.read_note() is None
+
+
+def test_changement_que_l_application_ne_confirme_pas(pc):
+    """L'écran est choisi, puis plus rien ne distingue l'entrée choisie : la ligne de commande du jeu tranchera. Ensuite
+    OpenXR revient, et la note n'est effacée qu'une fois ce choix revu."""
+    app = FakeApp("openxr")
+    app.look = lambda i: "css" if app.mode == "monitor" else FakeApp.look(app, i)
+    assert dm.force_monitor(app, pc.say) is None and app.mode == "monitor" and "sans que l'application le confirme" in pc.said[0]
+    assert dm.read_note()["mode"] == "openxr" and pc.guards
+    assert dm.restore(app, pc.say) and app.mode == "openxr" and dm.read_note() is None
 
 
 def test_bouton_inconnu_laisse_le_jeu_trancher(pc):

@@ -148,7 +148,7 @@ def duree_video(video: Path) -> float | None:
     probe = ffprobe_voisin(chemin_ffmpeg())
     try:
         r = subprocess.run([str(probe) if probe.exists() else "ffprobe", "-v", "error", "-show_entries",
-                            "format=duration", "-of", "csv=p=0", str(video)], capture_output=True, text=True,
+                            "format=duration", "-of", "csv=p=0", str(video)], capture_output=True, encoding="utf-8", errors="replace",
                            stdin=subprocess.DEVNULL, timeout=DELAI_FFPROBE_S)
     except subprocess.TimeoutExpired:
         raise DureeInconnue(f"ffprobe sans réponse en {DELAI_FFPROBE_S / 60:.0f} min sur {video.name}") from None
@@ -164,7 +164,8 @@ def taille_video(video: Path) -> tuple[int, int] | None:
     try:
         r = subprocess.run([str(probe) if probe.exists() else "ffprobe", "-v", "error", "-select_streams", "v:0",
                             "-show_entries", "stream=width,height", "-of", "csv=p=0", str(video)],
-                           capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=DELAI_FFPROBE_S)
+                           capture_output=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL,
+                           timeout=DELAI_FFPROBE_S)
         largeur, hauteur = r.stdout.strip().split(",")[:2]
         return int(largeur), int(hauteur)
     except (subprocess.TimeoutExpired, ValueError):
@@ -186,7 +187,7 @@ def remettre_son(video: Path, prise: Prise, t_ordre: float, retard_s: float | No
                             # apad + shortest : le son est complété par du silence, la vidéo garde
                             # toute sa longueur même si l'enregistrement s'arrête avant elle.
                             "-c:v", "copy", "-af", "apad", "-c:a", "aac", "-b:a", "192k", "-shortest",
-                            "-movflags", "+faststart", str(tmp)], capture_output=True, text=True,
+                            "-movflags", "+faststart", str(tmp)], capture_output=True, encoding="utf-8", errors="replace",
                            stdin=subprocess.DEVNULL, timeout=DELAI_REMISE_SON_S)
     except subprocess.TimeoutExpired:
         tmp.unlink(missing_ok=True)

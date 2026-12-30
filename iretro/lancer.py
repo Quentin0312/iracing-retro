@@ -25,6 +25,7 @@ import webbrowser
 from pathlib import Path
 
 from .config import REPO_DIR, config
+from .filet import pid_vivant
 
 APP_DIR = REPO_DIR / "app"
 APP_PORT = 5173            # fixé par app/vite.config.ts (strictPort)
@@ -72,9 +73,7 @@ def serveur_iretro(port: int) -> bool:
 
 def vivant(pid: int) -> bool:
     if WINDOWS:
-        r = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"], capture_output=True,
-                           text=True, creationflags=NO_WINDOW)
-        return f'"{pid}"' in r.stdout
+        return pid_vivant(pid)
     try:
         os.kill(pid, 0)
     except ProcessLookupError:

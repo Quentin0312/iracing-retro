@@ -4,6 +4,9 @@ L'interface d'accessibilité de Windows (UI Automation) donne la liste des élé
 on en retrouve un par son nom, puis on l'active, sans souris ni clavier et sans prendre le premier
 plan. Technique reprise de stevencase243/iracing-benchmark (code réécrit ici).
 
+Toute la page est demandée en un seul échange avec l'application (« cache request »). Demandé élément par élément,
+l'accueil et ses 324 éléments prenaient 4 secondes sur le PC de Quentin (30/12).
+
 - `launch_replay` y ouvre un replay ; `mode_selector` y règle où le jeu s'ouvre (écran ou casque VR).
 - `App` : `read()` puis `invoke`, `activate`, `set_value` sur l'index d'un élément lu.
 - `save_tree` : tout ce que l'application montre, dans un fichier, pour comprendre une page jamais vue.
@@ -13,7 +16,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import subprocess
 import unicodedata
 from collections.abc import Iterable
 from pathlib import Path
@@ -35,6 +37,7 @@ PATTERNS = {"Invoke": 10000, "Value": 10002, "ExpandCollapse": 10005, "Selection
 ACTIONS = (("Invoke", "Invoke"), ("ExpandCollapse", "Expand"), ("SelectionItem", "Select"), ("Toggle", "Toggle"),
            ("LegacyIAccessible", "DoDefaultAction"))
 SCOPE_CHILDREN, SCOPE_DESCENDANTS = 2, 4
+READ_AT_ONCE = ("Name", "ControlType", "ClassName", "ValueValue")
 TICKED, PICKED_OR_TICKED = 1, 0x2 | 0x10  # ToggleState ; état d'un élément des anciennes applications
 
 
@@ -58,12 +61,6 @@ def save_tree(app: App, name: str, more: Iterable[dict] = ()) -> Path:
 
 
 # ---------- Windows ----------
-def process_running(exe: str) -> bool:
-    out = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {exe}"], capture_output=True, text=True,
-                         creationflags=NO_WINDOW).stdout
-    return exe.lower() in out.lower()
-
-
 def exe_of(pid):
     import ctypes
     k = ctypes.windll.kernel32
@@ -86,7 +83,11 @@ class App:
         comtypes.client.GetModule("UIAutomationCore.dll")
         from comtypes.gen import UIAutomationClient as U
         self._uia, self._U = comtypes.client.CreateObject(U.CUIAutomation, interface=U.IUIAutomation), U
+        self._nodes: list[tuple[str, str]] = []
         self._els: list = []
+        self._page = self._uia.CreateCacheRequest()
+        for name in READ_AT_ONCE:
+            self._page.AddProperty(self._id(name))
 
     def _window(self):
         try:
@@ -105,32 +106,31 @@ class App:
 
     def read(self) -> list[tuple[str, str]] | None:
         """Les éléments de la fenêtre, dans l'ordre du document, en paires (nom, type). None sans fenêtre."""
-        self._els = []
+        self._nodes, self._els = [], []
         window = self._window()
         if window is None:
             return None
         try:
-            found = window.FindAll(SCOPE_DESCENDANTS, self._uia.CreateTrueCondition())
-            n = found.Length
+            found = window.FindAllBuildCache(SCOPE_DESCENDANTS, self._uia.CreateTrueCondition(), self._page)
+            self._els = [found.GetElement(i) for i in range(found.Length)]
+            self._nodes = [self._node(i) for i in range(len(self._els))]
         except Exception:  # noqa: BLE001  (page en cours de changement : on réessaiera au tour suivant)
-            return []
-        nodes = []
-        for i in range(n):
-            try:
-                e = found.GetElement(i)
-                name, ctype = e.CurrentName or "", CONTROL_TYPES.get(e.CurrentControlType, str(e.CurrentControlType))
-                if ctype == "ComboBox":             # une liste ne dit son choix que par sa valeur
-                    name = ": ".join(filter(None, (name, self._property(e, "ValueValue"))))
-                nodes.append((name, ctype))
-                self._els.append(e)
-            except Exception:  # noqa: BLE001  (élément disparu entre-temps)
-                continue
-        return nodes
+            self._nodes, self._els = [], []
+        return self._nodes
 
-    def describe(self) -> list[dict]:
-        """Tout ce que Windows sait de chaque élément affiché : nom, type, identifiants, place, état, façons de l'activer."""
-        nodes, found = self.read() or [], []
-        for i, (name, ctype) in enumerate(nodes):
+    def _node(self, i: int) -> tuple[str, str]:
+        e = self._els[i]
+        name, ctype = e.CachedName or "", CONTROL_TYPES.get(e.CachedControlType, str(e.CachedControlType))
+        if ctype == "ComboBox":                     # une liste ne dit son choix que par sa valeur
+            name = ": ".join(filter(None, (name, self.value(i))))
+        return name, ctype
+
+    def describe(self, which: Iterable[int] | None = None) -> list[dict]:
+        """Tout ce que Windows sait des éléments `which` de la dernière lecture (sans eux, de toute la page, relue) : nom,
+        type, identifiants, place, état, façons de les activer. Lent : tout est demandé élément par élément."""
+        found = []
+        for i in range(len(self.read() or [])) if which is None else which:
+            name, ctype = self._nodes[i]
             try:
                 e = self._els[i]
                 found.append({"name": name, "type": ctype, "id": e.CurrentAutomationId, "class": e.CurrentClassName,
@@ -142,9 +142,12 @@ class App:
                 found.append({"name": name, "type": ctype})
         return found
 
+    def _id(self, name: str) -> int:
+        return getattr(self._U, f"UIA_{name}PropertyId")
+
     def _property(self, element, name: str):
-        """Une propriété UI Automation ; sa valeur par défaut si l'élément ne l'a pas."""
-        return element.GetCurrentPropertyValue(getattr(self._U, f"UIA_{name}PropertyId"))
+        """Une propriété UI Automation, à cet instant ; sa valeur par défaut si l'élément ne l'a pas."""
+        return element.GetCurrentPropertyValue(self._id(name))
 
     def picked(self, i: int) -> bool:
         """Entrée cochée ou choisie d'un menu ou d'une liste. Ne lève jamais."""
@@ -156,18 +159,12 @@ class App:
             return False
 
     def look(self, i: int) -> str:
-        """La classe d'un élément : dans une page, deux éléments dessinés pareil ont la même. Ne lève jamais."""
-        try:
-            return self._els[i].CurrentClassName or ""
-        except Exception:  # noqa: BLE001  (élément disparu entre-temps)
-            return ""
+        """La classe d'un élément, à la dernière lecture : dans une page, deux éléments dessinés pareil ont la même."""
+        return self._els[i].CachedClassName or ""
 
     def value(self, i: int) -> str:
-        """La valeur d'un élément : l'adresse d'un lien, le texte d'un champ. Vide s'il n'en a pas. Ne lève jamais."""
-        try:
-            return self._property(self._els[i], "ValueValue") or ""
-        except Exception:  # noqa: BLE001  (élément disparu entre-temps)
-            return ""
+        """La valeur d'un élément, à la dernière lecture : l'adresse d'un lien, le texte d'un champ ; vide s'il n'en a pas."""
+        return self._els[i].GetCachedPropertyValue(self._id("ValueValue")) or ""
 
     def where(self, i: int) -> list[int]:
         """[gauche, haut, droite, bas] à l'écran ; des zéros s'il n'est pas affiché. Ne lève jamais."""
@@ -224,4 +221,4 @@ class App:
         return True
 
 
-__all__ = ["App", "MIN_NODES", "NO_WINDOW", "exe_of", "find_by_label", "letters", "process_running", "save_tree"]
+__all__ = ["App", "MIN_NODES", "NO_WINDOW", "exe_of", "find_by_label", "letters", "save_tree"]

@@ -484,7 +484,7 @@ def _essai(replay: str | None) -> None:
         raise SystemExit("Aucune vidéo capturée.")
     video = dest / Path(res["fichier"]).name
     r = subprocess.run([ff, "-hide_banner", "-i", str(video), "-vn", "-af", "volumedetect", "-f", "null", "-"],
-                       capture_output=True, text=True)
+                       capture_output=True, encoding="utf-8", errors="replace")
     print("Son de la vidéo :", "; ".join(l.split("] ", 1)[-1] for l in r.stderr.splitlines() if "_volume" in l))
     if fuite:
         import numpy as np

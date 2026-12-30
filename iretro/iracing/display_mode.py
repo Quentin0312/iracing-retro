@@ -53,7 +53,7 @@ QUIET_S = 5.0                # jeu refermé pour de bon : ni lui ni son lanceur 
 STOP_S = 40.0
 WATCH_S, WATCH_MOST_S = 3.0, 60.0
 GIVE_UP_S = 600.0            # application ouverte et lisible, choix introuvable : le gardien renonce
-CUT_S = 90.0                 # essai : le temps laissé au gardien
+CUT_S = 180.0                # essai : le temps laissé au gardien
 
 RUNONCE_NAME = "iRetroRemettreModeAffichage"
 MODULE = "iracing.display_mode"
@@ -112,8 +112,9 @@ def _in_other_hands(note: dict) -> bool:
 
 # ---------- l'application ----------
 def force_monitor(app, say=print) -> str | None:
-    """Le jeu lancé ensuite par l'application s'ouvrira à l'écran. Renvoie MONITOR si elle l'affiche, None si son sélecteur
-    n'est pas reconnu (`check_launch` tranchera). NotOnMonitor si le choix ne peut pas être changé."""
+    """Le jeu lancé ensuite par l'application s'ouvrira à l'écran. Renvoie MONITOR si elle l'affiche, None si elle ne le dit
+    pas (sélecteur non reconnu, changement non confirmé : `check_launch` tranchera). NotOnMonitor si elle affiche encore
+    un casque."""
     with file_lock(LOCK, wait_s=LOCK_S) as mine:           # un gardien est peut-être en train de remettre le choix
         if not mine:
             raise NotOnMonitor("Un autre programme règle déjà où le jeu s'ouvre : rien n'est filmé.")
@@ -137,10 +138,15 @@ def force_monitor(app, say=print) -> str | None:
         lancer_gardien(MODULE, ["--gardien"], say)                             # chaîne plantée
         if seen == MONITOR:
             return MONITOR
-        if selector.choose(MONITOR):
+        changed = selector.choose(MONITOR)
+        if changed:
             say(f"iRacing réglé sur {seen} : le jeu s'ouvrira à l'écran, ce choix est remis juste après.")
             return MONITOR
-        save_tree(app, TREE_FILE, selector.menu)
+        where = save_tree(app, TREE_FILE, selector.menu)
+        if changed is None:
+            say(f"iRacing réglé sur {seen} : l'écran est demandé, sans que l'application le confirme (ce qu'elle montre : "
+                f"{where}) : vérifié au lancement du jeu.")
+            return None
     raise NotOnMonitor(f"iRacing est réglé sur {seen} et n'a pas pu être mis sur l'écran : rien n'est filmé, le jeu "
                        "s'ouvrirait dans le casque VR.")
 
@@ -294,7 +300,8 @@ def _report() -> None:
 def _try_out() -> bool:
     """Deux allers-retours sans lancer le jeu : l'un normal, l'autre avec un programme tué juste après être passé sur
     Monitor, que son gardien doit rattraper. L'application est ouverte, réglée sur le casque VR."""
-    app = App()
+    app, begun = App(), time.monotonic()
+    print(f"Lecture de l'application : {len(app.read() or [])} éléments en {time.monotonic() - begun:.1f} s.")
     before = Selector(app, fenetres_ui.montrer).read()
     if before in (None, MONITOR):
         print(f"Ouvrir l'application iRacing et y choisir OpenXR (lu : {before}), puis relancer.")

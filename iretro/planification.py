@@ -143,7 +143,7 @@ def verifier_python(executable: str | None = None) -> None:
     flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
     try:
         r = subprocess.run([python, "-c", "import " + ", ".join(MODULES_DU_LOT)], cwd=code_dir(),
-                           capture_output=True, text=True, timeout=120, creationflags=flags)
+                           capture_output=True, text=True, errors="replace", timeout=120, creationflags=flags)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise PlanificationError(f"Impossible de lancer {python} : {e}") from e
     if r.returncode != 0:
@@ -184,7 +184,7 @@ def appliquer(reglages: dict) -> None:
 
 
 def run_schtasks(args) -> int:
-    r = subprocess.run(args, capture_output=True, text=True)
+    r = subprocess.run(args, capture_output=True, text=True, errors="replace")
     out = (r.stdout + r.stderr).strip()
     if out:
         print(out)

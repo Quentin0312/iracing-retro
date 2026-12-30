@@ -2,7 +2,7 @@
 
 Deux marqueurs isolent ce qui ne peut pas tourner partout :
 
-- ``@pytest.mark.windows`` : a besoin de Windows (UI Automation, tasklist, écrans...). Sauté ailleurs.
+- ``@pytest.mark.windows`` : a besoin de Windows (UI Automation, processus, écrans...). Sauté ailleurs.
 - ``@pytest.mark.iracing`` : a besoin d'iRacing lancé. Sauté sauf si ``IRETRO_IRACING=1``.
 
 Tout le reste (analyse, détection, montage, données) doit passer sous Windows et Linux :
