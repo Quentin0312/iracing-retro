@@ -12,10 +12,12 @@ de quel circuit il s'agit, et dans quel repère.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import sys
 import time
+import uuid
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -23,10 +25,9 @@ from pathlib import Path
 import numpy as np
 
 from ..ffmpeg import chemin_ffmpeg
-from ..formats import DRIVEN_LAP, TRACK_PHOTO, circuit_folder
+from ..formats import DRIVEN_LAP, PHOTO_DIR, TRACK_PHOTO, circuit_folder
 from ..version import code_version
 
-FOLDER = "photo"
 WHOLE_M = 0.8                       # mètres par pixel : l'image de tout le circuit
 CLOSE_M = (0.2, 0.1)                # les morceaux : un virage, puis de tout près
 MASK_M = 0.4                        # où l'on cherche ce qui n'a pas été filmé
@@ -82,12 +83,28 @@ def _halved(rgba: np.ndarray, by: int) -> np.ndarray:
 
 
 def cut_photo(source: Path, left_m: float, top_m: float, m_per_px: float, track: dict, root: Path) -> dict:
-    """Prépare la photo d'un circuit et l'écrit dans circuits/<id>/ : `photo.json` en dernier, il dit que tout y est."""
-    ffmpeg, where = chemin_ffmpeg(), circuit_folder(root, track["id"])
-    folder, size = where / FOLDER, _size(ffmpeg, source)
-    TRACK_PHOTO.path(where).unlink(missing_ok=True)
-    shutil.rmtree(folder, ignore_errors=True)
+    """Prépare la photo d'un circuit et l'écrit dans circuits/<id>/. Une photo déjà là reste servie jusqu'à ce que la nouvelle
+    soit entière. Les images de la nouvelle ont des chemins à elles : un navigateur qui garde les anciennes ne les mélange pas."""
+    where = circuit_folder(root, track["id"])
+    folder = where / PHOTO_DIR / f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:4]}"
     folder.mkdir(parents=True)
+    try:
+        doc = {"computed": {"at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "tool": code_version()}, "track": track,
+               "pictures": _cut(source, left_m, top_m, m_per_px, folder)}
+        TRACK_PHOTO.write(where, doc)
+    except BaseException:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
+    for old in folder.parent.iterdir():
+        if old != folder:
+            shutil.rmtree(old, ignore_errors=True)      # une image ouverte ailleurs partira à la photo suivante
+    return doc
+
+
+def _cut(source: Path, left_m: float, top_m: float, m_per_px: float, folder: Path) -> list[dict]:
+    """Découpe la photo en images dans `folder` ; rend leur place."""
+    ffmpeg = chemin_ffmpeg()
+    size = _size(ffmpeg, source)
     pictures, writing = [], []
 
     def at(scale: float) -> tuple[int, int]:
@@ -95,7 +112,7 @@ def cut_photo(source: Path, left_m: float, top_m: float, m_per_px: float, track:
 
     def keep(pool: ThreadPoolExecutor, name: str, pixels: np.ndarray, x: int, y: int, scale: float) -> None:
         writing.append(pool.submit(_write, ffmpeg, pixels, folder / name))
-        pictures.append({"image": f"{FOLDER}/{name}", "left_m": round(left_m + x * scale, 2), "top_m": round(top_m - y * scale, 2),
+        pictures.append({"image": f"{PHOTO_DIR}/{folder.name}/{name}", "left_m": round(left_m + x * scale, 2), "top_m": round(top_m - y * scale, 2),
                          "width_m": round(pixels.shape[1] * scale, 2), "height_m": round(pixels.shape[0] * scale, 2), "m_per_px": scale})
 
     with ThreadPoolExecutor(ENCODERS) as pool:
@@ -115,16 +132,16 @@ def cut_photo(source: Path, left_m: float, top_m: float, m_per_px: float, track:
                         keep(pool, f"{round(scale * 100)}-{row}-{column}.webp", tile, x, y, scale)
         for one in writing:
             one.result()
-    doc = {"computed": {"at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "tool": code_version()}, "track": track, "pictures": pictures}
-    TRACK_PHOTO.write(where, doc)
-    return doc
+    return pictures
 
 
 def _size(ffmpeg: str, source: Path) -> tuple[int, int]:
     """Largeur et hauteur de l'image."""
     found = subprocess.run([ffmpeg, "-hide_banner", "-i", str(source)], capture_output=True, text=True, errors="replace").stderr
-    size = next(part for part in found.split("Video:")[1].replace(",", " ").split() if "x" in part and part.replace("x", "").isdigit())
-    return tuple(int(n) for n in size.split("x"))
+    size = re.search(r"Video:.* (\d+)x(\d+)\b", found)
+    if not size:
+        raise ValueError(f"photo illisible : {source}")
+    return int(size[1]), int(size[2])
 
 
 def main(argv=None) -> int:

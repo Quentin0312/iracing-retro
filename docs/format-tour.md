@@ -81,7 +81,7 @@ La grande photo vient de la brique qui filme le replay d'en haut, circuit vide :
 python -m iretro.driven_lap.photo photo.jpg photo.json iRacingRetro\courses\<course>
 ```
 
-`pictures` : tout le circuit d'abord (`photo/whole.webp`, 0,8 m par pixel), puis des carrés de 1024 pixels à 0,2 et à 0,1 m par pixel. L'appli ne charge que ceux qu'elle montre, à la finesse de l'écran. Un endroit resté noir dans la grande photo n'a pas été filmé : il est transparent, d'un bord qui s'efface sur 5 m. Le Red Bull Ring tient en 98 images, 3,5 Mo.
+`pictures` : tout le circuit d'abord (`whole.webp`, 0,8 m par pixel), puis des carrés de 1024 pixels à 0,2 et à 0,1 m par pixel, dans `photo/<instant de la photo>/`. Une photo refaite a donc des chemins neufs : l'ancienne sert jusqu'à ce que la nouvelle soit entière, et un navigateur qui a gardé des images ne les mélange pas. L'appli ne charge que ceux qu'elle montre, à la finesse de l'écran. Un endroit resté noir dans la grande photo n'a pas été filmé : il est transparent, d'un bord qui s'efface sur 5 m. Le Red Bull Ring tient en 98 images, 3,5 Mo.
 
 Cette image est celle d'iRacing : elle reste sur le PC et sur la page web privée, jamais dans le dépôt. Les tests en dessinent une.
 

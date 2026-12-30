@@ -78,10 +78,16 @@ export function DrivingMap({ driving, lap, other, corners, label }: DrivingMapPr
   };
   const back = () => (spot === null ? open(null) : setSpot(null));
   const keepFocus = () => map.current?.focus({ preventScroll: true });
+  /** Regarde cet endroit de tout près. Le virage dit en haut le suit : le même tant qu'on n'en sort pas. */
+  const look = (m: number) => {
+    const [from, to] = (corner !== null && spans.get(corner)) || [0, -1];
+    if (onLap(m - from, length) > to - from) setCorner(cornerNear(spans, turns, m, length));
+    setSpot(m);
+  };
   const closer = (m: number | null) => {
     if (m === null) return;
     if (corner === null) open(cornerNear(spans, turns, m, length));
-    else setSpot(m);
+    else look(m);
   };
   const step = (by: number) => {
     const from = turns.findIndex(({ id }) => id === corner);
@@ -99,8 +105,9 @@ export function DrivingMap({ driving, lap, other, corners, label }: DrivingMapPr
     else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
       const [from, to] = target.span;
       const m = onLap((at ?? spot ?? from) + (event.key === 'ArrowRight' ? 1 : -1) * KEY_STEP_PX * view.scale, length);
-      setAt(m);
-      if (spot !== null && onLap(m - from, length) > to - from) setSpot(m); // la vue suit
+      const leaving = onLap(m - from, length) > to - from;
+      if (spot !== null && leaving) look(m); // de tout près, la vue suit ; devant un virage, la lecture s'arrête à ses bouts
+      if (spot !== null || !leaving) setAt(m);
     } else return;
     event.preventDefault();
   };

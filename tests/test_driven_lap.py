@@ -328,13 +328,23 @@ def test_photo_du_circuit(race, tmp_path):
                                           for east, north in ((106, -6), (94, -6), (20.5, -0.5), (100, 60), (100, 48)))
         assert red[0] > 180 > 110 > grass[0], "le carré rouge est à sa place"
         assert [one[3] for one in (red, grass, tyres, above)] == [255, 255, 255, 0] and edge[3] < 255
+    # refaite, elle a des chemins neufs et ne laisse rien de l'ancienne ; ratée, l'ancienne reste
+    assert photo_cli([str(tmp_path / "vue.png"), str(tmp_path / "vue.json"), str(race)]) == 0
+    old, doc = doc, TRACK_PHOTO.load(circuit_folder(root, 9999))
+    assert not {p["image"] for p in old["pictures"]} & {p["image"] for p in doc["pictures"]}
+    (tmp_path / "ratée.png").write_bytes((tmp_path / "vue.png").read_bytes()[:400])
+    with pytest.raises((ValueError, subprocess.CalledProcessError)):
+        photo_cli([str(tmp_path / "ratée.png"), str(tmp_path / "vue.json"), str(race)])
+    kept = [p for p in circuit_folder(root, 9999).rglob("*.webp")]
+    assert TRACK_PHOTO.load(circuit_folder(root, 9999)) == doc and len(kept) == len(doc["pictures"])
     # la vue la porte, l'appli a le droit de la lire, et seulement elle
     view = race_view.on_the_map(race, root)
     assert race_view.state(race, root) != before and [p["path"] for p in view["photo"]] == [f"circuits/9999/{p['image']}" for p in doc["pictures"]]
     shown = json.loads((TRACK_PHOTO.schema.parent / "race-view.schema.json").read_text(encoding="utf-8"))["properties"]["driving"]
     assert not list(Draft202012Validator(shown).iter_errors(view))
-    assert media_file(root, view["photo"][0]["path"]) == (circuit_folder(root, 9999) / "photo" / "whole.webp", "image/webp")
-    shutil.copy(circuit_folder(root, 9999) / "photo" / "whole.webp", race / "whole.webp")
+    whole = circuit_folder(root, 9999) / doc["pictures"][0]["image"]
+    assert media_file(root, view["photo"][0]["path"]) == (whole, "image/webp")
+    shutil.copy(whole, race / "whole.webp")
     assert [media_file(root, path) for path in ("courses/c/whole.webp", "circuits/../courses/c/whole.webp", "circuits/9999/photo.json")] == [None] * 3
     # une photo d'un autre repère ne se pose pas
     TRACK_PHOTO.write(circuit_folder(root, 9999), {**doc, "track": {**doc["track"], "origin": [HERE[0] + 1, HERE[1]]}})

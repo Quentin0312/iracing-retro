@@ -47,7 +47,7 @@ export interface TrackPhotoDoc {
   pictures: [
     {
       /**
-       * le fichier, à côté de celui-ci
+       * le fichier, à partir du dossier de celui-ci ; jamais le même chemin d'une photo à l'autre
        */
       image: string;
       /**
@@ -71,7 +71,7 @@ export interface TrackPhotoDoc {
     },
     ...{
       /**
-       * le fichier, à côté de celui-ci
+       * le fichier, à partir du dossier de celui-ci ; jamais le même chemin d'une photo à l'autre
        */
       image: string;
       /**

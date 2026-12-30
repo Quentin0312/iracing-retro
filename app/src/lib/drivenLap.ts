@@ -22,11 +22,12 @@ export interface Path {
 }
 
 export function lapPath(lap: Pick<DrivenLap, 'x_m' | 'y_m'>, driving: Pick<Driving, 'step_m' | 'length_m'>): Path {
-  const points = (lap.x_m ?? []).map((x, i) => {
+  const { step_m: step, length_m: length } = driving;
+  // Lu ailleurs, le tour peut avoir une valeur de plus, sur la ligne ou juste après : c'est déjà le tour suivant.
+  const points = (lap.x_m ?? []).slice(0, Math.ceil(length / step)).map((x, i) => {
     const y = lap.y_m?.[i];
     return x == null || y == null ? null : { x, y: -y };
   });
-  const { step_m: step, length_m: length } = driving;
   const [first, last] = [points[0], points.at(-1)];
   const closed = !first || !last || Math.hypot(first.x - last.x, first.y - last.y) < 1.5 * (length - (points.length - 1) * step) + 0.5;
   return { points, step, length, closed };

@@ -92,8 +92,8 @@
     "properties": {
      "image": {
       "type": "string",
-      "pattern": "^photo/[\\w-]+\\.webp$",
-      "description": "le fichier, à côté de celui-ci"
+      "pattern": "^photo/[\\w-]+/[\\w-]+\\.webp$",
+      "description": "le fichier, à partir du dossier de celui-ci ; jamais le même chemin d'une photo à l'autre"
      },
      "left_m": {
       "type": "number",

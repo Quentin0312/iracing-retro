@@ -314,10 +314,9 @@ class Handler(BaseHTTPRequestHandler):
         if gzipped and "gzip" not in (self.headers.get("Accept-Encoding") or ""):
             import gzip
             data, gzipped = gzip.decompress(data), False
-        # Le contenu d'un nom de fichier de l'interface construite ne change jamais : son nom porte son empreinte.
-        # La photo d'un circuit peut être refaite, mais un virage en lit une dizaine de morceaux : gardés le temps de la regarder.
-        kept = {"assets/": "public, max-age=31536000, immutable", "circuits/": "private, max-age=3600"}
-        extra = next(({"Cache-Control": rule} for start, rule in kept.items() if path.startswith(start)), {})
+        # Ces chemins ne servent jamais deux fois : l'interface construite y met son empreinte, la photo d'un circuit son instant.
+        who = {"assets/": "public", "circuits/": "private"}.get(path[:path.find("/") + 1])
+        extra = {"Cache-Control": f"{who}, max-age=31536000, immutable"} if who else {}
         self._send(200, entry["type"], data, {**extra, **({"Content-Encoding": "gzip"} if gzipped else {}), "Vary": "Accept-Encoding"})
 
     def _interface(self, path: str) -> None:

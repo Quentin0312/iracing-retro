@@ -20,6 +20,7 @@ SEEN_LAPS = replace(DRIVEN_LAP, filename="seen_laps.json")
 TRACK_EDGES = Format(name="iretro.track-edges", version="1.0", filename="edges.json", page="format-tour.md#les-bords-de-la-piste", compact=True)
 
 TRACK_PHOTO = Format(name="iretro.track-photo", version="1.0", filename="photo.json", page="format-tour.md#la-photo-du-circuit")
+PHOTO_DIR = "photo"         # ses images, à côté : un dossier par photo, au nom jamais réutilisé
 
 
 def circuit_folder(root: str | Path, circuit_id) -> Path:

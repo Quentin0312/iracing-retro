@@ -118,6 +118,28 @@ test('un second clic s’approche encore, et la photo du circuit devient plus fi
   await expect(steps(page)).toHaveCount(0);
 });
 
+test('de tout près, le nom du virage et l’écart suivent ce qu’on regarde', async ({ page }) => {
+  await openLap(page, [mine, faster]);
+  await compareWith(page, 'Søren Holm');
+  await map(page).getByRole('button', { name: "Hislop's" }).press('Enter');
+  await page.keyboard.press('ArrowLeft'); // au premier bout du virage : la lecture n'en sort pas
+  await expect(tip(page)).toHaveCount(0);
+  await page.keyboard.press('ArrowRight');
+  await expect(tip(page)).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(steps(page).getByRole('button', { name: 'Tout le virage' })).toBeVisible();
+  const unrolled = page.getByRole('img', { name: /^Les deux tours déroulés/ });
+  await unrolled.scrollIntoViewIfNeeded();
+  const [box, gap] = [await unrolled.boundingBox(), await card(page).textContent()];
+  if (!box) throw new Error('tour déroulé introuvable');
+  // Une soixantaine de mètres plus loin à chaque clic, jusqu'au virage suivant.
+  for (let i = 0; i < 20 && (await steps(page).textContent())?.includes("Hislop's"); i++) await page.mouse.click(box.x + box.width * 0.95, box.y + 30);
+  await expect(steps(page)).toContainText('Druids');
+  expect(await card(page).textContent()).not.toBe(gap);
+  await steps(page).getByRole('button', { name: 'Tout le virage' }).click(); // celui où l'on est arrivé, pas celui d'où l'on vient
+  await expect(steps(page)).toContainText('Druids');
+});
+
 /** Tout le tour, puis chaque virage face à un autre pilote. */
 async function everyCorner(page: Page, check: (shown: string) => Promise<void>): Promise<void> {
   await openLap(page);

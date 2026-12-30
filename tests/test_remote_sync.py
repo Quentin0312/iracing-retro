@@ -108,16 +108,17 @@ def test_du_pc_a_la_page(world):
 
 def test_la_photo_d_un_circuit_se_lit_pc_eteint(world):
     where, image = circuit_folder(world.root, 180), b"RIFF la photo"
-    (where / "photo").mkdir(parents=True)
-    (where / "photo" / "whole.webp").write_bytes(image)
-    picture = {"image": "photo/whole.webp", "left_m": 0, "top_m": 0, "width_m": 8, "height_m": 8, "m_per_px": 0.8}
-    TRACK_PHOTO.write(where, {"track": {"id": 180, "length_m": 4286.5, "origin": [53.18, -2.61]}, "pictures": [picture, {**picture, "image": "photo/20-0-0.webp"}]})
+    (where / "photo" / "a").mkdir(parents=True)
+    (where / "photo" / "a" / "whole.webp").write_bytes(image)
+    picture = {"image": "photo/a/whole.webp", "left_m": 0, "top_m": 0, "width_m": 8, "height_m": 8, "m_per_px": 0.8}
+    TRACK_PHOTO.write(where, {"track": {"id": 180, "length_m": 4286.5, "origin": [53.18, -2.61]}, "pictures": [picture, {**picture, "image": "photo/a/20-0-0.webp"}]})
     world.send()
-    status, seen, headers = world.page.ask("GET", "/media/circuits/180/photo/whole.webp")
-    assert (status, seen, headers["Content-Type"], headers["Cache-Control"]) == (200, image, "image/webp", "private, max-age=3600")
-    assert world.page.ask("GET", "/media/circuits/180/photo/20-0-0.webp")[0] == 404 and ["180" in line for line in world.said] == [True]   # un morceau manque : le reste part
-    assert world.page.ask("GET", "/circuits/180/photo/whole.webp")[0] == 404
-    assert Page(world.address).ask("GET", "/media/circuits/180/photo/whole.webp")[0] == 401
+    url = "/media/circuits/180/photo/a"
+    status, seen, headers = world.page.ask("GET", f"{url}/whole.webp")
+    assert (status, seen, headers["Content-Type"], headers["Cache-Control"]) == (200, image, "image/webp", "private, max-age=31536000, immutable")
+    assert world.page.ask("GET", f"{url}/20-0-0.webp")[0] == 404 and ["180" in line for line in world.said] == [True]   # un morceau manque : le reste part
+    assert world.page.ask("GET", "/circuits/180/photo/a/whole.webp")[0] == 404
+    assert Page(world.address).ask("GET", f"{url}/whole.webp")[0] == 401
 
 
 def test_rien_du_pc_dans_ce_qui_part(world):

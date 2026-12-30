@@ -35,6 +35,13 @@ describe('un tour lu à un avancement', () => {
     expect(nodesOf(path, 380, 420)).toHaveLength(1);
   });
 
+  it('s’arrête à la ligne, même avec une valeur de trop', () => {
+    const [x_m, y_m] = [[...square.x_m, 50], [...square.y_m, 50]];
+    const longer = lapPath({ x_m, y_m }, { step_m: 4, length_m: LENGTH });
+    expect(longer.points).toHaveLength(square.x_m.length);
+    expect(nodesOf({ ...longer, closed: false }, 380, 420)).toHaveLength(2);
+  });
+
   it('dit ne pas savoir plutôt que d’inventer', () => {
     const holed = { ...path, points: path.points.map((p, i) => (i === 10 ? null : p)) };
     expect(placeAt(holed, 38)).toBeNull();
