@@ -291,6 +291,23 @@ def test_la_vue_porte_les_tours_du_meme_repere(race):
     assert race_view.on_the_map(race, root)["edges"] is None and race_view.state(race, root) != before
 
 
+def test_sans_telemetrie_mon_tour_vient_du_replay(race):
+    """Une course dont la télémétrie n'a pas été gardée : le replay donne aussi mon tour, et l'autre se compare à lui."""
+    root = race.parent.parent
+    dl.analyse_folder(race)
+    doc = DRIVEN_LAP.load(race)
+    mine = {**doc["laps"][0], "data": "any_car"}
+    other = {**mine, "car_idx": 0, "me": False}
+    SEEN_LAPS.write(race, {**doc, "laps": [other, mine]})
+    shown = lambda: [(lap["car_idx"], lap["data"]) for lap in race_view.on_the_map(race, root)["laps"]]    # noqa: E731
+    DRIVEN_LAP.write(race, {**doc, "laps": []})
+    assert shown() == [(3, "any_car"), (0, "any_car")], "la télémétrie ne couvre pas mon tour"
+    DRIVEN_LAP.path(race).unlink()
+    assert shown() == [(3, "any_car"), (0, "any_car")] and race_view.on_the_map(race, root)["edges"], "mon tour d'abord, une seule fois"
+    SEEN_LAPS.write(race, {**doc, "laps": [other]})
+    assert race_view.on_the_map(race, root) is None, "rien à quoi le comparer : pas de carte"
+
+
 def pixels(image, width):
     """Une image relue : rouge, vert, bleu, opacité."""
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(image), "-f", "rawvideo", "-pix_fmt", "rgba", "-"], capture_output=True, check=True).stdout
