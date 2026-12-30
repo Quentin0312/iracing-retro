@@ -387,6 +387,17 @@ def test_remorquage_avancement_negatif(synth, tmp_path):
     assert sum(1 for k in t1 if t1[k] is not None and t2[k] is not None and abs(t1[k] - t2[k]) > 0.02) == 0
 
 
+def test_l_accelerateur_garde_est_ma_pedale(synth, tmp_path):
+    """Pas ce que reçoit le moteur : la voiture lui donne seule un coup de gaz à chaque rapport descendu."""
+    _, r, _, _ = synth
+    with ibt.Ibt(r["ibt"]) as f:
+        pied, moteur = ([round(x, 3) for x in f.voies([nom])[nom]] for nom in ("ThrottleRaw", "Throttle"))
+    assert extraction.charger(r["dossier"])["channels"]["throttle"] == pied != moteur
+    voies, yaml = _voies_modifiees(synth, ThrottleRaw=None)     # un .ibt sans la pédale : ce que reçoit le moteur, à défaut
+    sans = synthetique.ecrire_ibt(tmp_path / "sans_pedale.ibt", voies, yaml)
+    assert extraction.extraire([sans], synthetique.SESSION_COURSE, "c")["channels"]["throttle"] == moteur
+
+
 def test_ibt_sans_voie_sessionnum(synth, tmp_path):
     _, r, _, _ = synth
     voies, yaml = _voies_modifiees(synth, SessionNum=None)
