@@ -1,7 +1,8 @@
 """Le jeu à l'écran et non dans le casque VR, essayé sous Windows avec de vrais programmes : une fausse application
 iRacing et un faux jeu, copies de Python sous les noms d'iRacing. La lecture de la fenêtre, les clics, la ligne de commande,
 la fermeture du jeu et le gardien d'un programme tué sont les vrais. L'application est aussi imitée par une page web, ce
-qu'elle est, ouverte dans le navigateur de la machine de CI (ailleurs, sa fenêtre prendrait le clavier).
+qu'elle est, ouverte dans le navigateur de la machine de CI (ailleurs, sa fenêtre prendrait le clavier) : la chaîne qui filme
+une course y passe en entier, jusqu'au jeu ouvert.
 
 Rien n'est lancé si le vrai iRacing est ouvert : ces essais cliquent dans son application et ferment le jeu."""
 from __future__ import annotations
@@ -15,13 +16,20 @@ from pathlib import Path
 
 import pytest
 
+from iretro import ecran_capture, simulate
 from iretro.filet import lire_runonce
+from iretro.formats import TRACE, read_file
 from iretro.iracing import app_ui, display_mode as dm, mode_selector as ms, running
+from iretro.launch_replay import find_launch_index
+from iretro.lot.process import environnement_etape
 
 pytestmark = pytest.mark.windows
+ROOT = Path(__file__).resolve().parent.parent
 FAKE_APP = Path(__file__).with_name("fake_iracing_app.py")
 FAKE_PAGE = Path(__file__).with_name("fake_iracing_page.html")
-BROWSERS = (r"Microsoft\Edge\Application\msedge.exe", r"Google\Chrome\Application\chrome.exe")
+BROWSERS = (r"Google\Chrome\Application\chrome.exe", r"Microsoft\Edge\Application\msedge.exe")
+REPLAY = "course_7.rpy"
+INI = b"[Video]\r\nvidCaptureEnable=0   \t; Set to 0 to disable\r\nvideoFramerate=1\r\n"
 SLEEP = "import time; time.sleep(120)"
 FROZEN = ("import ctypes, time; ctypes.WinDLL('user32').CreateWindowExW(0x08000080, 'STATIC', 'programme en panne', 0x10C00000, "
           "30, 700, 200, 60, None, None, None, None); print('figee', flush=True); time.sleep(120)")
@@ -69,7 +77,7 @@ def test_essai_du_pc_aller_retour_puis_programme_tue(app, tmp_path):
     """La commande à lancer sur le PC de Quentin, telle quelle : l'écran puis OpenXR, et OpenXR remis par le gardien
     quand le programme est tué juste après être passé sur l'écran."""
     r = subprocess.run([sys.executable, "-m", "iretro.iracing.display_mode", "--essai"], capture_output=True, encoding="utf-8",
-                       timeout=200, cwd=FAKE_APP.parent.parent,
+                       timeout=200, cwd=ROOT,
                        env={**os.environ, "IRETRO_DIR": str(tmp_path / "sorties"), "PYTHONUTF8": "1"})
     assert r.returncode == 0, r.stdout + r.stderr
     assert "Lecture de l'application : " in r.stdout
@@ -104,14 +112,19 @@ def frozen():
 
 
 @pytest.fixture
-def web_app(tmp_path, monkeypatch):
-    """La fausse page dans une vraie fenêtre de navigateur, comme l'application iRacing."""
+def web_app(python_as, tmp_path):
+    """La fausse page dans une vraie fenêtre de navigateur, sous le nom de l'application iRacing."""
     folders = [Path(os.environ[name]) for name in ("ProgramFiles(x86)", "ProgramFiles") if name in os.environ]
     browser = next((folder / tail for tail in BROWSERS for folder in folders if (folder / tail).exists()), None)
     if not os.environ.get("IRETRO_CI") or browser is None:
         pytest.skip("ouvre une fenêtre de navigateur : seulement en CI")
-    monkeypatch.setattr(app_ui, "UI_EXE", browser.name)
-    p = subprocess.Popen([str(browser), f"--app={FAKE_PAGE.as_uri()}", f"--user-data-dir={tmp_path / 'profil'}", "--no-first-run",
+    import _winapi
+    exe, versions = tmp_path / "ui" / dm.UI_EXE, [d for d in browser.parent.iterdir() if d.is_dir() and d.name[0].isdigit()]
+    exe.parent.mkdir()
+    shutil.copy(browser, exe)
+    for folder in versions:                                # le reste du navigateur, sans le copier
+        _winapi.CreateJunction(str(folder), str(exe.parent / folder.name))
+    p = subprocess.Popen([str(exe), f"--app={FAKE_PAGE.as_uri()}", f"--user-data-dir={tmp_path / 'profil'}", "--no-first-run",
                           "--no-default-browser-check", "--force-renderer-accessibility", "--window-size=1000,900"])
     app = app_ui.App()
     try:
@@ -120,6 +133,8 @@ def web_app(tmp_path, monkeypatch):
     finally:
         subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
         p.wait(10)
+        for folder in versions:
+            os.rmdir(exe.parent / folder.name)             # le lien seul
 
 
 def test_vraie_page_lue_vite_et_reglee(web_app, frozen):
@@ -132,8 +147,71 @@ def test_vraie_page_lue_vite_et_reglee(web_app, frozen):
     selector = ms.Selector(web_app)
     for mode in ("openxr", "monitor", "openvr", "openxr"):
         assert selector.choose(mode) is True and choice(web_app) == mode and selector.read() == mode
-    link = next(i for i, node in enumerate(web_app.read()) if node == ("course 7", "Hyperlink"))
-    assert web_app.value(link) == "https://exemple.invalid/course/7"
+    link = find_launch_index(web_app.read(), REPLAY)
+    assert web_app.value(link).endswith(f"#{REPLAY}")
+
+
+class Chain:
+    """La chaîne qui filme une course, lancée comme la nuit, sur des réglages d'iRacing et des dossiers à elle."""
+
+    def __init__(self, tmp_path):
+        self.ini, replays = tmp_path / "iRacing" / ecran_capture.APP_INI, tmp_path / "replays"
+        self.out, self.log = tmp_path / "sorties", tmp_path / "journal.txt"
+        race = self.out / "courses" / "essai"
+        for folder in (self.ini.parent, replays, race):
+            folder.mkdir(parents=True)
+        self.ini.write_bytes(INI)
+        (replays / REPLAY).touch()
+        simulate.write(str(TRACE.path(race)), *simulate.generate(simulate.demo_scenario()))
+        env = {**environnement_etape(), "IRETRO_DIR": str(self.out), "IRETRO_IRACING_DIR": str(self.ini.parent),
+               "IRETRO_REPLAY_DIR": str(replays)}
+        with self.log.open("w", encoding="utf-8") as out:
+            self.process = subprocess.Popen([sys.executable, "-m", "iretro.retro", REPLAY, "--course", "essai", "--sans-scan",
+                                             "--sans-montage"], cwd=ROOT, env=env, stdout=out, stderr=subprocess.STDOUT)
+
+    @property
+    def said(self) -> str:
+        return self.log.read_text(encoding="utf-8")
+
+    def left(self) -> list[str]:
+        """Ce qui reste à remettre."""
+        runonce = [name for name in (dm.RUNONCE_NAME, ecran_capture.RUNONCE_ECRAN) if lire_runonce(name)]
+        return [p.name for p in (self.out / "etat").rglob("*") if p.is_file()] + runonce + [
+            self.ini.name] * (read_file(self.ini) != INI)
+
+    def launches(self, app) -> bool:
+        """Elle a mis l'application sur l'écran, puis demandé le replay."""
+        def asked():
+            return any(name == f"lancé {REPLAY} en Monitor" for name, _type in app.read() or [])
+        return ms.wait(lambda: self.process.poll() is not None or asked(), 120) and self.process.poll() is None
+
+
+@pytest.fixture
+def chain(web_app, tmp_path):
+    chain = Chain(tmp_path)
+    yield chain
+    chain.process.kill()
+    chain.process.wait(10)
+
+
+def test_vraie_chaine_refuse_le_casque_et_remet_tout(chain, web_app, python_as):
+    """Le défaut signalé le 25/12 : iRacing réglé sur le casque. Le jeu s'y ouvre quand même : refermé, rien de filmé."""
+    assert chain.launches(web_app) and chain.ini.name in chain.left(), chain.said
+    game = python_as(dm.SIM_EXE, "-c", SLEEP, "-display_mode=openxr")
+    assert chain.process.wait(120) == dm.CODE_NOT_ON_MONITOR and game.poll() is not None, chain.said
+    assert choice(web_app) == "openxr" and chain.left() == [], chain.said
+
+
+def test_vraie_chaine_tuee_ses_gardiens_remettent_tout(chain, web_app, python_as):
+    assert chain.launches(web_app), chain.said
+    game = python_as(dm.SIM_EXE, "-c", SLEEP, "-display_mode=monitor")
+    assert ms.wait(lambda: "choix openxr retrouvé" in chain.said, 60) and choice(web_app) == "openxr", chain.said
+    chain.process.kill()
+    chain.process.wait(10)
+    time.sleep(6)                                          # le gardien passe : le jeu ouvert, il attend
+    assert game.poll() is None and chain.ini.name in chain.left()
+    game.kill()
+    assert ms.wait(lambda: not chain.left(), 90), chain.left()
 
 
 def test_vrai_jeu_ouvert_dans_le_casque_referme_avec_son_lanceur(python_as, tmp_path):

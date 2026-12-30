@@ -33,7 +33,8 @@ def test_mots_cherches_ecrits_par_la_chaine():
 
 
 @pytest.mark.windows
-def test_etat_du_pc_relu_a_l_identique():
+def test_etat_du_pc_relu_a_l_identique(monkeypatch):
+    monkeypatch.setattr(essai.fermeture, "sim_ouvert", lambda: False)      # d'autres tests ouvrent un faux jeu au même moment
     first = essai.snapshot()
     assert essai.differences(first, essai.snapshot()) == [] and first["écrans"] and "simulateur" in first
 
