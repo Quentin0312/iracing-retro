@@ -11,8 +11,8 @@ from __future__ import annotations
 
 from itertools import groupby
 
+from ..formats.telemetrie import BRAKE, TECHNIQUES
 from ..telemetrie.signals import Settings
-from ..telemetrie.techniques import KINDS
 
 THROTTLE, OFF_THROTTLE, BRAKING, TRAIL_BRAKING = "throttle", "off_throttle", "braking", "trail_braking"
 PHASES = (THROTTLE, OFF_THROTTLE, BRAKING, TRAIL_BRAKING)
@@ -69,7 +69,7 @@ def phases(t: list[float], throttle: list[float | None] | None, techniques: list
             states[i:i + len(part)] = _throttle_states(part, cfg.throttle_drop, cfg.full, cfg.off)
         i += len(part)
     for m in techniques:
-        if KINDS[m["kind"]][0] == "brake":
+        if TECHNIQUES[m["kind"]][0] == BRAKE:
             kind = TRAIL_BRAKING if m["kind"] == TRAIL_BRAKING else BRAKING
             states = [kind if m["start_s"] <= x < m["end_s"] else s for s, x in zip(states, t)]
     return _merged(states, t, MIN_S)

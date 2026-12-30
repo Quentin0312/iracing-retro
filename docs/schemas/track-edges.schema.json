@@ -1,0 +1,123 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://github.com/Quentin0312/iracing-retro/docs/schemas/track-edges.schema.json",
+ "title": "Les bords de la piste d'un circuit (circuits/<id>/edges.json)",
+ "description": "Écrit par iretro.driven_lap. Voir docs/format-tour.md.",
+ "type": "object",
+ "required": [
+  "format",
+  "version",
+  "track",
+  "source",
+  "step_m",
+  "left",
+  "right",
+  "left_line",
+  "right_line"
+ ],
+ "properties": {
+  "format": {
+   "const": "iretro.track-edges"
+  },
+  "version": {
+   "type": "string",
+   "description": "« majeur.mineur » ; version courante 1.0, toute 1.x se lit"
+  },
+  "track": {
+   "type": "object",
+   "required": [
+    "id",
+    "length_m",
+    "origin"
+   ],
+   "properties": {
+    "id": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "description": "numéro du circuit chez iRacing (TrackID)"
+    },
+    "name": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "config": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "length_m": {
+     "type": "number",
+     "description": "longueur du tour, en avancement"
+    },
+    "origin": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 2,
+     "maxItems": 2,
+     "description": "latitude et longitude qu'iRacing donne comme celles du circuit (TrackLatitude, TrackLongitude) : x_m et y_m se comptent de là"
+    }
+   }
+  },
+  "source": {
+   "enum": [
+    "my_laps",
+    "camera"
+   ],
+   "description": "my_laps : d'après la télémétrie de mes tours ; camera : vus d'au-dessus dans le replay, jamais remplacés par mes tours"
+  },
+  "races": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   },
+   "description": "les courses dont viennent les bords (my_laps)"
+  },
+  "step_m": {
+   "type": "number",
+   "description": "avancement entre deux points, à peu près"
+  },
+  "left": {
+   "type": "array",
+   "items": {
+    "type": "array",
+    "items": {
+     "type": "number"
+    },
+    "minItems": 2,
+    "maxItems": 2
+   },
+   "description": "le bord gauche dans le sens de la course : [est, nord], en mètres depuis track.origin"
+  },
+  "right": {
+   "type": "array",
+   "items": {
+    "type": "array",
+    "items": {
+     "type": "number"
+    },
+    "minItems": 2,
+    "maxItems": 2
+   }
+  },
+  "left_line": {
+   "type": "array",
+   "items": {
+    "type": "boolean"
+   },
+   "description": "vrai : bord mesuré ; faux : jusqu'où je roule d'habitude"
+  },
+  "right_line": {
+   "type": "array",
+   "items": {
+    "type": "boolean"
+   }
+  }
+ }
+}

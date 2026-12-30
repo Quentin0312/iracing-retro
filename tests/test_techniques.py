@@ -8,6 +8,7 @@ import pytest
 
 from iretro import telemetrie
 from iretro.formats import DRIVING, TELEMETRY
+from iretro.formats.telemetrie import TECHNIQUES
 from iretro.telemetrie import extraction, pilotage, synthetique, techniques
 from iretro.telemetrie.car import WHEELBASE_M
 from iretro.telemetrie.signals import Signals
@@ -308,7 +309,7 @@ def test_ecrites_dans_pilotage_et_conformes_au_schema(course):
     assert doc["techniques"] and {m["track"] for m in doc["techniques"]} >= {"brake", "throttle"}
     assert DRIVING.load(r["dossier"])["techniques"] == doc["techniques"]
     schema = json.loads(DRIVING.schema.read_text(encoding="utf-8"))
-    assert schema["properties"]["techniques"]["items"]["properties"]["kind"]["enum"] == list(techniques.KINDS)
+    assert schema["properties"]["techniques"]["items"]["properties"]["kind"]["enum"] == list(TECHNIQUES)
     strict = json.loads(json.dumps(schema["properties"]["techniques"]))
     strict["items"]["additionalProperties"] = strict["items"]["properties"]["measures"]["additionalProperties"] = False
     dessinees = _detecter(_voies(slip=[(8, 0), (8.2, 5), (9, 5), (9.2, 0)], lf=[(6, 1), (6.05, .6), (6.3, .6), (6.35, 1)]))

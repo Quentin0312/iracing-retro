@@ -72,7 +72,6 @@
 
 .road {
   fill: var(--color-road);
-  fill-rule: evenodd;
 }
 
 .roadLine {
@@ -82,6 +81,7 @@
 }
 
 .start {
+  fill: none;
   stroke: var(--color-text);
   stroke-width: 2;
 }
@@ -94,6 +94,11 @@
 .phase[data-kind='off_throttle'] { fill: var(--color-lifted); }
 .phase[data-kind='braking'] { fill: var(--color-brake); }
 .phase[data-kind='trail_braking'] { fill: var(--color-trail); }
+
+/* L'autre tour : large et à demi transparent, sous le mien. */
+.other {
+  opacity: 0.45;
+}
 
 .marks {
   animation: appear 160ms ease-out;
@@ -169,11 +174,12 @@
   pointer-events: none;
 }
 
+/* Ce qu'on lit sous la souris */
 .tip {
   position: absolute;
   z-index: 1;
   display: grid;
-  gap: 2px;
+  gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
@@ -184,14 +190,40 @@
   pointer-events: none;
 }
 
-.tip strong {
+/* Deux pilotes : une ligne chacun, leurs valeurs l'une sous l'autre. */
+.tip[data-two] {
+  grid-template-columns: repeat(5, auto) minmax(0, auto);
+  column-gap: var(--space-3);
+}
+
+.values {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.tip[data-two] .values {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.who {
+  max-width: 120px;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  text-overflow: ellipsis;
+}
+
+.technique {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   font-weight: 600;
 }
 
-.tip strong::before {
+.technique::before {
+  flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -199,19 +231,17 @@
   content: '';
 }
 
-.tip strong[data-kind='throttle']::before { background: var(--color-throttle); }
-.tip strong[data-kind='off_throttle']::before { background: var(--color-lifted); }
-.tip strong[data-kind='braking']::before { background: var(--color-brake); }
-.tip strong[data-kind='trail_braking']::before { background: var(--color-trail); }
+.technique[data-kind='throttle']::before { background: var(--color-throttle); }
+.technique[data-kind='off_throttle']::before { background: var(--color-lifted); }
+.technique[data-kind='braking']::before { background: var(--color-brake); }
+.technique[data-kind='trail_braking']::before { background: var(--color-trail); }
 
-.values {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
+.speed {
   font-family: var(--font-mono);
+  text-align: right;
 }
 
-.values small {
+.speed small {
   color: var(--color-text-muted);
   font-family: var(--font-sans);
   font-size: var(--font-size-xs);
@@ -225,18 +255,97 @@
   height: 20px;
   border-radius: 50%;
   background: var(--color-gear);
+  font-family: var(--font-mono);
   font-size: var(--font-size-sm);
   font-weight: 600;
+}
+
+.pedals {
+  display: inline-flex;
+  gap: var(--space-1);
 }
 
 /* Une pédale, enfoncée de bas en haut. */
 .pedal {
   width: 7px;
-  height: 24px;
-  margin-right: calc(var(--space-2) * -1);
+  height: 22px;
   border-radius: 2px;
   background: linear-gradient(to top, var(--tone) calc(var(--pressed) * 100%), var(--color-border-strong) 0);
 }
 
 .pedal[data-kind='braking'] { --tone: var(--color-brake); }
 .pedal[data-kind='throttle'] { --tone: var(--color-throttle); }
+
+.wheel {
+  display: inline-flex;
+  color: var(--color-text-secondary);
+}
+
+/* Les deux tours déroulés */
+.unrolled {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.drivers {
+  display: grid;
+  align-content: center;
+  gap: 8px; /* comme les deux rubans */
+  max-width: 220px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drivers li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 18px; /* un ruban */
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+}
+
+/* Le même trait que sur la carte : le mien net, l'autre large et à demi transparent. */
+.drivers li::before {
+  flex: none;
+  width: 18px;
+  height: 5px;
+  border-radius: 1px;
+  background: var(--color-text);
+  content: '';
+}
+
+.drivers li[data-other='true']::before {
+  height: 12px;
+  opacity: 0.45;
+}
+
+.driver {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lapTime {
+  margin-left: auto;
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+}
+
+.rows svg {
+  display: block;
+  cursor: pointer;
+}
+
+.cursor {
+  stroke: var(--color-text);
+  stroke-width: 1;
+}
+
+@media (max-width: 640px) {
+  .lapTime {
+    display: none;
+  }
+}

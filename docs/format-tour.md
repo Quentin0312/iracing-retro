@@ -1,0 +1,69 @@
+# `driven_lap.json` et `seen_laps.json` : un tour vu de près, à poser sur la carte
+
+Format `iretro.driven-lap`, version **1.0**. Schéma : [schemas/driven-lap.schema.json](schemas/driven-lap.schema.json). Un tour y est une trajectoire en mètres, avec ce que le pilote fait des pédales, ses rapports et ses techniques. Deux fichiers par course, un seul format, un seul programme par fichier :
+
+| Fichier | Écrit par | Contient |
+| --- | --- | --- |
+| `courses/<course>/driven_lap.json` | `iretro.driven_lap`, étape `tour` du lot | mon meilleur tour, avec toutes mes données (`data: "all"`) |
+| `courses/<course>/seen_laps.json` | la brique qui lit le replay | des tours tirés seulement de ce qu'un replay donne de n'importe quelle voiture (`data: "any_car"`) : un pilote plus rapide, et le mien, pour vérifier que la lecture tombe juste |
+
+```
+python -m iretro.driven_lap iRacingRetro\courses\<course>     une course
+python -m iretro.driven_lap --tout                            toutes les courses qui ont une télémétrie
+```
+
+`iretro.driven_lap` lit `course.json`, `telemetrie.json.gz` (à partir de la 1.3 pour les bords), `pilotage.json` et l'en-tête de la trace, qui dit où est le circuit. Sans télémétrie, rien n'est écrit (code de retour 2). Sans tour propre, `laps` est vide. L'appli le montre dans « Une course » (`driving` de la vue, [api.md](api.md)).
+
+## Le repère
+
+- **Avancement** : la position qu'iRacing donne sur le tour (`LapDistPct`) fois la longueur du circuit, en mètres depuis la ligne. C'est le même nombre au même endroit de la piste pour toutes les voitures : deux tours se comparent donc point par point.
+- **Place** : `x_m` vers l'est, `y_m` vers le nord, en mètres depuis `track.origin`, la latitude et la longitude qu'iRacing donne comme celles du circuit (`TrackLatitude`, `TrackLongitude`). Le même point dans un .ibt et dans un replay. Conversion : `iretro.track_frame.plane`.
+
+## Le contenu
+
+```json
+{"format": "iretro.driven-lap", "version": "1.0", "race": "rf_1600_oulton_park9",
+ "computed": {"at": "2026-12-30T08:00:00+0100", "tool": "59a9cbc"},
+ "track": {"id": 180, "name": "Oulton Park Circuit", "config": "International", "length_m": 4286.5, "origin": [53.180009, -2.612779]},
+ "step_m": 2.0,
+ "laps": [{"car_idx": 9, "me": true, "data": "all", "lap": 4, "start_s": 409.55, "time_s": 104.828,
+           "t_s": [0.0, 0.041], "x_m": [120.4, 120.9], "y_m": [310.2, 308.3], "speed_kmh": [174.6, 174.9],
+           "throttle": [1.0, 1.0], "brake": [0.0, 0.0], "steering_deg": [1.2, 1.1],
+           "phases": [{"kind": "throttle", "from_m": 0.0, "to_m": 118.4}, {"kind": "braking", "from_m": 118.4, "to_m": 176.0}],
+           "gears": [{"gear": 4, "from_m": 0.0, "to_m": 191.6}],
+           "techniques": [{"kind": "straight_braking", "corner": "V1", "from_m": 118.4, "to_m": 176.0, "duration_s": 1.21, "measures": {}}]}]}
+```
+
+- Les colonnes (`t_s` à `steering_deg`) ont une valeur tous les `step_m` mètres. `null` là où elle n'est pas connue ; toute la colonne à `null` quand rien n'en est connu.
+- `phases` se suivent sans trou, de la ligne à la ligne. `gears` : le point mort d'un changement de rapport compte avec le rapport d'avant.
+- `techniques` : celles de `pilotage.json` ([format-telemetrie.md](format-telemetrie.md)), ramenées à l'avancement. Leur nom affiché n'est pas dans le fichier : la vue le pose (`formats.telemetrie.TECHNIQUES`).
+- Jamais de nom de pilote : `car_idx` suffit.
+
+### Les phases
+
+| `kind` | Quand |
+| --- | --- |
+| `throttle` | le pilote appuie sur l'accélérateur ou le tient, même en partie |
+| `off_throttle` | il le relâche, d'au moins 15 points ou jusqu'en bas, jusqu'à ce qu'il appuie de nouveau |
+| `braking` | il freine : toute technique de freinage sauf le trail braking |
+| `trail_braking` | il relâche le frein en tournant |
+| `null` | l'accélérateur n'est pas connu |
+
+Un changement est daté du début du geste, pas du moment où le seuil est franchi. Une phase de moins de 0,1 s se fond dans celle d'avant : c'est un coup d'accélérateur en rétrogradant, ou deux pédales qui se croisent.
+
+### Écrire le tour d'un autre pilote
+
+`iretro.driven_lap.driven_lap(ch, length_m, lap, techniques, origin)` fait ce calcul pour n'importe quel pilote : `ch` contient ses voies, nommées comme celles de `telemetrie.json.gz` (`t`, `lap_pct`, `lat` et `lon` ou `x_m` et `y_m`, `speed_kmh`, `throttle`, `brake`, `gear`, `steering_deg`), avec `None` où on ne sait pas. Une pédale connue en tout ou rien se donne en 0 et 1. Ainsi deux tours ne diffèrent à l'écran que par leurs voies, jamais par leur calcul.
+
+## Les bords de la piste
+
+`circuits/<id>/edges.json` : format `iretro.track-edges`, version **1.0**. Schéma : [schemas/track-edges.schema.json](schemas/track-edges.schema.json). `left` et `right` sont les deux bords dans le sens de la course, un point `[est, nord]` tous les `step_m` mètres environ, dans le même repère.
+
+iRacing ne donne la place des bords nulle part. `source` dit d'où ils viennent :
+
+- `my_laps` : de la télémétrie de mes courses sur ce circuit (les 20 plus récentes). Elle dit sur quel revêtement est le centre de ma voiture ; là où il passe de la route à la ligne blanche, au vibreur ou à l'herbe, le bord est connu à 0,1 m près et `left_line` ou `right_line` est vrai. Ailleurs (la plus grande partie du tour), le point dit seulement jusqu'où je roule d'habitude, 19 fois sur 20, plus la moitié de la voiture. L'appli ne trace alors aucun bord net.
+- `camera` : vus d'au-dessus dans le replay. Ils valent mieux : `iretro.driven_lap` ne les remplace jamais.
+
+Mesuré le 30/12/2026 : un pneu qui touche le vibreur (`TireLF_RumblePitch`) situe le même bord 0,2 m plus loin, sans rien apprendre de plus, donc la télémétrie gardée suffit. Et deviner les bords jamais touchés en leur donnant une largeur constante se trompe de 1,3 m une fois sur deux à Oulton Park (jugé contre les lignes blanches lues dans la vidéo) : ils ne sont pas devinés.
+
+Historique : première version (30/12/2026).

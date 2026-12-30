@@ -116,7 +116,7 @@ class Builder:
         return {**index, "courses": entries}
 
     def _race(self, race: str, folder: Path) -> None:
-        view = self.cache.get(f"race {race}", (code_version(), _state(folder)),
+        view = self.cache.get(f"race {race}", (code_version(), race_view.state(folder, self.root)),
                               lambda: _gzip(dumps(race_view.build(folder, self.root), compact=True)))
         self._add(f"api/races/{race}", view, JSON, gzipped=True)
 

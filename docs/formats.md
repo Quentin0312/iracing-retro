@@ -33,6 +33,8 @@ ANALYSE.write(dossier, doc)       # écriture atomique, JSON standard (NaN → n
 | `iretro.semaine` | `semaines/<clé>/semaine.json` | 3.1 | bilan de la semaine | appli | [format-semaine.md](format-semaine.md) | [semaine.schema.json](schemas/semaine.schema.json) |
 | `iretro.telemetrie` | `courses/<course>/telemetrie.json.gz` | 1.4 | télémétrie (.ibt), dès l'extraction | extraction, télémétrie, `iretro.events`, appli | [format-telemetrie.md](format-telemetrie.md#telemetriejsongz--les-voies-de-la-session-de-course) | [telemetrie.schema.json](schemas/telemetrie.schema.json) |
 | `iretro.pilotage` | `courses/<course>/pilotage.json` | 1.9 | télémétrie (.ibt) | appli | [format-telemetrie.md](format-telemetrie.md#pilotagejson--virage-par-virage) | [pilotage.schema.json](schemas/pilotage.schema.json) |
+| `iretro.driven-lap` | `courses/<course>/driven_lap.json`, `courses/<course>/seen_laps.json` | 1.0 | `iretro.driven_lap` (étape `tour` du lot) ; `seen_laps.json` : la brique qui lit le replay | `iretro.server` (`race_view`, vue d'une course) | [format-tour.md](format-tour.md) | [driven-lap.schema.json](schemas/driven-lap.schema.json) |
+| `iretro.track-edges` | `circuits/<id>/edges.json` | 1.0 | `iretro.driven_lap` | `iretro.server` (`race_view`, vue d'une course) | [format-tour.md](format-tour.md#les-bords-de-la-piste) | [track-edges.schema.json](schemas/track-edges.schema.json) |
 | `iretro.analysis-settings` | `lot/analysis_settings.json` | 1.1 | serveur local (page Analyses) | serveur local, planification | [format-analyses.md](format-analyses.md) | [analysis-settings.schema.json](schemas/analysis-settings.schema.json) |
 | `iretro.clip-captures` | `courses/<course>/clips/captures.json` | 2.0 | plus écrit (ancien filmage clip par clip, retiré le 22/12/2026) | plan de montage, extraction | [format-montage.md](format-montage.md#clips-filmés-à-part-clipscapturesjson) | [clip-captures.schema.json](schemas/clip-captures.schema.json) |
 | `iretro.montage-plan` | `courses/<course>/clips/plan.json`, `semaines/<clé>/plan.json` | 1.3 | plan de montage, `retro`, résumé de la semaine | montage | [format-montage.md](format-montage.md) | [montage-plan.schema.json](schemas/montage-plan.schema.json) |
@@ -55,7 +57,7 @@ Tous les fichiers durables ont un format, et tous s'écrivent et se lisent par `
 
 ## Langue des clés
 
-Décision du 19/12/2026 : **clés en anglais** pour les nouveaux formats et pour la prochaine version **majeure** de chaque format existant ; **textes affichés en français**. On ne renomme pas une clé existante hors montée de version majeure (ce serait casser les anciens fichiers pour rien). Aujourd'hui `trace`, `moments`, `events`, `telemetrie`, `pilotage` et `reference-gap` sont déjà en anglais ; `course`, `positions`, `circuit`, `index`, `analyse`, `decoupage` et `semaine` passeront en anglais à leur version 2.0, avec la conversion des fichiers 1.x dans `upgrade`.
+Décision du 19/12/2026 : **clés en anglais** pour les nouveaux formats et pour la prochaine version **majeure** de chaque format existant ; **textes affichés en français**. On ne renomme pas une clé existante hors montée de version majeure (ce serait casser les anciens fichiers pour rien). Aujourd'hui `trace`, `moments`, `events`, `telemetrie`, `pilotage`, `reference-gap`, `driven-lap` et `track-edges` sont déjà en anglais ; `course`, `positions`, `circuit`, `index`, `analyse`, `decoupage` et `semaine` passeront en anglais à leur version 2.0, avec la conversion des fichiers 1.x dans `upgrade`.
 
 ## Changer un format
 

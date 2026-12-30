@@ -21,6 +21,28 @@ from __future__ import annotations
 
 from .core import Format
 
+# Les techniques de pilotage.json, par famille (`track`) : une famille = une ligne à l'écran.
+BRAKE, THROTTLE, BALANCE = "brake", "throttle", "balance"
+
+# Chaque type : sa famille et son nom affiché, seule source des noms.
+TECHNIQUES = {
+    "straight_braking": (BRAKE, "Freinage en ligne"),
+    "trail_braking": (BRAKE, "Trail braking"),
+    "corner_braking": (BRAKE, "Freinage en virage"),
+    "light_braking": (BRAKE, "Petit freinage"),
+    "clean_throttle": (THROTTLE, "Reprise franche"),
+    "hesitant_throttle": (THROTTLE, "Reprise hésitante"),
+    "lift": (THROTTLE, "Lever de pied"),
+    "coasting": (THROTTLE, "Roue libre"),
+    "understeer": (BALANCE, "Sous-virage"),
+    "oversteer": (BALANCE, "Survirage"),
+    "four_wheel_drift": (BALANCE, "Glisse des quatre roues"),
+    "brake_release_rotation": (BALANCE, "Rotation au lâcher de frein"),
+    "spin": (BALANCE, "Tête-à-queue"),
+    "wheel_lock": (BALANCE, "Blocage de roue"),
+    "partial_wheel_lock": (BALANCE, "Début de blocage"),
+}
+
 
 def _upgrade_driving(doc: dict) -> dict:
     doc.setdefault("techniques", None)      # 1.0 : pas encore détectées (à recalculer), pas « aucune »

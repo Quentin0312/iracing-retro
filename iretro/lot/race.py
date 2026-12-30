@@ -67,6 +67,8 @@ def traiter(nom: str, source: Path, etat: dict, a, sauver=None) -> dict:
         et["comparaison"] = steps.comparer(nom)      # moins d'une seconde, comptée dans l'analyse
         note("telemetrie", finie="analyse")
         et["telemetrie"] = steps.telemetrie(nom)
+        if et["telemetrie"] == OK:
+            et["tour"] = steps.dessiner_tour(nom)
         if filmee_ici and et["telemetrie"] == OK:
             steps.controler_son(d)
         # quelques secondes, comptées dans la dernière étape de la barre d'avancement de la page Analyses

@@ -53,9 +53,10 @@ lisent pas, et ne croit pas le serveur arrêté.
 ## Vue « Une course » (`iretro.race-view`)
 
 Calculée par `iretro/race_view.py` à partir de `course.json`, `positions.json.gz`,
-`circuit.json` et `analyse.json` (s'il existe), et gardée en mémoire tant qu'aucun fichier de la course ne change. Schéma :
+`circuit.json` et `analyse.json` (s'il existe), et gardée en mémoire tant qu'aucun fichier de la course ni les bords
+d'un circuit ne changent. Schéma :
 [race-view.schema.json](schemas/race-view.schema.json) ; l'appli en a les types
-(`RaceViewDoc`, généré par `npm run gen:types`). Version **3.7** (3.7 : `laps[].stance`, `winner.laps[].stance`, `position`, `places` et `pit` ; 3.6 : `weather.sky` ; 3.5 : `reference.corners[].speed` et `me.phases` ; 3.4 : `timeline.ahead_position` et `behind_position` ; 3.3 : `reference` ; 3.2 : `field.my_theoretical_lap_s` ; 3.1 : `videos.highlights`, `moments[].play_from_s` ; 3.0 : `corners[].gap_s` à rythme égal, comme La semaine ; `level`, `level_median_s` et `level_drivers` retirés ; 2.1 : `weather` ; 1.1 : bas de la page, `level`, `corners`, `field`, `winner`, contexte des tours et virage des erreurs ; 2.0 : `moments` lus dans `events.json`, tous les événements, `kind` en anglais à la place de `type`, `part_of`, `counted`, `my_reaction`, `time_lost_s`) ; même règle que les formats :
+(`RaceViewDoc`, généré par `npm run gen:types`). Version **3.8** (3.8 : `driving` ; 3.7 : `laps[].stance`, `winner.laps[].stance`, `position`, `places` et `pit` ; 3.6 : `weather.sky` ; 3.5 : `reference.corners[].speed` et `me.phases` ; 3.4 : `timeline.ahead_position` et `behind_position` ; 3.3 : `reference` ; 3.2 : `field.my_theoretical_lap_s` ; 3.1 : `videos.highlights`, `moments[].play_from_s` ; 3.0 : `corners[].gap_s` à rythme égal, comme La semaine ; `level`, `level_median_s` et `level_drivers` retirés ; 2.1 : `weather` ; 1.1 : bas de la page, `level`, `corners`, `field`, `winner`, contexte des tours et virage des erreurs ; 2.0 : `moments` lus dans `events.json`, tous les événements, `kind` en anglais à la place de `type`, `part_of`, `counted`, `my_reaction`, `time_lost_s`) ; même règle que les formats :
 mineure = champ ajouté, majeure = changement incompatible.
 
 Rien n'y est mis en forme : pas de texte, pas de couleur. L'appli écrit les libellés en français.
@@ -81,6 +82,7 @@ Tous les temps sont en secondes de session, l'horloge de `course.json` et des vi
 | `weather` | Météo de la course (`iretro/weather.py`), ou `null` : `air_c` et `track_c` (moyennes pendant la course ; la température de piste annoncée au chargement n'est jamais reprise), `wind_kmh`, `wind_from_deg` (d'où vient le vent, depuis le nord) et `rain_pct`, moyens pendant la course eux aussi ; l'annonce de la session ne sert que si le replay ne les donne pas |
 | `winner` | Le vainqueur de ma classe (`null` si c'est moi ou si le classement est inconnu) : tour moyen, et chaque tour avec sa place à la fin du tour, les places gagnées ou perdues, l'arrêt au stand, et le même contexte que les miens (`stance`, pression) |
 | `reference` | Moi face au pilote plus rapide choisi par `reference_gap.json` ([format-reference.md](format-reference.md)) : son nom, `gap_s` (écart de nos meilleurs tours), `my_lap` (mon meilleur tour, celui dont on montre la vidéo) et, par virage, ce que j'y perds d'habitude (`loss_s`, toujours `entry_loss_s` + `exit_loss_s`), le début de freinage et les vitesses des deux, dont la courbe (`speed`), et mes gestes d'après ma télémétrie (`me.phases`, `null` sans elle). `null` sans pilote plus rapide, ou tant que la comparaison d'une ancienne course n'est pas recalculée |
+| `driving` | Mon meilleur tour vu de près ([format-tour.md](format-tour.md)) : `laps[0]` est le mien, avec toutes mes données ; les suivants viennent du replay (`seen_laps.json`), pour comparer. Chaque technique y porte son nom affiché. `edges` : les bords du circuit, `null` tant qu'ils ne sont pas connus. `null` sans télémétrie ou sans tour propre. Un tour ou des bords calculés autour d'un autre point du circuit (iRacing peut le déplacer) ne sont pas servis |
 
 Une vidéo absente du disque n'est pas listée.
 

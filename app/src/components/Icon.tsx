@@ -1,7 +1,7 @@
 // Icônes en SVG dessinées au trait : jamais d'emoji ni de caractère spécial (rendu variable selon l'écran).
 import type { ReactElement } from 'react';
 
-export type IconName = 'menu' | 'chevron-down' | 'home' | 'list' | 'calendar' | 'trend' | 'clock' | 'info' | 'play' | 'pause' | 'arrow-right' | 'arrow-left' | 'fullscreen' | 'close' | 'moments' | 'star' | 'star-filled' | 'flag' | 'climb' | 'side-by-side' | 'laps' | 'corner' | 'car' | 'battle' | 'driver' | 'previous' | 'next' | 'volume' | 'muted' | 'wind' | 'track' | 'air' | 'rain' | 'sky-clear' | 'sky-partly-cloudy' | 'sky-mostly-cloudy' | 'sky-overcast' | 'layers' | 'distance' | 'download' | 'filter' | 'power' | 'retry' | 'warning' | 'share' | 'check' | 'attack' | 'defense';
+export type IconName = 'menu' | 'chevron-down' | 'home' | 'list' | 'calendar' | 'trend' | 'clock' | 'info' | 'play' | 'pause' | 'arrow-right' | 'arrow-left' | 'fullscreen' | 'close' | 'moments' | 'star' | 'star-filled' | 'flag' | 'climb' | 'side-by-side' | 'laps' | 'corner' | 'car' | 'battle' | 'driver' | 'previous' | 'next' | 'volume' | 'muted' | 'wind' | 'track' | 'air' | 'rain' | 'sky-clear' | 'sky-partly-cloudy' | 'sky-mostly-cloudy' | 'sky-overcast' | 'layers' | 'distance' | 'download' | 'filter' | 'power' | 'retry' | 'warning' | 'share' | 'check' | 'attack' | 'defense' | 'steering-wheel';
 
 const paths: Record<IconName, ReactElement> = {
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
@@ -76,6 +76,8 @@ const paths: Record<IconName, ReactElement> = {
   next: <path d="M18 5.5v13M5.5 5.5v13L15 12z" fill="currentColor" />,
   volume: <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />,
   muted: <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9.5l5 5M20.5 9.5l-5 5" />,
+  // Un volant droit ; qui l'emploie le tourne de l'angle du pilote.
+  'steering-wheel': <path d="M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM3.6 11.2 10 12M20.4 11.2 14 12M12 14v6.5" />,
   // Un trajet, d'un point à un autre : la distance parcourue.
   distance: <path d="M6 20.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18 8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8.5 18H16a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h7.5" />,
   // Des feuilles empilées : ce qui est posé sur la vidéo.

@@ -39,7 +39,7 @@ après chaque étape (`essai.json` à la place pour un essai court, même format
 - `etapes` : `ok`, `echec`, `ignoree` (sans objet) ; `module absent` ne s'écrit plus, mais un état
   ancien peut le contenir pour l'extraction. `evenements` (events.json, dernière étape) n'existe
   que depuis le 21/12 : un état plus ancien ne l'a pas, l'étape est alors faite au lot suivant ; de même `comparaison`
-  (reference_gap.json), depuis le 24/12.
+  (reference_gap.json), depuis le 24/12, et `tour` (driven_lap.json, seulement après une télémétrie `ok`), depuis le 30/12.
 - Les clés d'origine restent en français (pas de renommage hors version majeure).
 
 Historique : 1.2, statut `sans_course` ; 1.1, statut `spectateur`. Avant la 1.0 versionnée, le fichier notait `"version": 1` sans champ `format` ; il se
@@ -63,7 +63,7 @@ La page Analyses lit `replays.<nom>.progress` pour montrer le vrai avancement.
 - Étapes, dans l'ordre : `archive`, `capture` (course entière, d'où sont découpés les moments),
   `compression`, `extraction`, `analyse`, `telemetrie`. Une étape sans objet (course entière
   désactivée, extraction échouée) est absente de `finished` ou notée aussitôt finie. L'étape
-  `evenements` (quelques secondes) n'a pas d'entrée à elle : elle est comptée dans `telemetrie`, et `comparaison` dans `analyse`.
+  `evenements` (quelques secondes) n'a pas d'entrée à elle : elle est comptée dans `telemetrie`, comme `tour`, et `comparaison` dans `analyse`.
 - `progress` est remis à zéro au début de chaque essai. Le statut du replay (`statut` : `en_cours`,
   `fait`, `echec`, `abandonne`, `spectateur`, `sans_course`) et `etapes` (résultat de chaque étape) restent inchangés.
 

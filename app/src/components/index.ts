@@ -20,7 +20,6 @@ export { CornerDuel, type CornerDuelProps } from './CornerDuel';
 export { CornerPlace, type CornerPlaceProps } from './CornerPlace';
 export { DataTable, type Column, type DataTableProps } from './DataTable';
 export { Dialog, type DialogProps } from './Dialog';
-export { DrivingMap, type DrivingMapProps } from './DrivingMap';
 export { EmptyState } from './EmptyState';
 export { Fact, Facts, type FactProps } from './Facts';
 export { FilterMenu, type FilterMenuProps, type FilterOption } from './FilterMenu';
@@ -44,6 +43,7 @@ export { TrackMap, type TrackMapCar, type TrackMapCorner, type TrackMapMark, typ
 export { PassageList, type PassageRow } from './PassageList';
 export { VideoThumbButton } from './VideoThumb';
 export { Weather, type WeatherValues } from './Weather';
+export { DrivingMap, type DrivingMapProps } from './driving/DrivingMap';
 export { VideoDialog, type VideoDialogProps } from './player/VideoDialog';
 export { PcGate, type PcGateProps } from './player/PcGate';
 export { MomentsLayer, type MomentsLayerProps } from './player/MomentsLayer';

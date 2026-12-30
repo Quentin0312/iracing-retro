@@ -1,0 +1,33 @@
+// Mon meilleur tour vu de près : ma trajectoire sur la piste, ce que je fais des pédales, mes rapports, mes techniques au
+// survol. « Comparer » pose dessous un autre tour de la course, lu dans le replay. L'écran montre, il ne dit jamais quoi faire.
+import { useMemo, useState } from 'react';
+import { Card, DrivingMap, FilterMenu } from '@/components';
+import type { RaceViewDoc } from '@/formats/generated';
+import type { Driving } from '@/lib/drivenLap';
+import { formatLapTime } from '@/lib/format';
+import { ALL } from '@/lib/races';
+
+export function BestLap({ race, driving }: { race: RaceViewDoc; driving: Driving }) {
+  const [against, setAgainst] = useState(ALL);
+  const corners = useMemo(() => race.corners.flatMap(({ id, name, apex_pct }) => (apex_pct == null ? [] : [{ id, name, progress: apex_pct }])), [race.corners]);
+  const others = useMemo(
+    () =>
+      driving.laps.slice(1).map((lap, i) => ({
+        id: String(i),
+        lap,
+        name: lap.me ? 'Moi, vu comme un autre' : (race.drivers[lap.car_idx] ?? 'Pilote inconnu'),
+      })),
+    [driving.laps, race.drivers],
+  );
+  const lap = driving.laps[0];
+  if (!lap) return null;
+  return (
+    <Card
+      title="Mon meilleur tour"
+      info="Ma trajectoire. La couleur : ce que je fais des pédales ; plus le trait est épais, plus j’appuie. La bulle : le rapport que j’engage à cet endroit. En gris : là où je roule d’habitude. Mes techniques au survol, et un clic sur un virage s’en approche. Comparer : un autre tour passe sous le mien, plus large, et les deux se déroulent en bas, calés sur le même endroit de la piste."
+      action={others.length > 0 && <FilterMenu label="Comparer" options={others.map(({ id, name, lap }) => ({ id, label: name, detail: formatLapTime(lap.time_s) }))} value={against} onChange={setAgainst} />}
+    >
+      <DrivingMap driving={driving} lap={lap} other={others.find(({ id }) => id === against)} corners={corners} label={`Ma trajectoire au tour ${lap.lap}`} />
+    </Card>
+  );
+}
