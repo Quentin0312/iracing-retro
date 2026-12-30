@@ -66,12 +66,19 @@ def _mean(values: np.ndarray, size: int) -> np.ndarray:
     return values
 
 
+def _around(there: np.ndarray, size: int) -> np.ndarray:
+    """Ce qui a l'un de ces endroits dans le carré de `size` pixels de côté qui l'entoure."""
+    return _mean(there.astype(np.float32), size) > 0
+
+
 def _seen(rgb: np.ndarray, m_per_px: float) -> np.ndarray:
     """Ce qui a été filmé, de 0 à 255, en s'effaçant vers ce qui ne l'a pas été."""
-    size = round(HOLE_M / m_per_px)
-    black = _mean((rgb.max(2) < BLACK).astype(np.float32), size) > 0.98        # une ombre ou une rangée de pneus n'est pas un trou
-    empty = _mean(black.astype(np.float32), size + 2) > 0
-    return (255 * np.clip(1 - 2 * _mean(empty.astype(np.float32), round(2 * FADE_M / m_per_px)), 0, 1)).round().astype(np.uint8)
+    hole, fade = round(HOLE_M / m_per_px), round(FADE_M / m_per_px)
+    black = rgb.max(2) < BLACK
+    empty = _around(_mean(black.astype(np.float32), hole) > 0.98, hole + 2)     # une ombre ou une rangée de pneus n'est pas un trou
+    while (tip := black & ~empty & _around(empty, fade)).any():                 # un trou, lui, finit en pointe, plus fine qu'une ombre
+        empty |= tip
+    return (255 * (1 - _mean(_around(empty, fade).astype(np.float32), fade))).round().astype(np.uint8)
 
 
 def _halved(rgba: np.ndarray, by: int) -> np.ndarray:

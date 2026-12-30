@@ -311,6 +311,8 @@ def test_photo_du_circuit(race, tmp_path):
     square(left, 50, 260, (90, 120, 60))        # rien n'est filmé dans les 40 m du haut
     square(100, 0, 12, (220, 30, 30))
     square(20, 0, 1, (0, 0, 0))                 # une pile de pneus noirs n'est pas un trou
+    for n in range(75):
+        shot[200 + n, 900:900 + (75 - n) // 3] = 0                              # le trou du haut finit en pointe, 15 m plus bas
     subprocess.run(["ffmpeg", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}", "-i", "-", str(tmp_path / "vue.png")],
                    input=shot.tobytes(), check=True)
     (tmp_path / "vue.json").write_text(json.dumps({"left_m": left, "top_m": top, "m_per_px": m_per_px}))
@@ -324,10 +326,10 @@ def test_photo_du_circuit(race, tmp_path):
     for picture in doc["pictures"][:2]:                                         # les deux qui partent du même coin, chacune à sa finesse
         scale = picture["m_per_px"]
         image = pixels(circuit_folder(root, 9999) / picture["image"], round(picture["width_m"] / scale))
-        red, grass, tyres, above, edge = (image[round((top - north) / scale), round((east - left) / scale)]
-                                          for east, north in ((106, -6), (94, -6), (20.5, -0.5), (100, 60), (100, 48)))
+        red, grass, tyres, above, tip, edge = (image[round((top - north) / scale), round((east - left) / scale)]
+                                               for east, north in ((106, -6), (94, -6), (20.5, -0.5), (100, 60), (150.3, 38), (100, 48)))
         assert red[0] > 180 > 110 > grass[0], "le carré rouge est à sa place"
-        assert [one[3] for one in (red, grass, tyres, above)] == [255, 255, 255, 0] and edge[3] < 255
+        assert [one[3] for one in (red, grass, tyres, above, tip)] == [255, 255, 255, 0, 0] and edge[3] < 255
     # refaite, elle a des chemins neufs et ne laisse rien de l'ancienne ; ratée, l'ancienne reste
     assert photo_cli([str(tmp_path / "vue.png"), str(tmp_path / "vue.json"), str(race)]) == 0
     old, doc = doc, TRACK_PHOTO.load(circuit_folder(root, 9999))
