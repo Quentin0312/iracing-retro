@@ -285,6 +285,19 @@ def test_les_feux_stop_se_trouvent_tout_seuls(rear):
     assert ((share > 0.5) == lit[at]).mean() > 0.98
 
 
+def test_en_virage_un_seul_feu_dans_l_image_suffit(world, tmp_path):
+    """Une voiture large se décale et se tourne dans le virage : un feu sort de l'image, l'autre s'écarte de sa place."""
+    recording = world["other"]
+    first, lit = _at(recording, 1, 100), np.zeros(len(recording.speed), bool)
+    lit[first + 60:first + 125] = True
+    film = Filmed(recording).behind(tmp_path / "large.mp4", first, first + 170, lit, 860, lambda at: 170 * np.clip((at - first - 90) / 15, 0, 1))
+    inside = np.arange(film.span.start, film.span.stop)
+    straight = inside[6:55]
+    share = lights.read(film, inside[65:120], np.concatenate([straight, inside[130:160]]), straight, WORKERS)
+    at = np.round(inside + film.offset + place.USUAL_DELAY).astype(int)
+    assert ((share > 0.5) == lit[at]).mean() > 0.98
+
+
 def test_une_voiture_sans_feux_stop_n_en_a_pas(world, tmp_path):
     recording = world["other"]
     first = _at(recording, 1, 100)

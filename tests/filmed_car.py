@@ -92,17 +92,19 @@ class Filmed:
 
         return self._film(path, first, last, picture, (WIDTH, HEIGHT), forgotten)
 
-    def behind(self, path: Path, first: int, last: int, lit) -> Film:
-        """Prise de derrière : la voiture ne bouge presque pas, le décor défile. `lit` : ses feux sont allumés, à chaque image du replay."""
+    def behind(self, path: Path, first: int, last: int, lit, wide: int = 300, aside=lambda at: 0) -> Film:
+        """Prise de derrière : la voiture ne bouge presque pas, le décor défile. `lit` : ses feux sont allumés, à chaque image du replay.
+        `wide` : sa largeur ; `aside` : de combien elle se décale en virage, à une image du replay. Ses feux s'écartent alors de leur place."""
         scenery, noise = cv2.resize(asphalt(), (1600, 540)), np.random.default_rng(2)
 
         def picture(at):
             image = np.roll(scenery, round(at * 23), axis=1)[:, :960].copy()
-            x, y = 330 + noise.integers(-2, 3), 230 + noise.integers(-2, 3)
-            cv2.rectangle(image, (x, y), (x + 300, y + 190), (120, 90, 40), -1)
-            cv2.rectangle(image, (x + 60, y + 20), (x + 240, y + 80), (30, 25, 20), -1)
-            cv2.rectangle(image, (x + 110, y + 130), (x + 190, y + 165), (235, 235, 235), -1)
-            for left in (15, 245):
+            shift = round(aside(at))
+            x, y = (960 - wide) // 2 + shift + noise.integers(-2, 3), 230 + noise.integers(-2, 3)
+            cv2.rectangle(image, (x, y), (x + wide, y + 190), (120, 90, 40), -1)
+            cv2.rectangle(image, (x + 60, y + 20), (x + wide - 60, y + 80), (30, 25, 20), -1)
+            cv2.rectangle(image, (x + wide // 2 - 40, y + 130), (x + wide // 2 + 40, y + 165), (235, 235, 235), -1)
+            for left in (15 + shift // 8, wide - 55 + shift // 8):
                 cv2.rectangle(image, (x + left, y + 95), (x + left + 40, y + 120), (30, 30, 255) if lit[round(at)] else (25, 25, 110), -1)
             return image
 
