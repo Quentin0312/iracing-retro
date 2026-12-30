@@ -7,6 +7,7 @@ import {
   formatDateTime,
   trackLabel,
   formatGap,
+  formatGapNumber,
   formatLapTime,
   formatNumber,
   formatPosition,
@@ -23,6 +24,8 @@ describe('formatLapTime', () => {
     expect(formatLapTime(59.9996)).toBe('1:00.000');
     expect(formatLapTime(125.04, 2)).toBe('2:05.04');
     expect(formatLapTime(9.5, 1)).toBe('0:09.5');
+    expect(formatLapTime(105, 0)).toBe('1:45');
+    expect(formatLapTime(64.6, 0)).toBe('1:05');
   });
   it('rend un tiret quand la valeur manque', () => {
     expect(formatLapTime(null)).toBe(MISSING);
@@ -38,6 +41,12 @@ describe('formatGap', () => {
     expect(formatGap(-2.5, 1)).toBe('\u22122,5\u00a0s');
     expect(formatGap(0.004)).toBe('0,00\u00a0s');
     expect(formatGap(undefined)).toBe(MISSING);
+  });
+  it('s’écrit aussi sans unité, au dixième, sur un graphique déjà gradué en temps', () => {
+    expect(formatGapNumber(3.62)).toBe('+3,6');
+    expect(formatGapNumber(-3.12)).toBe('\u22123,1');
+    expect(formatGapNumber(-0.04)).toBe('0,0');
+    expect(formatGapNumber(null)).toBe(MISSING);
   });
   it('donne la couleur qui va avec', () => {
     expect(gapTone(0.37)).toBe('loss');

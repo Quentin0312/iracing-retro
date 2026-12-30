@@ -56,6 +56,7 @@ const lap = (n: number, start: number, end: number, over: Partial<RaceLap> = {})
   pressing: false,
   pressed: false,
   contested: [],
+  stance: null,
   ...over,
 });
 

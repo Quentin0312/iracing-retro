@@ -49,15 +49,6 @@ const CORNERS_LEGEND: readonly LegendItem[] = [
   { label: 'ligne d’arrivée', marker: 'line', tone: 'neutral' },
 ];
 
-// Le point rouge (tour pas propre) est légendé une fois pour la page, sur la régularité, juste au-dessus. Triangles
-// et losanges sont ceux du lecteur et se lisent au survol : seuls les signes propres à ce graphique sont expliqués.
-// Chaque entrée dit quand elle sert : seules les marques présentes sur le graphique sont légendées.
-const WINNER_LEGEND: readonly (LegendItem & { shown: (c: ReturnType<typeof winnerComparison>) => boolean })[] = [
-  { label: 'je mets la pression', marker: 'band-above', tone: 'neutral', shown: (c) => [c.me, c.winner].some((s) => s?.bands.some((b) => b.above)) },
-  { label: 'sous pression', marker: 'band-below', tone: 'neutral', shown: (c) => [c.me, c.winner].some((s) => s?.bands.some((b) => b.below)) },
-  { label: 'attaque ou défense', marker: 'hollow-square', tone: 'neutral', shown: (c) => c.marks.some((m) => m.shape === 'square') },
-];
-
 export interface RacePageProps {
   /** Course demandée par l'adresse ; `null` : la plus récente. */
   raceId: string | null;
@@ -166,7 +157,6 @@ function RaceView({
     'Chaque point est un tour, placé selon son temps (sans le départ ni un arrêt au stand). En rouge : pas propre (sortie de piste ou incident, même à 0x) ; le détail au survol. La moyenne et sa zone ne comptent que les tours propres. Un tour bien plus lent que les autres est écrit sous le graphique, pour garder l’échelle lisible. Le losange : mon tour théorique (mes meilleurs secteurs réunis).';
   const levelInfo = `Mon temps médian dans chaque virage comparé à celui des pilotes de ma classe, ramenés à mon rythme sur le tour. Passages propres seulement. Gris : moins de ${formatSeconds(SAME_GAP_S)} d’écart.`;
   const comparison = winnerComparison(race);
-  const winnerLegend = WINNER_LEGEND.filter((item) => item.shown(comparison)).map(({ label, marker, tone }) => ({ label, marker, tone }));
   const behindWinner =
     race.field.my_mean_lap_s != null && race.winner?.mean_lap_s != null ? race.field.my_mean_lap_s - race.winner.mean_lap_s : null;
   const behindBest = bestLap?.time_s != null && race.field.best_lap_s != null ? bestLap.time_s - race.field.best_lap_s : null;
@@ -286,38 +276,26 @@ function RaceView({
       <Section title="Face aux autres pilotes de la course">
         {race.reference?.track_m != null && race.map && <FasterDriver race={race} reference={race.reference} map={race.map} trackM={race.reference.track_m} />}
         <Card
-          title="Mon chrono face au vainqueur, tour par tour"
+          title="Mon chrono face au vainqueur"
           level={3}
-          info="Le départ n’est pas montré. Un tour bien plus lent que les autres est posé au-dessus de l’échelle, avec son temps. Trait au-dessus d’un point : une voiture devant à moins de 1 s pendant au moins la moitié du tour (je mets la pression). Trait au-dessous : une voiture derrière à moins de 1 s (je suis sous pression). Les deux : dans un train. Aucun trait : ni pression mise ni subie. Attaque ou défense probable : du temps perdu dans un virage avec une voiture à moins de 0,5 s (à confirmer par la télémétrie), chiffré par rapport à mon temps médian dans ce virage. Une erreur est chiffrée par rapport à ma moyenne des tours propres. Le vainqueur a les mêmes traits, en ambre."
+          info="Tour par tour, sans le départ. Le chiffre : mon écart au tour du vainqueur, en secondes. Épée : j’attaque ; bouclier : je défends (dépassement, ou temps perdu dans un virage face à mon temps médian, avec une voiture à moins de 0,5 s, à confirmer par la télémétrie). Creux : la pression seule, une voiture devant ou derrière à moins de 1 s pendant au moins la moitié du tour. Le vainqueur a les mêmes signes, en ambre. Un tour bien plus lent que les autres est posé au-dessus de l’échelle."
         >
-          {race.winner && comparison.me.points.length === 0 ? (
+          {race.winner && comparison.me.length === 0 ? (
             <EmptyState title="Aucun tour chronométré sur cette course." />
           ) : race.winner ? (
-            <Stack>
-              <Chart
-                title="Mon chrono face au vainqueur, tour par tour"
-                hideTitle
-                x={{ kind: 'number', label: 'Tour' }}
-                y={{ label: 'Temps au tour', unit: 'min:s', format: (v) => formatLapTime(v, 1), formatValue: (v) => formatLapTime(v) }}
-                series={[
-                  { id: 'me', name: 'Moi', tone: 'main', points: comparison.me.points, bands: comparison.me.bands },
-                  ...(comparison.winner
-                    ? [
-                        {
-                          id: 'winner',
-                          name: `Vainqueur (${race.winner.name ?? 'pilote inconnu'})`,
-                          tone: 'reference' as const,
-                          points: comparison.winner.points,
-                          bands: comparison.winner.bands,
-                        },
-                      ]
-                    : []),
-                ]}
-                marks={comparison.marks}
-                signs={winnerLegend.length > 0 && <Legend items={winnerLegend} label="Signes du graphique" />}
-                height={280}
-              />
-            </Stack>
+            <Chart
+              title="Mon chrono face au vainqueur"
+              hideTitle
+              x={{ kind: 'number', label: 'Tour', hideLabel: true }}
+              y={{ unit: 'min:s', hideUnit: true, format: (v, step = 1) => formatLapTime(v, step < 1 ? 1 : 0), formatValue: (v) => formatLapTime(v) }}
+              series={[
+                { id: 'me', name: 'Moi', tone: 'main', points: comparison.me },
+                { id: 'winner', name: race.winner.name ?? 'Vainqueur', tone: 'reference', points: comparison.winner ?? [] },
+              ]}
+              between={['me', 'winner']}
+              signs={comparison.pressure.length > 0 && <Legend items={[{ label: 'pression', signs: comparison.pressure }]} label="Signes du graphique" />}
+              height={280}
+            />
           ) : (
             <EmptyState
               title={

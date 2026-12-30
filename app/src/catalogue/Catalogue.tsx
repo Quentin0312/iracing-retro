@@ -53,9 +53,11 @@ import {
   type FeedItem,
   type PlayerLayer,
   type Column,
+  type ChartLabel,
   type ChartPoint,
+  type ChartSign,
 } from '@/components';
-import { formatDate, formatDateTime, formatGap, formatLapTime, formatNumber, formatSeconds, gapTone } from '@/lib/format';
+import { formatDate, formatDateTime, formatGap, formatGapNumber, formatLapTime, formatNumber, formatSeconds, gapTone } from '@/lib/format';
 import type { Period } from '@/lib/period';
 import { ALL, bestLapDetail } from '@/lib/races';
 import { seasonWeekOptions } from '@/lib/seasonWeek';
@@ -117,11 +119,29 @@ const raceColumns: readonly Column<RaceRow>[] = [
   { id: 'moments', header: 'Moments forts', numeric: true, cell: (race) => formatNumber(race.moments) },
 ];
 
-/** Mes tours face au vainqueur : le 5 n'est pas propre (rouge), le 16 passe par le stand et sort de l'échelle. */
-const myLaps: readonly ChartPoint[] = [
-  ...lapTimes.filter((lap) => lap.x > 1).map((lap) => (lap.x === 5 ? { ...lap, tone: 'loss' as const, note: 'pas propre : sortie de piste' } : lap)),
-  { x: 16, y: 196.24, offScale: true, note: 'arrêt au stand' },
-];
+/**
+ * Mes tours face au vainqueur, avec chaque signe : je mets la pression (3), je suis sous pression (4), un dépassement (6),
+ * une défense probable (11). Le 5 est une erreur, le 9 n'est pas propre et le 16 passe par le stand.
+ */
+const mySituations: Record<number, Omit<ChartPoint, 'x' | 'y' | 'label'> & Pick<ChartLabel, 'sign' | 'text'>> = {
+  3: { sign: { shape: 'attack', hollow: true }, details: ['Je mets la pression 100 % du tour'] },
+  4: { sign: { shape: 'defense', hollow: true }, details: ['Je suis sous pression 60 % du tour'] },
+  5: { tone: 'incident', note: 'pas propre', text: 'sortie de piste', details: ['Sortie de piste'] },
+  6: { sign: { shape: 'attack' }, details: ['Je dépasse Rossi, P5 à P4', 'Je mets la pression 70 % du tour'] },
+  9: { tone: 'loss', note: 'pas propre : incident' },
+  11: { sign: { shape: 'defense' }, details: ['Défense probable au virage 3, +0,31 s'] },
+  16: { note: 'arrêt au stand', text: 'arrêt au stand', offScale: true },
+};
+const winnerSigns: Record<number, ChartSign> = { 7: { shape: 'attack' }, 8: { shape: 'defense', hollow: true }, 13: { shape: 'attack', hollow: true } };
+const winnerLaps: readonly ChartPoint[] = [...lapTimes.filter((lap) => lap.x > 1).map((lap) => ({ x: lap.x, y: lap.x === 5 ? 91.8 : lap.y - 0.9 + (lap.x % 5) * 0.28 })), { x: 16, y: 91.72 }].map((lap) => {
+  const sign = winnerSigns[lap.x];
+  return sign ? { ...lap, label: { sign } } : lap;
+});
+const myLaps: readonly ChartPoint[] = [...lapTimes.filter((lap) => lap.x > 1), { x: 16, y: 196.24 }].map((lap) => {
+  const { sign, text, ...point } = mySituations[lap.x] ?? {};
+  const gap = lap.y - (winnerLaps.find((other) => other.x === lap.x)?.y ?? lap.y);
+  return { ...lap, ...point, label: { value: formatGapNumber(gap), fullValue: formatGap(gap), tone: gapTone(gap, 1), ...(sign ? { sign } : {}), ...(text ? { text } : {}) } };
+});
 const cleanLaps = lapTimes.filter((lap) => lap.x !== 1 && lap.x !== 5);
 const cleanAverage = cleanLaps.reduce((sum, lap) => sum + lap.y, 0) / cleanLaps.length;
 
@@ -375,52 +395,20 @@ export function Catalogue() {
             />
           </Card>
         </Grid>
-        <Card title="Mon chrono face au vainqueur, tour par tour" level={3}>
+        <Card title="Mon chrono face au vainqueur" level={3}>
           <Chart
-            title="Mon chrono face au vainqueur, tour par tour"
+            title="Mon chrono face au vainqueur"
             hideTitle
-            x={{ kind: 'number', label: 'Tour' }}
-            y={{ label: 'Temps au tour', unit: 'min:s', format: (v) => formatLapTime(v, 1), formatValue: (v) => formatLapTime(v) }}
+            x={{ kind: 'number', label: 'Tour', hideLabel: true }}
+            y={{ unit: 'min:s', hideUnit: true, format: (v, step = 1) => formatLapTime(v, step < 1 ? 1 : 0), formatValue: (v) => formatLapTime(v) }}
             series={[
-              {
-                id: 'me',
-                name: 'Moi',
-                tone: 'main',
-                points: myLaps,
-                bands: [
-                  { x: 3, above: true, description: 'je mets la pression 100 % du tour' },
-                  { x: 4, above: true, below: true, description: 'dans un train' },
-                ],
-              },
-              {
-                id: 'winner',
-                name: 'Vainqueur',
-                tone: 'reference',
-                points: lapTimes.filter((lap) => lap.x > 1).map((lap) => ({ x: lap.x, y: lap.y - 0.4 })),
-              },
+              { id: 'me', name: 'Moi', tone: 'main', points: myLaps },
+              { id: 'winner', name: 'Keller', tone: 'reference', points: winnerLaps },
             ]}
-            marks={[
-              { x: 6, y: lapTimes.find((lap) => lap.x === 6)?.y ?? 92, shape: 'up', tone: 'gain', place: 'above', description: 'Je dépasse Rossi' },
-              { x: 4, y: lapTimes.find((lap) => lap.x === 4)?.y ?? 92, shape: 'up', tone: 'muted', place: 'above', description: 'Je passe Ito, en difficulté' },
-              {
-                x: 2,
-                y: lapTimes.find((lap) => lap.x === 2)?.y ?? 92,
-                shape: 'square',
-                tone: 'neutral',
-                label: 'défense au virage 1',
-                detail: formatGap(0.25),
-                description: 'Défense probable au virage 1, +0,25 s',
-              },
-            ]}
+            between={['me', 'winner']}
+            height={280}
             signs={
-              <Legend
-                items={[
-                  { label: 'je mets la pression', marker: 'band-above', tone: 'neutral' },
-                  { label: 'sous pression', marker: 'band-below', tone: 'neutral' },
-                  { label: 'attaque ou défense', marker: 'hollow-square', tone: 'neutral' },
-                ]}
-                label="Légende des signes"
-              />
+              <Legend items={[{ label: 'pression', signs: [{ shape: 'attack', hollow: true }, { shape: 'defense', hollow: true }] }]} label="Légende des signes" />
             }
           />
         </Card>
