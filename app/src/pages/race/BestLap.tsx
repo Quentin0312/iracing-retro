@@ -15,7 +15,7 @@ export function BestLap({ race, driving }: { race: RaceViewDoc; driving: Driving
       driving.laps.slice(1).map((lap, i) => ({
         id: String(i),
         lap,
-        name: lap.me ? 'Moi, vu comme un autre' : (race.drivers[lap.car_idx] ?? 'Pilote inconnu'),
+        name: lap.me ? 'Moi, sans mes données' : (race.drivers[lap.car_idx] ?? 'Pilote inconnu'),
       })),
     [driving.laps, race.drivers],
   );

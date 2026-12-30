@@ -191,7 +191,7 @@ test('au clavier : les flèches parcourent le tour, Échap quitte le virage', as
 
 test('un clic sur le tour ouvre le virage qu’on y prend, sur la carte comme sur le tour déroulé', async ({ page }) => {
   await openLap(page);
-  await compareWith(page, 'Moi, vu comme un autre');
+  await compareWith(page, 'Moi, sans mes données');
   const unrolled = page.getByRole('img', { name: /^Les deux tours déroulés/ });
   await unrolled.scrollIntoViewIfNeeded();
   const box = await unrolled.boundingBox();
