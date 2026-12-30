@@ -13,7 +13,8 @@ from .progress import CODE_COURSE_RATEE, ECARTES, ECHEC, IGNOREE, OK
 
 
 class SansEcran(Exception):
-    """L'écran virtuel n'apparaît pas : aucune course ne peut être filmée, et aucune n'y est pour rien."""
+    """Le jeu ne peut pas s'ouvrir où il faut (écran virtuel absent, casque VR, session verrouillée) : aucune course
+    ne peut être filmée, et aucune n'y est pour rien. Le message dit pourquoi."""
 
 
 def traiter(nom: str, source: Path, etat: dict, a, sauver=None) -> dict:
@@ -116,10 +117,11 @@ def _deja_filmee(dossier: Path, et: dict, essai: bool) -> bool:
 
 
 def _capturer(nom: str, source: Path, e: dict, a) -> int:
-    """La chaîne `iretro.retro`, retentée une fois si elle se fige. Renvoie son code de sortie. Lève SansEcran sans écran virtuel."""
+    """La chaîne `iretro.retro`, retentée une fois si elle se fige. Renvoie son code de sortie. Lève SansEcran si le jeu ne peut pas s'ouvrir où il faut."""
     from ..common import IRACING_VIDEOS
     from ..ecran_capture import CODE_SANS_ECRAN
     from ..fermeture import fermer_iracing
+    from ..iracing.display_mode import CODE_NOT_ON_MONITOR
     cmd = steps.commande_retro(nom, not a.sans_course_entiere, a.camera_course, a.score_min,
                                getattr(a, "course_max_min", None), source.name)
     for essai_capture in (1, 2):
@@ -128,6 +130,7 @@ def _capturer(nom: str, source: Path, e: dict, a) -> int:
         tuee = code in (-1, CODE_FIGEE)      # arrêtée net : rien de ce que la chaîne remet en finissant
         if tuee:
             recovery.lacher_son()            # simulateur rendu à la sortie par défaut avant sa fermeture
+            recovery.remettre_mode_affichage()   # choix écran ou casque VR : l'appli est encore ouverte
         # filet de sécurité si la chaîne a planté sans refermer iRacing
         fermer_iracing(a.avant_lot, None, say=log)
         recovery.remettre_ecran()            # et sans remettre les réglages d'écran d'iRacing (écran virtuel)
@@ -137,7 +140,9 @@ def _capturer(nom: str, source: Path, e: dict, a) -> int:
             break
         log("Nouvel essai de la capture (la reprise garde ce qui est déjà fait).")
     if code == CODE_SANS_ECRAN:
-        raise SansEcran()
+        raise SansEcran("L'écran virtuel n'apparaît pas")
+    if code == CODE_NOT_ON_MONITOR:
+        raise SansEcran("Le jeu ne s'ouvre pas à l'écran")      # la chaîne vient de dire pourquoi
     e["etapes"].update(progress.etapes_apres_retro(code, not a.sans_course_entiere))
     if code == CODE_FIGEE:
         e["erreur"] = "chaîne retro figée (aucun signe de vie), deux fois"

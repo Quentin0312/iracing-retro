@@ -70,7 +70,7 @@ python -m iretro.launch_replay "nom.rpy"    # un replay précis
 python -m iretro.launch_replay --liste      # la liste des replays
 ```
 
-Le script démarre l'application iRacing si besoin, ouvre sa page Replays, trouve la ligne du fichier (recherche, puis page par page) et active son bouton Launch via l'interface d'accessibilité de Windows, puis attend que le simulateur ait chargé le replay. En cas d'échec, `python -m iretro.launch_replay --arbre` enregistre ce que le script voit de l'application dans `iRacingRetro\diagnostics\`.
+Le script démarre l'application iRacing si besoin, ouvre sa page Replays, trouve la ligne du fichier (recherche, puis page par page) et active son bouton Launch via l'interface d'accessibilité de Windows, puis attend que le simulateur ait chargé le replay. L'écran éteint se rallume, car l'application n'affiche rien sans lui ; la session Windows ne doit pas être verrouillée. Le jeu s'ouvre toujours à l'écran : si l'application est réglée sur le casque VR (OpenXR…), elle passe sur Monitor le temps de le lancer, puis ton choix revient, même si le programme est arrêté net. Si rien ne prouve que le jeu s'ouvre à l'écran, il est refermé et rien n'est filmé (`python -m iretro.iracing.display_mode` dit ce que l'application et le jeu indiquent). En cas d'échec, `python -m iretro.launch_replay --arbre` enregistre ce que le script voit de l'application dans `iRacingRetro\diagnostics\`.
 
 ## Rétrospective complète en une commande
 
@@ -106,7 +106,7 @@ python -m iretro.planification lancer    la lancer tout de suite pour essayer
 python -m iretro.planification retirer
 ```
 
-Crée une tâche « iRacingRetro\Lot du soir » dans le Planificateur de tâches de Windows. Elle ne tourne que si ta session est ouverte (le lot pilote l'application iRacing à l'écran) ; une console « Lot du soir iRacing » s'ouvre pendant le traitement, la fermer arrête le lot. Le PC doit être allumé à l'heure prévue. La tâche lance `python -m iretro.lot` avec le Python qui l'a programmée (lancer la commande avec celui du `.venv`), depuis ce dossier ; la page Analyses de l'appli la programme de la même façon. Après une mise à jour qui déplace le code, la reprogrammer (réenregistrer les réglages de la page Analyses suffit).
+Crée une tâche « iRacingRetro\Lot du soir » dans le Planificateur de tâches de Windows. Elle ne tourne que si ta session est ouverte, et ne filme que si elle n'est pas verrouillée (le lot pilote l'application iRacing à l'écran) ; une console « Lot du soir iRacing » s'ouvre pendant le traitement, la fermer arrête le lot. Le PC doit être allumé à l'heure prévue ; il ne se met pas en veille avant la fin. La tâche lance `python -m iretro.lot` avec le Python qui l'a programmée (lancer la commande avec celui du `.venv`), depuis ce dossier ; la page Analyses de l'appli la programme de la même façon. Après une mise à jour qui déplace le code, la reprogrammer (réenregistrer les réglages de la page Analyses suffit).
 
 ## Capturer en fond sur un écran virtuel (16/9)
 
@@ -131,7 +131,7 @@ La capture native d'iRacing enregistre ce que joue la **sortie audio par défaut
 
 Synchro : la capture d'iRacing démarre avec un retard variable (jusqu'à 1,3 s) qu'il ne signale pas. Chaque capture démarre donc un peu plus tôt sur une caméra « repère », puis passe sur la caméra prévue à un instant connu ; cette coupe, retrouvée dans la vidéo (`iretro.synchro`), date la première image : le son est recalé à environ 20 ms près, et `debut_s` (temps de session de la 1re image) est juste aussi.
 
-Quand tu joues, rien ne change : ta sortie par défaut n'est jamais modifiée, et le simulateur est rendu à la sortie par défaut juste avant d'être fermé. Windows ne laisse changer ce réglage que pendant que le simulateur tourne : après un plantage, un gardien attend donc le prochain lancement d'iRacing pour le remettre aussitôt, et si le PC est coupé net, une entrée « RunOnce » de Windows relance ce gardien à l'ouverture de session suivante. À la main : `python -m iretro.son_capture --remettre`.
+Quand tu joues, rien ne change : ta sortie par défaut n'est jamais modifiée, et le simulateur est rendu juste avant d'être fermé à la sortie que tu lui avais choisie dans Windows (celle par défaut sinon). Un appareil choisi dans les options d'iRacing est mis de côté le temps du filmage, puis remis (`iretro/depart_sim.py`). Si rien ne s'entend sur la sortie virtuelle, la vidéo garde le son de la capture d'iRacing et le journal le dit. Windows ne laisse changer ce réglage que pendant que le simulateur tourne : après un plantage, un gardien attend donc le prochain lancement d'iRacing pour le remettre aussitôt, et si le PC est coupé net, une entrée « RunOnce » de Windows relance ce gardien à l'ouverture de session suivante. À la main : `python -m iretro.son_capture --remettre`.
 
 `python -m iretro.son_capture` montre la sortie virtuelle trouvée ; `--essai` fait un essai complet (clip de 10 s en fond, vérifications). `python -m iretro.controle_son DOSSIER_DE_LA_COURSE` mesure le calage du son sur l'image, d'après le bruit du moteur et le régime de la télémétrie ; le lot le fait après chaque course filmée et l'écrit dans son journal. Sans VB-CABLE, rien n'est changé et le son sort dans les enceintes. `IRETRO_SORTIE_SON` impose une autre sortie virtuelle (morceau de son nom).
 

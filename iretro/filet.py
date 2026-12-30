@@ -167,7 +167,7 @@ def demarrer_detache(cmd: list[str], cwd: Path | None = None, console: bool = Fa
     env = {**os.environ, "IRETRO_DETACHE_CMD": subprocess.list2cmdline(cmd), "IRETRO_DETACHE_DIR": str(cwd),
            "IRETRO_DETACHE_ENV": json.dumps(environnement_wmi(dict(os.environ)))}
     try:
-        r = run(commande_wmi(), env=env, capture_output=True, text=True, timeout=DELAI_WMI_S,
+        r = run(commande_wmi(), env=env, capture_output=True, text=True, errors="replace", timeout=DELAI_WMI_S,
                 stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
         pid = lire_reponse_wmi(r.stdout)
         if pid is not None:

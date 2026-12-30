@@ -63,9 +63,11 @@ def _derouler(lot: Lot, debut: datetime) -> int:
         log("Analyse arrêtée à la demande." if stop.arret_demande() else
             "Le simulateur est resté ouvert : lot reporté, PC laissé allumé.")
         return 2
+    from ..awake import keep_awake
     from ..common import lower_priority
     from ..fermeture import instantane
     lower_priority()
+    keep_awake()                 # sans souris ni clavier, Windows mettrait le PC en veille au milieu d'une course
     a.avant_lot = instantane()   # ce qui était ouvert avant le lot n'est jamais fermé
 
     traitees: set[str] = set()
@@ -115,8 +117,8 @@ def _traiter_les_courses(lot: Lot, traitees: set[str]) -> bool:
             lot.sauver()
             log(f"Analyse arrêtée à la demande : {nom} reprendra à la prochaine analyse.")
             return True
-        except race.SansEcran:        # panne du PC : aucun essai compté, et les suivantes rateraient aussi
-            log("L'écran virtuel n'apparaît pas : plus rien n'est filmé.")
+        except race.SansEcran as err: # panne du PC : aucun essai compté, et les suivantes rateraient aussi
+            log(f"{err} : plus rien n'est filmé.")
             lot.remettre_comme_avant(nom)
             progress.garder_en_attente(lot.etat, lot.choisis[i - 1:])
             lot.sauver()

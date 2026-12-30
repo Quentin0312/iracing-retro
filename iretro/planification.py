@@ -3,8 +3,8 @@
 La tâche lance `python -m iretro.lot` avec le Python qui programme la tâche (celui du serveur de
 l'appli, ou de la commande ci-dessous), depuis le dossier qui contient le paquet `iretro` : rien ne
 suppose un dépôt avec son `.venv` ou un script à lui, pour qu'une appli installée puisse programmer
-la tâche elle-même. Elle tourne seulement quand ta session Windows est ouverte : le lot a besoin de
-l'écran pour piloter l'application iRacing. Une fenêtre de console s'ouvre pendant le traitement ;
+la tâche elle-même. Elle tourne seulement quand ta session Windows est ouverte (et pas verrouillée) :
+le lot a besoin de l'écran pour piloter l'application iRacing. Une fenêtre de console s'ouvre pendant le traitement ;
 la fermer arrête le lot.
 
 La tâche est décrite en XML (`schtasks /Create /XML`) : c'est la seule façon de lui donner son
@@ -143,7 +143,7 @@ def verifier_python(executable: str | None = None) -> None:
     flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
     try:
         r = subprocess.run([python, "-c", "import " + ", ".join(MODULES_DU_LOT)], cwd=code_dir(),
-                           capture_output=True, text=True, timeout=120, creationflags=flags)
+                           capture_output=True, text=True, errors="replace", timeout=120, creationflags=flags)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise PlanificationError(f"Impossible de lancer {python} : {e}") from e
     if r.returncode != 0:
@@ -184,7 +184,7 @@ def appliquer(reglages: dict) -> None:
 
 
 def run_schtasks(args) -> int:
-    r = subprocess.run(args, capture_output=True, text=True)
+    r = subprocess.run(args, capture_output=True, text=True, errors="replace")
     out = (r.stdout + r.stderr).strip()
     if out:
         print(out)

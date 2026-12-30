@@ -398,8 +398,6 @@ def test_analyse_en_cours_vue_par_le_verrou_du_lot(tmp_path):
 def test_session_windows_lue():
     assert isinstance(power.in_use(), bool) and all(isinstance(u, str) for u in power._session_users())
     assert power.uptime_s() > 0
-    power.keep_awake(True)
-    power.keep_awake(False)
 
 
 # ---------------------------------------------------------------- réglages, tâche

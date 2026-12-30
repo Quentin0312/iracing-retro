@@ -35,6 +35,19 @@ def test_replay_absent():
     assert lr.find_launch_index(page(A), "autre.rpy") is None
 
 
+def test_application_dans_une_autre_langue():
+    """iRacing prend la langue choisie dans le jeu : l'icône du lien et l'adresse de la page, elles, ne changent pas."""
+    nodes = [("Actualités", "Hyperlink"), ("Wiederholungen", "Hyperlink"), ("Suche", "Edit"), (A, "DataItem"),
+             ("\ue020Löschen", "Hyperlink"), ("\ue01eStarten", "Hyperlink")]
+
+    class App:
+        def value(self, i):
+            return ["https://x.com/news/replays-of-the-week", "https://x.com/web/racing/replays"][i]
+    assert lr.find_launch_index(nodes, A) == 5
+    assert lr.find_replays_link(App(), nodes) == 1 and lr.find_replays_link(App(), nodes[:1]) is None
+    assert lr.find_search_box(nodes) == 2 and lr.find_search_box([*nodes, ("Name", "Edit")]) is None
+
+
 def test_libelles():
     nodes = page(A)
     assert nodes[lr.find_by_label(nodes, lr.NEXT_PAGE_LABELS, "Button")][0] == "Next Page"

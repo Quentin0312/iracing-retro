@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import re
 import sys
+from dataclasses import dataclass
 
 E_RENDER = 0
 ROLES = (0, 1)   # eConsole, eMultimedia : ceux que règle la page des Paramètres
@@ -27,6 +28,12 @@ _SUFFIXE_RENDU = "#{e6327cad-dcec-4949-ae8a-991e976a79d2}"
 # L'interface a changé d'identifiant avec Windows 10 21H2 ; ses méthodes, non.
 _IIDS = ("{ab3d4648-e242-459f-b02f-541c70306324}", "{2a59116d-6c4f-45e0-a74f-707e3fef9258}")
 _SET, _GET = 25, 26   # rangs dans la table : IInspectable (6) + 19 méthodes avant
+
+
+@dataclass(frozen=True)
+class Sortie:
+    id: str        # id Windows : {0.0.0.00000000}.{guid}
+    nom: str
 
 
 # ---------- fonctions pures (testées sans Windows) ----------
@@ -42,6 +49,35 @@ def id_sortie(chemin: str) -> str:
 
 
 # ---------- Windows ----------
+def lister_sorties() -> tuple[list[Sortie], str | None]:
+    """(sorties audio actives, id de la sortie par défaut)."""
+    if sys.platform != "win32":
+        return [], None
+    import comtypes
+    from pycaw.constants import CLSID_MMDeviceEnumerator
+    from pycaw.pycaw import IMMDeviceEnumerator
+    from pycaw.utils import AudioUtilities
+    try:
+        comtypes.CoInitialize()
+    except OSError:
+        pass
+    enum = comtypes.CoCreateInstance(CLSID_MMDeviceEnumerator, IMMDeviceEnumerator,
+                                     comtypes.CLSCTX_INPROC_SERVER)
+    try:
+        defaut = enum.GetDefaultAudioEndpoint(0, 0).GetId()  # eRender, eConsole
+    except comtypes.COMError:
+        defaut = None
+    coll = enum.EnumAudioEndpoints(0, 1)  # eRender, DEVICE_STATE_ACTIVE
+    sorties = []
+    for i in range(coll.GetCount()):
+        try:
+            d = AudioUtilities.CreateDevice(coll.Item(i))
+            sorties.append(Sortie(d.id, d.FriendlyName or ""))
+        except Exception:  # noqa: BLE001
+            continue
+    return sorties, defaut
+
+
 _fabrique = None
 
 

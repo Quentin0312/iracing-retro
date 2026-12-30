@@ -30,6 +30,7 @@ incomplet, le corriger dans la même PR.
 pip install -r requirements.txt -r requirements-dev.txt
 python -m pytest -n auto --dist loadfile   # tous les tests, un processus par cœur (Windows ; Linux en CI pour la partie portable)
 ruff check iretro tests installer   # lint, bloquant en CI
+python -m tests.essai_capture [COURSE]     # (sur le PC de Quentin) essai réel de la capture : 20 min sans rien toucher, puis un rapport
 ```
 
 Appli graphique (dossier `app/`, Node 22) :
@@ -96,11 +97,15 @@ En attendant, chaque besoin a un seul endroit :
 | Connexion au SDK iRacing, voiture du joueur | `common.py` (`connect`, `player_car`) ; groupes de caméras d'un replay : `camera_groups`, `camera_group_nums` |
 | Fichiers vidéo que la capture d'iRacing dépose dans son dossier (lister, nouveaux, attendre la fin d'écriture, jeter une capture interrompue) | `iracing/videos.py` (`snapshot`, `new_files`, `wait_new_file`, `discard_interrupted_capture`), premier morceau de la brique `iracing/` prévue par l'audit |
 | Ouvrir un replay, dossier des replays | `launch_replay.py` |
+| Application iRacing lue et actionnée sans souris (accessibilité de Windows) | `iracing/app_ui.py` (`App`) |
+| Jeu ouvert à l'écran et jamais dans le casque VR le temps du filmage, choix de Quentin remis ; sans preuve, rien n'est filmé (code 7, aucun essai compté) | `iracing/display_mode.py` (`force_monitor`, `check_launch`, `restore` ; `--essai` sans lancer le jeu) ; le menu et la fenêtre de l'application où il se choisit : `iracing/mode_selector.py` ; programmes ouverts sur le PC, et leur ligne de commande : `iracing/running.py` (jamais le texte de `tasklist`, qui dépend de la langue) |
 | Écran virtuel 16:9, présent seulement pendant le filmage ; réglages des ini d'iRacing (sauvegarde et remise) | `ecran_capture.py` (`preparer`, `restaurer` ; `retirer_reste` au lancement de l'appli ; `--essai` sans iRacing) |
+| Réglages de jeu qui empêcheraient de filmer (sortie audio choisie dans iRacing, triple écran…), ramenés à une valeur connue le temps du filmage puis remis : un nouveau cas s'ajoute là | `depart_sim.py`, écrit et remis par `ecran_capture.py` |
 | Fenêtre du simulateur remise à la taille de l'écran virtuel juste avant de filmer (sinon la vidéo sort en 1920x1008) | `fenetre_sim.py` (`remplir`) |
 | Souris tenue sur les vrais écrans tant que l'écran virtuel est là | `souris.py` (`garder`, `liberer`), appelé par `ecran_capture.py` |
 | Processus d'iRacing (noms des programmes : `SIM_EXE`, `UI_EXE`), fermeture | `fermeture.py` |
-| Fenêtres de l'appli iRacing hors de l'écran de Quentin (garde, position d'origine remise) | `fenetres_ui.py` |
+| Fenêtres de l'appli iRacing hors de l'écran de Quentin (garde, position d'origine remise) ; couverte, elle ne dessine plus sa page : remontrée sans prendre le clavier | `fenetres_ui.py` (`garder`, `ranger` ; `montrer`) |
+| PC tenu éveillé pendant une analyse, écran allumé pendant le filmage (éteint, l'application iRacing ne montre plus rien) ; souris ou clavier touchés depuis une minute, session verrouillée | `awake.py` (`keep_awake` ; `someone_here`, `session_locked`) |
 | Son d'iRacing capturé sans passer par les enceintes (VB-CABLE, sortie par application) | `son_capture.py` ; routage Windows : `routage_audio.py` ; enregistrement et recalage : `enregistreur_son.py`, `synchro.py` ; calage mesuré après filmage, moteur entendu contre régime de la télémétrie : `controle_son.py` |
 | Remise garantie d'un réglage changé le temps d'un traitement (gardien détaché, RunOnce) ; démarrer un programme qui survit à son lanceur | `filet.py` (`demarrer_detache`) |
 | Verrou entre programmes, levé tout seul si l'un meurt | `file_lock.py` |

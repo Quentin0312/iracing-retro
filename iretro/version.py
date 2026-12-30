@@ -43,7 +43,7 @@ def code_version() -> str | None:
         return str(commit)[:7] if commit else info["version"]
     try:
         r = subprocess.run(["git", "-C", str(CODE_DIR), "rev-parse", "--short", "HEAD"],
-                           capture_output=True, text=True, timeout=5)
+                           capture_output=True, text=True, errors="replace", timeout=5)
         return r.stdout.strip() or None
     except (OSError, subprocess.SubprocessError):
         return None
