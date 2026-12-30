@@ -6,7 +6,7 @@ import statistics
 
 from .. import circuit as circuit_mod
 from .. import compat
-from ..trace import session_drivers
+from ..trace import race_drivers, session_drivers
 from ..values import rounded
 
 SOF_K = 1600 / math.log(2)
@@ -65,8 +65,7 @@ def metadata(session: dict, player: int, rows: list[dict]) -> dict:
                  if isinstance(s, dict) and str(s.get("SessionType", "")).lower() == "race"), {})
 
     my_class = me.get("CarClassID")
-    field = [d for d in drivers.values() if not d.get("CarIsPaceCar") and not d.get("IsSpectator")
-             and (my_class is None or d.get("CarClassID") == my_class)]
+    field = race_drivers(session).values()
     laps_planned = race.get("SessionLaps")
     return {
         "circuit": {
@@ -103,8 +102,9 @@ def metadata(session: dict, player: int, rows: list[dict]) -> dict:
             **_measured(rows),
         },
         "plateau": {
+            # toutes classes confondues, comme les places ; la force du plateau, elle, est celle de ma classe
             "partants": len(field),
-            "sof_estime": sof([d.get("IRating") for d in field]),
+            "sof_estime": sof([d.get("IRating") for d in field if my_class is None or d.get("CarClassID") == my_class]),
             # le numéro de split et le nombre de splits viendront de l'API iRacing
             "split": None, "nb_splits": None,
         },

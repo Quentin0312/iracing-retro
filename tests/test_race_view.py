@@ -75,16 +75,16 @@ def test_en_tete_et_tours(view):
 def test_moments_lus_dans_events_json(view):
     """Tous les événements de la course (pas seulement ceux du résumé), au vocabulaire d'events.json."""
     moments = {m["id"]: m for m in view["moments"]}
-    assert len(moments) == 14 and not {"attack", "defense", "side_by_side"} & {m["kind"] for m in moments.values()}
+    assert len(moments) == 15 and not {"attack", "defense", "side_by_side"} & {m["kind"] for m in moments.values()}
     assert {m["kind"] for m in moments.values()} >= {"start", "battle", "overtake", "overtaken", "incident", "avoidance"}
     # tour 4 : la voiture passée pendant l'incident que j'évite se montre dans l'incident évité,
     # qui me fait gagner sa place
     assert moments["e07"]["part_of"] == "e08" and moments["e07"]["counted"] is False
     assert (moments["e08"]["position_before"], moments["e08"]["position_after"]) == (3, 2)
     # tour 5 : les pilotes qui me passent pendant mon incident en sont la conséquence
-    assert [i for i, m in moments.items() if m["part_of"] == "e10"] == ["e09", "e11", "e12", "e13"]
-    assert (moments["e10"]["position_before"], moments["e10"]["position_after"]) == (2, 7)
-    assert moments["e10"]["time_lost_s"] > 5
+    assert [i for i, m in moments.items() if m["part_of"] == "e11"] == ["e10", "e12", "e13", "e14"]
+    assert (moments["e11"]["position_before"], moments["e11"]["position_after"]) == (2, 7)
+    assert moments["e11"]["time_lost_s"] > 5
     # le clip du résumé : l'événement e07 est le moment m07 de course.json
     assert moments["e01"]["clip"] == "c01"
 

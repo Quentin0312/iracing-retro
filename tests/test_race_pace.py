@@ -30,6 +30,16 @@ def test_un_pilote_vite_arrete_n_est_pas_classe():
     assert pace.places(_race([_car(0, 61, laps=2), _car(1, 62)], finish=9)) == {"finish": 9, "pace": None}
 
 
+def test_un_pilote_parti_avant_la_pluie_n_est_pas_plus_rapide():
+    """La pluie arrive au tour 6 et coûte 12 s : le pilote 1, plus lent que moi mais parti avant elle, n'a que des tours au sec."""
+    cars = [_car(0, 100, laps=10), _car(1, 101, laps=5), _car(2, 99, laps=10), _car(3, 99, laps=5), _car(4, 90, laps=3)]
+    for car in cars:
+        for lap in car["tours"][5:]:
+            lap["temps_s"] += 12
+    race = _race(cars) | {"conditions": {"wet_track_pct": 50.0}}
+    assert pace.places(race)["pace"] == 3, "derrière les pilotes 2 et 3 ; le 4 n'a que deux tours comptés"
+
+
 def test_a_plusieurs_classes_la_place_est_celle_de_ma_classe():
     cars = [_car(0, 61, arrivee_classe_officielle=2), _car(1, 50, car_class=2), _car(2, 60)]
     assert pace.places(_race(cars, finish=3)) == {"finish": 2, "pace": 2}

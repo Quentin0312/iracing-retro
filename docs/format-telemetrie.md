@@ -50,7 +50,7 @@ Celles des autres formats ([formats.md](formats.md)) : temps en secondes de sess
 
 **Virages utilisés**, par ordre de préférence : ceux d'`analyse.json` ; sinon la référence du circuit (`iRacingRetro/circuits/<id>/decoupage.json`) ; sinon un découpage provisoire, fait avec les mêmes règles à partir de ma seule vitesse, qui n'est pas gardé comme référence (la référence reste celle de l'analyse de performance, tirée de toutes les voitures).
 
-**Passage propre** (`clean`) : comme dans l'analyse de performance (ni premier tour, ni sortie de piste, ni voie des stands, ni perte de contrôle restée sur la piste dans ce virage, même règle), d'après la télémétrie elle-même (`PlayerTrackSurface`, `OnPitRoad`).
+**Passage propre** (`clean`) : comme dans l'analyse de performance (ni premier tour, ni sortie de piste, ni voie des stands, ni perte de contrôle restée sur la piste, ni incident compté par iRacing dans ce virage, mêmes règles), d'après la télémétrie elle-même (`PlayerTrackSurface`, `OnPitRoad`, `PlayerCarMyIncidentCount`).
 
 ## `telemetrie.json.gz` : les voies de la session de course
 
@@ -86,7 +86,7 @@ Une valeur par enregistrement (1/60 s), toutes les listes de `channels` ont la m
 | `lat_accel_g`, `long_accel_g` | `LatAccel`, `LongAccel` | g |
 | `lat`, `lon`, `alt_m` | `Lat`, `Lon`, `Alt` | degrés, m (tracé GPS du circuit) |
 | `fuel_l` | `FuelLevel` | l |
-| `incident_count` | `PlayerCarMyIncidentCount` | points d'incident de la session (1.2) ; en vient le contact de [events.json](format-events.md) |
+| `incident_count` | `PlayerCarMyIncidentCount` | points d'incident de la session (1.2) ; en viennent le contact et, sans le verdict d'iRacing, le type de mes fautes dans [events.json](format-events.md), mes tours propres de [course.json](format-course.md) et mes passages propres d'[analyse.json](format-analyse.md) |
 | `yaw_rate_deg_s` | `YawRate` | degrés/s (positif à gauche) |
 | `velocity_x_ms`, `velocity_y_ms` | `VelocityX`, `VelocityY` | m/s, vers l'avant et vers la gauche de la voiture |
 | `vert_accel_g` | `VertAccel` | g, 1 à plat : la charge que portent les pneus, bosses et creux compris (1.3) |
@@ -103,7 +103,7 @@ Les mouvements de la voiture et les roues datent de la 1.1. Une course extraite 
 Lu et écrit par `iretro.formats.DRIVING`.
 
 ```json
-{"format": "iretro.pilotage", "version": "1.8", "race": "spa_course",
+{"format": "iretro.pilotage", "version": "1.9", "race": "spa_course",
  "computed": {"at": "...", "tool": "abc1234", "telemetry_version": "1.1"},
  "iracing": {"version": "2026.12.10.01", "source": "WeekendInfo", "build": "Release", "sdk": null},
  "telemetry": {"sources": ["....ibt"], "rate_hz": 60, "channels": ["brake", "throttle", ...]},
@@ -221,6 +221,7 @@ Le moteur de détection (`techniques.py`) lit ensemble frein, accélérateur, vo
 
 ## Historique des versions
 
+- `iretro.pilotage` 1.9 : un passage où iRacing m'a compté un incident n'est plus propre (29/12/2026).
 - `iretro.pilotage` 1.8 : une course mouillée (`conditions.wet_track_pct` de `course.json`) n'emprunte ni ne prête ses repères, `car.source` `wet race` (28/12/2026). Au sec, rien ne change.
 - `iretro.pilotage` 1.7 : quand la piste change en pleine course, `techniques` jugé à part dans chaque état, `car.source` `part of the race` (28/12/2026). Sur une piste constante, rien ne change.
 - `iretro.telemetrie` 1.4 : hauteur de caisse aux quatre roues. `iretro.pilotage` 1.6 : appui de chaque essieu et `limit_seen` dans `car` (25/12/2026). Les `.ibt` encore là sont relus ; un fichier plus ancien garde son appui unique.

@@ -64,6 +64,15 @@
    "position_apres": null
   },
   {
+   "type": "bataille",
+   "tour": 4,
+   "pic_s": 403.21,
+   "score": 50,
+   "adversaire": "1",
+   "position_avant": 2,
+   "position_apres": 2
+  },
+  {
    "type": "depassement_perdu",
    "tour": 5,
    "pic_s": 492.86,
@@ -168,30 +177,38 @@
   },
   {
    "id": "c05",
-   "debut_s": 484.86,
-   "fin_s": 504.8,
+   "debut_s": 391.33,
+   "fin_s": 417.2,
    "moments": [
-    "m08",
-    "m09",
-    "m10",
-    "m11",
-    "m12"
+    "m08"
    ]
   },
   {
    "id": "c06",
-   "debut_s": 726.06,
-   "fin_s": 741.06,
+   "debut_s": 484.86,
+   "fin_s": 504.8,
    "moments": [
+    "m09",
+    "m10",
+    "m11",
+    "m12",
     "m13"
    ]
   },
   {
    "id": "c07",
+   "debut_s": 726.06,
+   "fin_s": 741.06,
+   "moments": [
+    "m14"
+   ]
+  },
+  {
+   "id": "c08",
    "debut_s": 751.4,
    "fin_s": 778.66,
    "moments": [
-    "m14"
+    "m15"
    ]
   }
  ],

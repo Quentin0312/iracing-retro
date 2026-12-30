@@ -8,7 +8,7 @@
 export interface CourseDoc {
   format: 'iretro.course';
   /**
-   * « majeur.mineur » ; version courante 1.10, toute 1.x se lit
+   * « majeur.mineur » ; version courante 1.12, toute 1.x se lit
    */
   version: string | number;
   id: string;
@@ -270,13 +270,13 @@ export interface Tour {
    */
   propre: boolean;
   /**
-   * depuis 1.3 : incidents notés par iRacing sur ce tour (même à 0x), [] s'il n'en a noté aucun ; null sans le verdict d'iRacing (iracing_laps.json)
+   * depuis 1.3 : incidents notés par iRacing sur ce tour (même à 0x), [] s'il n'en a noté aucun ; depuis 1.11, sans iracing_laps.json, ceux que compte ma télémétrie (0x exclus) ; null sans l'un ni l'autre
    */
   incident_events?: ('off_track' | 'contact' | 'car_contact' | 'lost_control')[] | null;
   /**
-   * depuis 1.3 : d'où vient le jugement de « propre » : iracing (verdict tour par tour d'iRacing), best_lap (le meilleur tour d'iRacing a retenu ou écarté ce tour), replay (relevé hors piste dans le replay, à défaut) ; null dans un fichier plus ancien
+   * depuis 1.3 : d'où vient le jugement de « propre » : iracing (verdict tour par tour d'iRacing), best_lap (le meilleur tour d'iRacing a retenu ou écarté ce tour), telemetry (depuis 1.11 : points d'incident comptés dans ma télémétrie), replay (relevé hors piste dans le replay, à défaut) ; null dans un fichier plus ancien
    */
-  clean_source?: 'iracing' | 'best_lap' | 'replay' | null;
+  clean_source?: 'iracing' | 'best_lap' | 'telemetry' | 'replay' | null;
   [k: string]: unknown | undefined;
 }
 export interface Resume {

@@ -532,7 +532,7 @@ def test_events_json_absent_ou_illisible_est_a_refaire(tmp_path):
 
 
 @pytest.mark.parametrize("entree", ["analyse.json", "telemetrie.json.gz", "iracing_laps.json"])
-def test_entree_plus_recente_fait_refaire_les_evenements_seuls(tmp_path, entree):
+def test_entree_plus_recente_fait_refaire_les_evenements(tmp_path, entree):
     import os
     d = tmp_path / "courses" / "oulton"
     d.mkdir(parents=True)
@@ -544,8 +544,8 @@ def test_entree_plus_recente_fait_refaire_les_evenements_seuls(tmp_path, entree)
     t = EVENTS.path(d).stat().st_mtime + 5
     os.utime(d / entree, (t, t))
     assert not events.is_up_to_date(d)
-    if entree != "iracing_laps.json":   # le verdict d'iRacing, lui, est aussi une entrée de l'extraction
-        assert course_data.is_up_to_date(d), "l'extraction n'est pas à refaire"
+    # le verdict d'iRacing et ma télémétrie, eux, jugent aussi mes tours : l'extraction est à refaire
+    assert course_data.is_up_to_date(d) == (entree == "analyse.json")
 
 
 # ---------------------------------------------------------------- étape 2 : tours à l'air libre
@@ -698,16 +698,16 @@ def test_contact_compte_en_deux_fois_par_iracing():
     def count(*steps):
         times = [k / 10 for k in range(3000)]
         return {"t": times, "incident_count": [max([n for a, n in steps if a <= t], default=0) for t in times]}
-    assert contacts(count((100.0, 2), (100.5, 4)), s) == [(100.5, 4)]
+    assert contacts(count((100.0, 2), (100.5, 4)), s) == [(100.5, 4, (100.0, 100.5))]
     assert not contacts(count((100.0, 2), (110.0, 4)), s)          # deux pertes de contrôle sans rapport
     assert not contacts(count((100.0, 1), (101.0, 2)), s)
-    assert contacts(count((100.0, 1), (101.0, 5), (102.0, 6)), s) == [(101.0, 4)]   # le choc, pas l'herbe d'avant
+    assert contacts(count((100.0, 1), (101.0, 5), (102.0, 6)), s) == [(101.0, 4, (101.0,))]   # le choc, pas l'herbe d'avant
     assert not contacts(count((100.0, 1), (102.0, 2), (104.0, 3), (106.0, 4)), s)   # quatre fois hors piste
-    assert contacts(count((100.0, 4), (102.5, 5), (105.0, 9)), s) == [(100.0, 4), (105.0, 4)]   # deux contacts
+    assert contacts(count((100.0, 4), (102.5, 5), (105.0, 9)), s) == [(100.0, 4, (100.0,)), (105.0, 4, (105.0,))]   # deux contacts
     late = count((100.0, 2), (102.5, 4))   # le choc se voit à la secousse, avant la 2e hausse
     late["lat_accel_g"] = [3.0 if 102.25 < t < 102.35 else 0.0 for t in late["t"]]
     late["long_accel_g"] = [0.0] * len(late["t"])
-    assert contacts(late, s) == [(102.3, 4)]
+    assert contacts(late, s) == [(102.3, 4, (100.0, 102.5))]
 
 
 def test_contact_a_trois_de_front_ou_sans_voisine_sans_adversaire():
@@ -756,7 +756,9 @@ def test_deux_hausses_du_meme_accrochage_un_seul_incident():
 def test_hausse_pendant_une_coupure_de_l_enregistrement_ignoree():
     s = Settings()
     assert not contacts({"t": [400.0, 900.0, 900.1], "incident_count": [0, 4, 4]}, s)
-    assert contacts({"t": [400.0, 400.1], "incident_count": [0, 4]}, s) == [(400.1, 4)]
+    assert contacts({"t": [400.0, 400.1], "incident_count": [0, 4]}, s) == [(400.1, 4, (400.1,))]
+    # la suite, reprise juste après la coupure, n'est pas l'étape d'un enchaînement dont on ignore l'instant
+    assert not contacts({"t": [400.0, 900.0, 901.0, 901.1], "incident_count": [0, 2, 2, 4]}, s)
 
 
 def shocked(peak=420.0, **kw):
@@ -836,18 +838,18 @@ def test_bataille_reunie_filmee_comme_ses_morceaux():
     assert [(p["start_s"], p["end_s"]) for p in pieces] == [(-3.0, 22.75), (24.0, 49.75)]
 
 
-def _missed(passages, found=(), stops=(), other=None):
+def _missed(passages, found=(), stops=(), other=None, **seen):
     """Mes virages ratés (d'habitude 21,4 s) ; `passages` : (début, temps perdu) ; `other` : l'avance de l'autre voiture,
-    en tours (tour de 100 s)."""
+    en tours (tour de 100 s) ; `seen` : ce qu'analyse.json dit de ces passages."""
     from types import SimpleNamespace
     from iretro.events.faults import detect_missed_corners
     t = [k / 4 for k in range(1200)]
     dist = {0: [x / 100 for x in t], 1: [None if other is None else x / 100 + other for x in t]}
-    trace = tr.Trace(t=t, player=0, cars=[0, 1], state=[], surface={}, pit={}, dist=dist)
-    trace.on_track = lambda c, k: True
+    trace = tr.Trace(t=t, player=0, cars=[0, 1], state=[], surface={}, pit={c: [False] * len(t) for c in dist}, dist=dist)
     race = SimpleNamespace(standing=SimpleNamespace(position=lambda *_: 3), ref_lap_s=100.0)
     analyse = {"passages": [{"virage": "V5", "tour": 2, "propre": True, "debut_s": a, "fin_s": a + 21.4 + cost,
-                             "temps_s": 21.4 + cost} for a, cost in [*passages, *[(x, 0.0) for x in (0, 10, 260, 270)]]]}
+                             "temps_s": 21.4 + cost, **more} for a, cost, more in
+                            [*[(a, cost, seen) for a, cost in passages], *[(x, 0.0, {}) for x in (0, 10, 260, 270)]]]}
     return [e.start_s for e in detect_missed_corners(trace, race, events.Settings(), list(found), analyse, list(stops))]
 
 
@@ -870,6 +872,14 @@ def test_virage_rate_seul_est_une_erreur():
     assert _missed([(100, 0.6)]) == []
     assert _missed([(100, 0.8)], other=0.05) == [100] and _missed([(100, 0.8)], other=0.005) == []
     assert _missed([(100, 0.8)], other=1.005) == [] == _missed([(100, 0.8)], other=-0.995)   # tour pris, attardé
+
+
+def test_virage_rate_ou_iracing_m_a_compte_un_point():
+    """Son passage n'est plus propre, mais c'est la faute la plus sûre. Le premier tour, une sortie vue par le replay et le stand ont
+    leurs propres règles."""
+    assert _missed([(100, 0.8), (150, 0.6)], propre=False) == [100]
+    for other_rule in ({"tour": 1}, {"hors_piste": True}, {"stand": True}):
+        assert _missed([(100, 0.8)], propre=False, **other_rule) == []
 
 
 def test_virage_rate_explique_par_autre_chose():

@@ -39,13 +39,16 @@ class StandSettings:
 
 
 def pit_spans(trace: Trace, car: int, start_s: float, end_s: float, merge_s: float) -> list[tuple[int, int]]:
-    """Plages d'indices (entrée, dernier échantillon dans la voie) pendant la course."""
-    t, pit = trace.t, trace.pit[car]
+    """Plages d'indices (entrée, dernier échantillon dans la voie) pendant la course. Une voiture perdue de vue dans la
+    voie des stands n'en est pas sortie : on l'y retrouve au même endroit, sans l'avoir revue en piste."""
+    t, pit, dist = trace.t, trace.pit[car], trace.dist[car]
     spans: list[list[int]] = []
     for k in range(len(t)):
-        if not pit[k] or trace.dist[car][k] is None or not (start_s < t[k] < end_s):
+        if not pit[k] or dist[k] is None or not (start_s < t[k] < end_s):
             continue
-        if spans and t[k] - t[spans[-1][1]] <= merge_s:
+        last = spans[-1][1] if spans else None
+        if last is not None and (t[k] - t[last] <= merge_s or dist[k] - dist[last] < 0.5
+                                 and not any(trace.on_track(car, j) for j in range(last + 1, k))):
             spans[-1][1] = k
         else:
             spans.append([k, k])
@@ -72,7 +75,7 @@ def exit_action(trace: Trace, gap: Gap, car: int, k_exit: int, end_s: float, s: 
         for k in range(k_exit, len(t)):
             if t[k] > stop:
                 break
-            if not (trace.on_track(me, k) and trace.on_track(c, k)):
+            if not (trace.on_track(me, k, filled=True) and trace.on_track(c, k, filled=True)):
                 continue
             g = gap(c, k)
             if g is not None and abs(g) <= s.close_gap_s:
@@ -91,7 +94,7 @@ def exit_action(trace: Trace, gap: Gap, car: int, k_exit: int, end_s: float, s: 
     k_last, _ = samples[-1]
     # Côté final : ce qui tient settle_s après le dernier instant proche (ou à la fin des données)
     k_end = trace.index_at(t[k_last] + s.settle_s)
-    g_end = gap(c, k_end) if trace.on_track(me, k_end) and trace.on_track(c, k_end) else None
+    g_end = gap(c, k_end) if trace.on_track(me, k_end, filled=True) and trace.on_track(c, k_end, filled=True) else None
     if g_end is None:
         g_end = samples[-1][1]
     side_first, side_end = _sign(g_first), _sign(g_end)
@@ -130,8 +133,9 @@ def pit_stops(trace: Trace, gap: Gap, start_s: float, standing: Standing,
     for c in trace.cars:
         end = finish_s.get(c, t[-1])
         for a, b in pit_spans(trace, c, start_s, end, s.merge_s):
-            k_exit = b + 1 if b + 1 < len(t) else b
-            back_on_track = b + 1 < len(t) and trace.on_track(c, b + 1)
+            seen = next((j for j in range(b + 1, len(t)) if trace.valid(c, j)), None)   # perdue de vue à la sortie : plus loin
+            back_on_track = seen is not None and trace.on_track(c, seen)
+            k_exit = seen if back_on_track else min(b + 1, len(t) - 1)
             d = trace.dist[c][a]
             stop = {
                 "car_idx": c,
@@ -148,7 +152,7 @@ def pit_stops(trace: Trace, gap: Gap, start_s: float, standing: Standing,
                 if after is not None and stop["position_before"] is not None:
                     stop["places"] = stop["position_before"] - after
                 me_end = finish_s.get(me, t[-1])
-                if t[k_exit] < me_end and (c == me or trace.on_track(me, k_exit)):
+                if t[k_exit] < me_end and (c == me or trace.on_track(me, k_exit, filled=True)):
                     stop["exit_action"] = exit_action(trace, gap, c, k_exit, min(end, me_end), s)
             out.append(stop)
     out.sort(key=lambda x: x["entry_s"])

@@ -149,28 +149,28 @@ Théorie : [course-et-strategie.md](connaissances/course-et-strategie.md).
 
 L'événement *Incident* de l'appli n'est pas le *point d'incident* d'iRacing : il exclut la sortie de piste seule et ajoute les dégâts.
 
-**Pluie ou piste qui sèche en pleine course** : la base dit de ne rien comparer entre sec et mouillé ([météo](connaissances/meteo-et-piste.md#7-comparer-deux-séances)). L'appli l'applique à l'intérieur d'une course (`iretro/track_state.py`, 28/12/2026) : virage raté, attaque, défense et réaction ne se jugent que face à mes passages sur une piste dans le même état, lu dans le rythme du peloton (4 % d'écart) ; un ralentissement ou des dégâts, que face à la vitesse habituelle de la voiture ramenée à la piste du moment ; la carte des virages, le duel avec un pilote plus rapide et mes gestes habituels ne prennent que les tours de l'état où j'ai le plus roulé. Mes techniques se jugent à part dans chaque état ([ci-dessus](#changer-de-voiture)). Les 15 courses analysées ont toutes été courues au sec : la règle est éprouvée sur elles, mouillées par le calcul, pas sur une vraie averse.
+**Pluie ou piste qui sèche en pleine course** : la base dit de ne rien comparer entre sec et mouillé ([météo](connaissances/meteo-et-piste.md#7-comparer-deux-séances)). L'appli l'applique à l'intérieur d'une course (`iretro/track_state.py`, 28/12/2026) : virage raté, attaque, défense et réaction ne se jugent que face à mes passages sur une piste dans le même état, lu dans le rythme du peloton (4 % d'écart) ; un ralentissement ou des dégâts, que face à la vitesse habituelle de la voiture ramenée à la piste du moment ; la carte des virages, le duel avec un pilote plus rapide et mes gestes habituels ne prennent que les tours de l'état où j'ai le plus roulé. Ma place au rythme (`iretro/pace.py`) compare alors chaque pilote à moi tour par tour, sur les tours faits tous les deux : parti avant la pluie, il n'a que des tours au sec. Mes techniques se jugent à part dans chaque état ([ci-dessus](#changer-de-voiture)). Les 15 courses analysées ont toutes été courues au sec : la règle est éprouvée sur elles, mouillées par le calcul, pas sur une vraie averse.
 
 ## Chiffres affichés
 
 Théorie : [analyse-de-donnees.md](connaissances/analyse-de-donnees.md).
 
 - **Tour propre et tour à l'air libre** sont séparés dans l'appli, et c'est juste.
-- **Sans verdict d'iRacing**, l'appli juge avec le meilleur tour d'iRacing, puis avec la surface relevée dans le replay, qui ne voit pas un contact sans sortie ; `clean_source` dit laquelle a servi ([format-course.md](format-course.md)).
-- **Passage propre n'est pas tour propre** : dans l'analyse par virage (`perf/analyse.py`), un passage est propre s'il est hors premier tour, sans sortie relevée, ni stand, ni perte de contrôle restée sur la piste (vitesse mini sous la moitié de l'habituelle).
+- **Sans verdict d'iRacing**, l'appli juge avec le meilleur tour d'iRacing, puis, pour mes tours, avec les points que compte ma télémétrie, sinon avec la surface relevée dans le replay, qui ne voit pas un contact sans sortie ; `clean_source` dit laquelle a servi ([format-course.md](format-course.md)).
+- **Passage propre n'est pas tour propre** : dans l'analyse par virage (`perf/analyse.py`), un passage est propre s'il est hors premier tour, sans sortie relevée, ni stand, ni perte de contrôle restée sur la piste (vitesse mini sous la moitié de l'habituelle). Les miens, sans incident compté par ma télémétrie non plus.
 - **Tour théorique** : un seul calcul, la somme des meilleurs **secteurs**, faite à l'extraction (`course.json`) et reprise par `analyse.json` et `semaine.json` ; la page Une course additionne encore elle-même les mêmes secteurs. La somme des meilleurs **virages**, bien plus optimiste, a été retirée le 22/12.
 - **Régularité** : écart-type des tours propres (`regularite_*_s`) dans les fichiers, points et zone à l'écran. Montrer les points est le bon choix : on voit la tendance et le tour raté.
 - **Mon tour moyen face au vainqueur** : moyennes sur des tours propres, mais pas à l'air libre. Écart réel sur la course, pas mesure pure du niveau.
 - **Mes virages face aux pilotes de mon niveau** : l'écart *à rythme égal* (`ecart_a_rythme_egal_s`, toute la classe ramenée à mon rythme par un rapport médian), le même calcul dans Une course et La semaine.
 - **Couleur d'un virage** : dès 0,15 s sur une course, 0,1 s sur la semaine (médiane de plusieurs courses). Mesuré sur 10 courses d'Oulton Park : le hasard seul colore environ 22 % des virages d'une course, presque aucun sur la semaine. Pas de « pire virage » sur une seule course.
 - **Points forts et faibles** (fichiers d'analyse) : 0,1 s et 2 % du virage. Solide seulement si cela se répète sur plusieurs courses.
-- **Progression** (`perf/progression.py`) : conclut « progrès » ou « recul » dès 0,05 s, bien sous le bruit d'une course à l'autre. À revoir avant de l'afficher.
+- **Progression** (`perf/progression.py`) : conclut « progrès » ou « recul » dès 0,05 s, bien sous le bruit d'une course à l'autre, et compte une course mouillée comme les autres. À revoir avant de l'afficher.
 
 ## Règles iRacing
 
 Théorie : [regles-des-simulateurs.md](connaissances/regles-des-simulateurs.md).
 
-- Le **verdict d'iRacing** fait foi pour le tour propre quand il est disponible : c'est la seule source qui connaît les limites de piste réelles.
+- Le **verdict d'iRacing** fait foi pour le tour propre : c'est la seule source qui connaît les limites de piste réelles. Sans ses résultats, le compteur d'incidents de ma télémétrie le donne pour mes tours, et dit ce qu'est chacune de mes fautes (1 point : sortie de piste ; 2 ou plus d'un coup : incident) ; la surface sous la voiture, même à 60 Hz, ne montre que 10 de mes 30 sorties de piste comptées (7 courses, 28/12).
 - **« Contact avec… »** : la détection accepte une voiture à 0,15 s ou moins au moment où je perds le contrôle, sans autre preuve. Vu le décalage du réseau, c'est « probable », pas certain.
 - « Incident » n'accuse personne. Éviter tout mot qui désigne un coupable, sauf si la chronologie le montre.
 - Un lever long en ligne droite juste après une sortie de piste peut être un avertissement à purger : piège pour la détection des dégâts et des levers.

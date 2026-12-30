@@ -116,11 +116,12 @@ def detect_side_by_side(trace: Trace, race: Race, s: Settings, near: dict[int, l
     reculée » (`highlights.GapCameras`) garde son propre seuil au chrono (règle 5)."""
     me, t = trace.player, trace.t
     lap_m = lap_length_m(trace, race)
-    rolling = [v is not None and v * lap_m * 3.6 >= s.side_by_side_min_kmh for v in trace.speed(me)]
+    # sans vitesse, ma voiture est perdue de vue un instant : elle roulait (`Trace.path`)
+    rolling = [v is None or v * lap_m * 3.6 >= s.side_by_side_min_kmh for v in trace.speed(me)]
     out = []
     for c, gaps in near.items():
         # au même tour de course : une voiture à un tour n'est pas côte à côte (comme l'écart au chrono)
-        flags = [g is not None and rolling[k] and abs(trace.dist[c][k] - trace.dist[me][k]) * lap_m <= s.side_by_side_m
+        flags = [g is not None and rolling[k] and abs(trace.path(c)[k] - trace.path(me)[k]) * lap_m <= s.side_by_side_m
                  for k, g in enumerate(gaps)]
         for a, b in runs(flags, t, s.side_by_side_min_s, 0.3):
             seg = [abs(gaps[k]) for k in range(a, b + 1) if gaps[k] is not None]

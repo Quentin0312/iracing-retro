@@ -19,6 +19,7 @@ from __future__ import annotations
 import bisect
 import statistics
 
+from ..iracing_laps import counted_between, counted_rises
 from ..perf.analyse import drop_lost_control
 from ..values import rounded
 
@@ -164,7 +165,7 @@ def indicateurs(tr: Tour, ks: list[int]) -> dict:
 
 def passages(ch: dict, longueur: float, tours: list[dict], virages: list[dict]) -> list[dict]:
     """Chaque passage de chaque virage, tour par tour."""
-    out = []
+    out, incidents = [], counted_rises(ch)
     for tour in tours:
         if tour.get("debut_s") is None or tour.get("fin_s") is None:
             continue
@@ -187,7 +188,8 @@ def passages(ch: dict, longueur: float, tours: list[dict], virages: list[dict]) 
             p["time_s"] = rounded(tb - ta)
             p["off_track"] = any(s == OFF_TRACK for s in surf)
             p["pit"] = any(bool(s) for s in stand) or any(s in PIT_SURFACES for s in surf)
-            p["clean"] = tour["n"] > 1 and not p["off_track"] and not p["pit"] and len(ks) >= 3
+            p["clean"] = (tour["n"] > 1 and not p["off_track"] and not p["pit"] and len(ks) >= 3
+                          and not counted_between(incidents, ta, tb))
             if len(ks) >= 3:
                 p.update(indicateurs(tr, ks))
             out.append(p)

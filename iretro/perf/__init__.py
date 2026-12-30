@@ -1,8 +1,8 @@
 """Analyse de performance d'une course : brique indépendante, sans interface.
 
 Lit les données déjà extraites d'une course (course.json, positions.json.gz,
-circuit.json, écrits par `iretro.course_data`) et écrit `analyse.json` dans le
-même dossier : découpage du circuit en virages, temps par virage et par tour,
+circuit.json, écrits par `iretro.course_data`, et ma télémétrie s'il y en a une)
+et écrit `analyse.json` dans le même dossier : découpage du circuit en virages, temps par virage et par tour,
 régularité, comparaison virage par virage
 aux autres pilotes de ma classe, et chaque passage dans chaque virage avec
 l'instant où le revoir dans les vidéos brutes. Format : docs/format-analyse.md.
@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ..formats import ANALYSE, COURSE, POSITIONS, CIRCUIT
+from ..formats import ANALYSE, CIRCUIT, COURSE, POSITIONS, TELEMETRY
 from . import decoupage
 from .analyse import analyser
 from .donnees import charger as charger_donnees
@@ -46,7 +46,7 @@ def a_jour(dossier: Path, racine: Path | None = None) -> bool:
     """analyse.json existe, est au moins de la version actuelle du format (sinon des
     champs manquent) et est plus récent que tout ce dont il est tiré."""
     dossier = Path(dossier)
-    entrees = [f.path(dossier) for f in (COURSE, POSITIONS, CIRCUIT)]
+    entrees = [f.path(dossier) for f in (COURSE, POSITIONS, CIRCUIT, TELEMETRY)]
     ref = _reference(dossier, racine)
     return ANALYSE.up_to_date(dossier, entrees + ([ref] if ref else []))
 

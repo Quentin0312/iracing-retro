@@ -11,6 +11,7 @@ contrôle restée sur la piste n'est plus un passage propre (rien à compléter 
 virages est retirée : dans un enchaînement, le meilleur passage d'un virage peut se payer dans le suivant.
 1.5 = quand la piste change en pleine course (pluie, piste qui sèche), seules se comparent les périodes où elle est dans le même
 état (`periodes_comparees` ; null dans un fichier plus ancien : toute la course y était comparée).
+1.6 = un de mes passages où iRacing m'a compté un incident, d'après ma télémétrie, n'est plus propre (rien à compléter dans un fichier 1.5).
 """
 from __future__ import annotations
 
@@ -37,7 +38,7 @@ def _sector_theoretical_lap(doc: dict) -> None:
         car.pop("tour_theorique_s", None)
 
 
-ANALYSE = Format(name="iretro.analyse", version="1.5", filename="analyse.json", page="format-analyse.md",
+ANALYSE = Format(name="iretro.analyse", version="1.6", filename="analyse.json", page="format-analyse.md",
                  compact=True, upgrade=_upgrade_analyse)
 DECOUPAGE = Format(name="iretro.decoupage", version="1.0", filename="decoupage.json",
                    page="format-analyse.md#découpage-en-virages")

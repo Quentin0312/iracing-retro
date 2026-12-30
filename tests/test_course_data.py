@@ -770,29 +770,33 @@ def test_autre_faute_proche_ne_prend_pas_le_clip():
 
 def test_incident_evite_devenu_contact_reste_dans_la_video():
     """Filmé comme incident évité (replay seul), requalifié en incident par le verdict d'iRacing
-    (contact avec la même voiture) : le même moment, toujours dans son clip. Avec event_id
-    (moments.json 1.3), le même événement suffit ; sans, la même scène face au même adversaire."""
-    def evite(**kw):
-        return {"id": "m06", "type": "incident_evite", "start_s": 377.0, "end_s": 389.0, "score": 70,
-                "opponent": {"car_idx": 5}, **kw}
-    full = {"moments": [{"id": "m06", "event_id": "e09", "type": "incident", "start_s": 377.0, "end_s": 389.0,
-                         "score": 70, "opponent": {"car_idx": 5}}]}
-    for retained_moment in (evite(event_id="e09"), evite()):
-        retained = {"moments": [retained_moment], "clips": [{"id": "c04", "moments": ["m06"]}]}
-        moments, _ = course_data.merge_moments(retained, full)
-        assert [(m["id"], m["type"], m["retenu"], m["clip"]) for m in moments] == [("m06", "incident", True, "c04")]
+    (contact avec la même voiture) : le même moment, toujours dans son clip."""
+    scene = {"id": "m06", "event_id": "e09", "start_s": 377.0, "end_s": 389.0, "score": 70, "opponent": {"car_idx": 5}}
+    retained = {"moments": [{**scene, "type": "incident_evite"}], "clips": [{"id": "c04", "moments": ["m06"]}]}
+    moments, _ = course_data.merge_moments(retained, {"moments": [{**scene, "type": "incident"}]})
+    assert [(m["id"], m["type"], m["retenu"], m["clip"]) for m in moments] == [("m06", "incident", True, "c04")]
 
 
-def test_meme_event_id_a_un_autre_moment_ne_prend_pas_le_clip():
-    """Des règles changées entre la capture et l'extraction décalent les id : un même event_id
-    loin dans la course n'est pas le même moment."""
-    retained = {"moments": [{"id": "m03", "event_id": "e03", "type": "depassement_gagne", "start_s": 200.0,
-                             "end_s": 204.0, "score": 80, "opponent": {"car_idx": 2}}],
-                "clips": [{"id": "c02", "moments": ["m03"]}]}
-    full = {"moments": [{"id": "m03", "event_id": "e03", "type": "bataille", "start_s": 500.0, "end_s": 540.0,
-                         "score": 70, "opponent": {"car_idx": 4}}]}
-    moments, _ = course_data.merge_moments(retained, full)
-    assert [(m["retenu"], m["clip"]) for m in moments] == [(False, None)]
+def test_un_evenement_de_plus_ne_decale_pas_les_moments_filmes():
+    """Une règle changée depuis la capture trouve une bataille de plus au tour 4 : tous les id suivants se décalent. Mon
+    accident et les trois pilotes qui m'y doublent gardent chacun leur nom et leur clip (Oulton Park, course 8 : l'accident
+    prenait le nom du premier dépassement, et le dernier n'était plus dans la vidéo)."""
+    def moment(n, typ, start, end, car=None):
+        return {"id": f"m{n:02}", "event_id": f"e{n:02}", "type": typ, "start_s": start, "end_s": end, "score": 60,
+                "opponent": None if car is None else {"car_idx": car}}
+    def crash(n):
+        return [moment(n, "incident", 484.7, 504.5), moment(n + 1, "depassement_perdu", 484.9, 496.9, 1),
+                moment(n + 2, "depassement_perdu", 485.4, 497.4, 11), moment(n + 3, "depassement_perdu", 490.7, 502.7, 7)]
+    retained = {"moments": [moment(8, "depassement_gagne", 330.0, 342.0, 1), *crash(9)],
+                "clips": [{"id": "c04", "moments": ["m08"]}, {"id": "c05", "moments": ["m09", "m10", "m11", "m12"]}]}
+    full = {"moments": [moment(8, "depassement_gagne", 330.0, 342.0, 1), moment(9, "bataille", 394.0, 410.0, 1), *crash(10)]}
+    moments, clips = course_data.merge_moments(retained, full)
+    assert [(m["id"], m["event_id"], m["type"], m["clip"]) for m in moments] == [
+        ("m08", "e08", "depassement_gagne", "c04"), ("x09", "e09", "bataille", None), ("m09", "e10", "incident", "c05"),
+        ("m10", "e11", "depassement_perdu", "c05"), ("m11", "e12", "depassement_perdu", "c05"),
+        ("m12", "e13", "depassement_perdu", "c05")]
+    assert [m["retenu"] for m in moments] == [True, False, True, True, True, True]
+    assert clips == retained["clips"]
 
 
 def test_tour_propre_une_seule_definition():
@@ -806,6 +810,16 @@ def test_tour_propre_une_seule_definition():
     assert not is_clean_lap(True, 3, pit=True, untimed=False, sectors=[30.1])                 # stand
     assert not is_clean_lap(True, 3, pit=False, untimed=True, sectors=[30.1])                 # non chronométré
     assert not is_clean_lap(True, 3, pit=False, untimed=False, sectors=[30.1, None])          # secteur manquant
+
+
+def test_partants_de_toutes_les_classes():
+    """À deux classes, une place compte toutes les voitures : 7e sur 5 partants, sinon. La force du plateau reste celle
+    de ma classe."""
+    drivers = [{"CarIdx": 0, "CarIsPaceCar": 1}, {"CarIdx": 1, "CarClassID": 1, "IRating": 1500},
+               {"CarIdx": 2, "CarClassID": 1, "IRating": 1500}, {"CarIdx": 3, "CarClassID": 2, "IRating": 5000},
+               {"CarIdx": 4, "CarClassID": 2, "IRating": 5000}, {"CarIdx": 5, "CarClassID": 2, "IsSpectator": 1}]
+    field = metadata({"DriverInfo": {"Drivers": drivers}}, 1, [])["plateau"]
+    assert (field["partants"], field["sof_estime"]) == (4, 1500)
 
 
 def test_ciel_pendant_la_course():

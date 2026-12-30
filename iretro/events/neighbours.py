@@ -17,23 +17,26 @@ FALLBACK_SPEED_MS = 40.0
 
 def gap_s(trace: Trace, race: Race, car: int, k: int) -> float | None:
     """Écart au chrono en secondes (`gaps.chrono_gap`), positif si car est devant moi (même tour de course)."""
-    a, b = trace.dist[car][k], trace.dist[trace.player][k]
+    a, b = trace.path(car)[k], trace.path(trace.player)[k]
     if a is None or b is None:
         return None
     lead, d_lead, d_follow = (car, a, b) if a >= b else (trace.player, b, a)
-    g = chrono_gap(trace.t[k], d_lead, d_follow, race.ref_lap_s, trace.reach(lead).time_at)
+    g = chrono_gap(trace.t[k], d_lead, d_follow, race.ref_lap_s, trace.reach(lead, filled=True).time_at)
     return g if a >= b else -g
+
+
+def _ahead_laps(a: float | None, b: float | None) -> float | None:
+    """De combien `a` est devant `b` sur la piste, en tours (de -0,5 à 0,5), tours d'avance ignorés."""
+    if a is None or b is None:
+        return None
+    rel = (a - b) % 1.0
+    return rel - 1.0 if rel > 0.5 else rel
 
 
 def physical_gap_s(trace: Trace, race: Race, car: int, k: int) -> float | None:
     """Écart physique en piste (tours d'avance ignorés), positif si car est devant."""
-    a, b = trace.dist[car][k], trace.dist[trace.player][k]
-    if a is None or b is None:
-        return None
-    rel = (a - b) % 1.0
-    if rel > 0.5:
-        rel -= 1.0
-    return rel * race.ref_lap_s
+    rel = _ahead_laps(trace.path(car)[k], trace.path(trace.player)[k])
+    return None if rel is None else rel * race.ref_lap_s
 
 
 def lap_length_m(trace: Trace, race: Race) -> float:
@@ -44,10 +47,8 @@ def lap_length_m(trace: Trace, race: Race) -> float:
 def apart_m(trace: Trace, race: Race, car: int, k: int) -> float | None:
     """Distance en piste entre ma voiture et `car`, en mètres (tours d'avance ignorés), positive si elle
     est devant."""
-    g = physical_gap_s(trace, race, car, k)
-    if g is None:
-        return None
-    return g * (lap_length_m(trace, race) / race.ref_lap_s)
+    rel = _ahead_laps(trace.dist[car][k], trace.dist[trace.player][k])
+    return None if rel is None else rel * lap_length_m(trace, race)
 
 
 def neighbour_gaps(trace: Trace, race: Race, start_s: float) -> dict[int, list[float | None]]:
@@ -62,12 +63,12 @@ def neighbour_gaps(trace: Trace, race: Race, start_s: float) -> dict[int, list[f
     me, t = trace.player, trace.t
     out: dict[int, list[float | None]] = {c: [None] * len(t) for c in trace.cars if c != me}
     for k in range(len(t)):
-        if t[k] < start_s or not trace.on_track(me, k) or not race.racing(me, t[k]):
+        if t[k] < start_s or not trace.on_track(me, k, filled=True) or not race.racing(me, t[k]):
             continue
         ahead: tuple[int, float] | None = None
         behind: tuple[int, float] | None = None
         for c in out:
-            if not trace.on_track(c, k) or not race.racing(c, t[k]):
+            if not trace.on_track(c, k, filled=True) or not race.racing(c, t[k]):
                 continue
             g = gap_s(trace, race, c, k)
             if g is None:
@@ -87,8 +88,8 @@ def racing_gaps(trace: Trace, race: Race) -> NeighbourGaps:
     voitures seulement quand elles sont en piste et en course (comme `neighbour_gaps`) ; une voiture
     qui entre au stand ou a fini n'est ni attaquée, ni défendue, ni ne met la pression."""
     me, t = trace.player, trace.t
-    racing = {c: [d if c == me or (d is not None and trace.on_track(c, k) and race.racing(c, t[k])) else None
-                  for k, d in enumerate(trace.dist[c])] for c in trace.cars}
+    racing = {c: [d if c == me or (trace.on_track(c, k, filled=True) and race.racing(c, t[k])) else None
+                  for k, d in enumerate(trace.path(c))] for c in trace.cars}
     return NeighbourGaps({"t": t, "voitures": {c: {"distance": racing[c]} for c in trace.cars}}, me, race.ref_lap_s)
 
 

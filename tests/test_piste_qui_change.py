@@ -359,9 +359,11 @@ def _analyse(corner: list[float], laps: list[float]) -> dict:
                          for n, x in enumerate(corner, 2)]}
 
 
-def test_mon_temps_habituel_suit_la_piste():
+@pytest.mark.parametrize("counted", [False, True], ids=["rien de compté", "iRacing y compte un point"])
+def test_mon_temps_habituel_suit_la_piste(counted):
     laps = [DRY] * 6 + [WET] * 4
     analyse = _analyse([10.0, 10.1, 10.0, 10.1, 10.0, 11.3, 11.2, 12.4, 11.2], laps)
+    analyse["passages"][7]["propre"] = not counted
     assert set(usual_corner_times(analyse, TrackState([])).values()) == {10.1}, "piste inconnue : mon temps médian"
     usual = usual_corner_times(analyse, track_state(_trace(_field(laps)), {}, CHANGE))
     assert [usual["V1", n] for n in (2, 6)] == pytest.approx([10.05, 10.05], abs=0.01)
