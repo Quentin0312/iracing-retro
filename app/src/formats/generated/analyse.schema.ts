@@ -8,7 +8,7 @@
 export interface AnalyseDoc {
   format: 'iretro.analyse';
   /**
-   * « majeur.mineur » ; version courante 1.3, toute 1.x se lit
+   * « majeur.mineur » ; version courante 1.6, toute 1.x se lit
    */
   version: string | number;
   course: string;
@@ -34,6 +34,16 @@ export interface AnalyseDoc {
     nom?: string | number | null;
     [k: string]: unknown | undefined;
   };
+  /**
+   * La piste change en pleine course (pluie, piste qui sèche) : seules périodes dont les tours et les passages se comparent, en secondes de session ; null : toute la course
+   */
+  periodes_comparees?:
+    | {
+        debut_s: number;
+        fin_s: number;
+        [k: string]: unknown | undefined;
+      }[]
+    | null;
   resume: {
     tours_propres: number;
     meilleur_tour_s?: number | null;

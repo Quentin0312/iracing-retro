@@ -10,7 +10,8 @@ le tour où il a eu lieu (`iracing_laps.json`, brique `iracing_laps`) :
 Le verdict est par tour, pas par moment : avec plusieurs fautes dans le même tour, il qualifie la
 plus grave (score le plus haut) ; les autres gardent le jugement du replay, sauf dans un tour où
 iRacing n'a rien noté (toutes deviennent des erreurs). Sans verdict pour le tour (fichier absent,
-tour non rapproché), le jugement du replay reste.
+tour non rapproché), les points d'incident que compte ma télémétrie en tiennent lieu, faute par faute
+(`impacts.count_points`) ; sans elle, le jugement du replay reste.
 
 Un contact avec une voiture noté par iRacing dans mon tour et dans le sien, au moment où je passe
 son incident, est un contact (règle 1, heuristique) : ma réaction devient `contact`.
@@ -103,30 +104,43 @@ def qualify_contacts(trace: Trace, events: list, doc: dict | None) -> bool:
     return True
 
 
+def not_judged(e) -> bool:
+    """Contact probable, dégâts ou suite de dégâts : ni le temps perdu ni les points d'incident ne disent ce qu'est cette
+    faute (un contact léger ne coûte rien et vaut 0 point)."""
+    return bool({"probable_contact", "damage", "after_damage"} & set(e.tags))
+
+
 def costs_nothing(e) -> bool:
     """Ma faute n'a rien coûté : 0,0 s perdue, sans contact probable, ni dégâts, ni suite de dégâts."""
-    return (e.type in MY_FAULTS and e.details.get("time_lost_s") == 0
-            and not {"probable_contact", "damage", "after_damage"} & set(e.tags))
+    return e.type in MY_FAULTS and e.details.get("time_lost_s") == 0 and not not_judged(e)
 
 
 def costless_faults(trace: Trace, faults: list, doc: dict | None) -> list:
-    """Mes fautes à 0,0 s perdue dans un tour où iRacing n'a rien noté : pas des événements, une erreur,
-    c'est du temps perdu (décision de Quentin du 22/12, écart N°22). Sans verdict pour le tour, la faute
-    reste."""
+    """Mes fautes à 0,0 s perdue qu'iRacing n'a pas notées : pas des événements, une erreur, c'est du temps perdu
+    (décision de Quentin du 22/12, écart N°22). Il n'a rien noté : ni dans leur tour (verdict), ni à défaut pour la
+    faute (`Event.counted_points`). Sans l'un ni l'autre, la faute reste."""
     mine = laps_of_car(trace, doc, trace.player)
-    laps = [(e, lap_at(mine, e.peak_s)) for e in faults if costs_nothing(e)]
-    return [e for e, lap in laps if lap is not None and verdict_of(lap) == "nothing"]
+    out = []
+    for e in filter(costs_nothing, faults):
+        lap = lap_at(mine, e.peak_s)
+        if (noted(lap) if lap is not None else e.counted_points) == []:
+            out.append(e)
+    return out
 
 
-def qualify_faults(trace: Trace, events: list, doc: dict | None) -> bool:
-    """Le type de mes fautes selon le verdict d'iRacing de leur tour (en place). Vrai s'il a servi."""
-    mine = laps_of_car(trace, doc, trace.player)
-    if not mine:
-        return False
+def qualify_faults(trace: Trace, events: list, doc: dict | None, known: list | tuple = ()) -> bool:
+    """Le type de mes fautes selon le verdict d'iRacing de leur tour (en place), à défaut selon les points comptés pour
+    elles (`_qualify_by_points`). `known` : mes fautes déjà jugées, à qui va le verdict de leur tour. Vrai si le verdict
+    a servi."""
+    mine, judged = laps_of_car(trace, doc, trace.player), {e.lap for e in known}
     groups: dict[int, list] = {}
     for e in events:
-        lap = lap_at(mine, e.peak_s) if e.type in MY_FAULTS else None
-        if lap is not None:
+        if e.type not in MY_FAULTS:
+            continue
+        lap = lap_at(mine, e.peak_s)
+        if lap is None:
+            _qualify_by_points(e)
+        elif e.lap not in judged:
             groups.setdefault(id(lap), []).append((lap, e))
     for group in groups.values():
         lap = group[0][0]
@@ -142,4 +156,22 @@ def qualify_faults(trace: Trace, events: list, doc: dict | None) -> bool:
                 e.iracing_type = TYPE_OF_VERDICT[v]
                 e.evidence["replay_kind"] = e.type
             _judged(e, lap)
-    return True
+    return bool(mine)
+
+
+def _qualify_by_points(e) -> None:
+    """Ma faute selon les points qu'iRacing a comptés pour elle (`Event.counted_points`) : 2 ou plus d'un coup, un incident ;
+    1, une sortie de piste. Un point compté juste après un autre peut aussi être l'étape d'une perte de contrôle (1 puis 2) :
+    un incident du replay le reste. Aucun point ne change pas ma faute : iRacing ne recompte pas une sortie qui en suit une
+    autre de près."""
+    rises = e.counted_points
+    if not rises or not_judged(e):
+        return
+    lost = any(r.points > 1 for r in rises)
+    alone = len(rises) == 1 and rises[0].total == 1
+    v = "incident" if lost or (e.type == "incident" and not alone) else "off_track"
+    if v != e.type:
+        e.iracing_type, e.evidence["replay_kind"] = v, e.type
+    e.evidence["iracing_events"] = list(dict.fromkeys("lost_control" if r.points > 1 else "off_track" for r in rises))
+    if "telemetry" not in e.sources:
+        e.sources.append("telemetry")

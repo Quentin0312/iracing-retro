@@ -119,7 +119,8 @@ def anomalies(trace: Trace, race: Race, car: int, s: Settings) -> list[dict]:
         if not i or out[i - 1]["end"] <= since:
             before, _ = median_ratio(trace.index_at(since), since, to)
         inc["pace_before"] = round(before, 2) if before is not None else None
-        stop = min(t[inc["b"]] + 1.0 + s.damage_window_s, out[i + 1]["start"] if i + 1 < len(out) else end)
+        window_s = s.damage_window_s * trace.track.pace_at(inc["end"])   # la même route, sur une piste plus lente
+        stop = min(inc["end"] + 1.0 + window_s, out[i + 1]["start"] if i + 1 < len(out) else end)
         median, lost_after = median_ratio(inc["b"] + 1, t[inc["b"]] + 1.0, stop)
         inc["pace_after"] = round(median, 2) if median is not None else None
         inc["damage"] = median is not None and median / min(1.0, before or 1.0) < s.damage_ratio

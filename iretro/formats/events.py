@@ -35,6 +35,14 @@ l'habitude), et un contact qu'iRacing compte en deux fois (`settings.loss_points
 1.16 = ni drapeau à damier ni arrivée dans une course que je quitte avant la fin ; rien à compléter dans un fichier 1.15.
 1.17 = une voiture qui a moins de trois tours est jugée face à celles de sa classe (accident des premiers tours), et ma
 vitesse autour d'un arrêt au stand n'est plus une faute ni une réaction ; rien à compléter dans un fichier 1.16.
+1.18 = quand la piste change en cours de course (pluie, piste qui sèche), mes virages ne se comparent qu'aux passages faits sur une
+piste dans le même état (`settings.track_change`), et la télémétrie ne juge ma réaction que face à au moins 5 autres tours
+(`settings.reaction_telemetry_laps`) ; rien à compléter dans un fichier 1.17.
+1.19 = quand la piste change, la vitesse habituelle de chaque voiture est celle de la piste du moment : rouler lentement sous la
+pluie n'est plus un ralentissement, ni des dégâts ; rien à compléter dans un fichier 1.18.
+1.20 = sans le verdict d'iRacing, le compteur d'incidents de ma télémétrie qualifie mes fautes ; rien à compléter dans un fichier 1.19.
+1.21 = une voiture perdue de vue un instant (connexion instable) roule toujours : dépassements, batailles, côte à côte et pression
+la suivent, et garée à son stand elle ne compte qu'un arrêt ; rien à compléter dans un fichier 1.20.
 """
 from __future__ import annotations
 
@@ -59,7 +67,7 @@ def _upgrade(doc: dict) -> dict:
     return doc
 
 
-EVENTS = Format(name="iretro.events", version="1.17", filename="events.json", page="format-events.md",
+EVENTS = Format(name="iretro.events", version="1.21", filename="events.json", page="format-events.md",
                 upgrade=_upgrade)
 
 

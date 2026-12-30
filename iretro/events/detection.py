@@ -20,13 +20,14 @@ from .battles import detect_battles, detect_contested, detect_side_by_side, grou
 from .causes import link_causes, link_dodges
 from .event import Event
 from .faults import detect_missed_corners, detect_my_incidents
-from .impacts import qualify_impacts
+from .impacts import count_points, qualify_impacts
 from .milestones import apply_last_lap, detect_finish, detect_pit_exits, detect_start
 from .neighbours import gap_s, neighbour_gaps, racing_gaps
 from .passes import detect_overtakes
 from .race import Race, find_race
 from .settings import Settings
 from .slowdowns import anomalies
+from .track import track_state
 
 
 @dataclass
@@ -57,6 +58,7 @@ def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dic
     `moments` : les autres (attaque, défense, côte à côte, virage raté), que seul events.json écrit."""
     s = settings or Settings()
     race = find_race(trace)
+    trace.follow(track_state(trace, race.finish_s, s.track_change))
     me = trace.player
     incidents = {c: [x for x in anomalies(trace, race, c, s) if not x["pits"]] for c in trace.cars}
     near = neighbour_gaps(trace, race, race.start_s + 5)
@@ -77,6 +79,8 @@ def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dic
     events = scene(faults, incidents)
     for i, e in enumerate(events):
         e.number = i + 1
+    struck = qualify_impacts(trace, race, s, events, telemetry)   # chocs que le replay ne montre pas
+    count_points(faults, telemetry, s)
     # Une faute sans coût ni note d'iRacing n'est pas un événement (écart N°22) : la scène se lit comme si
     # elle n'avait pas eu lieu. La numérotation reste celle du replay seul, avec un trou à sa place.
     added = len(events)
@@ -90,9 +94,7 @@ def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dic
             if e.number is None:   # un incident évité que ma faute cachait
                 added += 1
                 e.number = added
-    events = join_battles(trace, race, s, near, events)
-    struck = qualify_impacts(trace, race, s, events, telemetry)   # chocs que le replay ne montre pas
-    events += struck
+    events = join_battles(trace, race, s, near, events) + struck
     apply_last_lap(trace, race, s, events)
     used_verdict = verdict.qualify_contacts(trace, events, iracing_laps)
     link_causes(events)
@@ -102,8 +104,9 @@ def detect_events(trace: Trace, settings: Settings | None = None, telemetry: dic
     gaps = racing_gaps(trace, race)
     missed = detect_missed_corners(trace, race, s, events, analyse, stops)
     # un tour où iRacing note une faute que le replay n'a pas vue : le virage raté en est l'instant probable
-    faulty = {e.lap for e in events if e.type in verdict.MY_FAULTS}
-    verdict.qualify_faults(trace, [e for e in missed if e.lap not in faulty], iracing_laps)
+    known = [e for e in events if e.type in verdict.MY_FAULTS]
+    count_points(missed, telemetry, s, known)
+    verdict.qualify_faults(trace, missed, iracing_laps, known)
     moments = detect_contested(trace, race, s, events, analyse, gaps) + detect_side_by_side(trace, race, s, near) + missed
     moments.sort(key=lambda e: (e.start_s, -e.score))
     for i, e in enumerate(moments):   # après tous les numéros donnés, même celui d'une faute retirée

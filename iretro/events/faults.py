@@ -13,6 +13,7 @@ from .neighbours import apart_m
 from .race import Race, lap_of
 from .settings import Settings
 from .slowdowns import fault_windows, loss_of_control_onset
+from .track import usual_corner_times
 from .verdict import MY_FAULTS
 
 
@@ -160,10 +161,11 @@ def detect_my_incidents(trace: Trace, race: Race, s: Settings, incidents: dict[i
 
 def detect_missed_corners(trace: Trace, race: Race, s: Settings, events: list[Event], analyse: dict | None,
                           stops: list[dict]) -> list[Event]:
-    """Mes virages ratés seul : au moins missed_corner_loss_s de plus que mon temps médian dans ce virage, aucune
+    """Mes virages ratés seul : au moins missed_corner_loss_s de plus que mon temps habituel dans ce virage, aucune
     voiture à moins de missed_corner_gap_s en piste (même un attardé, ou un leader qui me prend un tour). Trop peu
     ralenti pour `detect_my_incidents` (60 % de la vitesse habituelle) : sur 14 courses, aucune erreur n'y est
-    trouvée. Virages de l'analyse de performance, passages propres seulement.
+    trouvée. Virages de l'analyse de performance, hors premier tour, sortie de piste vue par le replay et stand. Celui où iRacing m'a
+    compté un incident en est un aussi, bien que son passage ne soit pas propre : c'est la faute la plus sûre.
 
     N'en est pas un le virage qu'autre chose explique : une faute, un incident évité, un autre virage raté ou mon
     arrêt au stand, jusqu'à missed_corner_calm_s après (j'arrive encore lent au suivant), ni aucun virage après
@@ -172,14 +174,14 @@ def detect_missed_corners(trace: Trace, race: Race, s: Settings, events: list[Ev
     if not analyse:
         return []
     me, proximity = trace.player, Proximity(trace)
-    median = {v["virage"]: v.get("median_s") for v in analyse.get("virages") or []}
+    usual = usual_corner_times(analyse, trace.track)
     explained = [(e.start_s, float("inf") if "damage" in e.tags else e.end_s) for e in events if e.type in MY_FAULTS
                  or (e.type == "avoidance" and e.my_reaction != reaction.NONE)]
     explained += [(st["entry_s"] - s.pit_margin_s, st["exit_s"]) for st in stops if st["car_idx"] == me]
     out: list[Event] = []
     for p in sorted(analyse.get("passages") or [], key=lambda p: p.get("debut_s") or 0.0):
-        ref, a, b = median.get(p["virage"]), p.get("debut_s"), p.get("fin_s")
-        if not p.get("propre") or ref is None or p.get("temps_s") is None or a is None:
+        ref, a, b = usual.get((p["virage"], p["tour"])), p.get("debut_s"), p.get("fin_s")
+        if p["tour"] == 1 or p.get("hors_piste") or p.get("stand") or ref is None:
             continue
         cost = p["temps_s"] - ref
         if cost < s.missed_corner_loss_s or any(x <= b and y + s.missed_corner_calm_s >= a for x, y in explained):
@@ -191,5 +193,5 @@ def detect_missed_corners(trace: Trace, race: Race, s: Settings, events: list[Ev
         out.append(Event("mistake", a, b, (a + b) / 2, int(min(65, 40 + cost * 5)), lap=p["tour"],
                          details={"time_lost_s": round(cost, 1)},
                          position_before=race.standing.position(me, ka), position_after=race.standing.position(me, kb),
-                         cost_s=cost, corner=p["virage"]))
+                         cost_s=cost, corner=p["virage"], incident_window=(a, b)))
     return out

@@ -67,7 +67,7 @@ Historique : 1.0, première version ; 1.1, `mistakes` (mes erreurs, sorties de p
 
 ### `passages` : tous mes passages d'un virage, du meilleur au pire
 
-`{"V3": [...]}` : les passages propres triés par temps, puis les autres. Chacun : `id` (`<course>/<virage>-T<tour>`), `course`, `date`, `tour`, `temps_s`, `ecart_meilleur_s` (au meilleur de la semaine), `rang` (`null` si pas propre), `vitesse_min_kmh`, `propre`, `hors_piste`, `stand`, `debut_s`, `fin_s`, `videos` (comme dans `analyse.json`). Le meilleur et le pire côte à côte : `carte.virages[].meilleur_passage` et `pire_passage`.
+`{"V3": [...]}` : les passages propres triés par temps, puis les autres. Chacun : `id` (`<course>/<virage>-T<tour>`), `course`, `date`, `tour`, `temps_s`, `ecart_meilleur_s` (au meilleur de la semaine ; négatif si le passage est plus rapide mais pas propre, et l'appli n'écrit rien), `rang` (`null` si pas propre), `vitesse_min_kmh`, `propre`, `hors_piste`, `stand`, `debut_s`, `fin_s`, `videos` (comme dans `analyse.json`). Le meilleur et le pire côte à côte : `carte.virages[].meilleur_passage` et `pire_passage`.
 
 ### `comparaison` : moi face aux autres dans chaque virage
 
@@ -83,7 +83,7 @@ Calculée par `iretro.perf.progression` sur les courses aux virages communs. Pou
 
 ### `enchainements` : mon meilleur enchaînement de virages
 
-Suites de 2 et 3 virages consécutifs (le dernier virage s'enchaîne avec le premier du tour suivant), calculées course par course par `iretro.perf`. Par suite : `meilleur_s` (mon meilleur passage **continu** de la semaine, d'un seul tenant), `meilleur_course`, `meilleur_tour_n`, `meilleur_passage` (avec ses `videos`), `median_s` (médiane des courses), `somme_meilleurs_s` (mes meilleurs passages de la semaine dans ces virages, mis bout à bout), `perte_enchainement_s` (ce que coûte de les enchaîner), `ecart_a_rythme_egal_s`/`_pct` (face aux autres, médiane des courses). `meilleur` : la suite où je suis le plus fort face aux autres, en % du temps (pour comparer des suites de longueurs différentes) ; sans comparaison possible, celle que j'enchaîne le mieux (`critere` le dit). `a_travailler` : l'inverse.
+Suites de 2 et 3 virages consécutifs (le dernier virage s'enchaîne avec le premier du tour suivant), calculées course par course par `iretro.perf`. Par suite : `meilleur_s` (mon meilleur passage **continu** de la semaine, d'un seul tenant), `meilleur_course`, `meilleur_tour_n`, `meilleur_passage` (avec ses `videos`), `median_s` (médiane des courses), `somme_meilleurs_s` (mes meilleurs passages de la semaine dans ces virages, mis bout à bout, pris sur les mêmes tours), `perte_enchainement_s` (ce que coûte de les enchaîner), `ecart_a_rythme_egal_s`/`_pct` (face aux autres, médiane des courses). `meilleur` : la suite où je suis le plus fort face aux autres, en % du temps (pour comparer des suites de longueurs différentes) ; sans comparaison possible, celle que j'enchaîne le mieux (`critere` le dit). `a_travailler` : l'inverse.
 
 ### `depassements` : zones de dépassement
 

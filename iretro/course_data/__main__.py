@@ -10,8 +10,24 @@ import argparse
 import sys
 from pathlib import Path
 
+from .. import telemetrie
 from ..common import DATA_DIR
-from .extraction import extraire
+from .extraction import extraire, is_up_to_date
+
+
+def extract(folder: Path) -> None:
+    """L'extraction d'une course, avec ma télémétrie. Elle se rattache à la course par course.json : la première fois, il est
+    donc écrit, puis refait, ses points d'incident jugeant mes tours."""
+    extraire(folder)
+    try:
+        telemetrie.garder(folder)
+    except telemetrie.AucuneTelemetrie:
+        return
+    except Exception as e:       # .ibt illisible : l'étape de la télémétrie le redira, les données de la course restent bonnes
+        print(f"Télémétrie de {folder} non lue : {type(e).__name__}: {e}", file=sys.stderr)
+        return
+    if not is_up_to_date(folder):
+        extraire(folder)
 
 
 def main(argv=None) -> int:
@@ -28,7 +44,7 @@ def main(argv=None) -> int:
     failed = 0
     for f in folders:
         try:
-            extraire(f)
+            extract(f)
         except Exception as e:
             failed += 1
             print(f"Échec de l'extraction pour {f} : {type(e).__name__}: {e}", file=sys.stderr)

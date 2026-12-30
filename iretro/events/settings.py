@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ..stands import StandSettings
+from ..track_state import TRACK_CHANGE
 
 
 @dataclass
@@ -37,7 +38,7 @@ class Settings:
     last_lap_bonus: int = 15
     approach_extra_s: float = 12.0   # un dépassement subi ou une défense commence au plus 12 s plus tôt…
     approach_gap_s: float = 1.5      # … dès que la voiture revient à moins de 1,5 s, pour voir l'approche (et mon erreur)
-    damage_window_s: float = 20.0    # rythme mesuré pendant 20 s après un incident…
+    damage_window_s: float = 20.0    # rythme mesuré pendant 20 s après un incident (sur autant de route, piste mouillée)…
     damage_ratio: float = 0.93       # … sous 93 % de la normale = voiture abîmée (choc avec dégâts)
     pace_before_s: float = 10.0      # rythme mesuré pendant les 10 s avant une faute : la référence des dégâts
     # Ma réaction à l'incident d'une autre voiture (règle 1, conception du 20/12) : à régler sur de vraies courses
@@ -45,7 +46,8 @@ class Settings:
     reaction_cost_s: float = 0.2     # réaction si j'y perds au moins 0,2 s face à mes autres tours…
     reaction_speed_drop: float = 0.1  # … ou si ma vitesse mini y tombe 10 points sous mon habitude
     reaction_steer_deg: float = 15.0  # télémétrie : coup de volant de plus de 15° hors de mon habitude…
-    reaction_brake: float = 0.3      # … ou 30 % de frein en plus de mon habitude
+    reaction_brake: float = 0.3      # … ou 30 % de frein en plus de mon habitude…
+    reaction_telemetry_laps: int = 5  # … prise dans au moins 5 autres tours
     recovery_max_s: float = 10.0     # retour à un rythme normal (fin d'un incident) cherché au plus 10 s après
     pace_s: float = 1.0              # rythme pris ou retrouvé : au moins onset_ratio de la vitesse habituelle pendant 1 s
     pace_max_s: float = 20.0         # au départ : fautes cherchées dès le rythme pris, au plus tard 20 s après le départ
@@ -60,4 +62,5 @@ class Settings:
     missed_corner_loss_s: float = 0.7  # erreur : au moins 0,7 s perdue face à mon temps médian dans un virage…
     missed_corner_gap_s: float = 1.0   # … sans aucune voiture à moins de 1 s…
     missed_corner_calm_s: float = 5.0  # … ni faute, incident évité, virage raté ou arrêt au stand dans les 5 s d'avant (j'arrive encore lent)
+    track_change: float = TRACK_CHANGE  # la piste change (pluie, piste qui sèche) : le rythme du peloton bouge de plus de 4 % entre deux moments de la course
     stands: StandSettings = field(default_factory=StandSettings)  # arrêts et action en sortie (iretro/stands.py)

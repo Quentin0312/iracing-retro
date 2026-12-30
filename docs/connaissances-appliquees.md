@@ -31,7 +31,7 @@ Rien à refaire ni à régler, depuis le 24/12/2026. À chaque course, `car.py` 
 | Voiture faussée par un choc | son travers et son volant en ligne droite |
 | Mon ordinaire | médiane et neuvième décile de la dérive en virage |
 
-La piste : la force est rapportée à la charge du moment (bosses, creux). La dérive d'un pneu où il cesse de tenir davantage ne dépend presque pas de l'adhérence du sol : un virage sale se juge comme les autres (vérifié en simulation à 80 % d'adhérence).
+La piste : la force est rapportée à la charge du moment (bosses, creux). La dérive d'un pneu où il cesse de tenir davantage ne dépend presque pas de l'adhérence du sol : un virage sale se juge comme les autres (vérifié en simulation à 80 % d'adhérence). Mouillée, elle en dépend : voir « La piste change en pleine course ».
 
 **Comment c'est vérifié** (`python -m tests.examen_techniques`) : des voitures simulées, dont l'état vrai des pneus est connu. Les critères ont été écrits avant les résultats : 85 % des gestes nets trouvés et 85 % d'annonces justes par geste, 70 % par voiture. Un geste est net quand le pneu dépasse d'au moins 15 % sa limite ; une annonce est fausse quand il en reste sous 75 % (seuil descendu de 90 % avant le premier examen : les glisses confirmées à l'œil sur la Ray sont vers 65 à 70 %).
 
@@ -67,11 +67,30 @@ Sur de vraies courses : les gestes confirmés par Quentin à Oulton Park sont to
 
 **Repères par genre de voiture : essayés, écartés.** Sur des courses de deux tours, les mesures de la course font 169 erreurs, celles d'une autre course avec la même voiture 182, celles du genre (monoplace, traction, appui, propulsion) 275. Seules les courses trop courtes pour être mesurées empruntent les repères d'une autre course de la même voiture (`references.py`).
 
+**La piste change en pleine course** (28/12/2026) : la voiture se mesure à part dans chaque état de la piste (les périodes comparées d'`analyse.json`, puis chaque tranche entre elles), sans rien emprunter à une autre course. Sur de vraies séances de Quentin en GR86 au Red Bull Ring, la piste mouillée (`TrackWetness` 5) coûte 9 % de temps au tour, 15 % d'adhérence devant et 20 % derrière ; la dérive complète passe de 5,5 à 6,6° devant, le freinage maximal de 1,25 à 1,05 g. Trois séances sèches et deux mouillées, mises bout à bout de quatre façons, face à chaque séance jugée seule :
+
+| | Repères mêlés (avant) | Repères de chaque état |
+|---|---|---|
+| Gestes d'équilibre du sec retrouvés | 80 sur 129 | 124 sur 129 |
+| Annonces justes sur le mouillé | 98 sur 165 | 117 sur 117 |
+| Freinages « à la limite » sur le mouillé | 2 sur 214 | les mêmes 71 que séance par séance |
+
+En simulation (32 courses, adhérence à 65 % à partir de la mi-course), les fausses annonces passent de 25 à 5 % sur le sec et de 16 à 2 % sur le mouillé, et 89 % des gestes nets du mouillé sont trouvés, au lieu de 65 %. Un état court se juge encore mieux sur lui-même qu'avec les repères de l'autre : sur des morceaux d'un tour de la séance mouillée, 77 % des annonces sont justes, contre 44 % avec les repères du sec. En moins d'un tour, tous les virages n'ont pas été pris : rien n'est mesuré, ni équilibre, ni freinage à la limite.
+
+**Course mouillée d'un bout à l'autre** (28/12/2026) : elle se juge sur elle-même, même courte, et ne prête ses repères à aucune autre. Part d'annonces justes sur des courses d'un tour tirées des mêmes séances en GR86, face à la séance entière :
+
+| Repères venus de | Course sèche | Course mouillée |
+|---|---|---|
+| elle-même | 87 % | 76 % |
+| une séance sèche | 94 % | 50 % |
+| une séance mouillée | 76 % | 51 % |
+
 Limites :
 
 - La glisse des quatre roues n'est pas jugée en simulation (trop peu de cas nets). Sur les voitures à fort appui, une partie de celles annoncées sont légères : l'arrière n'y est pas à sa limite.
 - Sur une monoplace légère, un tiers des survirages annoncés sont légers : l'arrière est à 60 à 75 % de sa limite, plus que d'habitude mais sans décrocher. Relever le seuil n'y change presque rien (essayé à 65 et 70 %).
-- La GR86 n'a pas de gestes confirmés à l'œil. Pneus froids, usure et pluie ne sont pas séparés du reste.
+- La GR86 n'a pas de gestes confirmés à l'œil. Pneus froids et usure ne sont pas séparés du reste.
+- L'état de la piste (`TrackWetness`) se lit dans le replay, avec l'air et le vent, qui y prolongent ceux de ma télémétrie. Aucun replay d'une course mouillée n'a encore été lu.
 - Une voiture simulée n'est pas iRacing : sur une voiture à appui, aucun geste n'a encore été confirmé à l'œil.
 - L'empattement est supposé de 2,6 m : une erreur de 10 % change d'autant la démultiplication affichée, sans changer les gestes.
 
@@ -130,26 +149,28 @@ Théorie : [course-et-strategie.md](connaissances/course-et-strategie.md).
 
 L'événement *Incident* de l'appli n'est pas le *point d'incident* d'iRacing : il exclut la sortie de piste seule et ajoute les dégâts.
 
+**Pluie ou piste qui sèche en pleine course** : la base dit de ne rien comparer entre sec et mouillé ([météo](connaissances/meteo-et-piste.md#7-comparer-deux-séances)). L'appli l'applique à l'intérieur d'une course (`iretro/track_state.py`, 28/12/2026) : virage raté, attaque, défense et réaction ne se jugent que face à mes passages sur une piste dans le même état, lu dans le rythme du peloton (4 % d'écart) ; un ralentissement ou des dégâts, que face à la vitesse habituelle de la voiture ramenée à la piste du moment ; la carte des virages, le duel avec un pilote plus rapide et mes gestes habituels ne prennent que les tours de l'état où j'ai le plus roulé. Ma place au rythme (`iretro/pace.py`) compare alors chaque pilote à moi tour par tour, sur les tours faits tous les deux : parti avant la pluie, il n'a que des tours au sec. Mes techniques se jugent à part dans chaque état ([ci-dessus](#changer-de-voiture)). Les 15 courses analysées ont toutes été courues au sec : la règle est éprouvée sur elles, mouillées par le calcul, pas sur une vraie averse.
+
 ## Chiffres affichés
 
 Théorie : [analyse-de-donnees.md](connaissances/analyse-de-donnees.md).
 
 - **Tour propre et tour à l'air libre** sont séparés dans l'appli, et c'est juste.
-- **Sans verdict d'iRacing**, l'appli juge avec le meilleur tour d'iRacing, puis avec la surface relevée dans le replay, qui ne voit pas un contact sans sortie ; `clean_source` dit laquelle a servi ([format-course.md](format-course.md)).
-- **Passage propre n'est pas tour propre** : dans l'analyse par virage (`perf/analyse.py`), un passage est propre s'il est hors premier tour, sans sortie relevée, ni stand, ni perte de contrôle restée sur la piste (vitesse mini sous la moitié de l'habituelle).
+- **Sans verdict d'iRacing**, l'appli juge avec le meilleur tour d'iRacing, puis, pour mes tours, avec les points que compte ma télémétrie, sinon avec la surface relevée dans le replay, qui ne voit pas un contact sans sortie ; `clean_source` dit laquelle a servi ([format-course.md](format-course.md)).
+- **Passage propre n'est pas tour propre** : dans l'analyse par virage (`perf/analyse.py`), un passage est propre s'il est hors premier tour, sans sortie relevée, ni stand, ni perte de contrôle restée sur la piste (vitesse mini sous la moitié de l'habituelle). Les miens, sans incident compté par ma télémétrie non plus.
 - **Tour théorique** : un seul calcul, la somme des meilleurs **secteurs**, faite à l'extraction (`course.json`) et reprise par `analyse.json` et `semaine.json` ; la page Une course additionne encore elle-même les mêmes secteurs. La somme des meilleurs **virages**, bien plus optimiste, a été retirée le 22/12.
 - **Régularité** : écart-type des tours propres (`regularite_*_s`) dans les fichiers, points et zone à l'écran. Montrer les points est le bon choix : on voit la tendance et le tour raté.
 - **Mon tour moyen face au vainqueur** : moyennes sur des tours propres, mais pas à l'air libre. Écart réel sur la course, pas mesure pure du niveau.
 - **Mes virages face aux pilotes de mon niveau** : l'écart *à rythme égal* (`ecart_a_rythme_egal_s`, toute la classe ramenée à mon rythme par un rapport médian), le même calcul dans Une course et La semaine.
 - **Couleur d'un virage** : dès 0,15 s sur une course, 0,1 s sur la semaine (médiane de plusieurs courses). Mesuré sur 10 courses d'Oulton Park : le hasard seul colore environ 22 % des virages d'une course, presque aucun sur la semaine. Pas de « pire virage » sur une seule course.
 - **Points forts et faibles** (fichiers d'analyse) : 0,1 s et 2 % du virage. Solide seulement si cela se répète sur plusieurs courses.
-- **Progression** (`perf/progression.py`) : conclut « progrès » ou « recul » dès 0,05 s, bien sous le bruit d'une course à l'autre. À revoir avant de l'afficher.
+- **Progression** (`perf/progression.py`) : conclut « progrès » ou « recul » dès 0,05 s, bien sous le bruit d'une course à l'autre, et compte une course mouillée comme les autres. À revoir avant de l'afficher.
 
 ## Règles iRacing
 
 Théorie : [regles-des-simulateurs.md](connaissances/regles-des-simulateurs.md).
 
-- Le **verdict d'iRacing** fait foi pour le tour propre quand il est disponible : c'est la seule source qui connaît les limites de piste réelles.
+- Le **verdict d'iRacing** fait foi pour le tour propre : c'est la seule source qui connaît les limites de piste réelles. Sans ses résultats, le compteur d'incidents de ma télémétrie le donne pour mes tours, et dit ce qu'est chacune de mes fautes (1 point : sortie de piste ; 2 ou plus d'un coup : incident) ; la surface sous la voiture, même à 60 Hz, ne montre que 10 de mes 30 sorties de piste comptées (7 courses, 28/12).
 - **« Contact avec… »** : la détection accepte une voiture à 0,15 s ou moins au moment où je perds le contrôle, sans autre preuve. Vu le décalage du réseau, c'est « probable », pas certain.
 - « Incident » n'accuse personne. Éviter tout mot qui désigne un coupable, sauf si la chronologie le montre.
 - Un lever long en ligne droite juste après une sortie de piste peut être un avertissement à purger : piège pour la détection des dégâts et des levers.
@@ -158,7 +179,7 @@ Théorie : [regles-des-simulateurs.md](connaissances/regles-des-simulateurs.md).
 
 ## Conditions, matériel, réglages
 
-- **Météo** : affichée comme contexte, sans conclusion. Le vent est celui **annoncé** pour la session, pas une mesure ; il n'a d'intérêt que rapporté à l'orientation du circuit. Écrire « piste plus chaude de 12 °C » (un fait), pas « à cause de la chaleur » (une cause).
+- **Météo** : affichée comme contexte, sans conclusion. Vent et pluie sont mesurés pendant la course, à la ligne de départ. Ce que la session annonce date de son chargement : 0 % de pluie pour deux séances de Quentin sous l'eau, un vent à 5 km/h et 29° près sur ses 15 courses. Le vent n'a d'intérêt que rapporté à l'orientation du circuit. Écrire « piste plus chaude de 12 °C » (un fait), pas « à cause de la chaleur » (une cause).
 - **Pneus** : ne pas écrire « pneus usés » ou « pneus froids » à partir du chrono seul. Les températures ne sont pas extraites ; si on les ajoute depuis le `.ibt`, vérifier d'abord qu'iRacing les rafraîchit en piste et pas seulement aux stands.
 - **Réglages** : aucun n'est lu ni conseillé. Un texte sur l'équilibre décrit la voiture à cet instant, jamais sa cause. Celui d'un autre pilote est inconnu.
 - **Matériel** : deux contrôles seraient utiles en coulisses, l'étalonnage des pédales sur la course entière et les chutes de fluidité autour d'une erreur. Couple volant et fréquence d'image sont à chercher dans le `.ibt` d'origine.

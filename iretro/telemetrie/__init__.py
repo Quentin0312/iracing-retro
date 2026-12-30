@@ -25,11 +25,15 @@ En ligne de commande : python -m iretro.telemetrie --help
 """
 from __future__ import annotations
 
+import bisect
 import statistics
 import time
+from collections.abc import Callable
 from pathlib import Path
 
+from .. import weather
 from ..formats import ANALYSE, COURSE, DECOUPAGE, DRIVING, video_sources, videos_covering
+from ..perf.analyse import se_compare
 from ..values import rounded
 from ..version import code_version
 from . import extraction, grip, pilotage, references, techniques
@@ -40,7 +44,7 @@ from .usual import usual
 FORMAT, VERSION, FICHIER = DRIVING.name, DRIVING.version, DRIVING.filename
 
 __all__ = ["FORMAT", "VERSION", "FICHIER", "AucuneTelemetrie", "analyser_dossier", "analyser_ibt", "charger",
-           "a_jour", "comparer"]
+           "a_jour", "comparer", "garder"]
 
 
 class AucuneTelemetrie(FileNotFoundError):
@@ -113,9 +117,24 @@ def _mediane(passes: list[dict], f) -> float | None:
     return rounded(statistics.median(xs), 1) if xs else None
 
 
-def _voiture(s: Signals, telem: dict, racine: Path | None) -> dict:
-    """Les repères de la voiture, donnés aussi à `s` : ceux de la course, complétés par mes autres courses avec elle."""
+def _etat_de_la_piste(s: Signals, periodes: list[dict] | None) -> Callable[[float], int]:
+    """L'état de la piste à un instant : 0 dans les périodes comparées, et un numéro par tranche entre elles. Tant qu'elle ne
+    change pas (None), 0 toute la course. Il change entre deux gestes, jamais au milieu d'un seul."""
+    bords = [s.quiet_from(x) for p in periodes or [] for x in (p["debut_s"], p["fin_s"])]
+
+    def etat(t: float) -> int:
+        rang = bisect.bisect_right(bords, t)
+        return 0 if periodes is None or rang % 2 else rang + 1
+
+    return etat
+
+
+def _voiture(s: Signals, telem: dict, racine: Path | None, seule: str | None) -> dict:
+    """Les repères de la voiture, donnés aussi à `s` : ceux de la course, complétés par mes autres courses avec elle. `seule` :
+    la piste a changé, ou elle était mouillée (references.ALONE) ; la course ne s'appuie alors que sur elle-même."""
     voiture = {"vehicle": telem.get("vehicle") or {}, "source": "race" if s.car else None, "races": [], "bent_deg": rounded(s.bent_deg, 2)}
+    if seule:
+        return {**voiture, "source": seule, "measured": s.car}
     # sans les voies de l'équilibre (bent_deg absent), des repères ne serviraient à rien
     if racine and s.bent_deg is not None:
         reperes, voiture["source"], voiture["races"] = references.complete(racine, voiture["vehicle"], telem.get("race"), s.car)
@@ -125,8 +144,10 @@ def _voiture(s: Signals, telem: dict, racine: Path | None) -> dict:
 
 
 def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: dict,
-             manifeste: dict | None = None, racine: Path | None = None) -> dict:
-    """Le document pilotage.json à partir de la télémétrie, des tours et des virages."""
+             manifeste: dict | None = None, racine: Path | None = None, periodes: list[dict] | None = None) -> dict:
+    """Le document pilotage.json à partir de la télémétrie, des tours et des virages. `periodes` : quand la piste change en
+    pleine course, celles que compare l'analyse de performance (`periodes_comparees`) ; mes habitudes et mon adhérence n'en sortent
+    pas, et mes techniques s'y jugent à part du reste."""
     ch = telem["channels"]
     longueur = (telem.get("track") or {}).get("length_m") \
         or ((manifeste or {}).get("circuit") or {}).get("longueur_m")
@@ -137,13 +158,19 @@ def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: 
         sources = video_sources(manifeste)
         for p in ps:
             p["videos"] = _videos(p["start_s"], p["end_s"], sources) if p.get("time_s") else []
-    adherence = grip.budget(ch, longueur, [t for t in tours if t.get("debut_s") is not None and t.get("fin_s") is not None], ps)
+    compares = [p for p in ps if se_compare(periodes, p["start_s"], p["end_s"])]
+    adherence = grip.budget(ch, longueur, [t for t in tours if t.get("debut_s") is not None and t.get("fin_s") is not None], compares)
     s = Signals(ch, (telem.get("vehicle") or {}).get("front_weight"))
-    voiture = _voiture(s, telem, racine)
+    etat = _etat_de_la_piste(s, periodes)
+    etats = [etat(t) for t in s.t]
+    # mesurés sur le sec et le mouillé mêlés, les repères de la voiture ne vaudraient ni pour l'un, ni pour l'autre
+    selon = {0: s} if periodes is None else {k: s.measured_during([e == k for e in etats]) for k in {0, *etats}}
+    voiture = _voiture(selon[0], telem, racine, references.PART_OF_RACE if periodes is not None
+                       else references.WET_RACE if weather.is_wet(manifeste or {}) else None)
     par_tour = {t["n"]: t for t in tours}
     resume = []
     for vir in virages:
-        propres = [p for p in ps if p["corner"] == vir["id"] and p.get("clean") and p.get("time_s")]
+        propres = [p for p in compares if p["corner"] == vir["id"] and p.get("clean") and p.get("time_s")]
         e = {"corner": vir["id"], "name": vir.get("nom") or vir["id"], "clean_passes": len(propres),
              "best": None, "worst": None, "median_brake_start_m": None, "median_min_speed_kmh": None,
              "median_full_throttle_m": None, "comparison": None}
@@ -160,8 +187,9 @@ def calculer(telem: dict, tours: list[dict], virages: list[dict], info_virages: 
             apex = a.get("min_speed_m") or (vir.get("apex_pct") or 0) * longueur or None
             e.update(best=a["id"], worst=b["id"], comparison=comparer_passages(a, b, ta, tb, apex))
         resume.append(e)
-    gestes = techniques.detect(s, longueur, tours, virages)
-    habitudes = usual(gestes, ps, virages, ch, longueur)
+    gestes = sorted((m for k, s in selon.items() for m in techniques.detect(s, longueur, tours, virages) if etat(m["start_s"]) == k),
+                    key=techniques.IN_ORDER)
+    habitudes = usual(gestes, compares, virages, ch, longueur)
     for e in resume:
         e["usual"] = habitudes[e["corner"]]
     return {
@@ -209,6 +237,17 @@ def _extraire(manifeste: dict, dossier: Path, dossier_ibt: Path | None, garde: d
     return telem
 
 
+def garder(dossier: Path, manifeste: dict | None = None, dossier_ibt: Path | None = None, reextraire: bool = False,
+           ecrire: bool = True) -> dict:
+    """telemetrie.json.gz de la course, tiré de ses .ibt s'il manque ou date d'une version plus ancienne. Demandé d'abord par
+    l'extraction, dont il juge les tours. AucuneTelemetrie si aucun .ibt ne correspond. `manifeste` : course.json."""
+    dossier = Path(dossier)
+    telem = None if reextraire else extraction.charger(dossier)
+    if telem is None or not extraction.complete(telem):
+        telem = _extraire(manifeste or COURSE.load(dossier), dossier, dossier_ibt, garde=telem, ecrire=ecrire)
+    return telem
+
+
 def analyser_dossier(dossier: Path, dossier_ibt: Path | None = None, racine: Path | None = None,
                      reextraire: bool = False, ecrire: bool = True) -> dict:
     """Rattache la télémétrie à la course, la découpe par virage et écrit
@@ -216,14 +255,12 @@ def analyser_dossier(dossier: Path, dossier_ibt: Path | None = None, racine: Pat
     dossier = Path(dossier)
     racine = Path(racine) if racine else _racine_de(dossier)
     manifeste = COURSE.load(dossier)
-    telem = None if reextraire else extraction.charger(dossier)
-    if telem is None or not extraction.complete(telem):
-        telem = _extraire(manifeste, dossier, dossier_ibt, garde=telem, ecrire=ecrire)
+    telem = garder(dossier, manifeste, dossier_ibt, reextraire, ecrire)
     tours = extraction.mes_tours(manifeste) or pilotage.tours_depuis_telemetrie(telem["channels"])
     longueur = (telem.get("track") or {}).get("length_m") or (manifeste.get("circuit") or {}).get("longueur_m")
     virages, info = virages_de(dossier, racine, (manifeste.get("circuit") or {}).get("id"), telem["channels"],
                                longueur, tours)
-    doc = calculer(telem, tours, virages, info, manifeste, racine)
+    doc = calculer(telem, tours, virages, info, manifeste, racine, (ANALYSE.read(dossier) or {}).get("periodes_comparees"))
     if ecrire:
         DRIVING.write(dossier, doc)   # la télémétrie précise ma réaction aux incidents : étape des événements du lot
     return doc
@@ -259,7 +296,7 @@ def a_jour(dossier: Path, racine: Path | None = None) -> bool:
         return False
     doc = DRIVING.read(dossier)
     voiture = doc.get("car") or {}
-    if voiture.get("bent_deg") is None:
+    if voiture.get("bent_deg") is None or voiture["source"] in references.ALONE:
         return True
     mesures = voiture["measured"] if voiture["source"] == "race" else None
     return references.settled(racine or _racine_de(dossier), voiture["vehicle"], doc.get("race"), mesures, voiture["races"])

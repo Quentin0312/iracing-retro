@@ -77,21 +77,21 @@ class Proximity:
     def near(self, k: int, gap_s: float, ref_lap_s: float) -> bool:
         """Une autre voiture en piste à moins de gap_s de moi à l'échantillon k."""
         tr, me = self.trace, self.trace.player
-        dm, tk = tr.dist[me][k], tr.t[k]
+        dm, tk = tr.path(me)[k], tr.t[k]
         if dm is None:
             return False
         for c in tr.cars:
-            dc = tr.dist[c][k]
-            if c == me or dc is None or not tr.on_track(c, k):
+            dc = tr.path(c)[k]
+            if c == me or not tr.on_track(c, k, filled=True):
                 continue
             ahead = (dc - dm) % 1.0          # elle est devant moi de « ahead » tour en piste…
             behind = 1.0 - ahead             # … ou derrière de « behind »
             if min(ahead, behind) * ref_lap_s > 2 * gap_s:
                 continue                     # loin même au rythme moyen : pas la peine de chronométrer
             if ahead <= behind:              # elle mène : temps depuis qu'elle est passée là où je suis
-                gap = chrono_gap(tk, dc, dc - ahead, ref_lap_s, tr.reach(c).time_at)
+                gap = chrono_gap(tk, dc, dc - ahead, ref_lap_s, tr.reach(c, filled=True).time_at)
             else:                            # je mène : temps depuis que je suis passé là où elle est
-                gap = chrono_gap(tk, dm, dm - behind, ref_lap_s, tr.reach(me).time_at)
+                gap = chrono_gap(tk, dm, dm - behind, ref_lap_s, tr.reach(me, filled=True).time_at)
             if gap < gap_s:
                 return True
         return False

@@ -110,6 +110,7 @@ def test_rattachement(synth, tmp_path):
     assert extraction.trouver(sans_sub, dossier_ibt) == [r["ibt"]]           # circuit + date
     assert extraction.trouver({**sans_sub, "date": "2026-12-25T21:00:00"}, dossier_ibt) == []
     assert extraction.trouver({**sans_sub, "circuit": {"id": 1}}, dossier_ibt) == []
+    assert extraction.trouver({**m, "pilote": {"car_idx": 99}}, dossier_ibt) == []   # ma course vue par un autre pilote
     assert extraction.trouver(m, tmp_path / "absent") == []
 
 
@@ -161,6 +162,30 @@ def test_memes_virages_et_memes_temps_que_l_analyse(synth):
     assert set(par_id["V3-T3"]["videos"][0]) == {"source", "id", "file", "video_start_s", "video_end_s"}
 
 
+def test_un_passage_ou_iracing_me_compte_un_incident_n_est_pas_propre(synth, tmp_path):
+    """Au-delà des lignes, l'asphalte passe pour la piste : seul le compteur d'iRacing le sait. Même règle dans l'analyse et dans mon
+    pilotage ; les autres pilotes, au même instant, gardent leurs passages."""
+    _, r, analyse, doc = synth
+    d = tmp_path / "courses" / "c"
+    shutil.copytree(r["dossier"], d)
+    entry = {p["id"]: p["debut_s"] for p in analyse["passages"]}
+    counted = [entry["V3-T3"] + 0.4, entry["V5-T5"] + 1.5]   # juste après l'entrée du V3 : sorti dans le V2, ou dans le V3
+    telem = TELEMETRY.load(d)
+    telem["channels"]["incident_count"] = [sum(at <= t for at in counted) for t in telem["channels"]["t"]]
+    TELEMETRY.write(d, telem)
+    os.utime(d / TELEMETRY.filename, (2e9, 2e9))
+    assert not perf.a_jour(d)
+    after, driving = perf.analyser_dossier(d), telemetrie.analyser_dossier(d, ecrire=False)
+
+    def clean(passes, key):
+        return {p["id"] for p in passes if p[key]}
+    dirty = {"V2-T3", "V3-T3", "V5-T5"}
+    assert clean(analyse["passages"], "propre") - clean(after["passages"], "propre") == dirty
+    assert clean(doc["passes"], "clean") - clean(driving["passes"], "clean") == dirty
+    assert not dirty & {c[k] for c in driving["corners"] for k in ("best", "worst")}
+    assert [v for v in after["voitures"] if not v["moi"]] == [v for v in analyse["voitures"] if not v["moi"]]
+
+
 def test_indicateurs(synth):
     _, _, _, doc = synth
     L = doc["track_length_m"]
@@ -191,6 +216,28 @@ def test_freinage_trop_tot_retrouve(synth):
     for v in doc["corners"]:
         if v["corner"] != "V3" and v["comparison"] and v["comparison"]["deltas"]["brake_start_m"] is not None:
             assert abs(v["comparison"]["deltas"]["brake_start_m"]) < 5, v["corner"]
+
+
+def test_la_piste_change_mes_gestes_viennent_des_tours_que_l_analyse_compare(synth, tmp_path):
+    """La pluie arrive au tour 6 (`periodes_comparees` d'analyse.json) : ni mon habitude, ni mon pire passage, ni mon adhérence
+    n'y sont pris."""
+    _, r, analyse, whole = synth
+    d = tmp_path / "courses" / "c"
+    shutil.copytree(r["dossier"], d)
+    end = next(p["fin_s"] for p in analyse["passages"] if p["id"] == "V7-T5")
+    (d / "analyse.json").write_text(json.dumps({**analyse, "periodes_comparees": [{"debut_s": 0.0, "fin_s": end}]}), encoding="utf-8")
+    doc = telemetrie.analyser_dossier(d, ecrire=False)
+    kept = {p["id"] for p in doc["passes"] if p.get("clean") and p["lap"] <= 5}
+    assert {p["id"] for p in doc["passes"] if "grip" in p} == {p["id"] for p in whole["passes"] if "grip" in p} & kept
+    for a, b in zip(doc["passes"], whole["passes"]):
+        assert {**a, "grip": None} == {**b, "grip": None}
+    # aucun geste perdu, doublé ni coupé en deux au changement ; seul le plus fort de mes freinages se mesure à part
+    mine, all_of_it = ([{**m, "measures": {**m["measures"], "at_limit": None}} for m in x["techniques"]] for x in (doc, whole))
+    assert mine == all_of_it
+    for c, w in zip(doc["corners"], whole["corners"]):
+        assert c["clean_passes"] == sum(p.startswith(c["corner"] + "-") for p in kept) < w["clean_passes"]
+        assert {c["best"], c["worst"]} <= kept
+        assert c["usual"] is None or c["usual"]["passes"] == c["clean_passes"]
 
 
 def test_comparer_deux_passages(synth):

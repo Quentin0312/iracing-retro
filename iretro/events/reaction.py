@@ -64,7 +64,8 @@ def _span_s(trace: Trace, car: int, d0: float, d1: float) -> float | None:
 def other_laps(trace: Trace, car: int, d0: float, d1: float, excluded: list[tuple[float, float]],
                end_s: float) -> list[tuple[float, float]]:
     """Le même bout de piste [d0, d1] dans mes autres tours : hors premier tour, stand, mes propres
-    incidents (`excluded`, en temps) et après l'arrivée. Distances décalées d'un nombre entier de tours."""
+    incidents (`excluded`, en temps) et après l'arrivée. Distances décalées d'un nombre entier de tours. Quand la
+    piste change, ceux où elle était dans le même état, s'il y en a au moins deux."""
     last = max((x for x in trace.dist[car] if x is not None), default=0.0)
     out = []
     for shift in range(-int(d1) - 1, int(last) + 2):
@@ -80,7 +81,11 @@ def other_laps(trace: Trace, car: int, d0: float, d1: float, excluded: list[tupl
         if any(trace.pit[car][k] for k in range(k0, k1 + 1)):
             continue
         out.append((a, b))
-    return out
+    here = trace.time_at_dist(car, d0)
+    if here is None:
+        return out
+    alike = [(a, b) for a, b in out if trace.track.alike(here, trace.time_at_dist(car, a))]
+    return alike if len(alike) >= 2 else out
 
 
 def replay_reaction(trace: Trace, car: int, onset_s: float, until_s: float, excluded: list[tuple[float, float]],
@@ -93,8 +98,12 @@ def replay_reaction(trace: Trace, car: int, onset_s: float, until_s: float, excl
     here = _span_s(trace, car, d0, d1)
     mine = _ratio_min(trace, car, d0, d1)
     laps = other_laps(trace, car, d0, d1, excluded, end_s)
-    spans = [x for x in (_span_s(trace, car, a, b) for a, b in laps) if x is not None]
-    usual = [x for x in (_ratio_min(trace, car, a, b) for a, b in laps) if x is not None]
+
+    def scale(a: float) -> float:   # la piste a pu changer depuis ce tour-là : son temps, ramené à cet instant
+        return trace.track.scale(trace.t[k0], trace.time_at_dist(car, a))
+
+    spans = [x * scale(a) for a, b in laps if (x := _span_s(trace, car, a, b)) is not None]
+    usual = [x for a, b in laps if (x := _ratio_min(trace, car, a, b)) is not None]
     out = {"my_min_speed_pct": None if mine is None else round(mine * 100),
            "usual_min_speed_pct": round(statistics.median(usual) * 100) if usual else None,
            "compared_laps": len(spans)}
@@ -130,7 +139,7 @@ def _outside(x: float, usual: list[float]) -> float:
 
 
 def telemetry_reaction(channels: dict | None, onset_s: float, until_s: float,
-                       usual_spans: list[tuple[float, float]], steer_deg: float, brake: float,
+                       usual_spans: list[tuple[float, float]], steer_deg: float, brake: float, min_laps: int,
                        min_bins: int = 3) -> dict:
     """Coup de volant ou freinage hors de mon habitude, par la télémétrie de ma voiture.
 
@@ -141,8 +150,11 @@ def telemetry_reaction(channels: dict | None, onset_s: float, until_s: float,
     dépasse `steer_deg` degrés ou `brake` (0 à 1) sur au moins `min_bins` positions (~30 m). Seuils
     vérifiés sur les deux premières courses avec .ibt (Oulton Park, 20/12/2026) : 2 à 3 % des passages
     normaux les dépassent, le seul vrai freinage d'évitement aussi. Aucun coup de volant d'évitement
-    dans ces courses : le seuil du volant reste à confirmer."""
-    if not channels or not channels.get("t") or not channels.get("lap_pct") or len(usual_spans) < 2:
+    dans ces courses : le seuil du volant reste à confirmer.
+
+    Rien à moins de `min_laps` autres tours : mon habitude y paraît trop étroite. Sur les 15 courses avec .ibt, 4 % des
+    passages normaux dépassent ces seuils face à 5 tours, 9 % face à 3, 19 % face à 2 (28/12/2026)."""
+    if not channels or not channels.get("t") or not channels.get("lap_pct") or len(usual_spans) < min_laps:
         return {}
     if not channels.get("steering_deg") and not channels.get("brake"):
         return {}
@@ -183,8 +195,9 @@ def measure(trace: Trace, car: int, onset_s: float, until_s: float, excluded: li
     if channels and d0 is not None and d1 is not None and d1 > d0:
         spans = [(trace.time_at_dist(car, a), trace.time_at_dist(car, b))
                  for a, b in other_laps(trace, car, d0, d1, excluded, end_s)]
-        tel = telemetry_reaction(channels, onset_s, until_s, [(a, b) for a, b in spans if a is not None and b is not None],
-                                 s.reaction_steer_deg, s.reaction_brake)
+        # un geste ne se ramène pas d'une piste à l'autre, comme un temps : seuls comptent les tours sur la même
+        spans = [(a, b) for a, b in spans if a is not None and b is not None and trace.track.alike(onset_s, a)]
+        tel = telemetry_reaction(channels, onset_s, until_s, spans, s.reaction_steer_deg, s.reaction_brake, s.reaction_telemetry_laps)
         if tel:
             measured = True
             sources.append("telemetry")
