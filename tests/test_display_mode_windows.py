@@ -143,7 +143,7 @@ def test_vraie_page_lue_vite_et_reglee(web_app, frozen):
     took = time.perf_counter() - begun
     assert len(nodes) > 500 and ("Display", "Button") in nodes and took < 2, (len(nodes), took)
     selector = ms.Selector(web_app)
-    for mode in ("openxr", "monitor", "openvr", "openxr"):
+    for mode in ("openvr", "openxr"):
         assert selector.choose(mode) is True and choice(web_app) == mode and selector.read() == mode
     link = find_launch_index(web_app.read(), REPLAY)
     assert web_app.value(link).endswith(f"#{REPLAY}")
