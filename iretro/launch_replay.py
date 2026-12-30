@@ -290,8 +290,7 @@ def open_replay(replay=None, say=print, ecran=None):
         vu.update(app=app, mode=display_mode.force_monitor(app, say=say))
     if not press_launch(name, say=say, ecran=ecran, before_launch=a_l_ecran):
         if session_locked():
-            raise display_mode.NotOnMonitor("La session Windows est verrouillée : l'application iRacing ne montre rien, "
-                                            "rien n'est filmé.")
+            raise display_mode.NotOnMonitor(display_mode.LOCKED)
         return None
     say("Launch activé, chargement du simulateur…")
     if not display_mode.check_launch(vu["mode"], deja, vu["app"], say=say, tick=lambda: ranger(ecran)):

@@ -59,6 +59,7 @@ RUNONCE_NAME = "iRetroRemettreModeAffichage"
 MODULE = "iracing.display_mode"
 LOCK = "iretro-mode-affichage.lock"
 TREE_FILE = "arbre-mode-affichage.json"        # dans iRacingRetro/diagnostics
+LOCKED = "La session Windows est verrouillée : l'application iRacing ne montre rien, rien n'est filmé."
 
 
 class NotOnMonitor(RuntimeError):
@@ -111,8 +112,8 @@ def _in_other_hands(note: dict) -> bool:
 
 # ---------- l'application ----------
 def force_monitor(app, say=print) -> str | None:
-    """Le jeu lancé ensuite par l'application s'ouvrira à l'écran. Renvoie MONITOR si elle l'affiche, None si
-    son sélecteur n'est pas reconnu (`check_launch` tranchera). NotOnMonitor si le choix n'a pas pu être changé."""
+    """Le jeu lancé ensuite par l'application s'ouvrira à l'écran. Renvoie MONITOR si elle l'affiche, None si son sélecteur
+    n'est pas reconnu (`check_launch` tranchera). NotOnMonitor si le choix ne peut pas être changé."""
     with file_lock(LOCK, wait_s=LOCK_S) as mine:           # un gardien est peut-être en train de remettre le choix
         if not mine:
             raise NotOnMonitor("Un autre programme règle déjà où le jeu s'ouvre : rien n'est filmé.")
@@ -121,8 +122,10 @@ def force_monitor(app, say=print) -> str | None:
             _write_note(note["mode"])                      # à nous de le rendre : son gardien attend notre fin
         selector = Selector(app, fenetres_ui.montrer)
         seen = selector.read()
+        if seen is None and session_locked():
+            raise NotOnMonitor(LOCKED)
         if seen is None:
-            where = save_tree(app, TREE_FILE, selector.tried)
+            where = save_tree(app, TREE_FILE, selector.menu)
             say(f"Choix écran ou casque VR non reconnu dans l'application iRacing (ce qu'elle montre : {where}) : "
                 "vérifié au lancement du jeu.")
             return None
@@ -137,10 +140,9 @@ def force_monitor(app, say=print) -> str | None:
         if selector.choose(MONITOR):
             say(f"iRacing réglé sur {seen} : le jeu s'ouvrira à l'écran, ce choix est remis juste après.")
             return MONITOR
-        save_tree(app, TREE_FILE, selector.tried)
-    raise NotOnMonitor(f"iRacing est réglé sur {seen} et n'a pas pu être mis sur l'écran"
-                       f"{' (session Windows verrouillée)' if session_locked() else ''} : rien n'est filmé, "
-                       "le jeu s'ouvrirait dans le casque VR.")
+        save_tree(app, TREE_FILE, selector.menu)
+    raise NotOnMonitor(f"iRacing est réglé sur {seen} et n'a pas pu être mis sur l'écran : rien n'est filmé, le jeu "
+                       "s'ouvrirait dans le casque VR.")
 
 
 def restore(app, say=print, reveal: Callable[[], None] | None = None) -> bool:
@@ -281,7 +283,7 @@ def _report() -> None:
         selector = Selector(app, fenetres_ui.montrer)
         mode = selector.read()                             # ouvre au besoin le menu du haut, puis le referme
         print(f"Application iRacing : {mode or 'choix non reconnu (ouvrir son menu à la main, puis relancer)'}. "
-              f"Ce qu'elle montre : {save_tree(app, TREE_FILE, selector.tried)}")
+              f"Ce qu'elle montre : {save_tree(app, TREE_FILE, selector.menu)}")
     for name, pid in processes():
         if name in (SIM_EXE.lower(), LAUNCHER_EXE):
             command = command_line(pid)

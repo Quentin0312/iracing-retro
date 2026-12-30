@@ -44,8 +44,8 @@ def python_as(tmp_path):
 
 
 def choice(app):
-    """Ce que dit le bouton de la fausse application, son menu fermé."""
-    return ms.only(ms.shown(app.read()))
+    """Le choix que redit une ligne de la fausse application, son menu fermé."""
+    return next((name[6:].lower() for name, _type in app.read() or [] if name.startswith("choix ")), None)
 
 
 @pytest.fixture
@@ -75,15 +75,16 @@ def test_essai_du_pc_aller_retour_puis_programme_tue(app, tmp_path):
 def test_lire_ecrire_et_cliquer_dans_une_vraie_fenetre(app):
     nodes = app.read()
     types = {name: ctype for name, ctype in nodes}
-    assert types["OpenXR"] == "Button" and types["course 3"] == "Text" and len(nodes) > app_ui.MIN_NODES
+    assert types["Display"] == "Button" and types["course 3"] == "Text" and len(nodes) > app_ui.MIN_NODES
     edit = next(i for i, (_n, t) in enumerate(nodes) if t == "Edit")
-    assert app.enabled(edit) and app.set_value(edit, "oulton") and not app.invoke(edit)
-    assert app.invoke(next(i for i, (n, _t) in enumerate(app.read()) if n == "OpenXR"))
+    assert app.look(edit) == "Edit" and app.enabled(edit) and app.set_value(edit, "oulton") and not app.invoke(edit)
+    assert app.invoke(next(i for i, (n, _t) in enumerate(app.read()) if n == "Display"))
     end = time.monotonic() + 5
     while set(ms.shown(app.read())) != {"openxr", "monitor", "openvr"} and time.monotonic() < end:
         time.sleep(0.1)
     details = {d["name"]: d for d in app.describe()}
-    assert "Invoke" in details["Monitor"]["patterns"] and details["Monitor"]["rect"][2] > details["Monitor"]["rect"][0]
+    assert details["OpenXR"]["picked"] and not details["Monitor"]["picked"] and "Invoke" in details["Display"]["patterns"]
+    assert details["Monitor"]["rect"][2] > details["Monitor"]["rect"][0]
 
 
 def test_vrai_jeu_ouvert_dans_le_casque_referme_avec_son_lanceur(python_as, tmp_path):

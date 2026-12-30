@@ -5,7 +5,7 @@ on en retrouve un par son nom, puis on l'active, sans souris ni clavier et sans 
 plan. Technique reprise de stevencase243/iracing-benchmark (code réécrit ici).
 
 - `launch_replay` y ouvre un replay ; `mode_selector` y règle où le jeu s'ouvre (écran ou casque VR).
-- `App` : `read()` puis `invoke`, `activate`, `open`, `set_value` sur l'index d'un élément lu.
+- `App` : `read()` puis `invoke`, `activate`, `set_value` sur l'index d'un élément lu.
 - `save_tree` : tout ce que l'application montre, dans un fichier, pour comprendre une page jamais vue.
 """
 from __future__ import annotations
@@ -15,7 +15,7 @@ import os
 import re
 import subprocess
 import unicodedata
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from pathlib import Path
 
 from ..fermeture import UI_EXE
@@ -35,7 +35,6 @@ PATTERNS = {"Invoke": 10000, "Value": 10002, "ExpandCollapse": 10005, "Selection
 ACTIONS = (("Invoke", "Invoke"), ("ExpandCollapse", "Expand"), ("SelectionItem", "Select"), ("Toggle", "Toggle"),
            ("LegacyIAccessible", "DoDefaultAction"))
 SCOPE_CHILDREN, SCOPE_DESCENDANTS = 2, 4
-OPENED, NOT_A_POPUP = 1, 3               # ExpandCollapseState
 TICKED, PICKED_OR_TICKED = 1, 0x2 | 0x10  # ToggleState ; état d'un élément des anciennes applications
 
 
@@ -131,14 +130,13 @@ class App:
     def describe(self) -> list[dict]:
         """Tout ce que Windows sait de chaque élément affiché : nom, type, identifiants, place, état, façons de l'activer."""
         nodes, found = self.read() or [], []
-        popups = self.popups()
         for i, (name, ctype) in enumerate(nodes):
             try:
                 e = self._els[i]
                 found.append({"name": name, "type": ctype, "id": e.CurrentAutomationId, "class": e.CurrentClassName,
                               "help": e.CurrentHelpText, "rect": self.where(i),
                               "hidden": bool(e.CurrentIsOffscreen), "enabled": bool(e.CurrentIsEnabled),
-                              "opened": popups.get(i), "picked": self.picked(i),
+                              "picked": self.picked(i),
                               "patterns": [p for p, pattern_id in PATTERNS.items() if e.GetCurrentPattern(pattern_id)]})
             except Exception:  # noqa: BLE001  (élément disparu entre-temps)
                 found.append({"name": name, "type": ctype})
@@ -148,18 +146,6 @@ class App:
         """Une propriété UI Automation ; sa valeur par défaut si l'élément ne l'a pas."""
         return element.GetCurrentPropertyValue(getattr(self._U, f"UIA_{name}PropertyId"))
 
-    def popups(self) -> dict[int, bool]:
-        """Les éléments de la dernière lecture qui ouvrent un menu ou une liste : {index: est-il ouvert ?}."""
-        found = {}
-        for i, e in enumerate(self._els):
-            try:
-                state = self._property(e, "ExpandCollapseExpandCollapseState")
-            except Exception:  # noqa: BLE001  (élément disparu entre-temps)
-                continue
-            if state != NOT_A_POPUP:
-                found[i] = state == OPENED
-        return found
-
     def picked(self, i: int) -> bool:
         """Entrée cochée ou choisie d'un menu ou d'une liste. Ne lève jamais."""
         e = self._els[i]
@@ -168,6 +154,13 @@ class App:
                         or self._property(e, "LegacyIAccessibleState") & PICKED_OR_TICKED)
         except Exception:  # noqa: BLE001  (élément disparu entre-temps)
             return False
+
+    def look(self, i: int) -> str:
+        """La classe d'un élément : dans une page, deux éléments dessinés pareil ont la même. Ne lève jamais."""
+        try:
+            return self._els[i].CurrentClassName or ""
+        except Exception:  # noqa: BLE001  (élément disparu entre-temps)
+            return ""
 
     def value(self, i: int) -> str:
         """La valeur d'un élément : l'adresse d'un lien, le texte d'un champ. Vide s'il n'en a pas. Ne lève jamais."""
@@ -213,41 +206,15 @@ class App:
 
     def activate(self, i: int) -> bool:
         """Comme `invoke`, pour un élément de menu ou de liste aussi : l'ouvre ou le choisit. Ne lève jamais."""
-        return self._activate(self._els[i])
-
-    def _activate(self, element) -> bool:
         for name, action in ACTIONS:
             try:
-                pat = self._pattern(element, name)
+                pat = self._pattern(self._els[i], name)
                 if pat:
                     getattr(pat, action)()
                     return True
             except Exception:  # noqa: BLE001  (élément disparu ou refusé : la façon suivante, puis la lecture suivante)
                 continue
         return False
-
-    def open(self, i: int) -> Callable[[], None] | None:
-        """Ouvre le menu de l'élément `i`, sans rien y choisir. Renvoie de quoi le refermer ; None s'il ne s'ouvre pas.
-        Un élément absent de `popups` est cliqué, pour l'ouvrir et pour le refermer. Ne lève jamais."""
-        element = self._els[i]
-        try:
-            menu = self._pattern(element, "ExpandCollapse")
-            if menu:
-                menu.Expand()
-            elif not self._activate(element):
-                return None
-        except Exception:  # noqa: BLE001  (élément disparu, ou qui refuse)
-            return None
-
-        def close() -> None:
-            try:
-                if menu is None:
-                    self._activate(element)
-                elif menu.CurrentExpandCollapseState == OPENED:
-                    menu.Collapse()
-            except Exception:  # noqa: BLE001  (parti avec la page)
-                pass
-        return close
 
     def set_value(self, i: int, text: str) -> bool:
         pat = self._pattern(self._els[i], "Value")
