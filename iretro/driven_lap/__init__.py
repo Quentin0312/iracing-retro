@@ -10,7 +10,9 @@ le repère du circuit : x vers l'est et y vers le nord, en mètres depuis le poi
 """
 from __future__ import annotations
 
+from .edges import measure_edges
 from .lap import STEP_M, driven_lap
 from .pedals import OFF_THROTTLE, THROTTLE, gears, phases
+from .race import NoTelemetry, analyse_folder, is_up_to_date
 
-__all__ = ["STEP_M", "driven_lap", "phases", "gears", "THROTTLE", "OFF_THROTTLE"]
+__all__ = ["STEP_M", "driven_lap", "measure_edges", "phases", "gears", "THROTTLE", "OFF_THROTTLE", "NoTelemetry", "analyse_folder", "is_up_to_date"]

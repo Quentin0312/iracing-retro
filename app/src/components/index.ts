@@ -20,6 +20,7 @@ export { CornerDuel, type CornerDuelProps } from './CornerDuel';
 export { CornerPlace, type CornerPlaceProps } from './CornerPlace';
 export { DataTable, type Column, type DataTableProps } from './DataTable';
 export { Dialog, type DialogProps } from './Dialog';
+export { DrivingMap, type DrivingMapProps } from './DrivingMap';
 export { EmptyState } from './EmptyState';
 export { Fact, Facts, type FactProps } from './Facts';
 export { FilterMenu, type FilterMenuProps, type FilterOption } from './FilterMenu';

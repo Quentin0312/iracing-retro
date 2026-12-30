@@ -4,20 +4,12 @@ from __future__ import annotations
 import numpy as np
 
 from ..telemetrie.pilotage import Tour
+from ..track_frame import plane
 from ..values import rounded
 from .pedals import gears, phases
 
 STEP_M = 2.0
-EARTH_M, FLATTENING = 6378137.0, 0.00669437999014
 CHANNELS = {"speed_kmh": 1, "throttle": 3, "brake": 3, "steering_deg": 1}      # voie : décimales
-
-
-def plane(lat, lon, origin: tuple[float, float]) -> tuple[np.ndarray, np.ndarray]:
-    """Latitude et longitude en mètres vers l'est et vers le nord, depuis `origin`."""
-    at = np.radians(origin[0])
-    w = np.sqrt(1 - FLATTENING * np.sin(at) ** 2)
-    east = np.radians(np.asarray(lon, float) - origin[1]) * EARTH_M / w * np.cos(at)
-    return east, (np.radians(np.asarray(lat, float)) - at) * EARTH_M * (1 - FLATTENING) / w ** 3
 
 
 def _column(values, idx) -> np.ndarray:
@@ -48,7 +40,7 @@ def driven_lap(ch: dict, length_m: float, lap: dict, techniques: list[dict], ori
     if ch.get("x_m"):
         east, north = _column(ch["x_m"], idx), _column(ch["y_m"], idx)
     else:
-        east, north = plane(_column(ch["lat"], idx), _column(ch["lon"], idx), origin)
+        east, north = plane(_column(ch["lat"], idx), _column(ch["lon"], idx), origin).T
 
     def at(second: float) -> float:
         """L'avancement à un instant, dans les bornes du tour."""

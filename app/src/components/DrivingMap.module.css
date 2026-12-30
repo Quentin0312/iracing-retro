@@ -1,0 +1,242 @@
+.root {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* La place du virage choisi est réservée : la carte ne bouge pas quand on s'en approche. */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  min-height: 32px;
+}
+
+.time {
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-value);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.steps {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.steps strong {
+  min-width: 108px;
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  text-align: center;
+}
+
+.steps button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.steps button:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.box {
+  position: relative;
+}
+
+.map {
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  outline-offset: 2px;
+  touch-action: pan-y;
+  cursor: pointer;
+}
+
+.map[data-near='true'] {
+  cursor: default;
+}
+
+.road {
+  fill: var(--color-road);
+  fill-rule: evenodd;
+}
+
+.roadLine {
+  fill: none;
+  stroke: var(--color-road-line);
+  stroke-width: 1.2;
+}
+
+.start {
+  stroke: var(--color-text);
+  stroke-width: 2;
+}
+
+.phase {
+  fill: var(--color-text-muted);
+}
+
+.phase[data-kind='throttle'] { fill: var(--color-throttle); }
+.phase[data-kind='off_throttle'] { fill: var(--color-lifted); }
+.phase[data-kind='braking'] { fill: var(--color-brake); }
+.phase[data-kind='trail_braking'] { fill: var(--color-trail); }
+
+.marks {
+  animation: appear 160ms ease-out;
+}
+
+@keyframes appear {
+  from { opacity: 0; }
+}
+
+.leader {
+  stroke: var(--color-text-muted);
+  stroke-width: 1;
+}
+
+.gearLeader {
+  stroke: var(--color-gear);
+  stroke-width: 1.5;
+}
+
+.bubble {
+  fill: var(--color-gear);
+}
+
+.gear {
+  fill: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.name {
+  cursor: pointer;
+}
+
+.name text {
+  paint-order: stroke;
+  stroke: var(--color-surface);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  fill: var(--color-text-secondary);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-sm);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.name:hover text,
+.name:focus-visible text {
+  fill: var(--color-accent);
+}
+
+.name:focus-visible {
+  outline: none;
+}
+
+.nameHit {
+  fill: transparent;
+}
+
+.highlight {
+  fill: none;
+  stroke: color-mix(in srgb, var(--color-text) 30%, transparent);
+  stroke-linecap: butt;
+  stroke-linejoin: round;
+}
+
+.dot {
+  fill: var(--color-text);
+  stroke: var(--color-bg);
+  stroke-width: 2.5;
+  pointer-events: none;
+}
+
+.tip {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tip strong {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+
+.tip strong::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+  content: '';
+}
+
+.tip strong[data-kind='throttle']::before { background: var(--color-throttle); }
+.tip strong[data-kind='off_throttle']::before { background: var(--color-lifted); }
+.tip strong[data-kind='braking']::before { background: var(--color-brake); }
+.tip strong[data-kind='trail_braking']::before { background: var(--color-trail); }
+
+.values {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-family: var(--font-mono);
+}
+
+.values small {
+  color: var(--color-text-muted);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-xs);
+}
+
+.tipGear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--color-gear);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+/* Une pédale, enfoncée de bas en haut. */
+.pedal {
+  width: 7px;
+  height: 24px;
+  margin-right: calc(var(--space-2) * -1);
+  border-radius: 2px;
+  background: linear-gradient(to top, var(--tone) calc(var(--pressed) * 100%), var(--color-border-strong) 0);
+}
+
+.pedal[data-kind='braking'] { --tone: var(--color-brake); }
+.pedal[data-kind='throttle'] { --tone: var(--color-throttle); }

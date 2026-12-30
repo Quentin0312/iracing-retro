@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ..track_frame import plane
 from .recording import ON_TRACK, RATE, Recording
 from .filters import odd, polynomial
 
@@ -26,19 +27,10 @@ MIN_SPEED = 8.0             # m/s : plus lent, le tour n'est pas à garder
 MIN_SHARE_ON_TRACK = 0.97
 MIN_SPREAD_M = 0.5
 MIN_LAPS = 4                # en deçà, mes positions ne donnent pas la direction de la perpendiculaire
-EARTH_M, FLATTENING = 6378137.0, 0.00669437999014
 
 
 class NotEnoughLaps(ValueError):
     """Trop peu de mes tours complets sur ce circuit pour en tirer un repère."""
-
-
-def plane(lat: np.ndarray, lon: np.ndarray, origin: tuple[float, float]) -> np.ndarray:
-    """Latitude et longitude en mètres vers l'est et le nord, autour de `origin`."""
-    at = np.radians(origin[0])
-    w = np.sqrt(1 - FLATTENING * np.sin(at) ** 2)
-    east = np.radians(lon - origin[1]) * EARTH_M / w * np.cos(at)
-    return np.stack([east, (np.radians(lat) - at) * EARTH_M * (1 - FLATTENING) / w ** 3], axis=1)
 
 
 @dataclass

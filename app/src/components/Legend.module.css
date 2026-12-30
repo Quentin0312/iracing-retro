@@ -33,6 +33,10 @@
 .marker[data-tone='best-lap'] { --tone: var(--color-series-purple); }
 .marker[data-tone='best-sector'] { --tone: var(--color-series-blue); }
 .marker[data-tone='band'] { --tone: var(--color-band-legend); }
+.marker[data-tone='throttle'] { --tone: var(--color-throttle); }
+.marker[data-tone='lifted'] { --tone: var(--color-lifted); }
+.marker[data-tone='brake'] { --tone: var(--color-brake); }
+.marker[data-tone='trail'] { --tone: var(--color-trail); }
 
 .marker[data-marker='up'] { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .marker[data-marker='down'] { clip-path: polygon(0 0, 100% 0, 50% 100%); }
@@ -41,6 +45,7 @@
 .marker[data-marker='circle'] { width: 10px; height: 10px; border-radius: 50%; }
 .marker[data-marker='dot'] { width: 8px; height: 8px; border-radius: 50%; }
 .marker[data-marker='bar'] { width: 18px; height: 9px; border-radius: 3px; background: var(--color-battle); }
+.marker[data-marker='stroke'] { width: 18px; height: 5px; border-radius: 3px; }
 .marker[data-marker='line'] { width: 3px; height: 12px; }
 .marker[data-marker='dashed-line'] {
   width: 2px;
@@ -48,7 +53,8 @@
   background: repeating-linear-gradient(to bottom, var(--tone) 0 3px, transparent 3px 6px);
 }
 
-.marker[data-marker='corner'] {
+.marker[data-marker='corner'],
+.marker[data-marker='gear'] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -60,6 +66,11 @@
   color: var(--color-text);
   font-family: var(--font-mono);
   font-weight: 600;
+}
+
+.marker[data-marker='gear'] {
+  border: 0;
+  background: var(--color-gear);
 }
 
 .signs {

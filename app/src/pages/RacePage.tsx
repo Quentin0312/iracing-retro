@@ -7,6 +7,7 @@ import {
   Button,
   Card,
   Chart,
+  DrivingMap,
   EmptyState,
   Grid,
   OfflineState,
@@ -185,6 +186,7 @@ function RaceView({
           }}
         />
       )}
+      {race.driving && <MyBestLap driving={race.driving} corners={race.corners} />}
       <Section title="Mes tours sur cette course">
         <Grid columns={2}>
           <Stack fill>
@@ -308,5 +310,20 @@ function RaceView({
         </Card>
       </Section>
     </Stack>
+  );
+}
+
+/** Mon meilleur tour sur la carte : ma trajectoire, mes pédales, mes rapports, et mes techniques au survol. */
+function MyBestLap({ driving, corners }: { driving: NonNullable<RaceViewDoc['driving']>; corners: RaceViewDoc['corners'] }) {
+  const lap = driving.laps.find((one) => one.me);
+  const turns = useMemo(() => corners.flatMap(({ id, name, apex_pct }) => (apex_pct == null ? [] : [{ id, name, progress: apex_pct }])), [corners]);
+  if (!lap) return null;
+  return (
+    <Card
+      title="Mon meilleur tour"
+      info="Ma trajectoire. La couleur : ce que je fais des pédales ; plus le trait est épais, plus j’appuie. La bulle : le rapport que j’engage à cet endroit. Le trait blanc : le bord de la piste, là où je l’ai touché. Mes techniques, au survol. Un clic sur un virage s’en approche."
+    >
+      <DrivingMap driving={driving} lap={lap} corners={turns} label={`Ma trajectoire au tour ${lap.lap}`} />
+    </Card>
   );
 }

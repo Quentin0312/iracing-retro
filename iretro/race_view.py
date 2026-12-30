@@ -23,12 +23,13 @@ from .events import Settings
 from .events.gaps import NeighbourGaps, Reach, lap_context, standing_gap_s
 from .corner_names import corner_name
 from .actions import MOMENT_LONG_S, PASS_LEAD_S, START_LEAD_S, actions, clip_window
-from .formats import ANALYSE, CIRCUIT, COURSE, DRIVING, EVENTS, POSITIONS, REFERENCE_GAP, TELEMETRY
+from .formats import ANALYSE, CIRCUIT, COURSE, DRIVEN_LAP, DRIVING, EVENTS, POSITIONS, REFERENCE_GAP, TELEMETRY, TRACK_EDGES, circuit_folder
 from .formats.events import shown_events
+from .telemetrie.techniques import KINDS
 from .trace import IN_PIT_STALL, Standing, waiting_in_pits
 from .values import rounded
 
-VERSION = "3.7"
+VERSION = "3.8"
 HIGHLIGHT_JOIN_S = 2.0  # deux moments forts plus proches que cela s'enchaînent sans coupe
 TIMELINE_STEP_S = 1.0   # un échantillon par seconde ; l'appli interpole entre deux
 CLOCK_SLACK_S = 2.0     # la télémétrie et le replay ne s'arrêtent pas au même dixième
@@ -330,6 +331,24 @@ def driving(corner: dict, who: str) -> dict:
     return {**{k: rounded(corner.get(who + k), 1) for k in DRIVING_KEYS}, "braking_known": corner.get(who + "brakings") is not None}
 
 
+EDGE_KEYS = ("step_m", "left", "right", "left_line", "right_line")
+
+
+def on_the_map(folder: Path, root: Path) -> dict | None:
+    """Mon meilleur tour vu de près (`driven_lap.json`) et les bords du circuit (`edges.json`), dans le même repère. `None` sans
+    télémétrie, ou sans tour propre. Chaque technique porte son nom, le même que partout."""
+    drawn = DRIVEN_LAP.read(folder)
+    if not drawn or not drawn["laps"]:
+        return None
+    track = drawn["track"]
+    edges = TRACK_EDGES.read(circuit_folder(root, track["id"]))
+    if edges and edges["track"]["origin"] != track["origin"]:      # iRacing a déplacé le point du circuit
+        edges = None
+    return {"length_m": track["length_m"], "step_m": drawn["step_m"], "edges": {k: edges[k] for k in EDGE_KEYS} if edges else None,
+            "laps": [{**lap, "techniques": [{"name": KINDS[m["kind"]][1], **{k: m[k] for k in ("kind", "from_m", "to_m")}}
+                                            for m in lap["techniques"] if m["kind"] in KINDS]} for lap in drawn["laps"]]}
+
+
 CONTEXT_KEYS = ("pressing_share", "pressed_share", "pressing", "pressed")
 CLOSE_CAR = {"attack": "ahead", "defense": "behind"}
 PLAYED = {"overtake": "attack", "overtaken": "defense", "gained": "attack", "lost": "defense"}
@@ -548,5 +567,6 @@ def build(folder: Path, root: Path) -> dict:
         "field": field(course, laps),
         "winner": winner(course, positions, ref_lap_s),
         "reference": reference(REFERENCE_GAP.read(folder), circ, DRIVING.read(folder), cut),
+        "driving": on_the_map(folder, root),
         "weather": weather.of_course(course),
     }
