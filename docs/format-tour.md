@@ -34,6 +34,7 @@ python -m iretro.driven_lap --tout                            toutes les courses
            "techniques": [{"kind": "straight_braking", "corner": "V1", "from_m": 118.4, "to_m": 176.0, "duration_s": 1.21, "measures": {}}]}]}
 ```
 
+- `time_s` : le temps officiel d'iRacing (`temps_officiel_s` de `course.json`), celui que toute l'appli montre ; à défaut, celui que mesure le replay. `t_s`, le temps depuis la ligne, finit à ce temps-là.
 - Les colonnes (`t_s` à `steering_deg`) ont une valeur tous les `step_m` mètres. `null` là où elle n'est pas connue ; toute la colonne à `null` quand rien n'en est connu.
 - `phases` se suivent sans trou, de la ligne à la ligne. `gears` : le point mort d'un changement de rapport compte avec le rapport d'avant.
 - `techniques` : celles de `pilotage.json` ([format-telemetrie.md](format-telemetrie.md)), ramenées à l'avancement. Leur nom affiché n'est pas dans le fichier : la vue le pose (`formats.telemetrie.TECHNIQUES`).
@@ -53,7 +54,7 @@ Un changement est daté du début du geste, pas du moment où le seuil est franc
 
 ### Écrire le tour d'un autre pilote
 
-`iretro.driven_lap.driven_lap(ch, length_m, lap, techniques, origin)` fait ce calcul pour n'importe quel pilote : `ch` contient ses voies, nommées comme celles de `telemetrie.json.gz` (`t`, `lap_pct`, `lat` et `lon` ou `x_m` et `y_m`, `speed_kmh`, `throttle`, `brake`, `gear`, `steering_deg`), avec `None` où on ne sait pas. Une pédale connue en tout ou rien se donne en 0 et 1. Ainsi deux tours ne diffèrent à l'écran que par leurs voies, jamais par leur calcul.
+`iretro.driven_lap.driven_lap(ch, length_m, lap, techniques, origin)` fait ce calcul pour n'importe quel pilote : `lap` est son tour dans `course.json`, et `ch` contient ses voies, nommées comme celles de `telemetrie.json.gz` (`t`, `lap_pct`, `lat` et `lon` ou `x_m` et `y_m`, `speed_kmh`, `throttle`, `brake`, `gear`, `steering_deg`), avec `None` où on ne sait pas. Une pédale connue en tout ou rien se donne en 0 et 1. Ainsi deux tours ne diffèrent à l'écran que par leurs voies, jamais par leur calcul.
 
 ### Vérifier la lecture d'un autre pilote
 

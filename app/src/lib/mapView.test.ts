@@ -68,7 +68,13 @@ describe('ce qui se pose à côté', () => {
   it('l’aide se pose là où elle cache le moins la trajectoire, sans sortir de la carte', () => {
     const tip = { width: 190, height: 60 };
     const below = Array.from({ length: 30 }, (_, i) => ({ x: 400 + i * 5, y: 200 + i * 4 })); // la piste part en bas à droite
-    expect(placeTip({ x: 400, y: 200 }, below, size, tip, 16)).not.toEqual({ right: true, below: true });
-    expect(placeTip({ x: 790, y: 390 }, [{ x: 0, y: 0 }], size, tip, 16)).toEqual({ right: false, below: false });
+    expect(placeTip({ x: 400, y: 200 }, below, size, tip, 16)).not.toEqual({ left: 416, top: 216 });
+    expect(placeTip({ x: 790, y: 390 }, [{ x: 0, y: 0 }], size, tip, 16)).toEqual({ right: 26, bottom: 26 });
+  });
+
+  it('tient dans la largeur d’un téléphone, où aucun côté n’a la place', () => {
+    const [phone, tip] = [{ width: 324, height: 320 }, { width: 300, height: 80 }];
+    expect(placeTip({ x: 150, y: 100 }, [{ x: 0, y: 0 }], phone, tip, 16)).toEqual({ left: 24, top: 116 });
+    expect(placeTip({ x: 200, y: 300 }, [{ x: 0, y: 0 }], phone, tip, 16)).toEqual({ right: 24, bottom: 36 });
   });
 });

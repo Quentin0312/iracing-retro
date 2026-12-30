@@ -108,8 +108,8 @@ export function placeBubbles(
   return placed;
 }
 
-/** De quel côté de l'endroit lu poser l'aide, pour cacher le moins possible de la trajectoire et rester dans la carte. */
-export function placeTip(at: Point, line: readonly Point[], size: Size, tip: Size, away: number): { right: boolean; below: boolean } {
+/** Où poser l'aide : du côté de l'endroit lu qui cache le moins de la trajectoire, sans jamais dépasser de la carte en largeur. */
+export function placeTip(at: Point, line: readonly Point[], size: Size, tip: Size, away: number): { left?: number; right?: number; top?: number; bottom?: number } {
   const sides = [
     { right: true, below: true },
     { right: false, below: true },
@@ -120,5 +120,10 @@ export function placeTip(at: Point, line: readonly Point[], size: Size, tip: Siz
     const outside = Math.max(0, -x, x + tip.width - size.width) + Math.max(0, -y, y + tip.height - size.height);
     return { side, hidden: outside * line.length + line.filter((p) => p.x > x && p.x < x + tip.width && p.y > y && p.y < y + tip.height).length };
   });
-  return sides.reduce((best, one) => (one.hidden < best.hidden ? one : best)).side;
+  const { right, below } = sides.reduce((best, one) => (one.hidden < best.hidden ? one : best)).side;
+  const inside = (start: number) => Math.max(0, Math.min(start, size.width - tip.width));
+  return {
+    ...(right ? { left: inside(at.x + away) } : { right: inside(size.width - at.x + away) }),
+    ...(below ? { top: at.y + away } : { bottom: size.height - at.y + away }),
+  };
 }

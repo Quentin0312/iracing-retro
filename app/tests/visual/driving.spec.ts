@@ -95,9 +95,15 @@ test('rien ne déborde ni ne se coupe, du tour entier à chaque virage', async (
   await everyCorner(page, async (shown) => expect(await layoutProblems(page), shown).toEqual([]));
 });
 
-test('sur un écran de téléphone, la carte tient en largeur', async ({ page }) => {
+test('sur un écran de téléphone, la carte et ce qu’on y lit tiennent en largeur', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await everyCorner(page, async (shown) => {
+    if (shown !== 'tour entier') {
+      await map(page).scrollIntoViewIfNeeded();
+      await readBraking(page);
+      const [room, box] = await Promise.all([map(page).boundingBox(), tip(page).boundingBox()]);
+      expect(room && box && box.x >= room.x - 1 && box.x + box.width <= room.x + room.width + 1, `${shown} : l'aide dépasse de la carte`).toBe(true);
+    }
     const wide = await card(page).evaluate((element) => [...element.querySelectorAll('*')].filter((inner) => !inner.closest('svg svg, svg > *') && inner.checkVisibility() && inner.getBoundingClientRect().right > element.getBoundingClientRect().right + 1).map((inner) => inner.outerHTML.slice(0, 80)));
     expect(wide, shown).toEqual([]);
   });
@@ -107,8 +113,7 @@ test('au clavier : les flèches parcourent le tour, Échap quitte le virage', as
   await openLap(page);
   await map(page).getByRole('button', { name: 'Lodge' }).press('Enter');
   await expect(steps(page)).toContainText('Lodge');
-  await map(page).focus();
-  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight'); // sans revenir à la carte : le nom pressé a disparu, elle a pris sa place
   const speed = async () => Number(/(\d+)\s*km\/h/.exec((await tip(page).textContent()) ?? '')?.[1]);
   const before = await speed();
   for (let i = 0; i < 40; i++) await page.keyboard.press('ArrowRight');
@@ -116,6 +121,9 @@ test('au clavier : les flèches parcourent le tour, Échap quitte le virage', as
   await page.keyboard.press('Escape');
   await expect(steps(page)).toHaveCount(0);
   await expect(tip(page)).toHaveCount(0);
+  await map(page).getByRole('button', { name: 'Lodge' }).press('Enter');
+  await steps(page).getByRole('button', { name: 'Tout le tour' }).press('Enter');
+  await expect(map(page)).toBeFocused();
 });
 
 test('un clic sur le tour ouvre le virage qu’on y prend, sur la carte comme sur le tour déroulé', async ({ page }) => {

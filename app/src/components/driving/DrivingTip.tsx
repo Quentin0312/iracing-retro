@@ -14,8 +14,9 @@ export interface Read {
   name?: string;
 }
 
-// Place que prend l'aide, à peu près : elle se pose avant d'être mesurée. `values` : la ligne des valeurs, `two` : avec le nom d'un pilote.
-const ROOM = { values: 190, two: 320, dot: 44, char: 7.4, line: 24, padding: 18 };
+// Place que prend l'aide, à peu près : elle se pose avant d'être mesurée. `values` : la ligne des valeurs, `two` : avec le nom
+// d'un pilote, `narrow` : avec un nom écourté, sur un écran étroit.
+const ROOM = { values: 190, two: 320, narrow: 280, dot: 44, char: 7.4, line: 24, padding: 18 };
 const AWAY_PX = 16;
 
 export function DrivingTip({ laps, at, view, size }: Layer & { laps: readonly [Read, ...Read[]]; at: number }) {
@@ -29,11 +30,12 @@ export function DrivingTip({ laps, at, view, size }: Layer & { laps: readonly [R
   // La même chez les deux ne s'écrit qu'une fois.
   const shared = two ? (now[0] ?? []).filter(({ kind }) => now[1]?.some((other) => other.kind === kind)) : [];
   const techniques = now.map((own) => own.filter(({ kind }) => !shared.some((both) => both.kind === kind)));
-  const lines = two ? techniques.reduce((sum, own) => sum + Math.max(1, own.length), 0) : (techniques[0]?.length ?? 0) + 1;
   const written = (all: DrivenLap['techniques']) => (all.length > 0 ? ROOM.dot + ROOM.char * Math.max(...all.map(({ name }) => name.length)) : 0);
-  const width = two ? ROOM.two + written(techniques.flat()) + written(shared) : Math.max(ROOM.values, written(techniques.flat()));
-  const { right, below } = placeTip({ x, y }, line, size, { width, height: lines * ROOM.line + ROOM.padding }, AWAY_PX);
-  const style: CSSProperties = { ...(right ? { left: x + AWAY_PX } : { right: size.width - x + AWAY_PX }), ...(below ? { top: y + AWAY_PX } : { bottom: size.height - y + AWAY_PX }) };
+  const beside = ROOM.two + written(techniques.flat()) + written(shared);
+  const narrow = two && beside > size.width; // les techniques passent sous les valeurs
+  const width = two && !narrow ? beside : Math.max(two ? ROOM.narrow : ROOM.values, written(now.flat()));
+  const lines = two && !narrow ? techniques.reduce((sum, own) => sum + Math.max(1, own.length), 0) : laps.length + shared.length + techniques.flat().length;
+  const style = placeTip({ x, y }, line, size, { width, height: lines * ROOM.line + ROOM.padding }, AWAY_PX);
   if (!two) {
     return (
       <div className={styles.tip} style={style}>
@@ -45,7 +47,7 @@ export function DrivingTip({ laps, at, view, size }: Layer & { laps: readonly [R
     );
   }
   return (
-    <div className={styles.tip} data-two={shared.length > 0 ? 'shared' : ''} style={style}>
+    <div className={styles.tip} data-two={narrow ? 'narrow' : shared.length > 0 ? 'shared' : ''} style={style}>
       {laps.map((read, i) => (
         <div key={i} className={styles.values}>
           <span className={styles.who}>{read.name}</span>

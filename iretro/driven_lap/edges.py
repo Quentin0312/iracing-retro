@@ -46,9 +46,11 @@ def _median_line(races: list[np.ndarray], grid: np.ndarray, length_m: float) -> 
     for s in races:
         for lap in np.unique(s[:, 4]):
             one = s[s[:, 4] == lap]
-            one = one[np.concatenate([[True], np.diff(np.maximum.accumulate(one[:, 0])) > 0])]
-            if np.ptp(one[:, 0]) >= FULL_LAP * length_m and one[:, 3].mean() >= CLEAN_LAP:
-                lines.append(np.column_stack([np.interp(grid, one[:, 0], one[:, k], period=length_m) for k in (1, 2)]))
+            x = np.unwrap(one[:, 0], period=length_m)       # le numéro du tour change parfois une image avant ou après l'avancement
+            ahead = np.concatenate([[True], np.diff(np.maximum.accumulate(x)) > 0])
+            x, one = x[ahead], one[ahead]
+            if np.ptp(x) >= FULL_LAP * length_m and one[:, 3].mean() >= CLEAN_LAP:
+                lines.append(np.column_stack([np.interp(grid, x, one[:, k], period=length_m) for k in (1, 2)]))
     return np.median(lines, axis=0) if lines else None
 
 

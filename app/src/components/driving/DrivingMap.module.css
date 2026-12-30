@@ -239,6 +239,29 @@
   text-overflow: ellipsis;
 }
 
+/* Sur un écran étroit, les techniques passent sous les valeurs. */
+.tip[data-two='narrow'] {
+  grid-template-columns: repeat(5, auto);
+}
+
+.tip[data-two='narrow'] .values {
+  grid-column: 1 / span 5;
+}
+
+.tip[data-two='narrow'] .values > :last-child,
+.tip[data-two='narrow'] .shared {
+  grid-row: auto;
+  grid-column: 1 / span 5;
+}
+
+.tip[data-two='narrow'] .values > :last-child:empty {
+  display: none;
+}
+
+.tip[data-two='narrow'] .who {
+  max-width: 80px;
+}
+
 .values:nth-child(2) .who {
   color: var(--color-text-muted);
 }

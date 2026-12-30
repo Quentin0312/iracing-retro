@@ -1,7 +1,7 @@
 // Ma trajectoire sur un tour : la ligne prend la couleur de ce que je fais des pédales et l'épaisseur de ma pression, une bulle
 // dit le rapport engagé, le détail vient au survol. Un clic sur un virage s'en approche. Avec un second tour, le mien passe
 // dessus, et les deux se déroulent l'un sous l'autre.
-import { useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { cornerHeading } from '@/lib/corners';
 import { cornerNear, cornerSpans, elapsed, lapPath, nearestOn, nodesOf, onLap, type DrivenLap, type Driving, type Span } from '@/lib/drivenLap';
 import { formatLapTime } from '@/lib/format';
@@ -46,6 +46,7 @@ export interface DrivingMapProps {
 
 export function DrivingMap({ driving, lap, other, corners, label }: DrivingMapProps) {
   const [box, width] = useElementWidth<HTMLDivElement>();
+  const map = useRef<SVGSVGElement>(null);
   const size = useMemo<Size>(() => ({ width, height: Math.round(Math.min(Math.max(width * HEIGHT.share, HEIGHT.least), HEIGHT.most)) }), [width]);
   const [corner, setCorner] = useState<string | null>(null);
   const [at, setAt] = useState<number | null>(null);
@@ -67,6 +68,11 @@ export function DrivingMap({ driving, lap, other, corners, label }: DrivingMapPr
   const open = (id: string | null) => {
     setCorner(id);
     setAt(null);
+  };
+  /** Le bouton cliqué disparaît avec la vue qu'il change : le clavier passe à la carte, au lieu de se perdre. */
+  const openFrom = (id: string | null) => {
+    open(id);
+    map.current?.focus({ preventScroll: true });
   };
   const openAt = (m: number | null) => {
     if (m !== null && corner === null) open(cornerNear(spans, turns, m, length));
@@ -100,7 +106,7 @@ export function DrivingMap({ driving, lap, other, corners, label }: DrivingMapPr
         <div className={styles.shown}>
           {chosen && (
             <div className={styles.steps} role="group" aria-label="Virage montré">
-              <button type="button" aria-label="Tout le tour" title="Tout le tour" onClick={() => open(null)}>
+              <button type="button" aria-label="Tout le tour" title="Tout le tour" onClick={() => openFrom(null)}>
                 <Icon name="zoom-out" size={18} />
               </button>
               <button type="button" aria-label="Virage précédent" onClick={() => step(-1)}>
@@ -123,6 +129,7 @@ export function DrivingMap({ driving, lap, other, corners, label }: DrivingMapPr
       <div ref={box} className={styles.box} style={{ height: size.height }}>
         {width > 0 && (
           <svg
+            ref={map}
             className={styles.map}
             data-near={corner !== null}
             width={size.width}
@@ -140,7 +147,7 @@ export function DrivingMap({ driving, lap, other, corners, label }: DrivingMapPr
             {theirs && <LapLine lap={theirs.lap} path={theirs.path} {...layer} halo />}
             {at !== null && !theirs && <Highlight lap={lap} path={path} at={at} {...layer} />}
             <LapLine lap={lap} path={path} {...layer} />
-            {frame === target && <Marks lap={lap} path={path} turns={turns} chosen={corner} onOpen={open} bare={theirs !== null} {...layer} />}
+            {frame === target && <Marks lap={lap} path={path} turns={turns} chosen={corner} onOpen={openFrom} bare={theirs !== null} {...layer} />}
             {at !== null && theirs && <Dot path={theirs.path} at={at} {...layer} other />}
             {at !== null && <Dot path={path} at={at} {...layer} />}
           </svg>

@@ -25,9 +25,11 @@ def _listed(values: np.ndarray, digits: int) -> list[float | None] | None:
 
 def driven_lap(ch: dict, length_m: float, lap: dict, techniques: list[dict], origin: tuple[float, float] | None = None,
                step_m: float = STEP_M) -> dict:
-    """Le tour `lap` (`n`, `debut_s`, `fin_s`) tiré de voies nommées comme celles de telemetrie.json.gz. Les places viennent de
+    """Le tour `lap` (un tour de course.json) tiré de voies nommées comme celles de telemetrie.json.gz. Les places viennent de
     `x_m` et `y_m` si elles y sont, sinon de `lat` et `lon` autour de `origin`. `techniques` : celles de toute la course."""
     tour = Tour(ch, length_m, lap["debut_s"], lap["fin_s"])
+    measured = lap["fin_s"] - lap["debut_s"]
+    time_s = lap.get("temps_officiel_s") or measured        # celui que toute l'appli montre : quelques millièmes d'écart
     known = [k for k, x in enumerate(tour.x) if x is not None]
     idx = [tour.idx[k] for k in known]
     t, x = np.array([tour.t[k] for k in known]), np.maximum.accumulate([tour.x[k] for k in known])
@@ -56,8 +58,8 @@ def driven_lap(ch: dict, length_m: float, lap: dict, techniques: list[dict], ori
         return [s for s in out if s["to_m"] > s["from_m"]]
 
     return {
-        "lap": lap["n"], "start_s": rounded(lap["debut_s"]), "time_s": rounded(lap["fin_s"] - lap["debut_s"]),
-        "t_s": _listed(along(t - lap["debut_s"]), 3),
+        "lap": lap["n"], "start_s": rounded(lap["debut_s"]), "time_s": rounded(time_s),
+        "t_s": _listed(along((t - lap["debut_s"]) * time_s / measured), 3),
         "x_m": _listed(along(east), 2), "y_m": _listed(along(north), 2),
         **{name: _listed(along(_column(ch.get(name), idx)), digits) for name, digits in CHANNELS.items()},
         "phases": spans(phases(times, None if ch.get("throttle") is None else [ch["throttle"][i] for i in idx], around), "kind"),

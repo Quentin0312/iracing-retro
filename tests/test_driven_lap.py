@@ -134,6 +134,9 @@ def test_le_tour_est_a_sa_place_sur_le_circuit():
     metres = {**{k: v for k, v in ch.items() if k not in ("lat", "lon", "brake")}, "x_m": east.tolist(), "y_m": north.tolist()}
     other = dl.driven_lap(metres, LENGTH_M, {"n": 2, "debut_s": start, "fin_s": 2 * start}, [])
     assert other["x_m"] == lap["x_m"] and other["brake"] is None, "ce qui n'est pas connu est dit inconnu"
+    # le temps officiel d'iRacing, comme partout dans l'appli : `t_s` finit dessus
+    official = dl.driven_lap(ch, LENGTH_M, {"n": 2, "debut_s": start, "fin_s": 2 * start, "temps_officiel_s": start * 1.01}, [], HERE)
+    assert official["time_s"] == pytest.approx(start * 1.01, abs=1e-3) and official["t_s"][-1] == pytest.approx(lap["t_s"][-1] * 1.01, abs=2e-3)
 
 
 # ---------------------------------------------------------------- les bords
@@ -157,6 +160,16 @@ def test_bords_mesures_la_ou_je_les_touche():
     assert right[20:n // 2 - 20] == pytest.approx(5.2, abs=.1), "là où le revêtement change"
     assert np.all((right[n // 2 + 20:n - 20] > 1.9 + HALF_CAR_M - .4) & (right[n // 2 + 20:n - 20] < 2.1 + HALF_CAR_M)), "jusqu'où je roule d'habitude"
     assert np.all((left < -1.5 - HALF_CAR_M + .1) & (left > -2.1 - HALF_CAR_M))
+
+
+@pytest.mark.parametrize("late", (-1, 1))
+def test_un_tour_dont_le_numero_change_a_cote_de_la_ligne(late):
+    """iRacing change parfois le numéro du tour une image avant ou après l'avancement : le tour compte quand même."""
+    ch = joined([lap_channels(n, lambda p: 0.0) for n in (1, 2, 3)])
+    ch["lap"] = np.roll(ch["lap"], late).tolist()
+    middle = {name: values[len(values) // 6:-len(values) // 6] for name, values in ch.items()}     # un seul tour entier, le deuxième
+    found = dl.measure_edges([middle], LENGTH_M, HERE)
+    assert from_centre(found["right"]) == pytest.approx(HALF_CAR_M, abs=.1)
 
 
 def test_pas_de_bords_sans_tour_entier():
@@ -216,6 +229,22 @@ def test_mon_meilleur_tour_et_les_bords_ecrits(race):
     edges = TRACK_EDGES.load(circuit_folder(root, 9999))
     valid(TRACK_EDGES, edges)
     assert (edges["source"], edges["races"]) == ("my_laps", ["c"])
+
+
+def test_longueur_du_circuit_absente_de_la_telemetrie(race, capsys):
+    telemetry, course = TELEMETRY.load(race), COURSE.load(race)
+    telemetry["track"]["length_m"] = None
+    TELEMETRY.write(race, telemetry)
+    assert dl.analyse_folder(race)["track"]["length_m"] == course["circuit"]["longueur_m"]
+    course["circuit"]["longueur_m"] = None
+    COURSE.write(race, course)
+    assert cli([str(race)]) == 2 and "longueur" in capsys.readouterr().err
+
+
+def test_des_bords_rates_se_refont(race, monkeypatch):
+    """Le tour s'écrit en dernier : sans les bords, l'étape n'est pas à jour et la nuit suivante la refait."""
+    monkeypatch.setattr("iretro.driven_lap.race.update_edges", lambda *a: 1 / 0)
+    assert cli([str(race)]) == 1 and not dl.is_up_to_date(race)
 
 
 def test_les_bords_vus_par_la_camera_restent(race):

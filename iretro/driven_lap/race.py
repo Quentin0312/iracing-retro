@@ -28,12 +28,15 @@ def best_lap(course: dict) -> dict | None:
     return next((lap for lap in mes_tours(course) if lap["n"] == n), None)
 
 
-def _track(folder: Path, telemetry: dict) -> dict:
+def _track(folder: Path, course: dict, telemetry: dict) -> dict:
     point = origin(read_session(TRACE.path(folder)))
     if point is None:
         raise NoTelemetry(f"la trace de {folder.name} ne dit pas où est le circuit")
-    known = telemetry.get("track") or {}
-    return {**{key: known.get(key) for key in ("id", "name", "config", "length_m")}, "origin": list(point)}
+    mine, seen = telemetry.get("track") or {}, course.get("circuit") or {}
+    track = {key: mine.get(key) or seen.get(name) for key, name in (("id", "id"), ("name", "nom_affiche"), ("config", "configuration"), ("length_m", "longueur_m"))}
+    if not track["length_m"]:
+        raise NoTelemetry(f"longueur du circuit de {folder.name} inconnue")
+    return {**track, "origin": list(point)}
 
 
 def analyse_folder(folder: Path, write: bool = True) -> dict:
@@ -43,7 +46,7 @@ def analyse_folder(folder: Path, write: bool = True) -> dict:
     driving = DRIVING.read(folder)
     if telemetry is None or driving is None:
         raise NoTelemetry(f"pas de télémétrie dans {folder}")
-    channels, track = telemetry["channels"], _track(folder, telemetry)
+    channels, track = telemetry["channels"], _track(folder, course, telemetry)
     lap = best_lap(course)
     covered = lap is not None and channels["t"][0] <= lap["debut_s"] and lap["fin_s"] <= channels["t"][-1]
     mine = [driven_lap(channels, track["length_m"], lap, driving.get("techniques") or [], tuple(track["origin"]))] if covered else []
@@ -52,8 +55,8 @@ def analyse_folder(folder: Path, write: bool = True) -> dict:
            "track": track, "step_m": STEP_M,
            "laps": [{"car_idx": course["pilote"]["car_idx"], "me": True, "data": ALL_MY_DATA, **one} for one in mine]}
     if write:
+        update_edges(folder.resolve().parent.parent, track)     # d'abord : le tour écrit dit que tout est fait
         DRIVEN_LAP.write(folder, doc)
-        update_edges(folder.resolve().parent.parent, track)
     return doc
 
 
