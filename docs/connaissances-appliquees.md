@@ -185,6 +185,7 @@ Pièges mesurés, à garder en tête avant de toucher à la lecture :
 - **L'heure d'un film ne vient jamais du son** : celui d'une autre voiture arrive 0,1 à 0,2 s en retard sur son mouvement, pas celui de la mienne. Elle vient des deux changements de caméra du film, dont le numéro d'image est relevé.
 - **La vidéo d'iRacing oublie parfois une image**, le plus souvent la deuxième (13 films sur 70). Un outil qui va à une image d'après leur nombre moyen par seconde, comme OpenCV, tombe alors une image à côté dans toute une partie du film, soit 0,7 m à 150 km/h. Une image se désigne par son heure dans la vidéo (`film.images`). La vidéo ne garde aussi que des secondes entières : la dernière, entamée, est perdue.
 - **Mon tour ne montre pas ce qui change chez les autres** (son, feux stop retardés par le réseau) : les contrôles sans vérité se font sur chaque voiture.
+- **En virage, un feu stop sort de l'image.** Vue d'aussi près, une voiture large s'y décale et s'y tourne : un de ses feux disparaît, l'autre s'écarte de sa place. Chacun se cherche donc à part, et un seul suffit : ils s'allument ensemble. Sur la BMW M2 à Virginia, cherchés tous à leur place, mes feux et ma pédale de frein se contredisaient sur 4,5 % des images du tour, presque toutes à la fin des freinages ; 0,2 % depuis.
 - **Le grain du bitume du jeu se répète** tous les 5,12 m : une image se pose alors très bien au mauvais endroit. C'est la suite des images qui tranche.
 - Le `.ibt` arrondit ma place au centimètre : elle est lissée sur 17 images.
 
