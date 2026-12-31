@@ -16,7 +16,7 @@ ON_CAR = 3                      # accrochée à la voiture
 # Une caméra : son nom, puis des nombres à ces places. Celles dont le rôle n'est pas connu gardent ce que le simulateur y met.
 USUAL = {88: 0.2, 92: 1.0, 96: 1.0, 144: 100.0, 148: 10.0, 152: 8.0, 164: 0.5, 172: 70.0, 176: 150.0, 180: 1.0}
 
-CHASE = "Chase"                 # la vue où un film commence et finit
+CHASE = "Chase"                 # celle d'iRacing, aux mêmes nombres : la vue de la course entière, et celle où une mesure commence et finit
 ABOVE, BEHIND = "H60", "E01"    # celles qui mesurent : à la verticale de la voiture, et derrière elle pour ses feux
 ABOVE_M, ABOVE_PX_PER_M = 60.0, 150.0       # sa hauteur ; ses pixels par mètre à la hauteur du point où elle est accrochée
 LENS = 907.2                    # pixels : distance focale d'une caméra x tangente de son demi-champ ; mesuré sur deux circuits

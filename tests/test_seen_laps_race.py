@@ -4,6 +4,7 @@ import gzip
 import json
 import subprocess
 import sys
+import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -19,7 +20,7 @@ from iretro.formats.trace import LINE_HEADER, LINE_SAMPLE
 from iretro.ini_iracing import lire_section
 from iretro.iracing import videos
 from iretro.seen_laps import __main__ as cli
-from iretro.seen_laps import chain, checks, cut_short, filming, knowledge, race, reading
+from iretro.seen_laps import chain, checks, cut_short, filming, knowledge, lap_video, race, reading
 from iretro.seen_laps.camera_set import ABOVE, CHASE
 from iretro.seen_laps.film import FORMAT, UnreadableFilm
 from iretro.telemetrie import extraction
@@ -222,12 +223,13 @@ def filmed(pc, monkeypatch):
     with_replay(pc, "une")
     an_ibt(pc / "ibt", "la-course")
     an_ibt(pc / "ibt", "veille", sub=2, days=-1)
-    log = SimpleNamespace(opened=[], shot=[], read=[], judged=[], failed=set(), unreadable=set(), missed=set(), blind={})    # blind : film -> combien de prises
+    log = SimpleNamespace(opened=[], shot=[], watched=[], read=[], judged=[], failed=set(), unreadable=set(), missed=set(), held=set(),
+                          blind={})         # film -> combien de prises
 
     @contextmanager
     def opened(replay, track, say):
         log.opened.append((replay, track))
-        yield "ir"
+        yield SimpleNamespace(ir="ir", sound=None)
 
     def shoot(ir, car, view, first, last, where, say):
         log.shot.append((car, view, last - first, where.name))
@@ -237,6 +239,16 @@ def filmed(pc, monkeypatch):
         (where / "film.mp4").write_bytes(b"")
         log.blind[where.name] = log.blind.get(where.name, 0) - 1
         return kept(where)
+
+    def take(session, lap, where, folder, say):
+        log.watched.append((lap.car, lap.lap["n"], where.name))
+        if where.name in log.missed:
+            raise filming.NotFilmed("iRacing n'a pas écrit de vidéo")
+        if where.name in log.held:
+            raise PermissionError("un antivirus tient le film")
+        file = folder / race.video_name(lap.car, lap.lap["n"])
+        file.write_bytes(b"x")
+        return {"path": file.relative_to(pc).as_posix(), "start_s": 135.0, "end_s": 249.6}
 
     def kept(where):
         if not where.is_dir():
@@ -252,6 +264,7 @@ def filmed(pc, monkeypatch):
     monkeypatch.setattr(filming, "sim_ouvert", lambda: False)       # celui de ce PC sert peut-être
     monkeypatch.setattr(filming, "opened", opened)
     monkeypatch.setattr(filming, "shoot", shoot)
+    monkeypatch.setattr(lap_video, "take", take)
     monkeypatch.setattr(chain, "keep_awake", lambda *a, **k: None)
     monkeypatch.setattr(chain, "from_ibt", lambda path, session=None: path)
     monkeypatch.setattr(chain.Film, "kept", kept)
@@ -277,9 +290,11 @@ def test_la_chaine_ecrit_le_plus_rapide_et_mon_tour_de_controle(filmed):
     assert log.opened == [("une.rpy", "oulton international")], "un seul lancement d'iRacing"
     assert log.shot == [(ME, "H60", 6360, "reference"), (ME, "H60", 6330, "3-H60"), (ME, "E01", 6330, "3-E01"),
                         (FAST, "H60", 6276, "5-H60"), (FAST, "E01", 6276, "5-E01")]
+    assert log.watched == [(FAST, 2, "5-Chase")], "le mien est déjà dans la course entière"
     assert log.judged == [(ME, "d'autres courses"), (FAST, "de cette course")]
     doc = SEEN_LAPS.load(folder)
     assert [(x["car_idx"], x["me"], x["data"], x["lap"]) for x in doc["laps"]] == [(ME, True, "any_car", 2), (FAST, False, "any_car", 2)] and len(laps) == 2
+    assert [x["video"] for x in doc["laps"]] == [None, {"path": "courses/une/seen_lap-5-2.mp4", "start_s": 135.0, "end_s": 249.6}]
     assert doc["track"] == {"id": OULTON, "name": "Oulton Park", "config": "International", "length_m": 4307.0, "origin": [53.180009, -2.612779]}
     assert not (folder / chain.FILMS).exists(), "les films ne restent pas"
     schema = json.loads(DRIVEN_LAP.schema.read_text(encoding="utf-8"))
@@ -325,6 +340,58 @@ def test_un_film_rate_ne_perd_pas_les_autres(filmed):
     with pytest.raises(filming.NotFilmed, match="mon tour"):
         chain.read_race(folder, say=lambda *_: None)
     assert len(log.shot) == chain.TRIES, "sans mon tour, rien d'autre ne se lirait"
+
+
+def test_la_video_d_un_tour_ne_se_filme_qu_une_fois(filmed):
+    """Relire un tour garde la sienne. Seule, elle se filme sans rien relire ; celle d'un tour qui n'est plus lu s'efface."""
+    folder, log = filmed
+    log.missed = {"5-Chase"}
+    assert [x["video"] for x in chain.read_race(folder, say=lambda *_: None)] == [None], "sans elle, le tour se lit quand même"
+    assert not chain.film_laps(folder, say=lambda *_: None) and log.watched == [(FAST, 2, "5-Chase")] * 2 * chain.TRIES
+    log.missed, log.held = set(), {"5-Chase"}
+    assert not chain.film_laps(folder, say=lambda *_: None), "un fichier occupé non plus n'arrête rien"
+    log.held, log.shot[:], log.watched[:], log.opened[:] = set(), [], [], []
+    (stale := folder / "seen_lap-7-1.mp4").write_bytes(b"x")
+    assert cli.main([str(folder), "--video"]) == 0 and log.opened == [("une.rpy", "oulton international")]
+    assert log.shot == [] and log.watched == [(FAST, 2, "5-Chase")] and not (folder / chain.FILMS).exists()
+    before = SEEN_LAPS.load(folder)["laps"][0]
+    assert before["video"]["path"] == "courses/une/seen_lap-5-2.mp4" and (folder / "seen_lap-5-2.mp4").exists()
+    assert chain.film_laps(folder, say=lambda *_: None) and len(log.opened) == 1, "déjà filmée"
+    assert chain.read_race(folder, say=lambda *_: None)[0]["video"] == before["video"] and len(log.watched) == 1 and not stale.exists()
+    (folder / "seen_lap-5-2.mp4").unlink()
+    assert chain.film_laps(folder, say=lambda *_: None) and len(log.watched) == 2, "effacée, elle se refait"
+
+
+def test_une_lecture_ratee_ne_laisse_pas_sa_video(filmed, monkeypatch):
+    """Filmée avant que le tour se lise, elle n'appartiendrait à aucun. Celle qu'on regarde pendant ce temps attend la fois suivante."""
+    folder, log = filmed
+
+    def unreadable(*_):
+        raise UnreadableFilm("référence : ses changements de caméra ne se voient pas")
+    with monkeypatch.context() as patch:
+        patch.setattr(reading, "reference", unreadable)
+        assert cli.main([str(folder)]) == 1
+    assert log.watched and not list(folder.glob("seen_lap-*"))
+    (old := folder / "seen_lap-7-1.mp4").write_bytes(b"x")
+    removed = []
+
+    def refused(file):
+        removed.append(file.name)
+        raise PermissionError("l'appli la montre")
+    with monkeypatch.context() as patch:
+        patch.setattr(race, "remove_file", refused)
+        assert cli.main([str(folder)]) == 0 and removed == [old.name]
+    assert cli.main([str(folder)]) == 0 and sorted(p.name for p in folder.glob("seen_lap-*")) == ["seen_lap-5-2.mp4"]
+
+
+def test_des_tours_illisibles_ne_font_effacer_aucune_video(filmed):
+    """Écrits par une version plus récente : rien ne dit quelles vidéos sont à eux, et leur replay n'est peut-être plus là."""
+    folder, _ = filmed
+    chain.read_race(folder, say=lambda *_: None)
+    file = SEEN_LAPS.path(folder)
+    file.write_text(json.dumps({**json.loads(file.read_text(encoding="utf-8")), "version": "9.0"}), encoding="utf-8")
+    race.sweep(folder)
+    assert (folder / "seen_lap-5-2.mp4").exists()
 
 
 def test_les_films_gardes_se_relisent_sans_iracing(filmed):
@@ -407,6 +474,7 @@ def test_la_lecture_suivante_efface_ce_qu_une_lecture_tuee_net_a_laisse(filmed, 
         assert reading_it.stdout.readline().strip() == b"filme"
         reading_it.kill()
     (his / "apres.mp4").write_bytes(b"x")
+    (unfinished := left.parent / "seen_lap-5-2.part.mp4").write_bytes(b"x")
     created = videos.created
     monkeypatch.setattr(videos, "created", lambda p: created(p) + 3600 * (p.name == "apres.mp4"))
     monkeypatch.setattr(filming, "IRACING_VIDEOS", his)
@@ -416,7 +484,7 @@ def test_la_lecture_suivante_efface_ce_qu_une_lecture_tuee_net_a_laisse(filmed, 
     assert left.exists() and (his / "partielle.mp4").exists()
     monkeypatch.setattr(filming, "sim_ouvert", lambda: False)
     chain.read_race(folder, say=lambda *_: None)
-    assert not left.exists() and kept.exists() and sorted(p.name for p in his.iterdir()) == ["apres.mp4", "avant.mp4"]
+    assert not left.exists() and not unfinished.exists() and kept.exists() and sorted(p.name for p in his.iterdir()) == ["apres.mp4", "avant.mp4"]
     assert not cut_short()
 
 
@@ -456,16 +524,33 @@ def test_un_ordre_perdu_pendant_le_chargement_se_redonne(monkeypatch):
         filming._go_to(game, 12, 0.05)
 
 
+def test_le_film_attend_la_premiere_camera(game, tmp_path, monkeypatch):
+    """La vidéo se date sur deux changements de caméra. Dans une vraie prise, le premier ordre s'est perdu : la voiture était déjà vue par la
+    caméra du tour, et le premier changement manquait."""
+    monkeypatch.setattr(filming, "AGAIN_S", 0.0)
+    on_air = []
+    monkeypatch.setattr(filming, "_play", lambda ir, *_: on_air.append(ir["CamGroupNumber"]) or ([70, 230], 0.0))
+    filming.shoot(game(lost=2), FAST, CHASE, 100, 200, tmp_path / "5-Chase", lambda *_: None)
+    assert on_air == [1], "d'en haut, avant le tour"
+
+
 class FilmingGame:
-    """iRacing pendant un film : il obéit, et dépose sa vidéo quand la capture s'arrête."""
-    def __init__(self, folder, size, rate):
-        self.folder, self.size, self.rate = folder, size, rate
+    """iRacing pendant un film : il obéit (sauf aux `lost` premiers changements de caméra), et dépose sa vidéo quand la capture s'arrête."""
+    def __init__(self, folder, size, rate, lost=0):
+        self.folder, self.size, self.rate, self.lost = folder, size, rate, lost
+        self.told = {"SessionNum": 2, "DriverInfo": {"Drivers": [{"CarIdx": FAST, "CarNumber": "07"}]}, "CamCarIdx": FAST, "CamGroupNumber": 0}
 
     def __getitem__(self, name):
-        return {"SessionNum": 2, "DriverInfo": {"Drivers": [{"CarIdx": FAST, "CarNumber": "07"}]}}[name]
+        return self.told[name]
 
     def __getattr__(self, name):
         return lambda *_: None
+
+    def cam_switch_num(self, number, group, camera):
+        assert number == "07"
+        self.lost -= 1
+        if self.lost < 0:
+            self.told["CamGroupNumber"] = group
 
     def video_capture(self, order):
         if order == "end":
@@ -482,16 +567,16 @@ def game(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "irsdk", SimpleNamespace(VideoCaptureMode=modes, CameraState=SimpleNamespace(ui_hidden=0)))
     seconds = iter(range(10 ** 6))
     monkeypatch.setattr(videos, "time", SimpleNamespace(time=lambda: next(seconds), sleep=lambda _: None))
-    monkeypatch.setattr(filming, "time", SimpleNamespace(sleep=lambda _: None))
+    monkeypatch.setattr(filming, "time", SimpleNamespace(sleep=lambda _: None, monotonic=time.monotonic))
     monkeypatch.setattr(filming, "camera_groups", lambda ir: [{"name": name, "num": k} for k, name in enumerate((CHASE, ABOVE))])
     monkeypatch.setattr(filming, "CarRecorder", lambda number: SimpleNamespace(start=lambda: None, stop=lambda: None, save=lambda *_: None))
     monkeypatch.setattr(filming, "read_car_frames", lambda folder, cars: "relevé")
     monkeypatch.setattr(filming, "_go_to", lambda *_: None)
-    monkeypatch.setattr(filming, "_play", lambda *_: [70, 230])
+    monkeypatch.setattr(filming, "_play", lambda *_: ([70, 230], 0.0))
     monkeypatch.setattr(filming, "IRACING_VIDEOS", tmp_path / "videos")
     (tmp_path / "videos").mkdir()
     (tmp_path / "videos" / "a-moi.mp4").write_bytes(b"x")
-    return lambda size=FORMAT[:2], rate=FORMAT[2]: FilmingGame(tmp_path / "videos", size, rate)
+    return lambda size=FORMAT[:2], rate=FORMAT[2], lost=0: FilmingGame(tmp_path / "videos", size, rate, lost)
 
 
 def test_un_film_se_range_dans_son_dossier(game, tmp_path):

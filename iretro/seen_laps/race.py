@@ -1,13 +1,15 @@
 """Quels tours lire dans une course, lequel des miens leur sert de référence, et où ils sont dans le replay."""
 from __future__ import annotations
 
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
 import numpy as np
 
-from ..formats import COURSE, TELEMETRY, TRACE, read_raw, time_jumps
+from .. import common
+from ..formats import COURSE, SEEN_LAPS, TELEMETRY, TRACE, read_raw, remove_file, time_jumps
 from ..launch_replay import replay_dir
 from ..other_driver.recording import RATE
 from ..telemetrie import extraction
@@ -82,6 +84,28 @@ def found(folder: Path, course: dict, car: int, lap: dict) -> Lap:
         raise NothingToRead(f"le jeu s'est figé pendant le tour {lap['n']} : le replay n'en a pas tout")
     start = float(np.median(seen[during, 1] - seen[during, 0] * RATE))
     return Lap(car, car == me(course), lap, *(round(lap[k] * RATE + start) for k in ("debut_s", "fin_s")))
+
+
+def video_name(car: int | str, number: int | str) -> str:
+    return f"seen_lap-{car}-{number}.mp4"
+
+
+def videos(folder: Path) -> dict[tuple[int, int], dict]:
+    """La vidéo des tours déjà écrits dans seen_laps.json, tant que son fichier est là : (voiture, tour) -> vidéo."""
+    laps = (SEEN_LAPS.read(folder) or {}).get("laps") or []
+    return {(lap["car_idx"], lap["lap"]): lap["video"] for lap in laps if lap["video"] and (common.DATA_DIR / lap["video"]["path"]).is_file()}
+
+
+def sweep(folder: Path) -> None:
+    """Efface les vidéos sans tour dans seen_laps.json : celles d'une lecture ratée ou arrêtée net, d'un tour qui n'est plus lu. S'il est là
+    mais ne se lit pas (abîmé, ou d'une version plus récente), rien ne dit lesquelles : aucune."""
+    if SEEN_LAPS.path(folder).is_file() and SEEN_LAPS.read(folder) is None:
+        return
+    kept = {video_name(*lap) for lap in videos(folder)}
+    for file in folder.glob(video_name("*", "*")):          # celle qui s'écrivait encore (.part.mp4) aussi
+        if file.name not in kept:
+            with suppress(OSError):                         # quelqu'un la regarde : la prochaine fois
+                remove_file(file)
 
 
 def was_wet(course: dict) -> bool:
