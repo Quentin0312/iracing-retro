@@ -598,9 +598,10 @@ def test_reglage_mis_de_cote_puis_chaine_tuee_et_relancee(tmp_path, monkeypatch,
     windows.simulateur = True
     assert not ec.preparer(sim_deja_ouvert=True, say=lambda m: None)
     changer_la_camera(ir)
+    assert ec.reglages_a_remettre()             # encore ouvert : c'est celui de la chaîne morte
     windows.simulateur = False
     ec._attendre_puis_remettre()
-    assert (ir / "camera.ini").read_bytes() == MIENNE and windows.filets == set()
+    assert (ir / "camera.ini").read_bytes() == MIENNE and windows.filets == set() and not ec.reglages_a_remettre()
 
 
 def test_reglage_mis_de_cote_a_son_filet_meme_si_rien_d_autre_ne_change(tmp_path, monkeypatch, rien_de_vrai):
