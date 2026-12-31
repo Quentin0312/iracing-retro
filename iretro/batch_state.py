@@ -40,7 +40,7 @@ SPECTATED = "spectateur"          # ma voiture n'y roule pas (iretro.trace.Spect
 NO_RACE = "sans_course"           # replay d'une séance sans course (essais libres…) ou arrêté avant le départ : pareil
 DUPLICATE = "doublon"             # course déjà filmée depuis un autre fichier de replay (iretro.same_race) : pareil
 # Étapes suivies dans `progress`, dans l'ordre (la page Analyses en tire sa barre d'avancement)
-PROGRESS_STEPS = ("archive", "capture", "compression", "extraction", "analyse", "telemetrie")
+PROGRESS_STEPS = ("archive", "capture", "compression", "extraction", "analyse", "telemetrie", "plus_rapide")
 
 LOCK_NAME = "lot.verrou"
 JOURNAL_DIR = "journal"

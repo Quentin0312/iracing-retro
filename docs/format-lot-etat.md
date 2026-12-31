@@ -16,7 +16,7 @@ après chaque étape (`essai.json` à la place pour un essai court, même format
   "rf_1600_oulton_park8.rpy": {
    "statut": "fait", "essais": 1, "dernier_essai": "2026-12-20T21:00:12", "duree_min": 34.6,
    "etapes": {"archive": "ok", "retro": "ok", "course": "ok", "compression": "ok",
-              "extraction": "ok", "analyse": "ok", "comparaison": "ok", "telemetrie": "ignoree", "evenements": "ok"},
+              "extraction": "ok", "analyse": "ok", "comparaison": "ok", "telemetrie": "ignoree", "evenements": "ok", "plus_rapide": "ok"},
    "progress": {"current": null, "current_since": null, "finished": {"archive": "2026-12-20T21:01:02"}}
   }}}
 ```
@@ -44,6 +44,9 @@ après chaque étape (`essai.json` à la place pour un essai court, même format
   ancien peut le contenir pour l'extraction. `evenements` (events.json, dernière étape) n'existe
   que depuis le 21/12 : un état plus ancien ne l'a pas, l'étape est alors faite au lot suivant ; de même `comparaison`
   (reference_gap.json), depuis le 24/12, et `tour` (driven_lap.json, seulement après une télémétrie `ok`), depuis le 30/12.
+- `plus_rapide` (seen_laps.json et la vidéo de son tour, `iretro.seen_laps`), la dernière étape, depuis le 31/12 : elle rouvre iRacing.
+  `ignoree` s'il n'y a personne à lire (aucun plus rapide sur ma voiture, piste mouillée, pas assez de mes tours). Ratée ou arrêtée,
+  elle manque seulement : la course est `fait`. Elle ne se rattrape pas sur les courses déjà analysées.
 - Les clés d'origine restent en français (pas de renommage hors version majeure).
 
 Historique : 1.3, statut `doublon` ; 1.2, statut `sans_course` ; 1.1, statut `spectateur`. Avant la 1.0 versionnée, le fichier notait `"version": 1` sans champ `format` ; il se
@@ -81,7 +84,7 @@ La page Analyses lit `replays.<nom>.progress` pour montrer le vrai avancement.
 - `current_since` : heure locale (ISO, sans fuseau) où elle a commencé, `null` si `current` l'est.
 - `finished` : heure de fin de chaque étape terminée (réussie ou non : le résultat est dans `etapes`).
 - Étapes, dans l'ordre : `archive`, `capture` (course entière, d'où sont découpés les moments),
-  `compression`, `extraction`, `analyse`, `telemetrie`. Une étape sans objet (course entière
+  `compression`, `extraction`, `analyse`, `telemetrie`, `plus_rapide`. Une étape sans objet (course entière
   désactivée, extraction échouée) est absente de `finished` ou notée aussitôt finie. L'étape
   `evenements` (quelques secondes) n'a pas d'entrée à elle : elle est comptée dans `telemetrie`, comme `tour`, et `comparaison` dans `analyse`.
 - `progress` est remis à zéro au début de chaque essai. Le statut du replay (`statut` : `en_cours`,

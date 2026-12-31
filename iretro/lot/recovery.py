@@ -169,10 +169,23 @@ def reprendre_lecture_morte() -> None:
         log(f"Films de cette lecture non effacés : {err} (nouvel essai à la prochaine analyse).")
 
 
+def remettre_apres_lecture_tuee(avant) -> None:
+    """Après une lecture lancée par le lot, si elle a été arrêtée net (figée, temps dépassé). Son iRacing est refermé même s'il ne répond
+    plus : tant que ses réglages restent à remettre, c'est encore lui. `avant` : ce qui était ouvert avant le lot."""
+    from ..ecran_capture import reglages_a_remettre
+    from ..fermeture import fermer_iracing, sim_ouvert
+    from ..seen_laps import cut_short
+    if cut_short() and sim_ouvert() and reglages_a_remettre():
+        lacher_son()
+        remettre_mode_affichage()
+        fermer_iracing(avant, None, say=log)
+    reprendre_lecture_morte()
+
+
 def reprendre_apres_lot_mort(etat: dict, morts: list[tuple[str, str | None, float | None]], sauver=None) -> None:
     """Remise en ordre de ce qu'un lot mort a laissé : simulateur ouvert sur un replay, réglages
     d'écran et son d'iRacing changés, vidéo et son partiels de la capture, replay resté « en cours »
-    (il compte comme un essai raté et sera repris)."""
+    (il compte comme un essai raté et sera repris, sauf s'il ne lui manquait que le tour du plus rapide)."""
     if not morts:
         return
     for nom, etape, _ in morts:
@@ -186,8 +199,13 @@ def reprendre_apres_lot_mort(etat: dict, morts: list[tuple[str, str | None, floa
         e = etat["replays"].get(nom)
         if e is None:
             continue
-        e["statut"] = batch_state.RETRY if e.get("essais", 0) < batch_state.max_tries() else batch_state.ABANDONED
-        e["erreur"] = f"lot arrêté net pendant « {etape or 'une étape'} »"
+        if etape == "plus_rapide":           # la course était faite avant elle
+            e["statut"] = batch_state.DONE
+            e["etapes"]["plus_rapide"] = progress.ECHEC
+            e.pop("erreur", None)
+        else:
+            e["statut"] = batch_state.RETRY if e.get("essais", 0) < batch_state.max_tries() else batch_state.ABANDONED
+            e["erreur"] = f"lot arrêté net pendant « {etape or 'une étape'} »"
         progress.noter_avancement(e)
     if sauver:
         sauver()

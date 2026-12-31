@@ -18,19 +18,23 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import batch_state
-from .formats import ANALYSIS_SETTINGS, INDEX, IRACING_LAPS, is_filmed, needs_compression
+from .formats import ANALYSIS_SETTINGS, INDEX, IRACING_LAPS, SEEN_LAPS, is_filmed, needs_compression
 
 FORMAT = "iretro.analyses-view"
-VERSION = "1.4"   # 1.1 : running.step, l'étape réelle du lot ; 1.2 : running.stopping ; 1.3 : moving ; 1.4 : history[].missed, races[].can_retry
+# 1.1 : running.step, l'étape réelle du lot ; 1.2 : running.stopping ; 1.3 : moving ; 1.4 : history[].missed, races[].can_retry ;
+# 1.5 : étape plus_rapide
+VERSION = "1.5"
 DEFAULT_DURATION_MIN = 35.0    # tant qu'aucune course n'a été analysée sur ce PC
 MAX_NIGHTS = 10                # nuits gardées dans l'historique
 START_GRACE = timedelta(minutes=15)   # le temps laissé à l'analyse de la nuit pour démarrer avant de la dire sautée
 SAMPLE_COURSES = 20            # courses mesurées pour estimer la place d'une course
 DATA_ONLY_MIN = 3.0            # une course déjà filmée et montée : seules les données sont refaites
+FASTEST_MIN = 14.0             # rouvrir le replay, filmer le tour du plus rapide sous trois angles et le mien, lire les films
 COMPRESSION_MIN = 4.0          # compression de la course entière, si elle reste à faire
 # Part de chaque étape du lot dans une analyse complète (batch_state.PROGRESS_STEPS), pour que la barre
-# suive les étapes réelles : filmer la course dans iRacing est de loin le plus long.
-STEP_WEIGHTS = {"archive": 0.03, "capture": 0.70, "compression": 0.12, "extraction": 0.07, "analyse": 0.05, "telemetrie": 0.03}
+# suive les étapes réelles : filmer la course, puis lire le plus rapide, prennent presque tout.
+STEP_WEIGHTS = {"archive": 0.02, "capture": 0.43, "compression": 0.08, "extraction": 0.02, "analyse": 0.02, "telemetrie": 0.02,
+                "plus_rapide": 0.41}
 DEFAULT_SETTINGS = {"nightly": False, "time": "00:00", "shutdown": False}
 
 
@@ -75,8 +79,8 @@ def scheduled_since(root: Path) -> datetime | None:
 
 # ---------------------------------------------------------------- petites fonctions pures
 def typical_duration_min(state: dict) -> float:
-    """Durée habituelle d'une analyse : la médiane de celles déjà faites sur ce PC."""
-    done = [e["duree_min"] for e in state["replays"].values()
+    """Durée habituelle d'une analyse : la médiane de celles déjà faites sur ce PC. Avant la 1.5, elles ne lisaient pas le plus rapide."""
+    done = [e["duree_min"] + (0 if "plus_rapide" in (e.get("etapes") or {}) else FASTEST_MIN) for e in state["replays"].values()
             if e.get("statut") == "fait" and isinstance(e.get("duree_min"), (int, float)) and e["duree_min"] > 0]
     return float(statistics.median(done)) if done else DEFAULT_DURATION_MIN
 
@@ -86,7 +90,8 @@ def duration_of(root: Path, name: str, typical: timedelta) -> timedelta:
     quelques minutes seulement si elle est déjà filmée et montée (on ne refait alors que les données)."""
     folder = root / "courses" / Path(name).stem
     if (folder / "moments.json").exists() and is_filmed(folder):
-        return timedelta(minutes=DATA_ONLY_MIN + (COMPRESSION_MIN if needs_compression(folder) else 0))
+        return timedelta(minutes=DATA_ONLY_MIN + (COMPRESSION_MIN if needs_compression(folder) else 0)
+                         + (0 if SEEN_LAPS.path(folder).exists() else FASTEST_MIN))
     return typical
 
 

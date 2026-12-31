@@ -43,7 +43,7 @@ export interface AnalysesViewDoc {
      * Depuis 1.1 : l'étape en cours (lot/etat.json, progress.current) ; null entre deux étapes ou si le lot ne l'a pas encore écrite.
      */
     step?: null | {
-      id: 'archive' | 'capture' | 'compression' | 'extraction' | 'analyse' | 'telemetrie';
+      id: 'archive' | 'capture' | 'compression' | 'extraction' | 'analyse' | 'telemetrie' | 'plus_rapide';
       index: number;
       count: number;
     };

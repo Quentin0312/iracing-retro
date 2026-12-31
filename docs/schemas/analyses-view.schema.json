@@ -92,7 +92,8 @@
                         "compression",
                         "extraction",
                         "analyse",
-                        "telemetrie"
+                        "telemetrie",
+                        "plus_rapide"
                       ]
                     },
                     "index": {

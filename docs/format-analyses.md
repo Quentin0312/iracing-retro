@@ -25,7 +25,7 @@ Sans fichier : `nightly` faux, `time` `00:00`, `shutdown` faux.
 
 ## Vue `iretro.analyses-view` (réponse de `GET /api/analyses`)
 
-Version **1.4** (1.1 : `running.step` ; 1.2 : `running.stopping` ; 1.3 : `moving` ; 1.4 : `history[].missed` et `can_retry`). Schéma : [schemas/analyses-view.schema.json](schemas/analyses-view.schema.json). Pas un
+Version **1.5** (1.1 : `running.step` ; 1.2 : `running.stopping` ; 1.3 : `moving` ; 1.4 : `history[].missed` et `can_retry` ; 1.5 : étape `plus_rapide`). Schéma : [schemas/analyses-view.schema.json](schemas/analyses-view.schema.json). Pas un
 fichier : calculée par `iretro/analyses_view.py` à chaque demande (rapide), à partir de `lot/etat.json`
 (où en est chaque replay, pas encore versionné : chaîne de capture), des réglages ci-dessus, de la liste
 des replays d'iRacing et de l'espace disque.

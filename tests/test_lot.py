@@ -256,13 +256,14 @@ def test_reprise_apres_echec_puis_abandon(tmp_path, monkeypatch):
     a = types.SimpleNamespace(avant_lot=set(), sans_course_entiere=False, camera_course="Chase",
                               score_min=None, duree_max_h=1)
     e = etat()
-    codes = iter([3, 0])                       # 1er soir : course entière ratée ; 2e soir : reprise OK
+    codes = iter([3, 0, 2])                    # 1er soir : course entière ratée ; 2e soir : reprise OK, puis personne de plus rapide
     lances = []
     monkeypatch.setattr(process, "lancer", lambda cmd, d, **k: lances.append(cmd) or next(codes))
     r = race.traiter("r.rpy", src, e, a)
     assert r["statut"] == "echec" and r["etapes"]["retro"] == "ok" and r["etapes"]["course"] == "echec"
     r = race.traiter("r.rpy", src, e, a)
-    assert r["statut"] == "fait" and r["essais"] == 2 and "--reprendre" in lances[-1]
+    assert r["statut"] == "fait" and r["essais"] == 2 and "--reprendre" in lances[-2]
+    assert steps.MODULE_PLUS_RAPIDE in lances[-1] and r["etapes"]["plus_rapide"] == "ignoree", "sans lui, la course n'est pas ratée"
     # une course qui échoue toujours est abandonnée au 3e essai
     monkeypatch.setattr(process, "lancer", lambda cmd, d, **k: 1)
     for _ in range(3):
@@ -836,6 +837,60 @@ def test_arret_pendant_une_etape_de_donnees_ne_compte_pas_d_echec(tmp_path, monk
         pass
 
 
+@pytest.fixture
+def course_faite(tmp_path, monkeypatch):
+    """Une course dont tout est fait, sauf le tour du plus rapide : `traiter(code)` le lit, avec ce code de sortie."""
+    import types
+    monkeypatch.setattr(paths, "DATA_DIR", tmp_path / "sorties")
+    (tmp_path / "sorties" / "lot").mkdir(parents=True)
+    faits = types.SimpleNamespace(lances=[], remis=0, place=1000.0, options={})
+
+    def remettre(avant):
+        faits.remis += 1
+    monkeypatch.setattr(recovery, "remettre_apres_lecture_tuee", remettre)
+    monkeypatch.setattr("iretro.fermeture.fermer_iracing", lambda *a, **k: pytest.fail("Quentin est peut-être en course"))
+    monkeypatch.setattr(paths, "espace_libre_go", lambda: faits.place)
+    monkeypatch.setattr(race, "_deja_filmee", lambda *a, **k: True)
+    monkeypatch.setattr(steps, "a_compresser", lambda d: False)
+    for etape in ("extraire", "analyser", "comparer", "telemetrie", "dessiner_tour", "evenements"):
+        monkeypatch.setattr(steps, etape, lambda nom: progress.OK)
+    src = tmp_path / "r.rpy"
+    src.write_bytes(b"x")
+
+    def traiter(code):
+        monkeypatch.setattr(process, "lancer", lambda cmd, delai, **k: faits.lances.append(cmd) or code)
+        fini = {"archive": "ok", "retro": "ok", "course": "ok"}
+        faits.lances.clear()
+        faits.remis = 0
+        return race.traiter("r.rpy", src, etat(**{"r.rpy": {"statut": "echec", "essais": 1, "etapes": fini}}),
+                            types.SimpleNamespace(avant_lot=set(), duree_max_h=1, **faits.options))
+    faits.traiter = traiter
+    return faits
+
+
+@pytest.mark.parametrize("code, dit", [(0, "ok"), (2, "ignoree"), (1, "echec"), (process.CODE_ARRETE, "echec")])
+def test_le_plus_rapide_se_lit_en_dernier_et_ne_fait_pas_rater_la_course(course_faite, code, dit):
+    r = course_faite.traiter(code)
+    assert r["statut"] == "fait" and r["etapes"]["plus_rapide"] == dit
+    assert [cmd[1:3] + cmd[-1:] for cmd in course_faite.lances] == [["-m", "iretro.seen_laps", "--lot"]]
+    assert r["progress"]["current"] is None and list(r["progress"]["finished"])[-2:] == ["telemetrie", "plus_rapide"]
+    assert course_faite.remis == 1, "l'arrêt demandé a pu finir en arrêt net"
+
+
+def test_une_lecture_figee_est_remise_en_ordre_et_retentee_une_fois(course_faite):
+    assert course_faite.traiter(process.CODE_FIGEE)["etapes"]["plus_rapide"] == "echec"
+    assert len(course_faite.lances) == course_faite.remis == 2
+    course_faite.traiter(-1)                 # temps dépassé : une heure de plus n'y changerait rien
+    assert len(course_faite.lances) == course_faite.remis == 1
+
+
+def test_le_plus_rapide_ne_se_filme_ni_sans_place_ni_pour_un_essai(course_faite):
+    course_faite.place = 1.0
+    assert course_faite.traiter(0)["etapes"]["plus_rapide"] == "echec" and not course_faite.lances
+    course_faite.place, course_faite.options = 1000.0, {"course_max_min": 2}
+    assert "plus_rapide" not in course_faite.traiter(0)["etapes"] and not course_faite.lances
+
+
 def test_arret_pendant_le_rattrapage_ne_change_rien(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "DATA_DIR", tmp_path / "sorties")
     (tmp_path / "sorties" / "lot").mkdir(parents=True)
@@ -1053,10 +1108,10 @@ def test_capture_figee_retentee_une_fois(tmp_path, monkeypatch):
     src.write_bytes(b"x")
     a = types.SimpleNamespace(avant_lot=set(), sans_course_entiere=False, camera_course="Chase",
                               score_min=None, duree_max_h=1)
-    codes, surveilles = iter([process.CODE_FIGEE, 0]), []
+    codes, surveilles = iter([process.CODE_FIGEE, 0, 2]), []
     monkeypatch.setattr(process, "lancer", lambda cmd, d, **k: surveilles.append(k.get("surveiller")) or next(codes))
     r = race.traiter("r.rpy", src, etat(), a)
-    assert r["etapes"]["retro"] == "ok" and remises == ["r.rpy"] and len(surveilles) == 2
+    assert r["etapes"]["retro"] == "ok" and remises == ["r.rpy"] and len(surveilles) == 3      # et le plus rapide
     assert paths.dossier_course("r.rpy") in surveilles[0]      # dossier de la course surveillé
     monkeypatch.setattr(process, "lancer", lambda cmd, d, **k: process.CODE_FIGEE)
     r = race.traiter("r2.rpy", src, etat(), a)                 # figée deux fois : échec, cause notée
@@ -1151,6 +1206,35 @@ def test_un_fichier_occupe_n_arrete_pas_l_analyse(tmp_path, monkeypatch, capsys)
     write_json(note(), {"films": str(tmp_path / "films")})
     recovery.reprendre_lecture_morte()
     assert cut_short() and "non effacés" in capsys.readouterr().out, "nouvel essai à la prochaine analyse"
+
+
+@pytest.mark.parametrize("tuee, a_remettre, ferme", [(True, ["app.ini"], True), (True, [], False), (False, [], False)])
+def test_seul_l_iracing_de_la_lecture_se_referme(tmp_path, monkeypatch, tuee, a_remettre, ferme):
+    # Figé, il ne répond plus : ses réglages encore à remettre disent que c'est le sien. Sans eux, Quentin l'a rouvert depuis ;
+    # sans lecture arrêtée net, il l'a ouvert pendant que la course se compressait.
+    import iretro.common as common
+    from iretro.formats import write_json
+    from iretro.seen_laps import note
+    monkeypatch.setattr(common, "DATA_DIR", tmp_path)
+    monkeypatch.setattr("iretro.fermeture.sim_ouvert", lambda: True)
+    monkeypatch.setattr("iretro.ecran_capture.reglages_a_remettre", lambda: a_remettre)
+    faits = []
+    monkeypatch.setattr("iretro.fermeture.fermer_iracing", lambda avant, ir, say=print: faits.append(avant))
+    for nom in ("lacher_son", "remettre_mode_affichage", "remettre_iracing"):
+        monkeypatch.setattr(recovery, nom, lambda: None)
+    if tuee:
+        write_json(note(), {"films": str(tmp_path / "films")})
+    recovery.remettre_apres_lecture_tuee({"discord.exe"})
+    assert faits == ([{"discord.exe"}] if ferme else [])
+
+
+def test_un_lot_mort_pendant_la_lecture_du_plus_rapide_laisse_la_course_faite(tmp_path):
+    # Au dernier essai, elle passait pour abandonnée alors que sa vidéo et ses données sont là.
+    fini = {"archive": "ok", "retro": "ok", "course": "ok", "extraction": "ok"}
+    e = etat(**{"r.rpy": {"statut": "en_cours", "essais": batch_state.max_tries(), "etapes": fini, "progress": {"current": "plus_rapide"}}})
+    recovery.reprendre_apres_lot_mort(e, recovery.lots_morts(e))
+    r = e["replays"]["r.rpy"]
+    assert r["statut"] == "fait" and r["etapes"]["plus_rapide"] == "echec" and "erreur" not in r and r["progress"]["current"] is None
 
 
 def test_lot_mort_detecte_seulement_verrou_pris(tmp_path, monkeypatch):

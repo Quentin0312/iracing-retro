@@ -438,6 +438,14 @@ def test_rien_ne_se_filme_pendant_une_analyse(filmed, pc):
     assert not log.opened
 
 
+def test_l_analyse_lit_le_plus_rapide_sous_son_propre_verrou(filmed, pc):
+    folder, log = filmed
+    with batch_state.Lock(pc / "lot"):
+        assert cli.main([str(folder), "--lot"]) == 0 and log.opened and SEEN_LAPS.load(folder)["laps"][0]["video"]
+        log.opened.clear()
+        assert cli.main([str(folder), "--lot"]) == 0 and not log.opened, "déjà lu et filmé"
+
+
 def test_un_echec_se_dit_et_ne_laisse_pas_de_film(filmed, capsys):
     folder, log = filmed
     log.missed = {"reference"}
