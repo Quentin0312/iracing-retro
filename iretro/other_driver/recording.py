@@ -52,7 +52,7 @@ class Recording:
     lat_accel: np.ndarray       # m/s², positif à gauche
     long_accel: np.ndarray
     brake: np.ndarray           # 0 à 1
-    throttle: np.ndarray
+    throttle: np.ndarray        # ma pédale, sans les coups de gaz que la voiture donne seule
     # ce que demande en plus un tour filmé (iretro/seen_laps) ; None si l'enregistrement ne l'a pas
     vert_accel: np.ndarray | None = None    # m/s², pesanteur comprise
     rpm: np.ndarray | None = None
@@ -123,7 +123,7 @@ def seen(frame, t, lap_pct, steering_deg, gear, track_surface, lap, length_m: fl
                 clock.lap(lap, x, length_m), length_m)
 
 
-MINE = ("SessionTime", "SessionTick", "LapDistPct", "Lap", "Speed", "Throttle", "Brake", "SteeringWheelAngle", "Gear",
+MINE = ("SessionTime", "SessionTick", "LapDistPct", "Lap", "Speed", "ThrottleRaw", "Throttle", "Brake", "SteeringWheelAngle", "Gear",
         "LatAccel", "LongAccel", "Lat", "Lon", "Alt", "PlayerTrackSurface", "OnPitRoad", "VertAccel", "RPM", "VelocityX", "VelocityY")
 
 
@@ -145,7 +145,7 @@ def from_ibt(path: str | Path, session: int | None = None) -> Recording:
     mine = Seen(clock.t, x, np.degrees(clock.between(raw["SteeringWheelAngle"])), clock.held(raw["Gear"]),
                 clock.surface(raw["PlayerTrackSurface"]), clock.held(raw["OnPitRoad"]) > 0, clock.lap(raw["Lap"], x, length_m), length_m)
     ahead, left = (clock.between(raw[n]) if n in raw else None for n in ("VelocityX", "VelocityY"))
-    return Recording(mine, *(clock.between(raw[n]) for n in
-                             ("Lat", "Lon", "Alt", "Speed", "LatAccel", "LongAccel", "Brake", "Throttle")),
+    pedal = "ThrottleRaw" if "ThrottleRaw" in raw else "Throttle"       # Throttle : ce que reçoit le moteur (telemetrie/extraction.py)
+    return Recording(mine, *(clock.between(raw[n]) for n in ("Lat", "Lon", "Alt", "Speed", "LatAccel", "LongAccel", "Brake", pedal)),
                      *(clock.between(raw[n]) if n in raw else None for n in ("VertAccel", "RPM")),
                      None if ahead is None or left is None else np.arctan2(left, ahead))

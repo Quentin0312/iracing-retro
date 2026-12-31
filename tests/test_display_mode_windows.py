@@ -30,6 +30,7 @@ FAKE_APP = Path(__file__).with_name("fake_iracing_app.py")
 FAKE_PAGE = Path(__file__).with_name("fake_iracing_page.html")
 BROWSERS = (r"Google\Chrome\Application\chrome.exe", r"Microsoft\Edge\Application\msedge.exe")
 REPLAY = "course_7.rpy"
+BROWSER_S = 180.0         # sur une machine de CI chargée, il lui a fallu de 5 à 37 s, et une fois plus de 60 (31/12)
 INI = b"[Video]\r\nvidCaptureEnable=0   \t; Set to 0 to disable\r\nvideoFramerate=1\r\n"
 SLEEP = "import time; time.sleep(120)"
 FROZEN = ("import ctypes, time; ctypes.WinDLL('user32').CreateWindowExW(0x08000080, 'STATIC', 'programme en panne', 0x10C00000, "
@@ -129,7 +130,7 @@ def web_app(python_as, tmp_path):
                           "--no-default-browser-check", "--force-renderer-accessibility", "--window-size=1000,900"])
     app = app_ui.App()
     try:
-        assert ms.wait(lambda: choice(app) == "openxr", 60), app.describe()
+        assert ms.wait(lambda: choice(app) == "openxr", BROWSER_S), (p.poll(), app_ui.windows_of({dm.UI_EXE.lower()}), app.describe())
         yield app
     finally:
         subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)

@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   tests:
-    name: ${{ matrix.os }} · Python ${{ matrix.python }}
+    name: ${{ matrix.os }} · Python ${{ matrix.python }}${{ matrix.half && format(' · {0}', matrix.half) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -22,7 +22,10 @@ jobs:
         include:
           - { os: ubuntu-latest, python: "3.11" }   # version minimale annoncée dans le README
           - { os: ubuntu-latest, python: "3.13" }
-          - { os: windows-latest, python: "3.14" }   # = le Python embarqué dans l'appli installée
+          # 3.14 = le Python embarqué dans l'appli installée. Windows est deux fois plus lent : deux machines, chacune une
+          # moitié des fichiers de tests, par la première lettre de leur nom. Un nouveau fichier tombe forcément dans l'une.
+          - { os: windows-latest, python: "3.14", half: "a à o", other_half: "*/test_[!a-o]*" }
+          - { os: windows-latest, python: "3.14", half: "p à z", other_half: "*/test_[a-o]*" }
     env:
       IRETRO_CI: "1"            # tests/conftest.py : ffmpeg obligatoire, pas de skip silencieux
       PYTHONIOENCODING: utf-8
@@ -85,7 +88,17 @@ jobs:
 
       - name: Tests
         # Un processus par cœur ; un fichier de tests reste dans le même (ses courses simulées ne sont faites qu'une fois).
-        run: python -m pytest -rs --durations=10 -n auto --dist loadfile
+        run: python -m pytest -rs --durations=10 -n auto --dist loadfile ${{ matrix.other_half && format('--ignore-glob="{0}"', matrix.other_half) }}
+
+  # Le nom que la protection de main exige pour Windows : vert quand toutes les séries ci-dessus le sont.
+  windows:
+    name: windows-latest · Python 3.14
+    needs: tests
+    if: ${{ !cancelled() }}      # une série rouge doit le rendre rouge : sauté, il compterait comme réussi
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: echo "Séries de tests ${{ needs.tests.result }}" && test "${{ needs.tests.result }}" = success
 
   app:
     name: Appli · ${{ matrix.os }}
