@@ -947,6 +947,15 @@ def test_iracing_rouvert_pendant_l_analyse_n_est_pas_pris_a_quentin(soir, avant,
     assert soir.lances == ["retro a"] + ["seen_laps a"] * lu and soir.courses()["a.rpy"]["statut"] == "fait"
 
 
+@pytest.mark.parametrize("codes, lances", [
+    ({"retro c": 4}, ["retro a", "retro b", "retro c"]),                                      # écran virtuel disparu
+    ({"seen_laps a": 7}, ["retro a", "retro b", "retro c", "seen_laps a"])])                  # le jeu ne s'ouvre pas à l'écran
+def test_sans_ecran_les_plus_rapides_ne_s_essaient_pas_un_par_un(soir, codes, lances):
+    soir.codes = codes
+    assert soir.analyser() == 0 and soir.lances == lances
+    assert {n: e.get("statut") for n, e in soir.courses().items()} == {"a.rpy": "fait", "b.rpy": "fait", "c.rpy": None if "retro c" in codes else "fait"}
+
+
 def test_rien_a_lire_sans_place_ni_pour_un_essai(soir, monkeypatch):
     soir.codes = {"retro a": lambda: setattr(soir, "place", 1.0) or 0}
     assert main(["--replay", "a"]) == 0 and soir.lances == ["retro a"]

@@ -486,9 +486,12 @@ def test_pendant_que_le_plus_rapide_se_filme_la_course_est_deja_prete(root):
     assert running["id"] == "rf_1600_oulton_park8" and running["step"]["id"] == "plus_rapide" and running["progress"] == 0.5
     assert running["ready_at"] is None and view["auto"]["ready_at"] is None, "rien n'attend plus d'être prêt"
     assert [r["status"] for r in view["history"][0]["races"]] == ["ready"]
-    # une autre course attend : elle passera après ce film
+    # une autre course attend : ce lot a passé toutes les siennes, ce sera pour l'analyse de minuit
     view = valid(analyses_view.build(root, NOW, replays=REPLAYS, free_bytes=10**12))
-    assert [q["ready_at"] for q in view["queue"]] == ["2026-12-20T21:37:00"] and view["auto"]["ready_at"] == "2026-12-20T21:37:00"
+    assert [q["ready_at"] for q in view["queue"]] == ["2026-12-21T00:30:00"] and view["auto"]["ready_at"] == "2026-12-21T00:30:00"
+    analyses_view.write_settings(root, {"nightly": False, "time": "00:00", "shutdown": False})
+    view = valid(analyses_view.build(root, NOW, replays=REPLAYS, free_bytes=10**12))
+    assert view["queue"][0]["ready_at"] == "2026-12-20T21:37:00", "lancée à la main, au plus tôt après ce film"
     verrou.unlink()                     # lot mort pendant le film : rien ne tourne, et la course reste prête
     view = valid(analyses_view.build(root, NOW, replays=REPLAYS[:1], free_bytes=10**12))
     assert view["running"] is None and view["queue"] == [] and view["history"][0]["races"][0]["status"] == "ready"

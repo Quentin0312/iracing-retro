@@ -271,6 +271,8 @@ def build(root: Path, now: datetime | None = None, *, replays: list[tuple[str, f
     scheduled = next_run(now, settings["time"]) if settings["nightly"] else None
     if not running:
         base = scheduled or now
+    elif ready and scheduled:            # ce lot a passé toutes ses courses : ce qui attend est pour le prochain
+        base = max(base, scheduled)
     queue = []
     for name in pending:
         track, date = label(name)

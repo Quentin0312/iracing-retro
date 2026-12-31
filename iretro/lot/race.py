@@ -123,7 +123,7 @@ def _deja_filmee(dossier: Path, et: dict, essai: bool) -> bool:
 
 def lire_plus_rapide(nom: str, e: dict, a, sauver=None) -> str:
     """Le tour du plus rapide d'une course déjà faite, lu et filmé dans son replay. Elle le reste quoi qu'il arrive : raté, arrêté ou
-    coupé net, il manque seulement. Rend le résultat de l'étape."""
+    coupé net, il manque seulement. Rend le résultat de l'étape ; lève SansEcran si le jeu ne peut pas s'ouvrir où il faut."""
     etape, etapes = batch_state.FASTEST_STEP, e["etapes"]
     etapes[etape] = ECHEC                   # écrit avant de commencer : si le PC s'éteint, c'est la vérité
     progress.noter_avancement(e, etape, None, sauver)
@@ -153,15 +153,24 @@ def _lire_plus_rapide(nom: str, a) -> str:
         if code != CODE_FIGEE or essai == 2:
             break
         log("Nouvel essai.")
+    _verifier_ecran(code)
     return {0: OK, steps.CODE_PERSONNE: IGNOREE}.get(code, ECHEC)
+
+
+def _verifier_ecran(code: int) -> None:
+    """Lève SansEcran si le code de sortie de ce qui filmait dit que le jeu ne peut pas s'ouvrir où il faut."""
+    from ..ecran_capture import CODE_SANS_ECRAN
+    from ..iracing.display_mode import CODE_NOT_ON_MONITOR
+    if code == CODE_SANS_ECRAN:
+        raise SansEcran("L'écran virtuel n'apparaît pas")
+    if code == CODE_NOT_ON_MONITOR:
+        raise SansEcran("Le jeu ne s'ouvre pas à l'écran")      # la chaîne vient de dire pourquoi
 
 
 def _capturer(nom: str, source: Path, e: dict, a) -> int:
     """La chaîne `iretro.retro`, retentée une fois si elle se fige. Renvoie son code de sortie. Lève SansEcran si le jeu ne peut pas s'ouvrir où il faut."""
     from ..common import IRACING_VIDEOS
-    from ..ecran_capture import CODE_SANS_ECRAN
     from ..fermeture import fermer_iracing
-    from ..iracing.display_mode import CODE_NOT_ON_MONITOR
     cmd = steps.commande_retro(nom, not a.sans_course_entiere, a.camera_course, a.score_min,
                                getattr(a, "course_max_min", None), source.name)
     for essai_capture in (1, 2):
@@ -179,10 +188,7 @@ def _capturer(nom: str, source: Path, e: dict, a) -> int:
         if code != CODE_FIGEE or essai_capture == 2:
             break
         log("Nouvel essai de la capture (la reprise garde ce qui est déjà fait).")
-    if code == CODE_SANS_ECRAN:
-        raise SansEcran("L'écran virtuel n'apparaît pas")
-    if code == CODE_NOT_ON_MONITOR:
-        raise SansEcran("Le jeu ne s'ouvre pas à l'écran")      # la chaîne vient de dire pourquoi
+    _verifier_ecran(code)
     e["etapes"].update(progress.etapes_apres_retro(code, not a.sans_course_entiere))
     if code == CODE_FIGEE:
         e["erreur"] = "chaîne retro figée (aucun signe de vie), deux fois"

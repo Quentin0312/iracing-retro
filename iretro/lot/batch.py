@@ -24,6 +24,7 @@ class Lot:
     choisis: list[str]                                    # les courses à traiter, dans l'ordre
     avant: dict                                           # les entrées d'avant le lot
     morts: list[tuple[str, str | None, float | None]]     # laissées « en cours » par un lot mort
+    sans_ecran: bool = False                              # le jeu n'a pas pu s'ouvrir où il faut : ce lot ne filme plus rien
 
     def sauver(self) -> None:
         batch_state.save_state(self.fichier_etat, self.etat)
@@ -122,6 +123,7 @@ def _traiter_les_courses(lot: Lot, traitees: set[str]) -> bool:
             return True
         except race.SansEcran as err: # panne du PC : aucun essai compté, et les suivantes rateraient aussi
             log(f"{err} : plus rien n'est filmé.")
+            lot.sans_ecran = True
             lot.remettre_comme_avant(nom)
             progress.garder_en_attente(lot.etat, lot.choisis[i - 1:])
             lot.sauver()
@@ -139,7 +141,7 @@ def _traiter_les_courses(lot: Lot, traitees: set[str]) -> bool:
 def _lire_les_plus_rapides(lot: Lot, traitees: set[str]) -> bool:
     """Le tour du plus rapide de chaque course que ce lot vient de faire. Après elles toutes : un quart d'heure chacun, et iRacing rouvert ;
     aucune course n'attend pour lui, ni n'est à refaire s'il se passe mal. Vrai s'il y en a un de plus."""
-    if getattr(lot.options, "course_max_min", None):       # essai court
+    if lot.sans_ecran or getattr(lot.options, "course_max_min", None):       # essai court
         return False
     lus = 0
     for nom in lot.choisis:
@@ -148,6 +150,9 @@ def _lire_les_plus_rapides(lot: Lot, traitees: set[str]) -> bool:
             continue
         try:
             lus += race.lire_plus_rapide(nom, e, lot.options, lot.sauver) == progress.OK
+        except race.SansEcran as err:       # les suivants rateraient aussi
+            log(f"{err} : plus rien n'est filmé.")
+            break
         except Exception as err:  # noqa: BLE001  (les courses sont faites : rien n'arrête plus le lot)
             log(f"Erreur inattendue : {type(err).__name__} : {err}")
     return lus > 0
