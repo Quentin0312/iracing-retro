@@ -18,23 +18,22 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import batch_state
-from .formats import ANALYSIS_SETTINGS, INDEX, IRACING_LAPS, SEEN_LAPS, is_filmed, needs_compression
+from .formats import ANALYSIS_SETTINGS, INDEX, IRACING_LAPS, is_filmed, needs_compression
 
 FORMAT = "iretro.analyses-view"
 # 1.1 : running.step, l'étape réelle du lot ; 1.2 : running.stopping ; 1.3 : moving ; 1.4 : history[].missed, races[].can_retry ;
-# 1.5 : étape plus_rapide
+# 1.5 : étape plus_rapide, running.ready_at null quand la course est déjà prête
 VERSION = "1.5"
 DEFAULT_DURATION_MIN = 35.0    # tant qu'aucune course n'a été analysée sur ce PC
 MAX_NIGHTS = 10                # nuits gardées dans l'historique
 START_GRACE = timedelta(minutes=15)   # le temps laissé à l'analyse de la nuit pour démarrer avant de la dire sautée
 SAMPLE_COURSES = 20            # courses mesurées pour estimer la place d'une course
 DATA_ONLY_MIN = 3.0            # une course déjà filmée et montée : seules les données sont refaites
-FASTEST_MIN = 14.0             # rouvrir le replay, filmer le tour du plus rapide sous trois angles et le mien, lire les films
 COMPRESSION_MIN = 4.0          # compression de la course entière, si elle reste à faire
+FASTEST_MIN = 14.0             # le tour du plus rapide : rouvrir le replay, le filmer sous trois angles et le mien, lire les films
 # Part de chaque étape du lot dans une analyse complète (batch_state.PROGRESS_STEPS), pour que la barre
-# suive les étapes réelles : filmer la course, puis lire le plus rapide, prennent presque tout.
-STEP_WEIGHTS = {"archive": 0.02, "capture": 0.43, "compression": 0.08, "extraction": 0.02, "analyse": 0.02, "telemetrie": 0.02,
-                "plus_rapide": 0.41}
+# suive les étapes réelles : filmer la course dans iRacing est de loin le plus long.
+STEP_WEIGHTS = {"archive": 0.03, "capture": 0.70, "compression": 0.12, "extraction": 0.07, "analyse": 0.05, "telemetrie": 0.03}
 DEFAULT_SETTINGS = {"nightly": False, "time": "00:00", "shutdown": False}
 
 
@@ -79,8 +78,8 @@ def scheduled_since(root: Path) -> datetime | None:
 
 # ---------------------------------------------------------------- petites fonctions pures
 def typical_duration_min(state: dict) -> float:
-    """Durée habituelle d'une analyse : la médiane de celles déjà faites sur ce PC. Avant la 1.5, elles ne lisaient pas le plus rapide."""
-    done = [e["duree_min"] + (0 if "plus_rapide" in (e.get("etapes") or {}) else FASTEST_MIN) for e in state["replays"].values()
+    """Durée habituelle d'une analyse : la médiane de celles déjà faites sur ce PC."""
+    done = [e["duree_min"] for e in state["replays"].values()
             if e.get("statut") == "fait" and isinstance(e.get("duree_min"), (int, float)) and e["duree_min"] > 0]
     return float(statistics.median(done)) if done else DEFAULT_DURATION_MIN
 
@@ -90,8 +89,7 @@ def duration_of(root: Path, name: str, typical: timedelta) -> timedelta:
     quelques minutes seulement si elle est déjà filmée et montée (on ne refait alors que les données)."""
     folder = root / "courses" / Path(name).stem
     if (folder / "moments.json").exists() and is_filmed(folder):
-        return timedelta(minutes=DATA_ONLY_MIN + (COMPRESSION_MIN if needs_compression(folder) else 0)
-                         + (0 if SEEN_LAPS.path(folder).exists() else FASTEST_MIN))
+        return timedelta(minutes=DATA_ONLY_MIN + (COMPRESSION_MIN if needs_compression(folder) else 0))
     return typical
 
 
@@ -169,6 +167,11 @@ def step_progress(progress: dict | None, now: datetime, own: timedelta) -> tuple
     return min(0.99, value), step
 
 
+def filming_fastest(entry: dict) -> bool:
+    """Le tour du plus rapide de cette course se filme, une fois toutes celles du lot faites : elle est déjà prête."""
+    return entry.get("statut") == batch_state.DONE and (entry.get("progress") or {}).get("current") == batch_state.FASTEST_STEP
+
+
 def failure_reason(entry: dict) -> str:
     """Pourquoi une analyse a échoué, en un mot que l'appli sait dire (la première étape en échec)."""
     steps = entry.get("etapes", {})
@@ -224,14 +227,15 @@ def build(root: Path, now: datetime | None = None, *, replays: list[tuple[str, f
         return datetime.fromtimestamp(stamps[name]).isoformat(timespec="seconds") if name in stamps else None
 
     # Ce qui tourne : le verrou du lot, qui dit aussi quels replays il traite. La course en cours est
-    # celle que le lot marque « en_cours » ; avant qu'il y arrive (il démarre, il attend qu'iRacing
-    # soit fermé), c'est la première de son verrou.
+    # celle que le lot marque « en_cours », puis celle dont il filme le plus rapide ; avant qu'il y arrive
+    # (il démarre, il attend qu'iRacing soit fermé), c'est la première de son verrou.
     lock = None if moving else batch_state.read_lock(root / "lot")
     running = None
     current = None
+    ready = False            # la course en cours est déjà prête : il ne reste que son plus rapide à filmer
     if lock is not None:
         mine = set(lock["replays"])
-        active = [(n, e) for n, e in state["replays"].items() if e.get("statut") == "en_cours" and e.get("dernier_essai")
+        active = [(n, e) for n, e in state["replays"].items() if (e.get("statut") == "en_cours" or filming_fastest(e)) and e.get("dernier_essai")
                   and (not mine or n in mine)]
         if active:
             current = max(active, key=lambda ne: ne[1]["dernier_essai"])
@@ -241,25 +245,32 @@ def build(root: Path, now: datetime | None = None, *, replays: list[tuple[str, f
             # deux courses ou après un arrêt faute de place, on ne devine pas : la barre reste sans nom.)
             current = (lock["replays"][0], {})
         lock_time = datetime.fromisoformat(lock["started"]) if lock["started"] else now
-        started = datetime.fromisoformat(current[1]["dernier_essai"]) if current and current[1].get("dernier_essai") else lock_time
-        own = duration_of(root, current[0], duration) if current else duration
-        ready = max(started + own, now + timedelta(minutes=1))
+        ready = current is not None and filming_fastest(current[1])
+        if ready:
+            started, own = datetime.fromisoformat(current[1]["progress"]["current_since"]), timedelta(minutes=FASTEST_MIN)
+        else:
+            started = datetime.fromisoformat(current[1]["dernier_essai"]) if current and current[1].get("dernier_essai") else lock_time
+            own = duration_of(root, current[0], duration) if current else duration
+        base = max(started + own, now + timedelta(minutes=1))
         elapsed = (now - started) / own
         track, date = label(current[0]) if current else (None, None)
         value, step = round(min(0.95, max(0.02, elapsed)), 2), None
         real = step_progress(current[1].get("progress"), now, own) if current and current[1].get("statut") == "en_cours" else None
         if real is not None:
             value, step = round(max(0.01, real[0]), 2), real[1]
+        elif ready:
+            step = {"id": batch_state.FASTEST_STEP, "index": 1, "count": 1}      # sa barre est à elle
         running = {"id": Path(current[0]).stem if current else None, "track": track,
                    "date": date or (stamp_iso(current[0]) if current else None),
-                   "progress": value, "step": step, "ready_at": ready.isoformat(timespec="seconds"),
+                   "progress": value, "step": step, "ready_at": None if ready else base.isoformat(timespec="seconds"),
                    "stopping": batch_state.stop_file(root / "lot").exists()}
 
     # Ce qui attend : ce que le lot de cette nuit prendrait, du plus ancien au plus récent.
     picked = batch_state.select(list(replays or []), state, batch_state.since(state, now.timestamp()))
     pending = [n for n in picked if not (current and n == current[0])]
     scheduled = next_run(now, settings["time"]) if settings["nightly"] else None
-    base = datetime.fromisoformat(running["ready_at"]) if running else (scheduled or now)
+    if not running:
+        base = scheduled or now
     queue = []
     for name in pending:
         track, date = label(name)
@@ -267,8 +278,8 @@ def build(root: Path, now: datetime | None = None, *, replays: list[tuple[str, f
         queue.append({"id": Path(name).stem, "file": name, "track": track,
                       "date": date or stamp_iso(name),
                       "ready_at": base.isoformat(timespec="seconds")})
-    waiting = len(queue) + (1 if running else 0)
-    auto_ready = (datetime.fromisoformat(queue[-1]["ready_at"]) if queue else datetime.fromisoformat(running["ready_at"])) if scheduled and waiting else None
+    waiting = len(queue) + (1 if running and not ready else 0)
+    auto_ready = base if scheduled and waiting else None
 
     # L'historique : une ligne par nuit, d'après le dernier essai de chaque replay.
     nights: dict[str, list[dict]] = {}

@@ -87,8 +87,8 @@ describe('nightLines', () => {
 describe('formatStep', () => {
   it('dit l’étape réelle avec les mots du pilote', () => {
     expect(formatStep({ id: 'capture', index: 2, count: 6 })).toBe('Filmage dans iRacing');
-    expect(formatStep({ id: 'telemetrie', index: 6, count: 7 })).toBe('Lecture de la télémétrie');
-    expect(formatStep({ id: 'plus_rapide', index: 7, count: 7 })).toBe('Filmage du plus rapide');
+    expect(formatStep({ id: 'telemetrie', index: 6, count: 6 })).toBe('Lecture de la télémétrie');
+    expect(formatStep({ id: 'plus_rapide', index: 1, count: 1 })).toBe('Filmage du pilote le plus rapide');
     expect(formatStep(null)).toBeNull();
     expect(formatStep(undefined)).toBeNull();
   });

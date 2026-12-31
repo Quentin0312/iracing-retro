@@ -40,7 +40,9 @@ SPECTATED = "spectateur"          # ma voiture n'y roule pas (iretro.trace.Spect
 NO_RACE = "sans_course"           # replay d'une séance sans course (essais libres…) ou arrêté avant le départ : pareil
 DUPLICATE = "doublon"             # course déjà filmée depuis un autre fichier de replay (iretro.same_race) : pareil
 # Étapes suivies dans `progress`, dans l'ordre (la page Analyses en tire sa barre d'avancement)
-PROGRESS_STEPS = ("archive", "capture", "compression", "extraction", "analyse", "telemetrie", "plus_rapide")
+PROGRESS_STEPS = ("archive", "capture", "compression", "extraction", "analyse", "telemetrie")
+# Le tour du plus rapide, filmé une fois toutes les courses du lot faites : la course est déjà `fait` et le reste (iretro.lot.batch)
+FASTEST_STEP = "plus_rapide"
 
 LOCK_NAME = "lot.verrou"
 JOURNAL_DIR = "journal"
@@ -304,6 +306,6 @@ def _lock_path(where: str | Path) -> Path:
     return where if where.name == LOCK_NAME else where / LOCK_NAME
 
 
-__all__ = ["OK", "FAILED", "SKIPPED", "MISSING", "RUNNING", "DONE", "RETRY", "ABANDONED", "SPECTATED", "NO_RACE", "DUPLICATE", "PROGRESS_STEPS",
+__all__ = ["OK", "FAILED", "SKIPPED", "MISSING", "RUNNING", "DONE", "RETRY", "ABANDONED", "SPECTATED", "NO_RACE", "DUPLICATE", "PROGRESS_STEPS", "FASTEST_STEP",
            "LOCK_NAME", "STOP_NAME", "LOCK_STALE_S", "max_tries", "empty_state", "load_state", "save_state",
            "reset_entries", "start_of_day", "since", "select", "identify", "dated_name", "fingerprint", "will_retry", "read_lock", "Lock", "touch_lock", "runs", "stop_file"]

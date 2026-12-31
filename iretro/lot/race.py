@@ -1,4 +1,4 @@
-"""Une course traitée de bout en bout : archive, capture, compression, les données de l'appli, puis le tour du plus rapide."""
+"""Une course traitée de bout en bout : archive, capture, compression, puis les données de l'appli. À part, le tour du plus rapide."""
 from __future__ import annotations
 
 import time
@@ -75,15 +75,10 @@ def traiter(nom: str, source: Path, etat: dict, a, sauver=None) -> dict:
             et["tour"] = steps.dessiner_tour(nom)
         if filmee_ici and et["telemetrie"] == OK:
             steps.controler_son(d)
-        # quelques secondes, comptées dans l'étape de la télémétrie sur la barre d'avancement de la page Analyses
+        # quelques secondes, comptées dans la dernière étape de la barre d'avancement de la page Analyses
         et["evenements"] = steps.evenements(nom)
         note(finie="telemetrie")
     note()
-    if progress.statut_final(et) == batch_state.DONE and not getattr(a, "course_max_min", None):
-        note("plus_rapide")
-        et["plus_rapide"] = _lire_plus_rapide(nom, a)
-        # sans `note` : arrêtée à la demande, elle manque seulement, et la course reste faite
-        progress.noter_avancement(e, None, "plus_rapide", sauver)
 
     e["statut"] = progress.statut_final(et)
     if e["statut"] == batch_state.DONE:
@@ -126,10 +121,27 @@ def _deja_filmee(dossier: Path, et: dict, essai: bool) -> bool:
     return et.get("retro") == OK and et.get("course") in (OK, IGNOREE) and (dossier / "moments.json").exists()
 
 
+def lire_plus_rapide(nom: str, e: dict, a, sauver=None) -> str:
+    """Le tour du plus rapide d'une course déjà faite, lu et filmé dans son replay. Elle le reste quoi qu'il arrive : raté, arrêté ou
+    coupé net, il manque seulement. Rend le résultat de l'étape."""
+    etape, etapes = batch_state.FASTEST_STEP, e["etapes"]
+    etapes[etape] = ECHEC                   # écrit avant de commencer : si le PC s'éteint, c'est la vérité
+    progress.noter_avancement(e, etape, None, sauver)
+    try:
+        etapes[etape] = _lire_plus_rapide(nom, a)
+    finally:
+        progress.noter_avancement(e, None, etape, sauver)
+        log(f"Tour du plus rapide de {nom} : {etapes[etape]}")
+    return etapes[etape]
+
+
 def _lire_plus_rapide(nom: str, a) -> str:
-    """Le tour du plus rapide, lu et filmé dans le replay. Raté, il manque seulement : la course est faite. La lecture n'ouvre pas
-    iRacing s'il sert déjà, et le referme elle-même ; arrêtée net, seul celui qu'elle avait ouvert se referme."""
+    """La lecture n'ouvre pas iRacing s'il sert déjà, et le referme elle-même ; arrêtée net, seul celui qu'elle avait ouvert se referme."""
     from ..common import IRACING_VIDEOS
+    from ..fermeture import instantane
+    if instantane() - a.avant_lot:          # le lot referme ce qu'il ouvre : Quentin s'apprête à courir, ou court
+        log(f"iRacing a été ouvert entre-temps : le plus rapide de {nom} n'est pas filmé.")
+        return ECHEC
     if paths.espace_libre_go() < config().lot.espace_min_go:
         log(f"Moins de {config().lot.espace_min_go} Go libres : le plus rapide de {nom} n'est pas filmé.")
         return ECHEC

@@ -47,7 +47,10 @@ export interface AnalysesViewDoc {
       index: number;
       count: number;
     };
-    ready_at: string;
+    /**
+     * Heure où la course sera prête ; null si elle l'est déjà et que seul le tour du plus rapide se filme encore.
+     */
+    ready_at: string | null;
     /**
      * Depuis 1.2 : l'arrêt a été demandé (bouton Arrêter), le lot termine proprement l'étape en cours.
      */

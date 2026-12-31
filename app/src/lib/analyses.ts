@@ -97,7 +97,7 @@ const STEPS: Record<RunningStep['id'], string> = {
   extraction: 'Lecture des données',
   analyse: 'Calcul de l’analyse',
   telemetrie: 'Lecture de la télémétrie',
-  plus_rapide: 'Filmage du plus rapide',
+  plus_rapide: 'Filmage du pilote le plus rapide',
 };
 
 /**

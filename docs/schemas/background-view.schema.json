@@ -69,7 +69,8 @@
                         "compression",
                         "extraction",
                         "analyse",
-                        "telemetrie"
+                        "telemetrie",
+                        "plus_rapide"
                       ]
                     },
                     "index": {
@@ -91,7 +92,11 @@
               ]
             },
             "ready_at": {
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Heure où la course sera prête ; null si elle l'est déjà et que seul le tour du plus rapide se filme encore."
             },
             "stopping": {
               "type": "boolean",
@@ -118,7 +123,7 @@
       "description": "Une analyse peut se lancer d'ici (Windows, aucun déplacement en cours)."
     },
     "last_run": {
-      "description": "La dernière analyse finie ; null si aucune, ou pendant une analyse.",
+      "description": "La dernière analyse finie ; null si aucune, ou pendant une analyse. Celle qui ne fait plus que filmer les plus rapides y est déjà : ses courses sont prêtes.",
       "anyOf": [
         {
           "type": "null"

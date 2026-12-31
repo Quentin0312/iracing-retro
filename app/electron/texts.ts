@@ -6,7 +6,7 @@ export const STEPS: Record<string, string> = {
   extraction: 'Lecture des données',
   analyse: 'Calcul de l’analyse',
   telemetrie: 'Lecture de la télémétrie',
-  plus_rapide: 'Filmage du plus rapide',
+  plus_rapide: 'Filmage du pilote le plus rapide',
 };
 export const REASONS: Record<string, string> = {
   copy: 'le replay n’a pas pu être copié',

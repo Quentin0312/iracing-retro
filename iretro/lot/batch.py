@@ -1,4 +1,4 @@
-"""Le déroulé d'un lot : verrou, journal, courses l'une après l'autre, puis données périmées et extinction."""
+"""Le déroulé d'un lot : verrou, journal, courses l'une après l'autre, données périmées, tours des plus rapides, puis extinction."""
 from __future__ import annotations
 
 import argparse
@@ -77,6 +77,8 @@ def _derouler(lot: Lot, debut: datetime) -> int:
         if not a.sans_rattrapage:
             steps.rattraper_extractions(lot.etat, traitees)
         steps.envoyer_a_distance()
+        if _lire_les_plus_rapides(lot, traitees):
+            steps.envoyer_a_distance()
         arret = stop.arret_demande()
     if arret:     # ni rattrapage, ni nouvelle date de lot, ni extinction : Quentin est là
         if a.eteindre:
@@ -132,6 +134,23 @@ def _traiter_les_courses(lot: Lot, traitees: set[str]) -> bool:
         lot.sauver()
         log(f"{nom} : {e.get('statut')}" + (f" ({e['erreur']})" if e.get("erreur") else ""))
     return False
+
+
+def _lire_les_plus_rapides(lot: Lot, traitees: set[str]) -> bool:
+    """Le tour du plus rapide de chaque course que ce lot vient de faire. Après elles toutes : un quart d'heure chacun, et iRacing rouvert ;
+    aucune course n'attend pour lui, ni n'est à refaire s'il se passe mal. Vrai s'il y en a un de plus."""
+    if getattr(lot.options, "course_max_min", None):       # essai court
+        return False
+    lus = 0
+    for nom in lot.choisis:
+        e = lot.etat["replays"].get(nom, {})
+        if stop.arret_demande() or nom not in traitees or e.get("statut") != batch_state.DONE:
+            continue
+        try:
+            lus += race.lire_plus_rapide(nom, e, lot.options, lot.sauver) == progress.OK
+        except Exception as err:  # noqa: BLE001  (les courses sont faites : rien n'arrête plus le lot)
+            log(f"Erreur inattendue : {type(err).__name__} : {err}")
+    return lus > 0
 
 
 def _date_du_lot(lot: Lot, debut: datetime) -> datetime:

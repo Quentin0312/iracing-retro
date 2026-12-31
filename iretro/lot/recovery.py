@@ -13,9 +13,11 @@ from .journal import log
 def lots_morts(etat: dict) -> list[tuple[str, str | None, float | None]]:
     """Replays laissés « en cours » par un lot dont le processus a disparu (tué avec la session qui
     l'avait lancé, PC coupé) : (nom, étape en cours, début de l'étape). À lire avant toute
-    modification de l'état, et à traiter seulement une fois le verrou pris (aucun lot vivant)."""
-    return [(n, (e.get("progress") or {}).get("current"), progress.debut_etape(e))
-            for n, e in etat["replays"].items() if e.get("statut") == batch_state.RUNNING]
+    modification de l'état, et à traiter seulement une fois le verrou pris (aucun lot vivant).
+    Une course faite en est, si le tour du plus rapide s'y filmait."""
+    en_cours = [(n, e, (e.get("progress") or {}).get("current")) for n, e in etat["replays"].items()]
+    return [(n, etape, progress.debut_etape(e)) for n, e, etape in en_cours
+            if e.get("statut") == batch_state.RUNNING or etape == batch_state.FASTEST_STEP]
 
 
 def jeter_capture_partielle(nom: str, depuis: float | None, raison: str) -> None:
@@ -185,7 +187,7 @@ def remettre_apres_lecture_tuee(avant) -> None:
 def reprendre_apres_lot_mort(etat: dict, morts: list[tuple[str, str | None, float | None]], sauver=None) -> None:
     """Remise en ordre de ce qu'un lot mort a laissé : simulateur ouvert sur un replay, réglages
     d'écran et son d'iRacing changés, vidéo et son partiels de la capture, replay resté « en cours »
-    (il compte comme un essai raté et sera repris, sauf s'il ne lui manquait que le tour du plus rapide)."""
+    (il compte comme un essai raté et sera repris). Une course déjà faite le reste, sans le tour du plus rapide."""
     if not morts:
         return
     for nom, etape, _ in morts:
@@ -199,11 +201,7 @@ def reprendre_apres_lot_mort(etat: dict, morts: list[tuple[str, str | None, floa
         e = etat["replays"].get(nom)
         if e is None:
             continue
-        if etape == "plus_rapide":           # la course était faite avant elle
-            e["statut"] = batch_state.DONE
-            e["etapes"]["plus_rapide"] = progress.ECHEC
-            e.pop("erreur", None)
-        else:
+        if etape != batch_state.FASTEST_STEP:
             e["statut"] = batch_state.RETRY if e.get("essais", 0) < batch_state.max_tries() else batch_state.ABANDONED
             e["erreur"] = f"lot arrêté net pendant « {etape or 'une étape'} »"
         progress.noter_avancement(e)

@@ -59,6 +59,16 @@ def test_pendant_une_analyse(root):
     assert view["running"]["id"] == "rf_1600_oulton_park9" and view["last_run"] is None
 
 
+def test_pendant_que_le_plus_rapide_se_filme(root):
+    lock(root, ["monza.rpy"])
+    state = batch_state.load_state(root / "lot")
+    state["replays"]["monza.rpy"] |= {"dernier_essai": "2026-12-21T00:55:02", "progress": {"current": "plus_rapide", "current_since": "2026-12-21T00:58:00", "finished": {}}}
+    batch_state.save_state(root / "lot", state)
+    view = build(root, sim_open=lambda: True)          # iRacing ouvert : c'est encore l'analyse, pas une course
+    assert view["running"]["step"]["id"] == "plus_rapide" and view["running"]["ready_at"] is None
+    assert {(r["id"], r["ready"]) for r in view["last_run"]["races"]} == {("monza", True), ("imola", False)}      # déjà prêtes : la notification part
+
+
 def test_pendant_une_course_rien_n_est_lu(root, monkeypatch):
     monkeypatch.setattr(analyses_view, "build", lambda *a, **k: pytest.fail("rien ne doit être lu"))
     view = build(root, sim_open=lambda: True, replays=lambda: pytest.fail("rien ne doit être lu"))
