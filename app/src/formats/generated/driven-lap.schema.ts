@@ -149,7 +149,7 @@ export interface Lap {
     [k: string]: unknown | undefined;
   }[];
   /**
-   * le film de ce tour, vu de derrière la voiture ; null ou absent s'il n'a pas été filmé, et pour le mien, qui est dans la course entière (1.1)
+   * le film de ce tour, vu de derrière la voiture ; null ou absent s'il n'a pas été filmé : le mien se lit alors dans la course entière (1.1)
    */
   video?: null | {
     /**
