@@ -72,6 +72,8 @@ export class Background {
   private view: BackgroundView | null = null;
   /** L'analyse dont le résultat est déjà connu (l’heure de sa fin) ; undefined tant qu'aucune réponse n'est venue. */
   private known: string | null | undefined;
+  /** L'analyse dont les courses étaient prêtes avant sa fin (l’heure de son début) : sa fin n'apprend plus rien. */
+  private told: string | null = null;
   private timer: NodeJS.Timeout | null = null;
   private stopped = false;
   private asking: Promise<void> | null = null;
@@ -137,13 +139,14 @@ export class Background {
     }
     this.hooks.show(view);
     if (this.racing) return; // la vue ne dit alors rien de la dernière analyse, et rien ne s'affiche en course
-    if (view.running) {
+    const last = view.last_run;
+    if (view.running && !last) {
       this.known ??= null; // elle tournait déjà à l'ouverture de l'appli : sa fin est une nouvelle
       return;
     }
-    const last = view.last_run;
-    const isNew = this.known !== undefined && last !== null && last.ended !== this.known;
+    const isNew = this.known !== undefined && last !== null && last.ended !== this.known && last.started !== this.told;
     this.known = last?.ended ?? null;
+    if (view.running && last) this.told = last.started; // il ne reste que les plus rapides à filmer
     const notice = isNew ? runNotice(last) : null;
     if (notice) this.hooks.notify(notice);
   }

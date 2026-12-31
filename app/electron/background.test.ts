@@ -69,6 +69,18 @@ describe('Background', () => {
     expect(notices.map((notice) => notice.body)).toEqual(['Monza']);
   });
 
+  it('prévient dès que les courses sont prêtes, sans attendre que les plus rapides soient filmés, puis plus rien', async () => {
+    const filming = (ended: string, ...races: ReturnType<typeof race>[]): BackgroundView => ({ ...finished(ended, ...races), sim_open: true, running: { track: 'Spa', progress: 0.1, step: { id: 'plus_rapide' } } });
+    await next(IDLE);
+    await next(RUNNING);
+    await next(filming('22 h 40', race('a', 'Spa'), race('b', 'Monza')));
+    expect(notices.map((notice) => notice.title)).toEqual(['2 courses prêtes']);
+    await next({ ...RUNNING, running: { track: null, progress: 0.02, step: null } }); // entre deux filmages
+    await next(filming('22 h 55', race('a', 'Spa'), race('b', 'Monza')));
+    await next(finished('23 h 10', race('a', 'Spa'), race('b', 'Monza')));
+    expect(notices).toHaveLength(1);
+  });
+
   it('prévient aussi pour une analyse déjà en cours à l’ouverture de l’appli', async () => {
     await next(RUNNING);
     await next(finished('ce soir', race('b', 'Monza')));

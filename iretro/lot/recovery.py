@@ -13,9 +13,11 @@ from .journal import log
 def lots_morts(etat: dict) -> list[tuple[str, str | None, float | None]]:
     """Replays laissés « en cours » par un lot dont le processus a disparu (tué avec la session qui
     l'avait lancé, PC coupé) : (nom, étape en cours, début de l'étape). À lire avant toute
-    modification de l'état, et à traiter seulement une fois le verrou pris (aucun lot vivant)."""
-    return [(n, (e.get("progress") or {}).get("current"), progress.debut_etape(e))
-            for n, e in etat["replays"].items() if e.get("statut") == batch_state.RUNNING]
+    modification de l'état, et à traiter seulement une fois le verrou pris (aucun lot vivant).
+    Une course faite en est, si le tour du plus rapide s'y filmait."""
+    en_cours = [(n, e, (e.get("progress") or {}).get("current")) for n, e in etat["replays"].items()]
+    return [(n, etape, progress.debut_etape(e)) for n, e, etape in en_cours
+            if e.get("statut") == batch_state.RUNNING or etape == batch_state.FASTEST_STEP]
 
 
 def jeter_capture_partielle(nom: str, depuis: float | None, raison: str) -> None:
@@ -169,10 +171,23 @@ def reprendre_lecture_morte() -> None:
         log(f"Films de cette lecture non effacés : {err} (nouvel essai à la prochaine analyse).")
 
 
+def remettre_apres_lecture_tuee(avant) -> None:
+    """Après une lecture lancée par le lot, si elle a été arrêtée net (figée, temps dépassé). Son iRacing est refermé même s'il ne répond
+    plus : tant que ses réglages restent à remettre, c'est encore lui. `avant` : ce qui était ouvert avant le lot."""
+    from ..ecran_capture import reglages_a_remettre
+    from ..fermeture import fermer_iracing, sim_ouvert
+    from ..seen_laps import cut_short
+    if cut_short() and sim_ouvert() and reglages_a_remettre():
+        lacher_son()
+        remettre_mode_affichage()
+        fermer_iracing(avant, None, say=log)
+    reprendre_lecture_morte()
+
+
 def reprendre_apres_lot_mort(etat: dict, morts: list[tuple[str, str | None, float | None]], sauver=None) -> None:
     """Remise en ordre de ce qu'un lot mort a laissé : simulateur ouvert sur un replay, réglages
     d'écran et son d'iRacing changés, vidéo et son partiels de la capture, replay resté « en cours »
-    (il compte comme un essai raté et sera repris)."""
+    (il compte comme un essai raté et sera repris). Une course déjà faite le reste, sans le tour du plus rapide."""
     if not morts:
         return
     for nom, etape, _ in morts:
@@ -186,8 +201,9 @@ def reprendre_apres_lot_mort(etat: dict, morts: list[tuple[str, str | None, floa
         e = etat["replays"].get(nom)
         if e is None:
             continue
-        e["statut"] = batch_state.RETRY if e.get("essais", 0) < batch_state.max_tries() else batch_state.ABANDONED
-        e["erreur"] = f"lot arrêté net pendant « {etape or 'une étape'} »"
+        if etape != batch_state.FASTEST_STEP:
+            e["statut"] = batch_state.RETRY if e.get("essais", 0) < batch_state.max_tries() else batch_state.ABANDONED
+            e["erreur"] = f"lot arrêté net pendant « {etape or 'une étape'} »"
         progress.noter_avancement(e)
     if sauver:
         sauver()

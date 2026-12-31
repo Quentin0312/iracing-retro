@@ -74,7 +74,10 @@ export function AnalysesPage() {
     void act('/api/analyses/settings', { nightly: view.auto.nightly, time: view.auto.time, shutdown: view.auto.shutdown, ...change });
 
   const { running, queue, auto } = view;
-  const waiting = queue.length + (running ? 1 : 0);
+  // Sans heure, la course en cours est déjà prête : seul le tour du plus rapide se filme encore.
+  const ready = running?.ready_at === null;
+  const waiting = queue.length + (running && !ready ? 1 : 0);
+  const stopLabel = ready ? 'Arrêter le filmage' : 'Arrêter l’analyse';
   const canLaunch = view.can_run && !running && !busy;
 
   return (
@@ -97,7 +100,7 @@ export function AnalysesPage() {
               {running && view.can_run ? (
                 // Pendant une analyse, l'action du bloc est de l'arrêter (rien d'autre ne peut partir).
                 <Button disabled={busy || running.stopping === true} onClick={() => setAskingStop(true)}>
-                  {running.stopping ? 'Arrêt en cours' : 'Arrêter l’analyse'}
+                  {running.stopping ? 'Arrêt en cours' : stopLabel}
                 </Button>
               ) : (
                 <Button variant="primary" disabled={!canLaunch || queue.length === 0} onClick={() => setAsking({ id: null })}>
@@ -111,11 +114,13 @@ export function AnalysesPage() {
           {!view.can_run && !view.moving && <EmptyState title="Les analyses se lancent depuis le PC Windows qui pilote iRacing." />}
           {running && (
             <ProgressBar
-              label={`Analyse en cours · ${raceLabel(running, now)}`}
+              label={`${(ready && formatStep(running.step)) || 'Analyse en cours'} · ${raceLabel(running, now)}`}
               detail={
                 running.stopping
                   ? 'arrêt en cours, iRacing se referme'
-                  : [formatStep(running.step), `prête ${formatReadyIn(running.ready_at, new Date(view.generated_at))}`].filter(Boolean).join(' · ')
+                  : running.ready_at === null
+                    ? ''
+                    : [formatStep(running.step), `prête ${formatReadyIn(running.ready_at, new Date(view.generated_at))}`].filter(Boolean).join(' · ')
               }
               value={running.progress}
             />
@@ -191,7 +196,7 @@ export function AnalysesPage() {
       </Card>
       {askingStop && (
         <ConfirmDialog
-          title="Arrêter l’analyse"
+          title={stopLabel}
           confirmLabel="Arrêter"
           onCancel={() => setAskingStop(false)}
           onConfirm={() => {
@@ -199,7 +204,7 @@ export function AnalysesPage() {
             void act('/api/analyses/stop', {});
           }}
         >
-          L’étape en cours s’arrête proprement et iRacing se referme. La course revient dans « À analyser » et aucune autre ne démarre.
+          {!ready && 'L’étape en cours s’arrête proprement et iRacing se referme. La course revient dans « À analyser » et aucune autre ne démarre.'}
         </ConfirmDialog>
       )}
       {asking && (

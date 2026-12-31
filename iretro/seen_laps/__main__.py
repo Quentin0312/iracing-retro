@@ -32,17 +32,20 @@ def main(argv=None) -> int:
     p.add_argument("--garder-films", action="store_true", help="ne pas supprimer les films une fois lus")
     p.add_argument("--sans-filmer", action="store_true", help="relire les films gardés")
     p.add_argument("--video", action="store_true", help="filmer seulement, pour les regarder, les tours déjà lus")
+    p.add_argument("--lot", action="store_true", help="appelé par l'analyse, qui tient déjà le verrou : rien si le plus rapide est déjà lu et filmé")
     a = p.parse_args(argv)
     from ..batch_state import Lock
     from ..common import DATA_DIR, arret_propre, lower_priority
     from ..other_driver.track import NotEnoughLaps
     from .chain import film_laps, read_race
     from .knowledge import NotEnoughKnown
-    from .race import NothingToRead
+    from .race import NothingToRead, is_up_to_date
     arret_propre()
     lower_priority()
     try:
-        with nullcontext() if a.sans_filmer else Lock(DATA_DIR / "lot"):
+        if a.lot and is_up_to_date(a.dossier):
+            return 0
+        with nullcontext() if a.sans_filmer or a.lot else Lock(DATA_DIR / "lot"):
             if a.video:
                 return 0 if film_laps(a.dossier, say=log) else 1
             laps = read_race(a.dossier, control=a.controle, film=not a.sans_filmer, keep=a.garder_films, say=log)

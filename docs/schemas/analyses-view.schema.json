@@ -92,7 +92,8 @@
                         "compression",
                         "extraction",
                         "analyse",
-                        "telemetrie"
+                        "telemetrie",
+                        "plus_rapide"
                       ]
                     },
                     "index": {
@@ -114,7 +115,11 @@
               ]
             },
             "ready_at": {
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Heure où la course sera prête ; null si elle l'est déjà et que seul le tour du plus rapide se filme encore."
             },
             "stopping": {
               "type": "boolean",

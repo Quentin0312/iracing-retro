@@ -60,7 +60,7 @@
           },
           "etapes": {
             "type": "object",
-            "description": "Résultat de chaque étape : archive, retro, course, compression, extraction, analyse, comparaison, telemetrie, tour, evenements.",
+            "description": "Résultat de chaque étape : archive, retro, course, compression, extraction, analyse, comparaison, telemetrie, tour, evenements, plus_rapide.",
             "additionalProperties": {
               "enum": [
                 "ok",

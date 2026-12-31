@@ -122,6 +122,20 @@ test('sans analyse ni historique, la page le dit', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Tout analyser maintenant' })).toBeDisabled();
 });
 
+test('pendant que le plus rapide se filme, la course est déjà prête', async ({ page }) => {
+  const view = read();
+  const running = { ...(view['running'] as Record<string, unknown>), progress: 0.4, step: { id: 'plus_rapide', index: 1, count: 1 }, ready_at: null };
+  await openAnalyses(page, { ...view, running });
+  await expect(page.getByRole('progressbar', { name: 'Filmage du pilote le plus rapide · Oulton Park · aujourd’hui 19 h 20', exact: true })).toBeVisible();
+  await expect(page.getByText(/· prête /)).toHaveCount(0);
+  await expect(page.getByText(/^2 courses prêtes vers/)).toBeVisible(); // celles qui attendent, pas elle
+  expect(await layoutProblems(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Arrêter le filmage' }).click();
+  await expect(page.getByRole('dialog', { name: 'Arrêter le filmage' })).toBeVisible();
+  await expect(page.getByText('La course revient dans')).toHaveCount(0); // elle ne revient nulle part
+  expect(await layoutProblems(page)).toEqual([]);
+});
+
 test('Arrêter demande confirmation, puis la barre dit que l’arrêt est en cours', async ({ page }) => {
   const { posts } = await openAnalyses(page);
   await page.getByRole('button', { name: 'Arrêter l’analyse' }).click();

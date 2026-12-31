@@ -21,9 +21,11 @@ MODULE_COMPARAISON = "iretro.reference"
 MODULE_TELEMETRIE = "iretro.telemetrie"
 MODULE_TOUR = "iretro.driven_lap"
 MODULE_EVENEMENTS = "iretro.events"
+MODULE_PLUS_RAPIDE = "iretro.seen_laps"
 MODULE_DISTANCE = "iretro.remote.sync"
 MODULE_CONTROLE_SON = "iretro.controle_son"
 CODE_SANS_TELEMETRIE = 2            # code de iretro.telemetrie et iretro.driven_lap : la course n'a pas de quoi
+CODE_PERSONNE = 2                   # code de iretro.seen_laps : aucun plus rapide à lire, ou pas de quoi le lire
 
 
 def commande_retro(nom: str, course_entiere: bool, camera: str, score_min: int | None,
@@ -42,6 +44,10 @@ def commande_retro(nom: str, course_entiere: bool, camera: str, score_min: int |
     if score_min is not None:
         cmd += ["--score-min", str(score_min)]
     return cmd
+
+
+def commande_plus_rapide(dossier: Path) -> list[str]:
+    return [sys.executable, "-m", MODULE_PLUS_RAPIDE, str(dossier), "--lot"]
 
 
 def course_filmee(dossier: Path) -> bool:

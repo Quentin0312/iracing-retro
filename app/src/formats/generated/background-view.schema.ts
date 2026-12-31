@@ -31,11 +31,14 @@ export interface BackgroundViewDoc {
      * Depuis 1.1 : l'étape en cours (lot/etat.json, progress.current) ; null entre deux étapes ou si le lot ne l'a pas encore écrite.
      */
     step?: null | {
-      id: 'archive' | 'capture' | 'compression' | 'extraction' | 'analyse' | 'telemetrie';
+      id: 'archive' | 'capture' | 'compression' | 'extraction' | 'analyse' | 'telemetrie' | 'plus_rapide';
       index: number;
       count: number;
     };
-    ready_at: string;
+    /**
+     * Heure où la course sera prête ; null si elle l'est déjà et que seul le tour du plus rapide se filme encore.
+     */
+    ready_at: string | null;
     /**
      * Depuis 1.2 : l'arrêt a été demandé (bouton Arrêter), le lot termine proprement l'étape en cours.
      */
@@ -51,7 +54,7 @@ export interface BackgroundViewDoc {
    */
   can_run: boolean;
   /**
-   * La dernière analyse finie ; null si aucune, ou pendant une analyse.
+   * La dernière analyse finie ; null si aucune, ou pendant une analyse. Celle qui ne fait plus que filmer les plus rapides y est déjà : ses courses sont prêtes.
    */
   last_run: null | {
     started: string;

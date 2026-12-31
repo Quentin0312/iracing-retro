@@ -96,6 +96,12 @@ def videos(folder: Path) -> dict[tuple[int, int], dict]:
     return {(lap["car_idx"], lap["lap"]): lap["video"] for lap in laps if lap["video"] and (common.DATA_DIR / lap["video"]["path"]).is_file()}
 
 
+def is_up_to_date(folder: Path) -> bool:
+    """Le plus rapide de cette course est déjà lu, et sa vidéo est là."""
+    quickest = fastest(COURSE.load(folder))
+    return quickest is not None and (quickest[0], quickest[1]["n"]) in videos(folder)
+
+
 def sweep(folder: Path) -> None:
     """Efface les vidéos sans tour dans seen_laps.json : celles d'une lecture ratée ou arrêtée net, d'un tour qui n'est plus lu. S'il est là
     mais ne se lit pas (abîmé, ou d'une version plus récente), rien ne dit lesquelles : aucune."""

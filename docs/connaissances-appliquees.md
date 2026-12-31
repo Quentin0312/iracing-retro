@@ -142,7 +142,7 @@ Bornes :
 
 ### Son tour entier, vu d'en haut
 
-`iretro/seen_laps/` (30/12/2026) lit d'un autre pilote tout ce que la carte montre de mon tour : trajectoire, vitesse, pédales, rapports, techniques. Il écrit `seen_laps.json`, au format de mon meilleur tour ([format-tour.md](format-tour.md)).
+`iretro/seen_laps/` (30/12/2026) lit d'un autre pilote tout ce que la carte montre de mon tour : trajectoire, vitesse, pédales, rapports, techniques. Il écrit `seen_laps.json`, au format de mon meilleur tour ([format-tour.md](format-tour.md)). Chaque analyse le lance d'elle-même, une fois toutes ses courses faites ([étape `plus_rapide`](format-lot-etat.md)) ; à la main :
 
 ```
 python -m iretro.seen_laps iRacingRetro\courses\<course>               le plus rapide de ceux qui ont ma voiture
