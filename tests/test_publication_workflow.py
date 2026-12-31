@@ -95,7 +95,7 @@ def depot(tmp_path, monkeypatch):
 def test_quand_une_version_se_publie(depot, lancer, fichiers, sortie, tete, publie):
     fini, sorties, _ = lancer("Version", depot(fichiers, tete), GH_LAST=f"v0.1.{sortie}")
     assert fini.returncode == 0, fini.stderr
-    assert sorties["version"] == f"0.1.{tete}"
+    assert (sorties["version"], sorties["last"]) == (f"0.1.{tete}", f"v0.1.{sortie}")
     assert (sorties.get("skip") != "true") == publie, fini.stdout
 
 
@@ -107,7 +107,10 @@ def test_sans_reponse_de_github_la_publication_echoue_au_lieu_de_se_dire_faite(d
 
 @pytest.mark.parametrize("pannes, essais, reussie", [(0, 1, True), (1, 2, True), (3, 3, False)])
 def test_une_erreur_de_github_se_retente(tmp_path, lancer, pannes, essais, reussie):
-    fini, _, appels = lancer("Release GitHub", tmp_path, GH_FAILURES=str(pannes), VERSION="0.1.2", SHA="abc")
+    fini, _, appels = lancer("Release GitHub", tmp_path, GH_FAILURES=str(pannes), VERSION="0.1.3", LAST="v0.1.1",
+                             SHA="abc")
     assert (fini.returncode == 0) == reussie
     assert len(appels) == essais
-    assert all(a.startswith("release create v0.1.2 --target abc") and a.endswith("latest.yml") for a in appels)
+    for appel in appels:
+        assert appel.startswith("release create v0.1.3 --target abc") and appel.endswith("latest.yml")
+        assert "--notes-start-tag v0.1.1 " in appel  # les notes reprennent aussi ce qu'une version ratée portait

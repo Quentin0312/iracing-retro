@@ -57,6 +57,7 @@ jobs:
           version="$base.$count"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           last=$(gh release view --json tagName --jq .tagName | tr -d '\r')
+          echo "last=$last" >> "$GITHUB_OUTPUT"
           changed=$(git diff --name-only "$last" HEAD -- . ':!*.md')
           if [ "${last##*.}" -ge "$count" ]; then
             echo "$last est déjà publiée : rien à faire."
@@ -107,10 +108,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
+          LAST: ${{ steps.version.outputs.last }}   # notes de version depuis la dernière sortie
         run: |
           for attempt in 1 2 3; do
             [ "$attempt" = 1 ] || sleep 60
-            gh release create "v$VERSION" --target "$SHA" --title "iRacingRetro $VERSION" --generate-notes \
+            gh release create "v$VERSION" --target "$SHA" --title "iRacingRetro $VERSION" \
+              --generate-notes --notes-start-tag "$LAST" \
               "iRacingRetro-Setup-$VERSION.exe" "iRacingRetro-Setup-$VERSION.exe.blockmap" latest.yml && exit 0
             echo "::warning::Publication de la version $VERSION ratée (essai $attempt sur 3)."
           done

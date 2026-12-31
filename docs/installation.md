@@ -133,7 +133,7 @@ redescend pas).
   (donc dans l'appli et `latest.yml`) et dans `build.json` (donc pour `iretro.version`).
 - La CI construit le runtime et l'installateur sous Windows et crée la release `v<version>` sur
   le commit fusionné, avec l'installateur, son `.blockmap` et `latest.yml`, et des notes de
-  version tirées des titres des PR fusionnées depuis la précédente.
+  version tirées des titres des PR fusionnées depuis la dernière version sortie.
 - Rien n'est publié si seuls des `.md` ont changé depuis la dernière version publiée, ni si cette
   version, ou une plus récente, est déjà sortie.
 - Si GitHub répond par une erreur au moment de publier, la CI recommence, trois fois au plus. Si la
