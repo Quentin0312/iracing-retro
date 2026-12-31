@@ -25,6 +25,20 @@
   width: min(calc((100vh - var(--player-around)) * 16 / 9 + 2 * var(--space-4) + 2px), calc(100vw - 2 * var(--space-6)));
 }
 
+.dialog[data-size='xl'] {
+  /* Deux vidéos l'une à côté de l'autre, sous le titre et au-dessus des commandes. */
+  --around: 280px;
+  min-width: 0;
+  width: min(calc((100vh - var(--around)) * 32 / 9 + 2 * var(--space-4)), calc(100vw - 2 * var(--space-6)));
+}
+
+@media (max-width: 640px) {
+  .dialog[data-size='xl'] {
+    width: 100%;
+    max-width: calc(100vw - 2 * var(--space-2));
+  }
+}
+
 .dialog::backdrop {
   background: var(--color-overlay);
   opacity: 0.8;

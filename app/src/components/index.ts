@@ -16,7 +16,6 @@ export {
 } from './Chart';
 export { Button, Checkbox, PeriodSelect, SegmentedControl, Select, StarToggle, TextField, type CheckboxProps } from './Controls';
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
-export { CornerDuel, type CornerDuelProps } from './CornerDuel';
 export { CornerPlace, type CornerPlaceProps } from './CornerPlace';
 export { DataTable, type Column, type DataTableProps } from './DataTable';
 export { Dialog, type DialogProps } from './Dialog';
@@ -43,7 +42,8 @@ export { TrackMap, type TrackMapCar, type TrackMapCorner, type TrackMapMark, typ
 export { PassageList, type PassageRow } from './PassageList';
 export { VideoThumbButton } from './VideoThumb';
 export { Weather, type WeatherValues } from './Weather';
-export { DrivingMap, type DrivingMapProps } from './driving/DrivingMap';
+export { DrivingMap, type DrivingMapProps, type WatchedPlace } from './driving/DrivingMap';
+export { LapVideos, type LapToWatch, type LapVideosProps } from './driving/LapVideos';
 export { VideoDialog, type VideoDialogProps } from './player/VideoDialog';
 export { PcGate, type PcGateProps } from './player/PcGate';
 export { MomentsLayer, type MomentsLayerProps } from './player/MomentsLayer';

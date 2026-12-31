@@ -66,7 +66,7 @@ export function DrivingTip({ laps, at, view, size }: Layer & { laps: readonly [R
   );
 }
 
-function Techniques({ techniques }: { techniques: DrivenLap['techniques'] }) {
+export function Techniques({ techniques }: { techniques: DrivenLap['techniques'] }) {
   return techniques.map(({ kind, name, from_m }) => (
     <strong key={`${kind}-${from_m}`} className={styles.technique} data-kind={phaseOf(kind)}>
       {name}
@@ -74,7 +74,7 @@ function Techniques({ techniques }: { techniques: DrivenLap['techniques'] }) {
   ));
 }
 
-function Values({ lap, path, at, unit = false }: { lap: DrivenLap; path: Path; at: number; unit?: boolean }) {
+export function Values({ lap, path, at, unit = false }: { lap: DrivenLap; path: Path; at: number; unit?: boolean }) {
   const [speed, steering] = [valueAt(lap.speed_kmh, path, at), valueAt(lap.steering_deg, path, at)];
   const gear = spanAt(lap.gears, at)?.gear;
   const pedals = [

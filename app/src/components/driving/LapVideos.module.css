@@ -1,0 +1,113 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.panes {
+  position: relative;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.panes[data-count='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pane {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  margin: 0;
+  border-radius: var(--radius-lg);
+  background: var(--color-overlay);
+}
+
+.video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  cursor: pointer;
+}
+
+.empty,
+.gate {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+/* Ce que fait le pilote, en haut de l'image : la voiture et la piste restent libres. */
+.strip {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px; /* deux techniques à la fois : la bande ne bouge pas */
+  --gear-ring: var(--color-text-muted);
+  --pedal-width: 10px;
+  --pedal-height: 36px;
+  --pedal-rest: 45%; /* relâchée, chaque pédale garde sa couleur : sur l'image, rien d'autre ne dit laquelle c'est */
+  padding: var(--space-1) var(--space-3);
+  background: var(--color-video-layer);
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.strip svg {
+  width: 34px;
+  height: 34px;
+}
+
+.name {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.techniques {
+  display: grid;
+  margin-left: auto;
+}
+
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.root:fullscreen {
+  justify-content: center;
+  padding: var(--space-3);
+  background: var(--color-overlay);
+}
+
+/* Sur un téléphone, l'un sous l'autre. */
+@media (max-width: 640px) {
+  .panes[data-count='2'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .strip {
+    min-height: 44px;
+  }
+
+  /* Il n'y a plus la place à côté des pédales : juste dessous. */
+  .techniques {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    padding: 0 var(--space-3) var(--space-1);
+    background: var(--color-video-layer);
+  }
+
+  .techniques:empty {
+    display: none;
+  }
+}

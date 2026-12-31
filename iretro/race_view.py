@@ -30,7 +30,7 @@ from .formats.telemetrie import TECHNIQUES
 from .trace import IN_PIT_STALL, Standing, waiting_in_pits
 from .values import rounded
 
-VERSION = "3.9"
+VERSION = "3.10"
 HIGHLIGHT_JOIN_S = 2.0  # deux moments forts plus proches que cela s'enchaînent sans coupe
 TIMELINE_STEP_S = 1.0   # un échantillon par seconde ; l'appli interpole entre deux
 CLOCK_SLACK_S = 2.0     # la télémétrie et le replay ne s'arrêtent pas au même dixième
@@ -358,7 +358,13 @@ def on_the_map(folder: Path, root: Path) -> dict | None:
     return {"length_m": track["length_m"], "step_m": step_m, "edges": {k: edges[k] for k in EDGE_KEYS} if comparable(edges) else None,
             "photo": [{"path": (where / one["image"]).relative_to(root).as_posix(), **{k: one[k] for k in PICTURE_KEYS}}
                       for one in photo["pictures"]] if comparable(photo) else None,
-            "laps": [{**lap, "techniques": named(lap["techniques"])} for lap in laps]}
+            "laps": [{**lap, "techniques": named(lap["techniques"]), "video": film(lap, root)} for lap in laps]}
+
+
+def film(lap: dict, root: Path) -> dict | None:
+    """La vidéo de ce tour, si elle est sur le disque."""
+    video = lap.get("video")
+    return video if video and _media(video["path"], root) else None
 
 
 def named(techniques: list[dict]) -> list[dict]:

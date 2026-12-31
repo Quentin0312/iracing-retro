@@ -75,6 +75,37 @@ export function elapsed(lap: Pick<DrivenLap, 't_s' | 'time_s'>, { step, length }
   return start === null || end === null ? null : end - start;
 }
 
+type Timed = Pick<DrivenLap, 't_s' | 'time_s' | 'start_s'>;
+
+/** Les passages connus d'un tour, du départ à l'arrivée : l'endroit, et le temps depuis la ligne. */
+function passages(lap: Timed, { step, length }: Pick<Path, 'step' | 'length'>): { m: number; at: number }[] {
+  const known = (lap.t_s ?? []).flatMap((at, i) => (at == null || i === 0 || i * step >= length ? [] : [{ m: i * step, at }]));
+  return [{ m: 0, at: 0 }, ...known, { m: length, at: lap.time_s }];
+}
+
+/** Lit une droite brisée : la valeur de `to` là où `by` vaut `value`, sans sortir de ses deux bouts. */
+function readAlong(points: readonly Record<'m' | 'at', number>[], by: 'm' | 'at', to: 'm' | 'at', value: number): number {
+  const next = points.findIndex((point) => point[by] > value);
+  const [a, b] = next === -1 ? [points.at(-1), undefined] : [points[Math.max(next - 1, 0)], next === 0 ? undefined : points[next]];
+  if (!a) return 0;
+  return b ? mix(a[to], b[to], (value - a[by]) / (b[by] - a[by])) : a[to];
+}
+
+/** Quand la voiture passe à cet endroit de son tour, en secondes de session ; estimé entre deux passages connus. */
+export const whenAt = (lap: Timed, path: Pick<Path, 'step' | 'length'>, m: number): number => lap.start_s + readAlong(passages(lap, path), 'm', 'at', m);
+
+/** Où est la voiture à cet instant de la session ; avant le tour, sur la ligne ; après, au bout. */
+export const whereAt = (lap: Timed, path: Pick<Path, 'step' | 'length'>, t: number): number => readAlong(passages(lap, path), 'at', 'm', t - lap.start_s);
+
+const LEAST_CLIP_M = 200;
+
+/** Le bout de tour à regarder autour d'un endroit d'un virage. Un virage à cheval sur la ligne s'y coupe : un film ne montre qu'un tour. */
+export function clipAround([from, to]: Span, m: number, length: number): Span {
+  const lap = Math.floor((m - from) / length) * length; // le tronçon peut commencer avant la ligne
+  const [start, end] = [Math.max(from + lap, 0), Math.min(to + lap, length)];
+  return [Math.max(Math.min(start, end - LEAST_CLIP_M), 0), Math.min(Math.max(end, start + LEAST_CLIP_M), length)];
+}
+
 /** Mon écart de temps avec un autre tour sur un tronçon, donné de 0 à 1 : positif quand je suis plus lent ; `null` si l'un des deux temps manque. */
 export function gapOver(mine: Pick<DrivenLap, 't_s' | 'time_s'>, other: Pick<DrivenLap, 't_s' | 'time_s'>, path: Pick<Path, 'step' | 'length'>, [from, to]: Span): number | null {
   const [me, them] = [mine, other].map((lap) => elapsed(lap, path, from * path.length, to * path.length));

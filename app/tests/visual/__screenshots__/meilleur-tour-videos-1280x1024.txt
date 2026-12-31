@@ -19,18 +19,15 @@ P7
 18 km/h
 20°
 19°
-Tour
-4
-/
-7
+Pas encore de vidéo pour cette course.
 P2
-Luka Novak
-0,38
+Gonçalo Ferreira Costa
+0,22
 P3
 Moi
 P4
 Søren Holm
-3,42
+0,23
 S1
 S2
 S3
@@ -38,12 +35,52 @@ S3
 4
 6
 8
+Luka Novak
+Søren Holm
+Gonçalo Ferreira Costa
+Luka Novak
 −1
 +1
 0:00
 /
-6:53
-Moments forts
+12:27
+x1
+Mon meilleur tour
+Comparer
+Lodge
+accélérateur
+pied levé
+frein
+trail braking
+2
+3
+3
+4
+Lodge
+Moi
+115
+km/h
+3
+Trail braking
+Søren Holm
+123
+3
+Trail braking
+2
+3
+3
+4
+4
+2
+3
+3
+4
+4
+−1
++1
+0:02
+/
+0:08
 x1
 Mes tours sur cette course
 Régularité : mes 5 tours, dont 3 propres
@@ -89,64 +126,6 @@ ligne d’arrivée
 7
 −0,03 s
 Face aux autres pilotes de la course
-Mes virages face à Mark Dawson3
-1
-−0,04 s
-2
-+0,29 s
-3
-+0,26 s
-4
-−0,38 s
-5
-+0,06 s
-6
-+0,15 s
-7
-−0,09 s
-Nos pilotages
-à
-2
-Cascades
-129 km/h
-141 km/h
-Freinage
-Trail
-Reprise
-Sortie
-Moi
-115
-m
-187 km/h
-Mark Dawson3
-115
-m
-194 km/h
-+0,16 s
-+0,13 s
-Ma vidéo
-Mon passage à Cascades
-Tour 4
-129 km/h
-141 km/h
-Freinage
-Trail
-Reprise
-Sortie
-Moi
-115
-m
-187 km/h
-Mark Dawson3
-115
-m
-194 km/h
-−1
-+1
-0:04
-/
-0:16
-x1
 Mon chrono face au vainqueur
 Moi
 Luka Novak

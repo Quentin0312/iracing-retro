@@ -269,6 +269,18 @@ def test_sans_telemetrie_ou_sans_tour_propre(race, capsys):
     assert cli([str(race)]) == 2 and not DRIVEN_LAP.path(race).exists() and "télémétrie" in capsys.readouterr().err
 
 
+def test_la_vue_ne_donne_un_film_que_s_il_est_sur_le_disque(race):
+    root = race.parent.parent
+    dl.analyse_folder(race)
+    doc = DRIVEN_LAP.load(race)
+    film = {"path": f"courses/{race.name}/tour_0.mp4", "start_s": 95.0, "end_s": 210.0}
+    SEEN_LAPS.write(race, {**doc, "laps": [{**doc["laps"][0], "car_idx": 0, "me": False, "data": "any_car", "video": film}]})
+    videos = lambda: [lap["video"] for lap in race_view.on_the_map(race, root)["laps"]]    # noqa: E731
+    assert videos() == [None, None]
+    (root / film["path"]).write_bytes(b"film")
+    assert videos() == [None, film]
+
+
 def test_la_vue_porte_les_tours_du_meme_repere(race):
     """Le tour lu dans le replay se pose sur la carte s'il est dans le même repère ; sinon, rien de lui n'est montré."""
     root = race.parent.parent
