@@ -154,6 +154,7 @@ python -m iretro.seen_laps iRacingRetro\courses\<course> --controle    et mon me
 3. **Ce qu'il fait.** Sa vitesse et ses accélérations viennent de sa trajectoire ; ses pédales, de ce que mes autres séances ont appris du lien entre le mouvement et les miennes (`ThrottleRaw` : `Throttle`, ce que reçoit le moteur, porte en plus les coups de gaz que la voiture donne seule au rétrogradage) ; ses freinages, de ses feux stop quand la voiture en a. Les phases, les rapports et les techniques se calculent ensuite comme les miens (`driven_lap`, `techniques.py`).
 
 Quand la course n'a pas ma télémétrie, mon meilleur tour se lit aussi, sans qu'on le demande : le plus rapide n'aurait rien à quoi se comparer.
+Un tour pendant lequel le jeu s'est figé ne se lit pas : le replay n'en a pas tout. C'est le suivant qui est pris.
 
 De ma télémétrie, la lecture prend : la place de mon tour filmé (jamais celui qu'elle lit), et de mes autres séances le repère du circuit, le lien entre mouvement et pédales et les repères de la voiture. Rien d'autre de la course lue, à une exception près : les techniques d'un autre se jugent avec les repères qui jugent les miennes dans cette course, sans quoi les deux tours ne se compareraient pas. Mon tour de contrôle garde ceux d'autres courses.
 
