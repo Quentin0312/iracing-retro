@@ -1,4 +1,5 @@
-"""D'une course à seen_laps.json : filmer les tours choisis (race.py), les lire (reading.py), garder ceux qui passent les contrôles."""
+"""D'une course à seen_laps.json : filmer les tours choisis (race.py), les lire (reading.py), garder ceux qui passent les contrôles.
+Le tour d'un autre se filme une fois de plus, pour le regarder à côté du mien (lap_video.py)."""
 from __future__ import annotations
 
 import os
@@ -16,8 +17,8 @@ from ..formats import ANALYSE, COURSE, SEEN_LAPS, TELEMETRY, TRACE, read_session
 from ..other_driver.recording import from_ibt
 from ..track_frame import origin
 from ..version import code_version
-from . import checks, filming, knowledge, race, reading
-from .camera_set import ABOVE, BEHIND
+from . import checks, filming, knowledge, lap_video, race, reading
+from .camera_set import ABOVE, BEHIND, CHASE
 from .film import Film, UnreadableFilm
 from .place import USUAL_PX_PER_M, Camera
 
@@ -67,19 +68,42 @@ def _on_time(take: Callable[[], Film], say) -> Film | None:
         return None
 
 
-def _film(takes: list[Take], track: str, say) -> None:
-    """Chaque replay n'est ouvert qu'une fois. Le premier film est celui de mon tour : raté, rien d'autre ne se lirait."""
+def _to_watch(session, take: Take, folder: Path, say) -> dict | None:
+    """La vidéo à regarder de ce tour, rangée dans le dossier de la course. Ratée, le tour se lit quand même."""
+    for _ in range(TRIES):
+        try:
+            return lap_video.take(session, take.lap, take.folder, folder, say)
+        except (OSError, RuntimeError, UnreadableFilm) as e:        # filming.NotFilmed et un échec de ffmpeg en sont
+            say(f"  {e}")
+    return None
+
+
+def _film(takes: list[Take], track: str, folder: Path, say) -> dict[tuple[int, int], dict]:
+    """Chaque replay n'est ouvert qu'une fois. Le premier film d'une lecture est celui de mon tour : raté, rien d'autre ne se lirait. Ceux
+    de la caméra de poursuite sont à regarder : rend leurs vidéos, (voiture, tour) -> vidéo."""
+    videos = {}
     keep_awake(screen=True)
     try:
         for replay, those in groupby(takes, key=lambda take: take.replay):
-            with filming.opened(replay, track, say) as ir:
+            with filming.opened(replay, track, say) as session:
                 for take in those:
-                    say(f"Film du tour {take.lap.lap['n']} de la voiture {take.lap.car}, caméra {take.view}")
-                    shoot = partial(filming.shoot, ir, take.lap.car, take.view, take.lap.first, take.lap.last, take.folder, say)
+                    car, number = take.lap.car, take.lap.lap["n"]
+                    say(f"Film du tour {number} de la voiture {car}, caméra {take.view}")
+                    if take.view == CHASE:
+                        if video := _to_watch(session, take, folder, say):
+                            videos[car, number] = video
+                        continue
+                    shoot = partial(filming.shoot, session.ir, car, take.view, take.lap.first, take.lap.last, take.folder, say)
                     if not any(_on_time(shoot, say) for _ in range(TRIES)) and take is takes[0]:
                         raise filming.NotFilmed("mon tour ne se laisse pas filmer")
     finally:
         keep_awake()
+    return videos
+
+
+def _watched(replay: str, laps: list[race.Lap], videos: dict, films: Path) -> list[Take]:
+    """Les films à prendre pour regarder ces tours : ceux des autres, sauf si leur vidéo est déjà là. Le mien est dans la course entière."""
+    return [Take(replay, lap, CHASE, films / f"{lap.car}-{CHASE}") for lap in laps if not lap.me and (lap.car, lap.lap["n"]) not in videos]
 
 
 def _read(lap: race.Lap, films: Path, against: reading.Reference, known: knowledge.Knowledge, car: knowledge.CarReferences,
@@ -120,20 +144,39 @@ def read_race(folder: Path, control: bool = False, film: bool = True, keep: bool
     cars = [knowledge.car_references(folder, course, same_race=not lap.me) for lap in wanted]
     known = knowledge.learn(recordings, centre)
     say(f"Appris sur {len(recordings)} de mes enregistrements : la bonne pédale {100 * (1 - known.pedals.wrong):.1f} % du temps sur l'un d'eux")
-    films = folder / FILMS
+    films, videos = folder / FILMS, race.videos(folder)
     takes = [Take(mine.replay, mine.lap, ABOVE, films / "reference")]
     takes += [Take(replay, lap, view, films / f"{lap.car}-{view}") for lap in wanted for view in (ABOVE, BEHIND)]
+    takes += _watched(replay, wanted, videos, films)
     with filming.temporary(films, film, keep, say):
         if film:
-            _film(takes, course["circuit"]["nom"], say)
+            videos |= _film(takes, course["circuit"]["nom"], folder, say)
         against = reading.reference(Film.kept(films / "reference"), from_ibt(mine.recording, mine.session), known.track, camera, WORKERS)
         say(f"Mon tour {mine.lap.lap['n']} posé sur le circuit")
         corners = ((ANALYSE.read(folder) or {}).get("decoupage") or {}).get("virages") or []
-        laps = [read for lap, car in zip(wanted, cars) if (read := _read(lap, films, against, known, car, corners, say))]
-    if laps:
-        track = {"id": course["circuit"]["id"], "name": course["circuit"].get("nom_affiche"), "config": course["circuit"].get("configuration"),
-                 "length_m": known.track.length_m, "origin": list(centre)}
-        SEEN_LAPS.write(folder, {"race": course["id"], "computed": {"at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "tool": code_version()},
-                                 "track": track, "step_m": STEP_M, "laps": laps})
-        say(f"{len(laps)} tour(s) écrit(s) dans {SEEN_LAPS.path(folder).name}")
+        laps = [{**read, "video": videos.get((lap.car, read["lap"]))}
+                for lap, car in zip(wanted, cars) if (read := _read(lap, films, against, known, car, corners, say))]
+        if laps:
+            track = {"id": course["circuit"]["id"], "name": course["circuit"].get("nom_affiche"),
+                     "config": course["circuit"].get("configuration"), "length_m": known.track.length_m, "origin": list(centre)}
+            SEEN_LAPS.write(folder, {"race": course["id"], "computed": {"at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "tool": code_version()},
+                                     "track": track, "step_m": STEP_M, "laps": laps})
+            say(f"{len(laps)} tour(s) écrit(s) dans {SEEN_LAPS.path(folder).name}")
     return laps
+
+
+def film_laps(folder: Path, say=print) -> bool:
+    """La vidéo des tours des autres déjà lus dans cette course, sans les relire. Rend faux s'il en manque encore une."""
+    folder = Path(folder)
+    course, doc, videos = COURSE.load(folder), SEEN_LAPS.load(folder), race.videos(folder)
+    told = {(car["car_idx"], lap["n"]): lap for car in course["voitures"] for lap in car.get("tours") or []}
+    seen = [(lap["car_idx"], lap["lap"]) for lap in doc["laps"] if not lap["me"]]
+    films, replay = folder / FILMS, race.replay(course)
+    takes = _watched(replay, [race.found(folder, course, car, told[car, number]) for car, number in seen], videos, films)
+    if takes and replay is None:
+        raise race.NothingToRead("son replay n'est plus là, ou un autre a pris son nom")
+    if takes:
+        with filming.temporary(films, say=say):
+            videos |= _film(takes, course["circuit"]["nom"], folder, say)
+            SEEN_LAPS.write(folder, {**doc, "laps": [{**lap, "video": videos.get((lap["car_idx"], lap["lap"]))} for lap in doc["laps"]]})
+    return all(lap in videos for lap in seen)

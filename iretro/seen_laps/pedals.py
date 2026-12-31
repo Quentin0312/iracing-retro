@@ -17,7 +17,7 @@ from ..driven_lap import THROTTLE, phases
 from ..other_driver.filters import runs
 from ..other_driver.recording import ON_TRACK, RATE, Recording, wheel_of_others
 from ..other_driver.track import Track
-from .motion import GRAVITY, Motion, motion
+from .motion import GRAVITY, WINDOW, Motion, motion
 from .path import Path
 
 CENTRES, WIDTH, STIFF = 2500, 1.0, 0.1      # réseau à fonctions radiales : nombre de centres, étroitesse, amortissement
@@ -25,6 +25,7 @@ BLOCK = 8000
 SEED = 1
 AROUND, ROLLING = (-10, -6, -3, 0, 3, 6, 10), (-6, 0, 6)     # images d'avant et d'après qui disent le geste
 CLOSE = (-12, -9, -6, -4, -2, 0, 2, 4, 6, 9, 12)            # de même, pour l'accélérateur seul
+EDGE = max(CLOSE) + WINDOW // 2             # images : plus près du bout d'un film, il en manque pour dire le geste
 DRAG, ROLL = 0.00065, 0.15                  # ce qui ralentit une voiture sans qu'elle freine, en gros : le réseau apprend le reste
 EFFORT_RANGE = -60.0, 35.0
 ENGINE_RANGE = -5.0, 30.0                   # ce qu'un moteur pousse : à part, sinon les freinages, trois fois plus forts, le noient
@@ -125,8 +126,11 @@ class Pedals:
     wrong: float = 0.0          # part du temps où il se trompe de pédale sur une de mes séances qu'il n'avait pas apprise
 
     def raw(self, m: Motion, gear: np.ndarray, steering_deg: np.ndarray) -> np.ndarray:
-        """(images, 2) : accélérateur et frein tels que le mouvement les donne, sans retouche."""
-        return self.network(_shown(m, gear, steering_deg, self.gearbox))
+        """(images, 2) : accélérateur et frein tels que le mouvement les donne, sans retouche. Aux deux bouts, là où il ne les dit pas
+        encore ou plus, ils gardent leur position."""
+        count = len(m.speed)
+        edge = min(EDGE, (count - 1) // 2)
+        return self.network(_shown(m, gear, steering_deg, self.gearbox))[np.clip(np.arange(count), edge, count - 1 - edge)]
 
     def read(self, raw: np.ndarray, m: Motion, gear: np.ndarray, lights: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
         """(accélérateur, frein), de 0 à 1, une fois `raw` nettoyé. `lights` : feux stop allumés, à chaque image ; None sans feux."""

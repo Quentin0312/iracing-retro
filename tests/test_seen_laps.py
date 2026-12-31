@@ -87,6 +87,13 @@ def test_une_coupe_relevee_une_image_trop_tard_se_corrige(films):
         assert Film(film.video, film.frames, film.car, cuts).offset == film.offset
 
 
+def test_une_video_commencee_avant_le_releve_se_date_aussi(films):
+    """Vu en vrai : iRacing, occupé, filmait depuis 55 images quand le replay est enfin parti."""
+    film = films["other"]
+    later = SimpleNamespace(frame=film.frames.frame[13:])
+    assert later.frame[0] - film.offset == 9 and Film(film.video, later, film.car, film.cuts).offset == film.offset
+
+
 def test_un_film_sans_coupe_ne_se_lit_pas(world, films):
     film = films["other"]
     elsewhere = Film(film.video, film.frames, film.car, (film.cuts[0] + 40, film.cuts[1] + 90))
@@ -222,6 +229,24 @@ def test_ses_pedales_se_lisent_dans_son_mouvement(world):
     assert np.mean(np.abs(throttle - other.throttle[rows])[inside]) < 0.08
     braking, truly = brake[inside] > 0, other.brake[rows][inside] > 0.05
     assert (braking & truly).sum() > 0.85 * truly.sum() and (braking & ~truly).mean() < 0.03
+
+
+def test_un_film_qui_s_arrete_pied_au_plancher_ne_finit_pas_sur_un_lever_de_pied(world):
+    """À ses deux bouts, il manque des images pour dire le geste : la pédale y garde sa position."""
+    other, track = world["other"], world["track"]
+    flat_out = np.flatnonzero(np.convolve(other.throttle > 0.99, np.ones(81), "same") == 81)      # au milieu de 81 images à fond
+    first = flat_out[0]
+    last = flat_out[flat_out > first + 400][0]
+    rows = np.arange(first, last + 1)
+    y = track.place(other)[rows]
+    y[:9] += np.linspace(0.05, 0, 9)                # une place se connaît mal quand elle n'a pas de voisines des deux côtés
+    y[-9:] += np.linspace(0, 0.05, 9)
+    moving = motion(Line(rows, other.seen.x[rows], y, np.zeros(len(rows), bool)), track)
+    gear = other.seen.gear[rows].astype(int)
+    link = world["pedals"]
+    throttle, brake = link.read(link.raw(moving, gear, wheel_of_others(other.seen.steering_deg[rows])), moving, gear)
+    assert throttle.min() < 0.5                     # entre les deux, il a freiné
+    assert (throttle[:30] == 1).all() and (throttle[-30:] == 1).all() and not brake[:30].any() and not brake[-30:].any()
 
 
 def test_ce_que_vaut_le_lien_se_sait_avant_de_filmer(world, monkeypatch, tmp_path):

@@ -22,7 +22,7 @@ import numpy as np
 from ..formats import CarFrames, read_car_frames, read_json, write_json
 from ..other_driver.recording import RATE, Seen, seen
 
-LATE = 300              # images : le film commence au plus tard tant après le premier relevé
+WITHIN = 300            # images : entre le début de la vidéo et le premier relevé, au plus tant, dans un sens ou dans l'autre
 AROUND = 9              # images voisines : elles disent ce qu'est un changement ordinaire
 CLEAR = 1.0             # l'heure retenue doit valoir au moins tant de plus que toute autre (à une image près, elles se valent)
 SMALL = 96, 54
@@ -81,7 +81,8 @@ class Film:
     video: Path
     frames: CarFrames           # relevé pendant le filmage
     car: int
-    cuts: tuple[int, int]       # images du replay : la caméra de mesure prend l'antenne, puis la rend
+    cuts: tuple[int, int]       # images du replay : la caméra du tour prend l'antenne, puis la rend
+    began: float | None = None  # l'heure du PC où serait passée l'image 0 du replay ; perdue une fois le film rangé
 
     @property
     def name(self) -> str:
@@ -127,11 +128,12 @@ class Film:
     def offset(self) -> int:
         """L'image k de la vidéo montre l'image k + offset du replay : l'heure où les deux coupes tombent sur un saut de l'image.
         Un saut se reconnaît à ses voisines : d'un circuit à l'autre, une coupe change plus ou moins l'image, et le décor aussi.
-        PC occupé, une coupe a pu être relevée une image trop tard : une seule des deux, jamais trop tôt."""
+        PC occupé, une coupe a pu être relevée une image trop tard : une seule des deux, jamais trop tôt. Et iRacing a pu filmer
+        une seconde déjà quand le replay part enfin : la vidéo commence alors avant le relevé."""
         start = self.frames.frame[0]
         jump = np.full(self.count + 1, np.nan)
         for at in self.cuts:
-            a, b = max(0, at - start - LATE), min(self.count, at - start + 20)
+            a, b = max(0, at - start - WITHIN), min(self.count, at - start + WITHIN + 2 * AROUND)
             if b > a:
                 found = self._jumps(a, b)
                 jump[a:a + len(found)] = found
@@ -141,7 +143,7 @@ class Film:
             around = around[np.isfinite(around)]
             if len(around) > 3:
                 strength[k] = np.log((jump[k] + 1) / (np.median(around) + 1))
-        offsets = np.arange(start - 5, start + LATE)
+        offsets = np.arange(start - WITHIN, start + WITHIN)
 
         def shown_at(late: tuple[int, int]) -> np.ndarray:
             at = (np.array(self.cuts) - late)[:, None] - offsets
@@ -156,7 +158,7 @@ class Film:
 
     @cached_property
     def span(self) -> range:
-        """Les images de la vidéo prises par la caméra de mesure."""
+        """Les images de la vidéo prises par la caméra du tour."""
         return range(*(int(np.clip(at - self.offset, 0, self.count)) for at in self.cuts))
 
     def seen(self, length_m: float) -> Seen:

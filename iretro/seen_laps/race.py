@@ -1,17 +1,20 @@
 """Quels tours lire dans une course, lequel des miens leur sert de référence, et où ils sont dans le replay."""
 from __future__ import annotations
 
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
 import numpy as np
 
-from ..formats import COURSE, TELEMETRY, TRACE, read_raw
+from .. import common
+from ..formats import COURSE, SEEN_LAPS, TELEMETRY, TRACE, read_raw, remove_file, time_jumps
 from ..launch_replay import replay_dir
 from ..other_driver.recording import RATE
 from ..telemetrie import extraction
 from ..telemetrie.ibt import Ibt
+from ..trace import find_time_jumps
 from ..weather import is_wet
 from .knowledge import dry
 
@@ -49,10 +52,15 @@ def _seconds(lap: dict) -> float | None:
     return lap.get("temps_officiel_s") or lap.get("temps_s")
 
 
+def _froze(lap: dict, jumps: list[dict]) -> bool:
+    """Le jeu s'est figé pendant ce tour : le replay n'en a pas tout."""
+    return any(j["from_s"] < lap["fin_s"] and lap["debut_s"] < j["to_s"] for j in jumps)
+
+
 def clean_laps(course: dict, car: int | None) -> list[dict]:
-    """Les tours propres et chronométrés d'une voiture, du plus rapide au plus lent."""
+    """Les tours propres et chronométrés d'une voiture que le replay a en entier, du plus rapide au plus lent."""
     laps = next((v.get("tours") for v in course.get("voitures") or [] if v["car_idx"] == car), None) or []
-    return sorted((lap for lap in laps if lap.get("propre") and _seconds(lap)), key=_seconds)
+    return sorted((lap for lap in laps if lap.get("propre") and _seconds(lap) and not _froze(lap, time_jumps(course))), key=_seconds)
 
 
 def fastest(course: dict) -> tuple[int, dict] | None:
@@ -72,8 +80,32 @@ def found(folder: Path, course: dict, car: int, lap: dict) -> Lap:
     during = (seen[:, 0] >= lap["debut_s"] - AROUND_S) & (seen[:, 0] <= lap["fin_s"] + AROUND_S)
     if not during.any():
         raise NothingToRead(f"le tour {lap['n']} n'est pas dans la trace de {folder.name}")
+    if _froze(lap, find_time_jumps(*seen.T.tolist())):      # course.json peut dater d'avant qu'on relève ces trous
+        raise NothingToRead(f"le jeu s'est figé pendant le tour {lap['n']} : le replay n'en a pas tout")
     start = float(np.median(seen[during, 1] - seen[during, 0] * RATE))
     return Lap(car, car == me(course), lap, *(round(lap[k] * RATE + start) for k in ("debut_s", "fin_s")))
+
+
+def video_name(car: int | str, number: int | str) -> str:
+    return f"seen_lap-{car}-{number}.mp4"
+
+
+def videos(folder: Path) -> dict[tuple[int, int], dict]:
+    """La vidéo des tours déjà écrits dans seen_laps.json, tant que son fichier est là : (voiture, tour) -> vidéo."""
+    laps = (SEEN_LAPS.read(folder) or {}).get("laps") or []
+    return {(lap["car_idx"], lap["lap"]): lap["video"] for lap in laps if lap["video"] and (common.DATA_DIR / lap["video"]["path"]).is_file()}
+
+
+def sweep(folder: Path) -> None:
+    """Efface les vidéos sans tour dans seen_laps.json : celles d'une lecture ratée ou arrêtée net, d'un tour qui n'est plus lu. S'il est là
+    mais ne se lit pas (abîmé, ou d'une version plus récente), rien ne dit lesquelles : aucune."""
+    if SEEN_LAPS.path(folder).is_file() and SEEN_LAPS.read(folder) is None:
+        return
+    kept = {video_name(*lap) for lap in videos(folder)}
+    for file in folder.glob(video_name("*", "*")):          # celle qui s'écrivait encore (.part.mp4) aussi
+        if file.name not in kept:
+            with suppress(OSError):                         # quelqu'un la regarde : la prochaine fois
+                remove_file(file)
 
 
 def was_wet(course: dict) -> bool:
