@@ -37,7 +37,9 @@ après chaque étape (`essai.json` à la place pour un essai court, même format
   `sans_course` (séance d'essais libres ou de qualification seule, ou session quittée avant le départ : écarté de la même façon ; 1.2),
   `doublon` (course déjà filmée depuis un autre fichier de replay, voir « La même course dans deux replays » : écarté de la même façon ; 1.3). `erreur` : la cause du dernier échec. Un `en_cours` sans
   lot vivant (verrou absent ou pid disparu) vient d'un lot mort en route : le lot suivant remet en
-  ordre ce qu'il a laissé, le passe en `echec` (« lot arrêté net pendant … ») et le reprend.
+  ordre ce qu'il a laissé, le passe en `echec` (« lot arrêté net pendant … ») et le reprend. Il remet aussi en ordre
+  une lecture du plus rapide (`iretro.seen_laps`) tuée net, que `etat/seen-laps.json` signale : iRacing refermé,
+  réglages et caméras remis, films effacés. Un iRacing rouvert depuis est à Quentin : il reste ouvert.
 - `etapes` : `ok`, `echec`, `ignoree` (sans objet) ; `module absent` ne s'écrit plus, mais un état
   ancien peut le contenir pour l'extraction. `evenements` (events.json, dernière étape) n'existe
   que depuis le 21/12 : un état plus ancien ne l'a pas, l'étape est alors faite au lot suivant ; de même `comparaison`

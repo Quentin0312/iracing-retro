@@ -8,7 +8,7 @@
 export interface CourseDoc {
   format: 'iretro.course';
   /**
-   * « majeur.mineur » ; version courante 1.12, toute 1.x se lit
+   * « majeur.mineur » ; version courante 1.13, toute 1.x se lit
    */
   version: string | number;
   id: string;
@@ -183,6 +183,20 @@ export interface CourseDoc {
         fichier: string | null;
         video_debut_s: number | null;
         video_fin_s?: number | null;
+        [k: string]: unknown | undefined;
+      }[];
+      /**
+       * Trous du replay, comme dans course_entiere.json (1.13) : ses vidéos n'ont pas ces instants
+       */
+      time_jumps?: {
+        /**
+         * Dernier instant de session avant le trou
+         */
+        from_s: number;
+        /**
+         * Premier instant de session après le trou
+         */
+        to_s: number;
         [k: string]: unknown | undefined;
       }[];
       [k: string]: unknown | undefined;

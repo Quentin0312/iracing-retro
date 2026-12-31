@@ -24,6 +24,7 @@ from ..iracing.car_recorder import CarRecorder
 from ..iracing.videos import discard_interrupted_capture, new_files, snapshot, snapshot_at, wait_new_file
 from ..other_driver.recording import RATE
 from ..replay_session import ReplaySession
+from . import cut_short, note
 from .camera_set import CHASE, FILE, SETTINGS, encoded, with_chosen
 from .film import FORMAT, Film
 
@@ -47,35 +48,29 @@ def _check_closed() -> None:
         raise NotFilmed("iRacing est déjà ouvert : rien ne se filme pendant qu'il sert")
 
 
-def _note() -> Path:
-    """Là tant que des films ne sont pas effacés ; dit où ils sont."""
-    from ..common import DATA_DIR
-    return DATA_DIR / "etat" / "seen-laps.json"
-
-
 @contextmanager
 def temporary(films: Path, new: bool = True, keep: bool = False, say=print) -> Iterator[None]:
     """Le temps d'une lecture, le dossier de ses films : effacé à la fin, sauf `keep`. `new` : ils vont être pris. Une note le désigne
-    alors, et reste si la lecture est tuée net : la suivante efface ce qu'elle a laissé."""
+    alors, et reste si la lecture est tuée net : la suivante, ou l'analyse suivante, efface ce qu'elle a laissé."""
     if new:
         _check_closed()
-        _erase_left(say)
+        clean_up(say)
         shutil.rmtree(films, ignore_errors=True)
-        write_json(_note(), {"films": str(films.resolve())})
+        write_json(note(), {"films": str(films.resolve())})
     try:
         yield
     finally:
         if not keep:
             shutil.rmtree(films, ignore_errors=True)
         if new and (keep or not films.exists()):
-            _note().unlink(missing_ok=True)
+            note().unlink(missing_ok=True)
 
 
-def _erase_left(say) -> None:
-    """Ce qu'une lecture tuée net a laissé : ses films, et la vidéo qu'iRacing écrivait, celle du dossier encore vide."""
-    if not _note().is_file():
+def clean_up(say) -> None:
+    """Efface ce qu'une lecture tuée net a laissé : ses films, et la vidéo qu'iRacing écrivait, celle du dossier encore vide."""
+    if not cut_short():
         return
-    films = Path(read_json(_note())["films"])
+    films = Path(read_json(note())["films"])
     for folder in films.glob("*/"):
         if not any(folder.iterdir()):
             asked = folder.stat().st_mtime
@@ -83,6 +78,9 @@ def _erase_left(say) -> None:
             if new_files(IRACING_VIDEOS, before):
                 discard_interrupted_capture(IRACING_VIDEOS, before, [], say, "Lecture arrêtée net")
     shutil.rmtree(films, ignore_errors=True)
+    remove_cameras()
+    if not films.exists():
+        note().unlink()
 
 
 def _put_settings(track: str) -> None:

@@ -1,7 +1,7 @@
 """Où revoir un moment ou un tour dans les vidéos d'une course."""
 from __future__ import annotations
 
-from ..formats import video_sources, videos_covering
+from ..formats import time_jumps, video_sources, video_time, videos_covering
 from ..values import rounded
 from .donnees import CourseSemaine
 from .valeurs import ma_voiture
@@ -23,7 +23,7 @@ def fenetre_video(manifeste: dict, debut: float, fin: float, pic: float | None =
         if vids:
             debut, fin = a, b
     if pic is not None:
-        vids = [{**v, "peak_video_s": rounded(v["debut_video_s"] + pic - debut)} for v in vids]
+        vids = [{**v, "peak_video_s": rounded(v["debut_video_s"] + video_time(pic, debut, time_jumps(manifeste)))} for v in vids]
     return sorted(vids, key=lambda v: v["source"] != "clip"), debut, fin
 
 

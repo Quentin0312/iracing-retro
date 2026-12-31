@@ -119,8 +119,8 @@ def camera_repere(plan_camera: str, groupes: list[str]) -> str | None:
 
 
 class EcartHorloges:
-    """Écart entre l'horloge du PC (perf_counter, celle du son enregistré) et le temps de session du
-    replay (celle de l'image et des données), relevé pendant toute la capture. Il change si le
+    """Écart entre l'horloge du PC (perf_counter, celle du son enregistré) et celle de la vidéo (le temps de
+    session, sans les trous du replay : `formats.tape_time`), relevé pendant toute la capture. Il change si le
     simulateur se fige un instant ; le début, où il se fige en lançant la capture, est écarté."""
 
     PAS_S = 1.0            # un relevé par seconde suffit
@@ -129,9 +129,9 @@ class EcartHorloges:
     def __init__(self):
         self.releves: list[tuple[float, float]] = []      # (horloge du PC, écart)
 
-    def noter(self, pc_s: float, session_s: float) -> None:
+    def noter(self, pc_s: float, video_s: float) -> None:
         if not self.releves or pc_s - self.releves[-1][0] >= self.PAS_S:
-            self.releves.append((pc_s, pc_s - session_s))
+            self.releves.append((pc_s, pc_s - video_s))
 
     def _stables(self) -> list[float]:
         fin = [e for t, e in self.releves if t - self.releves[0][0] >= self.DEBUT_ECARTE_S]

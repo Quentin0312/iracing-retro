@@ -26,8 +26,9 @@ from .core import (DOCS_DIR, REPLACE_FOR_S, SCHEMAS_DIR, Format, FormatError, du
 from .driven_lap import DRIVEN_LAP, PHOTO_DIR, SEEN_LAPS, TRACK_EDGES, TRACK_PHOTO, circuit_folder
 from .events import EVENTS
 from .favorites import FAVORITES
-from .full_race import COMPRESSED_SUFFIX, FULL_RACE, is_filmed, needs_compression, passage, segment_compressed, segment_at
-from .course import CIRCUIT, COURSE, INDEX, MY_FAULTS, POSITIONS, video_sources, videos_covering
+from .full_race import (COMPRESSED_SUFFIX, FULL_RACE, is_filmed, needs_compression, passage, segment_at, segment_compressed, session_time,
+                        tape_time, video_time)
+from .course import CIRCUIT, COURSE, INDEX, MY_FAULTS, POSITIONS, time_jumps, video_sources, videos_covering
 from .iracing import IRACING_LAPS
 from .moments import MOMENTS
 from .publication import PUBLICATION
@@ -45,5 +46,5 @@ BY_NAME: dict[str, Format] = {f.name: f for f in ALL}
 __all__ = ["MY_FAULTS", "Format", "FormatError", "file_exists", "read_file", "read_json", "remove_file", "retry_while_locked", "write_json", "write_bytes_atomic", "replace_file", "dumps", "read_raw", "read_session",
            "DOCS_DIR", "REPLACE_FOR_S", "SCHEMAS_DIR", "ALL", "BY_NAME",
            "TRACE", "MOMENTS", "FULL_RACE", "passage", "segment_at", "COMPRESSED_SUFFIX", "is_filmed", "needs_compression",
-           "segment_compressed", "video_sources", "videos_covering", "BATCH_STATE", "REPLAY_ARCHIVE", "CLIP_CAPTURES", "MONTAGE_PLAN", "clip_captures", "CAR_FRAMES", "CarFrames", "CarFramesWriter", "read_car_frames", "IRACING_LAPS", "EVENTS", "COURSE", "POSITIONS", "CIRCUIT", "INDEX", "ANALYSE", "DECOUPAGE", "REFERENCE_GAP", "SEMAINE",
+           "segment_compressed", "session_time", "tape_time", "time_jumps", "video_sources", "video_time", "videos_covering", "BATCH_STATE", "REPLAY_ARCHIVE", "CLIP_CAPTURES", "MONTAGE_PLAN", "clip_captures", "CAR_FRAMES", "CarFrames", "CarFramesWriter", "read_car_frames", "IRACING_LAPS", "EVENTS", "COURSE", "POSITIONS", "CIRCUIT", "INDEX", "ANALYSE", "DECOUPAGE", "REFERENCE_GAP", "SEMAINE",
            "TELEMETRY", "DRIVING", "DRIVEN_LAP", "SEEN_LAPS", "TRACK_EDGES", "TRACK_PHOTO", "PHOTO_DIR", "circuit_folder", "ANALYSIS_SETTINGS", "FAVORITES", "PUBLICATION"]

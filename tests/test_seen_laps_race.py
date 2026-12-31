@@ -19,7 +19,7 @@ from iretro.formats.trace import LINE_HEADER, LINE_SAMPLE
 from iretro.ini_iracing import lire_section
 from iretro.iracing import videos
 from iretro.seen_laps import __main__ as cli
-from iretro.seen_laps import chain, checks, filming, knowledge, race, reading
+from iretro.seen_laps import chain, checks, cut_short, filming, knowledge, race, reading
 from iretro.seen_laps.camera_set import ABOVE, CHASE
 from iretro.seen_laps.film import FORMAT, UnreadableFilm
 from iretro.telemetrie import extraction
@@ -233,6 +233,7 @@ def filmed(pc, monkeypatch):
         log.read.append((above.car, behind is not None))
         return SimpleNamespace(car=above.car), None
 
+    monkeypatch.setattr(filming, "sim_ouvert", lambda: False)       # celui de ce PC sert peut-être
     monkeypatch.setattr(filming, "opened", opened)
     monkeypatch.setattr(filming, "shoot", shoot)
     monkeypatch.setattr(chain, "keep_awake", lambda *a, **k: None)
@@ -367,6 +368,7 @@ from pathlib import Path
 from iretro import common
 films, common.DATA_DIR, video = map(Path, sys.argv[1:])
 from iretro.seen_laps import filming
+filming.sim_ouvert = lambda: False
 with filming.temporary(films):
     (films / "reference").mkdir(parents=True)
     (films / "reference" / "film.mp4").write_bytes(b"x")
@@ -399,7 +401,7 @@ def test_la_lecture_suivante_efface_ce_qu_une_lecture_tuee_net_a_laisse(filmed, 
     monkeypatch.setattr(filming, "sim_ouvert", lambda: False)
     chain.read_race(folder, say=lambda *_: None)
     assert not left.exists() and kept.exists() and sorted(p.name for p in his.iterdir()) == ["apres.mp4", "avant.mp4"]
-    assert not filming._note().exists()
+    assert not cut_short()
 
 
 def test_la_commande_reussit(filmed):

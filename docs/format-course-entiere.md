@@ -1,6 +1,6 @@
 # Vidéo de la course entière (`course_entiere.json`)
 
-`"format": "iretro.full-race"`, version courante **1.2**. Schéma : [schemas/full-race.schema.json](schemas/full-race.schema.json). Contrat : `iretro/formats/full_race.py`.
+`"format": "iretro.full-race"`, version courante **1.3**. Schéma : [schemas/full-race.schema.json](schemas/full-race.schema.json). Contrat : `iretro/formats/full_race.py`.
 
 Écrit par la capture de la course entière (`iretro.course_entiere`, appelée par `retro`) dans `iRacingRetro/courses/<course>/`, et mis à jour par la compression (`iretro.compression`, qui fait pointer chaque morceau vers sa version HEVC). Lu par la reprise du lot (`lot`, `retro --reprendre`), le plan de montage (`plan_montage`) et l'extraction (`course_data`, qui le recopie dans `videos.course_entiere` de `course.json`).
 
@@ -10,7 +10,7 @@
 
 ```json
 {
-  "format": "iretro.full-race", "version": "1.2",
+  "format": "iretro.full-race", "version": "1.3",
   "fichier": "courses/rf_1600_oulton_park8/course_entiere-hevc.mp4",
   "debut_s": 2.871, "fin_s": 806.4,
   "camera": "Far Chase", "car_number": "10", "session_num": 2, "complete": true,
@@ -19,7 +19,8 @@
      "synchro": "coupe", "compresse": true}
   ],
   "camera_changes": [{"t": 4.49, "group": "Far Chase"}, {"t": 101.35, "group": "Chase"}],
-  "sync_check": {"checked": 8, "found": 6, "median_offset_s": 0.004, "max_offset_s": -0.021}
+  "sync_check": {"checked": 8, "found": 6, "median_offset_s": 0.004, "max_offset_s": -0.021},
+  "time_jumps": [{"from_s": 332.305, "to_s": 334.268}]
 }
 ```
 
@@ -30,11 +31,24 @@
 - `complete` : `false` si la capture a été coupée (essai court, simulateur perdu) : la course est à refilmer, et en prise unique aucun moment n'est monté.
 - `camera_changes` : caméras réellement filmées, avec le temps de session de chaque changement (le premier : la caméra du début ; ceux d'avant le départ sont les coupes de repère). `null` quand une seule caméra a filmé toute la course (`camera`).
 - `sync_check` : chaque changement de caméra est une coupe franche à un instant connu ; jusqu'à 8, répartis sur la course, sont cherchés dans la vidéo. `median_offset_s` et `max_offset_s` : écart entre l'instant où la coupe est vue et celui où on l'attendait (positif : l'image est en retard sur les données). Au-delà de 0,1 s, la capture le signale dans son journal.
+- `time_jumps` : les trous du replay, `[]` presque toujours. Voir ci-dessous.
+
+## Les trous du replay
+
+Quand le jeu se fige pendant la course (1,5 à 2 s à chaque fois, trois fois dans la course du 30/12/2026 au Nordschleife), le replay n'a pas ces secondes. D'une image à la suivante, l'heure de session passe de `from_s` à `to_s`, et la vidéo continue. Après le premier trou, un instant de la course n'est donc plus à `t - debut_s` dans la vidéo, et l'écart grandit à chacun (5,5 s à la fin de cette course).
+
+Une seule conversion, dans `iretro/formats/full_race.py`, que tout le monde emploie (montage, moments, bilan de la semaine, contrôle du son ; l'appli a la même dans `app/src/lib/player/playlist.ts`) :
+
+- `video_time(t, debut_s, time_jumps)` : où est l'instant `t` dans un fichier dont la première image est à `debut_s`. Sans trou, `t - debut_s`.
+- `tape_time(t, time_jumps)` et `session_time(…)` : l'horloge de la vidéo, sans les secondes qui manquent, et retour.
+
+Les trous viennent de la [trace](format-trace.md) (`Trace.time_jumps`) : `ReplayFrameNum` avance d'une image tous les 1/60 s, l'heure de session aussi, sauf là. Leur durée est connue à l'image près, leur place à 0,13 s près (un relevé de la trace). La vidéo n'est datée qu'avec les trous de son manifeste : une course filmée avant la version 1.3 n'en a pas, et rien n'y change tant qu'elle n'est pas datée de nouveau.
 
 ## Versions
 
 - **1.0** : `"version": 1`, sans champ `format`. Une seule caméra du début à la fin, seul le premier morceau daté. Se lit comme une 1.1 (`camera_changes` et `sync_check` à `null`).
 - **1.1** : champ `format`, `camera_changes`, `sync_check`, début et fin de chaque morceau, `synchro` peut valoir `changements`.
 - **1.2** : `original_to_delete` sur un morceau. Absent d'un fichier plus ancien : rien à supprimer.
+- **1.3** : `time_jumps`. Un fichier plus ancien se lit avec `[]`.
 
 Les clés d'origine restent en français jusqu'à la version 2.0 ; les nouvelles sont en anglais. Règles communes à tous les formats : [formats.md](formats.md).

@@ -26,7 +26,7 @@ Une ligne JSON par enregistrement, chacune avec un champ `type` ; un type inconn
 - `header`, une fois : `iracing` (version du simulateur, comme dans la trace), `session_num` (la session de course, seule relevée), `rate_hz` (images du replay par seconde de course).
 - `frames` : 30 images, une demi-seconde.
   - `frame` : le numéro de l'image (`ReplayFrameNum`). **C'est lui qui la date** : deux images se suivent à 1/60 s.
-  - `t` : le temps de session lu avec elle, pour se caler sur les autres fichiers. Il se décale par moments d'une à trois images : une vitesse calculée avec lui serait fausse.
+  - `t` : le temps de session lu avec elle, pour se caler sur les autres fichiers. Il se décale par moments d'une à trois images : une vitesse calculée avec lui serait fausse. Quand le jeu s'est figé pendant la course, il saute d'une ou deux secondes d'une image à la suivante ([les trous du replay](format-course-entiere.md#les-trous-du-replay)) : les voitures ont avancé d'autant.
   - `cars` : par `CarIdx`, chaque voiture dans le décor pendant ces images, voiture de sécurité comprise. Une colonne que cet iRacing ne donne pas est absente.
 
 | Colonne | Variable d'iRacing | Contenu |

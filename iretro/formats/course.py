@@ -32,6 +32,8 @@ course.json 1.11 : mêmes champs, valeurs corrigées (mes tours propres jugés p
 télémétrie quand le verdict d'iRacing manque, `clean_source` : « telemetry » ; partants de toutes les classes).
 course.json 1.12 : mêmes champs, valeurs corrigées (un moment filmé retrouve la même scène, pas celle qui a pris son
 numéro depuis : `retenu`, `id` et `clip` des moments).
+course.json 1.13 : trous du replay (`videos.course_entiere.time_jumps`, comme dans course_entiere.json 1.3) ; `[]` dans un
+fichier plus ancien.
 Index 1.2 : écart au meilleur tour en secondes, catégorie et vignette (page
 « Mes courses »), null dans un index plus ancien. Index 1.3 : saison et semaine de course
 (`season_week`), recalculées à chaque lecture depuis la date.
@@ -41,6 +43,7 @@ from __future__ import annotations
 from .. import compat
 from ..season import season_week
 from .core import Format
+from .full_race import video_time
 
 # Types des moments de course.json qui sont mes fautes (vocabulaire du 20/12, spec de l'appli) :
 # erreur = je perds du temps seul, sortie de piste, incident = contact ou dégâts. La détection peut
@@ -74,6 +77,9 @@ def _upgrade_course(doc: dict) -> dict:
     if isinstance(doc.get("conditions"), dict):
         for key in ("sky", "measured_wind_ms", "measured_wind_from_deg", "measured_rain_pct", "wet_track_pct"):
             doc["conditions"].setdefault(key, None)
+    # 1.12 → 1.13 : trous du replay, aucun de connu
+    if film := compat.get(doc, "videos", "course_entiere"):
+        film.setdefault("time_jumps", [])
     return doc
 
 
@@ -98,7 +104,7 @@ def _upgrade_index(doc: dict) -> dict:
     return doc
 
 
-COURSE = Format(name="iretro.course", version="1.12", filename="course.json", page="format-course.md",
+COURSE = Format(name="iretro.course", version="1.13", filename="course.json", page="format-course.md",
                 upgrade=_upgrade_course)
 POSITIONS = Format(name="iretro.positions", version="1.1", filename="positions.json.gz",
                    page="format-course.md#positionsjsongz", compact=True, upgrade=_upgrade_iracing_block)
@@ -112,16 +118,21 @@ INDEX = Format(name="iretro.index", version="1.3", filename="index.json", page="
 # Où voir un instant de la course, d'après les vidéos que course.json déclare (`videos`, `clips`) :
 # lu par l'analyse de performance, le bilan de la semaine et la télémétrie.
 
+def time_jumps(course: dict) -> list[dict]:
+    """Les trous du replay de cette course : ses vidéos n'ont pas ces instants (`video_time`)."""
+    return ((course.get("videos") or {}).get("course_entiere") or {}).get("time_jumps") or []
+
+
 def video_sources(course: dict) -> list[dict]:
-    """Vidéos brutes, la plage de temps de session qu'elles montrent (`debut`, `fin`) et le temps de
-    session de leur première image (`origine`, d'où se compte l'instant dans le fichier)."""
-    out = []
+    """Vidéos brutes, la plage de temps de session qu'elles montrent (`debut`, `fin`), le temps de
+    session de leur première image (`origine`, d'où se compte l'instant dans le fichier) et les trous du replay (`jumps`)."""
+    out, jumps = [], time_jumps(course)
     ce = (course.get("videos") or {}).get("course_entiere") or {}
     for seg in ce.get("segments") or ([ce] if ce.get("fichier") else []):
         if seg.get("fichier") and seg.get("video_debut_s") is not None:
             out.append({"source": "course_entiere", "id": None, "fichier": seg["fichier"],
                         "debut": seg["video_debut_s"], "fin": seg.get("video_fin_s") or float("inf"),
-                        "origine": seg["video_debut_s"]})
+                        "origine": seg["video_debut_s"], "jumps": jumps})
     for c in course.get("clips") or []:
         if c.get("fichier") and c.get("video_debut_s") is not None and c.get("debut_s") is not None \
                 and c.get("fin_s") is not None:
@@ -130,14 +141,13 @@ def video_sources(course: dict) -> list[dict]:
             # commence bien avant lui : seul le clip compte, l'instant se compte depuis la 1re image.
             out.append({"source": "clip", "id": c["id"], "fichier": c["fichier"],
                         "debut": max(c["video_debut_s"], c["debut_s"]), "fin": c["fin_s"],
-                        "origine": c["video_debut_s"]})
+                        "origine": c["video_debut_s"], "jumps": jumps})
     return out
 
 
 def videos_covering(sources: list[dict], start: float, end: float) -> list[dict]:
     """Où voir un passage : chaque vidéo qui le contient en entier, et l'instant dans la vidéo."""
-    def r(x):
-        return None if x is None else round(float(x), 3)
-    return [{"source": s["source"], "id": s["id"], "fichier": s["fichier"],
-             "debut_video_s": r(start - s.get("origine", s["debut"])), "fin_video_s": r(end - s.get("origine", s["debut"]))}
+    def at(s, t):
+        return round(float(video_time(t, s["origine"], s["jumps"])), 3)
+    return [{"source": s["source"], "id": s["id"], "fichier": s["fichier"], "debut_video_s": at(s, start), "fin_video_s": at(s, end)}
             for s in sources if s["debut"] <= start and end <= s["fin"]]

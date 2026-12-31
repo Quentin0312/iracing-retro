@@ -9,6 +9,21 @@ export interface VideoSegment {
   videoStart: number;
   from: number;
   to: number;
+  /** Le jeu s'est figé pendant la course : d'une image à la suivante, l'heure passe de `from` à `to`. */
+  jumps?: readonly TimeRange[];
+}
+
+/** Secondes de vidéo entre deux instants de session : sans celles où le jeu était figé. */
+export function videoSeconds({ jumps = [] }: VideoSegment, from: number, to: number): number {
+  return jumps.reduce((left, jump) => left - Math.max(0, Math.min(to, jump.to) - Math.max(from, jump.from)), to - from);
+}
+
+/** L'instant de session où en est la vidéo, `seconds` après l'instant `t`. */
+export function sessionAfter({ jumps = [] }: VideoSegment, t: number, seconds: number): number {
+  return jumps.reduce((at, jump) => {
+    const from = Math.max(t, jump.from);
+    return from < jump.to && at > from ? at + jump.to - from : at;
+  }, t + seconds);
 }
 
 /**
@@ -17,12 +32,14 @@ export interface VideoSegment {
  * ressaute sans fin.
  */
 export function sessionTime(segment: VideoSegment, videoTime: number): number {
-  return segment.videoStart + videoTime + 0.001;
+  return sessionAfter(segment, segment.videoStart, videoTime + 0.001);
 }
+
+const lengthOf = (segment: VideoSegment) => Math.max(0, videoSeconds(segment, segment.from, segment.to));
 
 /** Durée totale d'une liste de morceaux lus bout à bout. */
 export function playlistDuration(segments: readonly VideoSegment[]): number {
-  return segments.reduce((sum, s) => sum + Math.max(0, s.to - s.from), 0);
+  return segments.reduce((sum, s) => sum + lengthOf(s), 0);
 }
 
 /** Position dans la liste (secondes depuis le début du premier morceau) d'un instant de session. */
@@ -30,10 +47,10 @@ export function playlistTime(segments: readonly VideoSegment[], index: number, t
   let elapsed = 0;
   for (let k = 0; k < index; k++) {
     const s = segments[k];
-    if (s) elapsed += Math.max(0, s.to - s.from);
+    if (s) elapsed += lengthOf(s);
   }
   const current = segments[index];
-  return current ? elapsed + Math.min(Math.max(0, t - current.from), current.to - current.from) : elapsed;
+  return current ? elapsed + Math.min(videoSeconds(current, current.from, Math.max(t, current.from)), lengthOf(current)) : elapsed;
 }
 
 /** Position dans la liste d'un instant de session, ou null si aucun morceau ne le montre (moment hors du résumé). */
@@ -48,8 +65,8 @@ export function locatePlaylist(segments: readonly VideoSegment[], position: numb
   for (let k = 0; k < segments.length; k++) {
     const s = segments[k];
     if (!s) continue;
-    const length = Math.max(0, s.to - s.from);
-    if (left < length || k === segments.length - 1) return { index: k, t: s.from + Math.min(left, length) };
+    const length = lengthOf(s);
+    if (left < length || k === segments.length - 1) return { index: k, t: sessionAfter(s, s.from, Math.min(left, length)) };
     left -= length;
   }
   return null;
@@ -119,7 +136,7 @@ export function skipInRanges(ranges: readonly TimeRange[], t: number, seconds: n
 export function rangesPlaced(ranges: readonly TimeRange[], segments: readonly VideoSegment[]): { start: number; length: number }[] {
   return ranges.flatMap(({ from, to }) => {
     const start = playlistPosition(segments, from);
-    return start === null ? [] : [{ start, length: to - from }];
+    return start === null ? [] : [{ start, length: (playlistPosition(segments, to) ?? start + to - from) - start }];
   });
 }
 
