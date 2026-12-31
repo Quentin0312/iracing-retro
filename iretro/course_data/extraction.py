@@ -129,12 +129,15 @@ def join_parts(parts: list[dict]) -> dict:
                      "arrivee": arrived.get(idx), "tours": laps, "resume": lap_summary(laps)})
     mine = next(car for car in cars if car["car_idx"] == last["pilote"]["car_idx"])
     films = [film for part in parts if (film := part["videos"]["course_entiere"])]
+    jumps = [j for film in films for j in film.get("time_jumps") or []       # chaque film a ses trous
+             if (film["video_debut_s"] or 0) <= j["from_s"] < (film.get("video_fin_s") or float("inf"))]
     wet = [pct for part in parts if (pct := compat.get(part, "conditions", "wet_track_pct")) is not None]
     return {**last, "voitures": cars, "resultat": result_doc(mine, cars, last["resultat"]["tours_course"]),
             "conditions": {**compat.as_dict(last.get("conditions")), "wet_track_pct": max(wet, default=None)},
             "clips": [clip for part in parts for clip in part["clips"]],
             "videos": {**last["videos"], "course_entiere":
-                       {**films[-1], "segments": [s for film in films for s in film["segments"]]} if films else None}}
+                       {**films[-1], "segments": [s for film in films for s in film["segments"]], "time_jumps": jumps}
+                       if films else None}}
 
 
 def circuit_doc(trace: Trace, rows: list[dict], session: dict, my_laps: list[dict], clean: bool = True) -> dict | None:

@@ -45,6 +45,7 @@ Lu dans iRacing sur 115 s de la course 9, caméra sur moi puis sur un autre pilo
 - `LatAccel` et `LongAccel` sont fausses quand la lecture est accélérée.
 - La lecture en x16 ne voit qu'une image sur 16 ; à 60 valeurs par seconde, il faut lire en x1 : c'est ce que fait le relevé pris pendant le filmage ([format-car-frames.md](format-car-frames.md)).
 - `SessionTime` se décale par moments d'une à trois images (environ 3 % du temps en x1) : pour dater à l'image près, lire aussi `ReplayFrameNum`.
+- Le jeu peut se figer pendant la course : le replay n'a pas ces secondes, et `SessionTime` saute alors que `ReplayFrameNum` avance d'une image. `Trace.time_jumps` donne ces trous (`trace.find_time_jumps`) : trois au Nordschleife le 30/12/2026 (1,96, 1,55 et 2,03 s), aucun dans les quinze courses d'avant, où l'écart entre les deux ne dépasse pas 0,08 s. Une vidéo ne les montre pas : [les trous du replay](format-course-entiere.md#les-trous-du-replay).
 - En x1, aucune image n'a manqué sur 120 000 sans filmer. Pendant un filmage, 90 sur 59 000, par trous de 1 à 4 images, toutes dans la première seconde et demie d'une prise.
 
 ## Versions

@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .. import compat
-from ..formats import COURSE, INDEX, read_json
+from ..formats import COURSE, INDEX, read_json, time_jumps, video_time
 from ..season import season_week
 
 
@@ -12,12 +12,12 @@ def thumbnail(c: dict) -> dict | None:
     """Image de la carte de la course dans l'appli : une vidéo brute (sans overlay) et l'instant à y
     montrer, celui du moment retenu le plus fort, hors départ et arrivée (demande de Quentin du
     20/12). À défaut, un autre clip filmé, puis le milieu de la course entière. None sans vidéo."""
-    clips = {cl.get("id"): cl for cl in c.get("clips") or [] if cl.get("fichier")}
+    clips, jumps = {cl.get("id"): cl for cl in c.get("clips") or [] if cl.get("fichier")}, time_jumps(c)
 
     def at(clip: dict, t) -> float:
         start = clip.get("video_debut_s") if clip.get("video_debut_s") is not None else clip.get("debut_s")
         # Au moins 1 s dans le clip : sa toute première image peut être noire ou un fondu.
-        return round(max(1.0, t - start), 2) if t is not None and start is not None else 1.0
+        return round(max(1.0, video_time(t, start, jumps)), 2) if t is not None and start is not None else 1.0
 
     best = None
     for m in c.get("moments") or []:
@@ -34,7 +34,7 @@ def thumbnail(c: dict) -> dict | None:
         return {"fichier": clip["fichier"], "instant_s": at(clip, (clip.get("debut_s") or 0.0) + 5.0)}
     full = (c.get("videos") or {}).get("course_entiere") or {}
     if full.get("fichier"):
-        length = (full.get("video_fin_s") or 0) - (full.get("video_debut_s") or 0)
+        length = video_time(full.get("video_fin_s") or 0, full.get("video_debut_s") or 0, jumps)
         return {"fichier": full["fichier"], "instant_s": round(max(1.0, length / 2), 2)}
     return None
 

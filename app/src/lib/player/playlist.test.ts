@@ -12,9 +12,12 @@ import {
   playlistDuration,
   playlistPosition,
   playlistTime,
+  rangesPlaced,
   segmentFor,
+  sessionAfter,
   sessionTime,
   skipInRanges,
+  videoSeconds,
   type VideoSegment,
 } from './playlist';
 
@@ -64,6 +67,33 @@ describe('vidéo', () => {
   it('écrit l’heure de la vidéo', () => {
     expect(formatClock(65.4)).toBe('1:05');
     expect(formatClock(760)).toBe('12:40');
+  });
+});
+
+describe('le jeu s’est figé pendant la course', () => {
+  // La vidéo passe d'une image à la suivante de 55 à 57 s, puis de 380 à 381,5 s.
+  const segment: VideoSegment = { src: 'a.mp4', videoStart: 3, from: 10, to: 500, jumps: [{ from: 55, to: 57 }, { from: 380, to: 381.5 }] };
+  const segments: VideoSegment[] = [segment, { src: 'b.mp4', videoStart: 500, from: 500, to: 520 }];
+
+  it('chaque instant tombe sur son image, avant et après', () => {
+    for (const [t, video] of [[10, 7], [54, 51], [58, 53], [300, 295], [400, 393.5]] as const) {
+      expect(videoSeconds(segment, segment.videoStart, t)).toBeCloseTo(video);
+      expect(sessionAfter(segment, segment.videoStart, video)).toBeCloseTo(t);
+      expect(sessionTime(segment, video)).toBeCloseTo(t, 2);
+    }
+  });
+
+  it('un instant que la vidéo n’a pas mène à l’image d’après', () => {
+    expect(sessionTime(segment, videoSeconds(segment, segment.videoStart, 56))).toBeCloseTo(57, 2);
+    expect(sessionAfter(segment, 56, 10)).toBe(67);
+  });
+
+  it('la barre de lecture compte les secondes de la vidéo', () => {
+    expect(playlistDuration(segments)).toBe(506.5);
+    expect(playlistTime(segments, 0, 400)).toBe(386.5);
+    expect(locatePlaylist(segments, 386.5)).toEqual({ index: 0, t: 400 });
+    expect(locatePlaylist(segments, 490)).toEqual({ index: 1, t: 503.5 });
+    expect(rangesPlaced([{ from: 50, to: 60 }], segments)).toEqual([{ start: 40, length: 8 }]);
   });
 });
 

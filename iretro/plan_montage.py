@@ -31,13 +31,14 @@ import argparse
 from collections.abc import Iterable
 from pathlib import Path
 
-from .formats import MONTAGE_PLAN, TRACE, clip_captures
+from .formats import MONTAGE_PLAN, TRACE, clip_captures, tape_time
 
 # Types de la détection vers types du montage (même vocabulaire, sauf ceux-ci).
 TYPES = {"depassement_gagne": "depassement_fait", "depassement_perdu": "depassement_subi", "erreur": "sortie_piste"}
 DUELS = ("bataille", "depassement_gagne", "depassement_perdu")   # leur bandeau dit l'approche de l'adversaire
 FAULTS = ("incident", "sortie_piste", "erreur")   # un tour avec une faute à moi ne dit rien du rythme
 FACTEUR_RALENTI = 0.5
+RALENTI_MIN_S = 0.2
 EXTENSIONS = (".mp4", ".mkv", ".mov", ".avi")
 
 
@@ -134,13 +135,31 @@ def _ralentis(clip: dict, debut: float, fin: float) -> list[dict]:
     res = []
     for r in sorted(clip.get("slow_motion", []) or [], key=lambda r: r["from_s"]):
         a, b = max(r["from_s"], debut), min(r["to_s"], fin)
-        if b - a < 0.2:
+        if b - a < RALENTI_MIN_S:
             continue
         if res and a < res[-1]["fin_s"]:
             res[-1]["fin_s"] = max(res[-1]["fin_s"], b)
         else:
             res.append({"debut_s": a, "fin_s": b, "facteur": FACTEUR_RALENTI})
     return res
+
+
+def on_tape(entry: dict, jumps: list[dict]) -> dict:
+    """Un moment du plan, ses instants à l'horloge de la vidéo (`tape_time`) : le montage coupe et date sans rien savoir des
+    trous du replay. Sans trou, rien ne change."""
+    if not jumps:
+        return entry
+
+    def moved(d: dict, *keys: str) -> dict:
+        return {**d, **{k: round(tape_time(d[k], jumps), 3) for k in keys if d.get(k) is not None}}
+
+    out = moved(entry, "clip_debut_session_s", "debut_s", "fin_s")
+    for name, keys in (("ralentis", ("debut_s", "fin_s")), ("bandeaux", ("t",)), ("donnees", ("t",))):
+        if name in entry:
+            out[name] = [moved(d, *keys) for d in entry[name]]
+    if "ralentis" in out:
+        out["ralentis"] = [r for r in out["ralentis"] if r["fin_s"] - r["debut_s"] >= RALENTI_MIN_S]
+    return out
 
 
 def _dans_la_course(course_entiere: dict | None, racine: Path | None, debut: float, fin: float,
@@ -194,6 +213,7 @@ def construire(detection: dict, dossier_clips: Path, course_entiere: dict | None
     filmés à part (prise unique) ; racine : dossier iRacingRetro/, base de ses chemins."""
     dossier_clips = Path(dossier_clips)
     captures = clip_captures(dossier_clips)
+    jumps = (course_entiere or {}).get("time_jumps") or []
     par_id = {m["id"]: m for m in detection.get("moments", [])}
     race = detection.get("race", {}) or {}
     avertissements, entrees = [], []
@@ -221,7 +241,7 @@ def construire(detection: dict, dossier_clips: Path, course_entiere: dict | None
         for m in moments:
             if m.get("label") and m["label"] not in labels:
                 labels.append(m["label"])
-        entrees.append({
+        entrees.append(on_tape({
             "type": TYPES.get(meilleur.get("type", ""), meilleur.get("type", "")),
             "titre": " · ".join(labels) or "Passage",
             "clip": str(fichier.resolve()),
@@ -232,7 +252,7 @@ def construire(detection: dict, dossier_clips: Path, course_entiere: dict | None
             "bandeaux": _bandeaux(moments, debut),
             "donnees": _donnees(clip, moments),
             "source": {"clip": clip["id"], "moments": [m["id"] for m in moments]},
-        })
+        }, jumps))
 
     player = detection.get("player", {}) or {}
     plan = {"course": {"tours_total": race.get("laps"), "pilote": player.get("name"),

@@ -236,7 +236,7 @@ def test_la_vue_toutes_courses_la_plus_recente_d_abord(root):
     assert [m["id"] for m in view["moments"]] == ["recente/e01", "recente/e02", "ancienne/e07"]
     faster, first = view["moments"][:2]
     assert first["corner"] == {"id": "V4", "name": "V4"} and faster["corner"] is None
-    assert first["video"] == {"path": "courses/recente/course_entiere.mp4", "start_s": 378.0, "end_s": 386.0}
+    assert first["video"] == {"path": "courses/recente/course_entiere.mp4", "start_s": 378.0, "end_s": 386.0, "peak_s": 382.0}
     assert faster["highlight"] == {"kind": "irating", "value": 410}
 
 
