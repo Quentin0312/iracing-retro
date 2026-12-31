@@ -37,9 +37,9 @@ const layers = [
 ].map(([width, colour, dash = '']) => `<path d="${road}" fill="none" stroke="${colour}" stroke-width="${width}" stroke-linejoin="round" stroke-dasharray="${dash}"/>`);
 const drawn = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${GROUND.left_m} ${-GROUND.top_m} ${GROUND.width_m} ${GROUND.height_m}">${layers.join('')}</svg>`;
 
-async function openLap(page: Page, laps = [mine, faster, seen], more: object = {}): Promise<void> {
+async function openLap(page: Page, laps = [mine, faster, seen], more: object = {}, videos: object = {}): Promise<void> {
   await page.route('**/api/races', (route) => route.fulfill({ contentType: 'application/json', body: read('races.json') }));
-  await page.route('**/api/races/*', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...race, videos: { ...race.videos, summary: [] }, driving: { ...driving, ...more, laps } }) }));
+  await page.route('**/api/races/*', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...race, videos: { ...race.videos, summary: [], ...videos }, driving: { ...driving, ...more, laps } }) }));
   await page.goto('/#/course');
   await loadFonts(page);
   await expect(map(page)).toBeVisible();
@@ -118,9 +118,9 @@ const films = (page: Page) => page.getByRole('dialog').locator('video');
 const playing = (page: Page) => films(page).evaluateAll((all) => (all as HTMLVideoElement[]).map(({ currentTime, paused, muted }) => ({ currentTime, paused, muted })));
 
 /** Lodge en vidéo : un clic sur mon freinage. */
-async function watchLodge(page: Page, laps: (typeof mine)[], serve = true): Promise<void> {
+async function watchLodge(page: Page, laps: (typeof mine)[], serve = true, videos: object = {}): Promise<void> {
   if (serve) await page.route('**/media/**', (route) => fulfillVideo(route, read('clip.webm')));
-  await openLap(page, laps);
+  await openLap(page, laps, {}, videos);
   await map(page).getByRole('button', { name: 'Lodge' }).click();
   await map(page).scrollIntoViewIfNeeded();
   await readBraking(page);
@@ -181,6 +181,16 @@ test('les deux vidéos partent ensemble, même quand l’une met du temps à arr
   expect((await playing(page)).map(({ paused }) => paused)).toEqual([true, true]);
   await expect.poll(async () => (await playing(page)).map(({ paused }) => paused)).toEqual([false, false]);
   expect(await page.evaluate(() => (window as unknown as { alone: number[] }).alone.length)).toBeLessThanOrEqual(1);
+});
+
+test('mon tour filmé à part passe avant la course entière, qui le remplace quand il manque', async ({ page }) => {
+  const own = filmed(mine, 100);
+  const full = [{ path: 'courses/test/course.webm', video_start_s: own.video.start_s, video_end_s: own.video.end_s }];
+  await watchLodge(page, [own, filmed(faster, 500)], true, { full });
+  await expect(films(page).first()).toHaveAttribute('src', /tour\.webm/);
+  await page.goto('about:blank');
+  await watchLodge(page, [{ ...own, video: null } as unknown as typeof mine, filmed(faster, 500)], true, { full });
+  await expect(films(page).first()).toHaveAttribute('src', /course\.webm/);
 });
 
 test('son tour pas filmé : ses gestes suivent quand même ma vidéo', async ({ page }) => {

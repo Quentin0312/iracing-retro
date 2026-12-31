@@ -1603,7 +1603,7 @@
                         ]
                       }
                     ],
-                    "description": "le film de ce tour ; null s'il n'est pas sur le disque, et pour le mien, qui est dans videos.full (3.10)"
+                    "description": "le film de ce tour ; null s'il n'est pas sur le disque : le mien se lit alors dans videos.full (3.10)"
                   }
                 },
                 "required": [

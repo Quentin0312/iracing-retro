@@ -31,8 +31,10 @@ export function BestLap({ race, driving }: { race: RaceViewDoc; driving: Driving
     // Tiré du même replay que la course : s'il s'y est figé, ce film saute aussi.
     const jumps = race.videos.time_jumps?.map(({ from_s, to_s }) => ({ from: from_s, to: to_s }));
     const filmOf = ({ video }: typeof lap) => (video ? [{ src: mediaUrl(video.path), videoStart: video.start_s, from: video.start_s, to: video.end_s, ...(jumps && { jumps }) }] : []);
-    const myFilms = raceSegments(race, mediaUrl).filter(({ src, from, to }) => src !== null && to > lap.start_s && from < lap.start_s + lap.time_s);
-    const mine = { lap, name: 'Moi', films: myFilms.length > 0 ? myFilms : filmOf(lap) };
+    // Le mien est aussi filmé à part, par la même caméra que le leur ; à défaut, la course entière.
+    const ownFilm = filmOf(lap);
+    const inTheRace = raceSegments(race, mediaUrl).filter(({ src, from, to }) => src !== null && to > lap.start_s && from < lap.start_s + lap.time_s);
+    const mine = { lap, name: 'Moi', films: ownFilm.length > 0 ? ownFilm : inTheRace };
     const all = fastest ? ([mine, { lap: fastest.lap, name: fastest.name, films: filmOf(fastest.lap) }] as const) : ([mine] as const);
     return all.some(({ films }) => films.length > 0) ? all : null;
   }, [race, lap, others]);

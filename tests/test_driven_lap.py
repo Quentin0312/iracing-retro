@@ -281,6 +281,21 @@ def test_la_vue_ne_donne_un_film_que_s_il_est_sur_le_disque(race):
     assert videos() == [None, film]
 
 
+def test_mon_film_survit_a_un_nouveau_calcul_du_meme_tour(race):
+    """Le film de mon tour est fait à part : recalculer le tour ne le perd pas, changer de meilleur tour, si."""
+    dl.analyse_folder(race)
+    doc = DRIVEN_LAP.load(race)
+    film = {"path": f"courses/{race.name}/mon_tour.mp4", "start_s": 95.0, "end_s": 210.0}
+    DRIVEN_LAP.write(race, {**doc, "laps": [{**doc["laps"][0], "video": film}]})
+    dl.analyse_folder(race)
+    again = DRIVEN_LAP.load(race)
+    valid(DRIVEN_LAP, again)
+    assert again["laps"][0]["video"] == film
+    DRIVEN_LAP.write(race, {**doc, "laps": [{**doc["laps"][0], "lap": doc["laps"][0]["lap"] + 1, "video": film}]})
+    dl.analyse_folder(race)
+    assert DRIVEN_LAP.load(race)["laps"][0]["video"] is None
+
+
 def test_la_vue_porte_les_tours_du_meme_repere(race):
     """Le tour lu dans le replay se pose sur la carte s'il est dans le même repère ; sinon, rien de lui n'est montré."""
     root = race.parent.parent

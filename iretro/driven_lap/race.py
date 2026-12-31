@@ -39,6 +39,12 @@ def _track(folder: Path, course: dict, telemetry: dict) -> dict:
     return {**track, "origin": list(point)}
 
 
+def _my_film(folder: Path, mine: dict, lap: dict) -> dict | None:
+    """Le film de mon tour, fait à part, que le fichier d'avant portait déjà : un nouveau calcul du même tour le garde."""
+    before = DRIVEN_LAP.read(folder) or {}
+    return next((old.get("video") for old in before.get("laps") or [] if (old["car_idx"], old["lap"]) == (mine["car_idx"], lap["lap"])), None)
+
+
 def analyse_folder(folder: Path, write: bool = True) -> dict:
     """driven_lap.json d'une course dont la télémétrie est extraite, et les bords de son circuit remis à jour."""
     folder = Path(folder)
@@ -53,7 +59,8 @@ def analyse_folder(folder: Path, write: bool = True) -> dict:
     doc = {"race": course.get("id") or folder.name,
            "computed": {"at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "tool": code_version()},
            "track": track, "step_m": STEP_M,
-           "laps": [{"car_idx": course["pilote"]["car_idx"], "me": True, "data": ALL_MY_DATA, **one} for one in mine]}
+           "laps": [{"car_idx": course["pilote"]["car_idx"], "me": True, "data": ALL_MY_DATA, **one,
+                     "video": _my_film(folder, course["pilote"], one)} for one in mine]}
     if write:
         update_edges(folder.resolve().parent.parent, track)     # d'abord : le tour écrit dit que tout est fait
         DRIVEN_LAP.write(folder, doc)
