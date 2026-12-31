@@ -14,7 +14,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from iretro import batch_state, common
-from iretro.formats import COURSE, DRIVEN_LAP, DRIVING, SEEN_LAPS, TELEMETRY, TRACE
+from iretro.formats import COURSE, DRIVEN_LAP, DRIVING, SEEN_LAPS, TELEMETRY, TRACE, tape_time
 from iretro.formats.trace import LINE_HEADER, LINE_SAMPLE
 from iretro.ini_iracing import lire_section
 from iretro.iracing import videos
@@ -49,8 +49,9 @@ def lap(n, seconds, clean=True):
     return {"n": n, "debut_s": start, "fin_s": start + seconds, "temps_s": seconds, "temps_officiel_s": seconds, "propre": clean}
 
 
-def a_race(root, name, days=0, mine=(107.0, 105.5, 106.0), wet=None, circuit=OULTON, sub=1):
-    """Une course : le plus rapide de tous n'a pas la même voiture, et mon tour le plus rapide n'est pas propre."""
+def a_race(root, name, days=0, mine=(107.0, 105.5, 106.0), wet=None, circuit=OULTON, sub=1, frozen=(), told=True):
+    """Une course : le plus rapide de tous n'a pas la même voiture, et mon tour le plus rapide n'est pas propre. `frozen` : les trous de
+    son replay, le jeu s'étant figé ; `told` : course.json les connaît."""
     cars = {ME: (RAY, [lap(n + 1, s) for n, s in enumerate(mine)] + [lap(9, 101.0, clean=False)]),
             FAST: (RAY, [lap(1, 106.5), lap(2, 104.6)]), SLOW: (RAY, [lap(1, 109.0)]), OTHER_CAR: (FERRARI, [lap(1, 96.0)])}
     folder = root / "courses" / name
@@ -59,10 +60,12 @@ def a_race(root, name, days=0, mine=(107.0, 105.5, 106.0), wet=None, circuit=OUL
         "id": name, "date": (DAY + timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S"), "session": {"subsession_id": sub, "num_session_course": 2},
         "circuit": {"id": circuit, "nom": "oulton international", "nom_affiche": "Oulton Park", "configuration": "International"},
         "voiture": {"id": RAY}, "pilote": {"car_idx": ME}, "conditions": {"wet_track_pct": wet}, "replay": {"fichier": f"{name}.rpy"},
+        "videos": {"course_entiere": {"time_jumps": list(frozen) if told else []}},
         "voitures": [{"car_idx": c, "voiture_id": car, "tours": laps} for c, (car, laps) in cars.items()]})
     header = {"type": LINE_HEADER, "format": TRACE.name, "version": TRACE.version, "race_session_num": 2, "session": {"WeekendInfo": {
         "TrackLatitude": "53.180009 m", "TrackLongitude": "-2.612779 m", "TrackNorthOffset": "3.0267 rad"}}}
-    rows = [{"type": LINE_SAMPLE, "SessionNum": 2, "SessionTime": t, "ReplayFrameNum": round(FRAME_0 + 60 * t)} for t in range(0, 1200, 2)]
+    rows = [{"type": LINE_SAMPLE, "SessionNum": 2, "SessionTime": t, "ReplayFrameNum": round(FRAME_0 + 60 * tape_time(t, frozen))}
+            for t in range(0, 1200, 2)]
     rows += [{"type": LINE_SAMPLE, "SessionNum": 1, "SessionTime": t, "ReplayFrameNum": 60 * t} for t in range(0, 600, 5)]     # les qualifications
     TRACE.path(folder).write_bytes(gzip.compress("\n".join(json.dumps(x) for x in (header, *rows)).encode()))
     TELEMETRY.path(folder).write_bytes(b"")
@@ -112,6 +115,19 @@ def test_un_tour_se_retrouve_dans_le_replay(tmp_path):
     assert (found.first, found.last) == (FRAME_0 + 60 * 140, FRAME_0 + round(60 * 244.6))
     with pytest.raises(race.NothingToRead, match="trace"):
         race.found(folder, course, ME, {"n": 40, "debut_s": 5000.0, "fin_s": 5100.0})
+
+
+def test_un_tour_pendant_lequel_le_jeu_s_est_fige_ne_se_lit_pas(tmp_path):
+    frozen = [{"from_s": 181.0, "to_s": 183.0}]                 # pendant le meilleur tour du plus rapide
+    folder = a_race(tmp_path, "une", mine=(107.0,), frozen=frozen)
+    course = COURSE.load(folder)
+    car, best = race.fastest(course)
+    assert (car, best["n"]) == (FAST, 1), "le meilleur de ceux que le replay a en entier"
+    before, after = race.found(folder, course, car, best), race.found(folder, course, ME, lap(9, 101.0))
+    assert (before.first, after.first) == (FRAME_0 + 60 * 30, FRAME_0 + 60 * (910 - 2)), "après le trou, chaque image est deux secondes plus tôt"
+    folder = a_race(tmp_path, "ancienne", mine=(107.0,), frozen=frozen, told=False)
+    with pytest.raises(race.NothingToRead, match="figé"):
+        race.found(folder, course, *race.fastest(COURSE.load(folder)))
 
 
 def test_la_reference_est_mon_meilleur_tour_enregistre(pc):
