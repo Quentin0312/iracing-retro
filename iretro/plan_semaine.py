@@ -21,9 +21,9 @@ from pathlib import Path
 
 from . import semaine
 from .events import find_race
-from .formats import EVENTS, MONTAGE_PLAN, TRACE
+from .formats import COURSE, EVENTS, MONTAGE_PLAN, TRACE, time_jumps
 from .highlights import LABELS, MOMENT_TYPES, closing_pace, overlay
-from .plan_montage import DUELS, FAULTS, TYPES, fault_windows, overlay_data, pace_entry
+from .plan_montage import DUELS, FAULTS, TYPES, fault_windows, on_tape, overlay_data, pace_entry
 from .trace import load
 
 KINDS = {"finish": "close_finish"}   # types de iretro.actions qui n'ont pas le nom de l'événement
@@ -70,8 +70,8 @@ def build(doc: dict, root: Path) -> tuple[dict, list[str]]:
         start, end = m["debut_s"], m["fin_s"]
         kind = MOMENT_TYPES[KINDS.get(m["type"], m["type"])]
         entry = {"type": TYPES.get(kind, kind), "titre": LABELS[kind], "note": m.get("adversaire") or "",
-                 "clip": str(file.resolve()), "clip_debut_session_s": round(start - video["debut_video_s"], 3),
-                 "debut_s": start, "fin_s": end, "source": {"course": m["course"], "moment": m["moment"]}}
+                 "clip": str(file.resolve()), "debut_s": start, "fin_s": end,
+                 "source": {"course": m["course"], "moment": m["moment"]}}
         if races[m["course"]] is not None:
             trace, race = races[m["course"]]
             entry["donnees"] = overlay_data(overlay(trace, race, start, end))
@@ -79,7 +79,8 @@ def build(doc: dict, root: Path) -> tuple[dict, list[str]]:
             pace = _pace(root / "courses" / m["course"], trace, m["moment"])
             if pace:
                 entry["bandeaux"] = [{"t": start, "titre": entry["titre"], "note": entry["note"], "rythme": pace_entry(pace)}]
-        entries.append(entry)
+        entry = on_tape(entry, time_jumps(COURSE.read(root / "courses" / m["course"]) or {}))
+        entries.append({**entry, "clip_debut_session_s": round(entry["debut_s"] - video["debut_video_s"], 3)})
     return {"course": {"circuit": (week.get("circuit") or {}).get("nom_affiche"),
                        "date": " au ".join(d[:10] for d in (week.get("du"), week.get("au")) if d)},
             "moments": entries}, warnings

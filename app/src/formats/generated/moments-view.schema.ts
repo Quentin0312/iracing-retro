@@ -93,6 +93,10 @@ export interface MomentsViewDoc {
       path: string;
       start_s: number;
       end_s: number;
+      /**
+       * Où y tombe l'instant fort (`peak_s` du moment), en secondes dans ce fichier (1.3).
+       */
+      peak_s?: number;
       [k: string]: unknown | undefined;
     };
     /**

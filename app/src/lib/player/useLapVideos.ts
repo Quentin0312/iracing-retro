@@ -1,9 +1,10 @@
 // Deux tours lus ensemble, chacun dans son film : ils partent du même endroit de la piste, puis roulent chacun à leur
-// allure, le plus rapide s'échappe. La lecture ne part que lorsque les deux images sont prêtes. Le premier film commande (le son, la barre, le clavier), l'autre le suit : c'est le
-// même moteur (usePlayback), recalé par sa vitesse quand il s'écarte de quelques images.
+// allure, le plus rapide s'échappe. La lecture ne part que lorsque les deux images sont prêtes.
+// Le premier film commande (le son, la barre, le clavier), l'autre le suit : c'est le même
+// moteur (usePlayback), recalé par sa vitesse quand il s'écarte de quelques images.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { whenAt, whereAt, type DrivenLap, type Path, type Span } from '../drivenLap';
-import { END_MARGIN_S, type VideoSegment } from './playlist';
+import { END_MARGIN_S, locatePlaylist, playlistDuration, playlistTime, segmentFor, videoSeconds, type VideoSegment } from './playlist';
 import { usePlayback, type Playback, type PlaybackControls } from './usePlayback';
 import type { VideoSound } from './videoSound';
 
@@ -40,6 +41,13 @@ export function catchUp(late: number): number | null {
   return 1 + Math.max(-CATCH_UP, Math.min(CATCH_UP, late * 2));
 }
 
+/** Où doit en être un film à l'instant `t`, et s'il roule. Tant que le jeu y était figé, il attend sur sa dernière image. */
+export function placeIn(segment: VideoSegment, end: number, t: number): { target: number; rolling: boolean } {
+  const frozen = segment.jumps?.find((jump) => t > jump.from && t < jump.to);
+  if (frozen) return { target: frozen.from, rolling: false };
+  return { target: Math.min(Math.max(t, segment.from), end - END_MARGIN_S), rolling: t >= segment.from && t < end - END_MARGIN_S };
+}
+
 /** L'image demandée est là, et la suite aussi : la lecture partirait tout de suite. */
 const ready = (video: HTMLVideoElement | null) => !video || video.error !== null || (!video.seeking && video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA);
 
@@ -67,9 +75,8 @@ export function useLapVideos(laps: readonly [FilmedLap, ...FilmedLap[]], span: S
     const [film, video] = [other?.segments ?? NOTHING, follower.videoRef.current];
     const [opening] = film;
     if (!opening || opening.src === null || !video) return;
-    const wanted = beside(t, anchorNow.current);
-    const target = Math.min(Math.max(wanted, opening.from), endOf(film) - END_MARGIN_S);
-    const running = leader.playing && !holding.current && wanted >= opening.from && wanted < endOf(film) - END_MARGIN_S;
+    const { target, rolling } = placeIn(opening, endOf(film), beside(t, anchorNow.current));
+    const running = leader.playing && !holding.current && rolling;
     if (!running) {
       // En pause, ou plus rien à montrer : il s'arrête sur la bonne image. À la fin de l'autre, il finit seul.
       const finishing = !holding.current && !leader.playing && !video.paused && t >= endOf(lead.segments) - 2 * END_MARGIN_S;
@@ -80,7 +87,7 @@ export function useLapVideos(laps: readonly [FilmedLap, ...FilmedLap[]], span: S
     }
     asked.current = null;
     if (video.seeking || (!video.paused && video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA)) return;
-    const pace = video.paused ? null : catchUp(target - (opening.videoStart + video.currentTime));
+    const pace = video.paused ? null : catchUp(videoSeconds(opening, opening.videoStart, target) - video.currentTime);
     if (pace === null) follower.controls.goTo(target, true);
     else video.playbackRate = rate * pace;
   };
@@ -158,8 +165,11 @@ export function useLapVideos(laps: readonly [FilmedLap, ...FilmedLap[]], span: S
     else hold(true);
   };
   const skip = (seconds: number) => {
-    const from = lead.segments[0]?.from ?? 0;
-    bring(Math.min(Math.max((latestNow.current ?? from) + seconds, from), endOf(lead.segments) - END_MARGIN_S), going);
+    const { segments } = lead;
+    const t = latestNow.current ?? segments[0]?.from ?? 0;
+    const position = playlistTime(segments, segmentFor(segments, t) ?? 0, t) + seconds;
+    const place = locatePlaylist(segments, Math.min(position, playlistDuration(segments) - END_MARGIN_S));
+    if (place) bring(place.t, going);
   };
   const stepFrame = (direction: -1 | 1) => {
     hold(false);

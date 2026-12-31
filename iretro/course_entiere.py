@@ -35,6 +35,10 @@ lancement de la capture : le replay prend alors du retard sur l'horloge du PC, e
 en retard d'autant (1,1 s sur la course 10 du 21/12). L'écart entre les deux horloges est donc relevé
 tout au long de la capture (`synchro.EcartHorloges`). S'y ajoute le retard propre au son (`RETARD_SON_S`).
 
+Trous du replay : le jeu s'est figé pendant la course, l'heure de session saute de quelques secondes d'une image à la
+suivante (`Trace.time_jumps`) et la vidéo continue. Tout est donc calé à l'horloge de la vidéo (`formats.tape_time`) ; le
+manifeste garde les trous avec ses dates, et tout ce qui cherche un instant dans la vidéo passe par la même conversion.
+
 Prérequis : iRacing ouvert sur le replay, capture vidéo activée.
 
 Usage : python -m iretro.course_entiere DOSSIER_DE_LA_COURSE [--camera Chase]
@@ -48,8 +52,9 @@ from pathlib import Path
 
 from .common import DATA_DIR, IRACING_VIDEOS, camera_group_nums, connect
 from .config import config
-from .formats import FULL_RACE, MOMENTS
+from .formats import FULL_RACE, MOMENTS, TRACE, session_time, tape_time
 from .synchro import CONTRASTE_CHANGEMENT, EcartHorloges
+from .trace import load
 
 FICHIER_JSON = "course_entiere.json"
 NOM_VIDEO = "course_entiere"
@@ -93,13 +98,15 @@ def relatif(p: Path, racine: Path = None) -> str:
 
 
 def manifeste(segments: list[dict], camera: str, car_number: str, session_num: int, complete: bool = True,
-              camera_changes: list[dict] | None = None, sync_check: dict | None = None) -> dict:
+              camera_changes: list[dict] | None = None, sync_check: dict | None = None,
+              time_jumps: list[dict] = ()) -> dict:
     """complete : False pour un essai coupé avant la fin de la course. camera_changes : caméras
-    réellement filmées (None : une seule, `camera`). Écrit par FULL_RACE.write (format et version)."""
+    réellement filmées (None : une seule, `camera`). time_jumps : trous du replay. Écrit par FULL_RACE.write
+    (format et version)."""
     return {"fichier": segments[0]["fichier"], "debut_s": segments[0]["debut_s"],
             "fin_s": segments[-1]["fin_s"], "camera": camera, "car_number": car_number,
             "session_num": session_num, "complete": complete, "segments": segments,
-            "camera_changes": camera_changes, "sync_check": sync_check}
+            "camera_changes": camera_changes, "sync_check": sync_check, "time_jumps": list(time_jumps)}
 
 
 def plan_de_moments(dossier: Path) -> list[dict] | None:
@@ -160,18 +167,21 @@ class ReperesDeGrille:
         return prevue
 
 
-def dater_segments(segments: list[dict], durees: list[float | None]) -> None:
+def dater_segments(segments: list[dict], durees: list[float | None], time_jumps: list[dict] = ()) -> None:
     """Début et fin de chaque morceau, d'après sa vraie durée (la fin du dernier reste l'instant de
     l'arrêt de la capture si sa durée est inconnue) : ils se suivent sans trou (iRacing coupe la capture d'une
     traite), chacun commence où le précédent finit. Le premier est daté par la synchro ; un
     morceau après une durée inconnue reste sans date (None)."""
+    def apres(debut_s: float, duree_s: float) -> float:
+        return round(session_time(tape_time(debut_s, time_jumps) + duree_s, time_jumps), 3)
+
     for i, seg in enumerate(segments):
         d = durees[i] if i < len(durees) else None
         if i > 0 and seg.get("debut_s") is None and segments[i - 1].get("debut_s") is not None \
                 and durees[i - 1] is not None:
-            seg["debut_s"] = round(segments[i - 1]["debut_s"] + durees[i - 1], 3)
+            seg["debut_s"] = apres(segments[i - 1]["debut_s"], durees[i - 1])
         if seg.get("debut_s") is not None and d is not None:
-            seg["fin_s"] = round(seg["debut_s"] + d, 3)
+            seg["fin_s"] = apres(seg["debut_s"], d)
 
 
 def decalages(changements: list[dict], debut_s: float, trouver, max_n: int = CONTROLES_SYNCHRO,
@@ -238,6 +248,44 @@ def bilan_synchro(mesures: list[float], cherches: int) -> dict:
             "max_offset_s": round(max(mesures, key=abs), 3) if mesures else None}
 
 
+def caler(video: Path, duree_s: float | None, debut: float | None, reperes: list[dict], du_plan: list[dict],
+          say=print) -> tuple[float | None, str, dict | None]:
+    """Date la 1re image de la vidéo : (instant, `synchro`, `sync_check`). `debut` : cet instant, estimé ; `reperes` et
+    `du_plan` : les changements de caméra de la grille, puis du plan. Tous à l'horloge de la vidéo (`tape_time`).
+
+    La capture native ne dit pas où elle commence : elle est datée par les coupes de repère de la grille, sinon par les
+    changements de caméra du plan. Un premier passage large trouve le décalage sur lequel les coupes s'accordent, un
+    passage étroit l'affine. Les changements du plan contrôlent ensuite la synchro sur toute la course."""
+    from .synchro import trouver_coupe_vers
+
+    def mesureur(coupes: list[dict], **reglage):
+        def mesurer(d: float, marge: float, contraste: float = CONTRASTE_CHANGEMENT) -> list[float]:
+            r = {"contraste": contraste, **reglage}
+            return decalages(coupes, d, lambda v: trouver_coupe_vers(video, v, marge, **r), fin_video_s=duree_s)
+        return mesurer
+
+    synchro, mesurer_plan = "estimee", mesureur(du_plan)
+    for origine, mesurer, coupes in (
+            ("coupe", mesureur(reperes, seuil=SEUIL_REPERE, contraste=CONTRASTE_REPERE), reperes),
+            ("changements", mesurer_plan, du_plan)):
+        if debut is None or not coupes:
+            continue
+        ecart, mesures = dater_par_changements(debut, mesurer)
+        if ecart is not None:
+            debut, synchro = debut - ecart, origine
+            quoi = "coupes de repère sur la grille" if origine == "coupe" else "changements de caméra du plan"
+            say(f"Course entière : début daté par {len(mesures)} {quoi} (correction de {-ecart:+.2f} s).")
+            break
+    cherches = min(len(du_plan), CONTROLES_SYNCHRO) if debut is not None else 0
+    mesures = mesurer_plan(debut, MARGE_ETROITE_S) if cherches and synchro != "estimee" else []
+    if synchro == "estimee":
+        say(f"Course entière : aucune coupe retrouvée, début estimé (± {MARGE_ESTIMEE_S} s).")
+    if mesures and max(abs(m) for m in mesures) > ECART_SYNCHRO_S:
+        say(f"Course entière : synchro à contrôler, jusqu'à {max(mesures, key=abs):+.2f} s d'écart "
+            f"entre l'image et les données ({len(mesures)} changements de caméra retrouvés).")
+    return debut, synchro, bilan_synchro(mesures, cherches) if cherches else None
+
+
 def fin_de_course(race: dict | None, retired_s: float | None = None) -> float | None:
     """SessionTime où ma course est finie : mon passage sous le damier (ou le damier s'il n'est pas
     connu pour moi). retired_s : ma voiture a disparu, ou s'est arrêtée à son stand, pour de bon à cet
@@ -292,7 +340,7 @@ def voiture_presente(ir, car_idx: int | None) -> bool:
 def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str = None,
            session_num: int = None, say=print, max_s: float = None, son: str | None = None,
            fin_course_s: float | None = None, marge_s: float | None = None, plan: list[dict] | None = None,
-           taille: tuple[int, int] | None = None) -> dict | None:
+           taille: tuple[int, int] | None = None, time_jumps: list[dict] = ()) -> dict | None:
     """Capture la session de course du début à la fin (ou max_s secondes, pour un essai).
     fin_course_s : fin de ma course (voir fin_de_course), la capture s'arrête `marge_s` après
     (défaut : [capture] marge_apres_damier_s) ; sans, fin du replay.
@@ -300,11 +348,11 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
     caméra `camera` du début à la fin.
     son : id de la sortie audio virtuelle où joue iRacing (iretro.son_capture), enregistrée et
     remise dans la vidéo.
-    taille : (largeur, hauteur) attendue de l'image ; une autre est dite au journal. Renvoie le manifeste, ou None."""
+    taille : (largeur, hauteur) attendue de l'image ; une autre est dite au journal.
+    time_jumps : trous du replay (`Trace.time_jumps`). Renvoie le manifeste, ou None."""
     import irsdk
     from contextlib import nullcontext
     from .enregistreur_son import DureeInconnue, Enregistreur, duree_video, remettre_son, taille_video
-    from .synchro import trouver_coupe_vers
     from .iracing.car_recorder import CarRecorder
     from .iracing.videos import discard_interrupted_capture, new_files, snapshot, wait_new_file
     from .scan_replay import attendre_temps_frais, race_session_num, seek
@@ -327,6 +375,9 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
             f"{', '.join(sorted({noms.get(g, g) for _, _, g in prevu}))}), voiture n°{car_number}.")
     else:
         say(f"Course entière : caméra {nom_cam}, voiture n°{car_number}.")
+    if time_jumps:
+        say(f"Course entière : le jeu s'est figé pendant la course, le replay n'a pas "
+            f"{sum(j['to_s'] - j['from_s'] for j in time_jumps):.1f} s ({len(time_jumps)} trou(s)).")
 
     if not seek(ir, sn, 0):
         say("Course entière : impossible de se placer au début de la course.")
@@ -352,7 +403,7 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
     capture_lancee = False
     t_ordre = time.perf_counter()
     fin = None
-    horloges = EcartHorloges()            # horloge du PC moins temps de session, pour le son
+    horloges = EcartHorloges()            # horloge du PC moins celle de la vidéo, pour le son
     coupe = interrompu = False
     changements: list[dict] = []          # caméras réellement filmées : {"t" (temps de session), "group"}
     reperes: list[dict] = []              # ceux d'entre eux qui sont des coupes de repère sur la grille
@@ -373,7 +424,7 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
                 break                                  # session suivante : la course est finie
             if t is not None and t != t_prec:
                 t_prec, fige_depuis = t, time.time()
-                horloges.noter(time.perf_counter(), t)     # valeur toute fraîche : elle vient de changer
+                horloges.noter(time.perf_counter(), tape_time(t, time_jumps))   # valeur toute fraîche : elle vient de changer
             elif time.time() - fige_depuis > ARRET_SI_FIGE_S:
                 if not getattr(ir, "is_connected", True):
                     say("Course entière : simulateur perdu en cours de capture, course à refilmer.")
@@ -453,50 +504,24 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
     for f in chemins if taille else []:
         if (vue := taille_video(f)) not in (None, taille):
             say(f"Attention : {f.name} est en {vue[0]}x{vue[1]} au lieu de {taille[0]}x{taille[1]}.")
-    # La capture native ne dit pas où chaque morceau commence : le premier est daté par les coupes de
-    # repère de la grille, sinon par les changements de caméra du plan ; les suivants le suivent sans
-    # trou (dater_segments). Un premier passage large trouve le décalage sur lequel les coupes
-    # s'accordent, un passage étroit l'affine.
+    # Le premier morceau est daté par les changements de caméra ; les suivants le suivent sans trou (dater_segments).
     ecart_horloges = horloges.ecart()
-    debut = t_ordre + RETARD_CAPTURE_COURSE_S - ecart_horloges if ecart_horloges is not None else None
-    synchro = "estimee"
-    du_plan = [c for c in changements[1:] if c not in reperes]
+    estime = t_ordre + RETARD_CAPTURE_COURSE_S - ecart_horloges if ecart_horloges is not None else None
 
-    def mesureur(coupes: list[dict], **reglage):
-        def mesurer(d: float, marge: float, contraste: float = CONTRASTE_CHANGEMENT) -> list[float]:
-            r = {"contraste": contraste, **reglage}
-            return decalages(coupes, d, lambda v: trouver_coupe_vers(chemins[0], v, marge, **r), fin_video_s=durees[0])
-        return mesurer
+    def a_la_video(coupes: list[dict]) -> list[dict]:
+        return [{**c, "t": tape_time(c["t"], time_jumps)} for c in coupes if c.get("t") is not None]
 
-    mesurer_plan = mesureur(du_plan)
-    for origine, mesurer, coupes in (
-            ("coupe", mesureur(reperes, seuil=SEUIL_REPERE, contraste=CONTRASTE_REPERE), reperes),
-            ("changements", mesurer_plan, du_plan)):
-        if debut is None or not coupes:
-            continue
-        ecart, mesures = dater_par_changements(debut, mesurer)
-        if ecart is not None:
-            debut, synchro = debut - ecart, origine
-            quoi = "coupes de repère sur la grille" if origine == "coupe" else "changements de caméra du plan"
-            say(f"Course entière : début daté par {len(mesures)} {quoi} (correction de {-ecart:+.2f} s).")
-            break
-    # Contrôle sur toute la course, par les changements de caméra du plan.
-    cherches = min(len(du_plan), CONTROLES_SYNCHRO) if debut is not None else 0
-    mesures = mesurer_plan(debut, MARGE_ETROITE_S) if cherches and synchro != "estimee" else []
-    if synchro == "estimee":
-        say(f"Course entière : aucune coupe retrouvée, début estimé (± {MARGE_ESTIMEE_S} s).")
-    if mesures and max(abs(m) for m in mesures) > ECART_SYNCHRO_S:
-        say(f"Course entière : synchro à contrôler, jusqu'à {max(mesures, key=abs):+.2f} s d'écart "
-            f"entre l'image et les données ({len(mesures)} changements de caméra retrouvés).")
+    debut, synchro, controle = caler(chemins[0], durees[0], estime, a_la_video(reperes),
+                                     a_la_video([c for c in changements[1:] if c not in reperes]), say)
     if horloges.derive() > ECART_SYNCHRO_S:
         say(f"Course entière : le replay s'est figé en cours de capture, son décalé par endroits "
             f"(jusqu'à {horloges.derive():.2f} s).")
     # La 1re image, à l'horloge du PC : là où le son enregistré doit commencer.
     t_image0 = debut + ecart_horloges if debut is not None else t_ordre + RETARD_CAPTURE_COURSE_S
-    segments[0]["debut_s"] = round(float(debut), 3) if debut is not None else None
+    segments[0]["debut_s"] = round(float(session_time(debut, time_jumps)), 3) if debut is not None else None
     segments[0]["synchro"] = synchro
     segments[-1]["fin_s"] = round(float(fin), 3) if fin is not None else None
-    dater_segments(segments, durees)
+    dater_segments(segments, durees, time_jumps)
     if son and enreg.prise is None:
         say(f"Course entière : son non enregistré ({enreg.erreur}).")
     elif son and enreg.prise.muette:
@@ -531,8 +556,7 @@ def filmer(ir, dossier: Path, camera: str = CAMERA_PAR_DEFAUT, car_number: str =
         coupe = True
     cams = [{"t": round(float(c["t"]), 3), "group": c["group"]} for c in changements if c.get("t") is not None]
     m = manifeste(segments, noms.get(premiere, premiere), car_number, sn, complete=not coupe,
-                  camera_changes=cams if len(cams) > 1 else None,
-                  sync_check=bilan_synchro(mesures, cherches) if cherches else None)
+                  camera_changes=cams if len(cams) > 1 else None, sync_check=controle, time_jumps=time_jumps)
     FULL_RACE.write(dossier, m)
     say(f"Course entière : {len(segments)} fichier(s), {(time.time() - t0) / 60:.0f} min de capture"
         + (f", {len(cams)} plans de caméra." if prevu else "."))
@@ -547,7 +571,9 @@ def main():
     ir = connect(timeout_s=10)
     if ir is None:
         raise SystemExit("iRacing ne répond pas : ouvrir le replay d'abord.")
-    if filmer(ir, a.dossier, a.camera, plan=plan_de_moments(a.dossier)) is None:
+    trace = a.dossier / TRACE.filename
+    if filmer(ir, a.dossier, a.camera, plan=plan_de_moments(a.dossier),
+              time_jumps=load(trace).time_jumps if trace.exists() else ()) is None:
         raise SystemExit(1)
 
 

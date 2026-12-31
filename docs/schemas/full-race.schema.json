@@ -13,7 +13,7 @@
         "string",
         "integer"
       ],
-      "description": "« majeur.mineur » ; version courante 1.2, toute 1.x se lit"
+      "description": "« majeur.mineur » ; version courante 1.3, toute 1.x se lit"
     },
     "fichier": {
       "type": "string",
@@ -116,6 +116,27 @@
         "checked",
         "found"
       ]
+    },
+    "time_jumps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "from_s": {
+            "type": "number",
+            "description": "Dernier instant de session avant le trou"
+          },
+          "to_s": {
+            "type": "number",
+            "description": "Premier instant de session après le trou"
+          }
+        },
+        "required": [
+          "from_s",
+          "to_s"
+        ]
+      },
+      "description": "Trous du replay (1.3) : le jeu s'est figé pendant la course, l'heure de session saute d'une image à la suivante et la vidéo continue"
     }
   },
   "required": [

@@ -13,8 +13,10 @@ import {
   playlistDuration,
   playlistTime,
   segmentFor,
+  sessionAfter,
   sessionTime,
   skipInRanges,
+  videoSeconds,
   type TimeRange,
   type VideoSegment,
 } from './playlist';
@@ -180,7 +182,7 @@ export function usePlayback({
     }
     if (!video || !segment || !target || target.index !== index || video.readyState < HTMLMediaElement.HAVE_METADATA) return;
     pending.current = null;
-    video.currentTime = Math.max(0, target.t - segment.videoStart);
+    video.currentTime = Math.max(0, videoSeconds(segment, segment.videoStart, target.t));
     report(target.t);
     if (target.play) start(video);
     else video.pause();
@@ -368,7 +370,7 @@ export function usePlayback({
       return;
     }
     const time = neighbourFrame(video.currentTime, direction);
-    const t = segment.videoStart + time;
+    const t = sessionAfter(segment, segment.videoStart, time);
     if (t >= segment.from && t < segment.to) {
       video.currentTime = time;
       report(t);

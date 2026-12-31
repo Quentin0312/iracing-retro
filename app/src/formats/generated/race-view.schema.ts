@@ -237,6 +237,20 @@ export interface RaceViewDoc {
       end_s: number;
       [k: string]: unknown | undefined;
     }[];
+    /**
+     * Le jeu s'est figé pendant la course : les vidéos de `full` passent de `from_s` à `to_s` d'une image à la suivante ; absent : jamais (3.9)
+     */
+    time_jumps?: {
+      /**
+       * Dernier instant de session avant le trou
+       */
+      from_s: number;
+      /**
+       * Premier instant de session après le trou
+       */
+      to_s: number;
+      [k: string]: unknown | undefined;
+    }[];
     [k: string]: unknown | undefined;
   };
   /**
@@ -575,7 +589,7 @@ export interface RaceViewDoc {
         [k: string]: unknown | undefined;
       }[];
       /**
-       * le film de ce tour ; null s'il n'est pas sur le disque, et pour le mien, qui est dans videos.full (3.9)
+       * le film de ce tour ; null s'il n'est pas sur le disque, et pour le mien, qui est dans videos.full (3.10)
        */
       video: null | {
         /**

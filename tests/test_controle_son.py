@@ -19,8 +19,10 @@ def regime(t):
     return 4200 + 2600 * phase + 300 * np.sin(t / 2.3)
 
 
-def moteur(retard_s, debut_s=0.0, duree=DUREE, bruit=0.3):
+def moteur(retard_s, debut_s=0.0, duree=DUREE, bruit=0.3, trous=()):
     t = debut_s + np.arange(int(duree * cs.TAUX)) / cs.TAUX - retard_s
+    for a, b in trous:                       # le jeu s'est figé : le bruit passe d'un régime à celui de b - a secondes plus tard
+        t = np.where(t > a, t + b - a, t)
     tours = np.cumsum(regime(t) / 60) / cs.TAUX
     son = sum(a * np.sin(2 * np.pi * k * tours) for k, a in ((1, 0.1), (2, 0.3), (4, 0.15)))
     return son + np.random.default_rng(1).normal(0, bruit, len(t))
@@ -43,17 +45,19 @@ def test_rien_d_affirme_sans_moteur_ou_a_regime_constant():
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg absent")
-@pytest.mark.parametrize("retard, code, mot", [(0.02, 0, "calé"), (1.2, 1, "DÉCALÉ")])
-def test_course_filmee(tmp_path, capsys, retard, code, mot):
+@pytest.mark.parametrize("retard, code, mot, trous", [(0.02, 0, "calé", []), (1.2, 1, "DÉCALÉ", []),
+                                                     (0.02, 0, "calé", [(30.0, 32.0), (60.0, 61.5), (90.0, 92.0)])])
+def test_course_filmee(tmp_path, capsys, retard, code, mot, trous):
     debut = 12.0
     with wave.open(str(tmp_path / "s.wav"), "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(cs.TAUX)
-        w.writeframes((np.clip(moteur(retard, debut), -1, 1) * 20000).astype("<i2").tobytes())
+        w.writeframes((np.clip(moteur(retard, debut, trous=trous), -1, 1) * 20000).astype("<i2").tobytes())
     subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", f"color=size=64x36:rate=10:duration={DUREE}",
                     "-i", str(tmp_path / "s.wav"), "-c:a", "aac", str(tmp_path / "course_entiere.mp4")], check=True)
-    seg = {"fichier": "courses/c/course_entiere.mp4", "debut_s": debut, "fin_s": debut + DUREE}
+    seg = {"fichier": "courses/c/course_entiere.mp4", "debut_s": debut, "fin_s": debut + DUREE + sum(b - a for a, b in trous)}
     FULL_RACE.write(tmp_path, {**seg, "camera": "Chase", "car_number": "1", "session_num": 2, "complete": True,
-                               "segments": [seg], "camera_changes": None, "sync_check": None})
+                               "segments": [seg], "camera_changes": None, "sync_check": None,
+                               "time_jumps": [{"from_s": a, "to_s": b} for a, b in trous]})
     t = np.arange(0, 130, 1 / 60)
     assert cs.main([str(tmp_path)]) == 2 and "pas mesurable" in capsys.readouterr().out     # pas de télémétrie
     TELEMETRY.write(tmp_path, {"channels": {"t": t.tolist(), "rpm": regime(t).tolist()}})

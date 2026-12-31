@@ -18,7 +18,7 @@ import subprocess
 from pathlib import Path
 
 from .ffmpeg import chemin_ffmpeg
-from .formats import FULL_RACE, TELEMETRY
+from .formats import FULL_RACE, TELEMETRY, tape_time
 
 TAUX = 12000
 FENETRE, PAS = 2048, 240                    # 0,17 s d'écoute, toutes les 0,02 s
@@ -41,7 +41,7 @@ def _raies(son):
 
 def retard(son, debut_s: float, t, rpm) -> tuple[float, float] | None:
     """(retard en secondes du son sur les données, netteté) ; positif : le son arrive après l'image.
-    son : une voie à TAUX Hz dont le premier échantillon est vu à l'instant de session debut_s.
+    son : une voie à TAUX Hz dont le premier échantillon est vu à l'instant debut_s, à la même horloge que t.
     None si le passage est trop court, sans régime connu, ou à régime constant (tout décalage conviendrait)."""
     import numpy as np
     if len(son) < FENETRE + 100 * PAS:
@@ -85,13 +85,15 @@ def controler(dossier: Path) -> dict | None:
     pas de télémétrie, moteur jamais assez net, passages en désaccord)."""
     video, telemetrie = FULL_RACE.read(dossier), TELEMETRY.read(dossier)
     voies = (telemetrie or {}).get("channels") or {}
-    points = [(a, b) for a, b in zip(voies.get("t") or [], voies.get("rpm") or []) if a is not None and b is not None]
+    trous = (video or {}).get("time_jumps") or []       # tout se compare à l'horloge de la vidéo
+    points = [(tape_time(a, trous), b) for a, b in zip(voies.get("t") or [], voies.get("rpm") or [])
+              if a is not None and b is not None]
     segment = next(iter((video or {}).get("segments") or []), None)
     if len(points) < 2 or not segment or segment.get("debut_s") is None or segment.get("fin_s") is None:
         return None
     t, rpm = zip(*points)
-    debut = segment["debut_s"]
-    a, b = max(debut, t[0]) + MAX_S + 1, min(segment["fin_s"], t[-1]) - MAX_S - 1 - PASSAGE_S
+    debut, fin = tape_time(segment["debut_s"], trous), tape_time(segment["fin_s"], trous)
+    a, b = max(debut, t[0]) + MAX_S + 1, min(fin, t[-1]) - MAX_S - 1 - PASSAGE_S
     if b <= a:
         return None
     fichier = dossier / Path(segment["fichier"]).name

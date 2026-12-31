@@ -21,12 +21,12 @@ from pathlib import Path
 from .actions import SAME_MOMENT_S, SAME_PASS_S, actions, clip_window, peak_of, rival_of
 from .corner_names import corner_name
 from .file_lock import file_lock
-from .formats import ANALYSE, COURSE, EVENTS, FAVORITES, FormatError
+from .formats import ANALYSE, COURSE, EVENTS, FAVORITES, FormatError, time_jumps, video_time
 from .season import season_week
 from .semaine.videos import fenetre_video
 
 FORMAT = "iretro.moments-view"
-VERSION = "1.2"
+VERSION = "1.3"
 
 # « Sort du lot » : à partir de quand le petit plus d'un moment vaut d'être dit.
 MIN_SIDE_S = 3.0
@@ -84,13 +84,14 @@ def race_moments(folder: Path) -> list[dict]:
     track, me = course.get("circuit") or {}, course.get("pilote") or {}
     irating = {v.get("car_idx"): v.get("irating") for v in course.get("voitures") or []}
     ref_lap_s = (course.get("chrono") or {}).get("tour_reference_s")
-    race = course.get("id") or folder.name
+    race, jumps = course.get("id") or folder.name, time_jumps(course)
     out = []
     for m in actions(events):
         peak, rival = peak_of(m), rival_of(m)
         # la vidéo se choisit sur l'action, puis l'extrait s'y découpe : ses marges n'écartent aucune vidéo
         videos, seen, _ = fenetre_video(course, m["from_s"], m["to_s"], peak)
         start, end = clip_window(m)
+        lead, last = (video_time(t, seen, jumps) for t in (start, end))
         mine, theirs = irating.get(me.get("car_idx")) or me.get("irating"), irating.get(rival)
         out.append({
             "id": f"{race}/{m['id']}", "race": race, "event": m["id"], "date": course.get("date"),
@@ -103,8 +104,8 @@ def race_moments(folder: Path) -> list[dict]:
             "position_before": m.get("position_before"), "position_after": m.get("position_after"),
             "highlight": highlight(m, theirs - mine if mine and theirs else None, ref_lap_s),
             "start_s": round(start, 2), "end_s": round(end, 2), "peak_s": round(peak, 2),
-            "videos": [{"path": v["fichier"], "start_s": round(v["debut_video_s"] + start - seen, 3),
-                        "end_s": round(v["debut_video_s"] + end - seen, 3)} for v in videos],
+            "videos": [{"path": v["fichier"], "start_s": round(v["debut_video_s"] + lead, 3),
+                        "end_s": round(v["debut_video_s"] + last, 3), "peak_s": v["peak_video_s"]} for v in videos],
         })
     return out
 

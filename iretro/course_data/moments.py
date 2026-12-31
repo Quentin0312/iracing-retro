@@ -125,5 +125,6 @@ def videos(folder: Path, root: Path, full_race: dict | None) -> dict:
             "video_fin_s": full_race.get("fin_s"), "camera": full_race.get("camera"),
             "segments": [{"fichier": relative(s.get("fichier"), root), "video_debut_s": s.get("debut_s"),
                           "video_fin_s": s.get("fin_s")} for s in segs],
+            "time_jumps": full_race.get("time_jumps") or [],
         }
     return out
