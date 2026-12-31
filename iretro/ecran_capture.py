@@ -533,6 +533,11 @@ def _ramener(ini: Path, say) -> bool:
     return True
 
 
+def reglages_a_remettre() -> bool:
+    """Des ini d'iRacing attendent d'être remis. Ils le sont dès qu'il se ferme : s'il est ouvert, c'est encore celui d'une chaîne."""
+    return any(_sauvegarde_dir().glob("*.ini"))
+
+
 def mettre_de_cote(nom: str, dossier_iracing: Path = IRACING_DOCS, say=print) -> Path:
     """Un autre ini d'iRacing, à changer le temps d'un traitement : sa copie est gardée avec celles des ini d'affichage, et remise
     avec elles, même si la chaîne est coupée net. À appeler après `preparer`, simulateur fermé. Rend le fichier à changer."""
