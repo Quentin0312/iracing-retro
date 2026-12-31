@@ -146,9 +146,13 @@ redescend pas).
 
 - elle cherche une nouvelle version au démarrage, toutes les 4 h et quand la fenêtre revient au premier
   plan (10 min au moins entre deux recherches, 1 min après un échec), et la télécharge en
-  arrière-plan, son avancement ou son échec montré à la place du bouton (seulement les morceaux changés, grâce au `.blockmap`) ; une fois une version prête,
-  elle ne cherche plus jusqu'à son installation (un nouveau téléchargement effacerait l'installateur
-  prêt) : la suivante est proposée après le redémarrage ;
+  arrière-plan, son avancement ou son échec montré à la place du bouton (seulement les morceaux changés, grâce au `.blockmap`) ;
+- **un seul clic donne la dernière version publiée** : une version prête n'arrête pas les recherches, et une plus
+  récente la remplace. Le clic cherche encore une fois et, si une autre est sortie, la télécharge (l'avancement
+  prend la place du bouton) puis l'installe sans autre clic. Un téléchargement raté efface l'installateur déjà prêt
+  (electron-updater) : il ne part donc que pour une autre version, une fois GitHub joint. Hors ligne, ou sans réponse en
+  10 s, le clic installe la version prête. Pendant une course, le clic ne cherche rien ; si elle démarre pendant le
+  téléchargement, l'installation attend un nouveau clic ;
 - elle **ne l'installe que sur demande** (`autoInstallOnAppQuit: false`) : l'interface lit l'état
   (`window.iretro.updates.state()` et `onChange`, `electron/preload.cts`) et demande l'installation
   (`install()`) ; l'appli s'arrête, l'installateur passe en silence et la relance ;
