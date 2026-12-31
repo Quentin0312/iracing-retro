@@ -450,7 +450,7 @@ def test_avancement_d_apres_les_etapes_reelles(root):
                                                              "finished": {"archive": "2026-12-20T20:50:00"}}}})
     (root / "lot" / "lot.verrou").write_text(str(os.getpid()))
     view = valid(analyses_view.build(root, NOW, replays=REPLAYS, free_bytes=10**12))
-    assert view["version"] == "1.4"
+    assert view["version"] == "1.5"
     assert view["running"]["step"] == {"id": "capture", "index": 2, "count": 6}
     assert view["running"]["progress"] == round(0.03 + 0.70 * 10 / (35 * 0.70), 2)
 
@@ -471,6 +471,30 @@ def test_sans_etapes_ecrites_estimation_par_la_duree(root):
     (root / "lot" / "lot.verrou").write_text(str(os.getpid()))
     running = valid(analyses_view.build(root, NOW, replays=REPLAYS, free_bytes=10**12))["running"]
     assert running["step"] is None and 0 < running["progress"] < 1
+
+
+def test_pendant_que_le_plus_rapide_se_filme_la_course_est_deja_prete(root):
+    # À la fin du lot, 7 min après le début du film : elle est dans l'historique, et ce qui se filme a sa propre barre.
+    etat(root, **{"rf_1600_oulton_park8.rpy": {"statut": "fait", "essais": 1, "dernier_essai": "2026-12-20T20:20:00", "duree_min": 30.0,
+                                                "progress": {"current": "plus_rapide", "current_since": "2026-12-20T20:53:00",
+                                                             "finished": {"telemetrie": "2026-12-20T20:50:00"}}}})
+    analyses_view.write_settings(root, {"nightly": True, "time": "00:00", "shutdown": False})
+    verrou = root / "lot" / "lot.verrou"
+    verrou.write_text(json.dumps({"pid": os.getpid(), "started": "2026-12-20T20:19:00", "replays": ["rf_1600_oulton_park8.rpy"]}))
+    view = valid(analyses_view.build(root, NOW, replays=REPLAYS[:1], free_bytes=10**12))
+    running = view["running"]
+    assert running["id"] == "rf_1600_oulton_park8" and running["step"]["id"] == "plus_rapide" and running["progress"] == 0.5
+    assert running["ready_at"] is None and view["auto"]["ready_at"] is None, "rien n'attend plus d'être prêt"
+    assert [r["status"] for r in view["history"][0]["races"]] == ["ready"]
+    # une autre course attend : ce lot a passé toutes les siennes, ce sera pour l'analyse de minuit
+    view = valid(analyses_view.build(root, NOW, replays=REPLAYS, free_bytes=10**12))
+    assert [q["ready_at"] for q in view["queue"]] == ["2026-12-21T00:30:00"] and view["auto"]["ready_at"] == "2026-12-21T00:30:00"
+    analyses_view.write_settings(root, {"nightly": False, "time": "00:00", "shutdown": False})
+    view = valid(analyses_view.build(root, NOW, replays=REPLAYS, free_bytes=10**12))
+    assert view["queue"][0]["ready_at"] == "2026-12-20T21:37:00", "lancée à la main, au plus tôt après ce film"
+    verrou.unlink()                     # lot mort pendant le film : rien ne tourne, et la course reste prête
+    view = valid(analyses_view.build(root, NOW, replays=REPLAYS[:1], free_bytes=10**12))
+    assert view["running"] is None and view["queue"] == [] and view["history"][0]["races"][0]["status"] == "ready"
 
 
 def test_arreter_pose_la_demande_et_la_vue_le_dit(root):

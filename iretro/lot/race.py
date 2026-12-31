@@ -1,4 +1,4 @@
-"""Une course traitée de bout en bout : archive, capture, compression, puis les données de l'appli."""
+"""Une course traitée de bout en bout : archive, capture, compression, puis les données de l'appli. À part, le tour du plus rapide."""
 from __future__ import annotations
 
 import time
@@ -6,10 +6,13 @@ from datetime import datetime
 from pathlib import Path
 
 from .. import batch_state
+from ..config import config
 from . import archive, paths, process, progress, recovery, steps, stop
 from .journal import log
 from .process import CODE_FIGEE
 from .progress import CODE_COURSE_RATEE, ECARTES, ECHEC, IGNOREE, OK
+
+DELAI_PLUS_RAPIDE_S = 3600          # il se lit en un quart d'heure
 
 
 class SansEcran(Exception):
@@ -118,12 +121,56 @@ def _deja_filmee(dossier: Path, et: dict, essai: bool) -> bool:
     return et.get("retro") == OK and et.get("course") in (OK, IGNOREE) and (dossier / "moments.json").exists()
 
 
+def lire_plus_rapide(nom: str, e: dict, a, sauver=None) -> str:
+    """Le tour du plus rapide d'une course déjà faite, lu et filmé dans son replay. Elle le reste quoi qu'il arrive : raté, arrêté ou
+    coupé net, il manque seulement. Rend le résultat de l'étape ; lève SansEcran si le jeu ne peut pas s'ouvrir où il faut."""
+    etape, etapes = batch_state.FASTEST_STEP, e["etapes"]
+    etapes[etape] = ECHEC                   # écrit avant de commencer : si le PC s'éteint, c'est la vérité
+    progress.noter_avancement(e, etape, None, sauver)
+    try:
+        etapes[etape] = _lire_plus_rapide(nom, a)
+    finally:
+        progress.noter_avancement(e, None, etape, sauver)
+        log(f"Tour du plus rapide de {nom} : {etapes[etape]}")
+    return etapes[etape]
+
+
+def _lire_plus_rapide(nom: str, a) -> str:
+    """La lecture n'ouvre pas iRacing s'il sert déjà, et le referme elle-même ; arrêtée net, seul celui qu'elle avait ouvert se referme."""
+    from ..common import IRACING_VIDEOS
+    from ..fermeture import instantane
+    if instantane() - a.avant_lot:          # le lot referme ce qu'il ouvre : Quentin s'apprête à courir, ou court
+        log(f"iRacing a été ouvert entre-temps : le plus rapide de {nom} n'est pas filmé.")
+        return ECHEC
+    if paths.espace_libre_go() < config().lot.espace_min_go:
+        log(f"Moins de {config().lot.espace_min_go} Go libres : le plus rapide de {nom} n'est pas filmé.")
+        return ECHEC
+    log(f"Tour du plus rapide de {nom}…")
+    dossier = paths.dossier_course(nom)
+    for essai in (1, 2):
+        code = process.lancer(steps.commande_plus_rapide(dossier), DELAI_PLUS_RAPIDE_S, surveiller=[dossier, IRACING_VIDEOS])
+        recovery.remettre_apres_lecture_tuee(a.avant_lot)
+        if code != CODE_FIGEE or essai == 2:
+            break
+        log("Nouvel essai.")
+    _verifier_ecran(code)
+    return {0: OK, steps.CODE_PERSONNE: IGNOREE}.get(code, ECHEC)
+
+
+def _verifier_ecran(code: int) -> None:
+    """Lève SansEcran si le code de sortie de ce qui filmait dit que le jeu ne peut pas s'ouvrir où il faut."""
+    from ..ecran_capture import CODE_SANS_ECRAN
+    from ..iracing.display_mode import CODE_NOT_ON_MONITOR
+    if code == CODE_SANS_ECRAN:
+        raise SansEcran("L'écran virtuel n'apparaît pas")
+    if code == CODE_NOT_ON_MONITOR:
+        raise SansEcran("Le jeu ne s'ouvre pas à l'écran")      # la chaîne vient de dire pourquoi
+
+
 def _capturer(nom: str, source: Path, e: dict, a) -> int:
     """La chaîne `iretro.retro`, retentée une fois si elle se fige. Renvoie son code de sortie. Lève SansEcran si le jeu ne peut pas s'ouvrir où il faut."""
     from ..common import IRACING_VIDEOS
-    from ..ecran_capture import CODE_SANS_ECRAN
     from ..fermeture import fermer_iracing
-    from ..iracing.display_mode import CODE_NOT_ON_MONITOR
     cmd = steps.commande_retro(nom, not a.sans_course_entiere, a.camera_course, a.score_min,
                                getattr(a, "course_max_min", None), source.name)
     for essai_capture in (1, 2):
@@ -141,10 +188,7 @@ def _capturer(nom: str, source: Path, e: dict, a) -> int:
         if code != CODE_FIGEE or essai_capture == 2:
             break
         log("Nouvel essai de la capture (la reprise garde ce qui est déjà fait).")
-    if code == CODE_SANS_ECRAN:
-        raise SansEcran("L'écran virtuel n'apparaît pas")
-    if code == CODE_NOT_ON_MONITOR:
-        raise SansEcran("Le jeu ne s'ouvre pas à l'écran")      # la chaîne vient de dire pourquoi
+    _verifier_ecran(code)
     e["etapes"].update(progress.etapes_apres_retro(code, not a.sans_course_entiere))
     if code == CODE_FIGEE:
         e["erreur"] = "chaîne retro figée (aucun signe de vie), deux fois"

@@ -16,7 +16,8 @@ from pathlib import Path
 from . import analyses_view, batch_state
 
 FORMAT = "iretro.background-view"
-VERSION = "1.0"
+# 1.1 : running suit iretro.analyses-view 1.5 (étape plus_rapide, ready_at null) ; last_run donné dès que ses courses sont prêtes
+VERSION = "1.1"
 
 
 def waiting_for_sim(root: Path, lock: dict) -> bool:
@@ -30,9 +31,10 @@ def last_run(root: Path, view: dict) -> dict | None:
     """La dernière analyse finie et ses courses, d'après l'historique de la page Analyses. Une course arrêtée à la
     demande n'y est pas (elle est redevenue comme avant). `ended` la distingue des autres : deux analyses lancées
     dans la même minute partagent leur journal. `blocked` : allée au bout sans pouvoir traiter une seule des courses
-    qui attendent (écran virtuel absent, disque plein) ; un arrêt demandé, lui, n'avance pas la date du lot. None si aucune n'a tourné, ou si elle tourne encore."""
+    qui attendent (écran virtuel absent, disque plein) ; un arrêt demandé, lui, n'avance pas la date du lot. None si aucune n'a tourné, ou si elle tourne encore ; une analyse
+    dont toutes les courses sont prêtes, et qui ne fait plus que filmer leurs plus rapides, y est déjà."""
     runs = batch_state.runs(root / "lot")
-    if not runs or view["running"]:
+    if not runs or (view["running"] and view["running"]["ready_at"]):
         return None
     start, end = runs[-1]
     state = batch_state.load_state(root / "lot")

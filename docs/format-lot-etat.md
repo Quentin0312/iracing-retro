@@ -16,7 +16,7 @@ après chaque étape (`essai.json` à la place pour un essai court, même format
   "rf_1600_oulton_park8.rpy": {
    "statut": "fait", "essais": 1, "dernier_essai": "2026-12-20T21:00:12", "duree_min": 34.6,
    "etapes": {"archive": "ok", "retro": "ok", "course": "ok", "compression": "ok",
-              "extraction": "ok", "analyse": "ok", "comparaison": "ok", "telemetrie": "ignoree", "evenements": "ok"},
+              "extraction": "ok", "analyse": "ok", "comparaison": "ok", "telemetrie": "ignoree", "evenements": "ok", "plus_rapide": "ok"},
    "progress": {"current": null, "current_since": null, "finished": {"archive": "2026-12-20T21:01:02"}}
   }}}
 ```
@@ -44,6 +44,10 @@ après chaque étape (`essai.json` à la place pour un essai court, même format
   ancien peut le contenir pour l'extraction. `evenements` (events.json, dernière étape) n'existe
   que depuis le 21/12 : un état plus ancien ne l'a pas, l'étape est alors faite au lot suivant ; de même `comparaison`
   (reference_gap.json), depuis le 24/12, et `tour` (driven_lap.json, seulement après une télémétrie `ok`), depuis le 30/12.
+- `plus_rapide` (seen_laps.json et la vidéo de son tour, `iretro.seen_laps`), depuis le 31/12 : faite une fois **toutes** les courses du
+  lot analysées, car elle rouvre iRacing un quart d'heure pour chacune. La course est déjà `fait` et le reste : ratée, arrêtée ou coupée
+  net, l'étape manque seulement (`echec`). `ignoree` s'il n'y a personne à lire (aucun plus rapide sur ma voiture, piste mouillée, pas
+  assez de mes tours). Elle ne se rattrape pas sur les courses déjà analysées.
 - Les clés d'origine restent en français (pas de renommage hors version majeure).
 
 Historique : 1.3, statut `doublon` ; 1.2, statut `sans_course` ; 1.1, statut `spectateur`. Avant la 1.0 versionnée, le fichier notait `"version": 1` sans champ `format` ; il se
@@ -84,6 +88,7 @@ La page Analyses lit `replays.<nom>.progress` pour montrer le vrai avancement.
   `compression`, `extraction`, `analyse`, `telemetrie`. Une étape sans objet (course entière
   désactivée, extraction échouée) est absente de `finished` ou notée aussitôt finie. L'étape
   `evenements` (quelques secondes) n'a pas d'entrée à elle : elle est comptée dans `telemetrie`, comme `tour`, et `comparaison` dans `analyse`.
+- `plus_rapide` s'y ajoute à la fin du lot, sur une course déjà `fait` (`batch_state.FASTEST_STEP`).
 - `progress` est remis à zéro au début de chaque essai. Le statut du replay (`statut` : `en_cours`,
   `fait`, `echec`, `abandonne`, `spectateur`, `sans_course`, `doublon`) et `etapes` (résultat de chaque étape) restent inchangés.
 
@@ -111,7 +116,7 @@ leur contenu) : c'est ce qui dit à la page Analyses qu'une nuit a été sautée
 Posé par le bouton Arrêter de la page Analyses (`POST /api/analyses/stop`). Le lot le regarde chaque
 seconde : il envoie CTRL+BREAK à l'étape en cours (KeyboardInterrupt dans la chaîne, qui referme iRacing et
 remet son et écran ; arrêt net au-delà de 2 min), remet l'entrée de la course telle qu'avant le lot,
-n'en commence aucune autre, n'éteint pas le PC, puis efface le fichier. Un fichier resté d'avant est effacé
+n'en commence aucune autre, n'éteint pas le PC, puis efface le fichier. Pendant l'étape `plus_rapide`, la course reste `fait`. Un fichier resté d'avant est effacé
 au démarrage du lot suivant.
 
 ## La copie archivée du replay (`courses/<course>/replay.json`)
