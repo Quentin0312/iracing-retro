@@ -16,6 +16,7 @@ from iretro.other_driver.recording import DT, RATE
 from iretro.other_driver.regression import Regression
 from iretro.other_driver.smoother import smooth
 from iretro.other_driver.track import plane
+from iretro.telemetrie.ibt import Ibt
 from tests.simulated_circuit import CIRCUIT, FINE, KNOT_M, REFERENCE_BEND, write_ibt
 from tests.voiture_simulee import WORKSHOP
 
@@ -177,6 +178,15 @@ def test_un_enregistrement_de_plusieurs_seances(tmp_path):
     path = write_ibt(tmp_path / "deux.ibt", CAR, 1, 5, qualifying_s=20.0)
     qualifying, race = (from_ibt(path, session).seen.t for session in (1, 2))
     assert qualifying[-1] < 20 <= race[0] and len(from_ibt(path).seen.t) == max(len(qualifying), len(race))
+
+
+def test_l_accelerateur_est_ma_pedale(tmp_path):
+    """Et non ce que reçoit le moteur : la voiture lui donne seule un coup de gaz quand je rétrograde."""
+    with Ibt(write_ibt(tmp_path / "moi.ibt", CAR, 1, 5)) as ibt:
+        pedal, engine = (np.array(ibt.voies([name])[name]) for name in ("ThrottleRaw", "Throttle"))
+    read = from_ibt(tmp_path / "moi.ibt").throttle
+    assert (engine - pedal).max() > 0.7
+    assert read == pytest.approx(pedal, abs=1e-6)
 
 
 def test_vu_comme_un_replay(world):

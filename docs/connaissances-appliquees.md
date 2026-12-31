@@ -138,7 +138,7 @@ Bornes :
 - Le relevé peut avoir des trous. Jusqu'à 8 images manquées d'affilée (0,13 s), aucun repère ne bouge de plus de 3 m ; au-delà, la voiture est dite non vue et le passage ne compte pas. Un filmage n'en a manqué que 4 d'affilée au plus.
 - `Drive.familiar` refuse une voiture qui n'est pas la mienne : la Ray lue avec ce qu'a appris la Formula Vee, et l'inverse, sont refusées. Une voiture faussée par un choc est redressée jusqu'à 5° de volant, puis n'est plus lue.
 - Une seule voiture a passé l'examen, la GR86 au Red Bull Ring. La Ray à Oulton Park donne les mêmes résultats sauf pour le début du trail braking ; en Formula Vee et en Ferrari, mes séances n'ont pas assez de tours propres.
-- Toucher à la lecture (`pedals.py`, `smoother.py`, `track.py`, `regression.py`, `recording.py`) demande un nouvel examen, sur des séances jamais vues : celles-ci sont usées. Aucun écart de geste ne se chiffre en temps : ce n'est pas démontré.
+- Toucher à la lecture (`pedals.py`, `smoother.py`, `track.py`, `regression.py`, `recording.py`) demande un nouvel examen, sur des séances jamais vues : celles-ci sont usées. Depuis le 31/12/2026, `recording.py` donne ma pédale et non plus ce que reçoit le moteur : cet examen-là reste à faire avant de s'en servir. Aucun écart de geste ne se chiffre en temps : ce n'est pas démontré.
 
 ### Son tour entier, vu d'en haut
 
@@ -151,7 +151,7 @@ python -m iretro.seen_laps iRacingRetro\courses\<course> --controle    et mon me
 
 1. **Filmer.** iRacing laisse poser ses propres caméras. Le replay s'ouvre avec deux des miennes : l'une à 60 m à la verticale de la voiture, l'autre derrière elle. Trois films : un de mes tours d'en haut, le sien d'en haut, le sien de derrière. Le jeu est ensuite refermé et ses réglages remis, et les films sont effacés une fois lus ; ceux d'une lecture arrêtée net le sont par la suivante. Rien ne se filme quand iRacing sert déjà, ni pendant une analyse.
 2. **Où il passe.** Le sol de chacune de ses images se pose sur celui de mon tour, dont ma télémétrie donne chaque place.
-3. **Ce qu'il fait.** Sa vitesse et ses accélérations viennent de sa trajectoire ; ses pédales, de ce que mes autres séances ont appris du lien entre mouvement et pédales ; ses freinages, de ses feux stop quand la voiture en a. Les phases, les rapports et les techniques se calculent ensuite comme les miens (`driven_lap`, `techniques.py`).
+3. **Ce qu'il fait.** Sa vitesse et ses accélérations viennent de sa trajectoire ; ses pédales, de ce que mes autres séances ont appris du lien entre le mouvement et les miennes (`ThrottleRaw` : `Throttle`, ce que reçoit le moteur, porte en plus les coups de gaz que la voiture donne seule au rétrogradage) ; ses freinages, de ses feux stop quand la voiture en a. Les phases, les rapports et les techniques se calculent ensuite comme les miens (`driven_lap`, `techniques.py`).
 
 Quand la course n'a pas ma télémétrie, mon meilleur tour se lit aussi, sans qu'on le demande : le plus rapide n'aurait rien à quoi se comparer.
 
@@ -161,6 +161,7 @@ Ce que vaut la lecture, mesuré le 30/12/2026 sur mes propres tours, lus comme c
 
 | Tour | Place : une fois sur deux, au pire | Même phase | Freinages | Trail braking | Rapports | Techniques |
 |---|---|---|---|---|---|---|
+| **Examen** : Virginia, 30/12 (BMW M2) | 3 mm, 2 cm | 93,6 % | 6 sur 6, 1 en trop | 5 sur 6 | les 23 | 29 sur 36, 6 en trop |
 | **Examen** : Oulton Park, course 10 (Formule 1600) | 3 mm, 4 cm | 97,0 % du tour | 7 sur 7 | 6 sur 6, 1 en trop | les 22 | 50 sur 52, 1 en trop |
 | **Examen** : Red Bull Ring, course 8 (GR86) | 3 mm, 4 cm | 98,4 % | 7 sur 7 | 7 sur 7 | les 25 | 29 sur 31, 2 en trop |
 | Oulton Park, course 9 | 4 mm, 21 cm | 98,1 % | 7 sur 7 | 6 sur 7 | les 22 | 39 sur 41, 2 en trop |
@@ -168,15 +169,15 @@ Ce que vaut la lecture, mesuré le 30/12/2026 sur mes propres tours, lus comme c
 | Red Bull Ring, course 7 | 3 mm, 2 cm | 97,9 % | 7 sur 7 | 5 sur 5, 1 en trop | les 29 | 36 sur 41, 4 en trop |
 | Red Bull Ring, course 9 | 3 mm, 2 cm | 99,4 % | 7 sur 7 | 7 sur 7 | les 29 | 31 sur 32, 3 en trop |
 
-Les deux tours d'examen ont été filmés et lus sans intervention, et n'avaient jamais été comparés avant ; les critères étaient écrits. À l'examen, celui d'Oulton Park valait 95,8 % : les pédales se lisent mieux depuis. Les autres tours ont servi à régler la lecture. Aucun freinage n'est inventé, et tous commencent à 2 m près. Les 21 cm d'Oulton Park tiennent en un seul endroit, sur 26 m : le replay y montre ma voiture un peu à côté de la place qu'enregistre mon `.ibt`, et la lecture suit l'image.
+Les tours d'examen ont été filmés et lus sans intervention, et n'avaient jamais été comparés avant ; les critères étaient écrits. À l'examen, celui d'Oulton Park valait 95,8 % : les pédales se lisent mieux depuis. **Celui de Virginia est raté** (3 critères sur 8 : place, rapports et vitesse), à cause des seules pédales : la fin des freinages se lisait mal. La cause, un feu stop sorti de l'image, est corrigée ; relu depuis, hors examen, ce tour vaut 97,4 %, 6 trail braking sur 6 et 32 techniques sur 36, 2 en trop. Il faut un nouvel examen sur cette voiture, avec un tour jamais lu. Les autres tours ont servi à régler la lecture. Aucun freinage n'est inventé, et tous commencent à 2 m près. Les 21 cm d'Oulton Park tiennent en un seul endroit, sur 26 m : le replay y montre ma voiture un peu à côté de la place qu'enregistre mon `.ibt`, et la lecture suit l'image.
 
-Les pédales seules, sur des séances entières que rien n'avait jugées (tours lents et sorties des stands compris) : la mauvaise pédale 4,0 % du temps en Formule 1600 à Oulton Park, 3,7 et 3,9 % en GR86 au Red Bull Ring. Hors examen, sur des séances courtes : 4 % en Ferrari 296 GT3 sur la Nordschleife, 7 % à Laguna Seca et en BMW M2, 17 % en Formula Vee, apprise sur six minutes. D'où un essai avant tout filmage : une de mes séances est mise de côté, relue par un lien appris sans elle, et au-delà de 10 % du temps mal lu (`knowledge.WRONG_PEDALS`), rien n'est filmé.
+Les pédales seules, sur des séances entières que rien n'avait jugées (tours lents et sorties des stands compris) : la mauvaise pédale 3,2 et 3,5 % du temps en GR86 au Red Bull Ring, 3,1 % en Formule 1600 à Oulton Park, 2,9, 3,0 et 3,6 % en BMW M2 à Virginia. Apprise sur ce que reçoit le moteur, la même lecture se trompait un peu plus (3,5 % en moyenne au lieu de 3,2 %), et manquait ou inventait 100 techniques au lieu de 78 sur les tours propres de quatre courses. Hors examen, sur des séances courtes : 4 % en Ferrari 296 GT3 sur la Nordschleife, 7 % à Laguna Seca et en BMW M2, 17 % en Formula Vee, apprise sur six minutes. D'où un essai avant tout filmage : une de mes séances est mise de côté, relue par un lien appris sans elle, et au-delà de 10 % du temps mal lu (`knowledge.WRONG_PEDALS`), rien n'est filmé.
 
 Bornes :
 
 - **Au sec, avec ma voiture, sur un circuit où j'ai roulé** : il faut au moins un tour filmable avec son `.ibt`, quatre tours entiers dans mes autres séances, et les repères de la voiture. Sinon rien n'est écrit, et iRacing ne s'ouvre pas.
 - **Personne ne connaît la vérité d'un autre pilote.** Cinq contrôles s'en passent (`checks.py`) : l'image et le SDK, qui ne se connaissent pas, doivent dire la même chose ; la voiture ne reste pas cachée ; elle n'adhère pas plus que la mienne ; son temps au tour est le bon. Un tour qui en rate un n'est pas écrit.
-- Un seul circuit et une seule voiture par famille : le Red Bull Ring en GR86, qui a des feux stop, et Oulton Park en Formule 1600, qui n'en a pas.
+- Trois voitures, chacune sur un seul circuit : la GR86 au Red Bull Ring et la BMW M2 à Virginia, qui ont des feux stop, et la Formule 1600 à Oulton Park, qui n'en a pas.
 - Un frein effleuré avec l'accélérateur encore enfoncé ne se voit que sur les feux stop.
 - **Un accélérateur dosé tout en haut ne se voit pas.** Le moteur de la Formule 1600 donne toute sa force dès 70 % de la pédale, celui de la GR86 dès 80 à 85 % : au-dessus, la voiture avance pareil. Un pied levé de 100 à 75 % manque donc chez un autre : c'est la première cause des techniques qui manquent en Formule 1600.
 
@@ -184,6 +185,7 @@ Pièges mesurés, à garder en tête avant de toucher à la lecture :
 
 - **L'heure d'un film ne vient jamais du son** : celui d'une autre voiture arrive 0,1 à 0,2 s en retard sur son mouvement, pas celui de la mienne. Elle vient des deux changements de caméra du film, dont le numéro d'image est relevé.
 - **La vidéo d'iRacing oublie parfois une image**, le plus souvent la deuxième (13 films sur 70). Un outil qui va à une image d'après leur nombre moyen par seconde, comme OpenCV, tombe alors une image à côté dans toute une partie du film, soit 0,7 m à 150 km/h. Une image se désigne par son heure dans la vidéo (`film.images`). La vidéo ne garde aussi que des secondes entières : la dernière, entamée, est perdue.
+- **Aux deux bouts d'un film, le mouvement ne dit pas la pédale** : il lui faut 20 images de chaque côté de l'instant lu. Un film dépasse donc la ligne de 60 images, et sur ses 20 premières et 20 dernières la pédale garde sa position ; sans cela, un « lever de pied » s'inventait à la ligne.
 - **Mon tour ne montre pas ce qui change chez les autres** (son, feux stop retardés par le réseau) : les contrôles sans vérité se font sur chaque voiture.
 - **En virage, un feu stop sort de l'image.** Vue d'aussi près, une voiture large s'y décale et s'y tourne : un de ses feux disparaît, l'autre s'écarte de sa place. Chacun se cherche donc à part, et un seul suffit : ils s'allument ensemble. Sur la BMW M2 à Virginia, cherchés tous à leur place, mes feux et ma pédale de frein se contredisaient sur 4,5 % des images du tour, presque toutes à la fin des freinages ; 0,2 % depuis.
 - **Le grain du bitume du jeu se répète** tous les 5,12 m : une image se pose alors très bien au mauvais endroit. C'est la suite des images qui tranche.
