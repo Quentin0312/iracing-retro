@@ -74,7 +74,7 @@ def test_un_processus_detache_survit_a_celui_qui_l_a_lance(tmp_path):
                        env={**os.environ, "IRETRO_ESSAI_DETACHE": "ok"})   # réglage d'essai transmis
     assert r.returncode == 0 and r.stdout.strip().isdigit(), r.stdout + r.stderr
     fin = time.monotonic() + 60
-    while not fini.exists() and time.monotonic() < fin:
+    while not (fini.exists() and fini.read_text()) and time.monotonic() < fin:      # créé, puis écrit : vide un instant
         time.sleep(0.2)
     assert fini.read_text() == "ok"
 
