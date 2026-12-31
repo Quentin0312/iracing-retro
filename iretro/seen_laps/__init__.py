@@ -14,6 +14,7 @@ autre, derrière elle, voit ses feux stop.
   lights.py       ses feux stop, quand elle en a
   pedals.py       les pédales qui expliquent ce mouvement, apprises sur mes tours
   reading.py      tout cela réuni en un tour au format commun ; checks.py : ce qui s'en vérifie sans connaître la vérité
+  lap_video.py    la vidéo de son tour, à regarder à côté du mien
 
 Le repère de la piste et la voiture image par image sont ceux de other_driver (track.py, recording.py). Demande opencv ; seul filming.py
 demande iRacing. Ce que vaut la lecture, et ses bornes : docs/connaissances-appliquees.md.

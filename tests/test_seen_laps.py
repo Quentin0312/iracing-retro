@@ -87,6 +87,13 @@ def test_une_coupe_relevee_une_image_trop_tard_se_corrige(films):
         assert Film(film.video, film.frames, film.car, cuts).offset == film.offset
 
 
+def test_une_video_commencee_avant_le_releve_se_date_aussi(films):
+    """Vu en vrai : iRacing, occupé, filmait depuis 55 images quand le replay est enfin parti."""
+    film = films["other"]
+    later = SimpleNamespace(frame=film.frames.frame[13:])
+    assert later.frame[0] - film.offset == 9 and Film(film.video, later, film.car, film.cuts).offset == film.offset
+
+
 def test_un_film_sans_coupe_ne_se_lit_pas(world, films):
     film = films["other"]
     elsewhere = Film(film.video, film.frames, film.car, (film.cuts[0] + 40, film.cuts[1] + 90))
